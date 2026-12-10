@@ -144,7 +144,8 @@ RUNTIME_NAMES = {
     "attribute_shape", "result", "model_format", "mojolearn_version"}
 # The fields of the runtime's `Estimator` (src/runtime.jl): an attribute of the same name cannot be a property
 # (`model.name`); it stays readable as attribute(model, :name).
-MODEL_FIELDS = ("handle", "family", "mask", "session", "params", "fitted", "state_lock", "grid", "lent", "held")
+# (lane thin8-g2: "grid" deleted, the core answers the grid it holds)
+MODEL_FIELDS = ("handle", "family", "mask", "session", "params", "fitted", "state_lock", "lent", "held")
 #: the Julia protocol of a method the manifest marks "protocol" (Python's __len__ / __iter__ / __getitem__ / __call__):
 #: Base's function, extended for the estimator's type (not a package-level name: it shadows nothing), and the runtime
 #: body; "call" makes the model a functor (`model(X; kwargs...)`, Julia's form of Python's model(X))
@@ -1110,17 +1111,15 @@ def jl_strings(names):
 
 
 def slot_keywords(e, m):
-    """The generated slot's manifest-read keywords (src/runtime.jl `_Method`): its call form, its outputs' order, the
-    outputs and keywords that are positions, Python's result object, a nested result and an X of its own dtype; empty
+    """The generated slot's manifest-read keywords (src/runtime.jl `_Method`): its call form, the keywords that are
+    positions, Python's result object, a nested result and an X of its own dtype; empty
     for a method with none of them (the slot reads as before)."""
     m = _plan_of(m)
     out = []
     call = julia_call(m)
     if call != ":core":
         out.append("call = %s" % call)
-        names = [o["name"] for o in m["outputs"]]
-        if names:
-            out.append("outputs = %s" % jl_strings(names))
+        # (lane thin8-g2, core8 g2b J6: no `outputs` order: the core keeps a RESULT's fields in the output order)
     # (thin6-g2: no `positions` of outputs: the core writes them in Julia's base, "none" -1, read as written)
     pp = [q["name"] for q in m["params"] if q["positions"]]
     if pp:

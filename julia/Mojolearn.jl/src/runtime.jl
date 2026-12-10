@@ -211,6 +211,9 @@ const _fp_estimator_result = Ref{Ptr{Cvoid}}(C_NULL)
 const _fp_estimator_get_param_items = Ref{Ptr{Cvoid}}(C_NULL)
 # ABI 15 (wave 3, lane parity-wiring): a DATETIMES parameter in Julia's own tick (ms from Rata Die day 0)
 const _fp_estimator_get_param_times = Ref{Ptr{Cvoid}}(C_NULL)
+# lane thin8-g2: get_params' shape as the core decides it, and a nested value read back whole (core8 g2 #6)
+const _fp_estimator_get_param_shape = Ref{Ptr{Cvoid}}(C_NULL)
+const _fp_estimator_get_param_tree = Ref{Ptr{Cvoid}}(C_NULL)
 const _fp_estimator_index_base = Ref{Ptr{Cvoid}}(C_NULL)  # lane wiring-core (ABI 15): a state's index base
 # ABI 11 (decision (m)): the class of a state the core made (by name, loaded, cloned, minted by a fit)
 const _fp_estimator_class = Ref{Ptr{Cvoid}}(C_NULL)
@@ -269,6 +272,8 @@ const _ENTRIES = (
     :mojolearn_estimator_result => _fp_estimator_result,
     :mojolearn_estimator_get_param_items => _fp_estimator_get_param_items,
     :mojolearn_estimator_get_param_times => _fp_estimator_get_param_times,
+    :mojolearn_estimator_get_param_shape => _fp_estimator_get_param_shape,
+    :mojolearn_estimator_get_param_tree => _fp_estimator_get_param_tree,
     :mojolearn_estimator_index_base => _fp_estimator_index_base,
     :mojolearn_estimator_class => _fp_estimator_class,
     :mojolearn_result_notice => _fp_result_notice,
@@ -489,11 +494,8 @@ mutable struct Estimator{N} <: AbstractEstimator
     params::Vector{Pair{Symbol,Any}}            # the values given at construction (and set_params!)
     fitted::Bool
     state_lock::ReentrantLock                   # one task on the state at a time ("THREADS")
-    # a ParameterGrid / ParameterSampler's grid entries in the order its TREE value laid them out (`_pack_tree!`): the
-    # core answers a candidate as the POSITION of its value in each entry's list, the values stay with the caller.
-    # (ABI 14, lane adapters2: the labels' dtype, the fit's y form and the text classes_ the runtime kept are gone: the
-    # core presents every output and attribute, mojolearn_member_output_form / mojolearn_estimator_attribute_form)
-    grid::Union{Nothing,Vector{Pair{String,Vector{Any}}}}
+    # (lane thin8-g2: `grid`, a ParameterGrid's entries copied from the caller's value, is deleted: the core answers the
+    # grid it holds, mojolearn_estimator_get_param_tree, `_grid_of`; a loaded or cloned grid reads the same)
     # ABI 11 (decision (q), MOJOLEARN_VALUE_LENT): the buffers an ARRAY / INTEGERS value of the construction or of
     # set_params! was LENT from (the caller's Vector itself, or the one row-major copy of a Matrix), by parameter name:
     # held beside the handle while the state may read them (replaced by set_params!; dropped with the model)
@@ -506,8 +508,7 @@ end
 # A model around a state handle the core just made (construction, clone, load, a handle-valued attribute): freed once
 # from here on, whatever follows; its kind's capability mask read once.
 function _model(::Type{Estimator{N}}, handle::Int64, family::Int64, params::Vector{Pair{Symbol,Any}}) where {N}
-    m = Estimator{N}(handle, family, Int64(0), _SESSION[], params, false, ReentrantLock(), nothing, Dict{String,Any}(),
-                     Any[])
+    m = Estimator{N}(handle, family, Int64(0), _SESSION[], params, false, ReentrantLock(), Dict{String,Any}(), Any[])
     finalizer(_finalize, m)
     # lane wiring-core (no adapter shifts an index): Julia counts from 1; the library adds the base to this state's
     # position outputs (attributes, method outputs, get_params). Every model is made here, once
@@ -1092,12 +1093,9 @@ function _construct(::Type{Estimator{N}}, given::NamedTuple, extra; entry::Union
     # its values read with the entry's types
     name = entry === nothing ? String(N) : entry
     types = entry_types === nothing ? _param_types(Estimator{N}) : entry_types
-    readings = _readings(Estimator{N})
-    positions = _position_params(Estimator{N})
     trees = _tree_params(Estimator{N})
     v = _Named()
     params = Pair{Symbol,Any}[]
-    grid = Pair{String,Vector{Any}}[]
     arrays = Pair{String,Any}[block === nothing ? () : block...]
     keep = Any[]
     if !(held isa _Unset)
@@ -1124,17 +1122,18 @@ function _construct(::Type{Estimator{N}}, given::NamedTuple, extra; entry::Union
         key = String(k)
         if key in trees && (xv isa AbstractDict || xv isa NamedTuple || xv isa AbstractVector || xv isa Tuple)
             _pack_tree!(v, key, xv)
-            get(readings, key, "") == "param_grid" && append!(grid, _grid_entries(xv))
         else
-            # (a position parameter is given from 1: `_base1!` marks it; the core shifts it; the model keeps it as given)
             _pack!(v, key, xv, get(types, key, ""))
-            key in positions && _base1!(v, xv)
         end
     end
     for (k, xv) in pairs(extra)
         push!(params, Symbol(k) => xv)
         _pack!(v, String(k), xv, "")
     end
+    # lane thin8-g2 (capi-root2 J3): the construction's positions are given from 1: the reserved "__index_base__" 1 (as
+    # every function call sends it); the core takes 1 off the schema's position params once (-1 "no position" kept)
+    # and the state answers its positions from 1. (Deleted: `_base1!` per position param at construction.)
+    _pack!(v, "__index_base__", 1, "")
     lent = _lend!(v)
     family = Ref{Int64}(-1)
     state = Ref{Int64}(0)
@@ -1181,21 +1180,24 @@ function _construct(::Type{Estimator{N}}, given::NamedTuple, extra; entry::Union
     m = _model(Estimator{N}, state[], family[], params)    # from here the state is freed once, whatever follows
     merge!(m.lent, lent)                                    # the lent buffers live as long as the model
     isempty(keep) || setfield!(m, :held, keep)
-    isempty(grid) || (m.grid = grid)
     # (a class that fits on its data at construction is fitted: the core ran that fit in the same call)
     m.fitted = fits
     return m
 end
 
-# The candidate lists of a grid value, in the order its TREE value lays them out (dict by dict, key by key): the
-# caller's own values a grid's candidate positions are mapped back onto (`_grid_candidate`). Layout, no check: the core
-# checks the grid's shape in its words (ABI 14, core-params row 18).
-function _grid_entries(g)
+# The candidate lists of the grid the core HOLDS (lane thin8-g2, core8 g2 #6: read back whole with
+# mojolearn_estimator_get_param_tree, `_param_tree`, decoded in the order the core keeps it: dict by dict, key by key),
+# which a grid's candidate positions index (`_grid_candidate`); `nothing` for a model whose class takes no grid as ONE
+# TREE value. Once per getindex / iterate. (Deleted: the copy of the caller's grid the model kept, `grid`.)
+function _grid_of(m::Estimator{N}) where {N}
+    key = findfirst(==("param_grid"), _readings(Estimator{N}))
+    (key === nothing || !(key in _tree_params(Estimator{N}))) && return nothing
+    g = _serially(() -> _param_tree(m, _live(m), key), m)
     out = Pair{String,Vector{Any}}[]
-    for d in (g isa AbstractDict || g isa NamedTuple ? (g,) : g)
-        (d isa AbstractDict || d isa NamedTuple) || continue
-        for (k, c) in pairs(d)
-            push!(out, String(k) => (c isa AbstractVector || c isa Tuple ? Any[c...] : Any[c]))
+    for d in (g isa _TreeDict ? (g,) : g)  # driver-loop: over the grid's dicts and keys (its structure)
+        d isa _TreeDict || continue
+        for (k, c) in d.items
+            push!(out, string(k) => (c isa Vector{Any} || c isa Tuple ? Any[c...] : Any[c]))
         end
     end
     return out
@@ -1262,14 +1264,13 @@ function _read_mask!(m::Estimator)
 end
 
 # A grid candidate as the core answers it (`choices`: the position of its value in each entry's list, -1 for an entry of
-# another dict) turned back into the caller's values: a Dict of parameter name => value (an index lookup, as a text
-# label is; the values never went to the core).
-function _grid_candidate(m::Estimator, choices::AbstractVector{<:Integer})
-    entries = m.grid
-    entries === nothing && throw(ArgumentError("$(_estimator_name(m)) holds no parameter grid"))
+# another dict) turned back into the grid's values (`_grid_of`, the core's): a Dict of parameter name => value (an index
+# lookup, as a text label is). (Remainder, core8 "g2 #6 second half": the core answering a candidate as a mapping of
+# the values themselves deletes this lookup.)
+function _grid_candidate(entries::Vector{Pair{String,Vector{Any}}}, choices::AbstractVector{<:Integer})
     out = Dict{String,Any}()
     for (e, pos) in enumerate(choices)
-        pos >= 0 && (out[first(entries[e])] = last(entries[e])[pos + 1])
+        pos >= 0 && (out[first(entries[e])] = _tree_julia(last(entries[e])[pos + 1]))
     end
     return out
 end
@@ -1738,7 +1739,7 @@ mutable struct _Method
     # :names (op NAMES: the RESULT's TEXT field "names"), :core (the form the core's method answer gives), :self (the
     # model from an operation that is not a fit, thin6-g2b)
     call::Symbol
-    outputs::Vector{String}         # the outputs in Python's tuple order (a RESULT's fields reordered so)
+    # (lane thin8-g2: `outputs`, the order a RESULT's fields were sorted into, is deleted: the core keeps that order)
     position_params::Vector{String} # the keywords that are positions (thin6-g2: `positions`, the outputs `_from0`
                                     # mapped, is deleted)
     result_object::Vector{String}   # Python's result object: these attributes are read and returned after the call
@@ -1760,12 +1761,12 @@ mutable struct _Method
     # x_lead_rows, x_any_rank): a described X's dst is sized by mojolearn_member_output_form_x, the answer in X's terms
     xform::Bool
 end
-_Method(estimator, name, shape, types; call::Symbol = :core, outputs = String[],
+_Method(estimator, name, shape, types; call::Symbol = :core,
         position_params = String[], result_object = String[], x_dtype::Symbol = :core,
         rich = nothing, sparse_out::Bool = false, rich_kw = nothing, array_kw = String[], x_table::Bool = false,
         xform::Bool = false) =
     _Method(estimator, name, shape, types, 0, 0, 0, 0, -1, 0, -1, "mojolearn: the package is not loaded", call,
-            String[o for o in outputs], String[p for p in position_params],
+            String[p for p in position_params],
             String[a for a in result_object], x_dtype, rich, sparse_out, rich_kw, String[a for a in array_kw],
             x_table, xform)
 
@@ -1835,11 +1836,13 @@ function _call_rich(m::Estimator, s::_Method, args::Tuple, kwargs, r::_Rich = s.
     xa, ya = _NO_ARR, _NO_ARR
     # thin4-g2 (thin3-core row 31, core/member_call_forms.mojo member_call_ragged): a RAGGED X is the array block's
     # entries named "X", one vector per item (bytes, a text's UTF-8 bytes, or int64 ids), no y; the core joins them once.
-    # (Deleted: the items' join here and their lengths sent as y.)
+    # (Deleted: the items' join here and their lengths sent as y. Lane thin8-g2, capi-root2 g2 #1: an id item goes as
+    # the caller holds it, by THE COPY RULE; the core casts float64 / int32 ids to int64 once in its parallel join and
+    # refuses a non-whole id in words. Deleted: the Vector{Int64} copy of every item.)
     ragged = r.ragged && X !== nothing ?
              (r.x_dtype === :U8 ? Any[e isa Vector{UInt8} ? e : e isa AbstractVector{UInt8} ? Vector{UInt8}(e) :
                                       Vector{UInt8}(codeunits(String(e))) for e in X] :
-                                  Any[e isa Vector{Int64} ? e : Vector{Int64}(e) for e in X]) : nothing
+                                  Any[e for e in X]) : nothing
     if ragged !== nothing
         # (the items go in the array block below)
     elseif r.x_dtype === :U8 && X !== nothing
@@ -2092,8 +2095,8 @@ end
 
 # The y of a fit: AS THE CALLER HOLDS IT (`_y_arg`), with classes = MOJOLEARN_CLASSES_GIVEN (ABI 14, core-labels-out
 # row 4): the core routes it by the method's schema inputs (labels encoded, targets cast, a y taken as given kept, a
-# forecaster's series in its form) and refuses in its words. A method that takes no y sends none.
-_fit_y(s::_Method, y) = (y === nothing || !_has(s.inputs, _INPUT.y)) ? _NO_ARR : _y_arg(y)
+# forecaster's series in its form) and refuses in its words. (Lane thin8-g2, capi-root2 J1: a y given to a method that
+# reads none is sent too; the core ignores it, mojolearn_member_fit / _call_named `_y_unread`. Deleted: `_fit_y`.)
 
 # FIT by slot (fit!, fit_predict!, fit_transform!, partial_fit!): X (none for a method without X), the y the method
 # takes, the weights, the fit keywords (partial_fit's `classes` among them: the header's keyword); the training rows'
@@ -2112,8 +2115,8 @@ function _fit!(m::Estimator, s::_Method, X, y, w, kwargs)
     (s.output == _OUTPUT.result || s.call === :result) && return _fit_result!(m, s, X, y, w, kwargs)
     h = _live(m)
     xa = _x_arg(X, s)
-    ya = _fit_y(s, y)
-    classes = ya.data === nothing ? Int64(0) : _CLASSES_GIVEN
+    ya = _y_arg(y)
+    classes =ya.data === nothing ? Int64(0) : _CLASSES_GIVEN
     wa = w === nothing ? _NO_ARR : _weights_arg(w)
     kw = _keywords(kwargs, s.types, s.position_params)
     # (adapters3, wire6 W6-2: a partial step asks for its warnings; ABI 15, lane old-python-core r2: a WHOLE fit too,
@@ -2172,32 +2175,18 @@ end
 function _fit_result!(m::Estimator, s::_Method, X, y, w, kwargs)
     h = _live(m)
     xa = _x_arg(X, s)
-    ya = _fit_y(s, y)
-    wa = w === nothing ? _NO_ARR : _weights_arg(w)
+    ya = _y_arg(y)
+    wa =w === nothing ? _NO_ARR : _weights_arg(w)
     out = _call!(m, h, _OP_FIT, s.fit_output, xa, ya, wa, _keywords(kwargs, s.types, s.position_params),
                  nothing, 0, 0, nothing, true)
     _after_fit!(m)
-    return _shape_result(m, s, out)
-end
-
-# A RESULT's fields as the method gives them (lane W2-GEN): positions as the core wrote them (from 1, "none" -1), several
-# fields in Python's tuple order (the manifest's outputs) as a NamedTuple (it iterates as that tuple: `a, b = kneighbors(m, X)`); one field:
-# its value (class-coded fields of a fit on text labels are the labels: the core writes them, ABI 14). A nested result
-# (bayes summary) arrives with dotted names, already nested by `_result_value` (ABI 15, lane adapters-thin K6; `_nest`
-# and its "a__b" split deleted).
-function _shape_result(m::Estimator, s::_Method, out)
-    if out isa NamedTuple
-        names = collect(keys(out))
-        vals = Any[v for v in values(out)]
-        if !isempty(s.outputs)
-            order = sortperm([something(findfirst(==(String(k)), s.outputs), length(s.outputs) + i)
-                              for (i, k) in enumerate(names)])
-            names, vals = names[order], vals[order]
-        end
-        return NamedTuple{Tuple(names)}(Tuple(vals))
-    end
     return out
 end
+
+# A RESULT's fields arrive as the method gives them: positions as the core wrote them (from 1, "none" -1), several
+# fields in Python's tuple order as a NamedTuple (it iterates as that tuple: `a, b = kneighbors(m, X)`); one field: its
+# value. (Lane thin8-g2, core8 g2b J6: the core keeps a RESULT's fields in the schema's output order,
+# `_result_in_output_order`; deleted: `_shape_result`, its sort by the manifest's outputs.)
 
 # THE LIST FORM's answer (ABI 15, lane adapters-thin K2): the RESULT call of a fit of several outputs answers the one
 # output "<out>" as a LIST of arrays (FIELDS, nested); one output answers the array itself (VALUE). The method answers
@@ -2276,8 +2265,9 @@ function _apply(m::Estimator, s::_Method, X, y, w, kwargs)
     xa = _inout(_x_arg(X, s), s.op)
     flags = s.query >= 0 ? s.query + 1 : Int64(0)
     kw = _keywords(s.call === :names ? _names_keywords(kwargs) : kwargs, s.types, s.position_params)
-    # a y the C method does not read (KMeans.score(X, y=None): Python ignores it) is not sent
-    ya = y === nothing || !_has(s.inputs, _INPUT.y) ? _NO_ARR : _y_arg(y)
+    # a y the C method does not read (KMeans.score(X, y=None): Python ignores it) is not sent (lane thin8-g2: kept until
+    # mojolearn_member_call ignores it as mojolearn_member_call_named does: thin8-g2-RESULT "FOR core9" 2)
+    ya =y === nothing || !_has(s.inputs, _INPUT.y) ? _NO_ARR : _y_arg(y)
     wa = w === nothing ? _NO_ARR : _weights_arg(w)
     if s.call === :self
         # thin6-g2b (julia_template.py `self_call`): the model from an operation that is not a fit (Sequential.add and
@@ -2300,7 +2290,7 @@ function _apply(m::Estimator, s::_Method, X, y, w, kwargs)
         return value[]
     elseif s.output == _OUTPUT.result || s.call === :result
         # (lane W2-GEN feature 2: several, data-sized, X-less and keyword-sized outputs, every one kept in a RESULT)
-        return _shape_result(m, s, _call!(m, h, s.op, flags, xa, ya, wa, kw, nothing, 0, 0, nothing, true))
+        return _call!(m, h, s.op, flags, xa, ya, wa, kw, nothing, 0, 0, nothing, true)
     end
     # THE PRESENTED FORM (ask with this call's flags and its input's rows: X's, or y's for a call without X, a label
     # transformer's), then the call into the array of that form, or (TEXT labels) the RESULT field of the call, or (THE
@@ -2381,13 +2371,15 @@ _protocol_length(m::Estimator, s::_Method) = Int(_apply(m, s, nothing, nothing, 
 
 function _protocol_getindex(m::Estimator, s::_Method, i::Integer)
     r = _apply(m, s, nothing, nothing, nothing, (ind = Int64(i) - 1,))
-    return m.grid === nothing ? r : _grid_candidate(m, vec(r.choices))
+    grid = _grid_of(m)
+    return grid === nothing ? r : _grid_candidate(grid, vec(r.choices))
 end
 
 function _protocol_iterate(m::Estimator, s::_Method, st)
     if st === nothing
         r = _apply(m, s, nothing, nothing, nothing, NamedTuple())     # every item at once (one call)
-        items = m.grid === nothing ? r : Any[_grid_candidate(m, view(r.choices, i, :)) for i in 1:size(r.choices, 1)]
+        grid = _grid_of(m)                                            # the grid read once
+        items = grid === nothing ? r : Any[_grid_candidate(grid, view(r.choices, i, :)) for i in 1:size(r.choices, 1)]
         st = (items, 1)
     end
     items, i = st
@@ -2763,17 +2755,16 @@ function set_params!(m::Estimator{N}; kwargs...) where {N}
     # ABI 14 (lane adapters2; core-params rows 16, 18): ONE call; `a__b` keys, a list member by name and a whole grid
     # (ONE TREE value, as at construction) are the core's to route, check and carry
     trees = _tree_params(Estimator{N})
-    readings = _readings(Estimator{N})
     plain = (; (k => x for (k, x) in pairs(kwargs) if !(String(k) in trees && (x isa AbstractDict ||
                                                                                   x isa NamedTuple ||
                                                                                   x isa AbstractVector ||
                                                                                   x isa Tuple)))...)
+    # (the position params marked MOJOLEARN_VALUE_BASE1 until the core takes set_params in the state's base:
+    # thin8-g2-RESULT "FOR core9" 1)
     v = _keywords(plain, _param_types(Estimator{N}), _position_params(Estimator{N}))
-    grid = Pair{String,Vector{Any}}[]
     for (k, x) in pairs(kwargs)
         haskey(plain, k) && continue
         _pack_tree!(v, String(k), x)
-        get(readings, String(k), "") == "param_grid" && append!(grid, _grid_entries(x))
     end
     lent = _lend!(v)        # ABI 11: a new ARRAY / INTEGERS value is lent; it replaces the old one's buffer below
     _serially(m) do
@@ -2792,7 +2783,6 @@ function set_params!(m::Estimator{N}; kwargs...) where {N}
         delete!(m.lent, String(k))          # a replaced value is no longer read by the core
     end
     merge!(m.lent, lent)
-    isempty(grid) || (m.grid = grid)
     return _read_mask!(m)
 end
 
@@ -2842,6 +2832,8 @@ function _get_params(m::Estimator, key::Union{Symbol,AbstractString})
     kd == _VALUE.str && return String(resize!(buf, len[]))
     kd == _VALUE.None && return nothing
     kd == _VALUE.texts && return String[String(t) for t in split(String(resize!(buf, len[])), '\x1f')]
+    # lane thin8-g2 (core8 g2 #6): a nested value (a param_grid, param groups) whole, as the core holds it
+    kd == _VALUE_TREE && return _tree_julia(_serially(() -> _param_tree(m, h, k), m))
     if kd == _VALUE.estimator || kd == _VALUE.estimator_list
         # the handles the core answers are those given (the core cloned their settings): the models themselves
         i = findfirst(p -> String(first(p)) == k, m.params)
@@ -2854,8 +2846,17 @@ function _get_params(m::Estimator, key::Union{Symbol,AbstractString})
 end
 
 # THE ELEMENTS of a list, tuple, array, dict or INTEGERS value (ABI 10, mojolearn_estimator_get_param_items: the counts
-# get_param answered size the buffers, one call). An ARRAY's columns are its *number (0: a vector), as it was given.
+# get_param answered size the buffers, one call). Its SHAPE is the core's (lane thin8-g2:
+# mojolearn_estimator_get_param_shape: rank 2 a matrix of extents (rows, cols), container 1 a tuple). (Deleted: the
+# columns taken from the matrix the caller gave and the tuple-or-list rule of the parameter's manifest types.)
 function _param_items(m::Estimator{N}, h::Int64, k::String, kind::Int64, number::Float64, count::Int64) where {N}
+    rank, extents, container = Ref{Int64}(0), zeros(Int64, 2), Ref{Int64}(0)
+    _serially(m) do
+        _check("estimator_get_param_shape",
+               ccall(_fp_estimator_get_param_shape[], Int64, (Int64, Cstring, Ptr{Int64}, Ptr{Int64}, Ptr{Int64}),
+                     h, k, rank, extents, container))
+    end
+    cols = rank[] == 2 ? Int(extents[2]) : 0
     if kind == _VALUE_DATETIMES
         # ABI 15 (lane parity-wiring; adapters-cost W1 left): the core answers Julia's own ticks, milliseconds (unit 8)
         # from Rata Die day 0 (MOJOLEARN_STRIDED_EPOCH_RATA_DIE); each is wrapped as a DateTime, no arithmetic here
@@ -2869,10 +2870,7 @@ function _param_items(m::Estimator{N}, h::Int64, k::String, kind::Int64, number:
                       isempty(ticks) ? Ptr{Int64}(C_NULL) : pointer(ticks), length(ticks), Ptr{Int64}(C_NULL)))
         end
         dts = Dates.DateTime[Dates.DateTime(Dates.UTM(t)) for t in ticks]
-        given_t = findfirst(p -> String(first(p)) == k, m.params)
-        cols_t = Int(number) > 0 ? Int(number) :
-                 (given_t !== nothing && last(m.params[given_t]) isa AbstractMatrix ? size(last(m.params[given_t]), 2) : 0)
-        return cols_t > 0 ? permutedims(reshape(dts, cols_t, :)) : dts
+        return cols > 0 ? permutedims(reshape(dts, cols, :)) : dts
     end
     is_dict = kind == _VALUE.dict
     # INTEGERS and (ABI 11) DATETIMES answer their exact int64 elements
@@ -2901,11 +2899,6 @@ function _param_items(m::Estimator{N}, h::Int64, k::String, kind::Int64, number:
                          isempty(texts) ? Ptr{UInt8}(C_NULL) : pointer(texts)))
         end
     end
-    # an array's columns: get_param's *number where the core answers them; it answers 0 for an ARRAY today (its columns
-    # live in the value's `cols`: SHARED NEED), so a matrix the model was given keeps its column count here
-    given = findfirst(p -> String(first(p)) == k, m.params)
-    cols = Int(number) > 0 ? Int(number) :
-           (given !== nothing && last(m.params[given]) isa AbstractMatrix ? size(last(m.params[given]), 2) : 0)
     if kind == _VALUE.integers
         return cols > 0 ? permutedims(reshape(ints, cols, :)) : ints
     elseif is_dict
@@ -2917,9 +2910,81 @@ function _param_items(m::Estimator{N}, h::Int64, k::String, kind::Int64, number:
     elseif kind == _VALUE.array
         return cols > 0 ? permutedims(reshape(nums, cols, :)) : nums
     end
-    # NUMBERS: a Python tuple where the parameter takes a tuple and no list, else a list
-    vtype = split(get(_param_types(Estimator{N}), k, ""), '|')
-    return ("tuple" in vtype && !("list" in vtype)) ? Tuple(nums) : nums
+    # NUMBERS: a Python tuple where the core answers container 1 (the parameter's stated type), else a list
+    return container[] == 1 ? Tuple(nums) : nums
+end
+
+# ---- a NESTED parameter value read back (lane thin8-g2, core8 g2 #6: mojolearn_estimator_get_param_tree)
+#
+# The TREE the core holds for `k` (the wire form a caller sends, `_pack_tree!`: per node two int64 words, its kind |
+# (child count << 8) and its exact word, one double, one NUL-ended text), sized by a first call, then decoded node by
+# node: a DICT a `_TreeDict` of its entries in the core's order (`_tree_julia` makes it a Dict), a LIST a Vector{Any}, a
+# TUPLE a Tuple, the leaves Julia's numbers, Strings, Bools and `nothing`. A model inside is the caller's own model of that
+# handle (the core answers the handles it was given). Called under the model's lock; one walk of the structure.
+struct _TreeDict
+    items::Vector{Pair{Any,Any}}
+end
+
+function _param_tree(m::Estimator, h::Int64, k::String)
+    n, tlen = Ref{Int64}(0), Ref{Int64}(0)
+    tree_read(w, d, t, cap) = ccall(_fp_estimator_get_param_tree[], Int64,
+                                    (Int64, Cstring, Ptr{Int64}, Ptr{Int64}, Ptr{Float64}, Ptr{UInt8}, Int64,
+                                     Ptr{Int64}),
+                                    h, k, n, w, d, t, cap, tlen)
+    _check("estimator_get_param_tree", tree_read(C_NULL, C_NULL, C_NULL, 0))
+    words, doubles, texts = zeros(Int64, 2 * max(n[], 1)), zeros(Float64, max(n[], 1)), zeros(UInt8, max(tlen[], 1))
+    GC.@preserve words doubles texts _check("estimator_get_param_tree",
+                                            tree_read(pointer(words), pointer(doubles), pointer(texts), length(texts)))
+    # the caller's models inside its value, by the handle the core answers (`_live` was their handle when given)
+    models = Dict{Int64,Any}()
+    given = findfirst(p -> String(first(p)) == k, m.params)
+    function collect_models(x)  # driver-loop: over the caller's value's structure
+        if x isa Estimator
+            getfield(x, :handle) == 0 || (models[getfield(x, :handle)] = x)
+        elseif x isa AbstractDict || x isa NamedTuple || x isa AbstractVector || x isa Tuple || x isa Pair
+            x isa AbstractArray{<:Number} || foreach(collect_models, x isa AbstractDict ? values(x) : x)
+        end
+    end
+    given === nothing || collect_models(last(m.params[given]))
+    j, at = 0, 1
+    function node()  # driver-loop: over the value's nodes
+        w0, w1, d = words[2j + 1], words[2j + 2], doubles[j + 1]
+        j += 1
+        kind, count = w0 & 255, Int(w0 >> 8)
+        stop = something(findnext(iszero, texts, at), length(texts) + 1)
+        len = kind == _VALUE.str && w1 > 0 ? Int(w1) - 1 : stop - at
+        text = String(texts[at:at+len-1])
+        at += len + 1
+        kind == _VALUE.None && return nothing
+        kind == _VALUE.bool && return d != 0
+        # (an INT's exact word; an untyped FLOAT the core resolved to INT answers word 0 and its number)
+        kind == _VALUE.int && return w1 != 0 ? w1 : Int64(d)
+        kind == _VALUE.float && return d
+        kind == _VALUE.str && return text
+        if kind == _VALUE.estimator
+            haskey(models, w1) && return models[w1]
+            throw(MojolearnError(:NotImplementedError, "NotImplementedError: get_params: $k holds a model this Julia " *
+                                                       "model was not given (a loaded or returned model)"))
+        end
+        kind == _TREE_DICT && return _TreeDict(Pair{Any,Any}[(key = node(); key => node()) for _ in 1:count])
+        kind == _TREE_TUPLE && return Tuple(Any[node() for _ in 1:count])
+        kind == _TREE_LIST && return Any[node() for _ in 1:count]
+        throw(MojolearnError(:NotImplementedError, "NotImplementedError: get_params: $k holds a nested node of kind " *
+                                                   "$kind, which Julia does not read back"))
+    end
+    return node()
+end
+
+# A decoded TREE as Julia's values: a DICT a Dict (String keys when every key is text), a list a Vector, a tuple a Tuple.
+function _tree_julia(x)
+    if x isa _TreeDict
+        vals = Pair{Any,Any}[first(p) => _tree_julia(last(p)) for p in x.items]
+        all(p -> first(p) isa String, vals) && return Dict{String,Any}(vals)
+        return Dict{Any,Any}(vals)
+    end
+    x isa Vector{Any} && return Any[_tree_julia(e) for e in x]
+    x isa Tuple && return map(_tree_julia, x)
+    return x
 end
 
 # mojolearn_estimator_get_param (ABI 9 amended: *text_length before *handle)
@@ -3031,7 +3096,6 @@ function clone_model(m::Estimator{N}) where {N}
         _check("estimator_clone", ccall(_fp_estimator_clone[], Int64, (Int64, Ptr{Int64}, Ptr{Int64}), h, family, state))
     end
     c = _model(Estimator{N}, state[], family[], copy(m.params))
-    c.grid = m.grid === nothing ? nothing : copy(m.grid)
     # the clone's state may read the same lent buffers (ABI 11): the clone holds them too
     merge!(c.lent, m.lent)
     return c
