@@ -13,6 +13,7 @@ import math
 import os
 import struct
 import types
+import warnings
 from pathlib import Path
 
 import pytest
@@ -1146,7 +1147,10 @@ def test_function_cases(entry):
             refuses(lambda: call_function(fn, path, kwargs), case["refusal"])
             continue
         wanted = tuple(e["name"] for e in case.get("expect", []))
-        out = by_name(path, call_function(fn, path, kwargs), wanted)
+        # (audit owed-py: the call's warnings are kept: a "python_hidden" output is carried by the call's warning)
+        with warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter("always")
+            out = by_name(path, call_function(fn, path, kwargs), wanted)
         # a process-state function (the entry's twice false: set_numeric_profile answers the default it replaces) is
         # called once; the second call was made for every function and changed the process for the later cases
         again = by_name(path, call_function(fn, path, kwargs), wanted) if entry.get("twice") else None
@@ -1154,10 +1158,18 @@ def test_function_cases(entry):
         for expect in case.get("expect", []):
             if slot_of(path).forms.get(expect["name"], {}).get("python_hidden"):
                 # lane owed-py (the manifest's "python_hidden": solve's singular): Python's answer leaves this output
-                # out (numpy's solve returns x; a singular matrix is the call's RuntimeWarning), so its expectation is
-                # LEFT with that reason, never passed silently; the other expectations of the case are checked
-                left.append("%s: %s is not in Python's answer (python_hidden)" % (case.get("source") or "",
-                                                                                  expect["name"]))
+                # out (numpy's solve returns x). Audit owed-py: it is CHECKED through the call's warning, which carries
+                # it (the core's RESULT notice, x_decomp/fn_entry.mojo `_singular_notice`): a nonzero diagonal number
+                # i is the RuntimeWarning "Diagonal number i is exactly zero. Singular matrix.", 0 is no such warning
+                # (was LEFT, so the expectation could never fail)
+                texts = [str(w.message) for w in caught if issubclass(w.category, RuntimeWarning)]
+                for i in expect.get("values") or [0]:
+                    said = "Diagonal number %d is exactly zero. Singular matrix." % int(i)
+                    if int(i):
+                        assert said in texts, (path, expect["name"], case.get("source"), "no warning", said, texts)
+                    else:
+                        assert not any("is exactly zero. Singular matrix." in t for t in texts), (
+                            path, expect["name"], case.get("source"), "a regular matrix warned", texts)
                 continue
             if isinstance(out, dict) and set(out) <= set(slot_of(path).out_names):
                 got = expected_of(out, expect["name"], path)
