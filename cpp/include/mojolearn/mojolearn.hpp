@@ -4211,16 +4211,15 @@ private:
 
     void require() const {
         if (state_ == 0) {
-            // lane thin8-g1 (core9): a class that states its words after close (manifest "closed_text") refuses in them
-            if (const char *closed = closed_text()) throw Error(closed);
-            throw Error("ValueError: mojolearn: this " + std::string(estimator_) +
-                        " model is empty (moved from or reset): it has no core state");
+            // lane del-g1 (core12): the core's words for a closed model of this class (its schema's own, else "this
+            // <Class> has been closed"), asked on the refusal path only; no words of the adapter's own
+            throw Error(detail::answer(
+                [&](auto buf, std::int64_t cap, std::int64_t *n) {
+                    return mojolearn_estimator_closed_text(estimator_, buf, cap, n);
+                },
+                "estimator_closed_text"));
         }
     }
-
-    /// The class's refusal after reset() in Python's words (manifest "closed_text"), or nullptr: a generated class that
-    /// states them overrides it. Read on the refusal path only.
-    virtual const char *closed_text() const noexcept { return nullptr; }
 
     /// y AS THE CALLER HOLDS IT (ABI 14, lane adapters2; core-labels-out row 4): MOJOLEARN_CLASSES_GIVEN, so the core
     /// routes it by the method's schema (labels encoded, targets cast, a y taken as given kept) and refuses in its words.

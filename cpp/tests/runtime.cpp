@@ -89,7 +89,7 @@ void ownership() {
     CHECK(!a.valid() && a.handle() == 0);
     CHECK(b.handle() == ha);
     check::expect_error(__LINE__, [&] { (void)a.fitted_digest(); },
-                        "ValueError: mojolearn: this KMeans model is empty (moved from or reset): it has no core state",
+                        "RuntimeError: this KMeans has been closed",
                         "a moved-from model refuses calls");
 
     // move assignment frees the old state of its target
