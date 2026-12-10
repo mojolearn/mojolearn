@@ -747,15 +747,12 @@ def replay_device(r: CaseRecord, cpu_column: Bool) raises -> Int:
 # ---- THE MEMBER CASES (kind M; lane mrun-g3, 2026-12-09): the C interpreter src/capi/tests/member_cases_run.h (its
 # function named beside each piece below) through the Mojo API's PUBLIC `Member`: made by name (mc_make), a method by
 # its schema words (mc_method: `fit` / `partial_fit`; a fit output kept as a RESULT `fit_result`, else written into the
-# core-sized dst `fit_output`; a method with an array block `call_admit_named`; any other `call_result`, every output
-# kept by the core), `attribute` (mc_attribute_field), `save` + `Member.format`, `Member.load`, `clone`, `set_params`,
-# `digest`. No per-case code (docs/plans/CONFORMANCE_MEMBER_CASES.md). Every expectation word the C implements is
-# implemented with its meaning; what this API cannot run is reported SKIPPED with the case's name, never passed:
-#   - `dtype` of an attribute: the Mojo API reads an attribute by name as its values (attribute_as_f64) and its raw
-#     bytes, never with its stored dtype (the generated accessors carry it); the check is skipped, the rest run;
-#   - a method taking X / y / sample_weight beside an array block, or a block array of rank above 2: the admit call
-#     (`call_admit_named`) takes no X and views of rank 1 or 2 (the rest of the case is skipped).
-# A failure prints `FAIL member case <lane>.<name> call <k> (<op>): ...`; the run raises after the counts when any case
+# core-sized dst `fit_output`; a method with an array block `call_admit_arrays`, X / y / sample_weight beside it and
+# block arrays of any rank; any other `call_result`, every output kept by the core), `attribute` (mc_attribute_field:
+# `attribute_stored`, its dtype answered), `save` + `Member.format`, `Member.load`, `clone`, `set_params`, `digest`.
+# No per-case code (docs/plans/CONFORMANCE_MEMBER_CASES.md). Every expectation word the C implements is implemented
+# with its meaning; nothing is skipped (lane mojo-fix closed the two SKIP forms: an attribute's dtype, and X beside a
+# block or a block array above rank 2). A failure prints `FAIL member case <lane>.<name> call <k> (<op>): ...`; the run raises after the counts when any case
 # failed. Serial by nature: one case's calls are one walk of its states (the cases are independent records).
 # (Lane mojo-audit, after mojo-over-c: a method's words come from the C entries mojolearn_estimator_method / _output, as
 # the C runner reads them, and a RESULT's fields are read by name through mojolearn_result_get / _shape: NamedOutputs
@@ -827,7 +824,7 @@ struct MOutcome(Movable):
 struct MCase(Movable):
     """One case being run (mc_case): its named results (`names` -> kind 1 a state in `states`, 2 an answer in `outs`),
     the input buffers kept to its end (the header's BORROWED INPUTS rule: GCNConv's forward reads x until its
-    backward), its failure and skip counts, and where it is."""
+    backward), its failure count, and where it is."""
 
     var lane: String
     var name: String
@@ -839,8 +836,6 @@ struct MCase(Movable):
     var outs: List[MOut]
     var keep: List[List[UInt8]]
     var fails: Int
-    var skips: Int
-    var stop: Bool
     var call: Int
     var op: String
 
@@ -855,8 +850,6 @@ struct MCase(Movable):
         self.outs = List[MOut]()
         self.keep = List[List[UInt8]]()
         self.fails = 0
-        self.skips = 0
-        self.stop = False
         self.call = -1
         self.op = String("make")
 
@@ -871,12 +864,6 @@ def _mc_fail(mut c: MCase, text: String):
     """mc_fail"""
     print("FAIL " + _mc_where(c) + ": " + text)
     c.fails += 1
-
-
-def _mc_skip(mut c: MCase, text: String):
-    """A word this API cannot run: SKIPPED with the case's name."""
-    print("SKIP " + _mc_where(c) + ": " + text)
-    c.skips += 1
 
 
 def _mc_slot(c: MCase, name: String) -> Int:
@@ -1272,11 +1259,23 @@ def _mc_texts_bytes(r: CaseRecord, data: Int) -> List[UInt8]:
     return out^
 
 
-def _mc_array(mut c: MCase, r: CaseRecord, a: Int, to: String) raises -> MemberMatrix:
-    """mc_arrays: one input array as the view its place takes (x: rank 1 n x 1, rank 2 r x c, rank 3 n x t*f with t
-    steps; y: rank 1 n x 1, rank 2 r x c; weights: its count; the block: rank 1 (cols 0) or 2), its bytes kept by the
-    case to its end. A ref "$k.field" is that output's bytes as stored, its dtype and shape (an attribute's, whose
-    dtype the API does not answer: its float64 values). A raise starting "SKIP " is a form this API cannot take."""
+struct MBuf(Movable):
+    """One input array of a call (mc_array): its first element's address (0: no elements), extents and dtype word; its
+    bytes are kept by the case (`MCase.keep`) to its end."""
+
+    var data: Int
+    var shape: List[Int]
+    var dtype: Int
+
+    def __init__(out self, data: Int, var shape: List[Int], dtype: Int):
+        self.data = data
+        self.shape = shape^
+        self.dtype = dtype
+
+
+def _mc_buffer(mut c: MCase, r: CaseRecord, a: Int) raises -> MBuf:
+    """mc_arrays: one input array's bytes, extents and dtype, kept by the case to its end. A ref "$k.field" is that
+    output's bytes as stored, its dtype and shape (an attribute's too: Member.attribute_stored answers its dtype)."""
     var key = r.text(r.get(a, "key"))
     var source = r.text(r.get(a, "ref"))
     var dtype = -1
@@ -1304,29 +1303,32 @@ def _mc_array(mut c: MCase, r: CaseRecord, a: Int, to: String) raises -> MemberM
             buf = _mc_texts_bytes(r, r.get(a, "data"))
         else:
             buf = _mc_bytes(r, r.get(a, "data"), dtype)
-    var rank = len(shape)
+    var data = Int(buf.unsafe_ptr()) if len(buf) > 0 else 0
+    c.keep.append(buf^)  # (the heap buffer `data` points at does not move with the List value)
+    return MBuf(data, shape^, dtype)
+
+
+def _mc_array(mut c: MCase, r: CaseRecord, a: Int, to: String) raises -> MemberMatrix:
+    """mc_arrays: one input array as the view its place takes (x: rank 1 n x 1, rank 2 r x c, rank 3 n x t*f with t
+    steps; y: rank 1 n x 1, rank 2 r x c; weights: its count). A block array is not a view: `_mc_buffer` (any rank)."""
+    var b = _mc_buffer(c, r, a)
+    var rank = len(b.shape)
     var count = 1
     for k in range(rank):  # small-loop(the array's extents)
-        count *= shape[k]
-    var rows = shape[0] if rank > 0 else 1
+        count *= b.shape[k]
+    var rows = b.shape[0] if rank > 0 else 1
     var cols = 1
     var steps = 0
-    if to == "block":
-        if rank > 2:
-            raise Error("SKIP array " + key + " of rank " + String(rank) + ": the Mojo admit call takes block views "
-                + "of rank 1 or 2")
-        cols = shape[1] if rank == 2 else 0
-    elif to == "weights":
+    if to == "weights":
         rows = count
-    elif dtype != RESULT_DTYPE_TEXT and rank >= 2:
-        cols = shape[1]
+    elif b.dtype != RESULT_DTYPE_TEXT and rank >= 2:
+        cols = b.shape[1]
         if rank == 3 and to == "x":
-            cols = shape[1] * shape[2]
-            steps = shape[1]
-    var view = MemberMatrix(Int(buf.unsafe_ptr()) if len(buf) > 0 else 0, rows, cols, dtype)
+            cols = b.shape[1] * b.shape[2]
+            steps = b.shape[1]
+    var view = MemberMatrix(b.data, rows, cols, b.dtype)
     if steps > 1:
         view.steps = steps
-    c.keep.append(buf^)  # (the heap buffer the view points at does not move with the List value)
     return view
 
 
@@ -1341,13 +1343,10 @@ def _mc_error(mut c: MCase, text: String) -> MOutcome:
     return o^
 
 
-def _mc_broken_or_skip(mut c: MCase, text: String) -> MOutcome:
-    """A runner-side problem: a "SKIP " form this API cannot take (the rest of the case is skipped), else a failure."""
-    if text.startswith("SKIP "):
-        _mc_skip(c, String(text[byte = 5 : text.byte_length()]) + " (the rest of the case is skipped)")
-        c.stop = True
-    else:
-        _mc_fail(c, text)
+def _mc_broken(mut c: MCase, text: String) -> MOutcome:
+    """A runner-side problem (MC_BROKEN): a failure, never read as the core's refusal. (Lane mojo-fix: the SKIP forms
+    went: the API takes X beside a block and block arrays of any rank.)"""
+    _mc_fail(c, text)
     return MOutcome(MC_BROKEN)
 
 
@@ -1360,7 +1359,10 @@ def _mc_method(mut c: MCase, r: CaseRecord, call: Int, k: Int, name: String) rai
     var x = MemberMatrix()
     var y = MemberMatrix()
     var w = MemberMatrix()
-    var blocks = List[MemberMatrix]()
+    # the method's declared arrays (the block): any rank, laid out by the Mojo API's one packer (lane mojo-fix)
+    var datas = List[Int]()
+    var shapes = List[List[Int]]()
+    var dtypes = List[Int]()
     var block_keys = List[String]()
     try:
         _mc_values(c, r, r.get(call, "values"), keys, values)
@@ -1368,18 +1370,20 @@ def _mc_method(mut c: MCase, r: CaseRecord, call: Int, k: Int, name: String) rai
         for j in range(r.size(arrays)):  # small-loop(the call's arrays)
             var a = r.at(arrays, j)
             var to = r.text(r.get(a, "to"))
-            var view = _mc_array(c, r, a, to)
             if to == "x":
-                x = view
+                x = _mc_array(c, r, a, to)
             elif to == "y":
-                y = view
+                y = _mc_array(c, r, a, to)
             elif to == "weights":
-                w = view
+                w = _mc_array(c, r, a, to)
             else:
-                blocks.append(view)
+                var b = _mc_buffer(c, r, a)
+                datas.append(b.data)
+                shapes.append(b.shape.copy())
+                dtypes.append(b.dtype)
                 block_keys.append(r.text(r.get(a, "key")))
     except err:
-        return _mc_broken_or_skip(c, String(err))
+        return _mc_broken(c, String(err))
     var classes = _mc_int(r, r.get(call, "classes"))
     var cls = c.states[k].estimator()
     if cls.byte_length() == 0:
@@ -1412,17 +1416,18 @@ def _mc_method(mut c: MCase, r: CaseRecord, call: Int, k: Int, name: String) rai
     _ = len(cls_c)
     _ = len(name_c)
     _ = len(name_buf)
-    if len(blocks) > 0 and (x.given() or y.given() or w.given()):
-        return _mc_broken_or_skip(c, "SKIP " + name + ": X / y / sample_weight beside an array block: the Mojo admit "
-            + "call takes no X")
     var o = MOutcome(MC_OK)
     o.has_out = True
     o.answer.method = True
     try:
-        if len(blocks) > 0:
+        if len(datas) > 0 and op != MEMBER_OP_PARTIAL_FIT:
+            # mc_method: a method with block arrays (a partial step is the fit entry's, as C) is one call_named with X / y / sample_weight beside the block, no
+            # dst, the RESULT kept; its flags the method's query + 1, a FIT's its fit output (query = fit_output - 1)
             var answered = List[Int64]()
-            _mc_take(o.answer, c.states[k].call_admit_named(op, query, keys, values, blocks, block_keys, List[Bool](),
-                                                         answered))
+            var made = List[Int]()
+            var q = fit_output - 1 if op == MEMBER_OP_FIT else query
+            _mc_take(o.answer, c.states[k].call_admit_arrays(op, q, x, y, w, keys, values, datas, shapes, dtypes,
+                                                          block_keys, List[Bool](), List[String](), answered, made))
         elif op == MEMBER_OP_PARTIAL_FIT:
             c.states[k].partial_fit(x, y, w, classes, keys, values)
         elif op == MEMBER_OP_FIT and fit_output == 0:
@@ -1788,7 +1793,7 @@ def _mc_make_self(mut c: MCase, r: CaseRecord) raises -> Bool:
 
 def replay_member(r: CaseRecord) raises -> Int:
     """One member record (kind M), mc_run_case: 1 replayed and passed, -1 failed (FAIL lines printed), 0 skipped
-    (another column, or a word this API cannot run: SKIP lines printed)."""
+    (another column: a SKIP line printed)."""
     var c = MCase(r.text(r.get(0, "lane")), r.text(r.get(0, "name")), _mc_case_dir())
     var column = r.text(r.get(0, "column"))
     var here = _mc_column(column)
@@ -1811,8 +1816,6 @@ def replay_member(r: CaseRecord) raises -> Int:
             if _mc_make_self(c, r):
                 var calls = r.get(0, "calls")
                 for k in range(r.size(calls)):  # driver-loop: over the case's calls (one walk of its states)
-                    if c.stop:
-                        break
                     c.call = k
                     _mc_call(c, r, r.at(calls, k))
         except err:
@@ -1820,8 +1823,6 @@ def replay_member(r: CaseRecord) raises -> Int:
     _ = len(c.keep)  # (every input buffer alive to the case's end; the states are freed with `c`)
     if c.fails > 0:
         return -1
-    if c.skips > 0:
-        return 0
     return 1
 
 
