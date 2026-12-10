@@ -31,7 +31,7 @@ def _raised(text: String, words: String) raises:
 
 
 def test_refusal_field_round_trip() raises:
-    var text = String("ValueError: 2 nodes of m.onnx cannot be imported:\n  a (Foo): no rule\n  b (Bar): no rule")
+    var text = String("UnsupportedModel: 2 nodes of m.onnx cannot be imported:\n  a (Foo): no rule\n  b (Bar): no rule")
     var full = text + refusal_field("source", "/data/m.onnx")
     require(refusal_message(full) == text, "the message before the field lines is the refusal unchanged")
     require(refusal_field_value(full, "source") == "/data/m.onnx", "the source field reads back")
@@ -50,9 +50,9 @@ def test_import_problems_refusal_carries_its_source() raises:
     except e:
         text = String(e)
     # (no problem records: every one names an operation vacuously, so the noun is "nodes")
-    require(text.startswith("ValueError: 0 nodes of net.onnx cannot be imported:"), "import refusal words: " + text)
+    require(text.startswith("UnsupportedModel: 0 nodes of net.onnx cannot be imported:"), "import refusal words: " + text)
     require(refusal_field_value(text, "source") == "/models/net.onnx", "UnsupportedModel.source: " + text)
-    _raised(refusal_message(text), String("ValueError: 0 nodes of net.onnx cannot be imported:"))
+    _raised(refusal_message(text), String("UnsupportedModel: 0 nodes of net.onnx cannot be imported:"))
 
 
 def test_shared_admission_refusals_are_value_errors() raises:
