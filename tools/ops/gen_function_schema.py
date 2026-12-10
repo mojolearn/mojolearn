@@ -2727,6 +2727,7 @@ def conformance_entry(gen, f, cases=(), estimator_cases=()):
     given = (f.get("conformance") or {}).get("refusal")
     if given is not None:
         entry["refusal"] = dict(given)
+        entry["refusal"]["text"] = gen.classed(given.get("text"))  # lane core9: as the C library records it
     else:
         try:
             entry["refusal"] = gen.refusal_case(dict(as_estimator(f), name=f["name"]))
@@ -2746,8 +2747,9 @@ def conformance_entry(gen, f, cases=(), estimator_cases=()):
 def inline_case(c):
     """A lane's case as data (lane P3-W1B): its values, its arrays with their elements, its expectations and refusal,
     and `source` (where the expectations come from: an oracle fixture or a source file:line, for a person)."""
+    # lane core9: the expected refusal as the C library records it (the default class word, gen_member_schema.classed)
     out = {"source": c["fixture"], "values": c.get("values", []), "arrays": c.get("arrays", []),
-           "expect": c.get("expect", []), "refusal": c.get("refusal")}
+           "expect": c.get("expect", []), "refusal": member_schema().classed(c.get("refusal"))}
     if c.get("column", "any") != "any":
         out["column"] = c["column"]  # p1a W4 (lane wire-gen): replayed by a GPU library only
     return out

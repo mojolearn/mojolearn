@@ -7022,6 +7022,36 @@ KIND_NAMES = ["int", "float", "bool", "str", "None"]
 CASE_VALUES = [7, 0.5, True, "bogus", None]  # one value per kind; displays Python and Mojo print alike
 TYPE_NAMES = ["int", "float", "bool", "str", "NoneType"]
 
+#: lane core9 (2026-12-09): THE DEFAULT EXCEPTION CLASS, mirrored. The C library records a refusal text that does not
+#: start with one of these class words and ": " with "ValueError: " in front (src/capi/capi_error.mojo
+#: CAPI_CLASS_WORDS / `capi_error_classed`: the old package raised ValueError for a text naming no class). An expected
+#: refusal text of a case is compared with what the library records, so it passes through `classed` here (one rule,
+#: the same list; tools/tests/test_gen_member_schema_classed.py keeps the two lists equal).
+CLASS_WORDS = frozenset((
+    "ArithmeticError AssertionError AttributeError BlockingIOError BrokenPipeError BufferError BytesWarning "
+    "ChildProcessError ConnectionAbortedError ConnectionError ConnectionRefusedError ConnectionResetError "
+    "CrossVendorMismatch DeprecationWarning EOFError EncodingWarning EnvironmentError Exception ExceptionGroup "
+    "FileExistsError FileNotFoundError FloatingPointError FutureWarning GradcheckError HostIForestKernelError "
+    "IOError ImportError ImportWarning IndentationError IndexError InterruptedError IsADirectoryError KeyError "
+    "LinAlgError LookupError MemoryError ModuleNotFoundError NameError NotADirectoryError NotFittedError "
+    "NotImplementedError OSError OverflowError PendingDeprecationWarning PermissionError ProcessLookupError "
+    "PythonFinalizationError RecursionError ReferenceError ResourceWarning RuntimeError RuntimeWarning "
+    "StopAsyncIteration StopIteration SyntaxError SyntaxWarning SystemError TabError TimeoutError TypeError "
+    "UnboundLocalError UnicodeDecodeError UnicodeEncodeError UnicodeError UnicodeTranslateError UnicodeWarning "
+    "UnsupportedModel UserWarning ValueError Warning ZeroDivisionError").split())
+_CLASS_WORD_RE = re.compile(r"^([A-Za-z_][A-Za-z0-9_]{0,63}): ")
+
+
+def classed(text):
+    """`text` as the C library records it: unchanged when empty, not a str, or starting with a CLASS_WORDS word and
+    ": "; else "ValueError: " + text."""
+    if not isinstance(text, str) or not text:
+        return text
+    found = _CLASS_WORD_RE.match(text)
+    if found and found.group(1) in CLASS_WORDS:
+        return text
+    return "ValueError: " + text
+
 
 def display(kind, value):
     """(repr, str) as core/member_schema.mojo `schema_repr` / `schema_str` print them."""
@@ -7072,7 +7102,7 @@ def refusal_case(e):
                 text = (text.replace("{repr}", shown).replace("{str}", plain).replace("{type}", TYPE_NAMES[k])
                         .replace("{estimator}", e["name"]))
                 return {"param": p["name"], "kind": KIND_NAMES[k], "value": CASE_VALUES[k], "stage": p["stage"],
-                        "text": text}
+                        "text": classed(text)}
     raise SchemaError("%s: no parameter refuses any kind: give the estimator a conformance refusal" % e["name"])
 
 
