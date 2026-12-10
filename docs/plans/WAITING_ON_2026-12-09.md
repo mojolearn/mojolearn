@@ -24,42 +24,49 @@ in every language (no adapter +1); "no position" is -1 from the core everywhere;
 the four R single-cell helpers are deleted; generated wrappers emit parameter data once (Go table; Rust / C++ typed
 setters, docs once; Python and MATLAB public form unchanged); `device='cpu'` on a GPU library is served by the core.
 
-WAVE 6, STATE AT 03:30 ON 2026-12-10 (integration head 890e00e27a + this note, pushed; generators and checks pass,
-check_layering a=0 b=138, tool tests 1,407 pass; NOTHING COMPILED). Briefs `<lane>.md`, results `<lane>-RESULT.md` in
-`~/mojolearn-evidence/briefs-20261209/`; merge with `ops/merge_lane.sh <lane>...` there (no lane name: regenerate,
-check and test only); `ops/list_case_errors.py <out>` lists every case the generator rejects.
+WAVE 6 IS MERGED. STATE AT 05:30 ON 2026-12-10 (integration head ef36acde04 + this note, pushed, = `lane/everything`;
+1,060 commits since bdcbf79818; generators and checks pass, check_layering a=0 b=138, tool tests 1,408 pass; NOTHING
+COMPILED OR RUN: every Mojo line, every adapter line and every case written since the afternoon of 2026-12-09 is
+unbuilt). No lane is running. Briefs `<lane>.md`, results `<lane>-RESULT.md` in
+`~/mojolearn-evidence/briefs-20261209/`; `ops/merge_lane.sh` there merges, regenerates, checks and tests.
 
-MERGED since the 00:45 note: core12, del-py / del-g1 / del-g2 / del-g3, lock-audit (three lanes), core-audit3, del2,
-meta-cross, lock-fix2, final-core, final-adapt; the parity fixtures (three generators run, packed); README /
-CHANGELOG / SUPPORT_MATRIX / docs-site counts (435 estimators, 562 functions).
-What that added: every array list refuses a None item in the core; the closed-model words, the out= check and the
-class count on a fit are the core's; a nested meta-estimator made by the other library is built through that
-library's own clone entry (Pipeline / ensemble served; search, and the outer's clone / save, in lane meta-rest);
-races found and fixed by the lock audit (the RBF and neighbors device stages shared across device contexts, the
-CausalLM generation counter, the GEMM host pool, the lowbit workspace, a scratch buffer, the device buffer pool
-matched by size only); device-0-pinned families take device 0's lock for member calls; dead code with unlocked
-shared lists deleted. `_runtime.py` 6,9xx lines; 1,218 member cases; C smoke 22,624 lines in 77 headers.
-The 5-hour account limit was hit a second time (about 01:20); lanes resumed with SendMessage. The first run of lane
-lock-audit hung at its first step for 3.5 hours (no commit, message undelivered): the orchestrator stopped it and
-relaunched it in the same worktree, split in three by family.
+MERGED since the 03:30 note: meta-rest, pin-rest, src-out, driver-ctx, driver-ctx2, dead-run, caps-behind-c,
+caps2-core, caps2-adapt, arrow-y; the native check runner's marker rule (line 2, or 3 after a copyright line: four
+checks had been silently skipped; the copyright commit would have hidden all of them).
+What that added: the nested meta-estimator made by the other library is served for Pipeline / ensemble / search,
+with clone, pickle, save and load (the last device request the old package served that the core refused); device-0
+pinned families take the caller's lock then device 0's; each multi-GPU driver has its own context per (caller
+device, target device); 14 benchmark / probe files moved out of `src/`; 71 + 23 dead binding-era modules deleted;
+four lost capabilities wired behind C (Arrow columns as y / sample_weight / arrays, IDNA host names, the resident
+scope's label-code cache, categoricals of numbers), `resample` with datetime and text arrays.
+Numbers: 1,218 member cases; C smoke 22,624 lines in 77 headers (37,522 in 87 at the start); 1,193 native check
+files (the runner finds 1,158 marked checks); `_runtime.py` 7,199 lines; generated estimators Rust 27,671, Go 35,244,
+C++ 18,231, Python 36,057.
 
-RUNNING (3):
+NEXT: THE ONE COMPILE ROUND (section 3), in this order:
+1. Local front end only (the laptop cannot code-generate the whole C library: memory note
+   laptop-cannot-codegen-full-capi-dec6): `bash tools/compile_slot.sh bash tools/ops/capi_build.sh --compile-check`
+   with memory and disk watched; stop it when the log goes quiet with no error; fix every front-end error it names;
+   repeat until the front end is clean.
+2. CPU box (32 cores; `~/mojolearn-evidence/build-20261206/boxround-b2.sh` is the last round's script): the split
+   build, the single-library build with owned host math, both smokes, the native checks (all 1,158), the nine
+   adapters' conformance runners over the 1,218 member cases and the function cases, the Python adapter's tests.
+   Also there: the Mojo trait-default trial (`src/mojo_api/tests/trait_default_trial.mojo`); the two-thread lock
+   checks (`lock_device_*`, `core10_lock_check`, `lock_device_block_busy_check`, `lock_device_root0_check`,
+   `lock_device_driver_ctx_check`); `tools/ops/wheel_verify_smoke.sh`; the values the conversion lanes left to be
+   printed once by a program (RUN OWED in conv-a / conv-b / conv-c / cases-fix RESULT files).
+3. One fix wave for everything the round shows; rebuild; then the GPU round (section 4): also two libraries in one
+   directory (device='cpu' on a GPU install; the nested meta from the other library; RUN OWED in meta-cross /
+   meta-rest / final-core), and a two-GPU box for the context and lock checks (lock-fix2 / pin-rest / driver-ctx).
+4. After it builds and smokes: fast-forward main; the copyright-line commit; the decision on committing generated
+   output.
 
-| Lane | Work |
-|---|---|
-| meta-rest | a search over a base holding a nested meta from the other library; the outer's clone and fitted save / load (a core-to-ensemble seam, archive version bump) |
-| pin-rest | the remainder of device-0 pinning: 13 published entries and eight more families; every fixed-device context in the tree checked against the lock taken for it |
-| src-out | everything under `src/` that no product build, check, tool or workflow reaches: benchmark / experiment / probe programs moved to `bench/` or `tools/`; dead product code listed, not deleted |
-
-QUEUE BEFORE THE COMPILE:
-1. After those three: the 138 rule-b layering edges (wide: import edits across product modules; alone on the tree).
-2. A last regenerate / check / test, the plan file and handoff brought current.
-3. THEN the one compile round (section 3). In it also: the Mojo trait-default trial
-   (`src/mojo_api/tests/trait_default_trial.mojo`, template switch COMPACT_COMMON off); the two-thread lock checks
-   (`lock_device_*`, `core10_lock_check`, `lock_device_block_busy_check`); `tools/ops/wheel_verify_smoke.sh`; the RUN
-   OWED lists of conv-a / conv-b / conv-c / cases-fix (values printed once by a program) and of meta-cross /
-   meta-rest / final-core / lock-fix2 / pin-rest (two libraries in one directory; a two-GPU box); then the
-   copyright-line commit and the decision on committing generated output.
+NOT DONE BEFORE THE COMPILE, WITH THE REASON:
+- The 138 rule-b layering edges. The orchestrator triaged them (2026-12-10): 83 distinct imported modules; only 3 of
+  them (5 edges) could be declared leaves as they stand; the other 133 edges need code moved or groups redrawn
+  (autograd's model / ops_api / model_execution imported by the sequence family: 43 edges; the ensemble /
+  model_selection / x_prep / metrics cluster: about 60; capi split units importing family modules: 17). No
+  behaviour depends on it and the build tolerates the edges today; it is a design task to do with a compiler.
 
 AFTER THE FIRST BUILD (each with its exact design; two lanes declined to write these unseen): core10-RESULT.md K1-K5
 (five mechanisms that change a result layout every language reads) and F1-F10 (ten answer forms, to be built beside
