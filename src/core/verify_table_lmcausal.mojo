@@ -599,7 +599,7 @@ def _lane_18() raises -> VerifyLane:
     call_0.keys.append(String("max_tokens"))
     call_0.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(8), String("")))
     lane.calls.append(call_0^)
-    var call_1 = VerifyCall(String("step"))
+    var call_1 = VerifyCall(String("forward"))
     call_1.ref_keys.append(String("state"))
     call_1.ref_calls.append(0)
     call_1.arrays.append(VerifyArray(String("ids"), 2, _shape([Int64(1), Int64(2)]), verify_hex_bytes(String("0100000002000000"))))
