@@ -23,6 +23,7 @@ and kinds, a few dozen), never data."""
 from std.os import getenv
 from std.sys.defines import get_defined_int
 from core.shared_slot import SharedSlot
+from core.registry_lock import RegistryLock, RegistryHold
 
 comptime PROFILE_FORWARD = 0
 comptime PROFILE_BACKWARD = 1
@@ -154,23 +155,48 @@ struct LaunchProfile(Copyable, Defaultable, Movable):
 comptime X_LAUNCH_PROFILE = SharedSlot[LaunchProfile, "MojolearnLaunchProfileV2"]
 
 
+struct _LaunchProfileLock(Defaultable, Movable):
+    # THE TABLE'S LOCK (lock-audit, 2026-12-10). The table is process-wide and its rows are Lists that grow: two
+    # MEMBER_GIL_FREE states (two mlp / forecast_seq fits on two threads, the CPU column's HostExec or two devices'
+    # DeviceExec) would append to them at once in a profile build. A separate slot (the table stays Copyable for the
+    # snapshot); held for one table step, a leaf (core/registry_lock.mojo). Reached only with the profile on
+    # (`-D MOJOLEARN_AG_PROFILE`): the default build never calls these.
+    var lock: RegistryLock
+
+    def __init__(out self):
+        self.lock = RegistryLock()
+
+
+comptime _LAUNCH_PROFILE_LOCK = SharedSlot[_LaunchProfileLock, "MojolearnLaunchProfileLockV1"]
+
+
+def _profile_lock_at() raises -> Int:
+    return _LAUNCH_PROFILE_LOCK.get_or_create_ptr()[].lock.at()
+
+
 def launch_profile_record(op: Int, n: Int, ns: Int, level: Int) raises:
     """One launch of `op` over `n` elements (`ns` host nanoseconds at level 2)."""
     var p = X_LAUNCH_PROFILE.get_or_create_ptr()
+    var hold = RegistryHold(_profile_lock_at())
     p[].record(op, n, ns, level)
+    hold.give()
 
 
 def launch_profile_record_shape(op: Int, route: Int, m: Int, n: Int, k: Int, ns: Int) raises:
     """One launch of GEMM code `op` on `route` for an m x n x k product (its
     launch is also counted by `launch_profile_record`)."""
     var p = X_LAUNCH_PROFILE.get_or_create_ptr()
+    var hold = RegistryHold(_profile_lock_at())
     p[].record_shape(op, route, m, n, k, ns)
+    hold.give()
 
 
 def launch_profile_record_drain(ns: Int) raises:
     """One synchronize on a drained queue took `ns` host nanoseconds."""
     var p = X_LAUNCH_PROFILE.get_or_create_ptr()
+    var hold = RegistryHold(_profile_lock_at())
     p[].record_drain(ns)
+    hold.give()
 
 
 def launch_profile_wall_us() -> Int:
@@ -196,16 +222,25 @@ def launch_profile_wall_us() -> Int:
 def launch_profile_mark(phase: Int, kind: Int) raises:
     """Attribute the launches since the last mark to (phase, kind)."""
     var p = X_LAUNCH_PROFILE.get_or_create_ptr()
+    var hold = RegistryHold(_profile_lock_at())
     p[].mark(phase, kind)
+    hold.give()
 
 
 def launch_profile_snapshot() raises -> LaunchProfile:
     """A copy of the process-wide table (pending launches still pending)."""
     var p = X_LAUNCH_PROFILE.get_or_create_ptr()
-    return p[].copy()
+    var hold = RegistryHold(_profile_lock_at())
+    var snap = p[].copy()
+    hold.give()
+    return snap^
 
 
 def launch_profile_reset() raises:
     """Clear the process-wide table."""
     var p = X_LAUNCH_PROFILE.get_or_create_ptr()
-    p[] = LaunchProfile()
+    var fresh = LaunchProfile()
+    var hold = RegistryHold(_profile_lock_at())
+    swap(p[], fresh)
+    hold.give()
+    _ = fresh^  # the old rows are freed after the table step
