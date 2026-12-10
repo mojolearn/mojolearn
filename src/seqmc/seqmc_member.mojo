@@ -55,7 +55,6 @@ THE STATE STORE: a process-wide store of fixed chunks (the core/manifold_member.
 binaries that compile this file share it. LIFETIME: nothing points into a caller's buffer after a call. THE GIL:
 MEMBER_GIL_FREE (the RUN entries are the ones the door calls with the GIL released; the store has its own lock).
 """
-from std.sys.info import size_of
 from std.memory import unsafe_memcpy
 from core.member_abi import (
     MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64,
@@ -69,7 +68,7 @@ from core.member_abi import (
 from core.entry_table import entry_ref_call
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
-from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
+from core.member_store import MemberStore
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_chunk
 from core.host_finite_scan import host_all_finite_f32
@@ -121,8 +120,7 @@ comptime _SPEC_CAPABILITIES = MEMBER_GIL_FREE
 
 
 struct SeqmcMemberSlot(Copyable, Movable, Defaultable):
-    var generation: Int
-    var live: Bool
+    # the store's words (generation, live) are the cell's (core/member_store.mojo, lane store-rollout 2026-12-10)
     var kind: Int
     var words: List[Float64]          # every NEW word (a filter's include its model's)
     var blocks: List[List[Float64]]   # FAMILY + j (j < SEQMC_BLOCKS), float64
@@ -135,8 +133,6 @@ struct SeqmcMemberSlot(Copyable, Movable, Defaultable):
     var has_result: Bool              # ParticleFilter: filter ran
 
     def __init__(out self):
-        self.generation = 0
-        self.live = False
         self.kind = 0
         self.words = List[Float64]()
         self.blocks = List[List[Float64]]()
@@ -154,77 +150,18 @@ struct SeqmcMemberSlot(Copyable, Movable, Defaultable):
         self.has_result = False
 
 
-struct SeqmcMemberStore(Defaultable, Movable):
-    var synchronization: List[Int64]
-    var chunks: List[List[SeqmcMemberSlot]]
-    var free: List[Int]
-    var count: Int
-
-    def __init__(out self):
-        # Side-effect-free even when the process slot's initializers race.
-        self.synchronization = List[Int64](length=2, fill=0)
-        self.chunks = List[List[SeqmcMemberSlot]]()
-        self.free = List[Int]()
-        self.count = 0
-
-
-comptime _STORE = SharedSlot[SeqmcMemberStore, "MojolearnSeqmcMemberStoreV2", 2]  # name V2 with version 2 (lane concurrency, THE RULE)
+# THE STORE (lane store-rollout, 2026-12-10): core/member_store.mojo, the process this file carried as
+# SeqmcMemberStore / _slot_address / _lookup and the store half of _mint (same lock, same handle words, same refusals;
+# FREE's state is freed after the unlock). V3: the store became MemberStoreTable[SeqmcMemberSlot] (generation / live
+# moved from the slot to the store's cell); name and version moved together.
+comptime _STORE = MemberStore[SeqmcMemberSlot, "MojolearnSeqmcMemberStoreV3", 3, "sequential-models", _CHUNK, _INDEX_SPAN]
 comptime _SlotPtr = MutPointer[SeqmcMemberSlot, MutUntrackedOrigin]
 comptime _CallPtr = MutPointer[MemberCall, MutUntrackedOrigin]
 
 
-def _slot_address(index: Int) raises -> Int:
-    # Under the store's lock; a chunk's buffer never grows.
-    var store = _STORE.get_or_create_ptr()
-    return Int(store[].chunks[index // _CHUNK].unsafe_ptr()) + (index % _CHUNK) * size_of[SeqmcMemberSlot]()
-
-
 def _mint(var slot_value: SeqmcMemberSlot) raises -> Int:
-    var store = _STORE.get_or_create_ptr()
-    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
-    shared_slot_lock(lock)
-    try:
-        var index = -1
-        if len(store[].free) > 0:
-            index = store[].free.pop()
-        else:
-            if store[].count >= _INDEX_SPAN - 1:
-                raise Error("RuntimeError: mojolearn: too many live sequential-models member states")
-            if store[].count == len(store[].chunks) * _CHUNK:
-                store[].chunks.append(List[SeqmcMemberSlot](length=_CHUNK, fill=SeqmcMemberSlot()))
-            index = store[].count
-            store[].count += 1
-        var slot = _SlotPtr(unsafe_from_address=_slot_address(index))
-        var generation = slot[].generation + 1
-        slot[] = slot_value^
-        slot[].generation = generation
-        slot[].live = True
-        return generation * _INDEX_SPAN + index + 1
-    finally:
-        shared_slot_unlock(lock)
-
-
-def _lookup(handle: Int, release: Bool) raises -> Int:
-    """The slot address of a live handle; a released, foreign or made-up handle is refused (never a stale read)."""
-    var store = _STORE.get_or_create_ptr()
-    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
-    shared_slot_lock(lock)
-    try:
-        var index = handle % _INDEX_SPAN - 1
-        if handle <= 0 or index < 0 or index >= store[].count:
-            raise Error("NotFittedError: this member state was released or never created")
-        var address = _slot_address(index)
-        var slot = _SlotPtr(unsafe_from_address=address)
-        if not slot[].live or slot[].generation != handle // _INDEX_SPAN:
-            raise Error("NotFittedError: this member state was released or never created")
-        if release:
-            var generation = slot[].generation
-            slot[] = SeqmcMemberSlot()
-            slot[].generation = generation
-            store[].free.append(index)
-        return address
-    finally:
-        shared_slot_unlock(lock)
+    """A new handle holding the state the caller built (outside the store's lock)."""
+    return _STORE.mint(slot_value^)
 
 
 def _class_name(kind: Int) -> String:
@@ -1319,7 +1256,7 @@ def _seqmc_member(operation: Int, address: Int) raises -> Int:
     if operation == MEMBER_OP_CAPABILITIES:
         if call[].state == 0:
             return _HMM_CAPABILITIES | _PF_CAPABILITIES
-        var probe = _SlotPtr(unsafe_from_address=_lookup(call[].state, False))
+        var probe = _SlotPtr(unsafe_from_address=_STORE.lookup(call[].state))
         return _capabilities(probe[].kind)
     if operation == MEMBER_OP_NEW:
         if not call[].params:
@@ -1327,7 +1264,7 @@ def _seqmc_member(operation: Int, address: Int) raises -> Int:
         call[].state = _mint(_new_slot(_F64P(unsafe_from_address=call[].params), call[].param_count))
         return 0
     if operation == MEMBER_OP_FREE:
-        _ = _lookup(call[].state, True)
+        _ = _STORE.release(call[].state)  # the state's lists are freed here, after the store's unlock
         call[].state = 0
         return 0
     if operation == MEMBER_OP_OUTPUTS:
@@ -1335,10 +1272,10 @@ def _seqmc_member(operation: Int, address: Int) raises -> Int:
             call[].out_cols = 0
             call[].out_dtype = MEMBER_F64
             return 0
-        var sized = _SlotPtr(unsafe_from_address=_lookup(call[].state, False))
+        var sized = _SlotPtr(unsafe_from_address=_STORE.lookup(call[].state))
         _outputs(sized, call)
         return 0
-    var slot = _SlotPtr(unsafe_from_address=_lookup(call[].state, False))
+    var slot = _SlotPtr(unsafe_from_address=_STORE.lookup(call[].state))
     var kind = slot[].kind
     var hmm = kind == SEQMC_KIND_CATEGORICAL or kind == SEQMC_KIND_GAUSSIAN
     if operation == MEMBER_OP_FIT:
