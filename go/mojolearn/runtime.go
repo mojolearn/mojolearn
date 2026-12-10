@@ -2444,7 +2444,7 @@ func (m *Model) fit(md *methodInfo, x, y Array, opts []CallOption) (Array, error
 		// the training rows' output in the form the core presents (mojolearn_member_output_form with
 		// MOJOLEARN_SIZE_FIT_OUTPUT: from the settings and THIS X); TEXT labels answered in a RESULT field
 		var viaResult bool
-		out, dv, viaResult, err = m.output(md.fitOutput, C.MOJOLEARN_SIZE_FIT_OUTPUT, xv, yv)
+		out, dv, viaResult, err = m.output(md.fitOutput, C.MOJOLEARN_SIZE_FIT_OUTPUT, xv, yv, false)
 		if err != nil {
 			return nil, err
 		}
@@ -2536,12 +2536,16 @@ func describe(data unsafe.Pointer, dtype, size int64, extents ...int64) *C.mojol
 // core's dtype (a class-coded output of a fit on numeric labels: the labels' own dtype), a Tensor for rank 3. viaResult:
 // the core answers the output in a RESULT field (TEXT labels: MOJOLEARN_CALL_FORM_RESULT), nothing allocated. The
 // caller holds m.mu. (Deleted: the generated dtype and the labels dtype rule, labelsOf's map through classes_.)
-func (m *Model) output(op int64, flags C.int64_t, xv, yv arrayView) (Array, arrayView, bool, error) {
+//
+// keyworded: the call passes keywords. An answer its keywords size (MOJOLEARN_CALL_FORM_KEYWORDS: the spherical
+// transforms' pairs=True) is then read from the RESULT; without keywords it is the dst the form names, written by the
+// core straight into it (audit of lane fix-round2b: no copy of the output for the plain call).
+func (m *Model) output(op int64, flags C.int64_t, xv, yv arrayView, keyworded bool) (Array, arrayView, bool, error) {
 	form, err := m.presentedForm(op, flags, xv, yv)
 	if err != nil {
 		return nil, arrayView{}, false, err
 	}
-	if form[7] == C.MOJOLEARN_CALL_FORM_RESULT {
+	if form[7] == C.MOJOLEARN_CALL_FORM_RESULT || (form[7] == C.MOJOLEARN_CALL_FORM_KEYWORDS && keyworded) {
 		return nil, arrayView{}, true, nil
 	}
 	if form[3] >= 3 {
@@ -2689,7 +2693,7 @@ func (m *Model) call(md *methodInfo, x, y Array, opts []CallOption) (Array, erro
 	state := C.int64_t(m.state.Load())
 	// ask, allocate, call: the same query word for the ask and the call (the ask adds X's steps itself: output)
 	flags := md.queryFlags()
-	out, dv, viaResult, err := m.output(md.op, flags, xv, yv)
+	out, dv, viaResult, err := m.output(md.op, flags, xv, yv, len(keys) > 0)
 	if err != nil {
 		return nil, err
 	}

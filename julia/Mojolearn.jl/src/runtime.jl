@@ -70,6 +70,9 @@ const _CLASSES_GIVEN = Int64(-2)            # y AS THE CALLER HOLDS IT: the core
 const _CALL_FORM_RESULT = Int64(1)          # output_form: no dst, the output is the RESULT's field
 # ABI 15 (lane adapters-thin, THE LIST FORM): no dst, the RESULT holds one array per output of the fit (a LIST)
 const _CALL_FORM_LIST = Int64(2)
+# ABI 15 (audit of lane fix-round2b, MOJOLEARN_CALL_FORM_KEYWORDS): the dst of a call without keywords; a call with
+# keywords reads its RESULT (an answer its keywords size: the spherical transforms' pairs=true)
+const _CALL_FORM_KEYWORDS = Int64(3)
 # ABI 15 (lane adapters-thin, THE FORM OF A RESULT: mojolearn_result_form's form[1]; "@nesting" forms of its paths)
 const _RESULT_FORM_VALUE = Int64(0)
 const _RESULT_FORM_CSR = Int64(5)
@@ -2414,7 +2417,10 @@ function _apply(m::Estimator, s::_Method, X, y, w, kwargs)
     out = _serially(m) do
         form = by_x ? _output_form_x(m, h, s.op, flags, xa) :
                _output_form(m, h, s.op, flags | _steps_word(xa), nrows, xa.cols, Int64(0), Int64(-1))
-        (form[8] == _CALL_FORM_RESULT || form[8] == _CALL_FORM_LIST) &&
+        # (audit of lane fix-round2b: MOJOLEARN_CALL_FORM_KEYWORDS, an answer its keywords size: a call given keywords
+        # reads the RESULT, a call without them writes the dst the core lays out, no copy)
+        (form[8] == _CALL_FORM_RESULT || form[8] == _CALL_FORM_LIST ||
+         (form[8] == _CALL_FORM_KEYWORDS && !isempty(kw.keys))) &&
             return _list_or_value(_call!(m, h, s.op, flags, xa, ya, _NO_ARR, kw, nothing, 0, 0, nothing, true))
         dst, code, held = by_x ? _form_x_array(form) : (_form_array(form)..., nothing)
         _call!(m, h, s.op, flags, xa, ya, wa, kw, dst, form[2], code, nothing, false)

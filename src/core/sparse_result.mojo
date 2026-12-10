@@ -98,6 +98,15 @@ def dense_f32_result(sink: Int, rows: Int, cols: Int, src: Int) raises:
     if count > 0:
         unsafe_memcpy(dest=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=Int(values.unsafe_ptr())),
                       src=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=src), count=count * 4)
+    dense_f32_result_take(sink, rows, cols, values^)
+
+
+def dense_f32_result_take(sink: Int, rows: Int, cols: Int, var values: List[UInt8]) raises:
+    """`dense_f32_result` over words the member wrote straight into a buffer it then hands over (lane fix-round2b:
+    PCA's fit_transform projection, written by its fit into `values`): the `rows` x `cols` float32 row-major words
+    (`values` holds exactly rows * cols * 4 bytes) MOVED into the one rank-2 field "fit_output", no copy."""
+    if sink == 0:
+        raise Error("RuntimeError: mojolearn core: a held fit output has no result list (the caller passes a result)")
     var result = MutPointer[List[ResultArray], MutUntrackedOrigin](unsafe_from_address=sink)
     var field = ResultArray(String("fit_output"), MEMBER_F32, 2, rows, cols, values^)
     # rows x 0 (a forecast at h 0, scikit-learn's (n, 0)) is a ZERO-WIDTH field (core/result_store.mojo `zero_width`):

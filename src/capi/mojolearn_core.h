@@ -1528,6 +1528,17 @@ int64_t mojolearn_member_outputs(int64_t family, int64_t state, int64_t op, int6
  * (mojolearn_member_output_form's form[2]): the core writes output j into dst j, one copy of the answer, no RESULT. A
  * dst of another shape, dtype or home is refused in words before anything is written. */
 #define MOJOLEARN_CALL_FORM_LIST 2
+/* ABI 15 (audit of lane fix-round2b; unreleased, so added in the same bump): THE KEYWORD-SIZED FORM. A method whose
+ * answer's dtype or shape follows a keyword of the call (the spherical transforms: pairs=True answers float32 (re, im)
+ * pairs with a last axis of 2 where the default answers complex64), which a sizing call cannot see (it takes no
+ * keywords): form[7] is MOJOLEARN_CALL_FORM_KEYWORDS and the other words are THE ANSWER OF A CALL WITHOUT KEYWORDS
+ * (mojolearn_member_output_form_x lays it out in X's terms: X's leading axes, then one field's extents). A call
+ * without keywords allocates that dst and passes it, as for MOJOLEARN_CALL_FORM_DST (the core writes straight into
+ * it); a call WITH keywords passes no dst (mojolearn_member_call_named, n_dst 0, result != NULL) and reads the answer
+ * from the RESULT, sized and shaped by the core with the keywords. An adapter that treats the value as
+ * MOJOLEARN_CALL_FORM_DST serves every call without keywords; a keyworded call given such a dst is refused in the
+ * core's words when the keywords change the answer. */
+#define MOJOLEARN_CALL_FORM_KEYWORDS 3
 /* lane thin3-core (rows 23, 29): `features` = MOJOLEARN_FEATURES_VECTOR asks the form for a RANK-1 X of `rows` values;
  * the core reads the method's form of it (one row (1, rows) or one column (rows, 1)) and refuses it for a method that
  * states none, so an adapter sends a vector as it holds it with no sizing word of its own. */

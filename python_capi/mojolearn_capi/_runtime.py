@@ -5308,7 +5308,10 @@ class _Estimator:
             # with X goes through mojolearn_member_output_form_x; the 8-word form is a call without X, or a TABLE /
             # sparse X; lane last-py, core11 R2: a "given" X is described too)
             form = self._output_form(h, slot.op, slot.flags, rows_in, x.cols, ya, x)
-            if form[7] == _W["CALL_FORM_RESULT"] or form[7] == CALL_FORM_LIST:
+            # (audit of lane fix-round2b: MOJOLEARN_CALL_FORM_KEYWORDS, an answer its keywords size: a call given
+            # keywords reads the RESULT, a call without them writes the dst below, laid out by the core)
+            if (form[7] == _W["CALL_FORM_RESULT"] or form[7] == CALL_FORM_LIST
+                    or (form[7] == CALL_FORM_KEYWORDS and kw)):
                 # (lane adapters-thin, row 1: MOJOLEARN_CALL_FORM_LIST, a fit of several outputs: the core answers one
                 # array per output in the RESULT; the list is read as the RESULT says, nothing cut here)
                 return self._result_call(h, slot.op, x, ya, _NO_IN, named, slot.flags)
@@ -6999,6 +7002,8 @@ _DST_CODES = frozenset((DTYPE_F32, DTYPE_F64, DTYPE_I32, DTYPE_I64, DTYPE_U8, DT
 # (lane adapters-thin: `_RESERVED_FIELDS` deleted: mojolearn_result_count / _name list the public fields only)
 #: capi/mojolearn_core.h MOJOLEARN_CALL_FORM_LIST / MOJOLEARN_RESULT_FORM_CSR (lane adapters-thin)
 CALL_FORM_LIST = 2
+#: capi/mojolearn_core.h MOJOLEARN_CALL_FORM_KEYWORDS (audit of lane fix-round2b): a dst without keywords, a RESULT with
+CALL_FORM_KEYWORDS = 3
 RESULT_FORM_CSR = 5
 PRESENT_RESULT = 9
 

@@ -1,0 +1,130 @@
+# SPDX-License-Identifier: Apache-2.0
+"""tools/ops/capi_split.py: the memory admission re-read at every decision, a build of chosen units beside an existing
+build (its peaks and manifest rows kept), and THE SEAMS (a stale unit beside a front is refused). Lane fix-round2b and
+its audit (2026-12-10). Pure functions only: nothing is staged or compiled."""
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools" / "ops"))
+import capi_split as cs  # noqa: E402
+
+
+def _reader(values):
+    """A memory reader answering `values` in turn (the last one again once they run out)."""
+    seq = list(values)
+
+    def read():
+        return seq.pop(0) if len(seq) > 1 else seq[0]
+    return read
+
+
+def test_gate_a_unit_alone_always_starts_and_rereads_its_base():
+    gate = cs.MemoryGate(2.0, read=_reader([-1.0, 40.0]))
+    assert gate.base == -3.0  # the launch reading beside other compilers
+    assert gate.fits(30.0)  # nothing of ours runs: it starts, whatever the reading
+    assert gate.base == 38.0  # and the base is read afresh
+
+
+def test_gate_rereads_memory_freed_by_other_jobs():
+    # launch beside other compilers: 4 GiB for compiles; ours start one at a time until they finish, then several
+    gate = cs.MemoryGate(0.0, read=_reader([4.0, 4.0, 60.0]))
+    assert gate.fits(10.0)
+    gate.start(10.0)
+    # the other jobs finished: 60 GiB free now beside our running unit (whose 10 GiB peak is counted again on top)
+    assert gate.fits(10.0)
+
+
+def test_gate_running_units_do_not_halve_the_parallelism():
+    # 64 GiB while none of ours ran; our unit holds 9 of its 10 GiB peak, so a fresh reading is 55
+    gate = cs.MemoryGate(0.0, read=_reader([64.0, 64.0, 55.0]))
+    assert gate.fits(10.0)
+    gate.start(10.0)
+    assert gate.fits(50.0)  # 10 + 50 <= 64 (base), though 10 + 50 > 55 (fresh)
+
+
+def test_gate_does_not_trust_a_stale_base_when_other_jobs_grew():
+    # 64 GiB while none of ours ran; then another job took 40 GiB: fresh 14 beside our unit (10 GiB peak, 10 held)
+    gate = cs.MemoryGate(0.0, read=_reader([64.0, 64.0, 14.0]))
+    assert gate.fits(10.0)
+    gate.start(10.0)
+    assert not gate.fits(20.0)  # the lane's max(base, fresh) admitted it: 10 + 20 <= 64
+    gate.finish(10.0)
+    assert gate.n == 0 and gate.gib == 0.0
+
+
+def test_kept_peak_lines_keep_the_units_not_rebuilt():
+    text = "unit\tseconds\tpeak_gib\test_gib\trc\nfront\t900\t20.00\t18.0\t0\ntrees\t300\t6.00\t5.0\t0\nlm\t200\t4.00\t3.0\t0\n"
+    assert cs.kept_peak_lines(text, {"trees": None}) == ["front\t900\t20.00\t18.0\t0", "lm\t200\t4.00\t3.0\t0"]
+
+
+def _rows():
+    return [
+        {"unit": "trees", "file": "libmojolearn_unit_trees.so", "front": "libmojolearn_core.so", "sha256": "t1",
+         "seam": "s-trees"},
+        {"unit": "lm", "file": "libmojolearn_unit_lm.so", "front": "libmojolearn_core.so", "sha256": "l1",
+         "seam": "s-lm"},
+        {"unit": "trees", "file": "libmojolearn_unit_trees_sm_89_identical.so",
+         "front": "libmojolearn_core_sm_89_identical.so", "sha256": "g1"},
+    ]
+
+
+def _shas(table):
+    return lambda name: table.get(name)
+
+
+def test_a_whole_build_replaces_its_front_rows_and_keeps_another_columns():
+    kept, problems = cs.judge_kept_rows(_rows(), "libmojolearn_core.so", False, {}, {}, _shas({}))
+    assert [r["front"] for r in kept] == ["libmojolearn_core_sm_89_identical.so"] and problems == []
+
+
+def test_a_one_unit_rebuild_keeps_the_other_units_whose_seams_match():
+    shas = _shas({"libmojolearn_unit_lm.so": "l1"})
+    kept, problems = cs.judge_kept_rows(_rows(), "libmojolearn_core.so", True, {"trees": None},
+                                        {"trees": "s-trees", "lm": "s-lm"}, shas)
+    assert problems == []
+    assert sorted((r["unit"], r["front"]) for r in kept) == [("lm", "libmojolearn_core.so"),
+                                                             ("trees", "libmojolearn_core_sm_89_identical.so")]
+
+
+def test_a_stale_unit_beside_a_new_front_is_refused():
+    shas = _shas({"libmojolearn_unit_trees.so": "t1", "libmojolearn_unit_lm.so": "l1"})
+    # the front was rebuilt (--units front): its seam with lm changed, with trees not
+    kept, problems = cs.judge_kept_rows(_rows(), "libmojolearn_core.so", True, {"front": None},
+                                        {"trees": "s-trees", "lm": "s-lm-2"}, shas)
+    assert [r["unit"] for r in kept if r["front"] == "libmojolearn_core.so"] == ["trees"]
+    assert len(problems) == 1 and "unit lm: STALE beside the front" in problems[0] and "--units lm" in problems[0]
+
+
+def test_a_kept_unit_whose_library_is_gone_or_changed_is_refused():
+    kept, problems = cs.judge_kept_rows(_rows(), "libmojolearn_core.so", True, {"front": None},
+                                        {"trees": "s-trees", "lm": "s-lm"},
+                                        _shas({"libmojolearn_unit_trees.so": "other"}))
+    assert [r["front"] for r in kept] == ["libmojolearn_core_sm_89_identical.so"]
+    assert any("is gone" in p and "unit lm" in p for p in problems)
+    assert any("sha256 differs" in p and "unit trees" in p for p in problems)
+
+
+def test_a_front_without_recorded_seams_refuses_its_kept_units():
+    kept, problems = cs.judge_kept_rows(_rows(), "libmojolearn_core.so", True, {"trees": None}, {},
+                                        _shas({"libmojolearn_unit_lm.so": "l1"}))
+    assert [r["unit"] for r in kept if r["front"] == "libmojolearn_core.so"] == []
+    assert len(problems) == 1 and "records no seam" in problems[0]
+
+
+def test_seam_digests_hash_only_the_code_both_sides_reach(tmp_path, monkeypatch):
+    for name, text in (("core/a.mojo", "a"), ("core/b.mojo", "b"), ("x/unit_only.mojo", "u"),
+                       ("capi/front_only.mojo", "f")):
+        (tmp_path / name).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / name).write_text(text)
+    reach = {"front.mojo": ["core/a.mojo", "core/b.mojo", "capi/front_only.mojo"],
+             "unit.mojo": ["core/a.mojo", "x/unit_only.mojo"]}
+    monkeypatch.setattr(cs, "closure", lambda tree, root: ([tree / p for p in reach[root]], []))
+    roots = [("front", "front.mojo"), ("trees", "unit.mojo")]
+    first = cs.seam_digests(tmp_path, roots, 4)
+    assert set(first) == {"trees"}
+    (tmp_path / "x/unit_only.mojo").write_text("changed")  # the unit's own code: not the seam
+    (tmp_path / "capi/front_only.mojo").write_text("changed")  # the front's own code: not the seam
+    assert cs.seam_digests(tmp_path, roots, 4) == first
+    (tmp_path / "core/a.mojo").write_text("changed")  # code both compile: the seam
+    assert cs.seam_digests(tmp_path, roots, 4) != first
+    assert cs.seam_digests(tmp_path, [("trees", "unit.mojo")], 4) == {}
