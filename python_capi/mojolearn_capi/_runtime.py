@@ -7135,6 +7135,12 @@ def _function_call(f, arrays, values, outs=()):
         rc = _function_output_dtypes(f.id, na, c_akeys, c_dtypes, no, s_dtypes)
         if rc:
             _raise("function_output_dtypes", rc)
+    # lane owed-py (audit fix-py-conf's 9 metrics values: accuracy_score / precision / recall / f1 / zero_one_loss /
+    # confusion / contingency / multilabel matrices answered None): an output that does not exist for these values is
+    # the sizing's rank 0 with dtype -1 (core/function_route.mojo `_function_sizes_of`); rank -1 with dtype -1 is an
+    # output whose rank AND dtype the entry decides ("dtype": "entry"), which exists and is read from the RESULT. Was
+    # every dtype -1 read as absent. One compare per output per call
+    gone_at = [s_dtypes[k] < 0 and s_ranks[k] >= 0 for k in range(no)]
     # an ARRAY output whose size is known now: written by the core into its language array (row-major)
     dsts = [None] * no
     d_addr = (c_void_p * max(no, 1))()
@@ -7209,7 +7215,7 @@ def _function_call(f, arrays, values, outs=()):
             present = _present_of(result.value, no) or b"\x01" * no
             for k in f.omit_at:  # driver-loop: over the function's entry-omitted outputs (one to three)
                 if not present[k]:
-                    s_dtypes[k] = -1  # absent: not read below, left out of the answer as a `when` output is
+                    gone_at[k] = True  # absent: not read below, left out of the answer as a `when` output is
         for k in range(no if not per_key else 0):
             gone = False
             if f.out_kinds[k] == OUTPUT_KIND_SCALAR and s_dtypes[k] >= 0 and result.value \
@@ -7248,7 +7254,7 @@ def _function_call(f, arrays, values, outs=()):
                 outputs[k] = _nested_output(result.value, f.out_names[k])
             elif f.out_names[k] in f.sparse_outputs and result.value:
                 outputs[k] = _sparse_fields(result.value, f.out_names[k])
-            elif s_dtypes[k] >= 0 and result.value:
+            elif not gone_at[k] and result.value:  # (lane owed-py: an entry-typed output, dtype -1 rank -1, too)
                 if f.out_names[k] in f.json_outputs:
                     # (lane thin2-core, row 32: the core answers a "json" output as ONE TEXT value, NUL-ended:
                     # the JSON parse is Python's reading of it)
@@ -7346,6 +7352,7 @@ def _function_call(f, arrays, values, outs=()):
         keep = [k for k in range(no) if k not in drop]
         outputs = [outputs[k] for k in keep]
         s_dtypes = [s_dtypes[k] for k in keep]
+        gone_at = [gone_at[k] for k in keep]
         names = tuple(names[k] for k in keep)
         no = len(keep)
     if held_result is not None:
@@ -7353,7 +7360,7 @@ def _function_call(f, arrays, values, outs=()):
         # outputs (lu, piv) that owns the RESULT, the other present outputs its attributes (singular, pair, a)
         spec = f.fn_forms["python_kept"]
         by = {names[k]: outputs[k] for k in range(no)
-              if not (outputs[k] is None and s_dtypes[k] < 0)}
+              if not (outputs[k] is None and gone_at[k])}
         obj = _kept_class(spec["name"], tuple(spec["tuple"]))(by.get(n) for n in spec["tuple"])
         for n, v in by.items():  # driver-loop: over the function's outputs (a handful)
             if n not in spec["tuple"]:
@@ -7370,7 +7377,7 @@ def _function_call(f, arrays, values, outs=()):
         # while all its fields exist for these values. When ONE of them is left, that one itself is the answer
         # (svd(compute_uv=False) returns S, qr(mode='r') R; was a tuple of (None, S, None)); when none is, the plain
         # tuple of the outputs that exist (qr(mode='raw')'s (h, tau)), below
-        absent = {names[k] for k in range(no) if outputs[k] is None and s_dtypes[k] < 0}
+        absent = {names[k] for k in range(no) if outputs[k] is None and gone_at[k]}
         left = [n for n in bunch["tuple"] if n not in absent] if absent else bunch["tuple"]
         if len(left) == 1 and len(bunch["tuple"]) > 1:
             return values_by[left[0]]
@@ -7402,7 +7409,7 @@ def _function_call(f, arrays, values, outs=()):
         fields = {}
         tuples = None
         for k in range(no):
-            if outputs[k] is None and s_dtypes[k] < 0:
+            if outputs[k] is None and gone_at[k]:
                 continue
             v = outputs[k].item() if getattr(outputs[k], "ndim", 1) == 0 else outputs[k]
             place = f.forms.get(names[k], {}).get("python_in")
@@ -7447,7 +7454,7 @@ def _function_call(f, arrays, values, outs=()):
     # (lane wiring-core: an output marked "optional" keeps its place as None when absent: the *_backward tuples' bias
     # gradient with bias=False, as Python returned it)
     present = tuple(o for k, o in enumerate(outputs)
-                    if not (o is None and s_dtypes[k] < 0 and not f.forms.get(names[k], {}).get("optional")))
+                    if not (o is None and gone_at[k] and not f.forms.get(names[k], {}).get("optional")))
     return present[0] if len(present) == 1 else present
 
 

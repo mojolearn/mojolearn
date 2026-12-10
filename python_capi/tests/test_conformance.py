@@ -1194,10 +1194,22 @@ def test_function_cases(entry):
             # (audit fix-py-conf: the message names the case and the outputs that differ, with both answers' heads;
             # the old check's 13 "assert False" were mostly complex outputs it compared as their real part against the
             # second answer's (re, im) pairs: fft.*, signal.stft / csd)
-            assert same_twice(again, out), (
+            # (lane owed-py, the audit's 13th: function_smoke.c compares the second call on the outputs the case
+            # EXPECTS, each by its bits; an output the case does not name may differ by design (an unseeded splitter's
+            # draw: AGENTS.md "splitters vary"), so a dict answer is compared on the expected names it holds, as the C;
+            # any other answer whole)
+            named = [k for k in wanted if isinstance(out, dict) and k in out]
+            if named and isinstance(again, dict):
+                out_cmp = {k: out[k] for k in named}
+                again_cmp = {k: again.get(k) for k in named}
+            else:
+                out_cmp, again_cmp = out, again
+            assert same_twice(again_cmp, out_cmp), (
                 path, "a second call answered differently", case.get("source"),
-                [(k, repr(out[k])[:120], repr(again.get(k))[:120]) for k in out if not same_twice(again.get(k), out[k])]
-                if isinstance(out, dict) and isinstance(again, dict) else (repr(out)[:160], repr(again)[:160]))
+                [(k, repr(out_cmp[k])[:120], repr(again_cmp.get(k))[:120]) for k in out_cmp
+                 if not same_twice(again_cmp.get(k), out_cmp[k])]
+                if isinstance(out_cmp, dict) and isinstance(again_cmp, dict)
+                else (repr(out_cmp)[:160], repr(again_cmp)[:160]))
     # (audit fix-py-conf: the unknown keyword rides on a SERVED case: a refusal case's own keywords are refused first,
     # logistic_inference's first case gives `penalty`, refused "unexpected keyword argument 'penalty'" before `bogus`)
     passable = [c for c in entry["cases"] if not case_left(c) and not c.get("refusal")]
