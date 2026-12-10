@@ -125,7 +125,7 @@ from core.member_abi import (
     MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE,
     member_publish, member_call_from_spans, member_unsupported,
 )
-from core.member_abi import MEMBER_BORROWS_FIT, MEMBER_EXPORT_OWN, MEMBER_GIL_DOOR, MEMBER_IGNORES_Y
+from core.member_abi import MEMBER_BORROWS_FIT, MEMBER_EXPORT_OWN, MEMBER_GIL_FREE, MEMBER_IGNORES_Y
 from core.member_families import MEMBER_FAMILY_NEIGHBORS
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
@@ -3585,24 +3585,27 @@ def _neighbors_member(operation: Int, address: Int) raises -> Int:
     # MEMBER_BORROWS_FIT (both kinds): a fitted state reads the caller's X
     # and y views until MEMBER_EXPORT_OWN, or the export of both blocks, has
     # copied them (LIFETIME in the module docstring).
-    # MEMBER_GIL_DOOR (THE GIL RULE, core/member_abi.mojo; fx-gil-RESULT.md,
-    # round 4): still one member operation at a time on the public thread;
-    # the caller releases the GIL around it, as the family's own door
-    # (bindings/neighbors_knn_native_door.mojo) does around the same RUN
-    # functions (`nb_index_prepare_call`, `nb_index_release_call`,
-    # `knn_classify_run`, `knn_regress_run`). The two checks the door runs
-    # with the GIL held read the call's own words; the store has its own
-    # lock. NOT `MEMBER_GIL_FREE`: the resident index and the images behind
-    # the route are not traced for parallel workers.
+    # MEMBER_GIL_FREE (THE GIL RULE, core/member_abi.mojo; lane lock-device,
+    # 2026-12-09, trace in ~/mojolearn-evidence/briefs-20261209/
+    # lock-device-RESULT.md "neighbors"): every process-wide registry the
+    # kinds reach has its own lock: this store (`shared_slot_lock`), the k-NN
+    # resident index (neighbors/resident_index.mojo, lock word + leases), the
+    # IVF-Flat and ANN resident registries (ivf/resident.mojo,
+    # x_ann/resident.mojo: core/registry_lock.mojo + ArcPointer leases), the
+    # arena cache (core/arena_cache_run.mojo); the images' process contexts
+    # and rings are used only under the device-work lock (`member_call`, the
+    # entries' DeviceWorkHold). So its C calls take no process lock and two
+    # states run at once, as two threads did through the old door (which
+    # released the GIL around the same RUN functions). Was MEMBER_GIL_DOOR.
     # MEMBER_CAN_MULTI_OUTPUT (lane w3f3-k): both kinds take a 2-D y, as
     # scikit-learn's KNeighborsClassifier / KNeighborsRegressor and the
     # estimators' own fit do (THE 2-D y in the module docstring).
     comptime _REGRESSOR = (MEMBER_CAN_FIT | MEMBER_CAN_PREDICT | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT
-        | MEMBER_BORROWS_FIT | MEMBER_GIL_DOOR | MEMBER_CAN_MULTI_OUTPUT)
+        | MEMBER_BORROWS_FIT | MEMBER_GIL_FREE | MEMBER_CAN_MULTI_OUTPUT)
     comptime _CLASSIFIER = _REGRESSOR | MEMBER_CAN_PREDICT_PROBA | MEMBER_CAN_CLASSIFIER
     # Lane mf-member8: NearestNeighbors / RadiusNeighbors fit, export and
     # import their points; no predict, no coef_ or importances.
-    comptime _POINTS = (MEMBER_CAN_FIT | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT | MEMBER_BORROWS_FIT | MEMBER_GIL_DOOR
+    comptime _POINTS = (MEMBER_CAN_FIT | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT | MEMBER_BORROWS_FIT | MEMBER_GIL_FREE
         | MEMBER_IGNORES_Y)
     if operation == MEMBER_OP_CAPABILITIES:
         # ROW_INDEX | SCOPE (lane vdf-scope-cluster2a): the k-NN kinds take a
