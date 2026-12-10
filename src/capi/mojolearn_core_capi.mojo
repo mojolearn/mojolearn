@@ -964,6 +964,17 @@ def _strided_in(mut call: MemberCall, mask: Int, family: Int, mut held: _Strided
     `table_admit` into `held.x` (the dense float32 X, the keyed columns' keys and info rows, one block), `call.x` the
     dense X and `call.x_text` / `x_text_info` the keys, which only the Gbdt member reads (`family`): any other family
     is refused in words when the table holds a column that is not numbers. One more bit test for every other call."""
+    if ((call.x.data != 0 and (call.x.dtype & MEMBER_LAYOUT_DEVICE) != 0)
+            or (call.y.data != 0 and (call.y.dtype & MEMBER_LAYOUT_DEVICE) != 0)
+            or (call.weights.data != 0 and (call.weights.dtype & MEMBER_LAYOUT_DEVICE) != 0)):
+        # lane interchange: a caller's DEVICE array (a CUDA / ROCm DLPack tensor described by mojolearn_dlpack_describe)
+        # as X, y or sample_weight is refused in words: an estimator reads host arrays (its GPU work is inside the core,
+        # on the library's own device) and the core never copies a device array to the host for the caller. Three bit
+        # tests per call
+        var which = String("X") if (call.x.data != 0 and (call.x.dtype & MEMBER_LAYOUT_DEVICE) != 0) else (
+            String("y") if (call.y.data != 0 and (call.y.dtype & MEMBER_LAYOUT_DEVICE) != 0) else String("sample_weight"))
+        raise Error("TypeError: " + which + " is a device array (MOJOLEARN_LAYOUT_DEVICE): an estimator reads host "
+            + "arrays; copy it to the host first (PyTorch: .cpu(), CuPy: .get(), JAX: jax.device_get)")
     if (call.x.dtype & MEMBER_LAYOUT_SPARSE) != 0 and sparse_parts_described(call.x.data):
         # lane core12 (last-py N2): a sparse X whose parts are strided descriptors, admitted once into the plain
         # descriptor every sparse reader takes (core/sparse_strided_parts.mojo); one AND for every other call
