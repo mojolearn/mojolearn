@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: Apache-2.0
 # tools/ops/capi_smoke_each.sh LOGDIR: the C smoke, one PART per process (after tools/ops/capi_smoke.sh has built
-# build/capi/capi_smoke_mojolearn_core): `base`, each estimator of capi/tests/conformance.json (`est NAME`) and each
+# build/capi/capi_smoke_mojolearn_core): `base`, each estimator of capi/tests/conformance.cases (`est NAME`) and each
 # family lane's cases (`fam2a` .. `fam2g`). A crash in one part then costs that part only; the whole-smoke run
 # (tools/ops/capi_smoke.sh) stays the deciding test. The parts are independent processes of a small C program:
 # they run MOJOLEARN_SMOKE_JOBS at a time (default 4 on the laptop: each loads the 50 MB library).
@@ -11,8 +11,11 @@ cd "$(dirname "$0")/../.."
 out="$1"; mkdir -p "$out"; : > "$out/_rc.tsv"
 bin="$PWD/build/capi/capi_smoke_mojolearn_core"
 [ -x "$bin" ] || { echo "capi_smoke_each: $bin is missing: run tools/ops/capi_smoke.sh once (it compiles it)"; exit 1; }
-# (lane json-compact: the file is compact, '"name":"X"'; the pattern takes either spacing)
-names=$(grep -o '"name": *"[A-Za-z0-9_]*"' src/capi/tests/conformance.json | sed 's/.*: *"//; s/"//')
+# lane cases-one (2026-12-10): the names from capi/tests/conformance.cases (conformance.json is no file): every "name"
+# entry (a `kname` token, then its `s<text>` value) of the member records (F, E, S, V: what conformance.json held) whose
+# value is [A-Za-z0-9_]*, in file order, as the grep over the JSON took every "name": "X" of it
+names=$(awk -F'\t' '$1 ~ /^[FESV]$/ { for (i = 2; i < NF; i++) if ($i == "kname" && $(i + 1) ~ /^s[A-Za-z0-9_]*$/) print substr($(i + 1), 2) }' \
+    src/capi/tests/conformance.cases)
 one() {
     part="$1"; arg="${2:-}"; tag="${arg:-$part}"
     # (lane thin2-core: the smoke reads capi/tests/conformance.cases from this working directory, or $MOJOLEARN_CASES)
