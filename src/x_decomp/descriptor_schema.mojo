@@ -19,6 +19,7 @@
 # buffers in the address span; float scalars in the Float64 span.
 comptime XD_ABI_NAME = "mojolearn.x_decomp.native.v1"
 from x_decomp.descriptor_mani_schema import XD_MANI_OPERATION_END, xd_is_mani_op, xd_mani_schema
+from core.device_route import descriptor_vendor_answer as xd_vendor_code  # lane dedup-core: the one body
 
 comptime XD_MODE = 0           # -> GLOBAL_NUMERIC_MODE of the image
 comptime XD_CAPABILITIES = 1   # -> XD_CAP_* bits
@@ -384,15 +385,5 @@ def xd_dim(v: Int) raises -> Int:
     return v
 
 
-def xd_vendor_code(name: String) -> Int:
-    if name == "cpu":
-        return 0
-    if name == "metal":
-        return 1
-    if name == "cuda":
-        return 2
-    if name == "hip":
-        return 3
-    if name == "none":
-        return 4
-    return -1
+# xd_vendor_code: deleted by lane dedup-core (2026-12-10); the one body is core/device_route.mojo
+# `descriptor_vendor_answer`, imported above under this name.

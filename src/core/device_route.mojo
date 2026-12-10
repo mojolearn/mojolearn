@@ -150,6 +150,24 @@ def device_vendor_code(word: String) -> Int:
     return -1
 
 
+def descriptor_vendor_answer(name: String) -> Int:
+    """A descriptor entry's vendor answer for a vendor word: 0 cpu, 1 metal, 2 cuda, 3 hip, 4 none, else -1. The
+    one body of glm/linear_metadata.mojo `linear_vendor_code` and x_decomp/descriptor_schema.mojo `xd_vendor_code`,
+    byte-identical until lane dedup-core (2026-12-10); both modules import it under their old names. Once per
+    metadata query."""
+    if name == "cpu":
+        return 0
+    if name == "metal":
+        return 1
+    if name == "cuda":
+        return 2
+    if name == "hip":
+        return 3
+    if name == "none":
+        return 4
+    return -1
+
+
 struct DeviceRoute(ImplicitlyCopyable, Movable):
     """Resolved entries of one estimator. `mode` (1 identical / 0 fast) and
     `vendor` (0 CPU, 1 Metal, 2 CUDA, 3 HIP) are the words of the image the
