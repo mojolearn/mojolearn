@@ -2400,6 +2400,135 @@
        {"attribute": "inference_engine_", "on": "$s", "expect": [{"text": "sequential"}]},
        {"set_params": [{"key": "inference_engine", "kind": "str", "text": "bad"}], "on": "$m", "refusal": {"contains": "inference_engine"}},
        {"make": {"estimator": "ExtraTreesRegressor", "construct": [{"param": "inference_engine", "kind": "bool", "value": false}]}, "as": "$f", "refusal": {"contains": "inference_engine"}}
+     ]},
+    {"name": "py103_vario_estimate_line_hand_values", "fixture": "test_parity_geostat.py:20-27 (archive) test_vario_estimate_line_hand_values_and_dtypes: vario_estimate([[0, 1, 2, 3]], [0, 1, 2, 3], [0.5, 1.5, 2.5, 3.5], return_counts=True): bin centers float32 [1, 2, 3], gamma [0.5, 2.0, 4.5], counts int64 [3, 2, 1] (checks-a missing-python 103)",
+     "calls": [
+       {"function": "vario_estimate", "values": [{"key": "return_counts", "kind": "bool", "integer": 1}],
+        "arrays": [{"key": "pos", "dtype": "F64", "shape": [1, 4], "data": [0.0, 1.0, 2.0, 3.0]}, {"key": "field", "dtype": "F64", "shape": [4], "data": [0.0, 1.0, 2.0, 3.0]}, {"key": "bin_edges", "dtype": "F64", "shape": [4], "data": [0.5, 1.5, 2.5, 3.5]}],
+        "expect": [{"of": "bin_center", "dtype": "F32", "values": [1.0, 2.0, 3.0]}, {"of": "gamma", "values": [0.5, 2.0, 4.5]}, {"of": "counts", "dtype": "I64", "values": [3, 2, 1]}]}
+     ]},
+    {"name": "py104_variogram_model_fit_attributes", "fixture": "test_parity_geostat.py:66-71 (archive) test_variogram_model_fit_attributes: VariogramModel('exponential').fit([1, 2, 3, 4], [0.5, 0.8, 0.9, 0.95]): psill_, range_, nugget_, sill_ one number each, variogram_model_parameters_ (3,), n_iter_ one number, converged_ 0 or 1 (the old Python float / int / bool types are the adapter's) (checks-a missing-python 104)",
+     "estimator": "VariogramModel", "construct": [{"param": "model", "kind": "str", "value": "exponential"}],
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "shape": [4], "data": [1.0, 2.0, 3.0, 4.0]}, {"key": "y", "dtype": "F32", "shape": [4], "data": [0.5, 0.8, 0.9, 0.95]}]},
+       {"attribute": "psill_", "expect": [{"count": 1}]}, {"attribute": "range_", "expect": [{"count": 1}]}, {"attribute": "nugget_", "expect": [{"count": 1}]}, {"attribute": "sill_", "expect": [{"count": 1}]},
+       {"attribute": "variogram_model_parameters_", "expect": [{"shape": [3]}]},
+       {"attribute": "n_iter_", "expect": [{"count": 1}]}, {"attribute": "converged_", "expect": [{"in_set": [0, 1]}]}
+     ]},
+    {"name": "py105_ordinary_kriging_hand_value_and_attributes", "fixture": "test_parity_geostat.py:14-16, 84-92 (archive) test_ordinary_kriging_hand_value_and_attributes: OrdinaryKriging(x [0, 1, 0, 1], y [0, 0, 1, 1], z [1, 2, 3, 4], variogram_parameters=[1, 2, 0]): variogram_model_parameters (3,), lags float32; execute('points', [0.5], [0.5]) z 2.5 within 1e-5 and sigmasq >= 0; execute('grid', [0, 0.5, 1], [0, 1]) z and sigmasq (2, 3); execute('points', [1], [0]) z 2.0 within 1e-4 (checks-a missing-python 105)",
+     "estimator": "OrdinaryKriging", "construct": [{"param": "x", "kind": "array", "value": [0.0, 1.0, 0.0, 1.0]}, {"param": "y", "kind": "array", "value": [0.0, 0.0, 1.0, 1.0]}, {"param": "z", "kind": "array", "value": [1.0, 2.0, 3.0, 4.0]}, {"param": "variogram_parameters", "kind": "numbers", "value": [1.0, 2.0, 0.0]}],
+     "calls": [
+       {"attribute": "variogram_model_parameters", "expect": [{"shape": [3]}]},
+       {"attribute": "lags", "expect": [{"dtype": "F32"}]},
+       {"method": "execute", "values": [{"key": "style", "kind": "str", "text": "points"}, {"key": "xpoints", "kind": "array", "tuple": [0.5]}, {"key": "ypoints", "kind": "array", "tuple": [0.5]}],
+        "expect": [{"of": "zvalues", "values": [2.5], "tolerance": 1e-5}, {"of": "sigmasq", "range": [0, "inf"]}]},
+       {"method": "execute", "values": [{"key": "style", "kind": "str", "text": "grid"}, {"key": "xpoints", "kind": "array", "tuple": [0.0, 0.5, 1.0]}, {"key": "ypoints", "kind": "array", "tuple": [0.0, 1.0]}],
+        "expect": [{"of": "zvalues", "shape": [2, 3]}, {"of": "sigmasq", "shape": [2, 3]}]},
+       {"method": "execute", "values": [{"key": "style", "kind": "str", "text": "points"}, {"key": "xpoints", "kind": "array", "tuple": [1.0]}, {"key": "ypoints", "kind": "array", "tuple": [0.0]}],
+        "expect": [{"of": "zvalues", "values": [2.0], "tolerance": 1e-4}]}
+     ]},
+    {"name": "py106_tanimoto_dtype_shape_unit_diagonal", "fixture": "test_parity_fingerprint.py:13-27 (archive) test_tanimoto_word_forms_dtype_and_unit_diagonal: tanimoto_similarity of packed rows (30 x 320 bits against 20 x 320) is float32 (30, 20); the self similarity has a unit diagonal, the empty row 1 included. The old bits were a numpy draw at rate 0.08 with row 1 empty: here two 40-byte patterns tiled with an empty row after each (odd rows empty). The uint64-word form is a dtype the case form has no word for (FORM NEEDED in the lane RESULT) (checks-a missing-python 106)",
+     "calls": [
+       {"function": "tanimoto_similarity",
+        "arrays": [{"key": "X", "dtype": "U8", "shape": [30, 40], "fill": {"rule": "tile", "values": [128, 0, 4, 0, 0, 33, 0, 2, 0, 0, 16, 0, 0, 0, 72, 0, 1, 0, 0, 8, 0, 0, 64, 0, 0, 3, 0, 0, 32, 0, 0, 0, 128, 0, 9, 0, 0, 0, 4, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]}},
+                   {"key": "Y", "dtype": "U8", "shape": [20, 40], "fill": {"rule": "tile", "values": [0, 2, 0, 0, 16, 0, 1, 0, 0, 0, 64, 0, 8, 0, 0, 4, 0, 0, 0, 33, 0, 0, 128, 0, 1, 0, 0, 2, 0, 0, 72, 0, 0, 0, 16, 0, 0, 9, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]}}],
+        "expect": [{"of": "similarity", "dtype": "F32", "shape": [30, 20]}]},
+       {"function": "tanimoto_similarity",
+        "arrays": [{"key": "X", "dtype": "U8", "shape": [30, 40], "fill": {"rule": "tile", "values": [128, 0, 4, 0, 0, 33, 0, 2, 0, 0, 16, 0, 0, 0, 72, 0, 1, 0, 0, 8, 0, 0, 64, 0, 0, 3, 0, 0, 32, 0, 0, 0, 128, 0, 9, 0, 0, 0, 4, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]}}],
+        "expect": [{"of": "similarity", "shape": [30, 30]}, {"of": "similarity", "at": [0, 31, 62, 93, 124, 155, 186, 217, 248, 279, 310, 341, 372, 403, 434, 465, 496, 527, 558, 589, 620, 651, 682, 713, 744, 775, 806, 837, 868, 899], "values": [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]}]}
+     ]},
+    {"name": "py107_fingerprint_kneighbors_dtypes_indices_only_self_left_out", "fixture": "test_parity_fingerprint.py:44-51 (archive) test_kneighbors_dtypes_indices_only_and_self_left_out: fingerprint_kneighbors(lib[:4], lib, n_neighbors=6) of a 300-row packed library: distances float32 (4, 6), indices int64 (4, 6); return_distance=False gives the same indices; fingerprint_kneighbors(lib[:40], n_neighbors=3) never names a row's own index. The old library was a numpy draw at rate 0.08: lcg bytes here (a prefix of the library is the same lcg stream's prefix) (checks-a missing-python 107)",
+     "calls": [
+       {"function": "fingerprint_kneighbors", "as": "$k", "values": [{"key": "n_neighbors", "kind": "int", "integer": 6}],
+        "arrays": [{"key": "X", "dtype": "U8", "shape": [4, 40], "fill": {"rule": "lcg", "seed": 5, "lo": 0, "hi": 255}}, {"key": "Y", "dtype": "U8", "shape": [300, 40], "fill": {"rule": "lcg", "seed": 5, "lo": 0, "hi": 255}}],
+        "expect": [{"of": "distances", "dtype": "F32", "shape": [4, 6]}, {"of": "indices", "dtype": "I64", "shape": [4, 6]}]},
+       {"function": "fingerprint_kneighbors", "values": [{"key": "n_neighbors", "kind": "int", "integer": 6}, {"key": "return_distance", "kind": "bool", "integer": 0}],
+        "arrays": [{"key": "X", "dtype": "U8", "shape": [4, 40], "fill": {"rule": "lcg", "seed": 5, "lo": 0, "hi": 255}}, {"key": "Y", "dtype": "U8", "shape": [300, 40], "fill": {"rule": "lcg", "seed": 5, "lo": 0, "hi": 255}}],
+        "expect": [{"of": "indices", "same_as": "$k.indices"}]},
+       {"function": "fingerprint_kneighbors", "values": [{"key": "n_neighbors", "kind": "int", "integer": 3}],
+        "arrays": [{"key": "X", "dtype": "U8", "shape": [40, 40], "fill": {"rule": "lcg", "seed": 5, "lo": 0, "hi": 255}}],
+        "expect": [{"of": "indices", "row": 0, "not_in": [0]}, {"of": "indices", "row": 1, "not_in": [1]}, {"of": "indices", "row": 2, "not_in": [2]}, {"of": "indices", "row": 3, "not_in": [3]}, {"of": "indices", "row": 4, "not_in": [4]},
+                   {"of": "indices", "row": 5, "not_in": [5]}, {"of": "indices", "row": 6, "not_in": [6]}, {"of": "indices", "row": 7, "not_in": [7]}, {"of": "indices", "row": 8, "not_in": [8]}, {"of": "indices", "row": 9, "not_in": [9]},
+                   {"of": "indices", "row": 10, "not_in": [10]}, {"of": "indices", "row": 11, "not_in": [11]}, {"of": "indices", "row": 12, "not_in": [12]}, {"of": "indices", "row": 13, "not_in": [13]}, {"of": "indices", "row": 14, "not_in": [14]},
+                   {"of": "indices", "row": 15, "not_in": [15]}, {"of": "indices", "row": 16, "not_in": [16]}, {"of": "indices", "row": 17, "not_in": [17]}, {"of": "indices", "row": 18, "not_in": [18]}, {"of": "indices", "row": 19, "not_in": [19]},
+                   {"of": "indices", "row": 20, "not_in": [20]}, {"of": "indices", "row": 21, "not_in": [21]}, {"of": "indices", "row": 22, "not_in": [22]}, {"of": "indices", "row": 23, "not_in": [23]}, {"of": "indices", "row": 24, "not_in": [24]},
+                   {"of": "indices", "row": 25, "not_in": [25]}, {"of": "indices", "row": 26, "not_in": [26]}, {"of": "indices", "row": 27, "not_in": [27]}, {"of": "indices", "row": 28, "not_in": [28]}, {"of": "indices", "row": 29, "not_in": [29]},
+                   {"of": "indices", "row": 30, "not_in": [30]}, {"of": "indices", "row": 31, "not_in": [31]}, {"of": "indices", "row": 32, "not_in": [32]}, {"of": "indices", "row": 33, "not_in": [33]}, {"of": "indices", "row": 34, "not_in": [34]},
+                   {"of": "indices", "row": 35, "not_in": [35]}, {"of": "indices", "row": 36, "not_in": [36]}, {"of": "indices", "row": 37, "not_in": [37]}, {"of": "indices", "row": 38, "not_in": [38]}, {"of": "indices", "row": 39, "not_in": [39]}]}
+     ]},
+    {"name": "py108_fingerprint_kneighbors_refusals", "fixture": "test_parity_fingerprint.py:54-63 (archive) test_kneighbors_refusals on 10 packed rows (lcg bytes for the old draw): n_neighbors=10 with no second set ValueError 'n_neighbors <= n_samples_fit'; n_neighbors=0 'n_neighbors > 0'; 2.5 TypeError; True TypeError 'bool' (checks-a missing-python 108)",
+     "calls": [
+       {"function": "fingerprint_kneighbors", "values": [{"key": "n_neighbors", "kind": "int", "integer": 10}], "arrays": [{"key": "X", "dtype": "U8", "shape": [10, 40], "fill": {"rule": "lcg", "seed": 7, "lo": 0, "hi": 255}}], "refusal": {"contains": ["ValueError", "n_neighbors <= n_samples_fit"]}},
+       {"function": "fingerprint_kneighbors", "values": [{"key": "n_neighbors", "kind": "int", "integer": 0}], "arrays": [{"key": "X", "dtype": "U8", "shape": [10, 40], "fill": {"rule": "lcg", "seed": 7, "lo": 0, "hi": 255}}, {"key": "Y", "dtype": "U8", "shape": [10, 40], "fill": {"rule": "lcg", "seed": 7, "lo": 0, "hi": 255}}], "refusal": {"contains": ["ValueError", "n_neighbors > 0"]}},
+       {"function": "fingerprint_kneighbors", "values": [{"key": "n_neighbors", "kind": "float", "number": 2.5}], "arrays": [{"key": "X", "dtype": "U8", "shape": [10, 40], "fill": {"rule": "lcg", "seed": 7, "lo": 0, "hi": 255}}, {"key": "Y", "dtype": "U8", "shape": [10, 40], "fill": {"rule": "lcg", "seed": 7, "lo": 0, "hi": 255}}], "refusal": {"prefix": "TypeError"}},
+       {"function": "fingerprint_kneighbors", "values": [{"key": "n_neighbors", "kind": "bool", "integer": 1}], "arrays": [{"key": "X", "dtype": "U8", "shape": [10, 40], "fill": {"rule": "lcg", "seed": 7, "lo": 0, "hi": 255}}, {"key": "Y", "dtype": "U8", "shape": [10, 40], "fill": {"rule": "lcg", "seed": 7, "lo": 0, "hi": 255}}], "refusal": {"contains": ["TypeError", "bool"]}}
+     ]},
+    {"name": "py109_fingerprint_refusals", "fixture": "test_parity_fingerprint.py:73-80 (archive) test_refusals: tanimoto_similarity of a float32 ones (3, 8) TypeError 'packbits'; packed rows (5 x 40 bytes) against 8-byte rows ValueError 'same fingerprint length'; fingerprint_distances metric='dice' ValueError 'metric' (lcg bytes for the old draw) (checks-a missing-python 109)",
+     "calls": [
+       {"function": "tanimoto_similarity", "arrays": [{"key": "X", "dtype": "F32", "shape": [3, 8], "fill": {"rule": "tile", "values": [1.0]}}], "refusal": {"contains": ["TypeError", "packbits"]}},
+       {"function": "tanimoto_similarity", "arrays": [{"key": "X", "dtype": "U8", "shape": [5, 40], "fill": {"rule": "lcg", "seed": 8, "lo": 0, "hi": 255}}, {"key": "Y", "dtype": "U8", "shape": [5, 8], "fill": {"rule": "lcg", "seed": 8, "lo": 0, "hi": 255}}], "refusal": {"contains": ["ValueError", "same fingerprint length"]}},
+       {"function": "fingerprint_distances", "values": [{"key": "metric", "kind": "str", "text": "dice"}], "arrays": [{"key": "X", "dtype": "U8", "shape": [5, 40], "fill": {"rule": "lcg", "seed": 8, "lo": 0, "hi": 255}}], "refusal": {"contains": ["ValueError", "metric"]}}
+     ]},
+    {"name": "py110_nearest_neighbors_tanimoto_surface_and_jaccard_bits", "fixture": "test_parity_fingerprint.py:89-100 (archive) test_nearest_neighbors_tanimoto_surface_and_jaccard_bits: NearestNeighbors(n_neighbors=5, metric='tanimoto') fitted on 120 packed rows: n_samples_fit_ 120, n_features_in_ 40 (packed bytes); kneighbors of the first 10 rows float32 / int64 (10, 5); n_neighbors=3 without distances is the first three columns of those indices; metric='jaccard' on the same rows as booleans gives the same indices and distance bits. The old bits were a numpy draw: here a 7-byte pattern [128, 65, 0, 18, 8, 0, 36] tiled as bytes and the same 56 bits tiled as booleans (np.packbits order), so the packed rows are exactly the boolean rows (checks-a missing-python 110)",
+     "calls": [
+       {"make": {"estimator": "NearestNeighbors", "construct": [{"param": "n_neighbors", "kind": "int", "value": 5}, {"param": "metric", "kind": "str", "value": "tanimoto"}]}, "as": "$nn"},
+       {"method": "fit", "on": "$nn", "arrays": [{"key": "X", "dtype": "U8", "shape": [120, 40], "fill": {"rule": "tile", "values": [128, 65, 0, 18, 8, 0, 36]}}]},
+       {"attribute": "n_samples_fit_", "on": "$nn", "expect": [{"values": [120]}]}, {"attribute": "n_features_in_", "on": "$nn", "expect": [{"values": [40]}]},
+       {"method": "kneighbors", "on": "$nn", "as": "$k", "arrays": [{"key": "X", "dtype": "U8", "shape": [10, 40], "fill": {"rule": "tile", "values": [128, 65, 0, 18, 8, 0, 36]}}],
+        "expect": [{"of": "distances", "dtype": "F32"}, {"of": "indices", "dtype": "I64", "shape": [10, 5]}]},
+       {"method": "kneighbors", "on": "$nn", "values": [{"key": "n_neighbors", "kind": "int", "integer": 3}, {"key": "return_distance", "kind": "bool", "integer": 0}], "arrays": [{"key": "X", "dtype": "U8", "shape": [10, 40], "fill": {"rule": "tile", "values": [128, 65, 0, 18, 8, 0, 36]}}],
+        "expect": [{"of": "indices", "same_as": "$k.indices", "ref_at": [0, 1, 2, 5, 6, 7, 10, 11, 12, 15, 16, 17, 20, 21, 22, 25, 26, 27, 30, 31, 32, 35, 36, 37, 40, 41, 42, 45, 46, 47]}]},
+       {"make": {"estimator": "NearestNeighbors", "construct": [{"param": "n_neighbors", "kind": "int", "value": 5}, {"param": "metric", "kind": "str", "value": "jaccard"}]}, "as": "$j"},
+       {"method": "fit", "on": "$j", "arrays": [{"key": "X", "dtype": "BOOL", "shape": [120, 320], "fill": {"rule": "tile", "values": [1, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 1, 0, 0]}}]},
+       {"method": "kneighbors", "on": "$j", "arrays": [{"key": "X", "dtype": "BOOL", "shape": [10, 320], "fill": {"rule": "tile", "values": [1, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 1, 0, 0]}}],
+        "expect": [{"of": "indices", "same_as": "$k.indices"}, {"of": "distances", "same_as": "$k.distances"}]}
+     ]},
+    {"name": "py111_radius_neighbors_tanimoto_surface", "fixture": "test_parity_fingerprint.py:126-148 (archive) test_radius_neighbors_tanimoto_surface: RadiusNeighbors(radius=0.75, metric='tanimoto') fitted on 150 packed rows: n_samples_fit_ 150, n_features_in_ 40; radius_neighbors of the first 12 rows has distances within [0, 0.75]; metric='jaccard' on the boolean rows gives the same row starts, indices and distance bits (the 7-byte / 56-bit tiles of py110). Per-row checks (indices increasing within a row, sort_results ascending distances, the radius 0.5 rows a subset, every row naming itself) read ragged rows one at a time: FORM NEEDED in the lane RESULT (checks-a missing-python 111)",
+     "calls": [
+       {"make": {"estimator": "RadiusNeighbors", "construct": [{"param": "radius", "kind": "float", "value": 0.75}, {"param": "metric", "kind": "str", "value": "tanimoto"}]}, "as": "$rn"},
+       {"method": "fit", "on": "$rn", "arrays": [{"key": "X", "dtype": "U8", "shape": [150, 40], "fill": {"rule": "tile", "values": [128, 65, 0, 18, 8, 0, 36]}}]},
+       {"attribute": "n_samples_fit_", "on": "$rn", "expect": [{"values": [150]}]}, {"attribute": "n_features_in_", "on": "$rn", "expect": [{"values": [40]}]},
+       {"method": "radius_neighbors", "on": "$rn", "as": "$r", "arrays": [{"key": "X", "dtype": "U8", "shape": [12, 40], "fill": {"rule": "tile", "values": [128, 65, 0, 18, 8, 0, 36]}}],
+        "expect": [{"of": "indptr", "count": 13}, {"of": "indices", "dtype": "I64"}, {"of": "distances", "dtype": "F32"}, {"of": "distances", "range": [0, 0.75]}]},
+       {"make": {"estimator": "RadiusNeighbors", "construct": [{"param": "radius", "kind": "float", "value": 0.75}, {"param": "metric", "kind": "str", "value": "jaccard"}]}, "as": "$j"},
+       {"method": "fit", "on": "$j", "arrays": [{"key": "X", "dtype": "BOOL", "shape": [150, 320], "fill": {"rule": "tile", "values": [1, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 1, 0, 0]}}]},
+       {"method": "radius_neighbors", "on": "$j", "arrays": [{"key": "X", "dtype": "BOOL", "shape": [12, 320], "fill": {"rule": "tile", "values": [1, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 1, 0, 0]}}],
+        "expect": [{"of": "indptr", "same_as": "$r.indptr"}, {"of": "indices", "same_as": "$r.indices"}, {"of": "distances", "same_as": "$r.distances"}]}
+     ]},
+    {"name": "py112_svc_on_the_tanimoto_gram", "fixture": "test_parity_fingerprint.py:83-87 (archive) test_tanimoto_kernel_in_svc: SVC(kernel='precomputed') fitted on tanimoto_similarity of 60 packed rows with labels arange(60) mod 2 predicts 60 labels (the 7-byte tile of py110 for the old draw) (checks-a missing-python 112)",
+     "calls": [
+       {"function": "tanimoto_similarity", "as": "$K", "arrays": [{"key": "X", "dtype": "U8", "shape": [60, 40], "fill": {"rule": "tile", "values": [128, 65, 0, 18, 8, 0, 36]}}]},
+       {"make": {"estimator": "SVC", "construct": [{"param": "kernel", "kind": "str", "value": "precomputed"}]}, "as": "$s"},
+       {"method": "fit", "on": "$s", "arrays": [{"key": "X", "ref": "$K.similarity"}, {"key": "y", "dtype": "I32", "shape": [60], "fill": {"rule": "tile", "values": [0, 1]}}]},
+       {"method": "predict", "on": "$s", "arrays": [{"key": "X", "ref": "$K.similarity"}], "expect": [{"shape": [60]}]}
+     ]},
+    {"name": "py115_fingerprint_kernel_hyperparameters_and_optimizer", "fixture": "test_parity_gp_fingerprint.py:85-104 (archive) test_hyperparameters_and_optimizer: Sum(TanimotoKernel(0.5, variance_bounds=(1e-2, 1e2)), WhiteKernel(0.2)) has n_dims 2, theta [ln 0.5, ln 0.2], bounds ln [[1e-2, 1e2], [1e-5, 1e5]] (rel 1e-6); TanimotoKernel(variance_bounds='fixed') n_dims 0; a GaussianProcessRegressor(kernel, optimizer='fmin_l_bfgs_b') fit on 40 x 128 0/1 rows (y = arange(40) / 10) has info_ 0, one optimizer run, a fitted kernel of two hyperparameters. The old rows were a numpy draw at rate 0.1: a 13-element tile with one 1 here. log_marginal_likelihood at the fitted theta and its central difference read theta back as numbers: FORM NEEDED in the lane RESULT; repr is the adapter's (checks-a missing-python 115)",
+     "calls": [
+       {"make": {"estimator": "TanimotoKernel", "construct": [{"param": "variance", "kind": "float", "value": 0.5}, {"param": "variance_bounds", "kind": "numbers", "value": [0.01, 100.0]}]}, "as": "$t"},
+       {"make": {"estimator": "WhiteKernel", "construct": [{"param": "noise_level", "kind": "float", "value": 0.2}]}, "as": "$w"},
+       {"make": {"estimator": "Sum", "construct": [{"param": "k1", "ref": "$t"}, {"param": "k2", "ref": "$w"}]}, "as": "$k"},
+       {"attribute": "n_dims", "on": "$k", "expect": [{"values": [2]}]},
+       {"attribute": "theta", "on": "$k", "expect": [{"values": [-0.6931471805599453, -1.6094379124341003], "rtol": 1e-6}]},
+       {"attribute": "bounds", "on": "$k", "expect": [{"values": [-4.605170185988091, 4.605170185988092, -11.512925464970229, 11.512925464970229], "rtol": 1e-6}]},
+       {"make": {"estimator": "TanimotoKernel", "construct": [{"param": "variance_bounds", "kind": "str", "value": "fixed"}]}, "as": "$f"},
+       {"attribute": "n_dims", "on": "$f", "expect": [{"values": [0]}]},
+       {"make": {"estimator": "GaussianProcessRegressor", "construct": [{"param": "kernel", "ref": "$k"}, {"param": "optimizer", "kind": "str", "value": "fmin_l_bfgs_b"}]}, "as": "$g"},
+       {"method": "fit", "on": "$g", "arrays": [{"key": "X", "dtype": "F32", "shape": [40, 128], "fill": {"rule": "tile", "values": [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]}}, {"key": "y", "dtype": "F32", "shape": [40], "fill": {"rule": "arange", "start": 0, "step": 0.1}}]},
+       {"attribute": "info_", "on": "$g", "expect": [{"values": [0]}]},
+       {"attribute": "optimizer_runs_", "on": "$g", "expect": [{"shape": [1, -1]}]},
+       {"result": "kernel_", "on": "$g", "states": [{"of": "kernel_", "as": "$kk"}]},
+       {"attribute": "theta", "on": "$kk", "expect": [{"shape": [2]}]}
+     ]},
+    {"name": "py116_fingerprint_kernel_refusals", "fixture": "test_parity_gp_fingerprint.py:121-134 (archive) test_refusals: GaussianProcessRegressor(TanimotoKernel(-1.0)).fit refused 'variance must be non-negative'; GaussianProcessRegressor(MinMaxKernel(nan)).fit refused 'variance is NaN'; TanimotoKernel(1.0, variance_bounds=(0.0, 1.0)) and MinMaxKernel(1.0, variance_bounds='free') ValueError. The 16 x 128 rows: the 13-element tile of py115 (checks-a missing-python 116)",
+     "calls": [
+       {"make": {"estimator": "TanimotoKernel", "construct": [{"param": "variance", "kind": "float", "value": -1.0}]}, "as": "$t"},
+       {"make": {"estimator": "GaussianProcessRegressor", "construct": [{"param": "kernel", "ref": "$t"}]}, "as": "$g1"},
+       {"method": "fit", "on": "$g1", "arrays": [{"key": "X", "dtype": "F32", "shape": [16, 128], "fill": {"rule": "tile", "values": [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]}}, {"key": "y", "dtype": "F32", "shape": [16], "fill": {"rule": "arange", "start": 0, "step": 1}}], "refusal": {"contains": "variance must be non-negative"}},
+       {"make": {"estimator": "MinMaxKernel", "construct": [{"param": "variance", "kind": "float", "value": "nan"}]}, "as": "$m"},
+       {"make": {"estimator": "GaussianProcessRegressor", "construct": [{"param": "kernel", "ref": "$m"}]}, "as": "$g2"},
+       {"method": "fit", "on": "$g2", "arrays": [{"key": "X", "dtype": "F32", "shape": [16, 128], "fill": {"rule": "tile", "values": [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]}}, {"key": "y", "dtype": "F32", "shape": [16], "fill": {"rule": "arange", "start": 0, "step": 1}}], "refusal": {"contains": "variance is NaN"}},
+       {"make": {"estimator": "TanimotoKernel", "construct": [{"param": "variance", "kind": "float", "value": 1.0}, {"param": "variance_bounds", "kind": "numbers", "value": [0.0, 1.0]}]}, "as": "$b1", "refusal": {"prefix": "ValueError"}},
+       {"make": {"estimator": "MinMaxKernel", "construct": [{"param": "variance", "kind": "float", "value": 1.0}, {"param": "variance_bounds", "kind": "str", "value": "free"}]}, "as": "$b2", "refusal": {"prefix": "ValueError"}}
      ]}
   ]
 }
