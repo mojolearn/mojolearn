@@ -7,13 +7,14 @@
 //
 // # Estimators
 //
-// Every estimator is a type named after the Python class, with a constructor that takes its parameters by their
-// Python names: Set(name, v) (nil for Python's None). Its table <Name>Params lists them, one row each (the name, the
-// Go type it takes, the default as Python writes it, the doc). Only the parameters you give are sent; every other
-// takes its usual default.
+// Every estimator is a type named after the Python class, with a constructor that takes its parameters as a typed
+// struct <Name>Params: one field per parameter (n_clusters is NClusters), each an Opt of the parameter's Go type.
+// Some(v) gives a parameter, NoneOf[T]() gives Python's None, and a field left out is not sent: it takes its usual
+// default. A misspelled field or a value of the wrong type does not compile. Each field's comment states the
+// parameter's doc and its default; Set(name, v) gives a parameter by its Python name instead.
 //
 //	x := mojolearn.NewMatrix[float32](100, 3) // fill x.Data, row after row
-//	km, err := mojolearn.NewKMeans(mojolearn.Set("n_clusters", 3), mojolearn.Set("random_state", 0))
+//	km, err := mojolearn.NewKMeans(mojolearn.KMeansParams{NClusters: mojolearn.Some(3), RandomState: mojolearn.Some(0)})
 //	if err != nil {
 //		log.Fatal(err)
 //	}
@@ -21,19 +22,23 @@
 //	if err := km.Fit(x); err != nil {
 //		log.Fatal(err)
 //	}
-//	labels, err := km.Predict(x)  // a *Matrix[int32]: the cluster of each row
+//	labels, err := km.Predict(x)       // a *Matrix[int32]: the cluster of each row
 //	centers, err := km.ClusterCenters()
-//	digest, err := km.Digest()    // 64 hex digits identifying the fitted model
+//	digest, err := km.IdentityDigest() // 64 hex digits identifying the fitted model
 //
 // A method of the Python class is a method of the same name in Go (fit_predict is FitPredict); a fitted
 // attribute is a method too (cluster_centers_ is ClusterCenters), and Attribute reads any of them by its Python
-// name. A generated method keeps the core's name: the model's own methods (Release, ToSavedState, Digest,
-// RuntimeVendor, RuntimeNumericMode, AttributeModels, ...) are named so that no Python name meets them. Two Python
-// names of one class that give one Go name are told apart by the core name (Conv2d's forward_tensor, Python's second
-// forward, is ForwardTensor), else the later one takes the suffix Method or Attr (DRLearner's ate_ beside its method
-// Ate is AteAttr), as does an attribute named model or model_ (Go's embedded Model field: ModelAttr). A method's keyword arguments are given with Arg(name, v), listed in the method's table
-// (<Name><Method>Keywords: RandomForestClassifierFitKeywords), and SampleWeight gives a fit one weight per row. Any
-// parameter or keyword can also be given as a Value with With or Keyword.
+// name. A generated method keeps the core's name: the model's own methods (Release, ToSavedState, IdentityDigest,
+// RuntimeVendor, RuntimeNumericMode, AttributeModels, AttributeResult, ...) are named so that no Python name meets
+// them. Two Python names of one class that give one Go name are told apart by the core name (Conv2d's
+// forward_tensor, Python's second forward, is ForwardTensor), else the later one takes the suffix Method or Attr
+// (DRLearner's ate_ beside its method Ate is AteAttr), as does an attribute named model or model_ (Go's embedded
+// Model field: ModelAttr). A method's keyword arguments are the typed struct <Name><Method>Args, given with Args
+// (rf.Fit(x, y, mojolearn.Args(mojolearn.RandomForestClassifierFitArgs{...}))) or one by name with Arg(name, v), and
+// SampleWeight gives a fit one weight per row. Any parameter or keyword can also be given as a Value with With or
+// Keyword. A method that answers the model itself in Python (Sequential's layer builders, compile) returns the model,
+// and a fitted attribute that Python holds as a result object (cv_results_, best_params_) returns its fields by name
+// (Outputs).
 //
 // A method Python answers with a tuple returns its parts in the same order (KNeighborsClassifier.Kneighbors returns
 // the distances and the indices; one the call does not give, as distances with return_distance=False, is nil). A
