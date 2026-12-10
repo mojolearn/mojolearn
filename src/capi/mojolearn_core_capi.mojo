@@ -172,6 +172,9 @@ from core.column_forward import (
     column_forward_owned, column_forward_entry, column_forward_available, column_forward_named_cpu,
     column_forward_named_device,
     COLUMN_FORWARD_FREE_ENTRY, COLUMN_FORWARD_CLONE_ENTRY, COLUMN_FORWARD_ABI_VERSION, COLUMN_FORWARD_OK,
+    # lane meta-rest: the core's forwarded saves and loads of a foreign nested META (one number per name)
+    COLUMN_FORWARD_MODEL_SAVE_ENTRY, COLUMN_FORWARD_MODEL_LOAD_ENTRY, COLUMN_FORWARD_STATE_SAVE_ENTRY,
+    COLUMN_FORWARD_STATE_LOAD_ENTRY,
     column_call2, column_call3, column_call4, column_call5, column_call6, column_call7, column_call8, column_call9,
     column_call10, column_call11, column_call13, column_call20, column_call21, column_call23, column_call27,
     column_call36,
@@ -398,10 +401,10 @@ comptime _FW_LIST_COUNTS = 13
 comptime _FW_EXPORT = 14
 comptime _FW_IMPORT = 15
 comptime _FW_LABELS_RESTORE = 16
-comptime _FW_MODEL_SAVE = 17
-comptime _FW_MODEL_LOAD = 18
-comptime _FW_STATE_SAVE = 19
-comptime _FW_STATE_LOAD = 20
+comptime _FW_MODEL_SAVE = COLUMN_FORWARD_MODEL_SAVE_ENTRY  # (lane meta-rest: as _FW_FREE, 17)
+comptime _FW_MODEL_LOAD = COLUMN_FORWARD_MODEL_LOAD_ENTRY  # (18)
+comptime _FW_STATE_SAVE = COLUMN_FORWARD_STATE_SAVE_ENTRY  # (19)
+comptime _FW_STATE_LOAD = COLUMN_FORWARD_STATE_LOAD_ENTRY  # (20)
 comptime _FW_MODEL_LOAD_AS = 21
 comptime _FW_SHAPE = 22
 comptime _FW_NEW_NAMED = 23

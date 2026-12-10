@@ -93,6 +93,8 @@ from core.member_host_door import member_host_new_named
 from core.member_host_door import member_host_attribute_state  # nested-meta AUDIT I: initial_imputer_
 from core.member_schema_run import schema_attribute_find  # nested-meta AUDIT I
 from core.member_meta_archive import meta_fitted_meta_clone  # nested-meta AUDIT I: a fitted nested META as a state
+# lane meta-rest: a fitted nested META the other library made, handed out by that library
+from core.member_meta_archive import MetaForeignNested, meta_foreign_fitted_handle
 from core.member_labels import MemberLabels
 from core.member_schema_cache import schema_estimator_ref
 from core.member_schema_state import MemberSchemaRecord
@@ -280,6 +282,9 @@ def meta_nested_result(entry: MemberStatePtr, name: String) raises -> List[Resul
     if len(entry[].plan.params) > 0 and Int(entry[].plan.params[0]) == META_ITERIMP:
         return _iterimp_result(entry, name)
     var view = meta_state_view(entry[].state)
+    # lane meta-rest: the nested META the other library made (their pairs read once per read; none: no lock beyond one
+    # plan store read), each handed out by that library (`_clone_unit`)
+    var foreign = MetaForeignNested(entry[].plan)
     var kind = view.kind
     var vote = kind == META_VOTE_CLASSIFIER or kind == META_VOTE_REGRESSOR
     var stack = kind == META_STACK_CLASSIFIER or kind == META_STACK_REGRESSOR
@@ -297,7 +302,7 @@ def meta_nested_result(entry: MemberStatePtr, name: String) raises -> List[Resul
                     + "core/meta_admit_result.mojo); bootstrap_features=True or a max_features below 1.0 fits the "
                     + "members one by one")
             for u in range(count):  # driver-loop: over the fitted nested members (one clone each)
-                handles.append(_clone_unit(record, view, u))
+                handles.append(_clone_unit(record, view, u, foreign))
                 families.append(view.plans[u].family)
             return _handles_result(String("estimators_"), handles, families)
         if name == "named_estimators_" and (vote or stack):
@@ -308,23 +313,23 @@ def meta_nested_result(entry: MemberStatePtr, name: String) raises -> List[Resul
                     handles.append(0)
                     families.append(-1)
                     continue
-                handles.append(_clone_unit(record, view, u))
+                handles.append(_clone_unit(record, view, u, foreign))
                 families.append(view.plans[u].family)
                 u += 1
             return _handles_result(String("named_estimators_"), handles, families)
         if name == "final_estimator_" and stack:
-            handles.append(_clone_unit(record, view, view.bases))
+            handles.append(_clone_unit(record, view, view.bases, foreign))
             families.append(view.plans[view.bases].family)
             return _handles_result(String("final_estimator_"), handles, families)
         if name == "calibrated_classifiers_" and kind == META_CALIBRATED:
             for u in range(len(view.states)):  # driver-loop: over the kept pairs (one clone of each base)
-                handles.append(_clone_unit(record, view, u))
+                handles.append(_clone_unit(record, view, u, foreign))
                 families.append(view.plans[u].family)
             return _handles_result(String("calibrated_classifiers_"), handles, families)
         if name == "classes_" and kind == META_MULTI_CLASSIFIER:
             return _multi_classes(record, view)
         if name == "estimator_" and (kind == META_RFE_CLASSIFIER or kind == META_RFE_REGRESSOR):
-            handles.append(_clone_unit(record, view, 0))
+            handles.append(_clone_unit(record, view, 0, foreign))
             families.append(view.plans[0].family)
             return _handles_result(String("estimator_"), handles, families)
     except error:
@@ -375,9 +380,12 @@ def _nested_of(view: MetaStateView, u: Int) -> Int:
     return 0
 
 
-def _clone_unit(record: MemberSchemaRecord, view: MetaStateView, u: Int) raises -> Int:
+def _clone_unit(record: MemberSchemaRecord, view: MetaStateView, u: Int, foreign: MetaForeignNested) raises -> Int:
     """Nested member `u` of `view` cloned (`meta_fitted_clone`) from the nested estimator it was made from, with the
-    labels the Python PACK gives that member (module note) and a Bagging's / an AdaBoost's sub-seed."""
+    labels the Python PACK gives that member (module note) and a Bagging's / an AdaBoost's sub-seed. Lane meta-rest: a
+    nested META the other library made (`foreign`, its plan made from a foreign pair's copy) is handed out BY THAT
+    LIBRARY (core/member_meta_archive.mojo `meta_foreign_fitted_handle`; was refused in META_STATE_OTHER_LIBRARY's
+    words by this library's walk of its state)."""
     if u < 0 or u >= len(view.states) or view.states[u] == 0:
         raise Error("RuntimeError: mojolearn core C API: the meta-estimator holds no fitted nested member " + String(u))
     var n = _nested_of(view, u)
@@ -402,7 +410,15 @@ def _clone_unit(record: MemberSchemaRecord, view: MetaStateView, u: Int) raises 
         var keys = List[String]()
         var values = List[SchemaValue]()
         _seeded(record.nested_keys[n], record.nested_values[n], _sub_seed(view.seed, u), keys, values)
+        var held_seeded = foreign.of(view.plans[u])
+        if held_seeded != 0:
+            return meta_foreign_fitted_handle(held_seeded, view.plans[u], view.states[u], keys, values, labels,
+                                              List[Int]())
         return meta_fitted_clone(record.nested_index[n], keys, values, view.plans[u], view.states[u], labels)
+    var held = foreign.of(view.plans[u])
+    if held != 0:
+        return meta_foreign_fitted_handle(held, view.plans[u], view.states[u], record.nested_keys[n],
+                                          record.nested_values[n], labels, List[Int]())
     return meta_fitted_clone(record.nested_index[n], record.nested_keys[n], record.nested_values[n], view.plans[u],
                              view.states[u], labels)
 

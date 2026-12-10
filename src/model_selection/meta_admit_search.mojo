@@ -174,6 +174,12 @@ from ensemble.meta_admit_result import meta_fitted_clone
 from ensemble.meta_admit_result import meta_named_state  # lane lack-a3 (scorer_)
 from core.member_meta_archive import meta_fitted_meta_clone  # lane parity-large-c (G17): a META base's best
 from core.member_param_tree import tree_nested_of  # lane parity-large-c (G17): a nested key's new handle resolved
+# lane meta-rest (item 1): a base (or a nested estimator of it) the other Mojolearn library made: its pairs, its states
+# made and freed in that library, its fitted best handed out by that library
+from ensemble.ensemble_member import meta_plan_foreign
+from core.member_meta_archive import meta_foreign_named, meta_foreign_fitted_handle
+from core.member_state_table import MEMBER_STATE_LIBRARY
+from core.column_forward import column_forward_free
 from core.device_route import DEVICE_CPU
 # the public r2 kernel of this column (the Python admission's default-option kernels, `_admit_search` :5314-5355:
 # `metrics_r2_entry(MetricsEntryKey(...))` of the host image for a host candidate, the device image otherwise)
@@ -865,11 +871,34 @@ def _nested_set(keys: List[String], mut values: List[SchemaValue], key: String, 
     else:
         nkeys.append(rest.copy())
         nvalues.append(value.copy())
-    var handle = meta_named_state(nested_record.index, nkeys, nvalues)
+    var handle = 0
+    var library = entry[].library
+    if library != MEMBER_STATE_LIBRARY:
+        # lane meta-rest (item 1): a nested estimator the other library made (device='cpu' on a GPU library) is made
+        # again BY THAT LIBRARY from these settings (core/member_meta_archive.mojo `meta_foreign_named`: its own nested
+        # estimators' construction copies come with its record), so the candidate's admission takes it as it took the
+        # first (lane meta-cross's foreign route); this library never constructs it with another library's device
+        var settings = MemberSchemaRecord()
+        settings.index = nested_record.index
+        settings.name = nested_record.name.copy()
+        settings.keys = nkeys.copy()
+        settings.values = nvalues.copy()
+        settings.nested_index = nested_record.nested_index.copy()
+        settings.nested_stages = nested_record.nested_stages.copy()
+        settings.nested_keys = nested_record.nested_keys.copy()
+        settings.nested_values = nested_record.nested_values.copy()
+        handle = meta_foreign_named(library, settings)
+    else:
+        handle = meta_named_state(nested_record.index, nkeys, nvalues)
     made.append(handle)
     values[at].handles[j] = Int64(handle)
     if j < len(values[at].nested):
-        values[at].nested[j] = tree_nested_of(Int64(handle))
+        if library != MEMBER_STATE_LIBRARY:
+            # the construction's description of that state kept, its handle the new one's (`tree_nested_of` answers
+            # no estimator for another library's state)
+            values[at].nested[j].handle = Int64(handle)
+        else:
+            values[at].nested[j] = tree_nested_of(Int64(handle))
 
 
 def _nested_free(made: List[Int]):
@@ -879,14 +908,21 @@ def _nested_free(made: List[Int]):
     for i in range(len(made)):  # small-loop(the states one candidate made: one per nested key)
         if made[i] == 0:
             continue
+        var other = False
         try:
             var entry = member_state_find(made[i])
-            var free = MemberCall(entry[].plan.route, entry[].state)
-            _ = member_call(entry[].plan.member, MEMBER_OP_FREE, free)
-            meta_admit_release(entry[].plan)
+            if entry[].library != MEMBER_STATE_LIBRARY:
+                # lane meta-rest: made by the other library (`_nested_set`): freed there, its entry with it
+                other = True
+                column_forward_free(entry[].library, entry[].family, made[i])
+            else:
+                var free = MemberCall(entry[].plan.route, entry[].state)
+                _ = member_call(entry[].plan.member, MEMBER_OP_FREE, free)
+                meta_admit_release(entry[].plan)
         except:
             pass  # best effort: a state already gone
-        member_state_release(made[i])
+        if not other:
+            member_state_release(made[i])
 
 
 # ------------------------------------------------------------ THE FIT LABELS
@@ -1533,6 +1569,64 @@ def _meta_candidate(ne: SchemaEstimator, index: Int, keys: List[String], values:
     return nested^
 
 
+def _foreign_base(plan: MemberPlan) raises -> Int:
+    """Lane meta-rest (item 1): the other library's C state H holding the base of the search whose plan is `plan`,
+    when the base is a meta-estimator that library made (lane meta-cross's pair on the search's plan store entry: the
+    construction's (0, H); after a fit, its admitted candidates' (slot, H_c), each a copy of the base's settings when
+    there is no grid); 0 otherwise. The pair at slot 0 first, else the first pair. One plan store read per fit."""
+    var handle = meta_admit_handle(plan)
+    if handle == 0:
+        return 0
+    var pairs = meta_plan_foreign(handle)
+    var first = 0
+    for k in range(len(pairs) // 2):  # small-loop(the search's foreign candidates)
+        if pairs[2 * k] == 0:
+            return pairs[2 * k + 1]
+        if first == 0:
+            first = pairs[2 * k + 1]
+    return first
+
+
+def _meta_candidate_foreign(ne: SchemaEstimator, index: Int, keys: List[String], values: List[SchemaValue],
+                            held: Int) raises -> MetaNested:
+    """One candidate of a grid over a META base the other library made (lane meta-rest item 1; `_meta_candidate`'s
+    foreign form): the candidate's settings made into a state BY THAT LIBRARY (core/member_meta_archive.mojo
+    `meta_foreign_named`, its library read from the base's copy `held`), cloned there as a nested META
+    (`meta_nested_of_handle`: lane meta-cross's `_meta_nested_foreign`, whose copy the candidate's slot owns), then
+    the made state freed there. Its nested estimators are the base's live handles (`_meta_handles_live`) or those a
+    nested key made (`_nested_apply`). Once per candidate per fit: metadata only."""
+    var library = member_state_find(held)[].library
+    var settings = MemberSchemaRecord()
+    settings.index = index
+    settings.name = ne.name.copy()
+    settings.keys = keys.copy()
+    settings.values = values.copy()
+    var made = meta_foreign_named(library, settings)
+    var nested = MetaNested(MemberPlan(), 0)
+    try:
+        nested = meta_nested_of_handle(made)
+    except error:
+        _free_foreign(made)
+        raise error^
+    _free_foreign(made)  # the candidate holds that library's own clone of it
+    nested.type_classifier = ne.role == SCHEMA_ESTIMATOR_CLASSIFIER
+    nested.index = index
+    nested.name = ne.name.copy()
+    nested.keys = keys.copy()
+    nested.values = values.copy()
+    return nested^
+
+
+def _free_foreign(handle: Int):
+    """A C state another library made (lane meta-rest), freed there (core/column_forward.mojo `column_forward_free`).
+    Never raises; a handle already gone is left."""
+    try:
+        var entry = member_state_find(handle)
+        column_forward_free(entry[].library, entry[].family, handle)
+    except:
+        pass
+
+
 def _member_refusal(ne: SchemaEstimator, mask: Int, needs: Int, classifier: Bool) -> String:
     """`_search_member_refusal` (:5578-5627) for a candidate its kind does not take: a candidate of the other
     estimator type is an invariant; a response its CLASS lacks is scikit-learn's AttributeError; one its member does
@@ -1651,6 +1745,13 @@ def meta_search_renew(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows
     # not have), then, in the candidate loop, the META admitted again from those values (`_meta_candidate`), as the
     # Python search admits each candidate's clone. A nested `a__b` key stays refused in words.
     var meta_grid = meta_base and len(record.grid_dicts) > 0
+    # A BASE THE OTHER LIBRARY MADE (lane meta-rest item 1; AGENTS.md part 4 "No release without CPU and GPU working":
+    # the old package searched a meta-estimator made with device='cpu' on the CPU image): the search's plan store entry
+    # holds a foreign pair for it (lane meta-cross: its construction cloned the base THERE), so every candidate is made
+    # THERE too: a clone of that copy (no grid), or that library's construction from the candidate's settings (a grid);
+    # each candidate's own copy is that library's state, owned by its slot (its -H word), freed there with the plan.
+    # One plan store read per fit of a META base; nothing for any other base
+    var foreign_base = _foreign_base(entry[].plan) if meta_base else 0
     var grid = _GridIndex(ne, record)  # the entries' answers, once per fit (lane care-members)
     if meta_base and not meta_grid:
         # a nested META base and no grid: its clone is the current state's candidate (every candidate is the base)
@@ -1722,13 +1823,24 @@ def meta_search_renew(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows
                     var mvalues = cand_values[c].copy()
                     try:
                         _nested_apply(record, grid, candidates[c], mkeys, mvalues, made)
-                        nested.append(_meta_candidate(ne, record.nested_index[0], mkeys, mvalues))
+                        if foreign_base != 0:
+                            # lane meta-rest: made by the library that made the base, from the candidate's settings
+                            nested.append(_meta_candidate_foreign(ne, record.nested_index[0], mkeys, mvalues,
+                                                                  foreign_base))
+                        else:
+                            nested.append(_meta_candidate(ne, record.nested_index[0], mkeys, mvalues))
                     except error:
                         _nested_free(made)
                         raise error^
                     _nested_free(made)
                 elif meta_base:
-                    var clone = meta_nested_of_plan(base_plan.copy())
+                    var clone = MetaNested(MemberPlan(), 0)
+                    if foreign_base != 0:
+                        # lane meta-rest: the base's copy cloned again by its own library (meta-cross's route: the
+                        # plan store never copies that library's entry; was refused in META_PLAN_OTHER_LIBRARY's words)
+                        clone = meta_nested_of_handle(foreign_base)
+                    else:
+                        clone = meta_nested_of_plan(base_plan.copy())
                     clone.index = record.nested_index[0]
                     clone.name = ne.name.copy()
                     nested.append(clone^)
@@ -2256,10 +2368,18 @@ def _best_estimator(entry: MemberStatePtr, e: SchemaEstimator, fitted: _Fitted) 
         _meta_values(ne, record, grid, candidates[fitted.best()], record.nested_keys[0], record.nested_values[0],
                      keys, values)
         var made = List[Int]()
+        # lane meta-rest (item 1): a base the other library made: its refitted best is that library's state (it
+        # writes its own fitted walk and loads it back: core/member_meta_archive.mojo `meta_foreign_fitted_handle`);
+        # its free goes there through the C entry's forward. One plan store read per read
+        var foreign_base = _foreign_base(entry[].plan)
         try:
             _nested_apply(record, grid, candidates[fitted.best()], keys, values, made)
-            handle = meta_fitted_meta_clone(record.nested_index[0], keys, values, plans[0], source, labels,
-                                            record.fitted_shape)
+            if foreign_base != 0:
+                handle = meta_foreign_fitted_handle(foreign_base, plans[0], source, keys, values, labels,
+                                                    record.fitted_shape)
+            else:
+                handle = meta_fitted_meta_clone(record.nested_index[0], keys, values, plans[0], source, labels,
+                                                record.fitted_shape)
         except error:
             _nested_free(made)
             raise error^
