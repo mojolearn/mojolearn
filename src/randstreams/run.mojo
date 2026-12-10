@@ -6,8 +6,8 @@ ONE REQUEST, TWO COLUMNS (the survival family's form, survival/run.mojo). The do
 (bindings/randstreams_door.mojo) admits the call and writes one request: Int64 words holding the operation, the
 sizes, the stream words, the parameters (float32 bit patterns) and the addresses of the host buffers it owns for
 the call (the output, the Sobol / Halton table). The host column runs it here (`rs_run_host`); the device column is
-the GPU binding's typed table `randstreams_native_api_v1` (randstreams/native_entry.mojo), which reads the same words
-with `RsRequest.read` and runs randstreams/device.mojo. Both write the same words: the bodies are
+randstreams/device.mojo `rs_run_device` (called by randstreams/stream_member.mojo on a GPU column), which reads the
+same words with `RsRequest.read`. Both write the same words: the bodies are
 randstreams/stream.mojo and randstreams/qmc.mojo on either side.
 
 Request words: [0] op, [1] n, [2] first, [3] seed, [4] stream, [5] a (float32 bits) or low, [6] b (float32 bits) or
