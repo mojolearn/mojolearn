@@ -526,6 +526,16 @@ def test_get_param_items():
     assert m._core_param("feature_range") == (-1.0, 2.0)
 
 
+def test_a_dict_param_is_sent_and_read_as_one_tree():
+    # lane final-adapt: every dict goes as ONE TREE (the core decodes a flat dict of numbers as its DICT) and a DICT or
+    # nested value is read back whole through mojolearn_estimator_get_param_tree, a whole numeric key as an int
+    named = rt._pack(rt._Named(), b"class_weight", {0: 1.0, 1: 2.0}, "dict")
+    assert named.kinds[0] == rt._TREE_KIND
+    m = need("LogisticRegression")(class_weight={0: 1.0, 1: 2.0})
+    got = m._core_param("class_weight")
+    assert got == {0: 1.0, 1: 2.0} and all(type(k) is int for k in got)
+
+
 def test_texts_and_integers_value_kinds():
     named = rt._pack(rt._Named(), b"k", ["a", "bc"], "list")
     assert named.kinds == [rt._VALUE["texts"]] and named.integers == [2]
