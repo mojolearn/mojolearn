@@ -139,7 +139,9 @@ from ensemble.ensemble_member import (
     meta_state_search_targets,  # THE CV TOOLS' warnings (audit deleted-api-audit): permutation_test_score's targets
 )
 from core.entry_table import EntryRef, entry_ref_unresolved
-from model_selection.msel_scorer_run import (
+# lane seams (2026-12-10): the scorers' table moved unchanged to core (rule b: was model_selection/msel_scorer_run.mojo,
+# which imported the metric runs)
+from core.msel_scorer_words import (
     MselScorerOptions, msel_scorer_code, msel_scorer_row, msel_scorer_group_words, msel_scorer_positive_kind,
     msel_scorer_cluster, msel_scorer_cluster_entry, msel_scorer_regression, msel_scorer_float_labels,
     msel_scorer_float_proba, msel_scorer_ap, msel_scorer_positive,
@@ -151,7 +153,7 @@ from metrics.mcls_common_run import BRIER_MARK_ZERO, BRIER_MARK_ONE, BRIER_MARK_
 # audit-p3-e0b: DEPENDS on lane/audit-p3-f8 being merged, which adds that file)
 from model_selection.msel_scorer_spec import msel_scorer_spec_of_handle, msel_scorer_spec_resolve
 from model_selection.msel_scorer_spec import MselScorerResolved  # lane doors-meta P2 / D9 (`_add_spec`)
-from model_selection.msel_scorer_run import msel_scorer_brier, msel_scorer_d2_proba  # lane doors-meta P2 (pos_label)
+from core.msel_scorer_words import msel_scorer_brier, msel_scorer_d2_proba  # lane doors-meta P2 (pos_label)
 from core.member_abi import MEMBER_OP_TRANSFORM, MEMBER_CAN_TRANSFORM  # lane doors-meta P2 (a 'transform' response)
 from model_selection.msel_scorer_spec import msel_named_scorer, msel_scorer_spec_values  # lane lack-a3 (scorer_)
 from model_selection.msel_search_run import (

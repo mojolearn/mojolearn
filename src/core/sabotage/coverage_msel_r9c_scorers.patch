@@ -1,7 +1,7 @@
-diff --git a/model_selection/msel_scorer_run.mojo b/model_selection/msel_scorer_run.mojo
+diff --git a/metrics/msel_scorer_run.mojo b/metrics/msel_scorer_run.mojo
 index 4a61d82448..4a61d82449 100644
---- a/model_selection/msel_scorer_run.mojo
-+++ b/model_selection/msel_scorer_run.mojo
+--- a/metrics/msel_scorer_run.mojo
++++ b/metrics/msel_scorer_run.mojo
 @@ -1695,7 +1695,7 @@ def _response_regression(route: MetricRoute, label_words: List[String], row: Mse
          var src = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=response)
          column = List[Float32](length=max(count, 1), fill=0.0)

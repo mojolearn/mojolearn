@@ -56,12 +56,15 @@ from model_selection.msel_scorer_spec import (
     MselScorerSpec, msel_scorer_spec_of_handle, msel_named_scorer, msel_scorer_spec_resolve,
     MSEL_SCORER_PARAM_UNSHOWN,
 )
-from model_selection.msel_scorer_run import (
-    MselScorer, msel_scorer_code, msel_scorer_row, msel_scorer_value, msel_scorer_weighted, msel_scorer_cluster,
+# lane seams (2026-12-10): the scorers' table from core (moved there unchanged) and the value through its seam
+# (core/seam_scorer.mojo: the direct call in the single library), not the metric runs (rule b)
+from core.msel_scorer_words import (
+    MselScorer, msel_scorer_code, msel_scorer_row, msel_scorer_weighted, msel_scorer_cluster,
     msel_scorer_positive, msel_scorer_ap, msel_scorer_float_proba, SCORER_POSITIVE_ABSENT,
 )
+from core.seam_scorer import seam_msel_scorer_value
 # lane doors-meta P2: a make_scorer's pos_label / response / average=None in a direct scorer call
-from model_selection.msel_scorer_run import msel_scorer_regression
+from core.msel_scorer_words import msel_scorer_regression
 from core.member_schema_types import SCHEMA_VALUE_TEXT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_NONE
 from core.member_schema_text import schema_repr_text, schema_float_repr
 from core.member_abi import MEMBER_OP_TRANSFORM
@@ -308,8 +311,8 @@ def msel_scorer_call_run(scorer: Int, name: String, estimator: Int, x: Int, n: I
             + method_name + " answered labels that are no numbers (score them with the metric on the decoded labels)")
     var entries = meta_route_entries()
     var notices = List[Float64]()
-    var value = msel_scorer_value(entries.metric, entries.cluster, label_words, row, y, response, n, 0, cols, positive,
-                                  notices)
+    var value = seam_msel_scorer_value(entries.metric, entries.cluster, label_words, row, y, response, n, 0, cols,
+                                       positive, notices)  # lane seams: once per scorer call
     _ = len(floats)  # read by the metric's program through its address
     _ = len(ids)
     _ = len(kept)  # the response's bytes were read through their address

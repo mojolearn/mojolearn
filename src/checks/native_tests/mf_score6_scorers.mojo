@@ -49,11 +49,12 @@ from core.arena_prog_run import MetricRoute
 from metrics.mcls_classify_run import label_metric_options_run
 from core.metric_codes import LBL_PRECISION, LBL_F1, LBL_JACCARD, LBL_NONE  # lane seams: moved to core
 from metrics.metrics_exp_curve_run import average_precision_run
-from model_selection.msel_scorer_run import (
-    msel_scorer_row, msel_scorer_code, msel_scorer_value, MselScorer, MselScorerOptions, msel_scorer_group_words,
-    msel_scorer_group_read, _ndarray_words, SCORER_NUMBER_WORDS, SCORER_FLOAT_POS_WORDS, SCORER_WEIGHTS_OK,
+from core.msel_scorer_words import (  # lane seams: the table moved to core, the value is the metrics' half
+    msel_scorer_row, msel_scorer_code, MselScorer, MselScorerOptions, msel_scorer_group_words,
+    msel_scorer_group_read, SCORER_NUMBER_WORDS, SCORER_FLOAT_POS_WORDS, SCORER_WEIGHTS_OK,
     SCORER_WEIGHTS_EMPTY, SCORER_GROUP_WORDS,
 )
+from metrics.msel_scorer_run import msel_scorer_value, _ndarray_words
 from core.entry_table import entry_ref_unresolved
 from x_metrics.descriptor_host import metrics_program_host_v1
 

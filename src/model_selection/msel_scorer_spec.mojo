@@ -36,9 +36,9 @@ from core.member_schema_types import (
 )
 from core.member_schema_text import schema_repr_text
 from core.member_schema_text import schema_float_repr  # lane verify-in-core U3: an alpha / power's printed words
-from model_selection.msel_scorer_run import MselScorerOptions, msel_scorer_code, msel_scorer_row, msel_scorer_metric_name
+from core.msel_scorer_words import MselScorerOptions, msel_scorer_code, msel_scorer_row, msel_scorer_metric_name
 # lane doors-meta P2: the row kinds a make_scorer's pos_label / response reads (core/msel_scorer_run.mojo)
-from model_selection.msel_scorer_run import (
+from core.msel_scorer_words import (  # lane seams: the table moved unchanged to core
     msel_scorer_positive, msel_scorer_ap, msel_scorer_brier, msel_scorer_regression,
 )
 from core.member_route_rule import member_route_mode_refusal  # lane doors-meta P2: numeric_mode's other library
