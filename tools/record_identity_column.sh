@@ -16,7 +16,8 @@
 #   cpu label   THE CPU COLUMN, FIRST: the core verify runs every lane (lanes with no reference yet are allowed: they
 #               are what it records), then `tools/ops/gen_verify_table.py --record` takes the references from that
 #               run's evidence document into core/verify_references.json and rewrites core/verify_table.mojo
-#               (NEW_VERSION=1: a version whose bits changed on purpose, every column together: --new-version). Commit
+#               (NEW_VERSION=1: a version whose bits changed on purpose, every column together: --new-version, with
+#               EXPLAINED=<file> naming every differing lane whose change is explained: any other refuses). Commit
 #               the two files; every GPU library is then built from that commit.
 #   GPU label   the core verify runs every lane on that column against the recorded references: every lane MATCHED
 #               (or NOT_ON_COLUMN where the lane declares it) is the vendor's pass; a lane that DIFFERS is a bug to fix
@@ -28,13 +29,16 @@
 # The last line of stdout: RECORDED <outdir>/<label>/core-verify.json rc=<n> admissible=<yes|NO>
 #
 # Environment: TARGET, LIB_DIR, PYTHON (the interpreter that runs the adapter; default python3), SLOW_MS (the per-lane
-# budget, default 2000 ms), NEW_VERSION, COMMIT (the source commit the library was built from; default HEAD).
+# budget, default 2000 ms), NEW_VERSION, EXPLAINED (with NEW_VERSION=1), COMMIT (the source commit the library was built from; default HEAD).
 # Parallel plan: the core verify spreads its lanes over the host's cores itself (core/core_verify.mojo PARALLEL PLAN).
 set -uo pipefail
 die() { echo "record_identity_column: $*" >&2; exit 2; }
 [ $# -eq 2 ] || die "usage: record_identity_column.sh <device-label> <outdir> (the old --models mode went with the old verifier)"
 LABEL=$1
 OUT=$2
+if [ "${NEW_VERSION:-0}" = 1 ] && [ ! -s "${EXPLAINED:-}" ]; then
+    die "NEW_VERSION=1 needs EXPLAINED=<file>: the differing lanes whose change is explained, one name a line"
+fi
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 if [ -n "${TARGET:-}" ]; then
     target=$TARGET
@@ -63,7 +67,9 @@ if [ "$target" = host ] && [ "$rc" -eq 0 ]; then
     fi
     export MOJOLEARN_COMMIT=$COMMIT
     rec=(--record "$col/core-verify.json" --commit "$COMMIT")
-    [ "${NEW_VERSION:-0}" = 1 ] && rec+=(--new-version)
+    # audit fix-verify: --new-version records a differing lane only when EXPLAINED (a file of the lanes whose change
+    # is traced to a commit) names it (tools/ops/gen_verify_table.py RECORDING RULES)
+    [ "${NEW_VERSION:-0}" = 1 ] && rec+=(--new-version --explained "$EXPLAINED")
     "${PYTHON:-python3}" "$ROOT/tools/ops/gen_verify_table.py" "${rec[@]}" > "$col/record.log" 2>&1
     rc=$?
     echo "record rc=$rc record.log" >> "$col/SUMMARY.txt"

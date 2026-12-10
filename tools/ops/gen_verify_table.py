@@ -31,9 +31,12 @@ everything the core needs for that, compiled into the core as core/member_schema
                                                                 one per unit of a column run in parts, or the merged
                                                                 core-verify.json), then write the table: only the
                                                                 reference files of the units the reports cover change
-    python3 tools/ops/gen_verify_table.py --record REPORT --new-version
+    python3 tools/ops/gen_verify_table.py --record REPORT --new-version --explained FILE
                                                                 the same, also over lanes whose digest DIFFERS (a new
-                                                                version whose bits changed: every column together)
+                                                                version whose bits changed: every column together);
+                                                                FILE names every differing lane whose change is
+                                                                explained (one lane name a line, '#' comments): a
+                                                                differing lane it does not name refuses the record
 
 THE REPORT is the core verify's evidence document (lane verify-in-core: `verify --json-out` of any adapter, written by
 tools/ops/core_verify_column.sh as core-verify.json; format mojolearn.core-verify-evidence.v1, its provenance's
@@ -48,6 +51,10 @@ RECORDING RULES (AGENTS.md "Identity and bits"; "The CPU column is required"): a
 checked against it), only from a report of this schema, and never from a failing column to make it pass: a lane that
 reports DIFFERS refuses the whole record unless --new-version says the version's bits changed on purpose (then the CPU
 column's digests are the new references, and every GPU column must match them in the release's one verification).
+--new-version takes --explained FILE (audit fix-verify, 2026-12-10): the differing lanes whose change is EXPLAINED (a
+named commit that changed the lane's inputs, its digest definition or its algorithm on purpose); a differing lane the
+file does not name is a suspected regression and refuses the whole record, so an unexplained difference is never
+recorded as a reference.
 A lane that was REFUSED or NOT_ON_COLUMN records nothing (it stays OWED; listed). Never edit
 core/verify_references.json by hand.
 
@@ -2236,8 +2243,20 @@ def report_column(report_path):
     return device, vendor, mode, schema, LINE_LANE.findall(text)
 
 
-def record(report_path, references, schema_hash, new_version):
-    """The references recorded from a report (module note, RECORDING RULES): the updated mapping, or TableError."""
+def read_explained(path):
+    """The lane names of an --explained FILE (module note, RECORDING RULES): the first word of each line, blank lines
+    and '#' comments skipped."""
+    names = set()
+    for line in Path(path).read_text().splitlines():
+        line = line.split("#", 1)[0].strip()
+        if line:
+            names.add(line.split()[0])
+    return names
+
+
+def record(report_path, references, schema_hash, new_version, explained=None):
+    """The references recorded from a report (module note, RECORDING RULES): the updated mapping, or TableError.
+    `explained`: with `new_version`, the set of differing lanes whose change is explained (--explained FILE)."""
     device, vendor, mode, schema, lanes = report_column(report_path)
     if mode != "1":
         raise TableError("%s is of a library of mode %s: references are recorded from an identical library (mode 1)" %
@@ -2256,6 +2275,19 @@ def record(report_path, references, schema_hash, new_version):
                          "it pass; fix the code, or pass --new-version when this version changes the bits on purpose "
                          "(every column together)" % (len(differs), ", ".join(differs[:8]),
                                                       " ..." if len(differs) > 8 else ""))
+    if differs and new_version:
+        # audit fix-verify (2026-12-10): --new-version records a DIFFERING lane only when the operator's --explained
+        # file names it (its change traced to a commit); any other differing lane is a suspected regression
+        if explained is None:
+            raise TableError("%d lanes DIFFER (%s%s): --new-version records a differing lane only with --explained "
+                             "FILE naming every differing lane whose change is explained" % (
+                                 len(differs), ", ".join(differs[:8]), " ..." if len(differs) > 8 else ""))
+        unexplained = [name for name in differs if name not in explained]
+        if unexplained:
+            raise TableError("%d differing lanes are not in the --explained file (%s%s): an unexplained difference is "
+                             "a suspected regression, never a reference; trace it, fix the code or add the lane with "
+                             "its cause" % (len(unexplained), ", ".join(unexplained[:8]),
+                                            " ..." if len(unexplained) > 8 else ""))
     updated = dict(references)
     recorded, seen, left = set(), set(), []
     for name, kind, outcome, digest, expected in lanes:
@@ -2349,6 +2381,9 @@ def main():
                     help="one or more reports (lane verify-parts: a column run in parts writes one per unit; each "
                          "rewrites the reference files of the units its lanes are in, and only those)")
     ap.add_argument("--new-version", action="store_true")
+    ap.add_argument("--explained", metavar="FILE", default="",
+                    help="with --new-version: the differing lanes whose change is explained, one name a line; a "
+                         "differing lane it does not name refuses the record")
     ap.add_argument("--commit", default="", help="the commit the report's library was built from (default: HEAD)")
     args = ap.parse_args()
     try:
@@ -2375,9 +2410,10 @@ def main():
                   "tools/ops/gen_verify_table.py once (it writes core/verify_references/<unit>.json), then record")
             return 1
         reported, recorded_keys, left = set(), set(), []
+        explained = read_explained(args.explained) if args.explained else None
         for report in args.record:
             references, keys, not_recorded, seen = record(report, references, conformance["schema_hash"],
-                                                          args.new_version)
+                                                          args.new_version, explained)
             recorded_keys |= keys
             reported |= seen
             left += not_recorded
@@ -2398,7 +2434,8 @@ def main():
                 "commit": args.commit or subprocess.run(["git", "-C", str(REPO), "rev-parse", "HEAD"],
                                                         capture_output=True, text=True).stdout.strip(),
                 "library_version": manifest.get("package_version"), "column": "cpu identical",
-                "schema_hash": conformance["schema_hash"], "new_version": bool(args.new_version)}
+                "schema_hash": conformance["schema_hash"], "new_version": bool(args.new_version),
+                "explained": Path(args.explained).name if args.explained else ""}
             for u in touched:
                 stamp[u] = dict(base, unit=u, lanes=sum(1 for k in recorded_keys if unit_of.get(k) == u))
             latest = dict(base, units=touched, lanes=len(recorded_keys))
