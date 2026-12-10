@@ -45,6 +45,12 @@ pub const MOJOLEARN_SIZE_FIT_OUTPUT: i64 = 281474976710656;
 /// (MOJOLEARN_INPUT_Y_VECTOR) raises a DataConversionWarning (MOJOLEARN_NOTICE_CATEGORY_DATA_CONVERSION), answered by
 /// mojolearn_estimator_notice before the family's own fit warnings, which follow it.
 pub const MOJOLEARN_CALL_NOTICES: i64 = 2305843009213693952;
+/// Lane core12: or-ed into mojolearn_member_call's flags by a caller that hands a dst it did NOT size with
+/// mojolearn_member_output_form: the core sizes the answer inside the call (the form entry's own sizing; one C call
+/// fewer) and refuses a dst whose rows x cols are not the answer's ("ValueError: mojolearn core C API:
+/// mojolearn_member_call: dst is r x c, the call answers R x C"), before anything is written (rows compared only when X
+/// is given: a forecast without X writes dst's rows). Without the bit the call sizes nothing more.
+pub const MOJOLEARN_CALL_CHECK_DST: i64 = 1152921504606846976;
 /// `#define MOJOLEARN_NOTICED` of the header.
 pub const MOJOLEARN_NOTICED: i64 = 3;
 /// `#define MOJOLEARN_DEVICE_GPU` of the header.
@@ -147,6 +153,12 @@ pub const MOJOLEARN_SPARSE_CANONICAL: i64 = 2;
 pub const MOJOLEARN_SPARSE_COUNTED: i64 = 8;
 /// `#define MOJOLEARN_SPARSE_WORDS` of the header.
 pub const MOJOLEARN_SPARSE_WORDS: i64 = 12;
+/// Lane core12: or-ed into a mojolearn_sparse's flags (a member call's X, a function's sparse array): `data`, `indices`
+/// and `pointers` are each the address of a RANK-1 mojolearn_strided descriptor (their dtype words unread; data NULL
+/// stays a pattern matrix). The core admits each once (by pointer when a dense vector of a dtype it reads, else
+/// converted: data into the core's reals, indices and pointers into int64) and counts them from their extents (as
+/// MOJOLEARN_SPARSE_COUNTED), so no adapter refuses or copies a part of another dtype or layout. Twelve words.
+pub const MOJOLEARN_SPARSE_STRIDED_PARTS: i64 = 16;
 /// ABI 14 (lane core-admission, core/admission_array.mojo): A STRIDED ARRAY. Any array an adapter holds (any rank
 /// 0 .. 8, any byte strides, either byte order, any element type below) is ONE borrowed descriptor passed where the
 /// dense pointer goes, with MOJOLEARN_LAYOUT_STRIDED or-ed into its dtype word (x_dtype, y_dtype, weights_dtype, an
@@ -943,6 +955,12 @@ pub const MOJOLEARN_CALL_FORM_RESULT: i64 = 1;
 /// output answers MOJOLEARN_CALL_FORM_DST (or _RESULT) as before, and a RESULT call of it the one field "<output>"
 /// (MOJOLEARN_RESULT_FORM_VALUE). Counts that do not cover the answer are refused in words. No adapter reads the
 /// counts attribute or cuts an answer.
+/// A DESCRIBED DST (lane core12): mojolearn_member_call's dst, and mojolearn_member_call_named's outputs 0 and 1, may be
+/// a writable mojolearn_strided descriptor with MOJOLEARN_LAYOUT_STRIDED in its dtype word (dst_rows / dst_cols, or the
+/// output's rank and shape words, unread): rank 0, 1 or 2, native byte order, C-contiguous or (a matrix) Fortran-
+/// contiguous, written in place in its own dtype and layout after the call's usual dtype and shape checks; any other
+/// strides refused in words before anything is written. (A list-form or admit method's dst block, and a function's dsts,
+/// take dense dsts only.)
 /// THE LIST FORM IN PLACE (lane thin2-core, the two-call protocol of a plain call): mojolearn_member_list_counts asks
 /// the fit's output count *t (0: one output, or no list-form method: the plain call) and each output's columns
 /// counts[j] (j < min(*t, cap); counts NULL with cap 0 asks *t only); then mojolearn_member_call_named with n_dst == t
@@ -7001,6 +7019,12 @@ extern "C" {
     /// get_param value the schema marks "positions" (the core's "none" word -1 becomes 0). Values a caller GIVES 1-based
     /// carry MOJOLEARN_VALUE_BASE1 (the library takes 1 off once). A function call takes its base as the reserved named
     /// INT "__index_base__". No adapter adds or subtracts 1.
+    /// Lane core12: explicit folds (a TREE of (train, test) sides) are taken in the CALL's base: the state's for a method
+    /// call, set_params or a grid, the values' own "__index_base__" for a construction or a function, so no adapter marks a
+    /// folds TREE MOJOLEARN_VALUE_BASE1 (a marked one is still taken once). A method keyword the schema marks "positions"
+    /// (ParameterGrid.__getitem__'s ind) is taken in the state's base likewise.
+    /// Lane core12: mojolearn_member_call_named takes the reserved INT keyword "__classes__" on a fit: its class count (y
+    /// int32 codes 0 .. count-1, as mojolearn_member_fit's `classes`), so a fit with handles or a RESULT form passes it.
     pub fn mojolearn_estimator_index_base(state: i64, base: i64) -> i64;
     /// `mojolearn_estimator_result` of the header.
     pub fn mojolearn_estimator_result(state: i64, name: *const c_char, result: *mut i64) -> i64;
@@ -7020,6 +7044,12 @@ extern "C" {
     /// save and the load read (core/archive_member_entry.mojo), so an adapter's one `save` picks the model file or the
     /// blocks without trying. A schema read: any time, any thread.
     pub fn mojolearn_estimator_model_format(estimator: *const c_char, buf: *mut c_char, cap: i64, length: *mut i64) -> i64;
+    /// Lane core12: the words a call on a CLOSED model of class `estimator` is refused in (an adapter's model freed by its
+    /// close / reset / move: it holds no state the core could name), by the text buffer protocol: the class's own words
+    /// where its schema states them ("RuntimeError: ParallelCausalLM is closed"), else the core's one default "RuntimeError:
+    /// this <Class> has been closed" (the old package's). The adapter raises them as any refusal (the class word first), so
+    /// no language keeps words of its own. A schema read: any time, any thread; read on the refusal path only.
+    pub fn mojolearn_estimator_closed_text(estimator: *const c_char, buf: *mut c_char, cap: i64, length: *mut i64) -> i64;
     /// scikit-learn's set_params on a state made by name: the n named values (as mojolearn_estimator_new_with_handles
     /// takes them) replace or join the state's own and the state is made again from them (its construct-stage checks run
     /// again). The handle stays the same. A key that is not a parameter is refused as scikit-learn refuses it

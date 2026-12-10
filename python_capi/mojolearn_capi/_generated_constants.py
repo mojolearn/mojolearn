@@ -179,6 +179,7 @@ C_SIGNATURES = {
     'mojolearn_estimator_attribute_shape_n': ('S', 'I', 'S', 'PI', 'PI', 'I',),
     'mojolearn_estimator_class': ('I', 'V', 'I', 'PI',),
     'mojolearn_estimator_clone': ('I', 'PI', 'PI',),
+    'mojolearn_estimator_closed_text': ('S', 'V', 'I', 'PI',),
     'mojolearn_estimator_count': (),
     'mojolearn_estimator_describe': ('S', 'PI', 'PI', 'PI',),
     'mojolearn_estimator_folds': ('I', 'I', 'PI', 'I', 'PI', 'I',),
