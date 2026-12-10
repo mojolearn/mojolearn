@@ -98,7 +98,7 @@ from core.result_store import ResultArray
 from core.cast_in import CastIn, CAST_KIND_SIGNED, CAST_KIND_UNSIGNED, CAST_KIND_FLOAT
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
-from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
+from core.member_store import MemberStore
 from core.cluster_member_words import member_words_take_text
 from tokenizer.lm_corpus_files_run import corpus_run_read, corpus_run_write_bytes, corpus_run_mkdirs
 # sub-lane split-stack-nn (round 3 untangle): the typed values from the leaf core/scvi_types.mojo, the whole fit
@@ -153,8 +153,7 @@ comptime _NOT_FITTED = "NotFittedError: this SCVI instance is not fitted yet; ca
 
 
 struct ScviMemberSlot(Copyable, Movable, Defaultable):
-    var generation: Int
-    var live: Bool
+    # the store's words (generation, live) are the cell's (core/member_store.mojo, lane store-rollout 2026-12-10)
     var words: List[Float64]
     var fitted: Bool
     var params: List[Float32]
@@ -172,8 +171,6 @@ struct ScviMemberSlot(Copyable, Movable, Defaultable):
     var device: String
 
     def __init__(out self):
-        self.generation = 0
-        self.live = False
         self.words = List[Float64]()
         self.fitted = False
         self.params = List[Float32]()
@@ -189,74 +186,18 @@ struct ScviMemberSlot(Copyable, Movable, Defaultable):
         self.device = String("")
 
 
-struct ScviMemberStore(Defaultable, Movable):
-    var synchronization: List[Int64]
-    var chunks: List[List[ScviMemberSlot]]
-    var free: List[Int]
-    var count: Int
-
-    def __init__(out self):
-        self.synchronization = List[Int64](length=2, fill=0)
-        self.chunks = List[List[ScviMemberSlot]]()
-        self.free = List[Int]()
-        self.count = 0
-
-
-comptime _STORE = SharedSlot[ScviMemberStore, "MojolearnScviMemberStoreV2", 2]  # V2 (leftovers3): ScviMemberSlot.device
+# THE STORE (lane store-rollout, 2026-12-10): core/member_store.mojo, the process this file carried as
+# ScviMemberStore / _slot_address / _lookup and the store half of _mint (same lock, same handle words, same refusals;
+# FREE's state is freed after the unlock). V3: the store became MemberStoreTable[ScviMemberSlot] (generation / live
+# moved from the slot to the store's cell); name and version moved together. V2 (leftovers3): ScviMemberSlot.device.
+comptime _STORE = MemberStore[ScviMemberSlot, "MojolearnScviMemberStoreV3", 3, "SCVI", _CHUNK, _INDEX_SPAN]
 comptime _SlotP = MutPointer[ScviMemberSlot, MutUntrackedOrigin]
 comptime _CallP = MutPointer[MemberCall, MutUntrackedOrigin]
 
 
-def _slot_address(index: Int) raises -> Int:
-    var store = _STORE.get_or_create_ptr()
-    return Int(store[].chunks[index // _CHUNK].unsafe_ptr()) + (index % _CHUNK) * size_of[ScviMemberSlot]()
-
-
 def _mint(var slot_value: ScviMemberSlot) raises -> Int:
-    var store = _STORE.get_or_create_ptr()
-    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
-    shared_slot_lock(lock)
-    try:
-        var index = -1
-        if len(store[].free) > 0:
-            index = store[].free.pop()
-        else:
-            if store[].count >= _INDEX_SPAN - 1:
-                raise Error("RuntimeError: mojolearn: too many live SCVI member states")
-            if store[].count == len(store[].chunks) * _CHUNK:
-                store[].chunks.append(List[ScviMemberSlot](length=_CHUNK, fill=ScviMemberSlot()))
-            index = store[].count
-            store[].count += 1
-        var slot = _SlotP(unsafe_from_address=_slot_address(index))
-        var generation = slot[].generation + 1
-        slot[] = slot_value^
-        slot[].generation = generation
-        slot[].live = True
-        return generation * _INDEX_SPAN + index + 1
-    finally:
-        shared_slot_unlock(lock)
-
-
-def _lookup(handle: Int, release: Bool) raises -> Int:
-    var store = _STORE.get_or_create_ptr()
-    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
-    shared_slot_lock(lock)
-    try:
-        var index = handle % _INDEX_SPAN - 1
-        if handle <= 0 or index < 0 or index >= store[].count:
-            raise Error("NotFittedError: this member state was released or never created")
-        var address = _slot_address(index)
-        var slot = _SlotP(unsafe_from_address=address)
-        if not slot[].live or slot[].generation != handle // _INDEX_SPAN:
-            raise Error("NotFittedError: this member state was released or never created")
-        if release:
-            var generation = slot[].generation
-            slot[] = ScviMemberSlot()
-            slot[].generation = generation
-            store[].free.append(index)
-        return address
-    finally:
-        shared_slot_unlock(lock)
+    """A new handle holding the state the caller built (outside the store's lock)."""
+    return _STORE.mint(slot_value^)
 
 
 # ---------------------------------------------------------------------------------------------------------------
@@ -1033,7 +974,7 @@ def _outputs(slot: _SlotP, call: _CallP):
 def scvi_member_file_bytes(state: Int) raises -> List[UInt8]:
     """The model file's bytes of a fitted SCVI member state (mojolearn_model_save's body for "mojolearn-scvi-1": the
     file SCVI.save writes)."""
-    var slot = _SlotP(unsafe_from_address=_lookup(state, False))
+    var slot = _SlotP(unsafe_from_address=_STORE.lookup(state))
     if not slot[].fitted:
         raise Error(_NOT_FITTED)
     return scvi_file_bytes(slot[].words, slot[].params, slot[].genes, slot[].batches, slot[].labels, slot[].epochs,
@@ -1043,7 +984,7 @@ def scvi_member_file_bytes(state: Int) raises -> List[UInt8]:
 def scvi_member_device_set(state: Int, device: String) raises:
     """leftovers3 (nn-scvi D3): the device the construction was given ("" None), kept for the model file
     (core/member_state_ops.mojo, right after a construction by name). Once per construction."""
-    var slot = _SlotP(unsafe_from_address=_lookup(state, False))
+    var slot = _SlotP(unsafe_from_address=_STORE.lookup(state))
     slot[].device = device.copy()
 
 
@@ -1051,7 +992,7 @@ def scvi_member_settings(state: Int, mut keys: List[String], mut values: List[Sc
     """The settings a state holds as SCVI's named values (`scvi_settings_named` over the state's words): the record of
     a state SCVI.load made (core/member_host_door.mojo, the C56 branch), so its digest and get_params are the saved
     model's. Once per load."""
-    var slot = _SlotP(unsafe_from_address=_lookup(state, False))
+    var slot = _SlotP(unsafe_from_address=_STORE.lookup(state))
     scvi_settings_named(slot[].words, keys, values)
 
 
@@ -1072,9 +1013,9 @@ def _scvi_member(operation: Int, address: Int) raises -> Int:
     if operation == MEMBER_OP_NEW:
         call[].state = _mint(_new(call))
         return 0
-    var slot = _SlotP(unsafe_from_address=_lookup(call[].state, False))
+    var slot = _SlotP(unsafe_from_address=_STORE.lookup(call[].state))
     if operation == MEMBER_OP_FREE:
-        _ = _lookup(call[].state, True)
+        _ = _STORE.release(call[].state)  # the state's lists are freed here, after the store's unlock
         call[].state = 0
         return 0
     if operation == MEMBER_OP_FIT:
