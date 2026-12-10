@@ -24,9 +24,17 @@ from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 def member_work_address(family: Int, vendor: Int) raises -> Int:
     """The work address of a `family` member on this library's column (`vendor`: the route's vendor word). Once per
     state, at its route (module note)."""
+    return member_work_address_on[MEMBER_ROUTE_COLUMN_HOST](family, vendor)
+
+
+def member_work_address_on[column_host: Bool](family: Int, vendor: Int) raises -> Int:
+    """`member_work_address`'s one body with the library's column as a parameter (owed-core audit): the native check
+    (checks/native_tests/lock_foreign_threads_check.mojo, built as the CPU column) reads the GPU library's CPU-route
+    branch through `[False]`, which its own column never compiles; the product passes MEMBER_ROUTE_COLUMN_HOST, so
+    the choice stays compile-time (no word added per state)."""
     if family == MEMBER_FAMILY_CROSS_VENDOR:
         return 0
-    comptime if MEMBER_ROUTE_COLUMN_HOST:
+    comptime if column_host:
         if member_family_host_context(family):
             return device_work_at_host()
         return 0

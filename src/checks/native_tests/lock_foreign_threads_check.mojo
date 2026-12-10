@@ -55,7 +55,7 @@ from core.member_route_rule import MEMBER_ROUTE_DEVICE_DEFAULT
 from core.model_sha256 import model_sha256_hex
 from core.process_lock import ProcessLockHold, ProcessLockScope, process_lock_at, process_lock_owned
 from core.host_parallel import host_parallelize, host_split_busy
-from core.member_work_address import member_work_address  # lane owed-core: the CPU route's work address
+from core.member_work_address import member_work_address, member_work_address_on  # lane owed-core: the CPU route
 from core.device_work_lock import device_work_at_host
 from core.member_families import (
     MEMBER_FAMILY_NN_LAYER, MEMBER_FAMILY_SEQUENCE, MEMBER_FAMILY_LM_CAUSAL, MEMBER_FAMILY_KMEANS,
@@ -685,6 +685,17 @@ def test_cpu_route_work_address() raises:
     require(member_work_address(MEMBER_FAMILY_SEQUENCE, 0) == host, "a sequence model's CPU route holds the CPU context lock")
     require(member_work_address(MEMBER_FAMILY_LM_CAUSAL, 0) == host, "a causal LM's CPU route holds the CPU context lock")
     require(member_work_address(MEMBER_FAMILY_KMEANS, 0) == 0, "KMeans's CPU route (host kernels, no context) takes nothing")
+    # owed-core audit: this check is built as the CPU column (`native-check: cpu`), so the calls above take the CPU
+    # column's branch, which predates the lane; the GPU library's CPU route (vendor 0, the lane's new branch) is read
+    # through the body's column parameter, so a regression there fails here
+    require(member_work_address_on[False](MEMBER_FAMILY_NN_LAYER, 0) == host,
+            "a GPU library's CPU route of an NN layer holds the CPU context lock")
+    require(member_work_address_on[False](MEMBER_FAMILY_SEQUENCE, 0) == host,
+            "a GPU library's CPU route of a sequence model holds the CPU context lock")
+    require(member_work_address_on[False](MEMBER_FAMILY_LM_CAUSAL, 0) == host,
+            "a GPU library's CPU route of a causal LM holds the CPU context lock")
+    require(member_work_address_on[False](MEMBER_FAMILY_KMEANS, 0) == 0,
+            "a GPU library's CPU route of KMeans (host kernels) takes nothing")
 
 
 def main() raises:
