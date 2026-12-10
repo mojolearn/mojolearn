@@ -775,6 +775,7 @@ def _set_plain(mut plan: MemberPlan, mut state: Int, mut record: MemberSchemaRec
             var words = ("NotImplementedError: mojolearn core C API: set_params of a fitted " + record.name
                 + " cannot carry its fit into the new parameters (" + String(error) + "); the new parameters take "
                 + "effect at the next fit, which fits again")
+            _carry_release(plan, state, made.plan, made.state)  # lane iterimp-save: the old state's nested states back
             _free_made(made)  # a carry refused part-way may have imported some blocks: the waiting state is made anew
             var waiting = _made_with_grids(record.index, merged_keys, merged_values, grid_keys, grid_values)
             _wait(record, waiting^, words^, len(grid_keys) > 0, cv_given)
@@ -789,6 +790,14 @@ def _set_plain(mut plan: MemberPlan, mut state: Int, mut record: MemberSchemaRec
                 release.flags = META_EXPORT_RELEASE
                 release.classes = u
                 _ = member_call(plan.member, MEMBER_OP_EXPORT, release)
+        elif plan.family == MEMBER_FAMILY_ENSEMBLE:
+            # lane iterimp-save: an IterativeImputer's carried step states (its save walk's META_BLOCK_NESTED,
+            # x_prep/meta_iterimp_owner.mojo) are the new state's now: the old one lets go of every one (-1)
+            var release = MemberCall(plan.route, state)
+            release.block = META_BLOCK_NESTED
+            release.flags = META_EXPORT_RELEASE
+            release.classes = -1
+            _ = member_call(plan.member, MEMBER_OP_EXPORT, release)
         # what the fit kept beside the blocks: its labels and fitted shape (and its call-stage refusal)
         made.record.labels = record.labels.copy()
         made.record.fitted_shape = record.fitted_shape.copy()
@@ -987,6 +996,42 @@ def member_host_grid_value(mut record: MemberSchemaRecord, key: String, value: S
         raise error^
     # lane wire6 (audit-move-a W3): a list of one dict reads back as a list (get_params answers the caller's form)
     record.grid_listed = tree_grid_listed(value)
+
+
+def _carry_release(from_plan: MemberPlan, from_state: Int, to_plan: MemberPlan, to_state: Int):
+    """A REFUSED carry (lane iterimp-save, 2026-12-10): the nested states the new state `to_state` may have taken from
+    the old one (a META's META_BLOCK_NESTED import, an IterativeImputer's step states: they are the OLD state's, which
+    keeps its fit) are released from the new state (META_EXPORT_RELEASE, THE NESTED ADOPTION) before the caller frees
+    it, so its FREE frees only what it made itself (before, a carry refused after that import freed the old state's
+    nested states under it). A META releases them one index at a time up to the old state's count, an IterativeImputer
+    all at once (-1); an index the new state does not hold is refused by its member and skipped. Never raises; on the
+    refusal path only, once per refused carry; nothing for any other family."""
+    if to_plan.family != MEMBER_FAMILY_ENSEMBLE:
+        return
+    if to_plan.kind == META_ITERIMP:
+        try:
+            var release = MemberCall(to_plan.route, to_state)
+            release.block = META_BLOCK_NESTED
+            release.flags = META_EXPORT_RELEASE
+            release.classes = -1
+            _ = member_call(to_plan.member, MEMBER_OP_EXPORT, release)
+        except:
+            pass  # nothing taken
+        return
+    var count = 0
+    try:
+        count = len(seam_meta_state_view(from_state).states)
+    except:
+        return  # the old state answers no view: nothing was carried
+    for u in range(count):  # small-loop(the nested states of one META, on a refused carry only)
+        try:
+            var release = MemberCall(to_plan.route, to_state)
+            release.block = META_BLOCK_NESTED
+            release.flags = META_EXPORT_RELEASE
+            release.classes = u
+            _ = member_call(to_plan.member, MEMBER_OP_EXPORT, release)
+        except:
+            pass  # not taken (the import refused before it): nothing to hand back
 
 
 def member_host_carry_fit(from_plan: MemberPlan, from_state: Int, to_plan: MemberPlan, to_state: Int,

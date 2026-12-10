@@ -75,7 +75,7 @@ from core.member_abi import (
 from core.member_abi import (
     MEMBER_OP_IMPORT, MEMBER_CAN_IMPORT, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE, MEMBER_I64,
 )
-from core.meta_words import META_BLOCK_NESTED
+from core.meta_words import META_BLOCK_NESTED, META_EXPORT_RELEASE
 from x_prep.iterimp_native_runner import iterimp_words
 from core.sparse_result import dense_f32_result  # fix-csmoke audit: fit_transform's held output (a leaf module)
 from core.member_families import MEMBER_FAMILY_ENSEMBLE, MEMBER_FAMILY_GP, MEMBER_FAMILY_XLINEAR
@@ -150,8 +150,11 @@ comptime II_SAVE_INDICATOR = MEMBER_BLOCK_FAMILY + 35   # int64: the indicator c
 comptime II_SAVE_STEP_INDEX = MEMBER_BLOCK_FAMILY + 36  # int64 steps x 4: [feature, has neighbours, count, side/classes]
 comptime II_SAVE_STEP_NBL = MEMBER_BLOCK_FAMILY + 37    # int64: every step's neighbours, in step order
 comptime II_SAVE_STEP_WORDS = MEMBER_BLOCK_FAMILY + 38  # float32: the ridge's step words, or the steps' classes
-comptime II_SAVE_HEAD = MEMBER_BLOCK_FAMILY + 39        # int64 1 x 9 (II_SAVE_HEAD_WORDS), the walk's last block
-comptime II_SAVE_HEAD_WORDS = 9
+#: int64 1 x 11, the walk's last block: [d, shared, n_missing, n_iter, the generator word's bits, the posterior step,
+#: the output width, has a supplied estimator, the ridge's posterior steps, the supplied estimator's family, its kind
+#: (-1, -1: the built-in ridge)]
+comptime II_SAVE_HEAD = MEMBER_BLOCK_FAMILY + 39
+comptime II_SAVE_HEAD_WORDS = 11
 comptime II_SAVE_INDEX_WORDS = 4
 
 #: The door's `_POSTERIOR_WORDS` (bindings/prep_iterimp_native_door.mojo:169).
@@ -1003,6 +1006,9 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
     initial imputer's statistics_, float32 1 x d), MEMBER_BLOCK_NOTICES (the steps' fit notices); with
     MEMBER_BLOCK_BY_INDEX, the save walk (lane iterimp-save, `_save_export`: tested first, since index 5 is not the
     notices)."""
+    if call[].flags == META_EXPORT_RELEASE and call[].block == META_BLOCK_NESTED:
+        _release_steps(slot, call[].classes)  # lane iterimp-save: THE NESTED ADOPTION of a carried fit
+        return
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
         _save_export(slot, call)
         return
@@ -1235,8 +1241,26 @@ def _save_export(slot: _SlotPtr, call: _CallPtr) raises:
             Int64(slot[].d), Int64(1 if slot[].shared else 0), Int64(slot[].n_missing), Int64(slot[].n_iter),
             bitcast[DType.int64](slot[].rng), Int64(slot[].post_step), Int64(slot[].out_cols),
             Int64(1 if slot[].has_member else 0), Int64(_posterior_steps(slot)),
+            Int64(slot[].nested.family if slot[].has_member else -1),
+            Int64(slot[].nested.kind if slot[].has_member else -1),
         ]
         _ints_out(slot, call, 1, II_SAVE_HEAD_WORDS)
+
+
+def _release_steps(slot: _SlotPtr, u: Int) raises:
+    """THE NESTED ADOPTION (core/meta_words.mojo META_EXPORT_RELEASE, as a META member answers it): step state `u`
+    (-1: every one) is let go WITHOUT freeing it (its handle word becomes 0: FREE skips it); the caller owns it now.
+    core/member_host_params.mojo's set_params of a fitted state carries the save walk into a new state, which takes the
+    step states: the old state releases them before its FREE (and a refused carry's new state releases what it took,
+    which are the old state's). Once per carry."""
+    if u == -1:
+        for s in range(len(slot[].step_states)):  # driver-loop: over the fitted imputation steps (one state each)
+            slot[].step_states[s] = 0
+        return
+    if u < 0 or u >= len(slot[].step_states):
+        raise Error("member ABI: an IterativeImputer state holds " + String(len(slot[].step_states)) + " step states, "
+            + "not step " + String(u))
+    slot[].step_states[u] = 0
 
 
 def _load_refusal(what: String) -> Error:
@@ -1337,8 +1361,14 @@ def _done_ridge(slot: _SlotPtr, steps: Int, posterior_steps: Int, dk: Int) raise
     and put into one new arena at the offsets of the packed layout; the steps' records set as `_fit` sets them."""
     if posterior_steps < 0 or posterior_steps > steps:
         raise _load_refusal("the head names " + String(posterior_steps) + " posterior steps of " + String(steps))
-    if posterior_steps > 0 and slot[].words[II_OWNER_POSTERIOR] == 0.0:
+    var posterior = slot[].words[II_OWNER_POSTERIOR] != 0.0
+    if posterior_steps > 0 and not posterior:
         raise _load_refusal("posterior words for an IterativeImputer made with sample_posterior=False")
+    if posterior and posterior_steps != steps:
+        # transform reads every step's sigma, alpha and means under sample_posterior (a carried fit of
+        # sample_posterior=False into True has none)
+        raise _load_refusal(String(posterior_steps) + " of " + String(steps) + " steps carry posterior words for an "
+            + "IterativeImputer made with sample_posterior=True")
     ref index = slot[].load_index
     ref nbl = slot[].load_nbl
     var seq_j = List[Int](capacity=steps)
@@ -1419,6 +1449,17 @@ def _done_member(slot: _SlotPtr, steps: Int, posterior_steps: Int, dk: Int) rais
         raise _load_refusal("it holds " + String(len(slot[].step_states)) + " step states for " + String(steps)
             + " steps")
     var classifier = (slot[].nested_mask & MEMBER_CAN_CLASSIFIER) != 0
+    # the steps run as `_fit` would admit them on THIS state's settings (a carried fit, core/member_host_params.mojo,
+    # may have changed sample_posterior): the same refusals, in `_fit`'s words, before a step is read
+    var mask = slot[].nested_mask
+    if slot[].words[II_OWNER_POSTERIOR] != 0.0 and (classifier or not _posterior_family(slot[].nested.family)
+                                                     or (mask & MEMBER_CAN_PREDICT_STD) == 0):
+        raise Error(II_POSTERIOR_WORDS)
+    if (mask & (MEMBER_CAN_FIT | MEMBER_CAN_PREDICT)) != (MEMBER_CAN_FIT | MEMBER_CAN_PREDICT):
+        var name = String("estimator")
+        if slot[].nested_index >= 0:
+            name = schema_estimator_ref(slot[].nested_index)[].name.copy()
+        raise Error(_has_methods_words(name))
     ref index = slot[].load_index
     ref nbl = slot[].load_nbl
     ref words = slot[].load_words
@@ -1476,6 +1517,14 @@ def _import_done(slot: _SlotPtr) raises:
         raise Error("ValueError: mojolearn: the IterativeImputer model bytes were fitted with "
             + ("a supplied estimator" if has_member else "the built-in Bayesian ridge") + "; this IterativeImputer "
             + "was made with " + ("a supplied estimator" if slot[].has_member else "the built-in Bayesian ridge"))
+    var family = slot[].nested.family if has_member else -1
+    var kind = slot[].nested.kind if has_member else -1
+    if head[9] != family or head[10] != kind:
+        # the step states are made on (and transform calls) the supplied estimator's member: the one they were fitted
+        # by (a carried fit into another estimator class, or a damaged file, is refused before a step is used)
+        raise Error("ValueError: mojolearn: the IterativeImputer's imputation steps were fitted by member family "
+            + String(head[9]) + " kind " + String(head[10]) + "; this IterativeImputer's estimator is family "
+            + String(family) + " kind " + String(kind))
     if (d < 1 or len(slot[].statistics) != d or (not shared and len(slot[].fill) != d) or head[2] < 0 or head[3] < 0
             or head[5] < 0 or head[6] < 0):
         raise _load_refusal("the head [d " + String(d) + ", n_missing " + String(head[2]) + ", n_iter "
