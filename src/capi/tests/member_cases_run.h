@@ -1544,7 +1544,9 @@ static void mc_expect(mc_case *c, const mc_slot *s, int64_t x) {
         }
         mc_view o;
         if (mc_other_side(c, x, ref, what, &o) != 0) continue;
-        int same = o.n == n || o.n == 1 || n == 1;
+        /* (audit fix-py-conf: one element broadcasts; an EMPTY side against a non-empty one is no match: it read v[0]
+           or o.v[0] past the end. The Python runner's rule, python_capi/tests/test_conformance.py `_MemberCase.expect`) */
+        int same = o.n == n || ((o.n == 1 || n == 1) && n > 0 && o.n > 0);
         int64_t m = n > o.n ? n : o.n;
         for (int64_t i = 0; same && i < m; i++)
             same = mc_close(v[n == 1 ? 0 : i], o.v[o.n == 1 ? 0 : i], differ ? 0.0 : tol, differ ? 0.0 : rtol, absolute);
@@ -1558,7 +1560,7 @@ static void mc_expect(mc_case *c, const mc_slot *s, int64_t x) {
         const char *ref = cr_str(r, e);
         mc_view o;
         if (mc_other_side(c, x, ref, what, &o) != 0) continue;
-        if (o.n != n && o.n != 1 && n != 1) {
+        if ((o.n != n && o.n != 1 && n != 1) || ((n == 0) != (o.n == 0))) { /* (an empty side: no element to compare) */
             mc_fail(c, "%s: %lld elements against %s's %lld", what, (long long)n, ref, (long long)o.n);
         } else {
             int64_t m = n > o.n ? n : o.n;

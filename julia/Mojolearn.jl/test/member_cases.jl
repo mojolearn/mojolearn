@@ -558,7 +558,12 @@ end
 function mc_method(c::McCase, on::McState, method::String, call)
     slot = get(MC_SLOTS, (on.cls, method), nothing)
     plain = get(MC_FUNCTIONS, (on.cls, method), nothing)
-    f = plain === nothing ? mc_function(on.model, method) : plain[1]
+    # lane fix-julia-r audit: a method whose Julia function is not its core name (MCMC's fit is run!, a protocol is
+    # Base's, `:call` the model itself) by the generated table `_GENERIC_OF`; before, mc_function looked for the core
+    # name only and the case was SKIPPED
+    named = get(Mojolearn._GENERIC_OF, (on.cls, method), nothing)
+    f = plain !== nothing ? plain[1] : named === :call ? on.model : named !== nothing ? named :
+        mc_function(on.model, method)
     f === nothing && throw(McSkip("$(on.cls).$method: Julia offers no function of that name for the model " *
                                   "(a call by an unknown name cannot be written)"))
     classes = call["classes"]

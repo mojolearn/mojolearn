@@ -50,8 +50,11 @@ def estimator(name="Est", methods=None, params=None, attributes=None, **kw):
 
 def manifest(estimators, functions=None, **kw):
     m = {"schema_hash": 7, "abi_version": 11, "package_version": "0.9.2",
-         "value_kinds": {"None": 0, "int": 1, "float": 2, "array": 6, "integers": 11, "texts": 12},
-         "value_flags": {"lent": 256}, "inputs": {"y": 1}, "outputs": {"rows": 0, "result": 3}, "roles": {"values": 0},
+         # (every word src/runtime.jl reads by name: render's runtime_names_check fails a manifest without one)
+         "value_kinds": {"None": 0, "int": 1, "float": 2, "array": 6, "integers": 11, "texts": 12, "bool": 3,
+                         "str": 4, "tuple": 5, "list": 5, "dict": 7, "estimator": 8, "estimator_list": 9},
+         "value_flags": {"lent": 256, "strided": 64}, "inputs": {"y": 1, "sparse": 4096},
+         "outputs": {"rows": 0, "result": 3, "scalar": 2}, "roles": {"values": 0},
          "estimator_list_words": {"drop": -1, "passthrough": -2}, "classes_labels": -1,
          "estimators": estimators, "functions": functions or [], "constants": []}
     m.update(kw)
@@ -73,9 +76,66 @@ def test_constants_lent_version_abi():
     assert "const _ABI_VERSION = 11" in text
     assert "const _VALUE_LENT = Int64(256)" in text
     assert 'const _PACKAGE_VERSION = "0.9.2"' in text
+    # lane fix-julia-r: the STRIDED flag src/runtime.jl ors into a described value's kind is generated from the
+    # manifest (it was read and defined nowhere: UndefVarError at every construction); a manifest without the flags
+    # fails generation instead of a package that cannot construct (before: LENT 0 was written for it)
+    assert "const _VALUE_STRIDED = Int64(64)" in text
     old = manifest([estimator()])
     del old["value_flags"]
-    assert "const _VALUE_LENT = Int64(0)" in render(old)[PKG + "src/constants_generated.jl"]
+    try:
+        render(old)
+    except KeyError:
+        pass
+    else:
+        raise AssertionError("a manifest without value_flags rendered")
+
+
+def test_two_core_methods_of_one_julia_name_fail_generation_and_public_taken_keeps_core_name():
+    # lane fix-julia-r: Conv2d's forward (arrays) and forward_tensor (python_name forward, a tape tensor id) were both
+    # `forward(model::Conv2d, args...)`: precompilation refused the module. The second keeps its core name
+    tensor = method("forward_tensor", op="TRANSFORM", python_name="forward")
+    text = estimators_text(manifest([estimator(methods=[fit(), method("forward", op="TRANSFORM"), tensor])]))
+    assert "forward_tensor(model::" in text or "Symbol(\"forward_tensor\")" in text
+    plans = jt.plan.build_plans(manifest([estimator(methods=[fit(), method("forward", op="TRANSFORM"), tensor])]))
+    offered, _ = jt.julia_offered(plans)
+    names = [jt.method_name(m) for m in offered[0]["offered_methods"] if not m.get("julia_hidden")]
+    assert names.count("forward") == 1 and "forward_tensor" in names
+    # (audit) two core methods that would take one Julia generic on one type fail GENERATION, naming both
+    a = method("score_a", python_name="score_both")
+    b = method("score_b", python_name="score_both")
+    try:
+        render(manifest([estimator(methods=[fit(), a, b])]))
+    except ValueError as why:
+        assert "score_a" in str(why) and "score_b" in str(why)
+    else:
+        raise AssertionError("two core methods of one Julia generic rendered")
+
+
+def test_generic_of_names_every_method_whose_julia_name_is_not_its_core_name():
+    # (audit) the member-case runner called a method by its core name and SKIPPED MCMC's fit (run!): the generated
+    # table gives the Julia function of every renamed method; a method of its own name (or name!) is not listed
+    run = fit(python_name="run")
+    text = estimators_text(manifest([estimator(methods=[run, method("predict")])]))
+    assert 'const _GENERIC_OF = Dict{Tuple{String,String},Any}(("Est", "fit") => run!)' in text
+
+
+def test_runtime_names_check_fails_a_name_the_package_does_not_define():
+    # (audit) src/runtime.jl read _VALUE_STRIDED and nothing defined it (UndefVarError at every construction): every
+    # constant-like name of the runtime's code, and every manifest-table word it reads, must exist, or generation fails
+    man = manifest([estimator()])
+    plans = jt.plan.build_plans(man)
+    files = render(man)
+    runtime = {"src/runtime.jl": 'f(x) = x | _VALUE_STRIDED | _VALUE.array  # _NOT_CODE in a comment\n"_NOR_IN_TEXT"\n'}
+    jt.runtime_names_check(plans, files, runtime)
+    for bad, word in (("g(x) = x | _VALUE_UNDEFINED_WORD\n", "_VALUE_UNDEFINED_WORD"),
+                      ("g(x) = _OUTPUT.no_such_output\n", "no_such_output"),
+                      ("const _VALUE_STR = Int64(99)\n", "_VALUE_STR")):
+        try:
+            jt.runtime_names_check(plans, files, {"src/runtime.jl": bad})
+        except ValueError as why:
+            assert word in str(why), why
+        else:
+            raise AssertionError("runtime text %r passed" % bad)
 
 
 def test_model_fields_carry_lent_and_no_estimator_name_list():

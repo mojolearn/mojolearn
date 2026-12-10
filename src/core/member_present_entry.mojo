@@ -21,6 +21,7 @@ COST: once per sizing call, where every adapter made the same decisions after it
 from core.member_abi import MemberPlan, MEMBER_OP_FIT, MEMBER_OP_INVERSE_TRANSFORM, MEMBER_I32, MEMBER_COLS_ZERO_WIDTH
 from core.member_abi import MEMBER_FIT_OUTPUT_HELD  # fix-csmoke audit: a fit that holds its own output
 from core.member_host_door import member_host_outputs_sized, member_host_fit_outputs_sized
+from core.member_host_door import MEMBER_NOT_SIZED_BEFORE_CALL  # audit fix-py-conf: an output its call sizes
 from core.member_host_door import member_host_list_sizes  # lane adapters-thin (row 1, THE LIST FORM)
 from core.member_present import (
     member_present_rank_words, member_present_text_coded, member_present_label_dtype, MEMBER_Y_MATRIX,
@@ -28,6 +29,7 @@ from core.member_present import (
 from core.member_schema_state import MemberSchemaRecord
 from core.member_schema_types import SCHEMA_ROLE_CLASS_CODES, SCHEMA_DTYPE_TEXT, SCHEMA_SHAPE_FORM_UNSET
 from core.member_schema_types import SCHEMA_SHAPE_FORM_STAGES
+from core.member_schema_types import PRESENT_WORD_FIELD_SHIFT  # lane fix-round2b: a field-form method's RESULT form
 from core.member_schema_cache import schema_estimator_ref
 from core.member_host_params import member_host_param_value
 
@@ -47,6 +49,13 @@ def member_present_width_after_fit(form: List[Int]) -> Bool:
 #: lane adapters-thin (row 1): a list answer (a fit of several outputs of a "split_by_attribute" method): a RESULT call
 #: whose fields are "<output>.<j>" listed in "@nesting" (core/member_host_door.mojo `member_host_list_cut`)
 comptime PRESENT_CALL_LIST = 2
+#: audit of lane fix-round2b: an output whose form follows the call's KEYWORDS (the spherical transforms' pairs=True:
+#: float32 pairs, not complex64), which a sizing call (it takes no keywords) cannot see: the words are the dst of the
+#: call WITHOUT keywords (mojolearn_member_output_form_x lays it out in X's terms: X's leading axes, then one field's
+#: extents), written straight into the caller's buffer as before; a call WITH keywords passes no dst and reads its
+#: RESULT, sized by the core with the keywords (the lane presented every such call as a RESULT, one copy of the whole
+#: output per call in every adapter where the plain call wrote into the caller's buffer)
+comptime PRESENT_CALL_KEYWORDS = 3
 
 
 def member_present_output(plan: MemberPlan, record: MemberSchemaRecord, state: Int, operation: Int, query: Int,
@@ -123,7 +132,29 @@ def member_present_output_into(plan: MemberPlan, record: MemberSchemaRecord, sta
     else:
         # fix-csmoke audit: a rank-3 X's steps reach the member's sizing (Xdawn's csp_space transform), as they reach
         # its call and the RESULT path's sizing (core/member_host_door.mojo `member_host_call_result`)
-        sized = member_host_outputs_sized(plan, record, state, operation, query, rows, features, targets, steps)
+        try:
+            sized = member_host_outputs_sized(plan, record, state, operation, query, rows, features, targets, steps)
+        except error:
+            # audit fix-py-conf (lane fix-py-conf's core finding (a)): an output only its CALL sizes (a query method
+            # whose schema size rule the sizing cannot answer before the call: ExtraTrees / GradientBoosting
+            # staged_predict, apply, GaussianProcessRegressor.sample_y, CoxTimeVaryingFitter.predict_log_partial_hazard,
+            # GradientBoosting.predict_classes, MinCovDet.mahalanobis) is presented as a RESULT of unknown width
+            # (rank 0, cols 0, dtype -1), the fit-output ask's form above: the caller passes no dst and the call's
+            # RESULT path sizes it (`member_host_call_result`), as the C runner's named call does. Was refused "not
+            # sized before the call" by mojolearn_member_output_form, so no adapter could call these methods. Any
+            # other refusal stands; only a refused sizing pays the text test
+            if String(error).find(MEMBER_NOT_SIZED_BEFORE_CALL) < 0:
+                raise error^
+            var u = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=dst)
+            u[0] = Int64(rows)
+            u[1] = 0
+            u[2] = -1
+            u[3] = 0
+            u[4] = 0
+            u[5] = 0
+            u[6] = 0
+            u[7] = Int64(PRESENT_CALL_RESULT)
+            return
     if sized[1] == MEMBER_COLS_ZERO_WIDTH:
         # parity-api (2026-12-09): a ZERO-WIDTH output (scikit-learn's (n, 0)) is presented as a matrix of rows x 0 in a
         # RESULT (a dst of cols 0 would read as a vector): rows, 0, its dtype, rank 2, extents (rows, 0), the RESULT
@@ -182,6 +213,13 @@ def member_present_output_into(plan: MemberPlan, record: MemberSchemaRecord, sta
         # cuts it); one bit test for every other output
         if len(member_host_list_sizes(plan, record, state, ((word >> 48) & 4095) - 1)) > 0:
             form = PRESENT_CALL_LIST
+    if not fit_ask and word >= 0 and ((word >> PRESENT_WORD_FIELD_SHIFT) & 1) != 0 and form == PRESENT_CALL_DST:
+        # lane fix-round2b (fix-convc audit OWED): a FIELD-FORM method (the spherical transforms): this keyword-free
+        # sizing is the answer of a call without keywords (complex64 coefficients, laid out in X's terms by
+        # mojolearn_member_output_form_x); a pairs=True call (float32 pairs) is sized by its keywords, which only the
+        # call sees: PRESENT_CALL_KEYWORDS (audit of lane fix-round2b: the lane presented a RESULT for every call, one
+        # copy of the output per call where the plain call wrote into the caller's buffer). One bit test
+        form = PRESENT_CALL_KEYWORDS
     var out = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=dst)
     out[0] = Int64(sized[0])
     out[1] = Int64(sized[1])

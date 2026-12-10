@@ -132,6 +132,7 @@ from core.result_store import ResultNesting  # audit runtime-decisions: the list
 from core.member_present import member_present_text_coded  # lane core-labels-out (NOT_IN_CORE rows 5-6)
 from core.member_present import member_present_keeps_label_dtype  # lane doors-data D1
 from core.member_schema_types import SCHEMA_ROLE_CLASS_CODES, SCHEMA_SPARSE_OUTPUT_SAME, SCHEMA_OUT_STATE
+from core.member_schema_types import method_x_field_axes, PRESENT_WORD_FIELD_SHIFT  # lane fix-round2b: field form
 from core.result_store import ResultArray, result_zero_width
 from core.member_abi import MEMBER_COLS_ZERO_WIDTH  # parity-api: an (n, 0) output
 # lane adapters-thin (row 1, THE LIST FORM): the counts attribute read by the core (was every adapter's read after the call)
@@ -3748,6 +3749,13 @@ def _x_optional(record: MemberSchemaRecord, operation: Int) raises -> Bool:
     return False
 
 
+#: The words of `member_host_outputs_sized`'s refusal of an output its call sizes (a query method whose schema size
+#: rule is neither base, scalar nor square: staged_predict, apply, sample_y, mahalanobis ...). core/
+#: member_present_entry.mojo `member_present_output_into` presents such an output as a RESULT of unknown width on the
+#: same words (audit fix-py-conf), as the fit-output ask does on `_WIDTH_AFTER_FIT`
+comptime MEMBER_NOT_SIZED_BEFORE_CALL = "is not sized before the call"
+
+
 def member_host_outputs_sized(plan: MemberPlan, record: MemberSchemaRecord, state: Int, operation: Int, query: Int,
                               rows: Int, features: Int, targets: Int, steps: Int = 0) raises -> List[Int]:
     """[rows, columns, dtype] of the output of (`operation`, `query`: -1 none) for a coming call of `rows` X rows,
@@ -3804,8 +3812,8 @@ def member_host_outputs_sized(plan: MemberPlan, record: MemberSchemaRecord, stat
             var square: List[Int] = [sq[0], sq[0], sq[1]]
             return square^
         if rule != SCHEMA_SIZE_BASE:
-            raise Error("NotImplementedError: mojolearn core C API: the output of " + e.name + "." + name + " is not "
-                + "sized before the call (its shape names a size the inputs do not give; c_pending: its member's OUTPUTS "
+            raise Error("NotImplementedError: mojolearn core C API: the output of " + e.name + "." + name + " "
+                + MEMBER_NOT_SIZED_BEFORE_CALL + " (its shape names a size the inputs do not give; c_pending: its member's OUTPUTS "
                 + "does not size it): pass its dst as its documented shape (capi/mojolearn_estimators.h) or read a RESULT")
         var base_answer = member_host_outputs(plan, record, state, sized_as, features, targets, 0, steps)
         # [cols, dtype, member rows] reordered in place into [rows, cols, dtype] (lane care-spine: one list per sizing
@@ -4512,8 +4520,14 @@ def _made_record(index: Int, e: SchemaEstimator, keys: List[String], values: Lis
             record.per_output_ops.append(method.op)
             record.per_output_queries.append(q)
             record.per_output_names.append(method.per_output.copy())
-        if (method.role == SCHEMA_ROLE_CLASS_CODES or method.shape_form != 0 or method.list_attribute >= 0) and (
-                record.present_word(method.op, q) < 0):
+        # lane fix-round2b (fix-convc audit OWED): a FIELD-FORM method (the spherical transforms' "x_field_axes") is
+        # presented as a RESULT (bit 60 of its word, `member_present_output_into`): its output dtype follows its
+        # keywords (pairs=True: float32 pairs, not complex64) and its shape X's leading axes plus one field's extents,
+        # which the keyword-free sizing entries (mojolearn_member_output_form[_x]) cannot answer; the RESULT call sizes
+        # with the call's keywords and lays the answer out in X's terms (capi `_x_answer_result`)
+        var field_form = method_x_field_axes(method.x_vector, False) > 0
+        if (method.role == SCHEMA_ROLE_CLASS_CODES or method.shape_form != 0 or method.list_attribute >= 0
+                or field_form) and record.present_word(method.op, q) < 0:
             # lane audit-move-a (audit-move-c item 5): the presented form of this method's output (role class codes,
             # shape form; the first method of each (op, query), as the sizing call's scan picked it), resolved once
             # here so core/member_present_entry.mojo reads one word per sizing call (SCHEMA_SHAPE_FORM_UNSET is 0)
@@ -4524,7 +4538,8 @@ def _made_record(index: Int, e: SchemaEstimator, keys: List[String], values: Lis
             # lane adapters-thin (row 1): bits 48 .. 59 the LIST FORM's counts attribute index + 1 (0 none), so the sizing
             # call and the dst call find it in the same word (`member_host_list_attribute`)
             record.present_words.append((method.role + 1) | (method.shape_form << 8) | (method.stages_count << 16)
-                                        | ((method.stages_param + 1) << 32) | ((method.list_attribute + 1) << 48))
+                                        | ((method.stages_param + 1) << 32) | ((method.list_attribute + 1) << 48)
+                                        | ((1 if field_form else 0) << PRESENT_WORD_FIELD_SHIFT))
     if len(record.admit_ops) > 0 and len(record.admit_ops) == len(e.methods):
         # every method is an admit method (the neural session's 270): one compare per call, not a list scan
         record.admit_all = True

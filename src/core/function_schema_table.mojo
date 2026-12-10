@@ -53,7 +53,7 @@ from core.function_call import (
 
 comptime FUNCTION_SCHEMA_COUNT = 562
 # The schema hash (tools/ops/gen_member_schema.py `schema_hash`: the manifest covers the functions).
-comptime FUNCTION_SCHEMA_HASH = 726171433220557487
+comptime FUNCTION_SCHEMA_HASH = 1088780903118538677
 # The table index of each function (by its public path).
 comptime FUNCTION_INDEX_REFINE = 0
 comptime FUNCTION_INDEX_KNN_GRAPH = 1
@@ -38210,12 +38210,16 @@ def _layout_162() -> FunctionLayout:
     lay.arrays.append(a0^)
     var o0 = FunctionOutputSpec(String("U"), 2, 0, FUNCTION_RANK_ANY, -1)
     o0.by_entry = True
+    o0.when_slot = 1
+    o0.when_value = 1
     lay.outputs.append(o0^)
     var o1 = FunctionOutputSpec(String("S"), 2, 0, FUNCTION_RANK_ANY, -1)
     o1.by_entry = True
     lay.outputs.append(o1^)
     var o2 = FunctionOutputSpec(String("Vh"), 2, 0, FUNCTION_RANK_ANY, -1)
     o2.by_entry = True
+    o2.when_slot = 1
+    o2.when_value = 1
     lay.outputs.append(o2^)
     lay.result_object = True
     lay.devices = 3
@@ -61416,6 +61420,9 @@ def _layout_368() -> FunctionLayout:
     lay.outputs.append(o0^)
     var o1 = FunctionOutputSpec(String("jac"), 2, 0, FUNCTION_RANK_ANY, -1)
     o1.by_entry = True
+    o1.when_slot = 79
+    o1.when_value = 1
+    o1.when_equal = False
     lay.outputs.append(o1^)
     var o2 = FunctionOutputSpec(String("fun"), 2, 0, FUNCTION_RANK_ANY, -1)
     o2.by_entry = True
@@ -76177,21 +76184,33 @@ def _layout_490() -> FunctionLayout:
     var lay = FunctionLayout(String("butter"), String("signal.butter"), String("mojolearn.signal.functions.v1"), 8, 0, 12, 80, 14)
     var o0 = FunctionOutputSpec(String("b"), 2, 1, FUNCTION_RANK_ANY, -1)
     o0.by_entry = True
+    o0.when_slot = 58
+    o0.when_value = 1
     lay.outputs.append(o0^)
     var o1 = FunctionOutputSpec(String("a"), 2, 1, FUNCTION_RANK_ANY, -1)
     o1.by_entry = True
+    o1.when_slot = 58
+    o1.when_value = 1
     lay.outputs.append(o1^)
     var o2 = FunctionOutputSpec(String("z"), 2, 12, FUNCTION_RANK_ANY, -1)
     o2.by_entry = True
+    o2.when_slot = 58
+    o2.when_value = 0
     lay.outputs.append(o2^)
     var o3 = FunctionOutputSpec(String("p"), 2, 12, FUNCTION_RANK_ANY, -1)
     o3.by_entry = True
+    o3.when_slot = 58
+    o3.when_value = 0
     lay.outputs.append(o3^)
     var o4 = FunctionOutputSpec(String("k"), 2, 1, FUNCTION_RANK_ANY, -1)
     o4.by_entry = True
+    o4.when_slot = 58
+    o4.when_value = 0
     lay.outputs.append(o4^)
     var o5 = FunctionOutputSpec(String("sos"), 2, 1, FUNCTION_RANK_ANY, -1)
     o5.by_entry = True
+    o5.when_slot = 58
+    o5.when_value = 2
     lay.outputs.append(o5^)
     lay.devices = 3
     lay.modes = 3
@@ -76385,21 +76404,33 @@ def _layout_491() -> FunctionLayout:
     var lay = FunctionLayout(String("cheby1"), String("signal.cheby1"), String("mojolearn.signal.functions.v1"), 9, 0, 12, 80, 14)
     var o0 = FunctionOutputSpec(String("b"), 2, 1, FUNCTION_RANK_ANY, -1)
     o0.by_entry = True
+    o0.when_slot = 58
+    o0.when_value = 1
     lay.outputs.append(o0^)
     var o1 = FunctionOutputSpec(String("a"), 2, 1, FUNCTION_RANK_ANY, -1)
     o1.by_entry = True
+    o1.when_slot = 58
+    o1.when_value = 1
     lay.outputs.append(o1^)
     var o2 = FunctionOutputSpec(String("z"), 2, 12, FUNCTION_RANK_ANY, -1)
     o2.by_entry = True
+    o2.when_slot = 58
+    o2.when_value = 0
     lay.outputs.append(o2^)
     var o3 = FunctionOutputSpec(String("p"), 2, 12, FUNCTION_RANK_ANY, -1)
     o3.by_entry = True
+    o3.when_slot = 58
+    o3.when_value = 0
     lay.outputs.append(o3^)
     var o4 = FunctionOutputSpec(String("k"), 2, 1, FUNCTION_RANK_ANY, -1)
     o4.by_entry = True
+    o4.when_slot = 58
+    o4.when_value = 0
     lay.outputs.append(o4^)
     var o5 = FunctionOutputSpec(String("sos"), 2, 1, FUNCTION_RANK_ANY, -1)
     o5.by_entry = True
+    o5.when_slot = 58
+    o5.when_value = 2
     lay.outputs.append(o5^)
     lay.devices = 3
     lay.modes = 3
@@ -76593,21 +76624,33 @@ def _layout_492() -> FunctionLayout:
     var lay = FunctionLayout(String("cheby2"), String("signal.cheby2"), String("mojolearn.signal.functions.v1"), 10, 0, 12, 80, 14)
     var o0 = FunctionOutputSpec(String("b"), 2, 1, FUNCTION_RANK_ANY, -1)
     o0.by_entry = True
+    o0.when_slot = 58
+    o0.when_value = 1
     lay.outputs.append(o0^)
     var o1 = FunctionOutputSpec(String("a"), 2, 1, FUNCTION_RANK_ANY, -1)
     o1.by_entry = True
+    o1.when_slot = 58
+    o1.when_value = 1
     lay.outputs.append(o1^)
     var o2 = FunctionOutputSpec(String("z"), 2, 12, FUNCTION_RANK_ANY, -1)
     o2.by_entry = True
+    o2.when_slot = 58
+    o2.when_value = 0
     lay.outputs.append(o2^)
     var o3 = FunctionOutputSpec(String("p"), 2, 12, FUNCTION_RANK_ANY, -1)
     o3.by_entry = True
+    o3.when_slot = 58
+    o3.when_value = 0
     lay.outputs.append(o3^)
     var o4 = FunctionOutputSpec(String("k"), 2, 1, FUNCTION_RANK_ANY, -1)
     o4.by_entry = True
+    o4.when_slot = 58
+    o4.when_value = 0
     lay.outputs.append(o4^)
     var o5 = FunctionOutputSpec(String("sos"), 2, 1, FUNCTION_RANK_ANY, -1)
     o5.by_entry = True
+    o5.when_slot = 58
+    o5.when_value = 2
     lay.outputs.append(o5^)
     lay.devices = 3
     lay.modes = 3
@@ -82993,9 +83036,13 @@ def _layout_532() -> FunctionLayout:
     lay.outputs.append(o7^)
     var o8 = FunctionOutputSpec(String("p"), 2, 1, 0, -1)
     o8.by_entry = True
+    o8.when_slot = 7
+    o8.when_value = 4
     lay.outputs.append(o8^)
     var o9 = FunctionOutputSpec(String("q"), 2, 1, 0, -1)
     o9.by_entry = True
+    o9.when_slot = 7
+    o9.when_value = 4
     lay.outputs.append(o9^)
     lay.result_object = True
     lay.devices = 3
@@ -83170,9 +83217,13 @@ def _layout_533() -> FunctionLayout:
     lay.outputs.append(o7^)
     var o8 = FunctionOutputSpec(String("p"), 2, 1, 0, -1)
     o8.by_entry = True
+    o8.when_slot = 7
+    o8.when_value = 4
     lay.outputs.append(o8^)
     var o9 = FunctionOutputSpec(String("q"), 2, 1, 0, -1)
     o9.by_entry = True
+    o9.when_slot = 7
+    o9.when_value = 4
     lay.outputs.append(o9^)
     lay.result_object = True
     lay.devices = 3

@@ -37,8 +37,8 @@
         {"name": "test_name", "kind": "data", "dtype": "TEXT", "shape": "[...]", "entry": true, "doc": "lifelines' test name: 'logrank_test', the weighting's name in place of 'logrank' ('Wilcoxon_test', 'Tarone-Ware_test', 'Peto_test', 'Flemington-Harrington_test'); one value."},
         {"name": "null_distribution", "kind": "data", "dtype": "TEXT", "shape": "[...]", "entry": true, "doc": "'chi squared' (one value)."},
         {"name": "weightings", "kind": "data", "dtype": "TEXT", "shape": "[...]", "entry": true, "doc": "The weightings as given: one value, or none for None."},
-        {"name": "p", "kind": "data", "dtype": "F64", "shape": "[]", "entry": true, "doc": "The Fleming-Harrington p (that weighting only: the field is absent otherwise)."},
-        {"name": "q", "kind": "data", "dtype": "F64", "shape": "[]", "entry": true, "doc": "The Fleming-Harrington q (that weighting only: the field is absent otherwise)."}
+        {"name": "p", "kind": "data", "dtype": "F64", "shape": "[]", "entry": true, "when": {"int": 7, "equals": 4}, "doc": "The Fleming-Harrington p (that weighting only: the field is absent otherwise)."},
+        {"name": "q", "kind": "data", "dtype": "F64", "shape": "[]", "entry": true, "when": {"int": 7, "equals": 4}, "doc": "The Fleming-Harrington q (that weighting only: the field is absent otherwise)."}
       ],
       "conformance": {"refusal": {"param": "weightings", "kind": "str", "value": "gehan", "text": "ValueError: weightings must be None, 'wilcoxon', 'tarone-ware', 'peto' or 'fleming-harrington'"}}
     },
@@ -74,8 +74,8 @@
         {"name": "test_name", "kind": "data", "dtype": "TEXT", "shape": "[...]", "entry": true, "doc": "lifelines' test name: 'multivariate_logrank_test', the weighting's name in place of 'logrank'; one value."},
         {"name": "null_distribution", "kind": "data", "dtype": "TEXT", "shape": "[...]", "entry": true, "doc": "'chi squared' (one value)."},
         {"name": "weightings", "kind": "data", "dtype": "TEXT", "shape": "[...]", "entry": true, "doc": "The weightings as given: one value, or none for None."},
-        {"name": "p", "kind": "data", "dtype": "F64", "shape": "[]", "entry": true, "doc": "The Fleming-Harrington p (that weighting only: the field is absent otherwise)."},
-        {"name": "q", "kind": "data", "dtype": "F64", "shape": "[]", "entry": true, "doc": "The Fleming-Harrington q (that weighting only: the field is absent otherwise)."}
+        {"name": "p", "kind": "data", "dtype": "F64", "shape": "[]", "entry": true, "when": {"int": 7, "equals": 4}, "doc": "The Fleming-Harrington p (that weighting only: the field is absent otherwise)."},
+        {"name": "q", "kind": "data", "dtype": "F64", "shape": "[]", "entry": true, "when": {"int": 7, "equals": 4}, "doc": "The Fleming-Harrington q (that weighting only: the field is absent otherwise)."}
       ],
       "conformance": {"refusal": {"param": "weightings", "kind": "str", "value": "gehan", "text": "ValueError: weightings must be None, 'wilcoxon', 'tarone-ware', 'peto' or 'fleming-harrington'"}}
     },

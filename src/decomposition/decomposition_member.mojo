@@ -100,6 +100,8 @@ from core.admitted_refusals import door_rows_refuse
 from core.seq_member_rows import SEQ_ROUTE_STORE, seq_rows_route, seq_rows_target
 from core.member_abi import MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE, MEMBER_I32, MEMBER_I64, MEMBER_HOME_DEVICE
 from core.member_abi import MEMBER_GIL_FREE
+from core.member_abi import MEMBER_FIT_OUTPUT_HELD  # lane fix-round2b: PCA's fit_transform holds its fit's projection
+from core.sparse_result import dense_f32_result_take
 from core.host_parallel import host_widen_index_i64
 from x_decomp.tsvd_native_api import TSVD_FOLD
 from core.tsvd_csr_api import (
@@ -631,7 +633,14 @@ def _fit_pca_csr(slot: _Slot, call: _Call) raises:
         raise Error("TypeError: this PCA fit takes a dense X (pca_csr_plan answered 0: the caller densifies)")
     var exact = pca_csr_exact(solver, cols)
     var projection = 0
-    if call[].fit_output == MEMBER_OP_TRANSFORM:
+    # MEMBER_FIT_OUTPUT_HELD (lane fix-round2b): fit_transform asked with no dst writes the projection into words this
+    # fit owns and hands them to the caller's result list (`_held_projection`), as with a dst: one fit, no transform
+    var hold = _holds_fit_output(call)
+    var held_words = List[UInt8]()
+    if hold:
+        held_words = List[UInt8](unsafe_uninit_length=rows * count * 4)  # every word written by the fit's projection
+        projection = Int(held_words.unsafe_ptr())
+    elif call[].fit_output == MEMBER_OP_TRANSFORM:
         _dense(call[].dst, "the projection buffer", estimator)
         if call[].dst.rows != rows or call[].dst.cols != count:
             raise Error("ValueError: the projection buffer holds n_components values per row of X")
@@ -659,6 +668,8 @@ def _fit_pca_csr(slot: _Slot, call: _Call) raises:
     slot[].noise = noise[0]
     slot[].scalars = [noise[0], Float64(count), Float64(cols), Float64(rows)]
     slot[].fitted = True
+    if hold:
+        _held_projection(call, held_words^, rows, count, count)
 
 
 def _f32p(words: List[Float32]) -> MutPointer[Float32, MutUntrackedOrigin]:
@@ -727,7 +738,17 @@ def _fit_pca(slot: _Slot, call: _Call) raises:
     if randomized and count >= min(rows, cols):
         raise Error("svd_solver='randomized' needs n_components < min(n_samples, n_features)")
     var projection = 0
-    if call[].fit_output == MEMBER_OP_TRANSFORM:
+    # MEMBER_FIT_OUTPUT_HELD (lane fix-round2b; was: the C root fitted with no output, then ran a transform of the
+    # training rows, a second upload and product scikit-learn does not make): fit_transform asked with no dst (its
+    # width is the fit's: n_components None, a fraction, 'mle') projects into words this fit owns, rows x `count`
+    # (min(rows, cols) for a fraction or 'mle'), and hands the packed rows x n_components_ prefix to the caller's
+    # result list after the fit (`_held_projection`), exactly as a dst of that size would be written
+    var hold = _holds_fit_output(call)
+    var held_words = List[UInt8]()
+    if hold:
+        held_words = List[UInt8](unsafe_uninit_length=rows * count * 4)  # the fit writes the rows x keep prefix
+        projection = Int(held_words.unsafe_ptr())
+    elif call[].fit_output == MEMBER_OP_TRANSFORM:
         # A fraction or 'mle': `count` is min(rows, cols) here and the solver packs the kept columns at the
         # buffer's start (the public door's packed-prefix crop reads them).
         _dense(call[].dst, "the projection buffer", estimator)
@@ -786,6 +807,23 @@ def _fit_pca(slot: _Slot, call: _Call) raises:
     slot[].noise = fitted.noise
     slot[].scalars = [fitted.noise, Float64(keep), Float64(cols), Float64(rows)]
     slot[].fitted = True
+    if hold:
+        _held_projection(call, held_words^, rows, count, keep)
+
+
+def _holds_fit_output(call: _Call) -> Bool:
+    """A PCA fit_transform asked with no dst and a result list (MEMBER_FIT_OUTPUT_HELD, the C root's
+    `_fit_output_after_fit`): the fit holds its own projection. Once per fit."""
+    return call[].fit_output == MEMBER_OP_TRANSFORM and not call[].dst.given() and call[].result_sink != 0
+
+
+def _held_projection(call: _Call, var words: List[UInt8], rows: Int, count: Int, keep: Int) raises:
+    """Hand the projection a held fit wrote (rows x `keep` float32, packed at the start of its rows x `count` words)
+    to the caller's result list as the one fit-output field: the bytes are moved, never copied (the tail a fraction
+    or 'mle' dropped is cut in place). Once per such fit."""
+    if keep != count:
+        words.shrink(rows * keep * 4)
+    dense_f32_result_take(call[].result_sink, rows, keep, words^)
 
 
 def _pca_fit(driver: PCANativeDriver, request: PCAFitRequest, randomized: Bool) raises -> PCAFitResult:
@@ -1253,8 +1291,14 @@ def _decomposition_member(operation: Int, address: Int) raises -> Int:
         # lock word), the kept TSQR factorization (a heap owner per call since lane linalg-owner: the round-4
         # blocker is gone), the arena cache and fold stores (locked), the API tables and contexts (published once;
         # used under the device-work lock). So its C calls take no process lock.
-        return (MEMBER_CAN_FIT | MEMBER_CAN_TRANSFORM | MEMBER_CAN_INVERSE_TRANSFORM | MEMBER_CAN_EXPORT
-                | MEMBER_CAN_IMPORT | rows_bits | MEMBER_GIL_FREE)
+        var mask = (MEMBER_CAN_FIT | MEMBER_CAN_TRANSFORM | MEMBER_CAN_INVERSE_TRANSFORM | MEMBER_CAN_EXPORT
+                    | MEMBER_CAN_IMPORT | rows_bits | MEMBER_GIL_FREE)
+        # MEMBER_FIT_OUTPUT_HELD on the PCA kind (lane fix-round2b): its fit_transform of a width the fit decides is
+        # the fit's own projection, held by that one fit (`_holds_fit_output`). TruncatedSVD's fit_transform is its
+        # fit then its transform inside the member (`_fit_tsvd`), so it keeps the C root's general route.
+        if call[].state != 0 and _Slot(unsafe_from_address=_lookup(call[].state, False))[].kind() == DECOMP_KIND_PCA:
+            mask |= MEMBER_FIT_OUTPUT_HELD
+        return mask
     if operation == MEMBER_OP_NEW:
         if call[].param_count != DECOMP_PARAM_COUNT or not call[].params:
             raise Error("member ABI: a decomposition member takes nine parameters")

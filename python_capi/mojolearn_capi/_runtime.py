@@ -3104,8 +3104,9 @@ def _bunch_class(name, fields, methods=None):
     cls = _BUNCH_CLASSES.get((name, fields))
     if cls is None:
         base = collections.namedtuple(name, fields)
-        # (lane fix-py, round5: "nonempty __slots__ not supported for subtype of 'TtestResult'": a tuple subclass takes
-        # no nonempty __slots__; a subclass that declares none has its instance __dict__, the other attributes)
+        # (lanes fix-py and fix-py-conf: no `__slots__` in the body: a subclass of a tuple refuses a nonempty one
+        # ("nonempty __slots__ not supported for subtype of 'KstestResult'": every ks_2samp / ttest_* call raised it);
+        # a subclass that names none has its instance __dict__, which the other outputs' attributes need)
         body = {}
         for method, spec in (methods or {}).items():
             body[method] = _bunch_method(method, spec)
@@ -3826,6 +3827,11 @@ def _record_type(name, make, constants, repr_field, doc=""):
     function is spelled as (the old lowbit.BF16Weight / Int8Weight): constructing it is ONE call of the function
     `make` (the core's checks and fields), each output an attribute of the instance; `constants` are class
     attributes (BF16Weight.format), `repr_field` the output that is its repr. Layout only: nothing computed."""
+
+    # (audit fix-py-conf: the maker is named as the class, so Python's own argument errors name the class as the
+    # constructor's would: "Int8Weight() got an unexpected keyword argument 'bogus'", the core's words; was
+    # "_Int8Weight_make() ...". Once, at import)
+    make.__qualname__ = name
 
     def __init__(self, *args, **kwargs):
         made = make(*args, **kwargs)
@@ -5677,7 +5683,10 @@ class _Estimator:
             # with X goes through mojolearn_member_output_form_x; the 8-word form is a call without X, or a TABLE /
             # sparse X; lane last-py, core11 R2: a "given" X is described too)
             form = self._output_form(h, slot.op, slot.flags, rows_in, x.cols, ya, x)
-            if form[7] == _W["CALL_FORM_RESULT"] or form[7] == CALL_FORM_LIST:
+            # (audit of lane fix-round2b: MOJOLEARN_CALL_FORM_KEYWORDS, an answer its keywords size: a call given
+            # keywords reads the RESULT, a call without them writes the dst below, laid out by the core)
+            if (form[7] == _W["CALL_FORM_RESULT"] or form[7] == CALL_FORM_LIST
+                    or (form[7] == CALL_FORM_KEYWORDS and kw)):
                 # (lane adapters-thin, row 1: MOJOLEARN_CALL_FORM_LIST, a fit of several outputs: the core answers one
                 # array per output in the RESULT; the list is read as the RESULT says, nothing cut here)
                 return self._result_call(h, slot.op, x, ya, _NO_IN, named, slot.flags)
@@ -6846,7 +6855,11 @@ class _Function:
         self.id, self.out_names, self.out_kinds = fid.value, tuple(names), tuple(kinds)
         # lane adapters-cost: whether each output is a plain array the core writes into a dst (no JSON, list, sparse,
         # state or by-key form), decided once here (was five set lookups per output on every call)
-        self.plain = tuple(n not in self.json_outputs and n not in self.list_outputs and n not in self.sparse_outputs
+        # (lane fix-py-conf: a result object's outputs are its RESULT's fields, never a dst: the core refuses an out=
+        # for them in its one rule, core/function_call.mojo `_takes_no_dst` `lay.result_object` ("bootstrap() output
+        # 'distribution' is sized by its data or made by the entry: it takes no out= array"))
+        self.plain = tuple(not self.result_object
+                           and n not in self.json_outputs and n not in self.list_outputs and n not in self.sparse_outputs
                            and n not in self.states and n not in self.by_key and n not in self.sizes_outputs
                            and n not in self.nested_outputs  # (lane thin6-core: the core nests it in the RESULT)
                            for n in names)
@@ -6964,9 +6977,11 @@ def _function_call(f, arrays, values, outs=()):
                 # (lane wiring-core, parity-main G14 W4: a record or result object, read_smiles' graph given to mpnn,
                 # is its public attributes by name, as origin/main's vars(obj); layout only)
                 a = _arg_form(a, "record")
-            if not isinstance(a, dict):
-                raise TypeError("%s is a dict of named arrays ({name: array})" % key)
-            items = tuple(("%s.%s" % (key, name), item) for name, item in a.items())
+            # (audit fix-py-conf: anything else goes under the list's own key, as the C runner gives it, and the core
+            # refuses it in its words: "mojolearn.neuralops.mpnn: params must be a dict of the network's arrays (its
+            # state_dict names: ...)"; was this runtime's own refusal, "params is a dict of named arrays")
+            items = tuple(("%s.%s" % (key, name), item) for name, item in a.items()) if isinstance(a, dict) \
+                else ((key, a),)
         else:
             # an ARRAY LIST: a sequence of arrays, the key repeated once per item, in order (audit-p3-f3a L1)
             if hasattr(a, "__array_interface__") or not isinstance(a, (list, tuple)):
@@ -7070,9 +7085,21 @@ def _function_call(f, arrays, values, outs=()):
                 if f.result_type is not None:
                     keyed = {k: f.result_type(*[part.get(n) for n in f.out_names]) for k, part in keyed.items()}
         scalar = 0
+        # lane fix-py-conf: the outputs that do not exist for these values are None, never read. An ARRAY output's
+        # condition ("when") is the sizing's dtype -1 (no dst, not read below); a SCALAR the entry's result word leaves
+        # out (catboost_auto_learning_rate's learning_rate) is NaN in `values`, told from a real NaN by the RESULT's
+        # "@present". (audit fix-py-conf, CARE: the "@present" probe is made only for a NaN scalar, at most once per
+        # call; it was made on every call that answered a RESULT, where the sizing already says which arrays exist)
+        present = None
         for k in range(no if not per_key else 0):
+            gone = False
+            if f.out_kinds[k] == OUTPUT_KIND_SCALAR and s_dtypes[k] >= 0 and result.value \
+                    and values_out[scalar] != values_out[scalar]:
+                if present is None:
+                    present = _present_of(result.value, no) or b"\x01" * no
+                gone = not present[k]
             if f.out_kinds[k] == OUTPUT_KIND_SCALAR:
-                if s_dtypes[k] >= 0:
+                if s_dtypes[k] >= 0 and not gone:
                     # (lane wiring-core, parity-main G02 W10: an I64 scalar is Python's int, as the old functions
                     # returned it; the value word holds it exactly below 2**53)
                     # (lane thin6-core, item 1: a flag the core answers MOJOLEARN_DTYPE_BOOL is Python's bool; was
@@ -7109,7 +7136,13 @@ def _function_call(f, arrays, values, outs=()):
                     outputs[k] = _json.loads(_result_bytes(result.value, f.out_names[k]).rstrip(b"\0")
                                              .decode("utf-8"))
                 else:
-                    outputs[k] = _result_field(result.value, f.out_names[k])
+                    try:
+                        outputs[k] = _result_field(result.value, f.out_names[k])
+                    except _CoreKeyError:
+                        # (lane fix-py-conf: an output the call's RESULT does not hold is not answered for these
+                        # values, None, as "@present" says where the core adds it: linalg.svd's U for
+                        # compute_uv=False. Error path only: no probe when the field is there)
+                        outputs[k] = None
     finally:
         if result.value:
             _result_free(result.value)
@@ -7294,6 +7327,28 @@ def _result_bytes(result, name):
     return buf.raw[:n]
 
 
+_PRESENT_KEY = b"@present"
+
+
+def _present_of(result, n):
+    """The RESULT's "@present" form field (one byte per visible output, 1 exists / 0 absent; capi
+    `_function_present`) as a bytes object, or None when the RESULT has none (every output exists). One probe per
+    call that answered a RESULT (lane fix-py-conf)."""
+    rows, cols, dtype = c_int64(), c_int64(), c_int64()
+    if _result_get(result, _PRESENT_KEY, None, 0, -1, byref(rows), byref(cols), byref(dtype)):
+        return None
+    count = max(rows.value * cols.value, 0)
+    buf = ctypes.create_string_buffer(max(count, n, 1))
+    for k in range(count, max(count, n)):  # driver-loop: over the outputs @present does not cover (none: exist)
+        buf[k] = b"\x01"
+    if count:
+        rc = _result_get(result, _PRESENT_KEY, ctypes.addressof(buf), count, -1, byref(rows), byref(cols),
+                         byref(dtype))
+        if rc:
+            _raise("result_get", rc)
+    return buf.raw
+
+
 def _result_field(result, name):
     """A field kept in a RESULT, copied once into its language array (row-major, the extents result_shape gives);
     a rank-0 field as a Python number; a TEXT field (ABI 10: get_feature_names_out's names) as an array of str
@@ -7368,6 +7423,8 @@ _DST_CODES = frozenset((DTYPE_F32, DTYPE_F64, DTYPE_I32, DTYPE_I64, DTYPE_U8, DT
 # (lane adapters-thin: `_RESERVED_FIELDS` deleted: mojolearn_result_count / _name list the public fields only)
 #: capi/mojolearn_core.h MOJOLEARN_CALL_FORM_LIST / MOJOLEARN_RESULT_FORM_CSR (lane adapters-thin)
 CALL_FORM_LIST = 2
+#: capi/mojolearn_core.h MOJOLEARN_CALL_FORM_KEYWORDS (audit of lane fix-round2b): a dst without keywords, a RESULT with
+CALL_FORM_KEYWORDS = 3
 RESULT_FORM_CSR = 5
 PRESENT_RESULT = 9
 

@@ -11449,6 +11449,14 @@ class SLearner(_Estimator):
     models_coef_ = _Attribute('models_coef_', 2, -1, "The model's coefficients on X and T, then its intercept (one row).")
     n_features_in_ = _Attribute('n_features_in_', 0, 3, 'Number of features seen in fit.')
 _set_docs(SLearner, (('fit', (48, 49, 1, 50, 51, 564, 52, 53, 567, 622, 623, 571, 1, 56, 57, 58, 59), 8), ('effect', (574, 1, 50, 51, 52, 53, 575, 576, 577, 578, 1, 56, 57, 579), 8), ('ate', (580, 1, 50, 51, 52, 53, 575, 576, 577, 578, 1, 56, 57, 581), 8), ('predict', (470, 471, 1, 50, 51, 52, 53, 1, 56, 57, 579), 8),), _doc)
+if 'fit' in vars(SLearner):
+    SLearner.fit.__qualname__ = '_MetaLearner.fit'
+if 'effect' in vars(SLearner):
+    SLearner.effect.__qualname__ = '_MetaLearner.effect'
+if 'ate' in vars(SLearner):
+    SLearner.ate.__qualname__ = '_MetaLearner.ate'
+if 'predict' in vars(SLearner):
+    SLearner.predict.__qualname__ = '_MetaLearner.predict'
 
 
 # ---- TLearner
@@ -11498,6 +11506,14 @@ class TLearner(_Estimator):
     models_coef_ = _Attribute('models_coef_', 2, -1, 'Rows mu0 and mu1: coefficients then intercept.')
     n_features_in_ = _Attribute('n_features_in_', 0, 3, 'Number of features seen in fit.')
 _set_docs(TLearner, (('fit', (48, 49, 1, 50, 51, 564, 52, 53, 567, 622, 623, 571, 1, 56, 57, 58, 59), 8), ('effect', (574, 1, 50, 51, 52, 53, 575, 576, 577, 578, 1, 56, 57, 579), 8), ('ate', (580, 1, 50, 51, 52, 53, 575, 576, 577, 578, 1, 56, 57, 581), 8), ('predict', (470, 471, 1, 50, 51, 52, 53, 1, 56, 57, 579), 8),), _doc)
+if 'fit' in vars(TLearner):
+    TLearner.fit.__qualname__ = '_MetaLearner.fit'
+if 'effect' in vars(TLearner):
+    TLearner.effect.__qualname__ = '_MetaLearner.effect'
+if 'ate' in vars(TLearner):
+    TLearner.ate.__qualname__ = '_MetaLearner.ate'
+if 'predict' in vars(TLearner):
+    TLearner.predict.__qualname__ = '_MetaLearner.predict'
 
 
 # ---- XLearner
@@ -11547,6 +11563,14 @@ class XLearner(_Estimator):
     models_coef_ = _Attribute('models_coef_', 2, -1, 'Rows mu0, mu1, tau0, tau1 and the propensity model: coefficients then intercept.')
     n_features_in_ = _Attribute('n_features_in_', 0, 3, 'Number of features seen in fit.')
 _set_docs(XLearner, (('fit', (48, 49, 1, 50, 51, 564, 52, 53, 567, 622, 623, 571, 1, 56, 57, 58, 59), 8), ('effect', (574, 1, 50, 51, 52, 53, 575, 576, 577, 578, 1, 56, 57, 579), 8), ('ate', (580, 1, 50, 51, 52, 53, 575, 576, 577, 578, 1, 56, 57, 581), 8), ('predict', (470, 471, 1, 50, 51, 52, 53, 1, 56, 57, 579), 8),), _doc)
+if 'fit' in vars(XLearner):
+    XLearner.fit.__qualname__ = '_MetaLearner.fit'
+if 'effect' in vars(XLearner):
+    XLearner.effect.__qualname__ = '_MetaLearner.effect'
+if 'ate' in vars(XLearner):
+    XLearner.ate.__qualname__ = '_MetaLearner.ate'
+if 'predict' in vars(XLearner):
+    XLearner.predict.__qualname__ = '_MetaLearner.predict'
 
 
 # ---- ElasticNet
@@ -14787,6 +14811,10 @@ class AutoTheta(_Estimator):
     info_ = _Attribute('info_', 2, -1, 'Per-series fit summary; column 4 is the index of the chosen model in ("STM", "OTM", "DSTM", "DOTM").')
     model_ = _Attribute('model_', 1, -1, 'The theta model used for each series.')
 _set_docs(AutoTheta, (('fit', (48, 49, 1, 50, 51, 468, 469, 52, 53, 1, 56, 57, 58, 59), 8), ('predict', (470, 471, 1, 50, 51, 52, 53, 2021, 2022, 2023, 2024, 1, 56, 57, 1999, 2025), 8), ('forecast', (1996, 1, 50, 51, 468, 469, 52, 53, 2026, 2021, 2022, 2023, 2024, 2027, 2028, 1, 56, 57, 1999, 2025), 8),), _doc)
+if 'predict' in vars(AutoTheta):
+    AutoTheta.predict.__qualname__ = 'AutoTheta.predict'
+if 'forecast' in vars(AutoTheta):
+    AutoTheta.forecast.__qualname__ = 'AutoTheta.forecast'
 
 
 # ---- Theta
@@ -14830,6 +14858,10 @@ class Theta(_Estimator):
     info_ = _Attribute('info_', 2, -1, 'Per-series fit summary; column 4 is the index of the chosen model in ("STM", "OTM", "DSTM", "DOTM").')
     model_ = _Attribute('model_', 1, -1, 'The theta model used for each series.')
 _set_docs(Theta, (('fit', (48, 49, 1, 50, 51, 468, 469, 52, 53, 1, 56, 57, 58, 59), 8), ('predict', (470, 471, 1, 50, 51, 52, 53, 2021, 2022, 2023, 2024, 1, 56, 57, 1999, 2025), 8), ('forecast', (1996, 1, 50, 51, 468, 469, 52, 53, 2026, 2021, 2022, 2023, 2024, 2027, 2028, 1, 56, 57, 1999, 2025), 8),), _doc)
+if 'predict' in vars(Theta):
+    Theta.predict.__qualname__ = 'AutoTheta.predict'
+if 'forecast' in vars(Theta):
+    Theta.forecast.__qualname__ = 'AutoTheta.forecast'
 
 
 # ---- OptimizedTheta
@@ -14873,6 +14905,10 @@ class OptimizedTheta(_Estimator):
     info_ = _Attribute('info_', 2, -1, 'Per-series fit summary; column 4 is the index of the chosen model in ("STM", "OTM", "DSTM", "DOTM").')
     model_ = _Attribute('model_', 1, -1, 'The theta model used for each series.')
 _set_docs(OptimizedTheta, (('fit', (48, 49, 1, 50, 51, 468, 469, 52, 53, 1, 56, 57, 58, 59), 8), ('predict', (470, 471, 1, 50, 51, 52, 53, 2021, 2022, 2023, 2024, 1, 56, 57, 1999, 2025), 8), ('forecast', (1996, 1, 50, 51, 468, 469, 52, 53, 2026, 2021, 2022, 2023, 2024, 2027, 2028, 1, 56, 57, 1999, 2025), 8),), _doc)
+if 'predict' in vars(OptimizedTheta):
+    OptimizedTheta.predict.__qualname__ = 'AutoTheta.predict'
+if 'forecast' in vars(OptimizedTheta):
+    OptimizedTheta.forecast.__qualname__ = 'AutoTheta.forecast'
 
 
 # ---- DynamicTheta
@@ -14916,6 +14952,10 @@ class DynamicTheta(_Estimator):
     info_ = _Attribute('info_', 2, -1, 'Per-series fit summary; column 4 is the index of the chosen model in ("STM", "OTM", "DSTM", "DOTM").')
     model_ = _Attribute('model_', 1, -1, 'The theta model used for each series.')
 _set_docs(DynamicTheta, (('fit', (48, 49, 1, 50, 51, 468, 469, 52, 53, 1, 56, 57, 58, 59), 8), ('predict', (470, 471, 1, 50, 51, 52, 53, 2021, 2022, 2023, 2024, 1, 56, 57, 1999, 2025), 8), ('forecast', (1996, 1, 50, 51, 468, 469, 52, 53, 2026, 2021, 2022, 2023, 2024, 2027, 2028, 1, 56, 57, 1999, 2025), 8),), _doc)
+if 'predict' in vars(DynamicTheta):
+    DynamicTheta.predict.__qualname__ = 'AutoTheta.predict'
+if 'forecast' in vars(DynamicTheta):
+    DynamicTheta.forecast.__qualname__ = 'AutoTheta.forecast'
 
 
 # ---- DynamicOptimizedTheta
@@ -14959,6 +14999,10 @@ class DynamicOptimizedTheta(_Estimator):
     info_ = _Attribute('info_', 2, -1, 'Per-series fit summary; column 4 is the index of the chosen model in ("STM", "OTM", "DSTM", "DOTM").')
     model_ = _Attribute('model_', 1, -1, 'The theta model used for each series.')
 _set_docs(DynamicOptimizedTheta, (('fit', (48, 49, 1, 50, 51, 468, 469, 52, 53, 1, 56, 57, 58, 59), 8), ('predict', (470, 471, 1, 50, 51, 52, 53, 2021, 2022, 2023, 2024, 1, 56, 57, 1999, 2025), 8), ('forecast', (1996, 1, 50, 51, 468, 469, 52, 53, 2026, 2021, 2022, 2023, 2024, 2027, 2028, 1, 56, 57, 1999, 2025), 8),), _doc)
+if 'predict' in vars(DynamicOptimizedTheta):
+    DynamicOptimizedTheta.predict.__qualname__ = 'AutoTheta.predict'
+if 'forecast' in vars(DynamicOptimizedTheta):
+    DynamicOptimizedTheta.forecast.__qualname__ = 'AutoTheta.forecast'
 
 
 # ---- ETS
@@ -15002,6 +15046,10 @@ class ETS(_Estimator):
     info_ = _Attribute('info_', 2, -1, 'Per-series fit summary.')
     seasonal_states_ = _Attribute('seasonal_states_', 2, -1, 'Final seasonal states, for seasonal models only.')
 _set_docs(ETS, (('fit', (48, 49, 1, 50, 51, 468, 469, 52, 53, 1, 56, 57, 58, 59), 8), ('predict', (470, 471, 1, 50, 51, 52, 53, 2021, 2022, 2023, 2024, 1, 56, 57, 1999, 2025), 8), ('forecast', (1996, 1, 50, 51, 468, 469, 52, 53, 2026, 2021, 2022, 2023, 2024, 2027, 2028, 1, 56, 57, 1999, 2025), 8),), _doc)
+if 'predict' in vars(ETS):
+    ETS.predict.__qualname__ = 'ETS.predict'
+if 'forecast' in vars(ETS):
+    ETS.forecast.__qualname__ = 'ETS.forecast'
 
 
 # ---- DampedETS
@@ -15045,6 +15093,10 @@ class DampedETS(_Estimator):
     info_ = _Attribute('info_', 2, -1, 'Per-series fit summary.')
     seasonal_states_ = _Attribute('seasonal_states_', 2, -1, 'Final seasonal states, for seasonal models only.')
 _set_docs(DampedETS, (('fit', (48, 49, 1, 50, 51, 468, 469, 52, 53, 1, 56, 57, 58, 59), 8), ('predict', (470, 471, 1, 50, 51, 52, 53, 2021, 2022, 2023, 2024, 1, 56, 57, 1999, 2025), 8), ('forecast', (1996, 1, 50, 51, 468, 469, 52, 53, 2026, 2021, 2022, 2023, 2024, 2027, 2028, 1, 56, 57, 1999, 2025), 8),), _doc)
+if 'predict' in vars(DampedETS):
+    DampedETS.predict.__qualname__ = 'ETS.predict'
+if 'forecast' in vars(DampedETS):
+    DampedETS.forecast.__qualname__ = 'ETS.forecast'
 
 
 # ---- CrostonClassic
@@ -15086,6 +15138,12 @@ class CrostonClassic(_Estimator):
 
     mean_ = _Attribute('mean_', 1, -1, 'The fitted demand rate of each series; the point forecast.')
 _set_docs(CrostonClassic, (('fit', (48, 49, 1, 50, 51, 468, 469, 52, 53, 1, 56, 57, 58, 59), 8), ('predict', (470, 471, 1, 50, 51, 52, 53, 2021, 2061, 2023, 2024, 1, 56, 57, 1999, 2025), 8), ('forecast', (1996, 1, 50, 51, 468, 469, 52, 53, 2026, 2021, 2022, 2023, 2024, 2027, 2028, 1, 56, 57, 1999, 2025), 8),), _doc)
+if 'fit' in vars(CrostonClassic):
+    CrostonClassic.fit.__qualname__ = '_Croston.fit'
+if 'predict' in vars(CrostonClassic):
+    CrostonClassic.predict.__qualname__ = '_Croston.predict'
+if 'forecast' in vars(CrostonClassic):
+    CrostonClassic.forecast.__qualname__ = '_Croston.forecast'
 
 
 # ---- CrostonOptimized
@@ -15127,6 +15185,12 @@ class CrostonOptimized(_Estimator):
 
     mean_ = _Attribute('mean_', 1, -1, 'The fitted demand rate of each series; the point forecast.')
 _set_docs(CrostonOptimized, (('fit', (48, 49, 1, 50, 51, 468, 469, 52, 53, 1, 56, 57, 58, 59), 8), ('predict', (470, 471, 1, 50, 51, 52, 53, 2021, 2061, 2023, 2024, 1, 56, 57, 1999, 2025), 8), ('forecast', (1996, 1, 50, 51, 468, 469, 52, 53, 2026, 2021, 2022, 2023, 2024, 2027, 2028, 1, 56, 57, 1999, 2025), 8),), _doc)
+if 'fit' in vars(CrostonOptimized):
+    CrostonOptimized.fit.__qualname__ = '_Croston.fit'
+if 'predict' in vars(CrostonOptimized):
+    CrostonOptimized.predict.__qualname__ = '_Croston.predict'
+if 'forecast' in vars(CrostonOptimized):
+    CrostonOptimized.forecast.__qualname__ = '_Croston.forecast'
 
 
 # ---- CrostonSBA
@@ -15168,6 +15232,12 @@ class CrostonSBA(_Estimator):
 
     mean_ = _Attribute('mean_', 1, -1, 'The fitted demand rate of each series; the point forecast.')
 _set_docs(CrostonSBA, (('fit', (48, 49, 1, 50, 51, 468, 469, 52, 53, 1, 56, 57, 58, 59), 8), ('predict', (470, 471, 1, 50, 51, 52, 53, 2021, 2061, 2023, 2024, 1, 56, 57, 1999, 2025), 8), ('forecast', (1996, 1, 50, 51, 468, 469, 52, 53, 2026, 2021, 2022, 2023, 2024, 2027, 2028, 1, 56, 57, 1999, 2025), 8),), _doc)
+if 'fit' in vars(CrostonSBA):
+    CrostonSBA.fit.__qualname__ = '_Croston.fit'
+if 'predict' in vars(CrostonSBA):
+    CrostonSBA.predict.__qualname__ = '_Croston.predict'
+if 'forecast' in vars(CrostonSBA):
+    CrostonSBA.forecast.__qualname__ = '_Croston.forecast'
 
 
 # ---- GARCH
@@ -15264,6 +15334,8 @@ class VAR(_Estimator):
     nobs = _Attribute('nobs', 0, 3, 'Number of observations used, ``n_obs - k_ar``.')
     df_resid = _Attribute('df_resid', 0, 3, 'Residual degrees of freedom.')
 _set_docs(VAR, (('fit', (48, 49, 1, 50, 51, 2141, 2142, 2143, 2144, 2145, 2146, 2147, 2148, 2149, 1, 56, 57, 58, 59), 8), ('forecast', (1996, 1, 50, 51, 2150, 1997, 2151, 1, 56, 57, 2152), 8),), _doc)
+if 'forecast' in vars(VAR):
+    VAR.forecast.__qualname__ = 'VARResults.forecast'
 
 
 # ---- STL
@@ -19130,6 +19202,10 @@ class GEE(_Estimator):
     family_code_ = _Attribute('family_code_', 0, 3, "The family's code: 0 Gaussian, 1 binomial, 2 Poisson.")
     model = _ResultAttribute('model', 'The model that was fitted (an unfitted model with the same data and settings).')
 _set_docs(GEE, (('fit', (48, 49, 1, 50, 51, 4104, 4105, 4106, 4107, 4108, 4109, 4110, 4111, 4112, 4113, 4114, 4115, 4116, 4117, 4118, 4119, 4120, 4121, 1, 56, 57, 58, 59), 8), ('conf_int', (518, 1, 50, 51, 519, 4122, 1, 56, 57, 4123), 8), ('cov_params', (4124, 1, 50, 51, 1, 56, 57, 4125), 8), ('predict', (470, 471, 1, 50, 51, 4126, 4127, 4128, 4129, 4130, 4131, 4132, 1, 56, 57, 4133), 8),), _doc)
+if 'conf_int' in vars(GEE):
+    GEE.conf_int.__qualname__ = '_Results.conf_int'
+if 'predict' in vars(GEE):
+    GEE.predict.__qualname__ = '_Results.predict'
 
 GEEResults = GEE
 
@@ -19207,6 +19283,10 @@ class MixedLM(_Estimator):
     family_code_ = _Attribute('family_code_', 0, 3, "The family's code (0: Gaussian).")
     model = _ResultAttribute('model', 'The model that was fitted (an unfitted model with the same data and settings).')
 _set_docs(MixedLM, (('fit', (48, 49, 1, 50, 51, 4175, 4176, 4177, 4178, 4179, 4180, 4181, 4182, 4183, 571, 4184, 571, 4185, 571, 4186, 4187, 4188, 4189, 2286, 4190, 4191, 4192, 4193, 4194, 1, 56, 57, 58, 59), 8), ('conf_int', (518, 1, 50, 51, 519, 4122, 1, 56, 57, 4123), 8), ('cov_params', (4124, 1, 50, 51, 1, 56, 57, 4125), 8), ('predict', (470, 471, 1, 50, 51, 4126, 4195, 4129, 4130, 4131, 4132, 1, 56, 57, 4133), 8),), _doc)
+if 'conf_int' in vars(MixedLM):
+    MixedLM.conf_int.__qualname__ = '_Results.conf_int'
+if 'predict' in vars(MixedLM):
+    MixedLM.predict.__qualname__ = '_Results.predict'
 
 MixedLMResults = MixedLM
 
@@ -19283,6 +19363,10 @@ class MixedGLM(_Estimator):
     family_code_ = _Attribute('family_code_', 0, 3, "The family's code: 1 binomial, 2 Poisson.")
     model = _ResultAttribute('model', 'The model that was fitted (an unfitted model with the same data and settings).')
 _set_docs(MixedGLM, (('fit', (48, 49, 1, 50, 51, 4188, 4215, 4216, 2286, 4190, 4191, 4192, 4193, 4194, 1, 56, 57, 58, 59), 8), ('conf_int', (518, 1, 50, 51, 519, 4122, 1, 56, 57, 4123), 8), ('cov_params', (4124, 1, 50, 51, 1, 56, 57, 4125), 8), ('predict', (470, 471, 1, 50, 51, 4126, 4195, 4129, 4130, 4131, 4132, 1, 56, 57, 4133), 8),), _doc)
+if 'conf_int' in vars(MixedGLM):
+    MixedGLM.conf_int.__qualname__ = '_Results.conf_int'
+if 'predict' in vars(MixedGLM):
+    MixedGLM.predict.__qualname__ = '_Results.predict'
 
 MixedGLMResults = MixedGLM
 

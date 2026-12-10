@@ -7,6 +7,7 @@ keyword, labels (numeric and text) through the core, a target axis, the fitted d
 rules; and every MEMBER CASE (M records) through the one fixed interpreter at the end of this file.
 
 One test per case: independent, no shared state (pytest -n <cores>)."""
+import inspect
 import json
 import math
 import os
@@ -46,8 +47,8 @@ _UNREPLAYED_RULES = {
     "STL": "its fit answers a DecomposeResult, the runner reads the fitted estimator",
     "WaveletPacket": "its constructor takes the data and fits (construct_input), the runner calls fit",
 }
-#: python_template.py `case_lines` (input_names "X"): a fit taking X column by column, its column count
-_X_COLUMNS = {"NonlinearMixedEffects": 2}
+#: (lane fix-py-conf: `_X_COLUMNS`, {"NonlinearMixedEffects": 2}, deleted: a fit taking X column by column is read
+#: from the manifest's "input_names" by `python_inputs`, for every class and method)
 _TRUE_WORDS, _FALSE_WORDS = {"true", "1", "yes"}, {"false", "0", "no"}
 _NUMBER_WORDS = {"inf": math.inf, "+inf": math.inf, "-inf": -math.inf, "nan": math.nan}
 #: the record kinds this runner reads (tools/ops/conformance_cases.py KINDS); any other kind is an error
@@ -214,7 +215,7 @@ def _case(e):
                         "on_gpu": dev["on_gpu"]["text"]} if dev else None),
             "mode": {"param": md["param"], "stage": md["stage"], "on_fast": md["on_fast"]["text"]} if md else None,
             "fit_form": _FIT_FORM_WORDS.get(form, str(form)) if isinstance(form, int) else str(form),
-            "gpu_only": bool(e.get("gpu_only")), "x_columns": _X_COLUMNS.get(e["name"], 0)}
+            "gpu_only": bool(e.get("gpu_only"))}
 
 
 def _load_cases():
@@ -292,6 +293,129 @@ def fixture_x(name):
 
 def estimator_class(name):
     return getattr(gen, name)
+
+
+# ---- the manifest's Python forms (lane fix-py-conf, 2026-12-10). A case names a method's inputs by the C interface's
+# words (X, y, sample_weight: the x / y / weights descriptors); the generated Python method names them as the manifest's
+# "input_names" say (Cholesky.fit(A), the meta-learners' Y, the survival fitters' durations, NonlinearMixedEffects's X
+# as ID, TIME), takes some at construction ("construct_input": WaveletPacket(data), BatchFeed(batches)), takes a ragged
+# y as its items ("python_ragged": MultiLabelBinarizer.fit(y) of label sets, the C's counts X and values y), and
+# offers some methods under Python's own name ("python_name": call -> __call__). The runner reads those rules from the
+# manifest the generated code is made from (src/capi/mojolearn_api.json, read once), never per case.
+
+_API_PATH = REPO / "src" / "capi" / "mojolearn_api.json"
+_API = {}
+#: the C input a case array's `to` names (conformance_cases.py: "x" / "y" / "weights" descriptors)
+_TO_INPUT = {"x": "X", "y": "y", "weights": "sample_weight"}
+
+
+def _api():
+    """({estimator: its manifest entry}, {(estimator, method): its method entry}, {function path: its entry}), read
+    once per process."""
+    if not _API:
+        with open(_API_PATH, encoding="utf-8") as f:
+            api = json.load(f)
+        estimators, methods = {}, {}
+        for e in api.get("estimators", ()):  # driver-loop: over the manifest's estimators (once)
+            estimators[e["name"]] = e
+            for m in list(e.get("methods", ())) + list(e.get("offered_methods", ())):
+                methods.setdefault((e["name"], m["name"]), m)
+        _API.update(estimators=estimators, methods=methods,
+                    functions={f["path"]: f for f in api.get("functions", ())})
+    return _API
+
+
+def api_method(cls_name, method):
+    """The manifest entry of `cls_name.method` (by the core's method name), or {}."""
+    return _api()["methods"].get((cls_name, method)) or {}
+
+
+def input_python_names(m, name):
+    """python_template.py `input_python_names`: the Python argument name(s) of C input `name` (several: X given column
+    by column)."""
+    given = (m.get("input_names") or {}).get(name)
+    if given is None:
+        return [name]
+    return [given] if isinstance(given, str) else list(given)
+
+
+def python_inputs(m, c_args):
+    """{C input or block key: value} as the Python method's keywords: a ragged input as its items ("python_ragged":
+    the values cut by the counts), X / y / sample_weight under their Python names (several names: X's columns)."""
+    c_args = dict(c_args)
+    for name, spec in (m.get("python_ragged") or {}).items():
+        counts, values = spec.get("counts"), spec.get("values")
+        if counts in c_args and values in c_args:
+            sizes = [int(c) for c in np.ravel(np.asarray(c_args.pop(counts))).tolist()]
+            flat = np.ravel(np.asarray(c_args.pop(values))).tolist()
+            items, start = [], 0
+            for size in sizes:  # driver-loop: over the ragged input's items
+                items.append(flat[start:start + size])
+                start += size
+            c_args[name] = items
+    out = {}
+    for key, v in c_args.items():
+        if key not in ("X", "y", "sample_weight"):
+            out[key] = v
+            continue
+        names = input_python_names(m, key)
+        if len(names) == 1:
+            out[names[0]] = v
+            continue
+        cols = np.asarray(v)
+        for j, n in enumerate(names):  # driver-loop: over the columns Python takes one by one
+            out[n] = cols[:, j] if cols.ndim == 2 else cols
+    return out
+
+
+def absent_as_none(fn, given, data=None):
+    """The required parameters of `fn` the case does not give, as the C leaves them: the C passes NULL / no value for
+    what a case does not give (a refusal case's column check, a fit whose X is optional in the core). An array
+    (`data`: the names of the method's / function's arrays; None: every parameter) is None, Python's form of an
+    absent array; any other value is the runtime's not-given default object (`rt._REQUIRED`), which the generated code
+    never sends, as the C sends no value for it (None would be sent as a NONE value)."""
+    try:
+        sig = inspect.signature(fn)
+    except (TypeError, ValueError):
+        return {}
+    return {p.name: (None if data is None or p.name in data else rt._REQUIRED) for p in sig.parameters.values()
+            if p.default is p.empty and p.name not in given and p.kind in (p.POSITIONAL_OR_KEYWORD, p.KEYWORD_ONLY)}
+
+
+def method_data(m):
+    """The Python names of a method's arrays: its inputs (under their Python names) and its block arrays."""
+    names = set()
+    for i in m.get("inputs") or ():
+        names.update(input_python_names(m, i["name"] if isinstance(i, dict) else str(i)))
+    names.update(a["name"] for a in m.get("arrays") or ())
+    names.update((m.get("python_ragged") or {}).keys())
+    return names
+
+
+def function_data(path):
+    """The Python names of a function's arrays (its signature's "array" entries and its arrays)."""
+    f = _api()["functions"].get(path) or {}
+    names = {s["name"] for s in f.get("signature", ()) if s.get("array")}
+    names.update(a["name"] for a in f.get("arrays", ()))
+    names.update((f.get("python_pair") or {}).keys())
+    return names
+
+
+def call_with_star(fn, kwargs, star):
+    """fn called with kwargs, the list under `star` (a variadic block array: Program.run(*arrays)) given positionally
+    after the positional parameters before it."""
+    if star is None or star not in kwargs:
+        return fn(**kwargs)
+    kwargs = dict(kwargs)
+    items = kwargs.pop(star)
+    items = list(items) if isinstance(items, list) else [items]
+    lead = []
+    for p in inspect.signature(fn).parameters.values():  # driver-loop: over the method's parameters
+        if p.kind == p.VAR_POSITIONAL:
+            break
+        if p.kind == p.POSITIONAL_OR_KEYWORD and p.name in kwargs:
+            lead.append(kwargs.pop(p.name))
+    return fn(*lead, *items, **kwargs)
 
 
 def case_y(name, fx):
@@ -372,6 +496,20 @@ def fit_case(model, X, y, **kw):
         pytest.skip("gpu_only: %s's fit is refused on a CPU library (checked)" % model._NAME)
     if case and case.get("before_fit"):
         before_fit(model, case)
+    fit_in = model._FIT.inputs if model._FIT is not None else 0
+    if (form == "xy" and fit_in & rt._IN["no_x"] and not fit_in & rt._IN["X"]
+            and fit_in & (rt._IN["y"] | rt._IN["y_codes"])):
+        # (audit fix-py-conf: capi_smoke.c `case_fit` (lanes SFIX-BIO, audit-p3-m-prep): a fit with NO X input passes no
+        # X, and a y of values as ONE series of the fixture's rows (1 x rows: the forecasters' "y:F32[s,o]"); a label
+        # transformer's codes alone. This runner passed the fixture's X into y's place (ARIMA.fit(y, exog): "Expected a
+        # 2D array for X, got a 1D array"), then X by its C name: GARCH, ARIMA, the Theta / ETS / Croston forecasters'
+        # digest cases)
+        form = "y_only"
+    if (form == "xy" and fit_in & rt._IN["X"] and fit_in & rt._IN["y"] and not fit_in & rt._IN["y_codes"]
+            and case and case.get("fixture") == "series_times" and y is not None):
+        # (capi_smoke.c: a forecaster taking its times beside the series, fixture series_times (ProphetForecaster), reads
+        # y series-major, 1 x rows, X the rows' times)
+        y = np.asarray(y).reshape(1, -1)
     if form == "none":
         return model.fit(**kw)
     if form in ("y_column", "y_pairs"):
@@ -389,11 +527,12 @@ def fit_case(model, X, y, **kw):
     if form == "label_counts":
         X = np.ones((np.asarray(X).shape[0], 1))
     X = as_x(model._FIT, X)
-    xs = (X,)
-    if case and case.get("x_columns"):
-        # a fit taking X column by column (input_names: NonlinearMixedEffects.fit(ID, TIME, DV))
-        xs = tuple(np.asarray(X)[:, j] for j in range(case["x_columns"]))
-    return model.fit(*xs, **kw) if y is None else model.fit(*xs, y, **kw)
+    # lane fix-py-conf: X and y under the fit's Python names (`python_inputs`: NonlinearMixedEffects.fit(ID, TIME, DV)
+    # column by column; the causal learners' fit(X, treatment, y) / fit(X, T, Y), where a positional y landed on the
+    # treatment: "got multiple values for argument 'T'"; MultiLabelBinarizer.fit(y) of label sets, its ragged form)
+    c_args = {"X": X} if y is None else {"X": X, "y": y}
+    m = api_method(model._NAME, model._FIT.name.decode())
+    return model.fit(**python_inputs(m, c_args), **kw)
 
 
 def as_x(slot, X):
@@ -506,8 +645,17 @@ def test_labels_go_to_the_core_as_they_are(case):
     # numeric labels: the core encodes them, predicts them back in their dtype and keeps classes_
     for labels in (codes.astype(np.float64) * 10, codes.astype(np.int32) * 10):
         model = fit_on(case, X, labels)
-        assert model.classes_.tolist() == [0, 10]
-        assert model.classes_.dtype == labels.dtype
+        # (lane fix-py-conf: classes_ is the schema's presented container: an array, or a list where the schema says
+        # "container": "list", the old package's form (ExtraTreesClassifier, GaussianProcessClassifier; schema commit
+        # 8ae8f4c5be); the dtype is an array's)
+        assert np.asarray(model.classes_).tolist() == [0, 10]
+        if isinstance(model.classes_, np.ndarray):
+            assert model.classes_.dtype == labels.dtype
+        else:
+            # (audit fix-py-conf: a list's items keep the labels' kind, integers for integer labels, floats for floats;
+            # the list form was left unchecked, where 10.0 == 10 would pass)
+            kind = (int, np.integer) if labels.dtype.kind in "iu" else (float, np.floating)
+            assert all(isinstance(c, kind) and not isinstance(c, bool) for c in model.classes_), model.classes_
         p = model.predict(X)
         assert p.dtype == labels.dtype
         assert set(np.unique(p).tolist()) <= {0, 10}
@@ -515,7 +663,7 @@ def test_labels_go_to_the_core_as_they_are(case):
             assert model.score(X, labels) == pytest.approx(float(np.mean(p == labels)))
     # another numeric dtype is copied once into int64 and encoded by the core
     model = fit_on(case, X, codes.astype(np.int8))
-    assert model.classes_.tolist() == [0, 1]
+    assert np.asarray(model.classes_).tolist() == [0, 1]
     # text labels: packed once, classes_ in code-point order, predict mapped through classes_
     text = np.where(codes == 0, "zeta", "alpha")
     model = fit_on(case, X, text)
@@ -669,6 +817,65 @@ def case_arrays(case, path):
     return out
 
 
+def python_function_args(path, kwargs):
+    """lane fix-py-conf: a function case's C arguments in the Python function's form, by the manifest's rules for it
+    (never per case): "python_pair" (portfolio's weight_bounds=(lower, upper)), "python_shards" (ordered_sum_gradients'
+    parts as a list of shards, cut by shard_tensors' counts), an array's "python_tuple" (minimize's args=(...))."""
+    f = _api()["functions"].get(path) or {}
+    kwargs = dict(kwargs)
+    for whole, (lo, hi) in (f.get("python_pair") or {}).items():
+        if lo in kwargs or hi in kwargs:
+            kwargs[whole] = (kwargs.pop(lo, None), kwargs.pop(hi, None))
+    shards = f.get("python_shards")
+    if shards and shards.get("counts") in kwargs:
+        counts = [int(c) for c in np.ravel(np.asarray(kwargs.pop(shards["counts"]))).tolist()]
+        listed = next((a["name"] for a in f.get("arrays", ()) if a.get("list") and a["name"] in kwargs), None)
+        if listed is not None:
+            flat = kwargs[listed] if isinstance(kwargs[listed], list) else [kwargs[listed]]
+            cut, start = [], 0
+            for c in counts:  # driver-loop: over the shards
+                cut.append(list(flat[start:start + c]))
+                start += c
+            kwargs[listed] = cut
+    tuples = {}
+    for a in f.get("arrays", ()):  # driver-loop: over the function's arrays (a few)
+        pt = a.get("python_tuple")
+        if pt and a["name"] in kwargs:
+            tuples.setdefault(pt["param"], {})[int(pt["item"])] = kwargs.pop(a["name"])
+    for param, items in tuples.items():
+        kwargs[param] = tuple(items.get(i) for i in range(max(items) + 1))
+    return kwargs
+
+
+def parts_left(path, fn, kwargs):
+    """Why a case is LEFT for Python, or None: it gives the C parts ("part_of" / "adapter_filled": pharmacometrics.
+    simulate's term_shapes of terms, digest's items of its value) of a value the Python function takes whole, which
+    the adapter fills in."""
+    f = _api()["functions"].get(path) or {}
+    try:
+        taken = set(inspect.signature(fn).parameters)
+    except (TypeError, ValueError):
+        return None
+    for a in f.get("arrays", ()):
+        whole = a.get("part_of") or a.get("adapter_filled")
+        if whole and a["name"] in kwargs and a["name"] not in taken:
+            return "the case gives %s, a part of the value %s Python takes whole" % (a["name"], whole)
+    return None
+
+
+def function_kwargs(fn, path, case):
+    """A function case's keywords as the Python function takes them (`python_function_args`), a required argument the
+    case does not give None (the C passes NULL for it: a refusal case giving nothing, parallel_classical's column
+    refusal); or the reason the case is LEFT (`parts_left`)."""
+    kwargs = python_function_args(path, dict(case_arrays(case, path), **case_values(case)))
+    why = parts_left(path, fn, kwargs)
+    if why:
+        return why
+    star = slot_of(path).star
+    kwargs.update({k: v for k, v in absent_as_none(fn, kwargs, function_data(path)).items() if k != star})
+    return kwargs
+
+
 def call_function(fn, path, kwargs):
     """The function called as the user calls it: an ARRAY LIST taken as *args (train_test_split(*arrays)) positional."""
     star = slot_of(path).star
@@ -752,12 +959,28 @@ def as_text(got):
     return "\0".join(str(v) for v in np.ravel(np.asarray(got, dtype=object)).tolist())
 
 
+def _flat_answer(got):
+    """An answer as one array: itself, or a nested / ragged answer (the core's nested tuple and list answers: a
+    list of rows of different lengths) its elements in order, as the C runner reads the RESULT's elements (lane
+    fix-py-conf: np.asarray refused it, "setting an array element with a sequence")."""
+    if isinstance(got, (list, tuple)):
+        try:
+            a = np.asarray(got)
+            if a.dtype != object:
+                return a
+        except ValueError:
+            pass
+        parts = [np.ravel(_flat_answer(item)) for item in got]
+        return np.concatenate(parts) if parts else np.asarray([], dtype=np.float64)
+    return np.asarray(got)
+
+
 def same(got, want, tolerance):
     """function_smoke.c's comparison of a function case's values: the same count; a "nan" word matches any NaN (its
     sign and payload are not the case's; lane mrun2-py, as lane cases2 made the C); tolerance 0 the same float64 bits;
     an infinity exactly; else |got - want| <= tolerance (absolute, as the C; was numpy allclose with rtol = tolerance
     too, looser than the reference)."""
-    got = np.asarray(got)
+    got = _flat_answer(got)
     if np.iscomplexobj(got):
         # a complex output against its expectation's (re, im) parts, interleaved
         got = np.stack([got.real, got.imag], axis=-1)
@@ -781,6 +1004,42 @@ def same(got, want, tolerance):
     return True
 
 
+def same_twice(a, b):
+    """Two answers of the same call are the same value (a process-state-free function answers the same bits twice):
+    arrays of one dtype and shape with the same bytes; a TEXT, a number (the same float64 bits; NaN its own),
+    None, a dict / list / tuple / object item for item; a state (a new handle each call) of the same class."""
+    if a is None or b is None:
+        return a is b
+    if isinstance(a, rt._Estimator) or isinstance(b, rt._Estimator):
+        return type(a) is type(b)
+    if isinstance(a, (str, bytes)) or isinstance(b, (str, bytes)):
+        return a == b
+    if isinstance(a, dict):
+        return isinstance(b, dict) and list(a) == list(b) and all(same_twice(a[k], b[k]) for k in a)
+    if isinstance(a, (list, tuple)):
+        return (isinstance(b, (list, tuple)) and len(a) == len(b) and all(same_twice(x, y) for x, y in zip(a, b))
+                and same_twice(getattr(a, "__dict__", None) or None, getattr(b, "__dict__", None) or None))
+    if isinstance(a, (np.ndarray, np.generic)):
+        x, y = np.asarray(a), np.asarray(b)
+        if x.dtype != y.dtype or x.shape != y.shape:
+            return False
+        if x.dtype.kind in "USO":
+            return same_twice(x.tolist(), y.tolist())
+        return np.ascontiguousarray(x).tobytes() == np.ascontiguousarray(y).tobytes()
+    if isinstance(a, (bool, int)):
+        return type(a) is type(b) and a == b
+    if isinstance(a, (float, complex)):
+        if not isinstance(b, (float, complex)):
+            return False
+        return struct.pack("<2d", complex(a).real, complex(a).imag) == struct.pack("<2d", complex(b).real,
+                                                                                     complex(b).imag)
+    if isinstance(a, rt._ResultObject):
+        return type(a) is type(b) and same_twice(_result_object_fields(a), _result_object_fields(b))
+    if hasattr(a, "__dict__"):
+        return type(a) is type(b) and same_twice(dict(vars(a)), dict(vars(b)))
+    return a == b
+
+
 def slot_of(path):
     """The function's slot (its outputs' names, its JSON outputs)."""
     from mojolearn_capi import _generated_functions as gf
@@ -798,11 +1057,34 @@ def by_name(path, out):
         per = [n for n in names if n in slot.list_outputs]
         flat = out if isinstance(out, list) else [out]
         return {n: flat[j::len(per)] for j, n in enumerate(per)}
-    if hasattr(out, "_fields"):
-        return {n: getattr(out, f) for n, f in zip(names, out._fields)}
+    # lane fix-py-conf: a result object, a namespace, a record (a dict) or a tuple-bunch is read by its fields' names
+    # (was: every result that is no tuple went under the FIRST output's name, so the others were "no output" and the
+    # first was compared as the whole object: "float() argument must be ... not 'CSIResult'", optimize.linprog's x of
+    # shape ())
+    if isinstance(out, rt._ResultObject):
+        return _result_object_fields(out)
+    if isinstance(out, types.SimpleNamespace):
+        return dict(vars(out))
+    if isinstance(out, tuple) and hasattr(out, "_fields"):
+        # a named tuple (a tuple-bunch's other outputs are its attributes too: scipy's KstestResult)
+        d = {f: getattr(out, f) for f in out._fields}
+        d.update((k, v) for k, v in getattr(out, "__dict__", {}).items() if not k.startswith("_"))
+        for n, v in zip(names, out):
+            d.setdefault(n, v)
+        return d
     if isinstance(out, tuple):
         return dict(zip(names, out))
-    return out if len(names) == 1 else {names[0]: out}
+    if len(names) == 1:
+        return out
+    if isinstance(out, dict):
+        return out
+    if not isinstance(out, (str, bytes, list, int, float, complex, np.ndarray, np.generic)) and out is not None \
+            and any(hasattr(out, n) for n in names):
+        # a record class's object (lowbit.BF16Weight): its outputs as its attributes
+        return {n: getattr(out, n) for n in names if hasattr(out, n)}
+    # (a function of no visible output, parallel_classical.fit_arima answering its estimator: the one answer unnamed;
+    # names[0] raised IndexError)
+    return {names[0]: out} if names else {"": out}
 
 
 FUNCTION_CASES = [f for f in C.FUNCTION_CASES if not f.get("skip")]
@@ -823,7 +1105,10 @@ def test_function_cases(entry):
             left.append("%s: %s" % (case.get("source") or "", why))
             continue
         path = entry["function"]
-        kwargs = dict(case_arrays(case, path), **case_values(case))
+        kwargs = function_kwargs(fn, path, case)
+        if isinstance(kwargs, str):
+            left.append("%s: %s" % (case.get("source") or "", kwargs))
+            continue
         if case.get("refusal"):
             refuses(lambda: call_function(fn, path, kwargs), case["refusal"])
             continue
@@ -868,20 +1153,29 @@ def test_function_cases(entry):
                                                                                   np.asarray(got).dtype)
             if expect.get("shape") is not None:
                 assert tuple(np.shape(got)) == tuple(expect["shape"]), (path, expect["name"], np.shape(got))
-            assert same(got, expect["values"], expect.get("tolerance", 0)), (path, expect["name"])
-        if entry.get("twice") and json_outputs:
-            assert again == out  # a JSON output's decoded value: the same value twice
-        elif entry.get("twice"):
-            if isinstance(out, dict):
-                for k in out:
-                    if out[k] is not None:
-                        assert same(again[k], np.ravel(np.asarray(out[k], dtype=np.float64)).tolist(), 0)
-            elif out is not None and not (isinstance(out, float) and math.isnan(out)):
-                assert same(again, np.ravel(np.asarray(out, dtype=np.float64)).tolist(), 0)
-    passable = [c for c in entry["cases"] if not case_left(c)]
+            # (audit fix-py-conf: the message carries the case's source, what Python answered (its type and first
+            # values) and what the case wants, so a mismatch is read from the log line: nine metrics cases failed here
+            # with the path and the name only)
+            assert same(got, expect["values"], expect.get("tolerance", 0)), (
+                path, expect["name"], case.get("source"), type(got).__name__,
+                repr(got)[:200], list(expect["values"])[:8])
+        if entry.get("twice"):
+            # the same answer twice, value for value (lane fix-py-conf: `same_twice`, every form the function answers:
+            # a TEXT, a nested list, a result object, a state; was a float64 view of each output, which a text output
+            # ("could not convert string to float: 'red'"), a ragged one or an object refused)
+            # (audit fix-py-conf: the message names the case and the outputs that differ, with both answers' heads;
+            # the old check's 13 "assert False" were mostly complex outputs it compared as their real part against the
+            # second answer's (re, im) pairs: fft.*, signal.stft / csd)
+            assert same_twice(again, out), (
+                path, "a second call answered differently", case.get("source"),
+                [(k, repr(out[k])[:120], repr(again.get(k))[:120]) for k in out if not same_twice(again.get(k), out[k])]
+                if isinstance(out, dict) and isinstance(again, dict) else (repr(out)[:160], repr(again)[:160]))
+    # (audit fix-py-conf: the unknown keyword rides on a SERVED case: a refusal case's own keywords are refused first,
+    # logistic_inference's first case gives `penalty`, refused "unexpected keyword argument 'penalty'" before `bogus`)
+    passable = [c for c in entry["cases"] if not case_left(c) and not c.get("refusal")]
+    passable = [k for k in (function_kwargs(fn, entry["function"], c) for c in passable) if not isinstance(k, str)]
     if passable:
-        first = passable[0]
-        kwargs = dict(case_arrays(first, entry["function"]), **case_values(first), bogus=True)
+        kwargs = dict(passable[0], bogus=True)
         refuses(lambda: call_function(fn, entry["function"], kwargs), entry["unknown_keyword"])
     if left:
         pytest.skip("LEFT: " + "; ".join(left))
@@ -1029,6 +1323,16 @@ class _Field:
             # decoded values (`_expect_text`)
             text = json.dumps(obj, default=lambda o: o.tolist() if hasattr(o, "tolist") else str(o))
             self.dtype, self.json, self.texts, self.shape = "TEXT", obj, [text], (1,)
+            if isinstance(obj, (list, tuple)):
+                # lane fix-py-conf: a ragged nesting of numbers (the core's nested list answer, rows of different
+                # lengths) also reads as its elements in order, as the C reads the RESULT's elements
+                try:
+                    flat = _flat_answer(obj)
+                    if flat.dtype.kind in "biuf":
+                        self.values = flat.astype(np.float64).tolist()
+                        self.shape = (len(self.values),)
+                except (TypeError, ValueError):
+                    pass
             return
         self.shape = tuple(a.shape)
         if a.dtype.kind in "USO":
@@ -1086,6 +1390,8 @@ class _MemberCase:
         self.call, self.op = -1, "make"
         #: the "$k" names a SKIPPED call would have made: a later call using one is skipped with it (never failed)
         self.skipped_names = set()
+        #: {id(state): (class name, construct)} of the states this case made (`remake`)
+        self.made = {}
 
     def state(self, name):
         """The state "$k" of the case (mc_slot_named of an MC_STATE); a name a skipped call would have made skips."""
@@ -1438,7 +1744,7 @@ class _MemberCase:
             if len(f.shape) != len(want_shape) or any(w >= 0 and g != w for g, w in zip(f.shape, want_shape)):
                 self.fail("%s: shape %s differs from the expected shape %s" % (what, tuple(f.shape),
                                                                               tuple(want_shape)))
-        if f.texts is not None and ("at" in x or "count" in x):
+        if f.texts is not None and not f.values and ("at" in x or "count" in x):
             # lane fix-convc-audit (the C runner's TEXT rules, src/capi/tests/member_cases_run.h): a TEXT output's
             # values are its texts, never a numeric view, which a TEXT field does not have: `count` counts them, `at`
             # selects them for `text` (WaveletPacket.get_level's paths, woe_binning's dtype)
@@ -1505,14 +1811,18 @@ class _MemberCase:
             o = self.other_side(x, x[key], what)
             if o is None:
                 continue
-            same = len(o) == n or len(o) == 1 or n == 1
+            # (one element broadcast; an empty side against a non-empty one is no match, never an index past the
+            # end: lane fix-py-conf, it raised IndexError out of the runner)
+            same = len(o) == n or ((len(o) == 1 or n == 1) and n > 0 and len(o) > 0)
             for i in range(max(n, len(o)) if same else 0):
                 if not _close(v[0 if n == 1 else i], o[0 if len(o) == 1 else i], 0.0 if differ else tol,
                               0.0 if differ else rtol, absolute):
                     same = False
                     break
             if same == differ:
-                self.fail("%s %s %s" % (what, "is the same as" if differ else "differs from", x[key]))
+                # (audit fix-py-conf: the two sides' element counts in the words, so an empty side shows itself)
+                self.fail("%s %s %s (%d elements against %d)" % (what, "is the same as" if differ else "differs from",
+                                                                x[key], n, len(o)))
         for which, key in enumerate(("less_than", "at_most", "ratio_to")):
             # version 2 relations: less_than (<), at_most (<= + tolerance), ratio_to (got / other = ratio)
             if key not in x:
@@ -1520,7 +1830,7 @@ class _MemberCase:
             o = self.other_side(x, x[key], what)
             if o is None:
                 continue
-            if len(o) != n and len(o) != 1 and n != 1:
+            if (len(o) != n and len(o) != 1 and n != 1) or (n == 0) != (len(o) == 0):
                 self.fail("%s: %d elements against %s's %d" % (what, n, x[key], len(o)))
                 continue
             ratio = _number(x.get("ratio", 0.0))
@@ -1549,7 +1859,7 @@ class _MemberCase:
                 if not math.isnan(e):
                     self.fail("%s[%d] = %.17g is not NaN" % (what, i, e))
                     break
-        if f.texts is None and "count" in x and n != int(x["count"]):
+        if (f.texts is None or f.values) and "count" in x and n != int(x["count"]):
             self.fail("%s: %d elements, expected %d" % (what, n, int(x["count"])))
         if x.get("distinct"):
             seen = {}
@@ -1741,10 +2051,16 @@ class _MemberCase:
             if ctor is None:
                 raise _Skipped("%s: Python offers no class %s with the named constructor %s" % (cls_name, owner,
                                                                                                maker))
-            return ctor(**params)
+            return ctor(**params, **absent_as_none(ctor, params, ()))
         cls = getattr(gen, cls_name, None) if cls_name else None
         if isinstance(cls, type) and issubclass(cls, rt._Estimator):
-            return cls(**params)
+            # lane fix-py-conf: a required constructor argument the case does not give is None (the C's make by name
+            # gives no value: GridSearchCV without its param_grid, a block before load_state_dict, WaveletPacket /
+            # BatchFeed before the fit that gives their data, see `remake`). (audit fix-py-conf: a VALUE the case does not
+            # give is the not-given default, never sent, as mojolearn_estimator_new_named sends none; was None, which the
+            # constructor sends as a NONE value the core may read otherwise; only the construct_input data is None)
+            data = {(_api()["estimators"].get(cls_name) or {}).get("construct_input")} - {None}
+            return cls(**params, **absent_as_none(cls, params, data))
         if callable(cls) and cls_name in getattr(gen, "PUBLIC_DEFS", ()):
             # lane fix-convc-audit (the C runner's rule, src/capi/tests/member_cases_run.h `mc_make`): a module-level
             # maker of another class (LanguageModel makes a Sequential, C56) answers a state of the class the core
@@ -1760,14 +2076,44 @@ class _MemberCase:
         """mc_method: the public method called with the call's arrays and values as keywords; the answer read by the
         method's output names."""
         kwargs = self.values(call.get("values") or ())
+        cls_name = getattr(obj, "_NAME", type(obj).__name__)
+        m = api_method(cls_name, call["name"])
+        # lane fix-py-conf: each array under the C input it goes to (`to`: x / y / weights are X / y / sample_weight,
+        # whatever the record's key), a block key given more than once the list of its arrays in order (the C's ARRAY
+        # BLOCK repeats the key per item: MultiLabelBinarizer's label sets), then under the method's Python names
+        # (`python_inputs`: Cholesky.fit(A), MoEBlock.forward(x), the survival fitters' durations; was every key as
+        # given: "got an unexpected keyword argument 'X'")
+        c_args, repeated = {}, set()
         for a in call.get("arrays") or ():
-            kwargs[a["key"]] = self.array(a)
+            key = _TO_INPUT.get(a.get("to"), a["key"])
+            value = self.array(a)
+            if key == "X" and "X" in (m.get("input_names") or {}) and len(a.get("shape") or ()) == 1 \
+                    and np.ndim(value) == 2:
+                # an X Python names otherwise (LabelEncoder's y, a signal, ids) is passed as the record gives it, a
+                # vector: the C's n x 1 descriptor of a rank-1 X is the C's layout, not the Python caller's
+                # ("LabelEncoder writes 4 x 1 int32 values into dst")
+                value = np.ravel(value)
+            if key in c_args:
+                if key not in repeated:
+                    c_args[key] = [c_args[key]]
+                    repeated.add(key)
+                c_args[key].append(value)
+            else:
+                c_args[key] = value
+        for a in m.get("arrays") or ():
+            # a variadic block array (Program.run(*arrays)) given once is still its list
+            if a.get("variadic") and a["name"] in c_args and a["name"] not in repeated:
+                c_args[a["name"]] = [c_args[a["name"]]]
         classes = call.get("classes")
-        if classes not in (0, -1, None):
+        # (audit fix-py-conf: only a COUNT of class codes, classes > 0. MOJOLEARN_CLASSES_GIVEN (-2: "y as the caller
+        # holds it", member_cases_run.h passes it to mojolearn_member_fit as is) and MOJOLEARN_CLASSES_LABELS (-1) are
+        # Python's own form, y passed as given; -2 was skipped here (range(-2) is empty), and the case's later calls
+        # then read the unfitted state: "DecisionTree member is not fitted yet", BayesianRidge, RadiusNeighbors ...)
+        if classes is not None and classes > 0:
             # the C's count of class codes (y holds codes 0 .. classes-1). Python passes y as the caller holds it and
             # the core encodes the labels (MOJOLEARN_CLASSES_GIVEN, Python's only form): the same fit exactly when y
             # holds every code 0 .. classes-1 (lane mrun2-py: was a skip of every such case); else SKIPPED
-            y = kwargs.get("y")
+            y = c_args.get("y")
             try:
                 present = sorted({float(e) for e in np.ravel(np.asarray(y)).tolist()}) if y is not None else None
             except (TypeError, ValueError):
@@ -1776,8 +2122,55 @@ class _MemberCase:
                 raise _Skipped("the fit's classes word %d (the C count of class codes) with y holding codes %s: "
                                "Python passes labels, which the core encodes (MOJOLEARN_CLASSES_GIVEN, Python's only "
                                "form), so a class y does not hold has no Python form" % (classes, present))
-        bound = getattr(obj, call["name"])  # an unknown method: Python's AttributeError, the call's refusal
-        return _answer_fields(obj, call["name"], bound(**kwargs))
+            if np.asarray(y).dtype.kind == "f":
+                # the C's class CODES are integers (y holds 0 .. classes-1): Python's labels of them are int64, so the
+                # predictions come back as integer labels as the C's codes do (lane fix-py-conf: float labels made
+                # float predictions, which metrics.accuracy_score refuses in the core's words)
+                c_args["y"] = np.asarray(y).astype(np.int64)
+        kwargs.update(python_inputs(m, c_args))
+        # the method under Python's name (the manifest's "python_name": LearningRateTable's call is __call__); an
+        # unknown method: Python's AttributeError, the call's refusal
+        name = call["name"] if hasattr(obj, call["name"]) else (m.get("python_name") or call["name"])
+        bound = getattr(obj, name)
+        # a required argument the case does not give is None (the C passes NULL: IPWEstimator.fit's optional X)
+        kwargs.update(absent_as_none(bound, kwargs, method_data(m)))
+        star = next((a["name"] for a in m.get("arrays") or () if a.get("variadic")), None)
+        return _answer_fields(obj, call["name"], call_with_star(bound, kwargs, star))
+
+    def changes_state(self, call):
+        """Whether `call` changes the state it is made on: set_params, or a method the manifest names a FIT / PARTIAL_FIT
+        (mc_method's mojolearn_member_fit and the fits through member_call_named)."""
+        if call.get("op") == "set_params":
+            return True
+        if call.get("op") != "method":
+            return False
+        obj = self.states.get(call.get("on") or "$self")
+        cls_name = getattr(obj, "_NAME", type(obj).__name__) if obj is not None else ""
+        return api_method(cls_name, call.get("name")).get("op") in ("FIT", "PARTIAL_FIT")
+
+    def takes_at_construction(self, obj, call):
+        """Whether this call is the C's fit of a class whose Python constructor takes the fit's data (the manifest's
+        "construct_input") and offers no such method."""
+        cls_name = getattr(obj, "_NAME", type(obj).__name__)
+        e = _api()["estimators"].get(cls_name) or {}
+        return (bool(e.get("construct_input")) and call.get("name") == "fit" and not hasattr(obj, "fit")
+                and id(obj) in self.made)
+
+    def remake(self, obj, call):
+        """The state made again by its class with the construct values it was made with and the fit's one array as the
+        constructor's construct_input (the Python form of the C's make then fit)."""
+        cls_name, construct = self.made[id(obj)]
+        e = _api()["estimators"][getattr(obj, "_NAME", type(obj).__name__)]
+        arrays = call.get("arrays") or ()
+        if len(arrays) != 1:
+            raise _Broken("fit of %s: %d arrays, its constructor takes one (%s)" % (cls_name, len(arrays),
+                                                                                   e["construct_input"]))
+        params = self.construct_values(construct)
+        params.update(self.values(call.get("values") or ()))
+        params[e["construct_input"]] = self.array(arrays[0])
+        state = getattr(gen, cls_name)(**params)
+        self.made[id(state)] = (cls_name, construct)
+        return state
 
     def function(self, call):
         """mc_function (version 2 `function`): the public function by its path, called as the user calls it (every
@@ -1800,6 +2193,14 @@ class _MemberCase:
             else:
                 kwargs[key] = self.array(a)
         kwargs.update(self.values(call.get("values") or ()))
+        # lane fix-py-conf: the Python function's form of the C arguments, absent required ones None (`function_kwargs`'
+        # rules); a case giving the C parts of a value Python takes whole is SKIPPED with that reason
+        kwargs = python_function_args(path, kwargs)
+        why = parts_left(path, fn, kwargs)
+        if why:
+            raise _Skipped(why)
+        star = slot_of(path).star
+        kwargs.update({k: v for k, v in absent_as_none(fn, kwargs, function_data(path)).items() if k != star})
         return _function_fields(path, call_function(fn, path, kwargs))
 
     def run_call(self, k, call):
@@ -1812,10 +2213,15 @@ class _MemberCase:
         refusal = self.refusal_here(call.get("refusal"))
         error, fields, state, blob = None, None, None, None
         try:
-            if op == "method":
+            if op == "method" and self.takes_at_construction(obj, call):
+                # lane fix-py-conf: the C's fit of a class whose Python constructor takes that data ("construct_input":
+                # WaveletPacket(data), BatchFeed(batches)) is Python's constructor with it: the state made again
+                self.states[call.get("on") or "$self"] = self.remake(obj, call)
+                fields = _Fields()
+            elif op == "method":
                 fields = self.method(obj, call)
             elif op == "attribute":
-                fields = {call["name"]: getattr(obj, call["name"])}
+                fields = {call["name"]: _attribute_path(obj, call["name"])}
             elif op == "digest":
                 fields = {"digest": obj.fitted_digest()}
             elif op == "save":
@@ -1830,6 +2236,7 @@ class _MemberCase:
                 state = ml.load_model(data)
             elif op == "make":
                 state = self.make(call.get("name"), call.get("construct") or (), call.get("framework"))
+                self.made[id(state)] = (call.get("name"), call.get("construct") or ())
             elif op == "clone":
                 state = obj.__sklearn_clone__()
             elif op == "set_params":
@@ -1916,6 +2323,7 @@ class _MemberCase:
             error = None
             try:
                 self.states["$self"] = self.make(r["estimator"], r.get("construct") or ())
+                self.made[id(self.states["$self"])] = (r["estimator"], r.get("construct") or ())
             except (_Broken, _Skipped):
                 raise
             except Exception as e:
@@ -1936,9 +2344,24 @@ class _MemberCase:
                 # what this call would have made: a later call using it is skipped with it, never failed
                 self.skipped_names.update(n for n in [call.get("as")] + [s.get("as") for s in call.get("states") or ()]
                                           if n)
+                if self.changes_state(call):
+                    # (audit fix-py-conf: a skipped fit / partial_fit / set_params would have changed its state, so a
+                    # later call on that state is skipped with it, never run on the state the skip left: the C ran the
+                    # fit, and a later read of an unfitted state failed here "not fitted yet")
+                    self.skipped_names.add(call.get("on") or "$self")
             except _Broken as why:
                 self.fail(str(why))
         return True
+
+
+def _attribute_path(obj, name):
+    """mc_attribute_field's attribute as Python reads it: getattr(obj, name), or for a dotted C name of a submodule's
+    attribute ("lin_l.grad_bias_" of SAGEConv) its parts in turn (obj.lin_l.grad_bias_). lane fix-py-conf."""
+    if "." in name and not hasattr(obj, name):
+        for part in name.split("."):  # driver-loop: over the dotted name's parts
+            obj = getattr(obj, part)
+        return obj
+    return getattr(obj, name)
 
 
 _NOT_FOUND = object()
@@ -1966,6 +2389,12 @@ def _walk_dotted(fields, name):
             value = value[p]
         elif isinstance(value, (list, tuple)) and p.isdigit() and int(p) < len(value):
             value = value[int(p)]
+        elif isinstance(value, dict) and p.isdigit() and int(p) in value:
+            value = value[int(p)]  # (a mapping of integer keys: the grammar's digit segment, torch's state[0])
+        elif (not isinstance(value, (list, tuple, dict, str, bytes, np.ndarray, np.generic, rt._Estimator))
+              and value is not None and hasattr(value, p)):
+            # (audit fix-py-conf: section 5 "keys a mapping / struct": a result object's or record's field by name)
+            value = getattr(value, p)
         else:
             return _NOT_FOUND
     return value

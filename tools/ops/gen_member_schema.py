@@ -6429,7 +6429,11 @@ def manifest_method(m):
     out = {"name": m["name"], "op": m["op"], "fit_output": m.get("fit_output"), "inputs": inputs, "output": output,
            "positional": positional}
     for key in ("python_name", "nested_result", "python_function", "python_function_module", "python_function_self",
-                "c_only"):  # (c_only: lane wire5-gen, W-LO13; the python_function_* pair: audit extras-into-core)
+                "c_only",  # (c_only: lane wire5-gen, W-LO13; the python_function_* pair: audit extras-into-core)
+                # (lane fix-py-conf audit: the Python class that defines the method, _Croston / _MetaLearner: the
+                # Python template names the def by it, python_template.py `defined_in_lines`, as Python names the
+                # method in its own TypeError, the words the core's keyword view gives)
+                "defined_in"):
         if key in m:
             out[key] = m[key]
     if "python_unused" in m:
@@ -6850,6 +6854,8 @@ def mudata_docs(anndata, mudata):
 CORE_WORDS = {
     # core-labels-out W1 / W2 / W3 / W4
     "CLASSES_GIVEN": -2, "LAYOUT_Y_MATRIX": 4096, "CALL_FORM_DST": 0, "CALL_FORM_RESULT": 1,
+    # audit of lane fix-round2b: a dst without keywords, a RESULT with them (capi/mojolearn_core.h)
+    "CALL_FORM_KEYWORDS": 3,
     "PRESENT_ARRAY": 0, "PRESENT_SCALAR": 1, "PRESENT_TEXTS": 2, "PRESENT_BOOL": 3, "PRESENT_LIST": 4,
     "PRESENT_NONE": 5, "PRESENT_STATE": 6, "PRESENT_STATES": 7, "PRESENT_OPTIONAL": 8,
     "RESULT_FORM_VALUE": 0, "RESULT_FORM_FIELDS": 1, "RESULT_FORM_STATE": 2, "RESULT_FORM_STATES": 3,

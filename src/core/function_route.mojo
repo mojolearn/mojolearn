@@ -267,9 +267,10 @@ def function_sizes(id: Int, keys: List[String], values: List[SchemaValue], array
     if function_has_strided(arrays):
         # interface version 14 (lane core-admission W-ADM3): a strided descriptor answers its shape (nothing read)
         return function_sizes(id, keys, values, array_keys, function_strided_shapes(arrays))
-    if function_text_vectors(plan[], array_keys, arrays):
-        # lane fix-convc: a rank-1 TEXT array of a "[m,t]" spec sized as the call binds it ([values, bytes])
-        return function_sizes(id, keys, values, array_keys, function_text_matrices(plan[], array_keys, arrays))
+    if function_text_vectors(plan[], array_keys, arrays, True):
+        # lane fix-convc: a rank-1 TEXT array of a "[m,t]" spec sized as the call binds it ([values, bytes]); (audit
+        # fix-py-conf) a sizing view carries no dtype, so a rank-1 view of a TEXT-only spec is that form too
+        return function_sizes(id, keys, values, array_keys, function_text_matrices(plan[], array_keys, arrays, True))
     if function_text_labels(plan[], keys, values):  # one Bool test for a function without a labels array
         var rest_keys = List[String]()
         var rest_values = List[SchemaValue]()

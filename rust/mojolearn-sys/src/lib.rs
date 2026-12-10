@@ -976,6 +976,17 @@ pub const MOJOLEARN_CALL_FORM_RESULT: i64 = 1;
 /// (mojolearn_member_output_form's form[2]): the core writes output j into dst j, one copy of the answer, no RESULT. A
 /// dst of another shape, dtype or home is refused in words before anything is written.
 pub const MOJOLEARN_CALL_FORM_LIST: i64 = 2;
+/// ABI 15 (audit of lane fix-round2b; unreleased, so added in the same bump): THE KEYWORD-SIZED FORM. A method whose
+/// answer's dtype or shape follows a keyword of the call (the spherical transforms: pairs=True answers float32 (re, im)
+/// pairs with a last axis of 2 where the default answers complex64), which a sizing call cannot see (it takes no
+/// keywords): form[7] is MOJOLEARN_CALL_FORM_KEYWORDS and the other words are THE ANSWER OF A CALL WITHOUT KEYWORDS
+/// (mojolearn_member_output_form_x lays it out in X's terms: X's leading axes, then one field's extents). A call
+/// without keywords allocates that dst and passes it, as for MOJOLEARN_CALL_FORM_DST (the core writes straight into
+/// it); a call WITH keywords passes no dst (mojolearn_member_call_named, n_dst 0, result != NULL) and reads the answer
+/// from the RESULT, sized and shaped by the core with the keywords. An adapter that treats the value as
+/// MOJOLEARN_CALL_FORM_DST serves every call without keywords; a keyworded call given such a dst is refused in the
+/// core's words when the keywords change the answer.
+pub const MOJOLEARN_CALL_FORM_KEYWORDS: i64 = 3;
 /// lane thin3-core (rows 23, 29): `features` = MOJOLEARN_FEATURES_VECTOR asks the form for a RANK-1 X of `rows` values;
 /// the core reads the method's form of it (one row (1, rows) or one column (rows, 1)) and refuses it for a method that
 /// states none, so an adapter sends a vector as it holds it with no sizing word of its own.
@@ -1112,7 +1123,7 @@ pub const MOJOLEARN_VERIFY_OUTCOME_UNSTABLE: i64 = 5;
 /// `#define MOJOLEARN_ESTIMATOR_COUNT` of the header.
 pub const MOJOLEARN_ESTIMATOR_COUNT: i64 = 435;
 /// the schema hash (mojolearn_core_schema_hash() of a library built from the same schema)
-pub const MOJOLEARN_SCHEMA_HASH: i64 = 726171433220557487;
+pub const MOJOLEARN_SCHEMA_HASH: i64 = 1088780903118538677;
 /// the fit notices of a state (core/member_notices.mojo): the codes of MOJOLEARN_BLOCK_NOTICES' triples
 /// [code, a, b]; mojolearn_estimator_notice gives each warning's category and text (core/member_notice_text
 /// .mojo, the Python door's words)
