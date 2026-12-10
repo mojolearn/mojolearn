@@ -540,6 +540,63 @@ def test_dict_arrays_params_are_offered_as_the_dict_keys_and_values():
     assert "return self.member.call_admit_named(MEMBER_OP_PREDICT, 2, keys, values, arrays_, array_keys_," in text
 
 
+def test_an_unused_parameter_fails_generation():
+    # audit matlab-mojo (rust_template's rule, audit fix-cpp-args): a def naming a parameter its body never reads is a
+    # generation failure; a docstring, a comment or a string naming it is no use; `_name` is unread on purpose
+    text = "\n".join([
+        "struct S(Movable):",
+        "    def f(mut self, x: Int, y: Int) raises -> Int:",
+        '        """y is only documented."""',
+        '        var s = String("y")',
+        "        return x  # y",
+        "",
+        "    def g(self, _z: Int, *, w: Optional[Int] = None) -> Int:",
+        '        """A docstring',
+        "        of two lines naming nothing.",
+        '        """',
+        "        if w:",
+        "            return w.value()",
+        "        return 0",
+        "",
+        "    def h(self, v: Int) -> Int: return v",
+        "",
+        "trait T:",
+        "    def k(self, q: Int) -> Int:",
+        "        ...",
+    ])
+    assert mojo_template.mojo_unused_parameters(text) == [(2, "f", "y")]
+    try:
+        mojo_template.no_unused_parameters("x.mojo", text)
+    except mojo_template.UnusedParameter as why:
+        assert "line 2 f(... y ...)" in str(why)
+    else:
+        raise AssertionError("an unused parameter was generated")
+    # the whole render runs the check: a class-codes score writes its unread count unnamed
+    y = {"name": "y", "dtype": "I32", "shape": "[n]", "optional": False, "class_codes": True, "labels": False}
+    fit = method(inputs=[x_input(), y], positional=["X", "y"])
+    score = method("score", "SCORE", "scalar", inputs=[x_input(), y], positional=["X", "y"],
+                   output={"form": "scalar", "dtype": "F64", "shape": None, "role": "values"})
+    text = render(manifest([estimator(role="classifier", methods=[fit, score])]))[OUT]
+    for line in text.split("\n"):
+        if line.startswith("    def score(") and "List[Int32]" in line:
+            assert "_classes: Int" in line and " classes: Int" not in line, line
+
+
+def test_two_core_members_of_one_mojo_name_fail_generation():
+    # audit matlab-mojo (the names rule): a method and an attribute of one Mojo name are two definitions in one struct;
+    # generation fails naming both
+    clash = method("alpha", "PREDICT", "result", inputs=[], call="admit", query=1, positional=[],
+                   output={"form": "result", "dtype": None, "shape": None, "role": "values"},
+                   outputs=[{"name": "value", "kind": "data", "dtype": "F64", "shape": None, "role": "values"}])
+    attrs = [{"name": "alpha", "dtype": "F64", "rank": 0, "shape": "[]", "doc": "A."}]
+    try:
+        render(manifest([estimator(methods=[method(), clash], attributes=attrs)]))
+    except mojo_template.NameClash as why:
+        assert "alpha" in str(why)
+    else:
+        raise AssertionError("a method and an attribute of one Mojo name were generated")
+
+
 def test_label_sets_replace_the_counts_and_values_forms():
     # lane mojo-fix (core8 FOR THE LANGUAGE LANES): a method whose Python y is its samples' label sets (manifest
     # "python_ragged") takes one list of labels per sample, numbers or texts, through Member.call_label_sets; the
