@@ -5693,7 +5693,7 @@ def method_pass3_lines(e, m, k, texts):
 
 def untyped_rule_of(p):
     """lane adapters-thin (MOJOLEARN_VALUE_UNTYPED): the int / float words of a param's stated value type, as R and
-    MATLAB read them (model.R `.ml_values`, mojolearn_mex.c `ml_value_of_given`): 1 an int and no float, 2 both, 0 no
+    MATLAB read them (model.R `.ml_values`, mojolearn_mex.c `ml_value_of`): 1 an int and no float, 2 both, 0 no
     int."""
     parts = set(str(p.get("value", "")).split("|"))
     if "int" not in parts:
