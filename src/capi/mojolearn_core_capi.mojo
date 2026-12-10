@@ -287,7 +287,7 @@ from core.member_array_block import member_array_device_method
 # lane core-admission (rows 2, 3, 14, 22, 32): the strided descriptor, the tensor form, the device word, feature names
 from core.admission_array import (
     admission_array, admission_rank_text, admission_x_ranks, ADMIT_LAYOUT_STRIDED, ADMIT_LAYOUT_COLUMN_MAJOR, ADMIT_ACCEPT_GIVEN,
-    ADMIT_ACCEPT_CORE_REALS,
+    ADMIT_ACCEPT_CORE_REALS, admission_item_bytes,  # (lane core12: a described dst's element size)
     ADMIT_ACCEPT_FLOATS, ADMIT_RANK_1, ADMIT_RANK_2, ADMIT_RANK_1_OR_2,
     admission_ns_per_tick, admission_ns_ticks, admission_epoch_shift_ticks, ADMIT_DTYPE_DATETIME,
     ADMIT_STRIDED_EPOCH_RATA_DIE, ADMIT_DTYPE_F16,
@@ -909,6 +909,40 @@ comptime _ELEMENTS_MAX = 576460752303423488
 comptime _NAMED_MAX = 16777216
 
 
+def _dst_described(desc: Int, what: String) raises -> MemberMatrix:
+    """Lane core12 (last-g2 FOR core 5; was Julia `_out_dst`'s eltype / size / PermutedDimsArray tests): a dst given as
+    a WRITABLE `mojolearn_strided` descriptor (MOJOLEARN_LAYOUT_STRIDED in its dtype word): rank 0, 1 or 2, in native
+    byte order, laid out C-dense (a size-1 axis of any stride) or, for a matrix, F-dense (written column-major,
+    MEMBER_LAYOUT_COLUMN_MAJOR), its dtype the descriptor's; the core's dtype and shape checks of the call then apply
+    to it as to a dense dst. Any other layout is refused in words before anything is written (the core does not
+    write through other strides). Once per described dst."""
+    var w = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=desc)
+    var data = Int(w[0])
+    var dtype = Int(w[1])
+    var rank = Int(w[2])
+    var item = admission_item_bytes(dtype)
+    if rank < 0 or rank > 2 or item == 0 or Int(w[4]) != 0:
+        raise Error("ValueError: mojolearn core C API: " + what + " is a described array of rank " + String(rank)
+            + " and dtype " + String(dtype) + " (flags " + String(Int(w[4])) + "): a dst is rank 0, 1 or 2 of a "
+            + "MOJOLEARN_DTYPE_* in native byte order")
+    var rows = Int(w[6]) if rank >= 1 else 1
+    var cols = Int(w[7]) if rank == 2 else 1
+    if rows < 0 or cols < 0:
+        raise Error("ValueError: mojolearn core C API: " + what + " has a negative extent")
+    var s0 = Int(w[14])
+    var s1 = Int(w[15])
+    var c_dense = (rank == 0) or (rank == 1 and (rows <= 1 or s0 == item)) or (
+        rank == 2 and (cols <= 1 or s1 == item) and (rows <= 1 or s0 == cols * item))
+    var f_dense = rank == 2 and (rows <= 1 or s0 == item) and (cols <= 1 or s1 == rows * item)
+    if not c_dense and not f_dense:
+        raise Error("ValueError: mojolearn core C API: " + what + " is a strided view the core does not write "
+            + "through: give a C- or Fortran-contiguous array")
+    if data == 0 and rows * cols > 0:
+        raise Error("ValueError: mojolearn core C API: " + what + " is NULL with " + String(rows * cols) + " elements")
+    var word = dtype if c_dense else (dtype | MEMBER_LAYOUT_COLUMN_MAJOR)
+    return _view(data, rows, cols, word)
+
+
 def _bad_matrix(name: String, data: Int, rows: Int, cols: Int) -> String:
     """The argument refusal of a view, "" when it is well formed (NULL with 0 rows is "not given"). A rows x cols past
     _ELEMENTS_MAX is refused before any product is formed (lane AUDIT-W2-CAPI: the core's rows * cols, and its byte
@@ -1506,7 +1540,10 @@ def _member_call_locked(family: Int, state: Int, op: Int, x: Int, rows: Int, col
             # lane core10 (item 4): int64 ids given as float64 / float32 / int32, cast once by the core (one length
             # test for every state without an id method)
             member_call_ids_x(entry[].record.name, call, ids_held)
-        call.dst = _view(dst, dst_rows, dst_cols, dst_dtype)
+        if dst != 0 and (dst_dtype & ADMIT_LAYOUT_STRIDED) != 0:
+            call.dst = _dst_described(dst, "dst")  # lane core12 (last-g2 FOR core 5): a described dst; one bit test else
+        else:
+            call.dst = _view(dst, dst_rows, dst_cols, dst_dtype)
         call.flags = 0
         if query > 0:
             call.flags = MEMBER_FAMILY_QUERY
@@ -1576,6 +1613,10 @@ def _member_dst(k: Int, dsts: Int, dst_ranks: Int, dst_shapes: Int, dst_dtypes: 
     var data = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=dsts)[k]
     var rank = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=dst_ranks)[k])
     var dtype = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=dst_dtypes)[k])
+    if data != 0 and (dtype & ADMIT_LAYOUT_STRIDED) != 0:
+        # lane core12 (last-g2 FOR core 5): output k given as a writable strided descriptor (its rank / shape words
+        # unread): rank 0 .. 2, C- or F-dense, its dtype the descriptor's (`_dst_described`). One bit test otherwise
+        return _dst_described(data, "mojolearn_member_call_named: output " + String(k))
     # interface version 13 (lane wire-core; contract A3.2): output 0 may be rank 3 ([n, t, f], written as n rows of t * f:
     # a conformal predict_interval, an explainer's shap_values, a neural block's forward); an admit method's outputs
     # (any rank to 8) never come here

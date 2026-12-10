@@ -1507,6 +1507,12 @@ int64_t mojolearn_member_outputs(int64_t family, int64_t state, int64_t op, int6
  * output answers MOJOLEARN_CALL_FORM_DST (or _RESULT) as before, and a RESULT call of it the one field "<output>"
  * (MOJOLEARN_RESULT_FORM_VALUE). Counts that do not cover the answer are refused in words. No adapter reads the
  * counts attribute or cuts an answer.
+ * A DESCRIBED DST (lane core12): mojolearn_member_call's dst, and mojolearn_member_call_named's outputs 0 and 1, may be
+ * a writable mojolearn_strided descriptor with MOJOLEARN_LAYOUT_STRIDED in its dtype word (dst_rows / dst_cols, or the
+ * output's rank and shape words, unread): rank 0, 1 or 2, native byte order, C-contiguous or (a matrix) Fortran-
+ * contiguous, written in place in its own dtype and layout after the call's usual dtype and shape checks; any other
+ * strides refused in words before anything is written. (A list-form or admit method's dst block, and a function's dsts,
+ * take dense dsts only.)
  * THE LIST FORM IN PLACE (lane thin2-core, the two-call protocol of a plain call): mojolearn_member_list_counts asks
  * the fit's output count *t (0: one output, or no list-form method: the plain call) and each output's columns
  * counts[j] (j < min(*t, cap); counts NULL with cap 0 asks *t only); then mojolearn_member_call_named with n_dst == t
