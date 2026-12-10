@@ -1,23 +1,29 @@
 # SPDX-License-Identifier: Apache-2.0
 """lane verify-compact (2026-12-10): THE VERIFY TABLES' PAIR FORM (tools/ops/gen_verify_table.py `pair_line`,
-`word_pair_line`, the table preamble's `_kv` / `_ki` / `_kf` / `_kb` / `_kt` / `_kn` / `_kc`, and core/verify_types.mojo
-VerifyLane's six-argument overload). A named value is one helper call instead of a key line and a value line; an
+`word_pair_line`, the pair helpers `_kv` / `_ki` / `_kf` / `_kb` / `_kt` / `_kn` / `_kc` defined once in
+core/verify_types.mojo and imported by one preamble line of each table, and VerifyLane's six-argument overload). A named value is one helper call instead of a key line and a value line; an
 estimator lane's fixture and fit form are its constructor's last two arguments instead of two lines. Verify is
 protected: what a lane runs, hashes and compares must not change, only how its table is written.
 
 THE PROOF is written here, independently of the generator: `_canon` reads a table's Mojo text (either form) and
 expands every helper call back to the two `.append(` lines the old generator wrote, with the value built as the
 helper's body (`HELPER_TEXT`, this file's own copy) builds it, and the six-argument constructor back to the four-argument
-one and its two lines. Then
+one and its two lines, and the one import line of the helpers dropped. Then
 
   - test_pair_form_gives_the_committed_old_tables (ONE-SHOT, while HEAD still holds the old-form tables: the
     orchestrator regenerates, runs this, then commits): every unit table the generator now writes, expanded, equals
-    the committed old table line for line; every other generated file (the index, the fixtures, the coverage table,
+    the committed old table line for line (every lane, every field, every list element in order, its fixture and fit
+    form); every other generated file (the index with the references, the fixtures, the coverage table with the arms,
     the two lanes files) is byte-identical to the committed one; the class names capi_split.py's reuse keys read
-    (`String("<Name>")` literals) are the same set per table. It skips once the pair form is committed.
-  - test_emitted_tables_are_the_pair_form (durable, needs no old file): every emitted unit table carries the helper
-    bodies exactly as HELPER_TEXT, no two-line pair is left, every helper call expands, and core/verify_types.mojo's
-    overload sets exactly the two fields.
+    (`String("<Name>")` literals) are the same set per table; every table that had a pair is shorter, and all of them
+    together are. It skips once the pair form is committed.
+  - test_emitted_tables_are_the_pair_form (durable, needs no old file): core/verify_types.mojo defines the helpers
+    exactly as HELPER_TEXT, each emitted unit table imports them by the one line and defines none of its own, no
+    two-line pair is left, every helper call expands, and core/verify_types.mojo's overload sets exactly the two
+    fields.
+
+(audit verify-compact: the lane first emitted the helper bodies into every table; the evidence table, which has no
+lanes, then grew 112 -> 152 lines and the length check failed. The helpers are now defined once.)
 
     python3 -m pytest -q tools/tests/test_gen_verify_table_compact.py
 
@@ -45,9 +51,9 @@ def _load(name):
 table = _load("gen_verify_table")
 
 
-# ---- the independent reader (shares nothing with the generator's PAIR_VALUES / PAIR_HELPER_LINES)
+# ---- the independent reader (shares nothing with the generator's PAIR_VALUES / PAIR_HELPER_IMPORT)
 
-#: the pair helpers' bodies as the table must carry them; `_canon` expands their calls by these bodies
+#: the pair helpers' bodies as core/verify_types.mojo must define them; `_canon` expands their calls by these bodies
 HELPER_TEXT = '''def _kv(mut keys: List[String], mut values: List[SchemaValue], var key: String, var value: SchemaValue):
     """A named value: `key` appended to `keys`, `value` to `values` (one line of a lane)."""
     keys.append(key^)
@@ -90,6 +96,9 @@ def _kc(mut keys: List[String], mut words: List[Int], var key: String, word: Int
 
 '''
 
+#: the one preamble line by which a unit table imports the helpers (this file's own copy; `_canon` drops it)
+HELPER_IMPORT = "from core.verify_types import _kv, _ki, _kf, _kb, _kt, _kn, _kc"
+
 #: the (keys, words) field pairs `_kc` may name, as the old generator wrote them
 WORD_PAIRS = {("ref_keys", "ref_calls"), ("fill_keys", "fill_values"), ("saved_keys", "saved_makes")}
 #: the key prefixes a value pair may name (lane construct values, fit keywords, call keywords, set_params)
@@ -99,6 +108,7 @@ _HELPER_CALL = re.compile(r"^    _k([vifbtnc])\((.*)\)$")
 _LANE_CTOR = re.compile(r"^    var lane = VerifyLane\((.*)\)$")
 _STRING_LIT = re.compile(r'^String\("(?:[^"\\]|\\.)*"\)$')
 _INT_LIT = re.compile(r"^-?[0-9]+$")
+_FLOAT_ARG = re.compile(r"^-?(?:[0-9]+\.[0-9]*(?:e[+-]?[0-9]+)?|[0-9]+e[+-]?[0-9]+)$|^_bits64\(UInt64\([0-9]+\)\)$")
 _FIELD = re.compile(r"^([a-z_][a-z0-9_]*)\.([a-z_]+)$")
 #: tools/ops/capi_split.py TABLE_NAME_RE's pattern (the reuse key reads the class names a table names), copied
 _NAME_LIT = re.compile(r'String\("([A-Za-z_][A-Za-z0-9_.]*)"\)')
@@ -135,6 +145,8 @@ def _value_of(letter, arg, line):
         assert _INT_LIT.match(arg), line[:200]
         return 'SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(%s), String(""))' % arg
     if letter == "f":
+        # a float literal as the old line wrote it (the same digits reach the same Float64), or a non-finite's word
+        assert _FLOAT_ARG.match(arg), line[:200]
         return 'SchemaValue(SCHEMA_VALUE_FLOAT, %s, String(""))' % arg
     if letter == "b":
         assert arg in ("True", "False"), line[:200]
@@ -162,10 +174,15 @@ def _drop_helpers(lines):
 def _canon(text):
     """A unit table's lines in the OLD form, whichever form wrote it: every pair-helper call expanded to its key line
     and its value line, the six-argument VerifyLane constructor to the four-argument one and its `lane.fixture` /
-    `lane.fit_form` lines; the pair helpers' definitions dropped. Fails on a helper call it cannot read."""
-    lines, _helpers = _drop_helpers(text.split("\n"))
+    `lane.fit_form` lines; the one import line of the helpers dropped. Fails on a helper call it cannot read, or on a
+    table that defines a helper of its own (the helpers are core/verify_types.mojo's, defined once)."""
+    lines, helpers = _drop_helpers(text.split("\n"))
+    assert not helpers, "a table defines a pair helper of its own: %r" % helpers[:1]
+    assert lines.count(HELPER_IMPORT) <= 1, "the helpers' import line twice"
     out = []
     for line in lines:
+        if line == HELPER_IMPORT:
+            continue
         m = _LANE_CTOR.match(line)
         if m:
             args = _split_args(m.group(1))
@@ -246,21 +263,33 @@ def test_pair_form_gives_the_committed_old_tables():
         pytest.skip("one-shot: the committed tables are already the pair form (the proof ran before that commit)")
     generated = _generated()
     assert sorted(p for p in generated if _is_unit_table(p)) == old_tables
+    old_total = new_total = 0
     for rel, new_text in sorted(generated.items()):
         old_text = _committed(rel)
         if not _is_unit_table(rel):
             assert new_text == old_text, "%s: not a unit table, must be byte-identical" % rel
             continue
-        old_lines = old_text.split("\n")
+        old_lines, new_lines = old_text.split("\n"), new_text.split("\n")
         assert not _drop_helpers(old_lines)[1], "%s: the committed table already has pair helpers" % rel
+        assert HELPER_IMPORT not in old_lines, "%s: the committed table already imports the pair helpers" % rel
+        assert new_lines.count(HELPER_IMPORT) == 1, "%s: the helpers' import line missing" % rel
         old, new = _canon(old_text), _canon(new_text)
         assert old == old_lines  # the old form has nothing to expand
+        # EQUALITY OF THE EXPANDED CONTENT: every lane's every field, list element (in order), fixture and fit form
         for i, (a, b) in enumerate(zip(old, new)):
             assert a == b, "%s: line %d differs:\n old %s\n new %s" % (rel, i + 1, a[:300], b[:300])
         assert len(old) == len(new), "%s: %d lines expanded, %d old" % (rel, len(new), len(old))
         # the reuse key's inputs: the same class-name literals (capi_split.py TABLE_NAME_RE)
         assert set(_NAME_LIT.findall(old_text)) == set(_NAME_LIT.findall(new_text)), rel
-        assert len(new_text.split("\n")) < len(old_lines), rel
+        # the saving: each helper call or six-argument constructor saved one line, the import line costs one; a table
+        # with no pair (the evidence table has no lanes) is one line longer, every other one shorter
+        saved = len(new) - (len(new_lines) - 1)
+        assert len(new_lines) == len(old_lines) - saved + 1, rel
+        if saved > 1:
+            assert len(new_lines) < len(old_lines), rel
+        old_total += len(old_lines)
+        new_total += len(new_lines)
+    assert new_total < old_total, (new_total, old_total)
 
 
 def test_emitted_tables_are_the_pair_form():
@@ -268,11 +297,15 @@ def test_emitted_tables_are_the_pair_form():
     generated = _generated()
     units = [rel for rel in generated if _is_unit_table(rel)]
     assert units
+    types_lines = (ROOT / "src" / "core" / "verify_types.mojo").read_text().split("\n")
+    helpers = _drop_helpers(types_lines)[1]
+    assert "\n".join(helpers) + "\n" == HELPER_TEXT, "core/verify_types.mojo: the pair helpers' bodies changed"
     for rel in units:
         text = generated[rel]
         lines = text.split("\n")
-        rest, helpers = _drop_helpers(lines)
-        assert "\n".join(helpers) + "\n" == HELPER_TEXT, "%s: the pair helpers' bodies changed" % rel
+        rest, own = _drop_helpers(lines)
+        assert not own, "%s: defines a pair helper of its own (core/verify_types.mojo defines them once)" % rel
+        assert lines.count(HELPER_IMPORT) == 1, "%s: imports the pair helpers by the one line" % rel
         assert not any(_OLD_PAIR.match(x) for x in rest), rel
         assert not any(x.startswith(("    lane.fixture = ", "    lane.fit_form = ")) for x in rest), rel
         expanded = _canon(text)  # every helper call reads and expands
