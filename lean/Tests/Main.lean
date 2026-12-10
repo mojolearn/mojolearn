@@ -619,12 +619,10 @@ def testSplit (s : J) : IO Unit := do
 `Estimator.call` / `Estimator.callArrays` (mc_method: a method with block arrays answers every output), `attr`
 (mc_attribute_field), `saveModel` + `Estimator.modelFormat` (save), `loadModel` (load), `clone`, `setParams`, `digest`.
 No per-case code: each record is read by this one fixed interpreter (docs/plans/CONFORMANCE_MEMBER_CASES.md). Every
-expectation word the C implements is implemented with its meaning; what Lean cannot read is reported SKIPPED with the
-case's name (never passed silently):
-  - `dtype` (and `bits`) of a rank-0 answer: the adapter answers a rank-0 output as a Lean number (Value.int /
-    .float), its stored dtype and words are not kept (the check is skipped, the case's other checks run).
-(Lane thin9-g3: a `framework` make runs through `Estimator.makeFramework`, mojolearn_estimator_new_framework; its skip
-is gone.)
+expectation word the C implements is implemented with its meaning. (Lane thin9-g3, the two former skips gone: a
+`framework` make runs through `Estimator.makeFramework`, mojolearn_estimator_new_framework; a rank-0 answer is read in
+its stored form, a rank-0 NDArray of its dtype and bytes (`Runtime.answerRankZero` on for the case), so `dtype` and
+`bits` of it are checked.)
 (Lane mrun2-g3: a fit's positive `classes` word is passed as the C `classes` word, `Estimator.call (classes := n)`;
 the former skip of it is gone, thin8-g3 closed the adapter gap.)
 VERSION 2 (lane mrun2-g3; the form's section 8, the C reference's version-2 functions named beside each piece below):
@@ -1503,9 +1501,9 @@ def mcExpect (c : MCase) (s : MSlot) (x : J) : IO Unit := do
   let some v ← mcOrFail c (mcRead s outName) | return
   let some f ← mcOrFail c ((mcField v).mapError fun why => s!"{what}: {why}") | return
   if let .str want := x.get "dtype" then
-    if f.dtype.isEmpty then
-      mcSkip c s!"{what}: dtype {want}: the Lean adapter answers a rank-0 output as a number, its stored dtype is not kept"
-    else if f.dtype != want then mcFail c s!"{what}: dtype {f.dtype}, expected {want}"
+    -- (lane thin9-g3: a rank-0 answer comes as a rank-0 NDArray of its stored dtype, Runtime.answerRankZero; a bare
+    -- number here is the call's own number, which has no stored dtype: a failure, never a skip)
+    if f.dtype != want then mcFail c s!"{what}: dtype {if f.dtype.isEmpty then "(a number with no stored dtype)" else f.dtype}, expected {want}"
   if let .arr ws := x.get "shape" then
     -- (version 2 `shape_any`: an expected extent -1 matches any extent)
     let same := f.shape.size == ws.size && (Array.range ws.size).all fun k =>
@@ -1542,7 +1540,8 @@ def mcExpect (c : MCase) (s : MSlot) (x : J) : IO Unit := do
   if let .arr ws := x.get "bits" then
     -- version 2 `bits`: the selected elements' stored words (a complex output: its parts)
     if f.part == 0 then
-      mcSkip c s!"{what}: bits: the Lean adapter answers a rank-0 output as a number, its stored words are not kept"
+      -- (lane thin9-g3: a rank-0 answer keeps its stored words, Runtime.answerRankZero; was a skip)
+      mcFail c s!"{what}: bits: the answer is a number with no stored words"
     else
       if n != ws.size then mcFail c s!"{what}: {n} elements, expected {ws.size} words"
       for i in [0:min n ws.size] do
@@ -1791,6 +1790,9 @@ def mcRunCase (t : IO.Ref Tally) (column : Array String) (r : J) : IO Unit := do
       else
         IO.FS.writeFile path (f.get "text").text
   catch e => mcFail c s!"the case's files could not be written: {e}"
+  -- lane thin9-g3: a rank-0 answer is read in its STORED form (a rank-0 NDArray of its dtype and bytes) for the case's
+  -- `dtype` and `bits` checks (Runtime.answerRankZero; the public default, the Lean number, is restored after)
+  Runtime.answerRankZero true
   try
     if (← c.fails.get).isEmpty then
       if (← mcMakeSelf c r) then
@@ -1801,6 +1803,7 @@ def mcRunCase (t : IO.Ref Tally) (column : Array String) (r : J) : IO Unit := do
           mcCall c call
           k := k + 1
   catch e => mcFail c s!"the runner stopped: {e}"
+  Runtime.answerRankZero false
   let fails ← c.fails.get
   let skips ← c.skips.get
   for f in fails do IO.eprintln s!"FAIL {f}"

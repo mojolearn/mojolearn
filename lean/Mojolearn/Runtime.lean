@@ -395,6 +395,12 @@ def opt (a : Option NDArray) : Arg :=
 @[extern "ml_lean_expect_schema"]
 opaque expectSchema (hash : UInt64) : IO Unit
 
+/-- Lane thin9-g3: `true` answers every rank-0 output (a method's scalar, a rank-0 attribute or RESULT field) as a
+rank-0 `NDArray` of its stored dtype and bytes; `false` (the default) as the Lean number (`Value.int` / `.float` /
+`.bool`). For a caller that checks the stored form (the conformance runner's `dtype` and `bits`); process-wide. -/
+@[extern "ml_lean_answer_rank_zero"]
+opaque answerRankZero (asArray : Bool) : IO Unit
+
 /-- Loads the core library now (it is loaded at the first call otherwise); answers its path. -/
 @[extern "ml_lean_load"]
 opaque load : IO String

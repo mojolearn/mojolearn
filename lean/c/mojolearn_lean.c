@@ -1047,6 +1047,33 @@ static lean_object *ml_scalar_value(int64_t code, const void *p) {
     }
 }
 
+/* lane thin9-g3 (mrun2-g3: "Lean answers a rank-0 output as a number, its stored dtype and bytes are lost"): set by
+ * Runtime.answerRankZero, so a rank-0 answer is a rank-0 NDArray (shape #[]) of its STORED dtype and bytes instead of
+ * the Lean number; off by default (the public answer is the number, as Python's). One relaxed load per rank-0 answer. */
+static int g_rank0_arrays = 0;
+
+LEAN_EXPORT lean_obj_res ml_lean_answer_rank_zero(uint8_t as_array, lean_obj_arg world) {
+    (void)world;
+    __atomic_store_n(&g_rank0_arrays, as_array ? 1 : 0, __ATOMIC_RELAXED);
+    return lean_io_result_mk_ok(lean_box(0));
+}
+
+/* A rank-0 ANSWER (a RESULT field, a dst, an attribute of rank 0) at `p`: the Lean scalar (ml_scalar_value), or, with
+ * Runtime.answerRankZero on, a rank-0 NDArray holding its stored element. NULL for a dtype of no scalar (the caller
+ * answers its array). */
+static lean_object *ml_rank0_value(int64_t code, const void *p) {
+    if (__atomic_load_n(&g_rank0_arrays, __ATOMIC_RELAXED)) {
+        void *data = NULL;
+        int64_t bytes = 0;
+        lean_object *nd = ml_nd_alloc(code, 0, NULL, &data, &bytes);
+        if (nd != NULL) {
+            memcpy(data, p, (size_t)bytes);
+            return ml_v_obj(V_ARRAY, nd);
+        }
+    }
+    return ml_scalar_value(code, p);
+}
+
 /* ---- 2. values: one named value per (key, Value) --------------------------------------------------------------- */
 
 typedef struct ml_pack {
@@ -1798,7 +1825,7 @@ static lean_object *ml_result_field(int64_t result, const char *name) {
         return NULL;
     }
     if (rank == 0) {
-        lean_object *s = ml_scalar_value(dtype, data);
+        lean_object *s = ml_rank0_value(dtype, data);
         if (s != NULL) {
             lean_dec(nd);
             return s;
@@ -2408,7 +2435,7 @@ static int64_t ml_size(const ml_est *e, int64_t op, int64_t flags, const ml_inpu
  * element; any other answer the NDArray as allocated (consumed either way). */
 static lean_object *ml_x_answer(lean_object *nd, int64_t rank, int64_t code, const void *dst) {
     if (rank != 0) return ml_v_obj(V_ARRAY, nd);
-    lean_object *v = ml_scalar_value(code, dst);
+    lean_object *v = ml_rank0_value(code, dst);
     lean_dec(nd);
     return v;
 }
@@ -3077,7 +3104,7 @@ static lean_object *ml_attribute_value(ml_est *e, const char *name, int result_a
                     return NULL;
                 }
                 if (r == 0) {
-                    lean_object *sv = ml_scalar_value(want, data);
+                    lean_object *sv = ml_rank0_value(want, data);
                     if (sv != NULL) {
                         lean_dec(nd);
                         return sv;
@@ -4137,7 +4164,7 @@ static lean_obj_res ml_function_body(uint32_t slot, b_lean_obj_arg path, b_lean_
             else v = ml_v_float(x);
         } else if (outs[k] != NULL) {
             if (dranks[k] == 0) {
-                v = ml_scalar_value(ddtypes[k], dsts[k]);
+                v = ml_rank0_value(ddtypes[k], dsts[k]);
                 if (v != NULL) lean_dec(outs[k]);
                 else v = ml_v_obj(V_ARRAY, outs[k]);
             } else {
