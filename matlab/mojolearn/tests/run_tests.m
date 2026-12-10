@@ -3056,6 +3056,10 @@ for i = 1:numel(R.X)  % driver-loop: over the function records (once per session
     end
     f.matlab_name = entry.name;
     f.spec = entry.spec;
+    pnames = {};
+    ptypes = {};
+    if isfield(entry.spec, 'param_names'), pnames = entry.spec.param_names; end
+    if isfield(entry.spec, 'param_types'), ptypes = entry.spec.param_types; end
     f.unknown_keyword = g(x, 'unknown_keyword', '');
     f.refusal = [];
     r = g(x, 'refusal', []);
@@ -3083,6 +3087,12 @@ for i = 1:numel(R.X)  % driver-loop: over the function records (once per session
             if ~isempty(why)
                 k.skip = ['MATLAB cannot pass ' why];
                 break;
+            end
+            % lane thin9-g2 (mrun2-g2's doubt): a value of a position parameter is given from 1, as a MATLAB caller
+            % gives it and as the member cases' `function` calls send it; the core takes it from 1 by the
+            % "__index_base__" Model.m sends (core10). It was sent as given, 0-based, and read one lower
+            if mc_is_positions(g(vals{q}, 'key', ''), pnames, ptypes)
+                v = mc_base1(v);
             end
             k.values(end + 1, :) = {g(vals{q}, 'key', ''), v};
         end

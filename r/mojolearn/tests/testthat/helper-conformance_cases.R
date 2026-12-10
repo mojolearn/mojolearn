@@ -107,7 +107,8 @@ mlc_int <- function(v) if (is.list(v)) vapply(v, function(x) as.integer(x), inte
 # `positions`: a position parameter's value given from 1 (r_template.r_positions_value)
 mlc_stated <- function(kind, value, positions = FALSE) {
   no <- function(why) list(why = why)
-  plus <- function(v) if (positions && (is.numeric(v))) v + 1 else v
+  # (lane thin9-g2: -1, the core's "no position" in every base, is not shifted: decided item 4)
+  plus <- function(v) if (positions && (is.numeric(v))) ifelse(v >= 0, v + 1, v) else v
   if (kind %in% c("None", "none")) return(list(value = NULL))
   if (kind == "int") {
     v <- if (is.character(value)) suppressWarnings(as.numeric(trimws(value))) else value
@@ -272,29 +273,32 @@ mlc_array <- function(a) {
 }
 
 # a case's named value (r_template.case_value_or_reason)
-mlc_case_value <- function(v) {
+# `positions`: the function's position param (lane thin9-g2, mrun2-g2's doubt): sent from 1, as an R caller gives it
+# and as the member cases' `function` calls send it; the core takes it from 1 by "__index_base__" (core10)
+mlc_case_value <- function(v, positions = FALSE) {
   kind <- v$kind
   if (kind == "numbers") {
     t <- if (is.null(v$tuple)) list() else v$tuple
     if (length(t) == 1L) return(list(why = sprintf("R cannot pass the value %s as a tuple of one number", v$key)))
-    return(list(value = vapply(t, mlc_elem, numeric(1))))
+    t <- vapply(t, mlc_elem, numeric(1))
+    return(list(value = if (positions) ifelse(t >= 0, t + 1, t) else t))
   }
   field <- switch(kind, int = "integer", float = "number", bool = "integer", str = "text", texts = "texts",
                   integers = "integers", NULL)
   raw <- if (is.null(field)) NULL else v[[field]]
   if (is.null(raw) && kind %in% c("int", "bool")) raw <- if (is.null(v$number)) 0L else v$number
   if (is.null(raw) && kind %in% c("float", "str")) raw <- if (kind == "float") 0 else ""
-  s <- mlc_stated(kind, raw)
+  s <- mlc_stated(kind, raw, positions = positions)
   if (!is.null(s$why)) return(list(why = sprintf("R cannot pass the value %s: %s", v$key, s$why)))
   s
 }
 
-mlc_function_case <- function(c, positions) {
+mlc_function_case <- function(c, positions, position_params = character(0)) {
   values <- list()
   arrays <- list()
   why <- NULL
   for (v in c$values) {
-    s <- mlc_case_value(v)
+    s <- mlc_case_value(v, positions = v$key %in% position_params)
     if (!is.null(s$why)) { why <- s$why; break }
     values[v$key] <- list(s$value)
   }
@@ -343,7 +347,8 @@ mlc_build_functions <- function(file) {
       # (the function's arrays: the keyword checks need a succeeding case's arrays when it takes any; r_template
       # counted the non-optional ones, which the runtime's table does not mark)
       required_arrays = length(spec$arrays), owes_case = isTRUE(fc$owes_case), twice = !identical(fc$twice, FALSE),
-      cases = lapply(fc$cases, mlc_function_case, positions = spec$positions))
+      cases = lapply(fc$cases, mlc_function_case, positions = spec$positions,
+                     position_params = if (is.null(spec$position_params)) character(0) else spec$position_params))
   }
   list(schema_hash = file$schema_hash, functions = rows)
 }

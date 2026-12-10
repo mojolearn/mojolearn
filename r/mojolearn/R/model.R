@@ -2127,12 +2127,14 @@ print.mojolearn_model <- function(x, ...) {
       stop(sprintf("%s() takes its other arguments by name", sub(".*\\.", "", path)), call. = FALSE)
     }
   }
-  # (lane wiring-core: R counts from 1; the library adds the base to the function's position outputs)
+  # (lane wiring-core: R counts from 1; the library adds the base to the function's position outputs and takes its
+  # position params from 1. Lane thin9-g2, core10: those values go unmarked; a MOJOLEARN_VALUE_BASE1 mark shifted them
+  # twice)
   given <- c(values, extra, list(`__index_base__` = 1L))
   info <- .ml_fn_spec(path)
   types <- info$values
   v <- .ml_values(path, given, if (is.null(types)) character(0) else types, readings = NULL,
-                  pos_params = info$position_params)
+                  pos_params = character(0))
   # lane W2-GEN (feature 9): an ARRAY LIST argument is an R list of arrays: its key once per item, in order (a
   # "named" list: each item keyed "<list>.<name>" by the list's names); the case replay may give the repeated keys
   # itself (a list of arrays of one name each)

@@ -3559,11 +3559,15 @@ function _function_call(f::_Function, arrays::NamedTuple, values::NamedTuple, ex
         end
         values = NamedTuple{Tuple(k for k in keys(values) if !haskey(f.dst_of, String(k)))}(values)
     end
-    v = _keywords(values, f.types, f.position_params)
+    # (lane thin9-g2, core10 "FOR THE LANGUAGE LANES": the position VALUES go as given, unmarked: the core takes the
+    # function's position params from 1 by "__index_base__" below; the per-value MOJOLEARN_VALUE_BASE1 mark shifted them
+    # twice. `f.position_params` is the test runners' list of them)
+    v = _keywords(values, f.types)
     for (k, x) in pairs(extra)
         _pack!(v, String(k), x, "")
     end
-    # lane wiring-core (no adapter shifts an index): the library writes this call's position outputs from 1
+    # lane wiring-core (no adapter shifts an index): the library writes this call's position outputs from 1 and takes
+    # its position params from 1
     _pack!(v, "__index_base__", 1, "")
     akeys, adata, aranks, ashapes, adtypes = String[], Any[], Int64[], Vector{Int64}[], Int64[]
     function push_array!(key::String, a)

@@ -242,7 +242,15 @@ function case_named(v)
     raw === nothing && kind in ("float", "str") && (raw = kind == "float" ? 0.0 : "")
     return Symbol(v["key"]) => case_value(kind, raw)
 end
-function function_case(c, positions)
+# a position value of a case (0-based, the C reference's) as a Julia caller gives it: from 1 (+1 on each value >= 0;
+# -1, the core's none, as it is). Lane thin9-g2 (mrun2-g2's doubt): the function's position params are sent from 1, as
+# the member cases' `function` calls send them; the core takes them from 1 by "__index_base__" (core10). The replay
+# sent them as given, 0-based, which the core then read one lower.
+case_base1(v::Bool) = v
+case_base1(v::Real) = v >= 0 ? v + 1 : v
+case_base1(v::Union{AbstractArray,Tuple}) = map(case_base1, v)
+case_base1(v) = v
+function function_case(c, positions, position_params = String[])
     expect = Any[]
     for x in get(c, "expect", Any[])
         # an output of positions is expected 1-based (plan.expected_values: Julia sends base 1, the core adds it); the
@@ -257,7 +265,9 @@ function function_case(c, positions)
         get(x, "shape", nothing) isa AbstractVector && (nt = merge(nt, (shape = Int64[n for n in x["shape"]],)))
         push!(expect, nt)
     end
-    return (source = get(c, "source", ""), values = Pair{Symbol,Any}[case_named(v) for v in get(c, "values", Any[])],
+    named = Pair{Symbol,Any}[case_named(v) for v in get(c, "values", Any[])]
+    named = Pair{Symbol,Any}[String(first(p)) in position_params ? first(p) => case_base1(last(p)) : p for p in named]
+    return (source = get(c, "source", ""), values = named,
             arrays = case_arrays(get(c, "arrays", Any[])), expect = expect,
             refusal = get(c, "refusal", nothing) isa AbstractString ? c["refusal"] : nothing)
 end
@@ -267,11 +277,12 @@ for f in _RECORDS["X"]
     fskip = get(f, "skip", nothing)
     slot_i = findfirst(s -> s.path == path, Mojolearn._FUNCTIONS)
     positions = slot_i === nothing ? String[] : Mojolearn._FUNCTIONS[slot_i].positions
+    position_params = slot_i === nothing ? String[] : Mojolearn._FUNCTIONS[slot_i].position_params
     cases, refusal = Any[], nothing
     if fskip === nothing
         for c in get(f, "cases", Any[])
             try
-                push!(cases, function_case(c, positions))
+                push!(cases, function_case(c, positions, position_params))
             catch why
                 SKIPPED_COUNT[] += 1  # (a case Julia cannot express: the template's LEFT line)
                 @info "function case left" path get(c, "source", "") why = sprint(showerror, why)

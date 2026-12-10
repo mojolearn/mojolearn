@@ -1770,10 +1770,10 @@ static void ml_value_of(const mxArray *v, const char *key, const char *marking, 
                         int64_t i) {
     ml_value_of_given(v, key, types, out, i);
     if (marking != NULL && ml_type_has(marking, "positions") && !mxIsLogical(v)) {
-        /* (lane thin8-g2: a described matrix is marked too, its STRIDED flag kept. A double scalar is FLOAT | UNTYPED
-         * since K7 row 25 and goes unmarked: the core refuses BASE1 beside UNTYPED today, thin8-g2-RESULT "FOR
-         * core9" 6) */
-        int64_t k = out->kinds[i] & ~(int64_t)MOJOLEARN_VALUE_STRIDED;
+        /* (lane thin8-g2: a described matrix is marked too, its STRIDED flag kept. Lane thin9-g2, core10: a double
+         * scalar, FLOAT | UNTYPED, is marked too: the core takes BASE1 off before its UNTYPED test and shifts it with
+         * the others; it was read 0-based) */
+        int64_t k = out->kinds[i] & ~(int64_t)(MOJOLEARN_VALUE_STRIDED | MOJOLEARN_VALUE_UNTYPED);
         if (k == MOJOLEARN_VALUE_INT || k == MOJOLEARN_VALUE_INTEGERS || k == MOJOLEARN_VALUE_NUMBERS ||
             k == MOJOLEARN_VALUE_ARRAY || k == MOJOLEARN_VALUE_FLOAT) {
             out->kinds[i] |= MOJOLEARN_VALUE_BASE1;
@@ -3973,7 +3973,9 @@ static void cmd_function_call(ML_ARGS) {
     ML_NEED(8);
     int64_t id = ml_i64(prhs[1], "function id");
     ml_named v;
-    ml_named_of(prhs[2], prhs[3], prhs[4], &v);
+    /* (lane thin9-g2, core10: the function's position values go unmarked: the core takes its position params from 1 by
+     * the "__index_base__" Model.m sends; a BASE1 mark beside it shifted them twice) */
+    ml_named_with(prhs[2], prhs[3], prhs[4], &v, 0);
     const mxArray *akeys_in = prhs[5], *arrays = prhs[6], *ranks_in = prhs[7];
     /* adapters4 (genfix4 G4-1): an optional 9th argument, the outputs of one RESULT field per key (a cellstr) */
     const mxArray *by_key = nrhs > 8 && mxIsCell(prhs[8]) ? prhs[8] : NULL;
