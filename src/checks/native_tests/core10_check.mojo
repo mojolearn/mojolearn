@@ -11,13 +11,14 @@ adapters' runtimes (core-audit-RESULT.md "FOR the next core lane"), one test per
 Cost: no fit, no device: a few words in memory. Independent units, run by TestSuite.
 """
 from std.testing import TestSuite
+from std.math import nan
 from checks.native_tests.testsuite_cases import require
 from core.refusal_fields import refusal_message, refusal_field_value
 from autograd.import_refusal import import_problems_text, import_problem_fields
 from core.member_schema_types import (SchemaValue, SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_BOOL,
                                       SCHEMA_VALUE_TEXT)
 from core.member_schema import _tree_numbers
-from core.member_abi import MemberCall, MemberMatrix, MEMBER_F64, MEMBER_I64, MEMBER_I32
+from core.member_abi import MemberCall, MemberMatrix, MEMBER_F64, MEMBER_I64, MEMBER_I32, MEMBER_F32
 from core.device_route import DeviceRoute
 from core.member_call_forms import member_call_ids_x
 
@@ -94,6 +95,57 @@ def test_ids_given_as_float64_cast_once() raises:
         refused = String(e)
     _ = len(na)
     require(refused.find("NA (a missing integer)") > 0, "an int32 NA refused: " + refused)
+
+
+def test_ids_edge_cases() raises:
+    # lane core-audit2: an EMPTY id list (1 x 0 float64) casts nothing and answers int64 of its shape (the cast read
+    # one element of an X of no element before); whole int32 ids widen; a column-major 2 x 2 float64 X is read in
+    # row-major order; float32 ids too, a non-whole float32 refused; a non-finite id (NaN) refused
+    var empty = List[Float64](length=1, fill=0.0)  # (one word so the address is a buffer's; the X has none)
+    var c0 = MemberCall(DeviceRoute(0))
+    c0.x = MemberMatrix(Int(empty.unsafe_ptr()), 1, 0, MEMBER_F64)
+    var held = List[Int64]()
+    member_call_ids_x(String("Tokenizer"), c0, held)
+    _ = len(empty)
+    require(c0.x.dtype == MEMBER_I64 and c0.x.rows == 1 and c0.x.cols == 0, "an empty id list is int64 of 1 x 0")
+    var small: List[Int32] = [5, 0, 2147483647]
+    var c1 = MemberCall(DeviceRoute(0))
+    c1.x = MemberMatrix(Int(small.unsafe_ptr()), 1, 3, MEMBER_I32)
+    member_call_ids_x(String("Tokenizer"), c1, held)
+    _ = len(small)
+    require(c1.x.dtype == MEMBER_I64 and held[0] == 5 and held[1] == 0 and held[2] == 2147483647,
+            "int32 ids widen to int64, values kept")
+    # column-major [[1, 2], [3, 4]] stored as 1, 3, 2, 4 (MOJOLEARN_LAYOUT_COLUMN_MAJOR, 256)
+    var cm: List[Float64] = [1.0, 3.0, 2.0, 4.0]
+    var c2 = MemberCall(DeviceRoute(0))
+    c2.x = MemberMatrix(Int(cm.unsafe_ptr()), 2, 2, MEMBER_F64 | 256)
+    member_call_ids_x(String("Tokenizer"), c2, held)
+    _ = len(cm)
+    require(held[0] == 1 and held[1] == 2 and held[2] == 3 and held[3] == 4 and c2.x.rows == 2 and c2.x.cols == 2,
+            "a column-major X is cast in row-major order")
+    var f32: List[Float32] = [8.0, 0.5]
+    var c3 = MemberCall(DeviceRoute(0))
+    c3.x = MemberMatrix(Int(f32.unsafe_ptr()), 1, 2, MEMBER_F32)
+    var refused = String("")
+    try:
+        member_call_ids_x(String("Tokenizer"), c3, held)
+    except e:
+        refused = String(e)
+    _ = len(f32)
+    require(refused == "ValueError: Tokenizer: X, element 1, is not a whole number; ids are whole numbers",
+            "a non-whole float32 id refused: " + refused)
+    var nan_ids: List[Float64] = [1.0, 0.0]
+    nan_ids[1] = nan[DType.float64]()
+    var c4 = MemberCall(DeviceRoute(0))
+    c4.x = MemberMatrix(Int(nan_ids.unsafe_ptr()), 1, 2, MEMBER_F64)
+    refused = String("")
+    try:
+        member_call_ids_x(String("Tokenizer"), c4, held)
+    except e:
+        refused = String(e)
+    _ = len(nan_ids)
+    require(refused.find("element 1, is not a whole number") > 0, "a NaN id refused: " + refused)
+    _ = len(held)
 
 
 def main() raises:

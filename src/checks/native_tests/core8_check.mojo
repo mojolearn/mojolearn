@@ -6,18 +6,20 @@
   the dtype the caller gave them (int64 kept int64, never narrowed); a held-out TABLE X's keys and info rows handed as
   `eval_x_text` / `_info` on every column, refused in the member ABI's words on a column selection; cleared after.
   THE LABEL SETS (core/member_call_forms.mojo `member_call_label_sets`, MultiLabelBinarizer's y as an array list):
-  numbers and TEXT joined into y with X the counts; an empty sample; two dtypes refused.
+  numbers and TEXT joined into y with X the counts; an empty sample; two dtypes refused; one label set; label sets
+  that are all empty; no sample (lane core-audit2).
+  A TREE of depth 1 and of the maximum depth (128) written as JSON; one level more refused (lane core-audit2).
 
 Cost: no fit, no device: a few words in memory. Independent units, run by TestSuite.
 """
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import require
 from core.device_route import DeviceRoute, DEVICE_CPU
-from core.member_abi import MemberCall, MEMBER_I64, MEMBER_I32, MEMBER_F32
+from core.member_abi import MemberCall, MEMBER_I64, MEMBER_I32, MEMBER_F32, MEMBER_F64
 from core.member_set_run import MemberFitExtras, member_fit_extras_apply, member_fit_extras_clear
 from core.member_call_forms import member_call_label_sets
-from core.member_schema_types import SCHEMA_DTYPE_TEXT, SchemaValue, SCHEMA_VALUE_FLOAT
-from core.member_param_tree import tree_node_value
+from core.member_schema_types import SCHEMA_DTYPE_TEXT, SchemaValue, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_INT
+from core.member_param_tree import tree_node_value, tree_json_text, TREE_LIST, SCHEMA_VALUE_TREE
 from core.member_untyped import UNTYPED_MARK, untyped_marked
 
 
@@ -148,6 +150,86 @@ def test_label_sets_texts_and_refusals() raises:
     _ = len(sa)
     _ = len(sb)
     _ = len(datas)
+
+
+def test_label_sets_one_set_and_empty_sets() raises:
+    # lane core-audit2: ONE label set ({7.5} as float64: y is that one label, X its count 1) and label sets that are all
+    # EMPTY (two samples, no label: X the counts 0, 0; y no label, float64 by the rule for no dtype seen)
+    var a: List[Float64] = [7.5]
+    var sa: List[Int64] = [1]
+    var datas: List[Int] = [Int(a.unsafe_ptr())]
+    var ranks: List[Int64] = [1]
+    var shapes: List[Int] = [Int(sa.unsafe_ptr())]
+    var dtypes: List[Int64] = [Int64(MEMBER_F64)]
+    var call = MemberCall(DeviceRoute(DEVICE_CPU))
+    var hx = List[Float32]()
+    var hy = List[UInt8]()
+    require(_sets_call(dtypes, datas, ranks, shapes, call, hx, hy), "one label set is taken")
+    require(call.x.rows == 1 and hx[0] == 1.0, "X is the one sample's count, 1")
+    require(call.y.rows == 1 and call.y.dtype == MEMBER_F64, "y is the one label, float64")
+    require(hy.unsafe_ptr().bitcast[Float64]()[0] == 7.5, "y's label kept")
+    var s0: List[Int64] = [0]
+    var none_datas: List[Int] = [0, 0]
+    var none_ranks: List[Int64] = [1, 1]
+    var none_shapes: List[Int] = [Int(s0.unsafe_ptr()), Int(s0.unsafe_ptr())]
+    var none_dtypes: List[Int64] = [Int64(MEMBER_I64), Int64(MEMBER_I64)]
+    var empty = MemberCall(DeviceRoute(DEVICE_CPU))
+    var ex = List[Float32]()
+    var ey = List[UInt8]()
+    require(_sets_call(none_dtypes, none_datas, none_ranks, none_shapes, empty, ex, ey), "empty label sets are taken")
+    require(empty.x.rows == 2 and ex[0] == 0.0 and ex[1] == 0.0, "X holds the two zero counts")
+    require(empty.y.rows == 0 and empty.y.dtype == MEMBER_F64, "y holds no label (float64: no dtype seen)")
+    # no sample at all: the block is not label sets (the caller's own refusal stands)
+    var nothing = MemberCall(DeviceRoute(DEVICE_CPU))
+    require(not member_call_label_sets(String("MultiLabelBinarizer"), 0, 0, 0, 0, 0, 0, nothing, ex, ey),
+            "no sample: nothing taken")
+    _ = len(a)
+    _ = len(sa)
+    _ = len(s0)
+    _ = len(hx)
+    _ = len(hy)
+    _ = len(ex)
+    _ = len(ey)
+
+
+def _nested_lists(depth: Int) -> SchemaValue:
+    """A TREE of `depth` lists, each holding the next, the innermost empty ([[...[]...]]), laid out as
+    core/member_param_tree.mojo reads it: node j a TREE_LIST of one child (the last of none)."""
+    var value = SchemaValue(SCHEMA_VALUE_FLOAT, 0.0, String(""))
+    var exact = List[Int64](capacity=2 * depth)
+    var numbers = List[Float64](capacity=depth)
+    var texts = List[String](capacity=depth)
+    for j in range(depth):  # small-loop(the nodes of one check value)
+        var count = 1 if j + 1 < depth else 0
+        exact.append(Int64(TREE_LIST | (count << 8)))
+        exact.append(Int64(0))
+        numbers.append(0.0)
+        texts.append(String(""))
+    value.kind = SCHEMA_VALUE_TREE
+    value.exact = exact^
+    value.numbers = numbers^
+    value.texts = texts^
+    return value^
+
+
+def test_tree_depth_one_and_the_maximum() raises:
+    # lane core-audit2: a TREE of depth 1 (one list of one int) and of the maximum depth (128 nested lists, the JSON
+    # writer's bound) are written; one level more is refused in the core's words
+    var one = SchemaValue(SCHEMA_VALUE_FLOAT, 0.0, String(""))
+    one.kind = SCHEMA_VALUE_TREE
+    one.exact = [Int64(TREE_LIST | (1 << 8)), Int64(0), Int64(SCHEMA_VALUE_INT), Int64(4)]
+    one.numbers = [0.0, 4.0]
+    one.texts = [String(""), String("")]
+    var text = tree_json_text(one)
+    require("4" in text and "[" in text and "]" in text, "a depth-1 TREE is its one list: " + text)
+    var deepest = tree_json_text(_nested_lists(128))
+    require(deepest.count("[") == 128 and deepest.count("]") == 128, "128 nested lists are written whole")
+    var said = String("")
+    try:
+        _ = tree_json_text(_nested_lists(129))
+    except error:
+        said = String(error)
+    require("nests deeper than 128" in said, "one level past the maximum is refused: " + said)
 
 
 def test_untyped_tree_leaf_stays_marked() raises:

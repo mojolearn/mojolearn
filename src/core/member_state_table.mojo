@@ -48,6 +48,7 @@ from core.member_schema_state import MemberSchemaRecord
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
 from core.process_lock import process_lock_at
 from core.process_lock import state_lock_init, STATE_LOCK_WORDS  # lane core10 (item 5): each slot's own lock
+from core.process_lock import ProcessLockHold, PROCESS_LOCK_STATE_LOCKED  # lane core-audit2: member_state_locks_add
 
 #: THIS LIBRARY'S WORD (ABI 9, lane P3-W1): (device * 4 + vendor) * 2 + mode, the plan table's section form
 #: (core/function_route.mojo `_PLANS_SECTION`). Kept in each entry at mint, so a caller that holds a handle of ANY
@@ -270,6 +271,31 @@ def member_state_find_held(handle: Int) raises -> MemberStatePtr:
     if address == 0:
         raise Error("ValueError: mojolearn core C API: state " + String(handle) + " is not a live member state")
     return MemberStatePtr(unsafe_from_address=address)
+
+
+def member_state_locks_add(var named: List[Int], mut lock: ProcessLockHold):
+    """THE STATE LOCKS OF A CALL NAMING SEVERAL STATES (lane core10, wave 6 item 5; core/process_lock.mojo "TWO-STATE
+    CALLS"): after `lock` took the process lock, the own lock of every named live state of a MEMBER_STATE_LOCKED kind,
+    in ASCENDING handle order (one order for every caller: no deadlock), each once (a handle named twice is one take).
+    A stale or made-up handle takes nothing (the values' decode refuses it in its words). Lane core-audit2: moved here
+    unchanged from the C root's `_add_state_locks` so a native check runs the one body. Once per such call: an
+    insertion sort of a few handles and a lookup each."""
+    for i in range(1, len(named)):  # small-loop(the named handles: ascending, insertion order of a few)
+        var v = named[i]
+        var j = i - 1
+        while j >= 0 and named[j] > v:  # small-loop(one handle moved into place)
+            named[j + 1] = named[j]
+            j -= 1
+        named[j + 1] = v
+    for i in range(len(named)):  # small-loop(the named states, ascending)
+        if named[i] <= 0 or (i > 0 and named[i] == named[i - 1]):
+            continue
+        try:
+            var other = member_state_find(named[i])
+            if (other[].record.mask & PROCESS_LOCK_STATE_LOCKED) != 0:
+                lock.add_state(other[].state_lock)
+        except:
+            pass  # (a stale or made-up handle: the values' decode refuses it in its words)
 
 
 def member_state_swap(a: Int, b: Int) raises:

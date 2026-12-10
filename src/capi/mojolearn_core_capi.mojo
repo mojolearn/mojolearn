@@ -273,6 +273,7 @@ from core.function_route_rows import function_rows_route as _check_route_of
 from core.entry_table import entry_ref_call as _check_entry_call
 from core.member_result import member_result_text_value as _thin7_text_value
 from core.member_state_table import member_state_find_held  # lane core8 (mojo-audit FOR capi-root2 3)
+from core.member_state_table import member_state_locks_add  # lane core-audit2: a multi-state call's state locks
 # lane old-python-core r2 F8: THE TABLE X (MOJOLEARN_X_TABLE), admitted once at this boundary; read by the Gbdt member
 from core.admission_table import (
     table_admit, table_family_refusal, table_block_refusal, table_reorder, TABLE_X, TABLE_INFO_WORDS, table_call_in,
@@ -1687,7 +1688,7 @@ def _call_locks(entry: MemberStatePtr, handle: Int, n: Int, kinds: Int, integers
     if (mask & MEMBER_STATE_LOCKED) == 0:
         named.append(handle)  # (a process-lock receiver naming a STATE_LOCKED state: its own word is 0 below)
     lock = ProcessLockHold(entry[].process_lock, 0)  # the process lock first (mask 0: taken)
-    _add_state_locks(named^, lock)
+    member_state_locks_add(named^, lock)
 
 
 def _named_states(n: Int, kinds: Int, integers: Int, handles: Int, mut named: List[Int]) -> Bool:
@@ -1747,25 +1748,8 @@ def _names_state_locked(named: List[Int]) -> Bool:
     return False
 
 
-def _add_state_locks(var named: List[Int], mut lock: ProcessLockHold):
-    """Lane core10 (item 5): after `lock` took the process lock, the own lock of every named state of a
-    MEMBER_STATE_LOCKED kind, in ascending handle order (one order for every caller: no deadlock), each once."""
-    for i in range(1, len(named)):  # small-loop(the named handles: ascending, insertion order of a few)
-        var v = named[i]
-        var j = i - 1
-        while j >= 0 and named[j] > v:
-            named[j + 1] = named[j]
-            j -= 1
-        named[j + 1] = v
-    for i in range(len(named)):  # small-loop(the named states, ascending)
-        if named[i] <= 0 or (i > 0 and named[i] == named[i - 1]):
-            continue
-        try:
-            var other = member_state_find(named[i])
-            if (other[].record.mask & MEMBER_STATE_LOCKED) != 0:
-                lock.add_state(other[].state_lock)
-        except:
-            pass  # (a stale or made-up handle: the values' decode refuses it in its words)
+# (lane core-audit2: `_add_state_locks` moved unchanged to core/member_state_table.mojo `member_state_locks_add`, so the
+# native check core10_lock_check runs the one body; its callers here call that)
 
 
 def _named_state_locks(n: Int, kinds: Int, integers: Int, handles: Int, mut lock: ProcessLockHold) raises:
@@ -1777,7 +1761,7 @@ def _named_state_locks(n: Int, kinds: Int, integers: Int, handles: Int, mut lock
     if not _named_states(n, kinds, integers, handles, named) or not _names_state_locked(named):
         return
     lock = ProcessLockHold(process_lock_at())
-    _add_state_locks(named^, lock)
+    member_state_locks_add(named^, lock)
 
 
 def _array_one_refusal(entry: MemberStatePtr, keys: List[String]) raises:
@@ -4386,7 +4370,7 @@ def _new_named(name: Int, n: Int, keys: Int, kinds: Int, numbers: Int, integers:
             if _named_states(n, kinds, integers, handles, named) and _names_state_locked(named):
                 if e.family != MEMBER_FAMILY_ENSEMBLE:
                     lock = ProcessLockHold(process_lock_at())
-                _add_state_locks(named^, lock)
+                member_state_locks_add(named^, lock)
         # ABI 8 (spec C27, C31): a c_pending estimator and an unrouted family are refused before anything else
         var first = member_host_named_refusal(e)
         if first.byte_length() > 0:
@@ -5436,7 +5420,7 @@ def _estimator_set_params_locked(state: Int, n: Int, keys: Int, kinds: Int, numb
                 var named = List[Int]()
                 _ = _named_states(n, kinds, integers, handles, named)
                 named.append(state)
-                _add_state_locks(named^, lock)
+                member_state_locks_add(named^, lock)
             else:
                 _call_locks(pre, state, n, kinds, integers, handles, lock)
     except:
