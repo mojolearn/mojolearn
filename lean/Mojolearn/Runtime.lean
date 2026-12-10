@@ -418,7 +418,9 @@ opaque call (e : @& Estimator) (slot : UInt32) (method : @& String) (X y w : @& 
 /-- THE RICH CALL (the neural surface's typed admissions): X in its form (`xForm` 0 as any method's, 1 bytes, 2 token
 ids, 3 ragged: the items `xItems`, each as it is, the core joins them), y, sample weights, the keywords, the array
 `block` in the declared order, and the outputs `(name, word)`: word = kind (0 data, 1 tensor, 2 tensors, 3 state, 4 int,
-5 scalar, 6 self, 7 none) + 16 when it may be absent. -/
+5 scalar, 6 self, 7 none) + 16 when it may be absent. No outputs (`#[]`, a call by name that does not know its outputs:
+lane mrun-g3, the conformance runner's member cases): every output, the RESULT read whole as `call` reads it (one output
+itself, several a `Value.fields`), or the call's number when it keeps none. -/
 @[extern "ml_lean_call_rich"]
 opaque callRich (e : @& Estimator) (slot : UInt32) (method : @& String) (X y w : @& Option NDArray) (xForm : UInt8)
     (xItems : @& Array NDArray) (kwargs : @& Kwargs) (block : @& Array (String × NDArray))
@@ -473,6 +475,11 @@ opaque save (e : @& Estimator) (modelFile : UInt8) : IO ByteArray
 
 @[extern "ml_lean_load_state"]
 opaque loadState (bytes : @& ByteArray) (expected : @& String) (modelFile : UInt8) : IO Estimator
+
+/-- The format tag of model file bytes ("mojolearn-embedding-1"), read without loading them (the core's
+mojolearn_model_format). -/
+@[extern "ml_lean_model_format"]
+opaque modelFormat (bytes : @& ByteArray) : IO String
 
 /-- A method's core words by name: #[op, fit_output, inputs, output, output dtype, role, query]. -/
 @[extern "ml_lean_method_info"]
@@ -812,6 +819,18 @@ def saveModel (e : Estimator) : IO ByteArray := Runtime.save e 1
 
 /-- A fitted model from model file bytes; refused unless of class `expected` ("" any). -/
 def loadModel (bytes : ByteArray) (expected : String := "") : IO Estimator := Runtime.loadState bytes expected 1
+
+/-- The format tag of model file bytes (`saveModel`'s), without loading them. -/
+def modelFormat (bytes : ByteArray) : IO String := Runtime.modelFormat bytes
+
+/-- Calls method `method` by its Python name with its declared arrays (`block`: (key, NDArray), e.g. Embedding's
+`ids`) and answers every output: one output itself, several a `Value.fields` (the dynamic form of the generated methods
+that take arrays). The arrays are lent for the call; keep them while the model may still read them (a layer's forward
+input until its backward). -/
+def callArrays (e : Estimator) (method : String) (X : Option NDArray := Option.none) (y : Option NDArray := Option.none)
+    (sampleWeight : Option NDArray := Option.none) (kwargs : Kwargs := #[]) (block : Array (String × NDArray) := #[]) :
+    IO Value :=
+  Runtime.callRich e Runtime.noSlot method X y sampleWeight 0 #[] kwargs block #[]
 
 end Estimator
 

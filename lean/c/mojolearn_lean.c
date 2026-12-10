@@ -121,7 +121,7 @@ _Static_assert(sizeof(mojolearn_strided) == MOJOLEARN_STRIDED_WORDS * 8, "mojole
     X(estimator_attribute_form) X(estimator_attribute) X(estimator_attribute_items) X(estimator_attribute_item)      \
     X(estimator_result) X(estimator_new_with_block) X(estimator_set_params) X(estimator_get_param)                  \
     X(estimator_get_param_items) X(estimator_param_names) X(estimator_clone) X(estimator_class) X(estimator_notice) \
-    X(state_save) X(state_load) X(model_save) X(model_load_as) X(function_find) X(function_describe)               \
+    X(state_save) X(state_load) X(model_save) X(model_load_as) X(model_format) X(function_find) X(function_describe) \
     X(function_output) X(function_outputs) X(function_call) X(result_get) X(result_shape) X(result_count)           \
     X(result_name) X(result_notice) X(result_free) X(result_form) X(verify_run) X(verify_coverage)                   \
     X(estimator_attribute_shape_n) X(estimator_get_param_times) X(function_output_dtypes) X(member_list_counts)
@@ -2774,7 +2774,8 @@ LEAN_EXPORT lean_obj_res ml_lean_call_rich(b_lean_obj_arg est, uint32_t slot, b_
         goto done;
     }
     static const int64_t two[1] = {2};
-    int any_dst = 0, want = s.op == MOJOLEARN_OP_FIT;
+    /* (lane mrun-g3: no outputs named, `no` 0, asks the RESULT too: the dynamic call below answers it whole) */
+    int any_dst = 0, want = s.op == MOJOLEARN_OP_FIT || no == 0;
     for (size_t k = 0; k < no; k++) {
         size_t word = lean_unbox(lean_ctor_get(lean_array_get_core(outs, k), 1));
         int kind = (int)(word & 15);
@@ -2806,6 +2807,16 @@ LEAN_EXPORT lean_obj_res ml_lean_call_rich(b_lean_obj_arg est, uint32_t slot, b_
         goto done;
     }
     if (rc == MOJOLEARN_NOTICED) ml_state_notices(e);
+    if (no == 0) {
+        /* (lane mrun-g3) NO OUTPUTS NAMED: a call by name that does not know its outputs (Runtime.callRich with #[]
+         * outputs: the conformance runner's member cases, any dynamic caller of a method taking an array block)
+         * answers every output, the RESULT read whole as ml_lean_call reads it (one field itself, several a
+         * Value.fields, its notices printed once by the reader); no RESULT: the call's *value. Once per call; the
+         * generated wrappers always name their outputs and are unchanged. */
+        answer = result != 0 ? ml_result_read(result, 1) : ml_v_float(value);
+        if (answer == NULL) why = t_err;
+        goto done;
+    }
     if (result != 0) ml_result_notices(result);
     lean_object *fields = ml_empty_array();
     size_t visible = 0;
@@ -3651,6 +3662,29 @@ LEAN_EXPORT lean_obj_res ml_lean_load_state(b_lean_obj_arg bytes, b_lean_obj_arg
     if (why == NULL && model_file) ml_state_notices(ml_est_of(est));
     if (why) return ml_io_error_text(why);
     return lean_io_result_mk_ok(est);
+}
+
+/* (lane mrun-g3) THE FORMAT TAG of model file bytes, without loading (mojolearn_model_format; Python's model format
+ * reader, C's capi_smoke member cases' save): THE TEXT BUFFER PROTOCOL, asked again with *len + 1 bytes when the
+ * small buffer is short. Once per call; the bytes are read in place. */
+LEAN_EXPORT lean_obj_res ml_lean_model_format(b_lean_obj_arg bytes, lean_obj_arg world) {
+    (void)world;
+    ML_ENSURE();
+    char small[ML_NAME_CAP];
+    char *buf = small;
+    int64_t n = (int64_t)lean_sarray_size(bytes), len = 0;
+    const void *p = n > 0 ? (const void *)lean_sarray_cptr(bytes) : NULL;
+    memset(small, 0, sizeof small);
+    int64_t rc = ml_model_format(p, n, small, (int64_t)sizeof small, &len);
+    if (rc != 0 && len >= (int64_t)sizeof small) {
+        buf = (char *)calloc((size_t)len + 1, 1);
+        if (buf == NULL) return ml_io_error_text(ML_ADAPTER "out of memory reading a model file's format");
+        rc = ml_model_format(p, n, buf, len + 1, &len);
+    }
+    lean_object *out = rc == 0 ? lean_mk_string(buf) : NULL;
+    if (buf != small) free(buf);
+    if (out == NULL) return ml_io_error_text(ml_core_text("mojolearn_model_format", rc));
+    return lean_io_result_mk_ok(out);
 }
 
 /* lane forms-c: one built table piece's words appended to `a` (Runtime.lean `tableWords` documents the layout) */
