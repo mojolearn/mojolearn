@@ -559,3 +559,17 @@ def lend_arrow(desc: Int, release: Int, context: Int, array_out: Int, schema_out
     """The caller's array described at `desc` into an ArrowArray / ArrowSchema over its own bytes; `release(context)`
     is called once when both are released (never on a refusal)."""
     export_arrow(export_source_of_descriptor(desc), array_out, schema_out, 0, release, context)
+
+
+def release_arrow_structs(array: Int, schema: Int):
+    """Any producer's ArrowArray (release @ word 8) and ArrowSchema (release @ word 7): each release callback called
+    when it is set (capi mojolearn_arrow_release, for a language that cannot call a C function pointer). A released
+    struct has a NULL release (the Arrow rule): calling this twice does nothing the second time. Never raises."""
+    if array != 0:
+        var code = Int(_I64P(unsafe_from_address=array)[8])
+        if code != 0:
+            _callback_of(code)(array)
+    if schema != 0:
+        var code = Int(_I64P(unsafe_from_address=schema)[7])
+        if code != 0:
+            _callback_of(code)(schema)

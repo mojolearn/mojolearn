@@ -262,6 +262,11 @@ from core.member_param_tree import TREE_DICT  # lane core9: a DICT get_param ans
 from core.member_param_tree import TREE_LIST, TREE_TUPLE, TREE_RECORD  # lane fix-py: container nodes (UNTYPED test)
 from core.member_untyped import UNTYPED_MARK
 from core.array_contiguous import array_contiguous  # thin-core audit: a C-order copy of a described array
+# lane interchange: DLPack and the Arrow C data interface at the C boundary
+from core.dlpack_in import dlpack_describe, dlpack_free
+from core.interchange_out import (
+    result_export_dlpack, result_export_arrow, lend_dlpack, lend_arrow, release_arrow_structs,
+)
 from core.member_schema_types import SCHEMA_INTEGERS_BOOLS
 from core.member_schema_types import METHOD_X_VECTOR_ROW  # lane thin2-core (row 23): a rank-1 X's form
 # lane thin4-core (D1 a): X of any rank in the method's form, the answer in X's rank
@@ -7413,6 +7418,89 @@ def mojolearn_array_contiguous(src: Int, dst: Int, dst_bytes: Int) abi("C") -> I
     in words and nothing is written. Any thread; once per copy."""
     try:
         array_contiguous(src, dst, dst_bytes)
+        return CAPI_OK
+    except error:
+        return _refused(String(error))
+
+
+# ---- lane interchange (2026-12-10; ABI 15, same bump, no signature changed): DLPACK AND THE ARROW C DATA INTERFACE.
+# Each entry is the C shell of one core body (core/dlpack_in.mojo, core/interchange_out.mojo); none is reached by an
+# existing call: a caller that never asks pays nothing.
+
+
+@export
+def mojolearn_dlpack_describe(managed: Int, flags: Int, descriptor: Int, info: Int) abi("C") -> Int:
+    """A DLPack tensor described into the 22 words every array path reads (core/dlpack_in.mojo `dlpack_describe`):
+    a host tensor a `mojolearn_strided`, a CUDA / ROCm one a `mojolearn_device_array`; info[0] the dtype word to pass.
+    Borrowed: nothing copied, nothing released. Any thread."""
+    try:
+        dlpack_describe(managed, flags, descriptor, info)
+        return CAPI_OK
+    except error:
+        return _refused(String(error))
+
+
+@export
+def mojolearn_dlpack_free(managed: Int, flags: Int) abi("C") -> Int:
+    """The tensor's deleter, called once (core/dlpack_in.mojo `dlpack_free`); the caller calls this exactly once."""
+    dlpack_free(managed, flags)
+    return CAPI_OK
+
+
+@export
+def mojolearn_arrow_release(array: Int, schema: Int) abi("C") -> Int:
+    """An ArrowArray's and an ArrowSchema's release callbacks, each called when set (a released struct's release is
+    NULL: a second call does nothing, the Arrow rule). Either may be NULL."""
+    release_arrow_structs(array, schema)
+    return CAPI_OK
+
+
+@export
+def mojolearn_result_dlpack(result: Int, name: Int, flags: Int, managed: Int) abi("C") -> Int:
+    """RESULT field `name` handed out as a DLPack managed tensor over its own bytes (*managed; versioned with
+    MOJOLEARN_DLPACK_VERSIONED, READ_ONLY then): no copy; the result's bytes live until both mojolearn_result_free and
+    the tensor's deleter have run (core/interchange_out.mojo)."""
+    if name == 0 or managed == 0:
+        return _arguments("mojolearn_result_dlpack: name and managed must not be NULL")
+    try:
+        _put(managed, result_export_dlpack(result, _c_text(name), flags))
+        return CAPI_OK
+    except error:
+        return _refused(String(error))
+
+
+@export
+def mojolearn_result_arrow(result: Int, name: Int, array: Int, schema: Int) abi("C") -> Int:
+    """RESULT field `name` written into the caller's ArrowArray and ArrowSchema over its own bytes (no copy); the
+    result's bytes live until mojolearn_result_free and both releases have run (core/interchange_out.mojo)."""
+    if name == 0:
+        return _arguments("mojolearn_result_arrow: name must not be NULL")
+    try:
+        result_export_arrow(result, _c_text(name), array, schema)
+        return CAPI_OK
+    except error:
+        return _refused(String(error))
+
+
+@export
+def mojolearn_dlpack_lend(descriptor: Int, flags: Int, release: Int, context: Int, managed: Int) abi("C") -> Int:
+    """The caller's array (a `mojolearn_strided`) handed out as a DLPack managed tensor over its own bytes (*managed);
+    release(context) is called once when the tensor's deleter runs, never on a refusal (core/interchange_out.mojo)."""
+    if managed == 0:
+        return _arguments("mojolearn_dlpack_lend: managed must not be NULL")
+    try:
+        _put(managed, lend_dlpack(descriptor, flags, release, context))
+        return CAPI_OK
+    except error:
+        return _refused(String(error))
+
+
+@export
+def mojolearn_arrow_lend(descriptor: Int, release: Int, context: Int, array: Int, schema: Int) abi("C") -> Int:
+    """The caller's array (a `mojolearn_strided`) written into an ArrowArray and an ArrowSchema over its own bytes;
+    release(context) is called once when both are released, never on a refusal (core/interchange_out.mojo)."""
+    try:
+        lend_arrow(descriptor, release, context, array, schema)
         return CAPI_OK
     except error:
         return _refused(String(error))
