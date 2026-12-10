@@ -793,6 +793,8 @@ def _case_value(r: CaseRecord, param: String, kind: String, v: Int) raises -> Sc
         var xs = List[Int64]()
         for i in range(r.size(items)):  # small-loop(the tuple's items)
             var node = r.at(items, i)
+            if r.tag(node) == ord("i") and r.texts[node].byte_length() > 0:
+                raise Error("an integers value " + r.texts[node] + " is beyond Int64")
             xs.append(r.ints[node] if r.tag(node) == ord("i") else Int64(Int(r.number(node))))
         return named_integers(xs, 0)
     if kind == "texts":
