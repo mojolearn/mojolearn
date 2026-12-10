@@ -37806,6 +37806,7 @@ def _estimator_24() -> SchemaEstimator:
     m0.sparse_rule = 0
     e.methods.append(m0^)
     var m1 = SchemaMethod("solve", 4, 0, 1, 1, 0, 0)
+    m1.x_not_features = True
     m1.x_vector = 2
     m1.shape_form = 2
     m1.sparse_rule = 0
@@ -130397,13 +130398,16 @@ def _estimator_304() -> SchemaEstimator:
     p2.value_stage = SCHEMA_STAGE_FIT
     e.params.append(p2^)
     var m0 = SchemaMethod("fit", 3, 0, 32791, 0, -1, 0)
+    m0.ragged_x = 1048576
     m0.sparse_rule = 0
     e.methods.append(m0^)
     var m1 = SchemaMethod("transform", 9, 0, 32791, 1, 2, 0)
+    m1.ragged_x = 1048576
     m1.shape_form = 2
     m1.sparse_rule = 0
     e.methods.append(m1^)
     var m2 = SchemaMethod("fit_transform", 3, 9, 32791, 1, 2, 0)
+    m2.ragged_x = 1048576
     m2.shape_form = 2
     m2.sparse_rule = 0
     e.methods.append(m2^)
