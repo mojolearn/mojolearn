@@ -165,14 +165,5 @@ def byte_lm_native_v1(op: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: 
         return 1
 
 
-struct ByteLmNativeTable(Defaultable, Movable):
-    var name: String
-    var entries: List[NativeDescriptorCall]
-
-    def __init__(out self):
-        self.name = String(BYTE_LM_NATIVE_ABI_NAME)
-        self.entries = List[NativeDescriptorCall]()
-        self.entries.append(byte_lm_native_v1)
-
-
-comptime BYTE_LM_NATIVE_TABLE = SharedSlot[ByteLmNativeTable, ("MojolearnByteLmNativeTableIdenticalV3" if GLOBAL_NUMERIC_MODE == 1 else "MojolearnByteLmNativeTableFastV3")]
+# (lane lock-fix2, 2026-12-10) ByteLmNativeTable / BYTE_LM_NATIVE_TABLE deleted: a process slot with no accessor in
+# src or tools (the entries are published through core/entry_table.mojo). Recoverable at a4125cdc75.

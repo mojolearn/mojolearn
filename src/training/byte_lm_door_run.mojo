@@ -638,14 +638,5 @@ def byte_lm_schedule_v1(op: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf
         return 1
 
 
-struct ByteLmScheduleTable(Defaultable, Movable):
-    var name: String
-    var entries: List[NativeDescriptorCall]
-
-    def __init__(out self):
-        self.name = String(BYTE_LM_SCHEDULE_ABI_NAME)
-        self.entries = List[NativeDescriptorCall]()
-        self.entries.append(byte_lm_schedule_v1)
-
-
-comptime BYTE_LM_SCHEDULE_TABLE = SharedSlot[ByteLmScheduleTable, ("MojolearnByteLmScheduleTableIdenticalV3" if GLOBAL_NUMERIC_MODE == 1 else "MojolearnByteLmScheduleTableFastV3")]
+# (lane lock-fix2, 2026-12-10) ByteLmScheduleTable / BYTE_LM_SCHEDULE_TABLE deleted: a process slot with no accessor
+# in src or tools (the entries are published through core/entry_table.mojo). Recoverable at a4125cdc75.
