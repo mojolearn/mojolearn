@@ -4,7 +4,7 @@
   "note": "Python values in C (neuralops/fn_entry.mojo's module note): mpnn's graph record and params dict are NAMED ARRAY LISTs (keys \"graph.<column>\", \"params.<state_dict key>\"); deeponet's four lists of layer arrays are UNNAMED ARRAY LISTs (the plain key once per layer, in order). Every output is a field of the RESULT the entry mints, in Python's shapes, float32: mpnn_backward's fields are named by the state_dict keys (Python's dict), deeponet_backward's \"<list>_<layer>\" and \"grad_bias\" (rank 0); a backward's bias gradient with bias=False is no field (Python's None). Every float array is cast once to float32, the indices to int32.",
   "functions": [
     {
-      "name": "gcn_conv", "python": "bindings/mojolearn/neuralops.py",
+      "name": "gcn_conv",
       "doc": "Graph convolution (PyTorch Geometric's GCNConv) as a function of its parameters.",
       "signature": ["x", "edge_index", "weight", "bias", "*", "edge_weight", "improved", "add_self_loops", "normalize", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -27,7 +27,7 @@
       "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
     },
     {
-      "name": "gcn_conv_backward", "python": "bindings/mojolearn/neuralops.py",
+      "name": "gcn_conv_backward",
       "doc": "The gradients of gcn_conv: grad_x, grad_weight, grad_bias (no field with bias=False: Python's None).",
       "signature": ["grad_out", "x", "edge_index", "weight", "*", "bias", "edge_weight", "improved", "add_self_loops", "normalize", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -55,7 +55,7 @@
       "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
     },
     {
-      "name": "sage_conv", "python": "bindings/mojolearn/neuralops.py",
+      "name": "sage_conv",
       "python_required": ["lin_l_bias"],
       "doc": "GraphSAGE with mean aggregation (PyTorch Geometric's SAGEConv) as a function of its parameters.",
       "signature": ["x", "edge_index", "lin_l_weight", "lin_l_bias", "lin_r_weight", "*", "device"],
@@ -76,7 +76,7 @@
       "conformance": {"refusal": {"param": "device", "kind": "int", "value": 0, "text": "ValueError: device must be 'gpu', 'cpu' or None, got 0"}}
     },
     {
-      "name": "sage_conv_backward", "python": "bindings/mojolearn/neuralops.py",
+      "name": "sage_conv_backward",
       "doc": "The gradients of sage_conv: grad_x, grad_lin_l_weight, grad_lin_l_bias (no field with bias=False), grad_lin_r_weight.",
       "signature": ["grad_out", "x", "edge_index", "lin_l_weight", "lin_r_weight", "*", "bias", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -102,7 +102,7 @@
       "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}, "verify": {"note": "lane coverage (2026-12-08): the core verify's lane, the sage_conv case's graph (edge 0 -> 1, x [1, 2], one-unit weights) with grad_out [1, 1]", "arrays": [{"key": "grad_out", "dtype": "F32", "rows": 2, "cols": 1, "data": [1, 1]}, {"key": "x", "dtype": "F32", "rows": 2, "cols": 1, "data": [1, 2]}, {"key": "edge_index", "dtype": "I32", "rows": 2, "cols": 1, "data": [0, 1]}, {"key": "lin_l_weight", "dtype": "F32", "rows": 1, "cols": 1, "data": [0.5]}, {"key": "lin_r_weight", "dtype": "F32", "rows": 1, "cols": 1, "data": [2]}]}}
     },
     {
-      "name": "gat_conv", "python": "bindings/mojolearn/neuralops.py",
+      "name": "gat_conv",
       "doc": "Graph attention (PyTorch Geometric's GATConv), one or several heads, as a function of its parameters.",
       "signature": ["x", "edge_index", "weight", "att_src", "att_dst", "bias", "*", "heads", "concat", "negative_slope", "add_self_loops", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -127,7 +127,7 @@
       "conformance": {"refusal": {"param": "heads", "kind": "bool", "value": true, "text": "TypeError: mojolearn.neuralops.gat_conv: heads must be an integer, not bool"}, "verify": {"note": "lane coverage (2026-12-08): the core verify's lane, one head over edges 0 -> 1 and 1 -> 0 of a two-node graph (self loops added), one-unit weight and attention vectors", "arrays": [{"key": "x", "dtype": "F32", "rows": 2, "cols": 1, "data": [1, 2]}, {"key": "edge_index", "dtype": "I32", "rows": 2, "cols": 2, "data": [0, 1, 1, 0]}, {"key": "weight", "dtype": "F32", "rows": 1, "cols": 1, "data": [1.5]}, {"key": "att_src", "dtype": "F32", "rows": 1, "cols": 0, "data": [0.5]}, {"key": "att_dst", "dtype": "F32", "rows": 1, "cols": 0, "data": [-0.25]}]}}
     },
     {
-      "name": "gat_conv_backward", "python": "bindings/mojolearn/neuralops.py",
+      "name": "gat_conv_backward",
       "doc": "The gradients of gat_conv: grad_x, grad_weight, grad_att_src, grad_att_dst (each (1, heads, out_channels)), grad_bias (no field with bias=False).",
       "signature": ["grad_out", "x", "edge_index", "weight", "att_src", "att_dst", "*", "bias", "heads", "concat", "negative_slope", "add_self_loops", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -159,7 +159,7 @@
       "conformance": {"refusal": {"param": "negative_slope", "kind": "bool", "value": true, "text": "TypeError: mojolearn.neuralops.gat_conv_backward: negative_slope must be a number, not bool"}, "verify": {"note": "lane coverage (2026-12-08): the core verify's lane, gat_conv's lane graph and weights with grad_out [1, -1]", "arrays": [{"key": "grad_out", "dtype": "F32", "rows": 2, "cols": 1, "data": [1, -1]}, {"key": "x", "dtype": "F32", "rows": 2, "cols": 1, "data": [1, 2]}, {"key": "edge_index", "dtype": "I32", "rows": 2, "cols": 2, "data": [0, 1, 1, 0]}, {"key": "weight", "dtype": "F32", "rows": 1, "cols": 1, "data": [1.5]}, {"key": "att_src", "dtype": "F32", "rows": 1, "cols": 0, "data": [0.5]}, {"key": "att_dst", "dtype": "F32", "rows": 1, "cols": 0, "data": [-0.25]}]}}
     },
     {
-      "name": "gin_conv", "python": "bindings/mojolearn/neuralops.py",
+      "name": "gin_conv",
       "doc": "The graph isomorphism network layer (PyTorch Geometric's GINConv with a two-layer perceptron).",
       "signature": ["x", "edge_index", "weight1", "bias1", "weight2", "bias2", "*", "eps", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -181,7 +181,7 @@
       "conformance": {"refusal": {"param": "eps", "kind": "str", "value": "small", "text": "TypeError: mojolearn.neuralops.gin_conv: eps must be a number, got 'small'"}}
     },
     {
-      "name": "gin_conv_backward", "python": "bindings/mojolearn/neuralops.py",
+      "name": "gin_conv_backward",
       "doc": "The gradients of gin_conv: grad_x, grad_weight1, grad_bias1, grad_weight2, grad_bias2.",
       "signature": ["grad_out", "x", "edge_index", "weight1", "bias1", "weight2", "*", "eps", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -209,7 +209,7 @@
       "conformance": {"refusal": {"param": "eps", "kind": "None", "value": null, "text": "TypeError: mojolearn.neuralops.gin_conv_backward: eps must be a number, got None"}, "verify": {"note": "lane coverage (2026-12-08): the core verify's lane, the gin_conv case's graph (edge 0 -> 1, x [1, 2]) through a one-unit perceptron (both ReLU units active) with grad_out [1, 1]", "arrays": [{"key": "grad_out", "dtype": "F32", "rows": 2, "cols": 1, "data": [1, 1]}, {"key": "x", "dtype": "F32", "rows": 2, "cols": 1, "data": [1, 2]}, {"key": "edge_index", "dtype": "I32", "rows": 2, "cols": 1, "data": [0, 1]}, {"key": "weight1", "dtype": "F32", "rows": 1, "cols": 1, "data": [1.5]}, {"key": "bias1", "dtype": "F32", "rows": 1, "cols": 0, "data": [0.25]}, {"key": "weight2", "dtype": "F32", "rows": 1, "cols": 1, "data": [0.5]}]}}
     },
     {
-      "name": "mpnn", "python": "bindings/mojolearn/neuralops.py",
+      "name": "mpnn",
       "doc": "The message-passing neural network of Gilmer et al. over molecular graphs (PyTorch Geometric's QM9 example: edge network, GRU update, Set2Set readout).",
       "signature": ["graph", "params", "*", "steps", "processing_steps", "aggr", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -229,7 +229,7 @@
       "conformance": {"refusal": {"param": "aggr", "kind": "str", "value": "max", "text": "ValueError: mojolearn.neuralops.mpnn: aggr must be 'add' or 'mean', got 'max'"}, "verify": {"note": "lane coverage (2026-12-08): the core verify's lane, one molecule of two carbons and one single bond (the refusal cases' graph) through a hidden width 1, one output network (every state_dict array at the shape fn_entry.mojo `_mpnn_shape` asks), one message-passing step and one Set2Set step", "values": [{"key": "steps", "kind": "int", "integer": 1}, {"key": "processing_steps", "kind": "int", "integer": 1}], "arrays": [{"key": "graph.atom_ptr", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 2]}, {"key": "graph.atomic_num", "dtype": "I32", "rows": 2, "cols": 0, "data": [6, 6]}, {"key": "graph.formal_charge", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 0]}, {"key": "graph.is_aromatic", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 0]}, {"key": "graph.num_hs", "dtype": "I32", "rows": 2, "cols": 0, "data": [3, 3]}, {"key": "graph.bond_begin", "dtype": "I32", "rows": 1, "cols": 0, "data": [0]}, {"key": "graph.bond_end", "dtype": "I32", "rows": 1, "cols": 0, "data": [1]}, {"key": "graph.bond_type", "dtype": "I32", "rows": 1, "cols": 0, "data": [1]}, {"key": "params.lin0.weight", "dtype": "F32", "rows": 1, "cols": 16, "data": [0.1, -0.1, 0.2, 0, 0.05, 0, 0, 0, 0.1, 0, 0, 0, 0, 0, 0, 0.3]}, {"key": "params.lin0.bias", "dtype": "F32", "rows": 1, "cols": 0, "data": [0.1]}, {"key": "params.conv.nn.weight", "dtype": "F32", "rows": 1, "cols": 4, "data": [0.2, -0.1, 0.1, 0]}, {"key": "params.conv.nn.bias", "dtype": "F32", "rows": 1, "cols": 0, "data": [0.5]}, {"key": "params.conv.lin.weight", "dtype": "F32", "rows": 1, "cols": 1, "data": [0.3]}, {"key": "params.conv.bias", "dtype": "F32", "rows": 1, "cols": 0, "data": [0]}, {"key": "params.gru.weight_ih_l0", "dtype": "F32", "rows": 3, "cols": 1, "data": [0.1, 0.2, 0.3]}, {"key": "params.gru.weight_hh_l0", "dtype": "F32", "rows": 3, "cols": 1, "data": [0.1, -0.1, 0.2]}, {"key": "params.gru.bias_ih_l0", "dtype": "F32", "rows": 3, "cols": 0, "data": [0, 0.1, 0]}, {"key": "params.gru.bias_hh_l0", "dtype": "F32", "rows": 3, "cols": 0, "data": [0, 0, 0.1]}, {"key": "params.set2set.lstm.weight_ih_l0", "dtype": "F32", "rows": 4, "cols": 2, "data": [0.1, 0, 0, 0.1, 0.2, 0, 0, 0.2]}, {"key": "params.set2set.lstm.weight_hh_l0", "dtype": "F32", "rows": 4, "cols": 1, "data": [0.1, 0.1, -0.1, 0.1]}, {"key": "params.set2set.lstm.bias_ih_l0", "dtype": "F32", "rows": 4, "cols": 0, "data": [0, 0, 0, 0]}, {"key": "params.set2set.lstm.bias_hh_l0", "dtype": "F32", "rows": 4, "cols": 0, "data": [0, 0.1, 0, 0]}, {"key": "params.lin1.weight", "dtype": "F32", "rows": 1, "cols": 2, "data": [0.5, 0.5]}, {"key": "params.lin1.bias", "dtype": "F32", "rows": 1, "cols": 0, "data": [0]}, {"key": "params.lin2.weight", "dtype": "F32", "rows": 1, "cols": 1, "data": [1]}, {"key": "params.lin2.bias", "dtype": "F32", "rows": 1, "cols": 0, "data": [0]}]}}
     },
     {
-      "name": "mpnn_backward", "python": "bindings/mojolearn/neuralops.py",
+      "name": "mpnn_backward",
       "doc": "The gradients of mpnn with respect to its parameters: a field per parameter named by its state_dict key (Python's dict).",
       "signature": ["grad_out", "graph", "params", "*", "steps", "processing_steps", "aggr", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -252,7 +252,7 @@
       "conformance": {"refusal": {"param": "steps", "kind": "float", "value": 1.5, "text": "TypeError: mojolearn.neuralops.mpnn_backward: steps must be an integer, got 1.5"}, "verify": {"note": "lane coverage (2026-12-08): the core verify's lane, mpnn's lane (one two-carbon molecule, hidden width 1, one output, one step of each) with grad_out [[1]]", "values": [{"key": "steps", "kind": "int", "integer": 1}, {"key": "processing_steps", "kind": "int", "integer": 1}], "arrays": [{"key": "grad_out", "dtype": "F32", "rows": 1, "cols": 1, "data": [1]}, {"key": "graph.atom_ptr", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 2]}, {"key": "graph.atomic_num", "dtype": "I32", "rows": 2, "cols": 0, "data": [6, 6]}, {"key": "graph.formal_charge", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 0]}, {"key": "graph.is_aromatic", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 0]}, {"key": "graph.num_hs", "dtype": "I32", "rows": 2, "cols": 0, "data": [3, 3]}, {"key": "graph.bond_begin", "dtype": "I32", "rows": 1, "cols": 0, "data": [0]}, {"key": "graph.bond_end", "dtype": "I32", "rows": 1, "cols": 0, "data": [1]}, {"key": "graph.bond_type", "dtype": "I32", "rows": 1, "cols": 0, "data": [1]}, {"key": "params.lin0.weight", "dtype": "F32", "rows": 1, "cols": 16, "data": [0.1, -0.1, 0.2, 0, 0.05, 0, 0, 0, 0.1, 0, 0, 0, 0, 0, 0, 0.3]}, {"key": "params.lin0.bias", "dtype": "F32", "rows": 1, "cols": 0, "data": [0.1]}, {"key": "params.conv.nn.weight", "dtype": "F32", "rows": 1, "cols": 4, "data": [0.2, -0.1, 0.1, 0]}, {"key": "params.conv.nn.bias", "dtype": "F32", "rows": 1, "cols": 0, "data": [0.5]}, {"key": "params.conv.lin.weight", "dtype": "F32", "rows": 1, "cols": 1, "data": [0.3]}, {"key": "params.conv.bias", "dtype": "F32", "rows": 1, "cols": 0, "data": [0]}, {"key": "params.gru.weight_ih_l0", "dtype": "F32", "rows": 3, "cols": 1, "data": [0.1, 0.2, 0.3]}, {"key": "params.gru.weight_hh_l0", "dtype": "F32", "rows": 3, "cols": 1, "data": [0.1, -0.1, 0.2]}, {"key": "params.gru.bias_ih_l0", "dtype": "F32", "rows": 3, "cols": 0, "data": [0, 0.1, 0]}, {"key": "params.gru.bias_hh_l0", "dtype": "F32", "rows": 3, "cols": 0, "data": [0, 0, 0.1]}, {"key": "params.set2set.lstm.weight_ih_l0", "dtype": "F32", "rows": 4, "cols": 2, "data": [0.1, 0, 0, 0.1, 0.2, 0, 0, 0.2]}, {"key": "params.set2set.lstm.weight_hh_l0", "dtype": "F32", "rows": 4, "cols": 1, "data": [0.1, 0.1, -0.1, 0.1]}, {"key": "params.set2set.lstm.bias_ih_l0", "dtype": "F32", "rows": 4, "cols": 0, "data": [0, 0, 0, 0]}, {"key": "params.set2set.lstm.bias_hh_l0", "dtype": "F32", "rows": 4, "cols": 0, "data": [0, 0.1, 0, 0]}, {"key": "params.lin1.weight", "dtype": "F32", "rows": 1, "cols": 2, "data": [0.5, 0.5]}, {"key": "params.lin1.bias", "dtype": "F32", "rows": 1, "cols": 0, "data": [0]}, {"key": "params.lin2.weight", "dtype": "F32", "rows": 1, "cols": 1, "data": [1]}, {"key": "params.lin2.bias", "dtype": "F32", "rows": 1, "cols": 0, "data": [0]}]}}
     },
     {
-      "name": "spectral_conv1d", "python": "bindings/mojolearn/neuralops.py",
+      "name": "spectral_conv1d",
       "doc": "The Fourier neural operator's spectral convolution in one dimension (neuraloperator's SpectralConv).",
       "signature": ["x", "weight", "*", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -269,7 +269,7 @@
       "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
     },
     {
-      "name": "spectral_conv1d_backward", "python": "bindings/mojolearn/neuralops.py",
+      "name": "spectral_conv1d_backward",
       "doc": "The gradients of spectral_conv1d: grad_x, grad_weight.",
       "signature": ["grad_out", "x", "weight", "*", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -290,7 +290,7 @@
       "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}, "verify": {"note": "lane coverage (2026-12-08): the core verify's lane, one channel of 4 points, two modes (at most points // 2) of complex weight (re, im), grad_out of y's shape", "arrays": [{"key": "grad_out", "dtype": "F32", "rows": 1, "cols": 4, "shape": [1, 1, 4], "data": [1, -1, 0.5, 2]}, {"key": "x", "dtype": "F32", "rows": 1, "cols": 4, "shape": [1, 1, 4], "data": [1, 3, 2, 0]}, {"key": "weight", "dtype": "F32", "rows": 2, "cols": 2, "shape": [1, 1, 2, 2], "data": [1, 0.5, 0.25, -1]}]}}
     },
     {
-      "name": "spectral_conv2d", "python": "bindings/mojolearn/neuralops.py",
+      "name": "spectral_conv2d",
       "doc": "The Fourier neural operator's spectral convolution in two dimensions (neuraloperator's SpectralConv).",
       "signature": ["x", "weight", "*", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -307,7 +307,7 @@
       "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}, "verify": {"note": "lane coverage (2026-12-08): the core verify's lane, one 4 x 4 channel, modes1 1 (2 * modes1 = 2 rows of weight) and modes2 1 of complex weight (re, im)", "arrays": [{"key": "x", "dtype": "F32", "rows": 4, "cols": 4, "shape": [1, 1, 4, 4], "data": [1, 3, 2, 0, 0, 1, -1, 2, 2, 2, 1, 0, -1, 0, 1, 3]}, {"key": "weight", "dtype": "F32", "rows": 2, "cols": 2, "shape": [1, 1, 2, 1, 2], "data": [1, 0.5, 0.25, -1]}]}}
     },
     {
-      "name": "spectral_conv2d_backward", "python": "bindings/mojolearn/neuralops.py",
+      "name": "spectral_conv2d_backward",
       "doc": "The gradients of spectral_conv2d: grad_x, grad_weight.",
       "signature": ["grad_out", "x", "weight", "*", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -328,7 +328,7 @@
       "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}, "verify": {"note": "lane coverage (2026-12-08): the core verify's lane, spectral_conv2d's lane (one 4 x 4 channel, modes 1 and 1) with grad_out of y's shape", "arrays": [{"key": "grad_out", "dtype": "F32", "rows": 4, "cols": 4, "shape": [1, 1, 4, 4], "data": [1, -1, 0.5, 2, 0, 1, 1, -2, 0.5, 0, 0, 1, 2, -1, 1, 0]}, {"key": "x", "dtype": "F32", "rows": 4, "cols": 4, "shape": [1, 1, 4, 4], "data": [1, 3, 2, 0, 0, 1, -1, 2, 2, 2, 1, 0, -1, 0, 1, 3]}, {"key": "weight", "dtype": "F32", "rows": 2, "cols": 2, "shape": [1, 1, 2, 1, 2], "data": [1, 0.5, 0.25, -1]}]}}
     },
     {
-      "name": "deeponet", "python": "bindings/mojolearn/neuralops.py",
+      "name": "deeponet",
       "doc": "DeepONet (DeepXDE's unstacked DeepONet): the branch net on u, the trunk net on the query points y, their dot product plus a bias.",
       "signature": ["u", "y", "branch_weights", "branch_biases", "trunk_weights", "trunk_biases", "bias", "*", "activation", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -351,7 +351,7 @@
       "conformance": {"refusal": {"param": "activation", "kind": "str", "value": "gelu", "text": "ValueError: mojolearn.neuralops.deeponet: activation must be 'relu' or 'tanh', got 'gelu'"}}
     },
     {
-      "name": "deeponet_backward", "python": "bindings/mojolearn/neuralops.py",
+      "name": "deeponet_backward",
       "doc": "The gradients of deeponet: the four parameter lists (a field per layer) and the bias's gradient.",
       "signature": ["grad_out", "u", "y", "branch_weights", "branch_biases", "trunk_weights", "trunk_biases", "bias", "*", "activation", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],

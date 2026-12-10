@@ -5,7 +5,6 @@
   "functions": [
     {
       "name": "dpss",
-      "python": "signal.dpss",
       "doc": "Discrete prolate spheroidal (Slepian) sequences, as scipy.signal.windows.dpss: the Kmax tapers of length M whose energy is most concentrated in the band [-NW/M, NW/M], most concentrated first. With Kmax None one taper is returned (a 1-D array). norm: 2 gives unit-energy tapers; 'approximate' and 'subsample' scale the largest value to about 1 (None: 'approximate' without Kmax, 2 with it). return_ratios also gives each taper's concentration ratio (with Kmax None, one ratio in a one-element array). sym=False gives the periodic form used for spectral analysis. Example: windows, ratios = dpss(512, 2.5, Kmax=4, return_ratios=True).",
       "signature": ["M", "NW", "Kmax", "sym", "norm", "return_ratios"],
       "devices": ["cpu", "gpu"],
@@ -51,7 +50,6 @@
     },
     {
       "name": "lombscargle",
-      "python": "signal.lombscargle",
       "doc": "The generalized Lomb-Scargle periodogram of observations y at irregular times x, as scipy.signal.lombscargle, with optional weights and a fitted (floating) mean. FREQUENCY UNITS: freqs are ANGULAR frequencies by default (radians per unit of x, SciPy's convention: pass 2*pi*f for a frequency f in cycles per unit of x); frequency_unit='cycles' takes cycles per unit of x (astropy's convention). normalize: False or 'power' gives the power in SciPy's legacy units, True or 'normalize' the power divided by the weighted sum of squares (astropy's 'standard' normalization with floating_mean=True), 'amplitude' the complex amplitude (a + ib) exp(i tau) as (real, imaginary) columns. Example: pgram = lombscargle(t, y, 2 * pi * f, normalize=True, floating_mean=True).",
       "signature": ["x", "y", "freqs", "precenter", "normalize", "*", "weights", "floating_mean", "frequency_unit"],
       "devices": ["cpu", "gpu"],
@@ -103,7 +101,6 @@
     },
     {
       "name": "lombscargle_model",
-      "python": "signal.lombscargle_model",
       "doc": "The best-fit sinusoid (plus offset) of the Lomb-Scargle fit at one frequency, evaluated at the times x_fit, as astropy's LombScargle.model: a cos(w t - tau) + b sin(w t - tau) + c, with the offset c fitted when floating_mean is True and the mean of y added back when precenter is True. frequency is angular (radians per unit of x) unless frequency_unit='cycles'. Example: y_fit = lombscargle_model(t, y, 2 * pi * f_best, t_grid, floating_mean=True).",
       "signature": ["x", "y", "frequency", "x_fit", "*", "weights", "precenter", "floating_mean", "frequency_unit"],
       "devices": ["cpu", "gpu"],
@@ -144,7 +141,6 @@
     },
     {
       "name": "lombscargle_false_alarm_probability",
-      "python": "signal.lombscargle_false_alarm_probability",
       "doc": "The false-alarm probability of Lomb-Scargle peak heights, as astropy's LombScargle.false_alarm_probability with normalization 'standard' (lombscargle(..., normalize=True, floating_mean=True)): the probability that noise alone gives a peak this high anywhere up to fmax. method: 'baluev' (default, a tight upper bound), 'davies', 'naive' or 'single' (one frequency). fmax is angular unless frequency_unit='cycles'; dy are the observations' uncertainties (None: equal). Example: fap = lombscargle_false_alarm_probability(pgram.max(), t, 2 * pi * 5.0).",
       "signature": ["power", "x", "fmax", "*", "dy", "method", "normalization", "frequency_unit"],
       "devices": ["cpu", "gpu"],
@@ -189,7 +185,6 @@
     {
       "name": "psd_array_multitaper",
       "cost_allow": "max_iter is read only by adaptive weighting (adaptive=True); the lane runs the default adaptive=False, so no iteration runs",
-      "python": "signal.psd_array_multitaper",
       "doc": "The multitaper power spectral density of signals, as mne.time_frequency.psd_array_multitaper: several Slepian (DPSS) tapers give nearly independent estimates that are combined, which suits short, noisy segments such as EEG epochs. x is (signals, times) (epochs x channels flattened); bandwidth is the full frequency bandwidth in Hz (None: a half-bandwidth of 4); low_bias keeps the tapers with a concentration above 0.9; adaptive uses Thomson's adaptive weights (at least 3 tapers); normalization 'length' or 'full' (divided by sfreq); output 'power' or 'complex' (the tapered spectra and their weights). Returns the estimate and the frequencies between fmin and fmax. Example: psd, freqs = psd_array_multitaper(epochs, 250.0, fmin=1.0, fmax=40.0, bandwidth=2.0).",
       "signature": ["x", "sfreq", "fmin", "fmax", "bandwidth", "adaptive", "low_bias", "normalization", "remove_dc", "output", "n_jobs", "*", "max_iter", "verbose"],
       "devices": ["cpu", "gpu"],
@@ -257,7 +252,6 @@
     },
     {
       "name": "multitaper_ftest",
-      "python": "signal.multitaper_ftest",
       "doc": "Thomson's harmonic F-test for line components (sinusoids in coloured noise) from the multitaper spectra, with psd_array_multitaper's tapers and frequency range: at each frequency the F statistic (2 and 2K-2 degrees of freedom; large values mark a line) and the line's complex amplitude as (real, imaginary). Example: fstat, amp, freqs = multitaper_ftest(x, 1000.0, bandwidth=4.0).",
       "signature": ["x", "sfreq", "fmin", "fmax", "bandwidth", "low_bias", "remove_dc"],
       "devices": ["cpu", "gpu"],

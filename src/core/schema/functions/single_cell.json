@@ -4,7 +4,7 @@
   "note": "THE C FORM. A TEXT is lent by address and byte length; a TEXTS value (index, names) is its items' UTF-8 bytes joined by chr(31), with its item count. single_cell_plan's arguments and contents are JSON texts, its container a word (an adapter writes its language's dict as JSON: translation, no computation); its answer is the plan's JSON text. The other three answer a RESULT minted by the entry.",
   "functions": [
     {
-      "name": "single_cell_plan", "python": "bindings/mojolearn/adapters/anndata.py _run",
+      "name": "single_cell_plan",
       "doc": "The plan of one call of a single-cell front-end function on a container (an AnnData or MuData object, a SingleCellExperiment), such as 'pp.pca' or 'tl.leiden', as JSON text: the public Mojolearn class or function to run and its method, its keywords, its positional inputs and the method's keywords (each a JSON value, an object the caller passed, or a read of the container: a matrix, an embedding, a graph, the codes of a categorical column, column positions found by name), and the slot and key where each result is written, all in the container's own slot and key names. The arguments use Scanpy's and Squidpy's names and defaults; every default, inherited neighbors parameter, input choice, refusal and output key is decided here.",
       "signature": ["function", "arguments", "contents", "*", "container"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -34,7 +34,7 @@
                       "note": "Its plans are the function lanes identity.extras-single-cell-plan.* (anndata, mudata and sce) of core/schema/verify_lanes.d/G23.json; checks/native_tests/single_cell_plan_check.mojo holds one plan per input form and the refusals."}
     },
     {
-      "name": "name_positions", "python": "bindings/mojolearn/adapters/anndata.py _reference_code",
+      "name": "name_positions",
       "doc": "The positions of names in an index, as pandas' Index.get_indexer of a unique index: of each name given, else of the set entries of a 0 / 1 mask over the index, else every position. A name that is not in the index is refused with the words given.",
       "signature": ["index", "*", "names", "mask", "missing_text"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -61,7 +61,7 @@
                       "note": "Its lanes are identity.extras-name-positions.* of core/schema/verify_lanes.d/G23.json; checks/native_tests/single_cell_names_check.mojo holds the lookups, the mask and the refusal."}
     },
     {
-      "name": "intersect_names", "python": "bindings/mojolearn/adapters/mudata.py intersect_obs",
+      "name": "intersect_names",
       "doc": "The names common to every list, as muon's pp.intersect_obs finds the cells present in every modality: the first list's names intersected with each next one's (pandas Index.intersection). Returns, for every name of every list in order, whether it is common; each list's first position; and whether each list's length differs from the number of common names.",
       "signature": ["names", "counts"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -86,7 +86,7 @@
                       "note": "Its lanes are identity.extras-intersect-names.* of core/schema/verify_lanes.d/G23.json; checks/native_tests/single_cell_names_check.mojo holds duplicates, an empty list and the subset flags."}
     },
     {
-      "name": "long_frame", "python": "bindings/mojolearn/adapters/anndata.py _ripley_frames",
+      "name": "long_frame",
       "doc": "A (rows, bins) table as the three columns of a long data frame, as Squidpy stores Ripley's statistics: the bins repeated for every row, the row index repeated for every bin, and the values in row order.",
       "signature": ["values", "bins"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],

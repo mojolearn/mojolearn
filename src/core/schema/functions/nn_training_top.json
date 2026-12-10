@@ -4,7 +4,7 @@
   "note": "clip_grad_norm_'s grads is an UNNAMED ARRAY LIST of the caller's float32 arrays, scaled IN PLACE as Python scales them (SHARED NEED in nn2b-RESULT.md: the generator's `inplace` on a list whose items are never cast); its total norm is the RESULT field total_norm. Python's **kwargs of clip_grad_norm_ and cross_entropy accept nothing (every keyword is refused): the C call refuses an unknown keyword itself, so `python` names the public path (the signature check reads no **kwargs).",
   "functions": [
     {
-      "name": "clip_grad_norm_", "python": "mojolearn.clip_grad_norm_",
+      "name": "clip_grad_norm_",
       "unknown_text": "TypeError: mojolearn.clip_grad_norm_: unexpected keyword {key}=. This surface takes only the parameters in its WHAT IS HONORED table; an unknown keyword is refused rather than ignored, because a keyword that is accepted and does nothing is a caller who believes something about their run that is not true (python/mojolearn/_training_impl.py)",
       "doc": "Clip gradients by their global L2 norm, as torch.nn.utils.clip_grad_norm_: the gradients are scaled in place; the pre-clip total norm is returned.",
       "signature": ["grads", "max_norm", "norm_type", "error_if_nonfinite", "numeric_mode", "*", "device", "foreach"],
@@ -26,7 +26,7 @@
       "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
     },
     {
-      "name": "cross_entropy", "python": "mojolearn.cross_entropy",
+      "name": "cross_entropy",
       "unknown_text": "TypeError: mojolearn.cross_entropy: unexpected keyword {key}=. This surface takes only the parameters in its WHAT IS HONORED table; an unknown keyword is refused rather than ignored, because a keyword that is accepted and does nothing is a caller who believes something about their run that is not true (python/mojolearn/_training_impl.py)",
       "doc": "Cross-entropy loss over class indices, as torch.nn.functional.cross_entropy, optionally with its gradient with respect to the logits.",
       "signature": ["logits", "targets", "ignore_index", "reduction", "label_smoothing", "num_items", "return_grad", "numeric_mode", "*", "device", "weight", "size_average", "reduce"],
@@ -56,7 +56,7 @@
       "conformance": {"refusal": {"param": "reduction", "kind": "str", "value": "avg", "text": "ValueError: cross_entropy reduction must be 'none', 'sum' or 'mean'"}}
     },
     {
-      "name": "layer_norm_forward", "python": "bindings/mojolearn/_x_sequence_norm.py",
+      "name": "layer_norm_forward",
       "doc": "Layer normalization over the trailing dimensions, as torch.nn.functional.layer_norm.",
       "signature": ["x", "normalized_shape", "weight", "bias", "eps", "numeric_mode", "*", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -77,7 +77,7 @@
       "outputs": [{"name": "y", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "Normalized output, float32, the shape of x."}]
     },
     {
-      "name": "layer_norm_backward", "python": "bindings/mojolearn/_x_sequence_norm.py",
+      "name": "layer_norm_backward",
       "doc": "Gradients (dx, dweight, dbias) of layer_norm_forward; dweight / dbias are absent (Python's None) without a weight / bias.",
       "signature": ["dy", "x", "normalized_shape", "weight", "bias", "eps", "numeric_mode", "*", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],

@@ -856,13 +856,17 @@ var (
 // generated file of another is refused.
 const runtimeABI = 15
 
+// The generated wrappers' ABI equals the runtime's, checked by the compiler (an array of negative length does not
+// compile), so checkLibrary compares the library with one number.
+var _ [abiVersion - runtimeABI]struct{}
+var _ [runtimeABI - abiVersion]struct{}
+
 // checkLibrary refuses, once per process, a library of another C API version or another estimator schema than
 // this runtime, the header this package was built against and the manifest its wrappers were generated from.
 func checkLibrary() error {
 	libOnce.Do(func() {
 		abi := int64(C.mojolearn_core_abi_version())
-		if headerABI := int64(C.MOJOLEARN_CORE_ABI_VERSION); abi != runtimeABI || abi != headerABI ||
-			abi != abiVersion {
+		if headerABI := int64(C.MOJOLEARN_CORE_ABI_VERSION); abi != runtimeABI || abi != headerABI {
 			libErr = newError("ImportError", fmt.Sprintf("mojolearn: libmojolearn_core has C API version %d, but "+
 				"this runtime is written for version %d, built against the header of version %d and generated for "+
 				"version %d: rebuild it against the library it loads", abi, runtimeABI,

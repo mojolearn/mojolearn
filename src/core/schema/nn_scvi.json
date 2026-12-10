@@ -8,7 +8,6 @@
       "name": "SCVI",
       "kind": 0,
       "role": "transformer",
-      "python": "bindings/mojolearn/_scvi.py",
       "doc": "scVI: a variational autoencoder for single-cell RNA counts, as scvi.model.SCVI.",
       "fixture": "counts",
       "conformance_construct": {"n_hidden": 8, "n_latent": 2, "max_epochs": 2, "batch_size": 6, "random_state": 0},
@@ -17,7 +16,7 @@
       "words": 33,
       "fixed": {"0": 0, "32": 0},
       "params": [
-        {"name": "random_state", "type": "number", "default": 0, "pack": {"split32": 30}, "kind_texts": ["", "TypeError: SCVI: random_state must be an integer", "TypeError: SCVI: random_state must be an integer", "TypeError: SCVI: random_state must be an integer", "TypeError: SCVI: random_state must be an integer", "TypeError: SCVI: random_state must be an integer", "TypeError: SCVI: random_state must be an integer", "TypeError: SCVI: random_state must be an integer"], "min": {"value": 0.0, "inclusive": true, "text": "ValueError: SCVI: random_state must be >= 0"}, "stage": "fit", "value": "int", "doc": "Seed of the initialization, the split, the dropout masks and the samples.", "note": "leftovers3 (nn-scvi D1): the params are in the door's check order (bindings/scvi_pyapi_door.mojo :561 the seed, `_config_words` :179-198, the fit words :580-597), which the reader follows at the fit stage; the signature keeps Python's order"},
+        {"name": "random_state", "type": "number", "default": 0, "pack": {"split32": 30}, "kind_texts": ["", "TypeError: SCVI: random_state must be an integer", "TypeError: SCVI: random_state must be an integer", "TypeError: SCVI: random_state must be an integer", "TypeError: SCVI: random_state must be an integer", "TypeError: SCVI: random_state must be an integer", "TypeError: SCVI: random_state must be an integer", "TypeError: SCVI: random_state must be an integer"], "min": {"value": 0.0, "inclusive": true, "text": "ValueError: SCVI: random_state must be >= 0"}, "stage": "fit", "value": "int", "doc": "Seed of the initialization, the split, the dropout masks and the samples.", "note": "leftovers3 (nn-scvi D1): the params are in the door's check order (old door scvi_pyapi_door :561 the seed, `_config_words` :179-198, the fit words :580-597), which the reader follows at the fit stage; the signature keeps Python's order"},
         {"name": "use_batch_norm", "type": "enum", "default": "both", "spellings": {"none": 0, "encoder": 1, "decoder": 2, "both": 3}, "pack": {"word": 11}, "enum_text": "ValueError: SCVI: use_batch_norm must be one of 'none', 'encoder', 'decoder', 'both'", "kind_texts": ["ValueError: SCVI: use_batch_norm must be one of 'none', 'encoder', 'decoder', 'both'", "ValueError: SCVI: use_batch_norm must be one of 'none', 'encoder', 'decoder', 'both'", "ValueError: SCVI: use_batch_norm must be one of 'none', 'encoder', 'decoder', 'both'", "", "ValueError: SCVI: use_batch_norm must be one of 'none', 'encoder', 'decoder', 'both'", "ValueError: SCVI: use_batch_norm must be one of 'none', 'encoder', 'decoder', 'both'", "ValueError: SCVI: use_batch_norm must be one of 'none', 'encoder', 'decoder', 'both'", "ValueError: SCVI: use_batch_norm must be one of 'none', 'encoder', 'decoder', 'both'"], "stage": "fit", "value": "str", "doc": "Where batch normalization is used."},
         {"name": "use_layer_norm", "type": "enum", "default": "none", "spellings": {"none": 0, "encoder": 1, "decoder": 2, "both": 3}, "pack": {"word": 12}, "enum_text": "ValueError: SCVI: use_layer_norm must be one of 'none', 'encoder', 'decoder', 'both'", "kind_texts": ["ValueError: SCVI: use_layer_norm must be one of 'none', 'encoder', 'decoder', 'both'", "ValueError: SCVI: use_layer_norm must be one of 'none', 'encoder', 'decoder', 'both'", "ValueError: SCVI: use_layer_norm must be one of 'none', 'encoder', 'decoder', 'both'", "", "ValueError: SCVI: use_layer_norm must be one of 'none', 'encoder', 'decoder', 'both'", "ValueError: SCVI: use_layer_norm must be one of 'none', 'encoder', 'decoder', 'both'", "ValueError: SCVI: use_layer_norm must be one of 'none', 'encoder', 'decoder', 'both'", "ValueError: SCVI: use_layer_norm must be one of 'none', 'encoder', 'decoder', 'both'"], "stage": "fit", "value": "str", "doc": "Where layer normalization is used."},
         {"name": "n_hidden", "type": "number", "default": 128, "pack": {"word": 1}, "kind_texts": ["", "TypeError: SCVI: n_hidden must be an integer", "TypeError: SCVI: n_hidden must be an integer", "TypeError: SCVI: n_hidden must be an integer", "TypeError: SCVI: n_hidden must be an integer", "TypeError: SCVI: n_hidden must be an integer", "TypeError: SCVI: n_hidden must be an integer", "TypeError: SCVI: n_hidden must be an integer"], "min": {"value": 1.0, "inclusive": true, "text": "ValueError: SCVI: n_hidden must be >= 1"}, "stage": "fit", "value": "int", "doc": "Nodes in each hidden layer."},
@@ -53,7 +52,7 @@
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]"], "output": "self", "python_no_y": true, "python_positional": ["batch", "labels"],
          "sparse": {"rule": "kernel"},
          "arrays": [
-           {"name": "batch", "dtypes": ["I32", "I64", "I8", "U8", "U32", "F32", "F64"], "rank": [1, 2], "optional": true, "shape": "rows_of:X", "note": "a float array is refused by the member in the door's words (bindings/scvi_pyapi_door.mojo:99-100)"},
+           {"name": "batch", "dtypes": ["I32", "I64", "I8", "U8", "U32", "F32", "F64"], "rank": [1, 2], "optional": true, "shape": "rows_of:X", "note": "a float array is refused by the member in the door's words (old door scvi_pyapi_door)"},
            {"name": "labels", "dtypes": ["I32", "I64", "I8", "U8", "U32", "F32", "F64"], "rank": [1, 2], "optional": true, "shape": "rows_of:X"}
          ],
          "note": "X dense (any integer or float dtype, read as given: MEMBER_X_AS_GIVEN) or sparse (CSR / CSC / COO descriptor); batch and label codes 0, 1, ... (labels read by dispersion='gene-label'). scvi/scvi_member.mojo `_fit`."},
@@ -82,7 +81,7 @@
            {"name": "mean", "kind": "data", "dtype": "F32", "rank": [2, 2], "when": {"param": "return_dist", "truthy": true}, "doc": "The posterior means."},
            {"name": "variance", "kind": "data", "dtype": "F32", "rank": [2, 2], "when": {"param": "return_dist", "truthy": true}, "doc": "The posterior variances."}
          ],
-         "note": "The door's op 1 (bindings/scvi_pyapi_door.mojo:620-696); values checked by the member in the door's order and words."},
+         "note": "The door's op 1 (old door scvi_pyapi_door); values checked by the member in the door's order and words."},
         {"name": "get_normalized_expression", "op": "TRANSFORM", "query": 2, "inputs": [], "admit": "scvi/scvi_member.mojo scvi_member_v2",
          "python_positional": ["X", "batch", "labels", "indices", "transform_batch", "gene_list", "library_size", "n_samples", "n_samples_overall", "weights", "batch_size", "return_mean", "return_numpy", "silent", "dataloader"],
          "arrays": [
@@ -221,7 +220,6 @@
       "unknown_text": "TypeError: SCVI.load: unexpected keyword arguments ['{key}'] (not offered)",
       "kind": 0,
       "role": "transformer",
-      "python": "bindings/mojolearn/_scvi.py",
       "doc": "Load a model written by SCVI.save, as scvi-tools' SCVI.load.",
       "signature": ["dir_path", "adata", "*", "prefix", "device"],
       "words": 33,

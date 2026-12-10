@@ -5,7 +5,6 @@
   "functions": [
     {
       "name": "resize",
-      "python": "bindings/mojolearn/image.py",
       "doc": "Resize an image or a volume to output_shape (skimage.transform.resize; convention 'pil' Pillow's Image.resize, 'area' window means).",
       "signature": ["image", "output_shape", "order", "mode", "cval", "clip", "preserve_range", "anti_aliasing", "anti_aliasing_sigma", "*", "convention", "resample", "box", "reducing_gap", "numeric_mode", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -40,7 +39,6 @@
     },
     {
       "name": "rescale",
-      "python": "bindings/mojolearn/image.py",
       "doc": "Scale an image or a volume by scale (skimage.transform.rescale).",
       "signature": ["image", "scale", "order", "mode", "cval", "clip", "preserve_range", "anti_aliasing", "anti_aliasing_sigma", "*", "channel_axis", "numeric_mode", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -72,7 +70,6 @@
     },
     {
       "name": "zoom",
-      "python": "bindings/mojolearn/image.py",
       "doc": "Zoom an array with spline interpolation (scipy.ndimage.zoom).",
       "signature": ["input", "zoom", "output", "order", "mode", "cval", "prefilter", "*", "grid_mode", "numeric_mode", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -101,7 +98,6 @@
     },
     {
       "name": "map_coordinates",
-      "python": "bindings/mojolearn/image.py",
       "doc": "Interpolate an array at given coordinates (scipy.ndimage.map_coordinates).",
       "signature": ["input", "coordinates", "output", "order", "mode", "cval", "prefilter", "*", "numeric_mode", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -128,7 +124,6 @@
     },
     {
       "name": "spline_filter",
-      "python": "bindings/mojolearn/image.py",
       "doc": "The multidimensional B-spline prefilter (scipy.ndimage.spline_filter).",
       "signature": ["input", "order", "output", "mode", "*", "numeric_mode", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -152,7 +147,6 @@
     },
     {
       "name": "spline_filter1d",
-      "python": "bindings/mojolearn/image.py",
       "doc": "The B-spline prefilter along one axis (scipy.ndimage.spline_filter1d).",
       "signature": ["input", "order", "axis", "output", "mode", "*", "numeric_mode", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -177,7 +171,6 @@
     },
     {
       "name": "resample_to_spacing",
-      "python": "bindings/mojolearn/image.py",
       "doc": "Resample a volume from current_spacing to new_spacing as nnU-Net does (separate out-of-plane axis, label mode).",
       "signature": ["data", "current_spacing", "new_spacing", "*", "is_seg", "order", "order_z", "force_separate_z", "separate_z_anisotropy_threshold", "channel_axis", "numeric_mode", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],

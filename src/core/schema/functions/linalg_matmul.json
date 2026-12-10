@@ -4,7 +4,6 @@
   "functions": [
     {
       "name": "matmul",
-      "python": "bindings/mojolearn/_linalg_impl.py",
       "doc": "Float32 matrix product op(a) @ op(b) under the profile mojolearn.identical.gemm.fp32.v1 (NN, NT, TN); by default the identical build is required.",
       "signature": ["a", "b", "*", "transpose_a", "transpose_b", "out", "identical", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],

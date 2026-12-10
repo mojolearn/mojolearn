@@ -8,7 +8,6 @@
       "name": "VariogramModel",
       "kind": 0,
       "role": "regressor",
-      "python": "bindings/mojolearn/geostat.py",
       "doc": "A variogram model, its least-squares fit to an empirical variogram and its evaluation.",
       "signature": ["model", "psill", "range", "nugget", "nu", "weight", "loss", "*", "device"],
       "words": 8,
@@ -28,7 +27,7 @@
           ],
           "stage": "fit", "also_stage": "unfitted_call", "value": "str",
           "doc": "'spherical', 'exponential', 'gaussian', 'matern' or 'nugget'.",
-          "note": "The door reads it at fit and at variogram / covariance (bindings/geostat_door.mojo:387, :353, `geo_model_kind` with a non-str read as ''); the C path checks it at construction, the one stage before an unfitted variogram call (the C11 call stage is checked only after a fit)."
+          "note": "The door reads it at fit and at variogram / covariance (old door geostat_door, :353, `geo_model_kind` with a non-str read as ''); the C path checks it at construction, the one stage before an unfitted variogram call (the C11 call stage is checked only after a fit)."
         },
         {
           "name": "nu", "type": "hook", "hook": "geostat/geostat_schema.mojo geo_nu_hook", "default": 1.5,
@@ -36,14 +35,14 @@
           "kind_texts": ["", "", "", "", "TypeError: float() argument must be a string or a real number, not 'NoneType'"],
           "stage": "fit", "also_stage": "unfitted_call", "value": "float",
           "doc": "Smoothness of the Matern model: 0.5, 1.5 or 2.5.",
-          "note": "float(nu) then `geo_nu_code` (bindings/geostat_door.mojo:165, read at fit and at evaluation); at construction on the C path, as model."
+          "note": "float(nu) then `geo_nu_code` (old door geostat_door, read at fit and at evaluation); at construction on the C path, as model."
         },
         {
           "name": "psill", "type": "number", "default": 1.0, "pack": {"word": 3}, "text_read": "float",
           "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"],
           "stage": "unfitted_call", "value": "float",
           "doc": "Partial sill used before `fit`.",
-          "note": "float() at an unfitted variogram / covariance (bindings/geostat_door.mojo:364); its value rule (`geo_check_params`) is the member's, at that call. Its kind at construction on the C path."
+          "note": "float() at an unfitted variogram / covariance (old door geostat_door); its value rule (`geo_check_params`) is the member's, at that call. Its kind at construction on the C path."
         },
         {
           "name": "range", "type": "number", "default": 1.0, "pack": {"word": 4}, "text_read": "float",
@@ -83,7 +82,7 @@
           ],
           "stage": "fit", "value": "str",
           "doc": "The fit's loss: 'soft_l1' (robust) or 'linear' (least squares).",
-          "note": "geostat/fit.mojo GEO_LOSS_LINEAR 0, GEO_LOSS_SOFT_L1 1; `geo_fit_loss` (bindings/geostat_door.mojo:389, a non-str read as '')."
+          "note": "geostat/fit.mojo GEO_LOSS_LINEAR 0, GEO_LOSS_SOFT_L1 1; `geo_fit_loss` (old door geostat_door, a non-str read as '')."
         },
         {
           "name": "weight", "type": "truthy", "default": false, "pack": {"word": 6},
@@ -94,7 +93,7 @@
       ],
       "methods": [
         {"name": "fit", "op": "FIT", "x_any_rank": true, "inputs": ["X:F32[n,d]", "y:F32[n]", "sample_weight:F32[n]?"], "output": "self", "input_names": {"X": "lags", "y": "semivariance", "sample_weight": "weights"},
-         "note": "Python's fit(lags, semivariance, weights=None): X the lags (n x 1), y the semivariances, sample_weight the weights (bindings/geostat_door.mojo:379-421 `geo_model_fit`, geostat/geostat_member.mojo `_model_fit`)."},
+         "note": "Python's fit(lags, semivariance, weights=None): X the lags (n x 1), y the semivariances, sample_weight the weights (old door geostat_door `geo_model_fit`, geostat/geostat_member.mojo `_model_fit`)."},
         {"name": "variogram", "op": "PREDICT", "x_any_rank": true, "inputs": ["X:F32[n,d]"], "output": "F32[n,d]", "input_names": {"X": "h"},
          "note": "variogram(h): X is h, any rows x cols; the semivariance at each distance, in h's shape (`geo_model_eval` which 0)."},
         {"name": "covariance", "op": "TRANSFORM", "x_any_rank": true, "inputs": ["X:F32[n,d]"], "output": "F32[n,d]", "input_names": {"X": "h"},
@@ -114,7 +113,6 @@
       "name": "SimpleKriging",
       "kind": 1,
       "role": "regressor",
-      "python": "bindings/mojolearn/geostat.py",
       "doc": "Simple kriging in two dimensions: kriging with a known mean, with PyKrige's OrdinaryKriging interface.",
       "signature": ["x", "y", "z", "mean", "variogram_model", "variogram_parameters", "variogram_function", "nlags", "weight", "anisotropy_scaling", "anisotropy_angle", "verbose", "enable_plotting", "enable_statistics", "coordinates_type", "exact_values", "pseudo_inv", "pseudo_inv_type", "*", "device"],
       "words": 32,
@@ -206,7 +204,7 @@
          ],
          "stage": "construct", "value": "list|dict|str|None",
          "doc": "[psill, range, nugget] ([nugget] for 'nugget'; a fourth entry nu for 'matern'), or a dict with 'psill' or 'sill', 'range', 'nugget' (and 'nu'). None fits them.",
-         "note": "Seven words from word 10 (geostat/geostat_schema.mojo `geo_vparams_hook`); the count and key refusals are the member's, after the experimental variogram, in the door's place (bindings/geostat_door.mojo:603-604 `_variogram_parameters`)."},
+         "note": "Seven words from word 10 (geostat/geostat_schema.mojo `geo_vparams_hook`); the count and key refusals are the member's, after the experimental variogram, in the door's place (old door geostat_door `_variogram_parameters`)."},
         {"name": "weight", "type": "truthy", "default": false, "pack": {"word": 3}, "kind_texts": ["", "", "", "", ""],
          "stage": "construct", "value": "bool", "doc": "Fit with PyKrige's logistic weights."},
         {"name": "mean", "type": "number", "default": 0.0, "pack": {"word": 7}, "text_read": "float",
@@ -274,7 +272,6 @@
       "name": "OrdinaryKriging",
       "kind": 2,
       "role": "regressor",
-      "python": "bindings/mojolearn/geostat.py",
       "doc": "Ordinary kriging in two dimensions, as PyKrige's OrdinaryKriging.",
       "signature": ["x", "y", "z", "variogram_model", "variogram_parameters", "variogram_function", "nlags", "weight", "anisotropy_scaling", "anisotropy_angle", "verbose", "enable_plotting", "enable_statistics", "coordinates_type", "exact_values", "pseudo_inv", "pseudo_inv_type", "*", "device"],
       "words": 32,
@@ -429,7 +426,6 @@
       "name": "UniversalKriging",
       "kind": 3,
       "role": "regressor",
-      "python": "bindings/mojolearn/geostat.py",
       "doc": "Universal kriging in two dimensions, as PyKrige's UniversalKriging: ordinary kriging with drift terms.",
       "signature": ["x", "y", "z", "variogram_model", "variogram_parameters", "variogram_function", "nlags", "weight", "anisotropy_scaling", "anisotropy_angle", "drift_terms", "point_drift", "external_drift", "external_drift_x", "external_drift_y", "specified_drift", "functional_drift", "verbose", "enable_plotting", "exact_values", "pseudo_inv", "pseudo_inv_type", "*", "device"],
       "words": 32,
@@ -539,7 +535,7 @@
          ],
          "stage": "construct", "value": "str|list|dict|None",
          "doc": "'regional_linear' (a mean linear in x and y) and 'specified' (the arrays of specified_drift); in C one name or several joined by the unit separator (\\x1f).",
-         "note": "Words 8 (regional linear) and 9 (how often 'specified' is named), geostat/geostat_schema.mojo `geo_drift_hook` over `geo_drift_term`. A dict (audit-p3-n-geo, traced to bindings/geostat_door.mojo:615-617): len(terms) then terms[0], so an empty dict names no term and a C dict (text keys) is Python's KeyError for key 0."},
+         "note": "Words 8 (regional linear) and 9 (how often 'specified' is named), geostat/geostat_schema.mojo `geo_drift_hook` over `geo_drift_term`. A dict (audit-p3-n-geo, traced to old door geostat_door): len(terms) then terms[0], so an empty dict names no term and a C dict (text keys) is Python's KeyError for key 0."},
         {"name": "specified_drift", "type": "array", "default": null, "pack": {"matrix_words": 29},
          "kind_texts": ["TypeError: object of type 'int' has no len()", "TypeError: object of type 'float' has no len()", "TypeError: object of type 'bool' has no len()", "mojolearn: specified_drift must be 1-D, got 0-D shape ()", "", ""],
          "stage": "construct", "value": "array|list|None",
@@ -605,7 +601,6 @@
       "name": "OrdinaryKriging3D",
       "kind": 4,
       "role": "regressor",
-      "python": "bindings/mojolearn/geostat.py",
       "doc": "Ordinary kriging in three dimensions, as PyKrige's OrdinaryKriging3D.",
       "signature": ["x", "y", "z", "val", "variogram_model", "variogram_parameters", "variogram_function", "nlags", "weight", "anisotropy_scaling_y", "anisotropy_scaling_z", "anisotropy_angle_x", "anisotropy_angle_y", "anisotropy_angle_z", "verbose", "enable_plotting", "exact_values", "pseudo_inv", "pseudo_inv_type", "*", "device"],
       "words": 32,
@@ -636,7 +631,7 @@
          "nan_refused": true, "nan_text": "ValueError: {estimator}: three-dimensional anisotropy is not available; transform the coordinates before kriging",
          "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"],
          "stage": "construct", "value": "float", "doc": "Three-dimensional anisotropy is not available; must be 1.0.",
-         "note": "`geo_krige_check_aniso3` (bindings/geostat_door.mojo:548-553): float(v) != 1.0 refused."},
+         "note": "`geo_krige_check_aniso3` (old door geostat_door): float(v) != 1.0 refused."},
         {"name": "anisotropy_scaling_z", "type": "number", "default": 1.0, "text_read": "float",
          "min": {"value": 1.0, "inclusive": true, "text": "ValueError: {estimator}: three-dimensional anisotropy is not available; transform the coordinates before kriging"},
          "max": {"value": 1.0, "inclusive": true, "text": "ValueError: {estimator}: three-dimensional anisotropy is not available; transform the coordinates before kriging"},

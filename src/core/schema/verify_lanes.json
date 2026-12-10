@@ -1117,7 +1117,7 @@
      "fit_keywords": {"epochs": 2, "batch_size": 12, "seed": 0}},
 
     {"lane": "Sequential.float16.gru",
-     "note": "genfix5 (seq-dtypes2 W4): a float16 recurrent model: reshape((3, 1)) (the shared fixture's three columns as three steps of one feature), gru(4, output='final'), flatten (rt4-neural: output='final' is PyTorch's h_n, (directions, hidden) per sample, as origin/main bindings/sequential_description_pack.mojo `_recurrent_stack` gave it; the product rightly asks for flatten() before the last linear), linear(1), mse, sgd lr 0.01, to(dtype='float16') before the fit (PyTorch's gate order r z n; the time loop a driver loop). Every column runs it. Reference OWED until the CPU column's record. Fault arm: sequence/sabotage/seq_wide_gru_z.patch.",
+     "note": "genfix5 (seq-dtypes2 W4): a float16 recurrent model: reshape((3, 1)) (the shared fixture's three columns as three steps of one feature), gru(4, output='final'), flatten (rt4-neural: output='final' is PyTorch's h_n, (directions, hidden) per sample, as origin/main old door sequential_description_pack `_recurrent_stack` gave it; the product rightly asks for flatten() before the last linear), linear(1), mse, sgd lr 0.01, to(dtype='float16') before the fit (PyTorch's gate order r z n; the time loop a driver loop). Every column runs it. Reference OWED until the CPU column's record. Fault arm: sequence/sabotage/seq_wide_gru_z.patch.",
      "estimator": "Sequential", "calls_first": true,
      "calls": [{"method": "reshape", "values": [{"key": "shape", "kind": "integers", "integers": [3, 1]}]},
                {"method": "gru", "values": [{"key": "hidden_size", "kind": "int", "integer": 4}, {"key": "output", "kind": "str", "text": "final"}]},

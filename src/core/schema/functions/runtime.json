@@ -3,7 +3,7 @@
   "source": "lane P3-F9 (2026-12-06): the runtime functions of the top-level module (bindings/mojolearn/__init__.py:89-109, :662; bindings/mojolearn/_native_backend_public.py, bindings/backend_public_native_door.mojo; bindings/mojolearn/_numeric_profile.py, bindings/numeric_profile_native_door.mojo; bindings/mojolearn/_mode.py digest, bindings/fitted_digest_door.mojo digest_value_text), through core/runtime_fn_entry.mojo. Every output is ONE text: the Python return value as JSON (a str as a JSON string, None as null, a dict as an object, a tuple as an array), U8 bytes, its byte count the result word (SHARED NEEDS of p3-f9-RESULT.md: the U8 output dtype and the json marker).",
   "functions": [
     {
-      "name": "numeric_mode", "python": "bindings/mojolearn/_native_backend_public.py numeric_mode",
+      "name": "numeric_mode",
       "doc": "The numeric mode of this core library ('identical' or 'fast'), as JSON text. A C library is one column and one mode, so this is also the mode every estimator of it runs in.",
       "signature": [], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.runtime.v1", "operation": 0, "host": "core/runtime_fn_entry.mojo runtime_entry_v1", "device": "core/runtime_fn_entry.mojo runtime_entry_v1", "layout": "descriptor", "addresses": 6, "ints": 19, "floats": 0},
@@ -12,7 +12,7 @@
       "outputs": [{"name": "value", "kind": "data", "dtype": "U8", "text": "json", "shape": "[m]", "pack": {"address": 0}, "capacity": {"int": 0}, "bound": "4096", "count": "result", "doc": "The JSON text of the answer (a JSON string)."}]
     },
     {
-      "name": "vendor", "python": "bindings/mojolearn/_native_backend_public.py vendor",
+      "name": "vendor",
       "doc": "The GPU programming interface this core library was compiled for ('metal', 'cuda', 'hip', or 'cpu' for the CPU column), as JSON text.",
       "signature": [], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.runtime.v1", "operation": 1, "host": "core/runtime_fn_entry.mojo runtime_entry_v1", "device": "core/runtime_fn_entry.mojo runtime_entry_v1", "layout": "descriptor", "addresses": 6, "ints": 19, "floats": 0},
@@ -21,7 +21,7 @@
       "outputs": [{"name": "value", "kind": "data", "dtype": "U8", "text": "json", "shape": "[m]", "pack": {"address": 0}, "capacity": {"int": 0}, "bound": "4096", "count": "result", "doc": "The JSON text of the answer (a JSON string)."}]
     },
     {
-      "name": "gpu_arch", "python": "bindings/mojolearn/_native_backend_public.py gpu_arch",
+      "name": "gpu_arch",
       "doc": "The GPU architecture this core library was built for, such as 'sm_80' or 'gfx942'; null for the CPU column and for Apple GPUs. JSON text.",
       "signature": [], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.runtime.v1", "operation": 2, "host": "core/runtime_fn_entry.mojo runtime_entry_v1", "device": "core/runtime_fn_entry.mojo runtime_entry_v1", "layout": "descriptor", "addresses": 6, "ints": 19, "floats": 0},
@@ -30,7 +30,7 @@
       "outputs": [{"name": "value", "kind": "data", "dtype": "U8", "text": "json", "shape": "[m]", "pack": {"address": 0}, "capacity": {"int": 0}, "bound": "4096", "count": "result", "doc": "The JSON text of the answer (a JSON string or null)."}]
     },
     {
-      "name": "gpu_arch_how", "python": "bindings/mojolearn/_native_backend_public.py gpu_arch_how",
+      "name": "gpu_arch_how",
       "doc": "How the GPU architecture of this core library was chosen, as a sentence; null for Apple GPUs. JSON text.",
       "signature": [], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.runtime.v1", "operation": 3, "host": "core/runtime_fn_entry.mojo runtime_entry_v1", "device": "core/runtime_fn_entry.mojo runtime_entry_v1", "layout": "descriptor", "addresses": 6, "ints": 19, "floats": 0},
@@ -39,7 +39,7 @@
       "outputs": [{"name": "value", "kind": "data", "dtype": "U8", "text": "json", "shape": "[m]", "pack": {"address": 0}, "capacity": {"int": 0}, "bound": "4096", "count": "result", "doc": "The JSON text of the answer (a JSON string or null)."}]
     },
     {
-      "name": "runtime_report", "python": "bindings/mojolearn/_native_backend_public.py runtime_report",
+      "name": "runtime_report",
       "doc": "What this core library is, as a JSON object with the keys of the Python package's runtime_report (version, vendor, numeric_mode, default_mode, code_mode, code_kind, cpu_only, gpu_arch, gpu_arch_how, vendor_how, and the file keys, which a core library answers as null or empty), plus library and schema_hash.",
       "signature": [], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.runtime.v1", "operation": 4, "host": "core/runtime_fn_entry.mojo runtime_entry_v1", "device": "core/runtime_fn_entry.mojo runtime_entry_v1", "layout": "descriptor", "addresses": 6, "ints": 19, "floats": 0},
@@ -48,7 +48,7 @@
       "outputs": [{"name": "value", "kind": "data", "dtype": "U8", "text": "json", "shape": "[m]", "pack": {"address": 0}, "capacity": {"int": 0}, "bound": "16384", "count": "result", "doc": "The JSON text of the report (a JSON object)."}]
     },
     {
-      "name": "numeric_profile", "python": "bindings/mojolearn/_numeric_profile.py default_profile",
+      "name": "numeric_profile",
       "doc": "The numeric profile used when a call names none: the number format the matrix products of the neural models compute in. The inference default is 'fixed15_v1' (or MOJOLEARN_NUMERIC_PROFILE, or what set_numeric_profile set) and the training default 'fp32_v1'. JSON text.",
       "signature": ["use"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.runtime.v1", "operation": 5, "host": "core/runtime_fn_entry.mojo runtime_entry_v1", "device": "core/runtime_fn_entry.mojo runtime_entry_v1", "layout": "descriptor", "addresses": 6, "ints": 19, "floats": 0},
@@ -61,13 +61,13 @@
          "kind_texts": ["ValueError: mojolearn: use must be one of ('inference', 'training'), got {repr}", "ValueError: mojolearn: use must be one of ('inference', 'training'), got {repr}", "ValueError: mojolearn: use must be one of ('inference', 'training'), got {repr}", "", "ValueError: mojolearn: use must be one of ('inference', 'training'), got {repr}", "ValueError: mojolearn: use must be one of ('inference', 'training'), got {repr}", "ValueError: mojolearn: use must be one of ('inference', 'training'), got {repr}", "ValueError: mojolearn: use must be one of ('inference', 'training'), got {repr}"],
          "stage": "construct", "value": "str",
          "doc": "Which default to return: 'inference' or 'training'.",
-         "note": "bindings/numeric_profile_native_door.mojo `_use`: every value not in USES is refused with these words (`_passive` admits any plain value first)."}
+         "note": "old door numeric_profile_native_door `_use`: every value not in USES is refused with these words (`_passive` admits any plain value first)."}
       ],
       "outputs": [{"name": "value", "kind": "data", "dtype": "U8", "text": "json", "shape": "[m]", "pack": {"address": 0}, "capacity": {"int": 0}, "bound": "4096", "count": "result", "doc": "The JSON text of the profile name (a JSON string)."}],
       "conformance": {"refusal": {"param": "use", "kind": "str", "value": "both", "text": "ValueError: mojolearn: use must be one of ('inference', 'training'), got 'both'"}}
     },
     {
-      "name": "set_numeric_profile", "python": "bindings/mojolearn/_numeric_profile.py set_default_profile",
+      "name": "set_numeric_profile",
       "doc": "Set the process-wide default numeric profile for 'inference' or 'training' and return the previous one. The name is checked at once: a profile that is not registered, or not available for that use, is refused here. Only 'fp32_v1' is available for training. JSON text.",
       "signature": ["name", "use"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"], "process_state": true,
       "entry": {"table": "mojolearn.runtime.v1", "operation": 6, "host": "core/runtime_fn_entry.mojo runtime_entry_v1", "device": "core/runtime_fn_entry.mojo runtime_entry_v1", "layout": "descriptor", "addresses": 6, "ints": 19, "floats": 0},
@@ -92,7 +92,7 @@
       "conformance": {"refusal": {"param": "name", "kind": "int", "value": "3", "text": "TypeError: mojolearn: set_numeric_profile must be a profile name (an ordinary str)"}}
     },
     {
-      "name": "numeric_profiles", "python": "bindings/mojolearn/_numeric_profile.py profiles",
+      "name": "numeric_profiles",
       "doc": "Every registered numeric profile, the baseline first: one record per profile with its name, default and training_default flags, inference and training availability, products, computes, default_for, the measured quality, a note and the measured speed rows per vendor. JSON text (an array of objects).",
       "signature": [], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.runtime.v1", "operation": 7, "host": "core/runtime_fn_entry.mojo runtime_entry_v1", "device": "core/runtime_fn_entry.mojo runtime_entry_v1", "layout": "descriptor", "addresses": 6, "ints": 19, "floats": 0},
@@ -101,7 +101,7 @@
       "outputs": [{"name": "value", "kind": "data", "dtype": "U8", "text": "json_tuple", "shape": "[m]", "pack": {"address": 0}, "capacity": {"int": 0}, "bound": "16384", "count": "result", "doc": "The JSON text of the records (a JSON array; Python: a tuple of them)."}]
     },
     {
-      "name": "numeric_profile_measured", "python": "bindings/mojolearn/_numeric_profile.py measured",
+      "name": "numeric_profile_measured",
       "doc": "Measured speed of a numeric profile relative to 'fp32_v1': with vendor None an object from vendor to its row; with a vendor ('metal', 'cuda' or 'hip') that vendor's row, or null when it was not measured. A row's 'over' is the range of the profile's time over fp32_v1's on the same shapes. JSON text.",
       "signature": ["profile", "vendor"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.runtime.v1", "operation": 8, "host": "core/runtime_fn_entry.mojo runtime_entry_v1", "device": "core/runtime_fn_entry.mojo runtime_entry_v1", "layout": "descriptor", "addresses": 6, "ints": 19, "floats": 0},
@@ -123,7 +123,7 @@
       "conformance": {"refusal": {"param": "profile", "kind": "None", "value": "", "text": "TypeError: mojolearn: numeric_profile must be a profile name (an ordinary str)"}}
     },
     {
-      "name": "digest", "python": "bindings/mojolearn/_mode.py digest",
+      "name": "digest",
       "doc": "The hash of a value, as 64 lower-case hex digits (JSON text): the same string as the Python package's digest of the same value (a Result holding it as value_). An array is passed as `value`; any other value (a number, a text, bytes, None, a list, tuple or dict of those, a result object, arrays inside them) as its structure text and its arrays. In identical mode the same call on the same data gives the same digest on every device. A fitted model's digest is mojolearn_member_digest.",
       "signature": ["value"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.runtime.v1", "operation": 9, "host": "core/runtime_fn_entry.mojo runtime_entry_v1", "device": "core/runtime_fn_entry.mojo runtime_entry_v1", "layout": "descriptor", "addresses": 6, "ints": 19, "floats": 0},
@@ -137,10 +137,10 @@
       ],
       "texts": [{"param": "structure", "address": 1, "length": {"int": 1}}],
       "outputs": [{"name": "value", "kind": "data", "dtype": "U8", "text": "json", "shape": "[m]", "pack": {"address": 0}, "capacity": {"int": 0}, "bound": "4096", "count": "result", "doc": "The JSON text of the digest (a JSON string)."}],
-      "note": "Lane misc-b (2026-12-07): served for an array. rank_pack (core/function_call.mojo rank_slot, lane P3-F9 SN7) writes the caller's rank into int 7, which core/runtime_fn_entry.mojo runtime_digest_array reads (shape (n,) for rank 1, (n, k) for rank 2). Lane misc-b2 (2026-12-07): every other value through `structure` and `items` (adapter_filled: not in the public signature; the generated digest(value) fills them from its one argument: WIRING W-DIGEST of misc-b2-RESULT.md), hashed by core/runtime_digest_value.mojo exactly as bindings/fitted_digest_door.mojo digest_value_text walks it. A fitted model's digest is mojolearn_member_digest (every adapter's digest_), a RESULT's mojolearn_result_digest."
+      "note": "Lane misc-b (2026-12-07): served for an array. rank_pack (core/function_call.mojo rank_slot, lane P3-F9 SN7) writes the caller's rank into int 7, which core/runtime_fn_entry.mojo runtime_digest_array reads (shape (n,) for rank 1, (n, k) for rank 2). Lane misc-b2 (2026-12-07): every other value through `structure` and `items` (adapter_filled: not in the public signature; the generated digest(value) fills them from its one argument: WIRING W-DIGEST of misc-b2-RESULT.md), hashed by core/runtime_digest_value.mojo exactly as old door fitted_digest_door digest_value_text walks it. A fitted model's digest is mojolearn_member_digest (every adapter's digest_), a RESULT's mojolearn_result_digest."
     },
     {
-      "name": "set_numeric_mode", "python": "bindings/mojolearn/_backend.py set_default_mode",
+      "name": "set_numeric_mode",
       "doc": "Set the default numeric mode ('identical' or 'fast'; None keeps it) and return the previous one, as JSON text. A C library is one column and one mode, so its default is its own mode: the mode it serves is accepted ('fast' of an identical library is answered by its identical kernels), 'identical' asked of a fast library is refused naming the identical one, and the previous default returned is this library's mode.",
       "signature": ["mode"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.runtime.v1", "operation": 16, "host": "core/runtime_fn_entry.mojo runtime_entry_v1", "device": "core/runtime_fn_entry.mojo runtime_entry_v1", "layout": "descriptor", "addresses": 6, "ints": 19, "floats": 0},
@@ -151,7 +151,7 @@
          "kind_texts": ["TypeError: backend numeric mode requires an exact native string", "TypeError: backend numeric mode requires an exact native string", "TypeError: backend numeric mode requires an exact native string", "", "", "TypeError: backend numeric mode requires an exact native string", "TypeError: backend numeric mode requires an exact native string", "TypeError: backend numeric mode requires an exact native string"],
          "stage": "construct", "value": "str|None",
          "doc": "'identical' or 'fast' (spaces and case ignored), or None to keep the current default.",
-         "note": "Lent to the entry as text (address 1, its length int 1; address 0: None). The words are the door's (bindings/backend_public_native_door.mojo:485-520 `set_default_mode`), the column and mode rule the library's (core/member_route_rule.mojo `member_route_mode_refusal`)."}
+         "note": "Lent to the entry as text (address 1, its length int 1; address 0: None). The words are the door's (old door backend_public_native_door `set_default_mode`), the column and mode rule the library's (core/member_route_rule.mojo `member_route_mode_refusal`)."}
       ],
       "texts": [{"param": "mode", "address": 1, "length": {"int": 1}}],
       "outputs": [{"name": "value", "kind": "data", "dtype": "U8", "text": "json", "shape": "[m]", "pack": {"address": 0}, "capacity": {"int": 0}, "bound": "4096", "count": "result", "doc": "The JSON text of the previous default (a JSON string)."}],
@@ -159,7 +159,7 @@
       "note": "Lane misc-b (2026-12-07; brief: everything behind the C interface, RUN group): was AO under spec Q8 (the mode is the library's). The C form keeps Python's contract (validate, answer the previous default) over the one rule a C library has (capi/mojolearn_core.h DEVICE AND NUMERIC MODE): no process default exists in the core to change, so a served mode leaves this library's mode in place and the refusals are the library's. Python's CPU-only install refuses 'fast'; the CPU column's C library answers it with its identical kernels, as every numeric_mode='fast' of that library is (core/member_route_rule.mojo module note)."
     },
     {
-      "name": "activity_begin", "python": "mojolearn._check_both.activity_begin",
+      "name": "activity_begin",
       "doc": "Start this library's activity record: from now on it counts the GPU launches, the uploads and downloads and the host tasks its calls make, until activity_end reads it. Returns true, as JSON text. check() uses it to show what each side ran.",
       "signature": [], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"], "process_state": true,
       "entry": {"table": "mojolearn.runtime.v1", "operation": 13, "host": "core/runtime_fn_entry.mojo runtime_entry_v1", "device": "core/runtime_fn_entry.mojo runtime_entry_v1", "layout": "descriptor", "addresses": 6, "ints": 19, "floats": 0},
@@ -169,7 +169,7 @@
       "note": "Lane GENFIX3 (AUDIT-W2-GEN FOR GENFIX; W2-CORE decision (s)): the old package's check() driver, one of its two runtime ops (core/launch_log.mojo activity_begin, the switch python -m mojolearn verify reads). The Python package's _check_both.activity_begin(ml) takes the loaded binding; a C library is its own, so the C form takes nothing."
     },
     {
-      "name": "activity_end", "python": "mojolearn._check_both.activity_end",
+      "name": "activity_end",
       "doc": "Stop this library's activity record and return what it counted since activity_begin: the format word, the launch, upload, download and host-task counts and the names of the kernels and host routines with their counts, as a JSON object.",
       "signature": [], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"], "process_state": true,
       "entry": {"table": "mojolearn.runtime.v1", "operation": 14, "host": "core/runtime_fn_entry.mojo runtime_entry_v1", "device": "core/runtime_fn_entry.mojo runtime_entry_v1", "layout": "descriptor", "addresses": 6, "ints": 19, "floats": 0},
@@ -179,7 +179,7 @@
       "note": "Lane GENFIX3: core/runtime_fn_entry.mojo runtime_activity_json (the record's named rows are at most 64; the bound keeps every record under it)."
     },
     {
-      "name": "check_verdict", "python": "mojolearn._check_both.compare",
+      "name": "check_verdict",
       "conformance": {"verify_none": "Its inputs are the output lists of one call on two libraries (an ARRAY LIST per column), which a function conformance case cannot state."},
       "doc": "The verdict of check(): compares the outputs of the same call on the GPU library and on the CPU library. MATCH when their digests are equal, else MISMATCH with the first difference (the output count, a dtype, a shape, or the first element whose bytes differ), plus each side's outputs described (shape, dtype, SHA-256, first values). JSON text.",
       "signature": ["gpu", "cpu"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -191,20 +191,20 @@
       ],
       "params": [],
       "outputs": [{"name": "value", "kind": "data", "dtype": "U8", "text": "json", "shape": "[m]", "pack": {"address": 0}, "capacity": {"int": 0}, "bound": "65536", "count": "result", "doc": "The JSON text of the verdict: an object with verdict, match, outputs, elements, first, gpu and cpu."}],
-      "note": "Lane GENFIX3 (W2-CORE decision (s)): ONE body for every adapter, core/runtime_fn_entry.mojo runtime_check_verdict over the two ARRAY LIST tables (bindings/mojolearn/_check_both.py compare / describe_output). Python's compare(gpu, cpu, gpu_arrays, cpu_arrays) takes the side records and their arrays; the C form takes the arrays (the digests are computed here). The driver (two libraries, the same call on each) is the adapter template's."
+      "note": "Lane GENFIX3 (W2-CORE decision (s)): ONE body for every adapter, core/runtime_fn_entry.mojo runtime_check_verdict over the two ARRAY LIST tables (old mojolearn._check_both compare / describe_output). Python's compare(gpu, cpu, gpu_arrays, cpu_arrays) takes the side records and their arrays; the C form takes the arrays (the digests are computed here). The driver (two libraries, the same call on each) is the adapter template's."
     },
     {
-      "name": "mode_policy_mask", "python": "mojolearn.mode_policy_mask",
+      "name": "mode_policy_mask",
       "doc": "The numeric relaxations this core library was compiled with, as JSON text (an integer): bit i is set when row i of the mode policy table is relaxed (0 fold order, 1 contraction, 2 subnormal flush, 3 vendor math, 4 matrix units, 5 waits, 6 tile shape). 0 for every identical library.",
       "signature": [], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.runtime.v1", "operation": 17, "host": "core/runtime_fn_entry.mojo runtime_entry_v1", "device": "core/runtime_fn_entry.mojo runtime_entry_v1", "layout": "descriptor", "addresses": 6, "ints": 19, "floats": 0},
       "dims": {"m": null},
       "arrays": [], "params": [],
       "outputs": [{"name": "value", "kind": "data", "dtype": "U8", "text": "json", "shape": "[m]", "pack": {"address": 0}, "capacity": {"int": 0}, "bound": "4096", "count": "result", "doc": "The JSON text of the mask (a JSON integer)."}],
-      "note": "Lane old-python-tools G1 (2026-12-08): the old binding's export mojolearn_mode_policy_mask (bindings/_mojolearn.mojo mojolearn_mode_policy_mask_binding), served by the core: checks/mode_policy.mojo MODE_POLICY_MASK of this library's build (a comptime value). Read by tools/mode_policy_bounds.py wheel_policy_mask for a fast column."
+      "note": "Lane old-python-tools G1 (2026-12-08): the old binding's export mojolearn_mode_policy_mask (old door _mojolearn mojolearn_mode_policy_mask_binding), served by the core: checks/mode_policy.mojo MODE_POLICY_MASK of this library's build (a comptime value). Read by tools/mode_policy_bounds.py wheel_policy_mask for a fast column."
     },
     {
-      "name": "cite", "python": "mojolearn.cite",
+      "name": "cite",
       "doc": "How to cite Mojolearn, as text: the paper's BibTeX entry, then a software BibTeX entry carrying the version of the installed library and the software concept DOI (as JSON text: a JSON string).",
       "signature": [],
       "devices": ["cpu", "gpu"],
@@ -217,7 +217,7 @@
       "note": "Andrew, 2026-12-08: the text is built in the core (core/citation_text.mojo, from capi/citation.json through the generated core/citation_words.mojo); the C entry mojolearn_core_citation answers the same text; every adapter prints it."
     },
     {
-      "name": "resident_open", "python": "bindings/mojolearn/_arena_io.py resident.__enter__",
+      "name": "resident_open",
       "doc": "Open a resident scope on the calling thread and return its handle (a JSON integer). Until resident_close(handle) on the same thread, every GPU fit, predict, transform, score, search and cross-validation of this thread keeps its large inputs (X, y, sample weights) on the device: each input buffer is uploaded once and read there by every later call, instead of being copied again per call, and the results are the same bits with and without the scope. A buffer is known by its address and length: until the close, do not write into a buffer you have passed inside the scope, and keep it allocated (a constant-time sample of its values is checked at each call, and a buffer whose sample changed is uploaded again, but a change the sample misses is not seen). Opening a scope on a thread that has one nests in it (the same handle; close it as many times). Keep the scope to one OS thread (in Go, runtime.LockOSThread, or WithResident). On the CPU library the scope keeps nothing and changes nothing.",
       "signature": ["min_words"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"], "process_state": true,
       "entry": {"table": "mojolearn.runtime.v1", "operation": 19, "host": "core/runtime_fn_entry.mojo runtime_entry_v1", "device": "core/runtime_fn_entry.mojo runtime_entry_v1", "layout": "descriptor", "addresses": 6, "ints": 19, "floats": 0},
@@ -228,10 +228,10 @@
       ],
       "outputs": [{"name": "value", "kind": "data", "dtype": "U8", "text": "json", "shape": "[m]", "pack": {"address": 0}, "capacity": {"int": 0}, "bound": "4096", "count": "result", "doc": "The JSON text of the scope's handle (a JSON integer)."}],
       "conformance": {"refusal": {"param": "min_words", "kind": "str", "value": "x", "text": "TypeError: 'str' object cannot be interpreted as an integer"}},
-      "note": "Lane doors-device (2026-12-09; P1 of deleted-doors-audit-RESULT.md): the old package's `with mojolearn._arena_io.resident():` (bindings/mojolearn/_arena_io.py at e8b04101e1^) restored in the core, core/resident_scope.mojo (the per-thread scope, the offer of a call's inputs to the members' resident routes, THE STAMP that replaces the old object pin). A negative min_words is refused by the entry in words."
+      "note": "Lane doors-device (2026-12-09; P1 of deleted-doors-audit-RESULT.md): the old package's `with mojolearn._arena_io.resident():` (old mojolearn._arena_io at e8b04101e1^) restored in the core, core/resident_scope.mojo (the per-thread scope, the offer of a call's inputs to the members' resident routes, THE STAMP that replaces the old object pin). A negative min_words is refused by the entry in words."
     },
     {
-      "name": "resident_close", "python": "bindings/mojolearn/_arena_io.py resident.__exit__",
+      "name": "resident_close",
       "doc": "Close the resident scope `scope` (a handle resident_open returned on this thread): the outermost close frees every device copy the scope kept. Returns true (JSON text). A handle that is not this thread's open scope is refused.",
       "signature": ["scope"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"], "process_state": true,
       "entry": {"table": "mojolearn.runtime.v1", "operation": 20, "host": "core/runtime_fn_entry.mojo runtime_entry_v1", "device": "core/runtime_fn_entry.mojo runtime_entry_v1", "layout": "descriptor", "addresses": 6, "ints": 19, "floats": 0},
@@ -245,7 +245,7 @@
       "note": "Lane doors-device (P1): core/resident_scope.mojo resident_close; a handle that is not this thread's open scope is refused by the entry in words."
     },
     {
-      "name": "resident_stats", "python": "bindings/mojolearn/_arena_io.py resident.stats",
+      "name": "resident_stats",
       "doc": "What a resident scope kept: for each family's cache, [uploads, hits] (the uploads made and the calls served from the device), as a JSON object; null when scope is -1 and this thread has no open scope.",
       "signature": ["scope"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"], "process_state": true,
       "entry": {"table": "mojolearn.runtime.v1", "operation": 21, "host": "core/runtime_fn_entry.mojo runtime_entry_v1", "device": "core/runtime_fn_entry.mojo runtime_entry_v1", "layout": "descriptor", "addresses": 6, "ints": 19, "floats": 0},
@@ -259,7 +259,7 @@
       "note": "Lane doors-device (P1): the old block's resident.stats() ({prefix: (uploads, hits)}), core/arena_cache_run.mojo arena_scope_stats."
     },
     {
-      "name": "array_reduce", "python": "bindings/mojolearn/_array.py",
+      "name": "array_reduce",
       "doc": "A reduction of an array of any rank over its elements in storage order, as JSON text: 'min' and 'max' as Python's min and max (the first of equal values; a NaN is skipped unless it is the first element), 'argmax' the index of that maximum, 'sum' the exact integer sum of an integer array or the float64 sum of a float array (fixed blocks of 65536 elements, each summed in order, then the blocks in order). min, max and argmax of an empty array are refused; its sum is 0 or 0.0.",
       "signature": ["a", "what"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.runtime.v1", "operation": 22, "host": "core/runtime_fn_entry.mojo runtime_entry_v1", "device": "core/runtime_fn_entry.mojo runtime_entry_v1", "layout": "descriptor", "addresses": 6, "ints": 19, "floats": 0},
@@ -275,7 +275,7 @@
       "note": "Lane doors-device (2026-12-09; P11 of deleted-doors-audit-RESULT.md): the reductions the Python adapter's Array computed in Python (python_capi/mojolearn_capi/_runtime.py Array.min / max / sum / argmax), moved into the core: core/array_reduce.mojo, the elements split in fixed chunks across the host's cores. The array is host memory on every column, so every column reduces it on the host with the same order. BITS CHANGE against the adapter's left-to-right float sum for an array of more than 65536 elements (the chunked order); min / max / argmax and integer sums are unchanged."
     },
     {
-      "name": "array_astype", "python": "bindings/mojolearn/_array.py",
+      "name": "array_astype",
       "doc": "The elements of a flat array converted to another dtype, in storage order, as the raw bytes of the new elements: float to float rounds to nearest even through float64 (float32 overflows to infinity; float16 refuses a finite value past its range), an integer to float is correctly rounded through float64, float to integer truncates toward zero, and a NaN, an infinity or a value outside the target's range is refused, never wrapped.",
       "signature": ["a", "dtype"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.runtime.v1", "operation": 23, "host": "core/runtime_fn_entry.mojo runtime_entry_v1", "device": "core/runtime_fn_entry.mojo runtime_entry_v1", "layout": "descriptor", "addresses": 6, "ints": 19, "floats": 0},

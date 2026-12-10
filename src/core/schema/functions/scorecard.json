@@ -5,7 +5,6 @@
   "functions": [
     {
       "name": "woe_binning",
-      "python": "bindings/mojolearn/_prep_scorecard.py",
       "doc": "Optimal weight-of-evidence binning of every feature against a binary target (optbinning's OptimalBinning per column).",
       "signature": ["X", "y", "*", "dtype", "prebinning_method", "max_n_prebins", "min_prebin_size", "min_n_bins", "max_n_bins", "min_bin_size", "max_bin_size", "min_bin_n_nonevent", "max_bin_n_nonevent", "min_bin_n_event", "max_bin_n_event", "monotonic_trend", "min_event_rate_diff", "special_codes", "cat_cutoff", "divergence", "solver", "max_pvalue", "gamma", "user_splits", "cat_unknown", "class_weight", "outlier_detector", "split_digits", "outlier_params", "user_splits_fixed", "max_pvalue_policy", "mip_solver", "time_limit", "verbose", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -82,7 +81,6 @@
     },
     {
       "name": "woe_transform",
-      "python": "bindings/mojolearn/_prep_scorecard.py",
       "doc": "Transform values to the WoE, event rate or bin index of their bin (optbinning's OptimalBinning.transform).",
       "signature": ["X", "binning", "*", "metric", "metric_special", "metric_missing", "show_digits", "check_input", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -110,7 +108,6 @@
     },
     {
       "name": "select_features_by_iv",
-      "python": "bindings/mojolearn/_prep_scorecard.py",
       "doc": "The features whose information value is within bounds, highest first (optbinning's BinningProcess selection on iv).",
       "signature": ["binning", "*", "min_iv", "max_iv", "top", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -133,7 +130,6 @@
     },
     {
       "name": "scorecard_points",
-      "python": "bindings/mojolearn/_prep_scorecard.py",
       "doc": "The scorecard points of every bin, from a logistic regression fitted on the WoE values (optbinning's Scorecard).",
       "signature": ["binning", "coef", "intercept", "*", "scaling_method", "scaling_method_params", "intercept_based", "reverse_scorecard", "rounding", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -171,7 +167,6 @@
     },
     {
       "name": "scorecard_score",
-      "python": "bindings/mojolearn/_prep_scorecard.py",
       "doc": "The score of every row: the sum of its bins' points (plus the intercept's points when intercept_based).",
       "signature": ["X", "binning", "points", "*", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -193,7 +188,6 @@
     },
     {
       "name": "population_stability_index",
-      "python": "bindings/mojolearn/_prep_scorecard.py",
       "doc": "Population stability index (PSI) of one variable, the bins taken from the expected sample.",
       "signature": ["expected", "actual", "*", "bins", "strategy", "eps", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -226,7 +220,6 @@
     },
     {
       "name": "characteristic_stability_index",
-      "python": "bindings/mojolearn/_prep_scorecard.py",
       "doc": "Characteristic stability index (CSI) of every column: the PSI of each feature.",
       "signature": ["expected", "actual", "*", "bins", "strategy", "eps", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -261,7 +254,6 @@
     {
       "name": "ks_2samp",
       "python_bunch": {"name": "KstestResult", "tuple": ["statistic", "pvalue"]},
-      "python": "bindings/mojolearn/_prep_scorecard.py",
       "doc": "Two-sample Kolmogorov-Smirnov test of goodness of fit (scipy.stats.ks_2samp), column by column for 2-D samples.",
       "signature": ["data1", "data2", "alternative", "method", "*", "axis", "nan_policy", "keepdims", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -292,7 +284,6 @@
     },
     {
       "name": "scorecard_ks",
-      "python": "bindings/mojolearn/_prep_scorecard.py",
       "doc": "The Kolmogorov-Smirnov statistic of a score between the events (the larger label) and the non-events.",
       "signature": ["y_true", "y_score", "*", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -318,7 +309,6 @@
     },
     {
       "name": "logistic_inference",
-      "python": "bindings/mojolearn/_prep_scorecard.py",
       "doc": "Statsmodels-style inference for a fitted binary LogisticRegression (nothing is refitted).",
       "signature": ["estimator", "X", "y", "*", "cov_type", "alpha", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -365,9 +355,8 @@
     },
     {
       "name": "logistic_conf_int",
-      "python": "mojolearn.logistic_conf_int",
       "doc": "The confidence intervals of a logistic_inference result at another level: params -/+ z(1 - alpha / 2) bse.",
-      "note": "lane wiring-rows (parity-main G08 W2 edge): origin/main's LogitInferenceResults.conf_int(alpha) at a level other than the result's (bindings/prep_scorecard_native_door.mojo:1148-1177 `prep_logit_conf_int`), one call of the fit's own interval body (x_prep/scorecard.mojo `sc_logit_conf_int`); the Python result class's conf_int calls it (python_capi `_field_method`), the stored intervals for None or the result's alpha. Host, O(k).",
+      "note": "lane wiring-rows (parity-main G08 W2 edge): origin/main's LogitInferenceResults.conf_int(alpha) at a level other than the result's (old door prep_scorecard_native_door `prep_logit_conf_int`), one call of the fit's own interval body (x_prep/scorecard.mojo `sc_logit_conf_int`); the Python result class's conf_int calls it (python_capi `_field_method`), the stored intervals for None or the result's alpha. Host, O(k).",
       "signature": ["params", "bse", "alpha", "*", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.preprocessing.scorecard.functions.v1", "operation": 10, "host": "survival/scorecard_fn_entry.mojo scorecard_fn_entry_v1", "layout": "descriptor", "addresses": 28, "ints": 28, "floats": 8},

@@ -5,7 +5,6 @@
   "functions": [
     {
       "name": "vario_estimate",
-      "python": "bindings/mojolearn/geostat.py",
       "doc": "Estimate the empirical variogram of a field, as GSTools' vario_estimate (Matheron or Cressie-Hawkins, isotropic or directional).",
       "signature": ["pos", "field", "bin_edges", "sampling_size", "sampling_seed", "estimator", "latlon", "direction", "angles", "angles_tol", "bandwidth", "no_data", "mask", "mesh_type", "return_counts", "mean", "normalizer", "trend", "fit_normalizer", "*", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -45,7 +44,6 @@
     },
     {
       "name": "standard_bins",
-      "python": "bindings/mojolearn/geostat.py",
       "doc": "Standard bin edges for vario_estimate, as GSTools' standard_bins.",
       "signature": ["pos", "dim", "latlon", "mesh_type", "field_shape", "max_dist", "bin_no", "*", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],

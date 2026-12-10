@@ -8,7 +8,6 @@
       "name": "GCNConv",
       "kind": 12,
       "role": "transformer",
-      "python": "bindings/mojolearn/_cnn_graph.py",
       "doc": "Graph convolution layer, as PyTorch Geometric's GCNConv: out = D^-1/2 (A + I) D^-1/2 X W^T + b.",
       "note": "forward holds x's view for backward (the caller keeps x alive until then); the graph is cached by edge_index (and edge_weight) identity, with a content check unless cached=True.",
       "signature": ["in_channels", "out_channels", "improved", "add_self_loops", "normalize", "bias", "random_state", "numeric_mode", "cached", "device"],
@@ -50,7 +49,6 @@
       "name": "SAGEConv",
       "kind": 13,
       "role": "transformer",
-      "python": "bindings/mojolearn/_cnn_graph.py",
       "doc": "GraphSAGE layer, as PyTorch Geometric's SAGEConv: out = lin_l(aggr_j x_j) + lin_r(x_i).",
       "note": "forward holds x's view (and, with normalize, its output's view) for backward; the sub-layers lin_l / lin are read by Python's dotted names (lin_l.weight_, lin.bias_ ...: the attribute of the sub-layer object, as the layers' BasicBlock conv1.weight_; lane nn-graph2).",
       "signature": ["in_channels", "out_channels", "aggr", "normalize", "root_weight", "bias", "project", "random_state", "numeric_mode", "cached", "device"],
@@ -99,7 +97,6 @@
       "name": "MoEBlock",
       "kind": 15,
       "role": "transformer",
-      "python": "bindings/mojolearn/_x_sequence_moe.py",
       "doc": "Sparse mixture-of-experts feed-forward block, as Mixtral's MixtralSparseMoeBlock.",
       "signature": ["hidden_size", "intermediate_size", "num_experts", "top_k", "norm_topk_prob", "hidden_act", "random_state", "numeric_mode", "*", "device"],
       "words": 10,
@@ -146,7 +143,6 @@
       "name": "Embedding",
       "kind": 16,
       "role": "transformer",
-      "python": "bindings/mojolearn/embedding.py",
       "doc": "Embedding table with a reproducible gather and dense gradient, as torch.nn.Embedding.",
       "signature": ["num_embeddings", "embedding_dim", "padding_idx", "max_norm", "norm_type", "scale_grad_by_freq", "sparse", "weight", "plan", "*", "numeric_mode", "device"],
       "model_file": "mojolearn-embedding-1",
@@ -177,7 +173,7 @@
         {"name": "weight", "block": "FAMILY", "shape": "[v,d]", "dtype": "F32", "doc": "The table."},
         {"name": "num_embeddings", "block": "SCALARS", "at": 0, "as": "I64", "shape": "scalar", "dtype": "F64", "doc": "Number of rows V."},
         {"name": "embedding_dim", "block": "SCALARS", "at": 1, "as": "I64", "shape": "scalar", "dtype": "F64", "doc": "Row width d."},
-        {"name": "padding_idx", "block": "SCALARS", "at": 2, "as": "I64", "none_negative": true, "shape": "scalar", "dtype": "F64", "doc": "The padding row, normalized to [0, V); None when no padding row is set.", "note": "parity-main G07: ints and None as origin/main's door stored them (bindings/embedding_layer_native_door.mojo:691-732: _integer, the negative index plus V, None kept); the member's word is -1 for None (sequence/nn_graph_layer_member.mojo `_embedding_scalars`), read as None by none_negative."}
+        {"name": "padding_idx", "block": "SCALARS", "at": 2, "as": "I64", "none_negative": true, "shape": "scalar", "dtype": "F64", "doc": "The padding row, normalized to [0, V); None when no padding row is set.", "note": "parity-main G07: ints and None as origin/main's door stored them (old door embedding_layer_native_door: _integer, the negative index plus V, None kept); the member's word is -1 for None (sequence/nn_graph_layer_member.mojo `_embedding_scalars`), read as None by none_negative."}
       ]
     },
     {
@@ -185,7 +181,6 @@
       "constructs": "Embedding",
       "kind": 16,
       "role": "transformer",
-      "python": "bindings/mojolearn/embedding.py",
       "doc": "Build an Embedding from an existing (V, d) table, as torch's Embedding.from_pretrained.",
       "conformance_verify": {"none": "A named constructor of Embedding with the same member and words (num_embeddings and embedding_dim taken from the table), so Embedding's lane covers the state it makes."},
       "signature": ["embeddings", "padding_idx", "max_norm", "norm_type", "scale_grad_by_freq", "sparse", "numeric_mode", "plan", "device"],

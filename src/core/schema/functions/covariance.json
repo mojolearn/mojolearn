@@ -5,7 +5,6 @@
   "functions": [
     {
       "name": "empirical_covariance",
-      "python": "covariance.empirical_covariance",
       "doc": "Maximum likelihood covariance estimator: the covariance of X's rows with divisor n_samples.",
       "signature": ["X", "*", "assume_centered"],
       "devices": ["cpu", "gpu"],
@@ -32,7 +31,6 @@
     },
     {
       "name": "shrunk_covariance",
-      "python": "covariance.shrunk_covariance",
       "doc": "Shrink a covariance towards a scaled identity: (1 - shrinkage) emp_cov + shrinkage trace(emp_cov) / d I.",
       "signature": ["emp_cov", "shrinkage"],
       "devices": ["cpu", "gpu"],
@@ -63,7 +61,6 @@
     },
     {
       "name": "ledoit_wolf",
-      "python": "covariance.ledoit_wolf",
       "doc": "The Ledoit-Wolf shrunk covariance of X and its shrinkage coefficient.",
       "signature": ["X", "*", "assume_centered", "block_size"],
       "devices": ["cpu", "gpu"],
@@ -95,7 +92,6 @@
     },
     {
       "name": "ledoit_wolf_shrinkage",
-      "python": "covariance.ledoit_wolf_shrinkage",
       "doc": "The Ledoit-Wolf shrinkage coefficient of X.",
       "signature": ["X", "assume_centered", "block_size"],
       "devices": ["cpu", "gpu"],
@@ -126,7 +122,6 @@
     },
     {
       "name": "oas",
-      "python": "covariance.oas",
       "doc": "The Oracle Approximating Shrinkage covariance of X and its shrinkage coefficient.",
       "signature": ["X", "*", "assume_centered"],
       "devices": ["cpu", "gpu"],
@@ -154,7 +149,6 @@
     },
     {
       "name": "log_likelihood",
-      "python": "covariance.log_likelihood",
       "doc": "The Gaussian log-likelihood of an empirical covariance under a precision matrix.",
       "signature": ["emp_cov", "precision"],
       "devices": ["cpu", "gpu"],

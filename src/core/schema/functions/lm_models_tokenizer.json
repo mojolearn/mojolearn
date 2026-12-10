@@ -4,7 +4,6 @@
   "functions": [
     {
       "name": "pattern_name",
-      "python": "bindings/mojolearn/models/tokenizer.py pattern_name",
       "doc": "The name of a known pre-tokenization pattern spelling ('gpt2', 'llama3' or 'qwen2'), or None for any other value, as JSON text.",
       "signature": ["regex"],
       "devices": ["cpu", "gpu"],
@@ -25,7 +24,6 @@
     },
     {
       "name": "pretokenize",
-      "python": "bindings/mojolearn/models/tokenizer.py pretokenize",
       "doc": "Pre-token boundaries of data (bytes) under a pattern: m + 1 offsets, the first 0 and the last len(data). Every device returns the same offsets.",
       "signature": ["data", "pattern", "*", "device"],
       "devices": ["cpu", "gpu"],
@@ -47,7 +45,7 @@
          "kind_texts": ["TypeError: tokenizer pattern requires an exact str", "TypeError: tokenizer pattern requires an exact str", "TypeError: tokenizer pattern requires an exact str", "", "TypeError: tokenizer pattern requires an exact str", "TypeError: tokenizer pattern requires an exact str", "TypeError: tokenizer pattern requires an exact str", "TypeError: tokenizer pattern requires an exact str"],
          "stage": "construct", "value": "str",
          "doc": "The pre-tokenization pattern: 'gpt2', 'llama3' or 'qwen2'.",
-         "note": "bindings/tokenizer_public_native_door.mojo `_vocab_pattern` :1387 (`_str` :219 for a value that is not a str); the codes are tokenizer/impl/pretokenize.mojo PATTERN_GPT2 0, PATTERN_LLAMA3 1, PATTERN_QWEN2 2."}
+         "note": "old door tokenizer_public_native_door `_vocab_pattern` :1387 (`_str` :219 for a value that is not a str); the codes are tokenizer/impl/pretokenize.mojo PATTERN_GPT2 0, PATTERN_LLAMA3 1, PATTERN_QWEN2 2."}
       ],
       "outputs": [{"name": "offsets", "kind": "data", "dtype": "I64", "shape": "[m]", "pack": {"address": 0}, "capacity": {"int": 0}, "bound": "n + 1", "count": "result", "doc": "The m + 1 boundaries (Python's list of int), the first 0 and the last len(data)."}],
       "conformance": {"refusal": {"param": "pattern", "kind": "str", "value": "gpt4", "text": "ValueError: tokenizer unknown pattern gpt4"}}

@@ -4,7 +4,7 @@
   "note": "Python values in C: accumulate_grads' microbatch_grads (a list of arrays or of lists of arrays) is a NAMED ARRAY LIST whose item 'a' is microbatch a's array, or whose items 'a.j' are its j-th array; mlp_inference_sessions' inputs an UNNAMED ARRAY LIST. Every output is a field of the RESULT the entry mints: arrays float32 in Python's shapes, Python's float a float64 field of rank 0, Python's bool a uint8 field of rank 0, Python's str a TEXT field of one value. A seed of residual_dropout in [2**63, 2**64) does not fit the C int64 value (nn2b-RESULT.md doubt).",
   "functions": [
     {
-      "name": "linear_forward", "python": "bindings/mojolearn/_training_impl.py",
+      "name": "linear_forward",
       "doc": "Linear layer without bias: a @ weight.T, as torch.nn.Linear with bias=False.",
       "signature": ["a", "weight", "numeric_mode", "*", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -22,7 +22,7 @@
       "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
     },
     {
-      "name": "linear_backward", "python": "bindings/mojolearn/_training_impl.py",
+      "name": "linear_backward",
       "doc": "Gradients (da, dweight) of linear_forward.",
       "signature": ["dc", "a", "weight", "numeric_mode", "*", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -43,7 +43,7 @@
       ]
     },
     {
-      "name": "rms_norm_forward", "python": "bindings/mojolearn/_training_impl.py",
+      "name": "rms_norm_forward",
       "doc": "RMS normalization of each row: weight * x / sqrt(mean(x**2) + eps).",
       "signature": ["x", "weight", "eps", "numeric_mode", "*", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -61,7 +61,7 @@
       "outputs": [{"name": "y", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "(M, D) float32."}]
     },
     {
-      "name": "rms_norm_backward", "python": "bindings/mojolearn/_training_impl.py",
+      "name": "rms_norm_backward",
       "doc": "Gradients (dx, dweight) of rms_norm_forward.",
       "signature": ["dy", "x", "weight", "eps", "numeric_mode", "*", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -84,7 +84,7 @@
       "conformance": {"verify": {"note": "lane coverage (2026-12-08): the core verify's lane, two rows of three features, eps 1e-6, weight [2, 1, 0.5]", "values": [{"key": "eps", "kind": "float", "number": 1e-06}], "arrays": [{"key": "dy", "dtype": "F32", "rows": 2, "cols": 3, "data": [1, -1, 0.5, 0.25, 2, -1]}, {"key": "x", "dtype": "F32", "rows": 2, "cols": 3, "data": [1, 3, 2, -1, 0.5, 2]}, {"key": "weight", "dtype": "F32", "rows": 3, "cols": 0, "data": [2, 1, 0.5]}]}}
     },
     {
-      "name": "embedding_forward", "python": "bindings/mojolearn/_training_impl.py",
+      "name": "embedding_forward",
       "doc": "Embedding lookup: weight[ids].",
       "signature": ["weight", "ids", "numeric_mode", "*", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -101,7 +101,7 @@
       "outputs": [{"name": "y", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "(N, D) float32."}]
     },
     {
-      "name": "embedding_backward", "python": "bindings/mojolearn/_training_impl.py",
+      "name": "embedding_backward",
       "doc": "Gradient of embedding_forward with respect to the table: rows with equal ids summed in a fixed ascending order.",
       "signature": ["dy", "ids", "vocab", "numeric_mode", "*", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -119,7 +119,7 @@
       "outputs": [{"name": "dweight", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "(vocab, D) float32."}]
     },
     {
-      "name": "accumulation_is_aligned", "python": "bindings/mojolearn/_training_impl.py",
+      "name": "accumulation_is_aligned",
       "doc": "Whether accumulation_steps microbatches over tokens tokens, combined by accumulate_grads, give the same weight-gradient bits as one unsplit batch.",
       "signature": ["tokens", "accumulation_steps", "numeric_mode"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -134,7 +134,7 @@
       "outputs": [{"name": "aligned", "kind": "data", "dtype": "U8", "shape": "[...]", "entry": true, "text": "bool", "doc": "A bool: 1 when the split is exact, else 0 (rank 0)."}]
     },
     {
-      "name": "accumulate_grads", "python": "bindings/mojolearn/_training_impl.py",
+      "name": "accumulate_grads",
       "doc": "Combine microbatch gradients into one by a balanced tree in ascending microbatch order.",
       "signature": ["microbatch_grads", "tokens", "numeric_mode", "*", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -151,7 +151,7 @@
       "outputs": [{"name": "combined", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "per_item": "microbatch_grads", "doc": "The combined gradient: field 'combined' when each microbatch is one array, else 'combined_<j>' per tensor (Python's list), each of its tensor's shape."}]
     },
     {
-      "name": "chunked_lm_head_loss", "python": "bindings/mojolearn/_training_impl.py",
+      "name": "chunked_lm_head_loss",
       "doc": "Mean cross-entropy of a language-model head without materializing the logits, and optionally its gradients.",
       "signature": ["hidden", "weight", "targets", "return_grad", "numeric_mode", "*", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -174,7 +174,7 @@
       ]
     },
     {
-      "name": "mlp_inference_sessions", "python": "bindings/mojolearn/_training_impl.py",
+      "name": "mlp_inference_sessions",
       "doc": "Run several independent batches of rows through one Linear-ReLU-Linear model; the logits of all sessions concatenated in order.",
       "signature": ["inputs", "weight1", "bias1", "weight2", "bias2", "numeric_mode", "*", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -194,7 +194,7 @@
       "outputs": [{"name": "logits", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "(sum of rows_i, out_width) float32."}]
     },
     {
-      "name": "residual_dropout", "python": "bindings/mojolearn/_residual_dropout_impl.py",
+      "name": "residual_dropout",
       "doc": "residual + dropout(values) as one explicit layer.",
       "signature": ["values", "residual", "*", "p", "seed", "stream", "offset", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -215,7 +215,7 @@
       "outputs": [{"name": "y", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "residual + dropout(values), float32, the shape of values."}]
     },
     {
-      "name": "residual_dropout_backward", "python": "bindings/mojolearn/_residual_dropout_impl.py",
+      "name": "residual_dropout_backward",
       "doc": "(d_values, d_residual) for the explicit residual layer: pass the forward's p, seed, stream and offset.",
       "signature": ["gradient", "*", "p", "seed", "stream", "offset", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -238,7 +238,7 @@
       ]
     },
     {
-      "name": "numeric_mode_used", "python": "bindings/mojolearn/_training_impl.py",
+      "name": "numeric_mode_used",
       "doc": "The numeric mode the training functions of this library run in ('identical' or 'fast').",
       "signature": ["numeric_mode"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -252,7 +252,7 @@
       "conformance": {"verify_none": "The answer names this library's own numeric mode, which differs by design between an identical and a fast library."}
     },
     {
-      "name": "vendor_used", "python": "bindings/mojolearn/_training_impl.py",
+      "name": "vendor_used",
       "doc": "The accelerator API of the training functions of this library: 'metal', 'cuda', 'hip', or 'cpu' for the CPU column.",
       "signature": ["numeric_mode"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],

@@ -1,11 +1,10 @@
 {
   "module": "conformal",
   "source": "lane P3-F6a FN-CONFCAUSAL (2026-12-06), docs/plans/C_LIBRARY_PASS3_SPEC.md section 4 and row F6a of 7.1: the ten array-level functions of mojolearn.conformal (bindings/mojolearn/conformal.py __all__; the four estimator wrappers are lane E3b's CONFORMAL member family) through the generic C function call. Every row is SERVED by the typed entry conformal/fn_entry.mojo (the door's sequence of bindings/conformal_array_door.mojo moved into core), which runs the conformal request on the column's run entry: conformal/host_entry.mojo on the CPU column, conformal/native_entry.mojo on a GPU column (conformal/function_rows_f6a.mojo).",
-  "note": "Arrays: float64 (cast once by the core from float32 / int32 / int64, as the door's admit_family_f64); the vectors take (n,) or (n, 1). The interval and set blocks are taken as given, never cast (the door reads them in place). Refusal texts are the door's (bindings/conformal_array_door.mojo, bindings/conformal_unpack.mojo); where the Python words were not traced the text says it is the C API's (p3-f6a-RESULT.md DOUBTS). Shape symbols: each array has its own (the entry checks the lengths in the door's words and order); 'two' and 'one' are the outputs' constant extents, 'l' the level count (p3-f6a-RESULT.md SHARED NEEDS N1, N2).",
+  "note": "Arrays: float64 (cast once by the core from float32 / int32 / int64, as the door's admit_family_f64); the vectors take (n,) or (n, 1). The interval and set blocks are taken as given, never cast (the door reads them in place). Refusal texts are the door's (old door conformal_array_door, old door conformal_unpack); where the Python words were not traced the text says it is the C API's (p3-f6a-RESULT.md DOUBTS). Shape symbols: each array has its own (the entry checks the lengths in the door's words and order); 'two' and 'one' are the outputs' constant extents, 'l' the level count (p3-f6a-RESULT.md SHARED NEEDS N1, N2).",
   "functions": [
     {
       "name": "split_conformal_interval",
-      "python": "bindings/mojolearn/conformal.py",
       "doc": "Split conformal prediction intervals for regression (MAPIE's split method).",
       "signature": ["y_pred", "y_conformalize", "y_pred_conformalize", "*", "confidence_level", "conformity_score", "sigma", "sigma_conformalize", "allow_infinite_bounds", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -34,7 +33,6 @@
     },
     {
       "name": "split_conformal_set",
-      "python": "bindings/mojolearn/conformal.py",
       "doc": "Split conformal prediction sets for classification (LAC, APS, RAPS).",
       "signature": ["y_pred_proba", "y_conformalize", "y_pred_proba_conformalize", "*", "confidence_level", "conformity_score", "include_last_label", "k_reg", "lambda_reg", "random_state", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -63,7 +61,6 @@
     },
     {
       "name": "regression_coverage_score",
-      "python": "bindings/mojolearn/conformal.py",
       "doc": "Share of rows whose target lies inside its interval, per confidence level (MAPIE's metric).",
       "signature": ["y_true", "y_intervals", "*", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -83,7 +80,6 @@
     },
     {
       "name": "regression_mean_width_score",
-      "python": "bindings/mojolearn/conformal.py",
       "doc": "Mean interval width (upper minus lower bound), per confidence level (MAPIE's metric).",
       "signature": ["y_intervals", "*", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -102,7 +98,6 @@
     },
     {
       "name": "classification_coverage_score",
-      "python": "bindings/mojolearn/conformal.py",
       "doc": "Share of rows whose true class is in its prediction set, per confidence level (MAPIE's metric).",
       "signature": ["y_true", "y_pred_set", "*", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -122,7 +117,6 @@
     },
     {
       "name": "classification_mean_width_score",
-      "python": "bindings/mojolearn/conformal.py",
       "doc": "Mean prediction-set size, per confidence level (MAPIE's metric).",
       "signature": ["y_pred_set", "*", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -141,7 +135,6 @@
     },
     {
       "name": "conformal_folds",
-      "python": "bindings/mojolearn/conformal.py",
       "doc": "The fold of every row for cross-conformal prediction (KFold(shuffle=True) sizes, a counter-based shuffle).",
       "signature": ["n_samples", "n_splits", "*", "random_state", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -162,7 +155,6 @@
     },
     {
       "name": "cross_conformal_interval",
-      "python": "bindings/mojolearn/conformal.py",
       "doc": "Cross-conformal (CV+, jackknife+) prediction intervals from out-of-fold predictions.",
       "signature": ["y_true", "y_pred_oof", "folds", "y_pred_folds", "*", "y_pred", "confidence_level", "method", "allow_infinite_bounds", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -191,7 +183,6 @@
     },
     {
       "name": "conformalized_quantile_interval",
-      "python": "bindings/mojolearn/conformal.py",
       "doc": "Conformalized quantile regression (CQR) intervals from a lower and an upper quantile model's predictions.",
       "signature": ["y_pred_low", "y_pred_high", "y_conformalize", "y_pred_low_conformalize", "y_pred_high_conformalize", "*", "confidence_level", "symmetric_correction", "allow_infinite_bounds", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -219,7 +210,6 @@
     },
     {
       "name": "adaptive_conformal_interval",
-      "python": "bindings/mojolearn/conformal.py",
       "doc": "Adaptive conformal inference (ACI) for a time series of predictions.",
       "signature": ["y_true", "y_pred", "*", "confidence_level", "gamma", "window", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],

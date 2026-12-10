@@ -5,7 +5,6 @@
   "functions": [
     {
       "name": "matmul",
-      "python": "bindings/mojolearn/_linalg_impl.py",
       "doc": "Float32 matrix product op(a) @ op(b) under the profile mojolearn.identical.gemm.fp32.v1 (NN, NT, TN); by default the identical build is required. In fast mode on NVIDIA and AMD GPUs (identical=False), float64 a and b give a float64 product.",
       "signature": ["a", "b", "*", "transpose_a", "transpose_b", "out", "identical", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -30,7 +29,6 @@
     },
     {
       "name": "numeric_mode",
-      "python": "bindings/mojolearn/_linalg_impl.py",
       "doc": "The numeric mode of this library's linalg kernels ('identical' or 'fast'), checked against its GEMM profile.",
       "signature": [],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -44,7 +42,6 @@
     },
     {
       "name": "profile",
-      "python": "bindings/mojolearn/_linalg_impl.py",
       "doc": "The matrix-product profile of this library: profile, profile_version, numeric_mode, identity_claimed, dtype, ops, contract, kernel, oracle, certified_shapes, certified_vendors, certification_source, binary.",
       "signature": [],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -74,7 +71,6 @@
     },
     {
       "name": "require_identical",
-      "python": "bindings/mojolearn/_linalg_impl.py",
       "doc": "Refuse (RuntimeError) unless this library is the identical build.",
       "signature": [],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -86,7 +82,6 @@
     },
     {
       "name": "to_bf16",
-      "python": "bindings/mojolearn/_linalg_impl.py",
       "doc": "Float32 to bfloat16 bits (subnormals flushed, then round to nearest even), the input format of matmul_bf16.",
       "signature": ["x", "*", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -105,7 +100,6 @@
     },
     {
       "name": "from_bf16",
-      "python": "bindings/mojolearn/_linalg_impl.py",
       "doc": "Bfloat16 bits to float32, exactly.",
       "signature": ["bits", "*", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -124,7 +118,6 @@
     },
     {
       "name": "quantize_int8",
-      "python": "bindings/mojolearn/_linalg_impl.py",
       "doc": "A 2-D float32 matrix to int8 codes with one power-of-two exponent per row (profile mojolearn.identical.gemm.int8i32.v1).",
       "signature": ["x", "*", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -144,7 +137,6 @@
     },
     {
       "name": "dequantize_int8",
-      "python": "bindings/mojolearn/_linalg_impl.py",
       "doc": "Recover float32 values codes * 2**exponents[row] exactly from quantize_int8's output.",
       "signature": ["codes", "exponents", "*", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -164,7 +156,6 @@
     },
     {
       "name": "matmul_bf16",
-      "python": "bindings/mojolearn/_linalg_impl.py",
       "doc": "Matrix product with bfloat16 operands (b bf16 bits; a float32 or bf16 bits), float32 output, profile mojolearn.identical.gemm.bf16f32.v1.",
       "signature": ["a", "b", "*", "transpose_a", "transpose_b", "out", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -188,7 +179,6 @@
     },
     {
       "name": "matmul_int8",
-      "python": "bindings/mojolearn/_linalg_impl.py",
       "doc": "Matrix product a @ b.T with int8 operands (a float32 matrix quantized by the profile, or codes with exponents), float32 output, profile mojolearn.identical.gemm.int8i32.v1.",
       "signature": ["a", "b", "*", "out", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -211,7 +201,6 @@
     },
     {
       "name": "quantize_int15",
-      "python": "bindings/mojolearn/_linalg_impl.py",
       "doc": "A 2-D float32 matrix to fifteen-bit codes stored as two int8 planes (hi, lo) and one exponent per row (profile mojolearn.identical.gemm.int15i64.v1).",
       "signature": ["x", "*", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -232,7 +221,6 @@
     },
     {
       "name": "dequantize_int15",
-      "python": "bindings/mojolearn/_linalg_impl.py",
       "doc": "Recover float32 values (hi * 128 + lo) * 2**exponents[row] from quantize_int15's output.",
       "signature": ["hi", "lo", "exponents", "*", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -253,7 +241,6 @@
     },
     {
       "name": "matmul_int15",
-      "python": "bindings/mojolearn/_linalg_impl.py",
       "doc": "Matrix product a @ b.T with fifteen-bit operands (a float32 matrix quantized by the profile, or hi / lo planes with exponents), float32 output; k at most 65536.",
       "signature": ["a", "b", "*", "out", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -278,7 +265,6 @@
     },
     {
       "name": "qr",
-      "python": "bindings/mojolearn/_linalg_impl.py",
       "doc": "QR decomposition as numpy.linalg.qr; the default mode 'r' returns R only ('reduced' and 'complete' give Q and R, 'raw' h and tau).",
       "signature": ["a", "mode", "*", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -303,7 +289,6 @@
     },
     {
       "name": "eigh",
-      "python": "bindings/mojolearn/_linalg_impl.py",
       "doc": "Eigenvalues (ascending) and unit eigenvectors of a symmetric matrix read from one triangle, as numpy.linalg.eigh (round-robin Jacobi; each vector's sign fixed by a deterministic rule).",
       "signature": ["a", "UPLO", "*", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -324,7 +309,6 @@
     },
     {
       "name": "svdvals",
-      "python": "bindings/mojolearn/_linalg_impl.py",
       "doc": "Singular values in descending order, as numpy.linalg.svdvals (a wide matrix through its transpose).",
       "signature": ["a", "*", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -344,7 +328,6 @@
     },
     {
       "name": "svd",
-      "python": "bindings/mojolearn/_linalg_impl.py",
       "doc": "Singular value decomposition as numpy.linalg.svd: U, S (descending), Vh with deterministic signs; compute_uv=False gives S only; hermitian=True goes through eigh.",
       "signature": ["a", "full_matrices", "compute_uv", "hermitian", "*", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -370,7 +353,6 @@
     },
     {
       "name": "expm",
-      "python": "bindings/mojolearn/_pmx_numerics.py",
       "doc": "Matrix exponential (scipy.linalg.expm: scaling and squaring with a Pade approximant) of a matrix or a stack of matrices up to 17 x 17.",
       "signature": ["A", "*", "numeric_mode", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -391,7 +373,6 @@
     },
     {
       "name": "expm_multiply",
-      "python": "bindings/mojolearn/_pmx_numerics.py",
       "doc": "The action of the matrix exponential exp(t A) @ B (scipy.sparse.linalg.expm_multiply for a vector B), at one time, a 1-D array of times or a start / stop / num grid, with an optional constant input u.",
       "signature": ["A", "B", "start", "stop", "num", "endpoint", "traceA", "*", "t", "u", "numeric_mode", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],

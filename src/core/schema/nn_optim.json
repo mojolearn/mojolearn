@@ -8,7 +8,6 @@
       "name": "SGD",
       "kind": 0, "role": "spec",
       "unknown_text": "TypeError: mojolearn.SGD: unexpected keyword {key}=. This surface takes only the parameters in its WHAT IS HONORED table; an unknown keyword is refused rather than ignored, because a keyword that is accepted and does nothing is a caller who believes something about their run that is not true (python/mojolearn/_training_impl.py)",
-      "python": "bindings/mojolearn/_training_impl.py",
       "admit": "training/optim_member.mojo optim_member_v2",
       "conformance_verify": {"construct": {"lr": 0.5, "momentum": 0.5}, "fit": false, "calls": [
         {"method": "bind_params", "arrays": [{"name": "params", "dtype": "F32", "shape": [2, 3], "values": [0.5, -1.0, 0.25, 1.5, 0.0, -0.5]}]},
@@ -130,7 +129,6 @@
       "name": "Adam",
       "kind": 1, "role": "spec",
       "unknown_text": "TypeError: mojolearn.Adam: unexpected keyword {key}=. This surface takes only the parameters in its WHAT IS HONORED table; an unknown keyword is refused rather than ignored, because a keyword that is accepted and does nothing is a caller who believes something about their run that is not true (python/mojolearn/_training_impl.py)",
-      "python": "bindings/mojolearn/_training_impl.py",
       "admit": "training/optim_member.mojo optim_member_v2",
       "same_methods_as": "SGD",
       "conformance_verify": {"construct": {"lr": 0.5}, "fit": false, "calls": [
@@ -193,7 +191,6 @@
       "name": "AdamW",
       "kind": 2, "role": "spec",
       "unknown_text": "TypeError: mojolearn.AdamW: unexpected keyword {key}=. This surface takes only the parameters in its WHAT IS HONORED table; an unknown keyword is refused rather than ignored, because a keyword that is accepted and does nothing is a caller who believes something about their run that is not true (python/mojolearn/_training_impl.py)",
-      "python": "bindings/mojolearn/_training_impl.py",
       "admit": "training/optim_member.mojo optim_member_v2",
       "same_methods_as": "SGD",
       "same_params_as": "Adam",
@@ -206,12 +203,11 @@
       "signature": ["params", "lr", "betas", "eps", "weight_decay", "lr_schedule", "accumulation_steps", "maximize", "resident", "*", "numeric_mode", "device"],
       "words": 15, "fixed": {"0": 2},
       "same_attributes_as": "Adam",
-      "note": "same_params_as Adam with param_defaults (weight_decay 0.01, bindings/mojolearn/_training_impl.py:624); same_methods_as SGD; same_attributes_as Adam: GEN copies the named estimator's entries in this file, the class name put in their texts (one rule: WIRING)"
+      "note": "same_params_as Adam with param_defaults (weight_decay 0.01, old mojolearn._training_impl); same_methods_as SGD; same_attributes_as Adam: GEN copies the named estimator's entries in this file, the class name put in their texts (one rule: WIRING)"
     },
     {
       "name": "RMSprop",
       "kind": 3, "role": "spec",
-      "python": "bindings/mojolearn/_x_sequence_optim.py",
       "admit": "training/optim_member.mojo optim_member_v2",
       "conformance_verify": {"construct": {"lr": 0.25, "momentum": 0.5, "centered": true}, "fit": false, "calls": [
         {"method": "bind_params", "arrays": [{"name": "params", "dtype": "F32", "shape": [6], "values": [0.5, -1.0, 0.25, 1.5, 0.0, -0.5]}]},
@@ -281,7 +277,6 @@
     {
       "name": "Adagrad",
       "kind": 4, "role": "spec",
-      "python": "bindings/mojolearn/_x_sequence_optim.py",
       "admit": "training/optim_member.mojo optim_member_v2",
       "same_methods_as": "RMSprop",
       "conformance_verify": {"construct": {"lr": 0.25, "initial_accumulator_value": 0.5}, "fit": false, "calls": [
@@ -314,7 +309,6 @@
     {
       "name": "Lion",
       "kind": 5, "role": "spec",
-      "python": "bindings/mojolearn/_x_sequence_optim.py",
       "admit": "training/optim_member.mojo optim_member_v2",
       "same_methods_as": "RMSprop",
       "conformance_verify": {"construct": {"lr": 0.25, "weight_decay": 0.5}, "fit": false, "calls": [
@@ -345,7 +339,6 @@
     {
       "name": "Adafactor",
       "kind": 6, "role": "spec",
-      "python": "bindings/mojolearn/_x_sequence_optim.py",
       "admit": "training/optim_member.mojo optim_member_v2",
       "conformance_verify": {"construct": {"lr": 0.25}, "fit": false, "calls": [
         {"method": "bind_params", "arrays": [{"name": "params", "dtype": "F32", "shape": [2, 3], "values": [0.5, -1.0, 0.25, 1.5, 0.0, -0.5]}]},
@@ -375,7 +368,7 @@
         {"name": "set_lr", "op": "PREDICT", "query": 12, "admit": "training/optim_member.mojo optim_member_v2", "python_property_setter": "lr", "params": [{"name": "value", "type": "ignored", "required": true, "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "float", "doc": "The new learning rate."}], "outputs": [{"name": "none", "kind": "none"}]},
         {"name": "set_lr_schedule", "op": "PREDICT", "query": 13, "admit": "training/optim_member.mojo optim_member_v2", "python_property_setter": "lr_schedule", "python_property_deleter": true, "params": [{"name": "value", "type": "estimator", "fitted": "borrow", "family": "NN_SCHEDULE", "required": true, "default": null, "kind_texts": ["TypeError: lr_schedule must be a built-in schedule or None", "TypeError: lr_schedule must be a built-in schedule or None", "TypeError: lr_schedule must be a built-in schedule or None", "TypeError: lr_schedule must be a built-in schedule or None", "", "TypeError: lr_schedule must be a built-in schedule or None", "TypeError: lr_schedule must be a built-in schedule or None", "TypeError: lr_schedule must be a built-in schedule or None", ""], "stage": "call", "value": "estimator|None", "doc": "A built-in learning-rate schedule; None: the constant learning rate."}], "outputs": [{"name": "none", "kind": "none"}]},
         {"name": "set_t", "op": "PREDICT", "query": 14, "admit": "training/optim_member.mojo optim_member_v2", "python_property_setter": "t", "params": [{"name": "value", "type": "ignored", "required": true, "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "int", "doc": "The number of steps taken, which the next step continues from."}], "outputs": [{"name": "none", "kind": "none"}]},
-        {"name": "set_state", "op": "PREDICT", "query": 15, "admit": "training/optim_member.mojo optim_member_v2", "python_property_setter": "state", "arrays": [], "named": true, "params": [{"name": "which", "type": "ignored", "default": 0, "python_hidden": true, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "int", "doc": "Which buffers are set: 0, the whole state (its buffers by name, as the state attribute lists them)."}], "outputs": [{"name": "none", "kind": "none"}], "note": "lane api-fix (api-parity2-a row 54; the old _ResidentState.state setter, bindings/mojolearn/_x_sequence_optim.py:47 at 216b2387dc): the per-parameter factors by the names state_items answers, <i>.row_var and <i>.col_var for a matrix parameter, <i>.variance for a vector (training/optim_member.mojo `_set_state`, Adafactor's branch: FOR core10)."},
+        {"name": "set_state", "op": "PREDICT", "query": 15, "admit": "training/optim_member.mojo optim_member_v2", "python_property_setter": "state", "arrays": [], "named": true, "params": [{"name": "which", "type": "ignored", "default": 0, "python_hidden": true, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "int", "doc": "Which buffers are set: 0, the whole state (its buffers by name, as the state attribute lists them)."}], "outputs": [{"name": "none", "kind": "none"}], "note": "lane api-fix (api-parity2-a row 54; the old _ResidentState.state setter, old mojolearn._x_sequence_optim at 216b2387dc): the per-parameter factors by the names state_items answers, <i>.row_var and <i>.col_var for a matrix parameter, <i>.variance for a vector (training/optim_member.mojo `_set_state`, Adafactor's branch: FOR core10)."},
         {"name": "state_dict", "op": "PREDICT", "query": 4, "admit": "training/optim_member.mojo optim_member_v2", "params": [], "outputs": [], "note": "refused in Python's words: Adafactor exposes state, without an optimizer checkpoint method"},
         {"name": "state_items", "op": "PREDICT", "query": 17, "admit": "training/optim_member.mojo optim_member_v2", "python_hidden": true, "params": [],
          "outputs": [{"name": "state", "kind": "data", "dtype": "F32", "rank": "any", "named": true, "note": "<i>.row_var and <i>.col_var for a matrix parameter, <i>.variance for a vector (lane parity-nn: the attribute state's read, list_of.method)"}]},
@@ -412,13 +405,12 @@
     {
       "name": "LAMB",
       "kind": 7, "role": "spec",
-      "python": "bindings/mojolearn/_x_sequence_optim.py",
       "admit": "training/optim_member.mojo optim_member_v2",
       "conformance_verify": {"construct": {"lr": 0.25}, "fit": false, "calls": [
         {"method": "bind_params", "arrays": [{"name": "params", "dtype": "F32", "shape": [6], "values": [0.5, -1.0, 0.25, 1.5, 0.0, -0.5]}]},
         {"method": "step", "arrays": [{"name": "params", "dtype": "F32", "shape": [6], "values": [0.5, -1.0, 0.25, 1.5, 0.0, -0.5]}, {"name": "grads", "dtype": "F32", "shape": [6], "values": [0.25, 0.5, -0.5, 1.0, -0.25, 0.125]}]},
         {"method": "state_dict", "digest": true}]},
-      "note": "lane parity-nn: RMSprop's methods (no longer same_methods_as: a copy is made only when the class has none) and set_flags, Python's `flags = _word(8)` property setter (bindings/mojolearn/_x_sequence_optim.py:495; training/optim_member.mojo Q_SET_FLAGS).",
+      "note": "lane parity-nn: RMSprop's methods (no longer same_methods_as: a copy is made only when the class has none) and set_flags, Python's `flags = _word(8)` property setter (old mojolearn._x_sequence_optim; training/optim_member.mojo Q_SET_FLAGS).",
       "methods": [
         {"name": "bind_params", "op": "PREDICT", "query": 0, "admit": "training/optim_member.mojo optim_member_v2", "python_hidden": true,
          "arrays": [{"name": "params", "role": "inout", "dtypes": ["F32"], "rank": [0, 8], "variadic": true}], "params": [], "outputs": [{"name": "none", "kind": "none"}]},
@@ -485,7 +477,6 @@
     {
       "name": "Adamax",
       "kind": 8, "role": "spec",
-      "python": "bindings/mojolearn/_x_sequence_optim.py",
       "admit": "training/optim_member.mojo optim_member_v2",
       "same_methods_as": "RMSprop",
       "conformance_verify": {"construct": {"lr": 0.25}, "fit": false, "calls": [
@@ -516,7 +507,6 @@
     {
       "name": "NAdam",
       "kind": 9, "role": "spec",
-      "python": "bindings/mojolearn/_x_sequence_optim.py",
       "admit": "training/optim_member.mojo optim_member_v2",
       "same_methods_as": "RMSprop",
       "conformance_verify": {"construct": {"lr": 0.25, "decoupled_weight_decay": true, "weight_decay": 0.5}, "fit": false, "calls": [
@@ -550,7 +540,6 @@
       "name": "GradScaler",
       "modules": ["nn"],
       "kind": 11, "role": "spec",
-      "python": "torch.amp.GradScaler (reference; the old package had none)",
       "admit": "training/optim_member.mojo optim_member_v2",
       "note": "lane mixed-precision2 (2026-12-07): torch.amp.GradScaler over this family's optimizers; the numbers are Sequential.compile(grad_scaler=)'s element bodies (autograd/amp_ops.mojo op_amp_unscale, op_amp_update) over the caller's host arrays (autograd/amp_scaler.mojo). GRAMMAR THIS ENTRY NEEDS (lane mixed-precision2 RESULT, WIRING): array `held_by: \"optimizer\"` (step's params are the held arrays of the optimizer the call names, as `held: true` names self's).",
       "conformance_verify": {"construct": {"init_scale": 4.0, "growth_interval": 1}, "fit": false, "calls": [
@@ -609,7 +598,6 @@
       "name": "ParamGroup",
       "modules": ["nn"],
       "kind": 10, "role": "spec",
-      "python": "mojolearn.nn.ParamGroup",
       "note": "Python takes a dict; its adapter lifts each dict of a param_groups argument into this spec value (python_dict_lift). unknown_kept (lane nn-gaps2, checks-c gap 5): a key ParamGroup has no param for ('lrr', 'colour', 'schedule', 'clip_grad_norm', 'max_grad_norm') is KEPT in the state's named values, as a torch param_groups dict keeps it, and its receiver refuses it in the old door's words when it reads the group (autograd/nn_pg.mojo pg_admit_key: param_groups[<g>]: unknown parameter group key '<k>', or '<k>' is optimizer-wide; autograd/sequential_compile_admit.mojo _pg_put: 'max_grad_norm' is optimizer-wide); the schema's generic unexpected-keyword refusal shadowed those words.",
       "receivers": ["SGD.bind_params.groups", "Adam.bind_params.groups", "AdamW.bind_params.groups", "ops.Session.param_group_optimizer.param_groups", "Sequential.compile.param_groups"],
       "conformance_verify": {"none": "A spec value with no method; its readers' lanes (SGD with groups, Session.param_group_optimizer, Sequential.compile) cover it."},

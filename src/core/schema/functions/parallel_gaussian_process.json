@@ -3,7 +3,7 @@
   "source": "lane P1b MULTI-GPU-REST (2026-12-07; docs/plans/C_LIBRARY_PASS3_SPEC.md 5.4, row P1b of section 7): the two functions of bindings/mojolearn/parallel_gaussian_process.py __all__; the old door bindings/parallel_shard_native_door.mojo `_gpc_admit` :529, `_fit_gpc` :554, `_predict_gpc` :609 and their typed rules parallel/parallel_shard_native_run.mojo (gpc_*). ONE typed entry: parallel/parallel_fn_entry.mojo (ops 10, 11), routed by parallel/function_rows_p1b.mojo. The fit is the member's own one-vs-rest fit under the device plan bound to the tuple; the prediction's row blocks go to the devices, each answered by its own fitted copy.",
   "functions": [
     {
-      "name": "fit_gaussian_process_classifier", "python": "bindings/mojolearn/parallel_gaussian_process.py fit_gaussian_process_classifier",
+      "name": "fit_gaussian_process_classifier",
       "doc": "Fit a GaussianProcessClassifier with its one-vs-rest class fits spread over the devices; the fitted model equals a one-device fit.",
       "signature": ["estimator", "X", "y", "*", "devices"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -25,7 +25,7 @@
       "conformance": {"verify_none": "Its lane is the first succeeding case of capi/tests/function_estimator_cases_p1b.json (a made, and where needed fitted, estimator state: core/core_verify.mojo _function_with_states), which the generator reads once WIRING W-VERIFY of lane p1b2 is in."}
     },
     {
-      "name": "predict_gaussian_process_classifier", "python": "bindings/mojolearn/parallel_gaussian_process.py predict_gaussian_process_classifier",
+      "name": "predict_gaussian_process_classifier",
       "doc": "Predict with a fitted GaussianProcessClassifier, the rows spread over the devices: estimator.predict(X) or estimator.predict_proba(X).",
       "signature": ["estimator", "X", "*", "devices", "method"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],

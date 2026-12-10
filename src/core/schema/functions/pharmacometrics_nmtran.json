@@ -4,7 +4,6 @@
   "functions": [
     {
       "name": "read_nmtran",
-      "python": "bindings/mojolearn/_pmx_estimator.py read_nmtran",
       "doc": "Read a NONMEM control stream (NM-TRAN) into the estimator's model specification, returned as its JSON text.",
       "signature": ["control_stream"],
       "devices": ["cpu", "gpu"],
@@ -15,7 +14,7 @@
         {"name": "control_stream", "type": "ignored", "required": true, "default": null,
          "kind_texts": ["TypeError: the control stream must be a str: its text, or the path of its file (pass str(path) for a path object)", "TypeError: the control stream must be a str: its text, or the path of its file (pass str(path) for a path object)", "TypeError: the control stream must be a str: its text, or the path of its file (pass str(path) for a path object)", "", "TypeError: the control stream must be a str: its text, or the path of its file (pass str(path) for a path object)"],
          "stage": "construct", "value": "str", "doc": "The control stream's text (anything holding a newline or a '$'), or the path of its file.",
-         "note": "Lent to the entry as its UTF-8 bytes (\"texts\"); the kind texts are bindings/nlme_nmtran_door.mojo:36-38's."}
+         "note": "Lent to the entry as its UTF-8 bytes (\"texts\"); the kind texts are old door nlme_nmtran_door's."}
       ],
       "texts": [{"param": "control_stream", "address": 0, "length": {"int": 0}}],
       "outputs": [

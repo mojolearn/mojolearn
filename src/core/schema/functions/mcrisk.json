@@ -1,10 +1,10 @@
 {
   "module": "mcrisk",
   "source": "lane P3-F5 FN-SCI (2026-12-06), docs/plans/C_LIBRARY_PASS3_SPEC.md section 4 and row F5 of 7.1: the 20 public functions of mojolearn.mcrisk (bindings/mojolearn/mcrisk.py; the five copulas are classes, not functions) through the generic C function call, on the typed entry mcrisk/mcrisk_fn_entry.mojo (the door bindings/mcrisk_native_door.mojo's sequence: mcrisk/mcrisk_run.mojo, mcrisk/risk.mojo and mcrisk/api.mojo called), which runs the column's table mojolearn.mcrisk.native.v1 (the route row's companion).",
-  "note": "THE C FORM (audit-p3-f5): every array is of any rank in the caller's own shape (rank_pack / extents_pack, audit-p3-f3b SN1; a Python float is a rank-0 array), broadcast by the door's McBroadcast; flag is a str or a list of str (MOJOLEARN_VALUE_TEXTS), told apart by the texts entry's item count (audit-p3-f2b SN5), never by a separator in the text. The entry mints every RESULT (entry_result, audit-p3-f3b SN2) with Python's fields and ranks: an all-scalar closed form answers a float64 rank-0 field (Python's float); a 1-D pnl answers float64 scalars, a 2-D pnl (m,) float32 arrays; the price functions' price / stderr are float64 scalars and n_paths an int64; monte_carlo_var's pnl is a field only with return_pnl. df None is the none_flag_word int 70. The door reads its scalars with Python's float(), int() and bool() (bindings/mcrisk_native_door.mojo:89-95, 370, 521): their kind texts are those functions' own words and a str goes through text_read; random_state is None or a non-negative int (:97-121). No dim_max / dim_add / dim_fixed (the author's S6): the entry sizes every field itself.",
+  "note": "THE C FORM (audit-p3-f5): every array is of any rank in the caller's own shape (rank_pack / extents_pack, audit-p3-f3b SN1; a Python float is a rank-0 array), broadcast by the door's McBroadcast; flag is a str or a list of str (MOJOLEARN_VALUE_TEXTS), told apart by the texts entry's item count (audit-p3-f2b SN5), never by a separator in the text. The entry mints every RESULT (entry_result, audit-p3-f3b SN2) with Python's fields and ranks: an all-scalar closed form answers a float64 rank-0 field (Python's float); a 1-D pnl answers float64 scalars, a 2-D pnl (m,) float32 arrays; the price functions' price / stderr are float64 scalars and n_paths an int64; monte_carlo_var's pnl is a field only with return_pnl. df None is the none_flag_word int 70. The door reads its scalars with Python's float(), int() and bool() (old door mcrisk_native_door, 370, 521): their kind texts are those functions' own words and a str goes through text_read; random_state is None or a non-negative int (:97-121). No dim_max / dim_add / dim_fixed (the author's S6): the entry sizes every field itself.",
   "functions": [
     {
-      "name": "black_scholes", "python": "bindings/mojolearn/mcrisk.py", "doc": "The Black-Scholes price of a European call or put (py_vollib's black_scholes).",
+      "name": "black_scholes", "doc": "The Black-Scholes price of a European call or put (py_vollib's black_scholes).",
       "signature": ["flag", "S", "K", "t", "r", "sigma", "*", "numeric_mode", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.mcrisk.functions.v1", "operation": 1, "host": "mcrisk/mcrisk_fn_entry.mojo mcrisk_fn_entry_v1", "layout": "descriptor", "addresses": 10, "ints": 71, "floats": 10}, "entry_result": true,
       "texts": [{"param": "flag", "address": 7, "length": {"int": 63}, "count": {"int": 64}}],
@@ -24,7 +24,7 @@
       "conformance": {"refusal": {"param": "flag", "kind": "int", "value": 1, "text": "TypeError: object of type 'int' has no len()"}}
     },
     {
-      "name": "black_scholes_merton", "python": "bindings/mojolearn/mcrisk.py", "doc": "The Black-Scholes-Merton price with a continuous dividend yield q (py_vollib's black_scholes_merton).",
+      "name": "black_scholes_merton", "doc": "The Black-Scholes-Merton price with a continuous dividend yield q (py_vollib's black_scholes_merton).",
       "signature": ["flag", "S", "K", "t", "r", "sigma", "q", "*", "numeric_mode", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.mcrisk.functions.v1", "operation": 2, "host": "mcrisk/mcrisk_fn_entry.mojo mcrisk_fn_entry_v1", "layout": "descriptor", "addresses": 10, "ints": 71, "floats": 10}, "entry_result": true,
       "texts": [{"param": "flag", "address": 7, "length": {"int": 63}, "count": {"int": 64}}],
@@ -44,7 +44,7 @@
       "outputs": [{"name": "price", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The broadcast shape of the inputs, float32; a float64 scalar (rank 0: Python's float) for an all-scalar call.The price of each option."}]
     },
     {
-      "name": "delta", "python": "bindings/mojolearn/mcrisk.py", "doc": "The analytical delta (py_vollib's black_scholes_merton greeks).",
+      "name": "delta", "doc": "The analytical delta (py_vollib's black_scholes_merton greeks).",
       "signature": ["flag", "S", "K", "t", "r", "sigma", "q", "*", "numeric_mode", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.mcrisk.functions.v1", "operation": 3, "host": "mcrisk/mcrisk_fn_entry.mojo mcrisk_fn_entry_v1", "layout": "descriptor", "addresses": 10, "ints": 71, "floats": 10}, "entry_result": true,
       "texts": [{"param": "flag", "address": 7, "length": {"int": 63}, "count": {"int": 64}}],
@@ -64,7 +64,7 @@
       "outputs": [{"name": "delta", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The broadcast shape of the inputs, float32; a float64 scalar (rank 0: Python's float) for an all-scalar call.e^{-qt} N(d1) for a call, -e^{-qt} N(-d1) for a put."}]
     },
     {
-      "name": "gamma", "python": "bindings/mojolearn/mcrisk.py", "doc": "The analytical gamma (py_vollib's black_scholes_merton greeks).",
+      "name": "gamma", "doc": "The analytical gamma (py_vollib's black_scholes_merton greeks).",
       "signature": ["flag", "S", "K", "t", "r", "sigma", "q", "*", "numeric_mode", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.mcrisk.functions.v1", "operation": 4, "host": "mcrisk/mcrisk_fn_entry.mojo mcrisk_fn_entry_v1", "layout": "descriptor", "addresses": 10, "ints": 71, "floats": 10}, "entry_result": true,
       "texts": [{"param": "flag", "address": 7, "length": {"int": 63}, "count": {"int": 64}}],
@@ -84,7 +84,7 @@
       "outputs": [{"name": "gamma", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The broadcast shape of the inputs, float32; a float64 scalar (rank 0: Python's float) for an all-scalar call.e^{-qt} n(d1) / (S sigma sqrt(t))."}]
     },
     {
-      "name": "vega", "python": "bindings/mojolearn/mcrisk.py", "doc": "The analytical vega per one percentage point (py_vollib's units).",
+      "name": "vega", "doc": "The analytical vega per one percentage point (py_vollib's units).",
       "signature": ["flag", "S", "K", "t", "r", "sigma", "q", "*", "numeric_mode", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.mcrisk.functions.v1", "operation": 5, "host": "mcrisk/mcrisk_fn_entry.mojo mcrisk_fn_entry_v1", "layout": "descriptor", "addresses": 10, "ints": 71, "floats": 10}, "entry_result": true,
       "texts": [{"param": "flag", "address": 7, "length": {"int": 63}, "count": {"int": 64}}],
@@ -104,7 +104,7 @@
       "outputs": [{"name": "vega", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The broadcast shape of the inputs, float32; a float64 scalar (rank 0: Python's float) for an all-scalar call.0.01 S e^{-qt} n(d1) sqrt(t)."}]
     },
     {
-      "name": "theta", "python": "bindings/mojolearn/mcrisk.py", "doc": "The analytical theta per calendar day (py_vollib's units).",
+      "name": "theta", "doc": "The analytical theta per calendar day (py_vollib's units).",
       "signature": ["flag", "S", "K", "t", "r", "sigma", "q", "*", "numeric_mode", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.mcrisk.functions.v1", "operation": 6, "host": "mcrisk/mcrisk_fn_entry.mojo mcrisk_fn_entry_v1", "layout": "descriptor", "addresses": 10, "ints": 71, "floats": 10}, "entry_result": true,
       "texts": [{"param": "flag", "address": 7, "length": {"int": 63}, "count": {"int": 64}}],
@@ -124,7 +124,7 @@
       "outputs": [{"name": "theta", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The broadcast shape of the inputs, float32; a float64 scalar (rank 0: Python's float) for an all-scalar call.The daily theta."}]
     },
     {
-      "name": "rho", "python": "bindings/mojolearn/mcrisk.py", "doc": "The analytical rho per one percentage point (py_vollib's units).",
+      "name": "rho", "doc": "The analytical rho per one percentage point (py_vollib's units).",
       "signature": ["flag", "S", "K", "t", "r", "sigma", "q", "*", "numeric_mode", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.mcrisk.functions.v1", "operation": 7, "host": "mcrisk/mcrisk_fn_entry.mojo mcrisk_fn_entry_v1", "layout": "descriptor", "addresses": 10, "ints": 71, "floats": 10}, "entry_result": true,
       "texts": [{"param": "flag", "address": 7, "length": {"int": 63}, "count": {"int": 64}}],
@@ -144,7 +144,7 @@
       "outputs": [{"name": "rho", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The broadcast shape of the inputs, float32; a float64 scalar (rank 0: Python's float) for an all-scalar call.0.01 K t e^{-rt} N(d2) for a call, -0.01 K t e^{-rt} N(-d2) for a put."}]
     },
     {
-      "name": "implied_volatility", "python": "bindings/mojolearn/mcrisk.py", "doc": "The Black-Scholes(-Merton) volatility of a price (py_vollib's implied_volatility); NaN where no volatility fits.",
+      "name": "implied_volatility", "doc": "The Black-Scholes(-Merton) volatility of a price (py_vollib's implied_volatility); NaN where no volatility fits.",
       "signature": ["price", "S", "K", "t", "r", "flag", "q", "*", "tol", "maxiter", "numeric_mode", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.mcrisk.functions.v1", "operation": 8, "host": "mcrisk/mcrisk_fn_entry.mojo mcrisk_fn_entry_v1", "layout": "descriptor", "addresses": 10, "ints": 71, "floats": 10}, "entry_result": true,
       "texts": [{"param": "flag", "address": 7, "length": {"int": 63}, "count": {"int": 64}}],
@@ -167,7 +167,7 @@
       "conformance": {"refusal": {"param": "tol", "kind": "str", "value": "small", "text": "ValueError: could not convert string to float: 'small'"}}
     },
     {
-      "name": "simulate_gbm", "python": "bindings/mojolearn/mcrisk.py", "doc": "Paths of geometric Brownian motion by the Euler-Maruyama, Milstein or exact scheme.",
+      "name": "simulate_gbm", "doc": "Paths of geometric Brownian motion by the Euler-Maruyama, Milstein or exact scheme.",
       "signature": ["S0", "mu", "sigma", "T", "n_steps", "n_paths", "*", "method", "random_state", "numeric_mode", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.mcrisk.functions.v1", "operation": 9, "host": "mcrisk/mcrisk_fn_entry.mojo mcrisk_fn_entry_v1", "layout": "descriptor", "addresses": 10, "ints": 71, "floats": 10}, "entry_result": true,
       "texts": [{"param": "method", "address": 8, "length": {"int": 65}}],
@@ -188,7 +188,7 @@
       "conformance": {"refusal": {"param": "random_state", "kind": "float", "value": 1.5, "text": "TypeError: simulate_gbm: random_state must be None or a non-negative int"}}
     },
     {
-      "name": "simulate_ou", "python": "bindings/mojolearn/mcrisk.py", "doc": "Paths of the Ornstein-Uhlenbeck process by the Euler-Maruyama, Milstein or exact scheme.",
+      "name": "simulate_ou", "doc": "Paths of the Ornstein-Uhlenbeck process by the Euler-Maruyama, Milstein or exact scheme.",
       "signature": ["x0", "kappa", "theta", "sigma", "T", "n_steps", "n_paths", "*", "method", "random_state", "numeric_mode", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.mcrisk.functions.v1", "operation": 10, "host": "mcrisk/mcrisk_fn_entry.mojo mcrisk_fn_entry_v1", "layout": "descriptor", "addresses": 10, "ints": 71, "floats": 10}, "entry_result": true,
       "texts": [{"param": "method", "address": 8, "length": {"int": 65}}],
@@ -209,7 +209,7 @@
       "outputs": [{"name": "paths", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "(n_paths, n_steps + 1)."}]
     },
     {
-      "name": "simulate_heston", "python": "bindings/mojolearn/mcrisk.py", "doc": "Paths of the Heston model (price and variance) by the Euler-Maruyama or Milstein scheme.",
+      "name": "simulate_heston", "doc": "Paths of the Heston model (price and variance) by the Euler-Maruyama or Milstein scheme.",
       "signature": ["S0", "v0", "mu", "kappa", "theta", "xi", "rho", "T", "n_steps", "n_paths", "*", "method", "random_state", "numeric_mode", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.mcrisk.functions.v1", "operation": 11, "host": "mcrisk/mcrisk_fn_entry.mojo mcrisk_fn_entry_v1", "layout": "descriptor", "addresses": 10, "ints": 71, "floats": 10}, "entry_result": true,
       "texts": [{"param": "method", "address": 8, "length": {"int": 65}}],
@@ -234,7 +234,7 @@
       "conformance": {"refusal": {"param": "rho", "kind": "None", "value": null, "text": "TypeError: float() argument must be a string or a real number, not 'NoneType'"}}
     },
     {
-      "name": "mc_european", "python_result": "namespace", "python": "bindings/mojolearn/mcrisk.py", "doc": "The Monte Carlo price of a European option under geometric Brownian motion.",
+      "name": "mc_european", "python_result": "namespace", "doc": "The Monte Carlo price of a European option under geometric Brownian motion.",
       "signature": ["flag", "S", "K", "T", "r", "sigma", "q", "*", "n_paths", "antithetic", "random_state", "numeric_mode", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.mcrisk.functions.v1", "operation": 12, "host": "mcrisk/mcrisk_fn_entry.mojo mcrisk_fn_entry_v1", "layout": "descriptor", "addresses": 10, "ints": 71, "floats": 10}, "entry_result": true,
       "result_object": true,
@@ -262,7 +262,7 @@
       "conformance": {"refusal": {"param": "flag", "kind": "int", "value": 1, "text": "TypeError: mc_european: flag must be 'c' or 'p'"}}
     },
     {
-      "name": "mc_asian", "python_result": "namespace", "python": "bindings/mojolearn/mcrisk.py", "doc": "The Monte Carlo price of an Asian option (arithmetic or geometric average) under geometric Brownian motion.",
+      "name": "mc_asian", "python_result": "namespace", "doc": "The Monte Carlo price of an Asian option (arithmetic or geometric average) under geometric Brownian motion.",
       "signature": ["flag", "S", "K", "T", "r", "sigma", "q", "*", "average", "n_steps", "n_paths", "antithetic", "random_state", "numeric_mode", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.mcrisk.functions.v1", "operation": 13, "host": "mcrisk/mcrisk_fn_entry.mojo mcrisk_fn_entry_v1", "layout": "descriptor", "addresses": 10, "ints": 71, "floats": 10}, "entry_result": true,
       "result_object": true,
@@ -291,7 +291,7 @@
       ]
     },
     {
-      "name": "mc_barrier", "python_result": "namespace", "python": "bindings/mojolearn/mcrisk.py", "doc": "The Monte Carlo price of a barrier option (up/down, in/out, with a rebate) under geometric Brownian motion.",
+      "name": "mc_barrier", "python_result": "namespace", "doc": "The Monte Carlo price of a barrier option (up/down, in/out, with a rebate) under geometric Brownian motion.",
       "signature": ["flag", "S", "K", "T", "r", "sigma", "barrier", "barrier_type", "q", "*", "rebate", "n_steps", "n_paths", "antithetic", "random_state", "numeric_mode", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.mcrisk.functions.v1", "operation": 14, "host": "mcrisk/mcrisk_fn_entry.mojo mcrisk_fn_entry_v1", "layout": "descriptor", "addresses": 10, "ints": 71, "floats": 10}, "entry_result": true,
       "result_object": true,
@@ -323,7 +323,7 @@
       "conformance": {"verify": {"note": "lane coverage (2026-12-08): the core verify's lane, an up-and-out call (S 100, K 90, barrier 120, T 1, r 0.02, sigma 0.2) over 256 seeded paths of 16 steps", "values": [{"key": "flag", "kind": "str", "text": "c"}, {"key": "S", "kind": "float", "number": 100.0}, {"key": "K", "kind": "float", "number": 90.0}, {"key": "T", "kind": "float", "number": 1.0}, {"key": "r", "kind": "float", "number": 0.02}, {"key": "sigma", "kind": "float", "number": 0.2}, {"key": "barrier", "kind": "float", "number": 120.0}, {"key": "barrier_type", "kind": "str", "text": "up-and-out"}, {"key": "n_steps", "kind": "int", "integer": 16}, {"key": "n_paths", "kind": "int", "integer": 256}, {"key": "random_state", "kind": "int", "integer": 7}]}}
     },
     {
-      "name": "mc_american", "python_result": "namespace", "python": "bindings/mojolearn/mcrisk.py", "doc": "The price of an American option by least-squares Monte Carlo (Longstaff-Schwartz) under geometric Brownian motion.",
+      "name": "mc_american", "python_result": "namespace", "doc": "The price of an American option by least-squares Monte Carlo (Longstaff-Schwartz) under geometric Brownian motion.",
       "signature": ["flag", "S", "K", "T", "r", "sigma", "q", "*", "n_steps", "n_paths", "antithetic", "random_state", "numeric_mode", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.mcrisk.functions.v1", "operation": 15, "host": "mcrisk/mcrisk_fn_entry.mojo mcrisk_fn_entry_v1", "layout": "descriptor", "addresses": 10, "ints": 71, "floats": 10}, "entry_result": true,
       "result_object": true,
@@ -352,7 +352,7 @@
       "conformance": {"verify": {"note": "lane coverage (2026-12-08): the core verify's lane, an American put (S 100, K 100, T 1, r 0.05, sigma 0.2) by Longstaff-Schwartz over 256 seeded paths of 8 exercise steps", "values": [{"key": "flag", "kind": "str", "text": "p"}, {"key": "S", "kind": "float", "number": 100.0}, {"key": "K", "kind": "float", "number": 100.0}, {"key": "T", "kind": "float", "number": 1.0}, {"key": "r", "kind": "float", "number": 0.05}, {"key": "sigma", "kind": "float", "number": 0.2}, {"key": "n_steps", "kind": "int", "integer": 8}, {"key": "n_paths", "kind": "int", "integer": 256}, {"key": "random_state", "kind": "int", "integer": 7}]}}
     },
     {
-      "name": "var_es", "python_result": "namespace", "python": "bindings/mojolearn/mcrisk.py", "doc": "Historical value at risk and expected shortfall of a P&L sample (the k = max(1, floor(n (1 - confidence))) worst scenarios).",
+      "name": "var_es", "python_result": "namespace", "doc": "Historical value at risk and expected shortfall of a P&L sample (the k = max(1, floor(n (1 - confidence))) worst scenarios).",
       "signature": ["pnl", "confidence", "*", "numeric_mode", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.mcrisk.functions.v1", "operation": 16, "host": "mcrisk/mcrisk_fn_entry.mojo mcrisk_fn_entry_v1", "layout": "descriptor", "addresses": 10, "ints": 71, "floats": 10}, "entry_result": true,
       "result_object": true,
@@ -372,7 +372,7 @@
       "conformance": {"refusal": {"param": "confidence", "kind": "None", "value": null, "text": "TypeError: float() argument must be a string or a real number, not 'NoneType'"}}
     },
     {
-      "name": "value_at_risk", "python": "bindings/mojolearn/mcrisk.py", "doc": "Historical value at risk of a P&L sample (see var_es).",
+      "name": "value_at_risk", "doc": "Historical value at risk of a P&L sample (see var_es).",
       "signature": ["pnl", "confidence", "*", "numeric_mode", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.mcrisk.functions.v1", "operation": 17, "host": "mcrisk/mcrisk_fn_entry.mojo mcrisk_fn_entry_v1", "layout": "descriptor", "addresses": 10, "ints": 71, "floats": 10}, "entry_result": true,
       "arrays": [
@@ -386,7 +386,7 @@
       "outputs": [{"name": "value_at_risk", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The value at risk of each portfolio (positive for a loss): (m,) float32 for a 2-D pnl, a float64 scalar (Python's float) for a 1-D pnl."}]
     },
     {
-      "name": "expected_shortfall", "python": "bindings/mojolearn/mcrisk.py", "doc": "Historical expected shortfall of a P&L sample (see var_es).",
+      "name": "expected_shortfall", "doc": "Historical expected shortfall of a P&L sample (see var_es).",
       "signature": ["pnl", "confidence", "*", "numeric_mode", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.mcrisk.functions.v1", "operation": 18, "host": "mcrisk/mcrisk_fn_entry.mojo mcrisk_fn_entry_v1", "layout": "descriptor", "addresses": 10, "ints": 71, "floats": 10}, "entry_result": true,
       "arrays": [
@@ -400,7 +400,7 @@
       "outputs": [{"name": "expected_shortfall", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The expected shortfall of each portfolio (positive for a loss): (m,) float32 for a 2-D pnl, a float64 scalar (Python's float) for a 1-D pnl."}]
     },
     {
-      "name": "monte_carlo_var", "python_result": "namespace", "python": "bindings/mojolearn/mcrisk.py", "doc": "Monte Carlo value at risk and expected shortfall of a linear portfolio of normal or Student t risk factors.",
+      "name": "monte_carlo_var", "python_result": "namespace", "doc": "Monte Carlo value at risk and expected shortfall of a linear portfolio of normal or Student t risk factors.",
       "signature": ["weights", "mean", "cov", "confidence", "*", "n_scenarios", "distribution", "df", "random_state", "return_pnl", "numeric_mode", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.mcrisk.functions.v1", "operation": 19, "host": "mcrisk/mcrisk_fn_entry.mojo mcrisk_fn_entry_v1", "layout": "descriptor", "addresses": 10, "ints": 71, "floats": 10}, "entry_result": true,
       "result_object": true,
@@ -429,7 +429,7 @@
       "conformance": {"refusal": {"param": "distribution", "kind": "float", "value": 2.0, "text": "TypeError: monte_carlo_var: distribution must be a string"}, "verify": {"note": "lane coverage (2026-12-08): the core verify's lane, two risk factors (weights [0.6, 0.4], a correlated covariance), 512 seeded normal scenarios, confidence 0.95", "values": [{"key": "confidence", "kind": "float", "number": 0.95}, {"key": "n_scenarios", "kind": "int", "integer": 512}, {"key": "random_state", "kind": "int", "integer": 7}], "arrays": [{"key": "weights", "dtype": "F64", "shape": [2], "rows": 2, "cols": 0, "data": [0.6, 0.4]}, {"key": "mean", "dtype": "F64", "shape": [2], "rows": 2, "cols": 0, "data": [0.01, 0.005]}, {"key": "cov", "dtype": "F64", "shape": [2, 2], "rows": 2, "cols": 2, "data": [0.04, 0.01, 0.01, 0.09]}]}}
     },
     {
-      "name": "stress_test", "python": "bindings/mojolearn/mcrisk.py", "doc": "The P&L of each stress scenario: scenarios @ positions, summed in the order of the risk factors.",
+      "name": "stress_test", "doc": "The P&L of each stress scenario: scenarios @ positions, summed in the order of the risk factors.",
       "signature": ["positions", "scenarios", "*", "numeric_mode", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.mcrisk.functions.v1", "operation": 20, "host": "mcrisk/mcrisk_fn_entry.mojo mcrisk_fn_entry_v1", "layout": "descriptor", "addresses": 10, "ints": 71, "floats": 10}, "entry_result": true,
       "arrays": [

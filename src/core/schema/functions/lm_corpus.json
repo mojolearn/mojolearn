@@ -4,7 +4,6 @@
   "functions": [
     {
       "name": "prepare",
-      "python": "bindings/mojolearn/lm_corpus.py prepare",
       "doc": "Tokenize a corpus file once and return a TokenizedCorpus: train a vocabulary on its training range, or use yours; the token ids are cached.",
       "signature": ["corpus", "*", "vocab", "cache_dir", "vocab_size", "min_frequency", "vocab_sample_bytes", "document_bytes", "batch_documents", "progress", "device"],
       "devices": ["cpu", "gpu"],
@@ -39,7 +38,6 @@
     },
     {
       "name": "require_vocabulary",
-      "python": "bindings/mojolearn/lm_corpus.py require_vocabulary",
       "doc": "Check that tokenizer is the vocabulary model was trained on, and return it.",
       "signature": ["model", "tokenizer"],
       "devices": ["cpu", "gpu"],
@@ -63,7 +61,6 @@
     },
     {
       "name": "tokenizer_for",
-      "python": "bindings/mojolearn/lm_corpus.py tokenizer_for",
       "doc": "A tokenizer for vocabulary, checked against the vocabulary model was trained on.",
       "signature": ["model", "vocabulary"],
       "devices": ["cpu", "gpu"],

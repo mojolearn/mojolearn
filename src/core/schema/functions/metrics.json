@@ -5,7 +5,6 @@
   "functions": [
     {
       "name": "r2_score",
-      "python": "bindings/mojolearn/_metrics_impl.py",
       "doc": "Coefficient of determination (R^2), computed in float32 (scikit-learn's r2_score).",
       "signature": ["y_true", "y_pred", "*", "sample_weight", "multioutput", "force_finite", "numeric_mode", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -32,7 +31,6 @@
     },
     {
       "name": "mean_squared_error",
-      "python": "bindings/mojolearn/_metrics_impl.py",
       "doc": "Mean squared error, computed in float32 (scikit-learn's mean_squared_error).",
       "signature": ["y_true", "y_pred", "*", "sample_weight", "multioutput", "numeric_mode", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -58,7 +56,6 @@
     },
     {
       "name": "mean_absolute_error",
-      "python": "bindings/mojolearn/_metrics_impl.py",
       "doc": "Mean absolute error, computed in float32 (scikit-learn's mean_absolute_error).",
       "signature": ["y_true", "y_pred", "*", "sample_weight", "multioutput", "numeric_mode", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -84,7 +81,6 @@
     },
     {
       "name": "root_mean_squared_error",
-      "python": "bindings/mojolearn/_metrics_impl.py",
       "doc": "Root mean squared error, computed in float32 (scikit-learn's root_mean_squared_error).",
       "signature": ["y_true", "y_pred", "*", "sample_weight", "multioutput", "numeric_mode", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -110,7 +106,6 @@
     },
     {
       "name": "mean_squared_log_error",
-      "python": "bindings/mojolearn/_metrics_regression.py",
       "doc": "Mean squared logarithmic error (scikit-learn's mean_squared_log_error); values <= -1 are refused.",
       "signature": ["y_true", "y_pred", "*", "sample_weight", "multioutput", "numeric_mode", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -137,7 +132,6 @@
     },
     {
       "name": "root_mean_squared_log_error",
-      "python": "bindings/mojolearn/_metrics_regression.py",
       "doc": "Root mean squared logarithmic error (scikit-learn's root_mean_squared_log_error).",
       "signature": ["y_true", "y_pred", "*", "sample_weight", "multioutput", "numeric_mode", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -164,7 +158,6 @@
     },
     {
       "name": "mean_absolute_percentage_error",
-      "python": "bindings/mojolearn/_metrics_regression.py",
       "doc": "Mean absolute percentage error (scikit-learn's mean_absolute_percentage_error).",
       "signature": ["y_true", "y_pred", "*", "sample_weight", "multioutput", "numeric_mode", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -191,7 +184,6 @@
     },
     {
       "name": "median_absolute_error",
-      "python": "bindings/mojolearn/_metrics_regression.py",
       "doc": "Median absolute error per output (scikit-learn's median_absolute_error).",
       "signature": ["y_true", "y_pred", "*", "multioutput", "sample_weight", "numeric_mode", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -218,7 +210,6 @@
     },
     {
       "name": "explained_variance_score",
-      "python": "bindings/mojolearn/_metrics_regression.py",
       "doc": "Explained variance, 1 - Var(y - p) / Var(y) (scikit-learn's explained_variance_score).",
       "signature": ["y_true", "y_pred", "*", "sample_weight", "multioutput", "force_finite", "numeric_mode", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -246,13 +237,12 @@
     },
     {
       "name": "regression_report",
-      "python": "bindings/mojolearn/_metrics_reports.py",
       "doc": "The mean squared error, the mean absolute error and the R^2 score of one prediction, together.",
       "signature": ["y_true", "y_pred", "*", "sample_weight", "multioutput", "force_finite", "numeric_mode", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.metrics.functions.v1", "operation": 50, "host": "metrics/metrics_fn_entry.mojo metrics_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 28, "floats": 4},
       "aux_counts": [{"address": 13, "count": {"int": 27}}],
-      "note": "lane old-python-core r2 F12 (the old bindings/metrics_reg_door.mojo `_regression_report` :392-418, which had no C entry): `_reg_new`'s target checks in its words, then one run of the regression entry's REG_REPORT (metrics/metrics_fn_regression.mojo `metrics_fn_regression_report`); numeric_mode only 'identical', refused in the door's words; multioutput as mean_squared_error's (variance_ok False)",
+      "note": "lane old-python-core r2 F12 (the old old door metrics_reg_door `_regression_report` :392-418, which had no C entry): `_reg_new`'s target checks in its words, then one run of the regression entry's REG_REPORT (metrics/metrics_fn_regression.mojo `metrics_fn_regression_report`); numeric_mode only 'identical', refused in the door's words; multioutput as mean_squared_error's (variance_ok False)",
       "dims": {"n": {"int": 0}, "d": {"int": 20}, "np": {"int": 19}, "dp": {"int": 21}},
       "entry_result": true,
       "python_result": "dict",
@@ -276,7 +266,6 @@
     },
     {
       "name": "max_error",
-      "python": "bindings/mojolearn/_metrics_regression.py",
       "doc": "The largest absolute residual (scikit-learn's max_error; one output).",
       "signature": ["y_true", "y_pred", "*", "numeric_mode", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -299,7 +288,6 @@
     },
     {
       "name": "mean_poisson_deviance",
-      "python": "bindings/mojolearn/_metrics_regression.py",
       "doc": "Mean Poisson deviance, the Tweedie deviance at power 1 (scikit-learn's mean_poisson_deviance).",
       "signature": ["y_true", "y_pred", "*", "sample_weight", "numeric_mode", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -323,7 +311,6 @@
     },
     {
       "name": "mean_gamma_deviance",
-      "python": "bindings/mojolearn/_metrics_regression.py",
       "doc": "Mean Gamma deviance, the Tweedie deviance at power 2 (scikit-learn's mean_gamma_deviance).",
       "signature": ["y_true", "y_pred", "*", "sample_weight", "numeric_mode", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -347,7 +334,6 @@
     },
     {
       "name": "d2_absolute_error_score",
-      "python": "bindings/mojolearn/_metrics_regression.py",
       "doc": "D^2 of the absolute error, d2_pinball_score at alpha 0.5 (scikit-learn's d2_absolute_error_score).",
       "signature": ["y_true", "y_pred", "*", "sample_weight", "multioutput", "numeric_mode", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -375,7 +361,6 @@
     },
     {
       "name": "mean_pinball_loss",
-      "python": "bindings/mojolearn/_metrics_regression.py",
       "doc": "Mean pinball (quantile) loss at alpha (scikit-learn's mean_pinball_loss; alpha rounded to float32).",
       "signature": ["y_true", "y_pred", "*", "sample_weight", "alpha", "multioutput", "numeric_mode", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -403,7 +388,6 @@
     },
     {
       "name": "mean_tweedie_deviance",
-      "python": "bindings/mojolearn/_metrics_regression.py",
       "doc": "Mean Tweedie deviance at a power (scikit-learn's mean_tweedie_deviance; one output; power rounded to float32).",
       "signature": ["y_true", "y_pred", "*", "sample_weight", "power", "numeric_mode", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -428,7 +412,6 @@
     },
     {
       "name": "d2_tweedie_score",
-      "python": "bindings/mojolearn/_metrics_regression.py",
       "doc": "D^2 of the Tweedie deviance, 1 - dev(y, p) / dev(y, mean y) (scikit-learn's d2_tweedie_score; one output).",
       "signature": ["y_true", "y_pred", "*", "sample_weight", "power", "numeric_mode", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -454,7 +437,6 @@
     },
     {
       "name": "d2_pinball_score",
-      "python": "bindings/mojolearn/_metrics_regression.py",
       "doc": "D^2 of the pinball loss against y_true's alpha-quantile (scikit-learn's d2_pinball_score).",
       "signature": ["y_true", "y_pred", "*", "sample_weight", "alpha", "multioutput", "numeric_mode", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -483,7 +465,6 @@
     },
     {
       "name": "dcg_score",
-      "python": "bindings/mojolearn/_metrics_ranking.py",
       "doc": "Discounted cumulative gain (scikit-learn's dcg_score).",
       "signature": ["y_true", "y_score", "*", "k", "log_base", "sample_weight", "ignore_ties", "numeric_mode", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -509,7 +490,6 @@
     },
     {
       "name": "ndcg_score",
-      "python": "bindings/mojolearn/_metrics_ranking.py",
       "doc": "Normalized discounted cumulative gain (scikit-learn's ndcg_score).",
       "signature": ["y_true", "y_score", "*", "k", "sample_weight", "ignore_ties", "numeric_mode", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -534,7 +514,6 @@
     },
     {
       "name": "coverage_error",
-      "python": "bindings/mojolearn/_metrics_ranking.py",
       "doc": "Coverage error of a ranking of labels (scikit-learn's coverage_error).",
       "signature": ["y_true", "y_score", "*", "sample_weight", "numeric_mode", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -557,7 +536,6 @@
     },
     {
       "name": "label_ranking_average_precision_score",
-      "python": "bindings/mojolearn/_metrics_ranking.py",
       "doc": "Label ranking average precision (scikit-learn's label_ranking_average_precision_score).",
       "signature": ["y_true", "y_score", "*", "sample_weight", "numeric_mode", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -580,7 +558,6 @@
     },
     {
       "name": "label_ranking_loss",
-      "python": "bindings/mojolearn/_metrics_ranking.py",
       "doc": "Label ranking loss (scikit-learn's label_ranking_loss).",
       "signature": ["y_true", "y_score", "*", "sample_weight", "numeric_mode", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -603,7 +580,6 @@
     },
     {
       "name": "auc",
-      "python": "bindings/mojolearn/_metrics_curves.py",
       "doc": "Area under a curve by the trapezoid rule (scikit-learn's auc); x must be monotonic.",
       "signature": ["x", "y", "*", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -611,7 +587,7 @@
       "dims": {"n": {"int": 0}, "c": {"int": 1}},
       "mismatch_text": "ValueError: x and y must have the same length",
       "fixed": [{"int": 2, "value": 1}, {"int": 6, "value": -1}, {"int": 7, "value": -1}, {"int": 8, "value": -1}],
-      "note": "lane parity-main G01: origin/main flattened a nested x / y (bindings/metrics_exp_curve_door.mojo:166 `_auc_f64` / flatten_mo); a 2-D x and y (the same shape) are lent row-major with their columns in int 1 and the entry takes their n * c points (metrics/metrics_curve_entry.mojo); a deeper nesting is refused in the shape words",
+      "note": "lane parity-main G01: origin/main flattened a nested x / y (old door metrics_exp_curve_door `_auc_f64` / flatten_mo); a 2-D x and y (the same shape) are lent row-major with their columns in int 1 and the entry takes their n * c points (metrics/metrics_curve_entry.mojo); a deeper nesting is refused in the shape words",
       "arrays": [
         {"name": "x", "role": "x", "dtypes": ["F64"], "cast": "F64", "shape": "[n] or [n,c]", "flatten": true, "pack": {"address": 0}, "shape_text": "TypeError: mojolearn core C API: auc(): x is given as a vector or a 2-D array of points (Python flattens a deeper nesting; flatten it before the call)"},
         {"name": "y", "role": "y", "dtypes": ["F64"], "cast": "F64", "shape": "[n] or [n,c]", "flatten": true, "pack": {"address": 1}, "shape_text": "TypeError: mojolearn core C API: auc(): y is given as a vector or a 2-D array of points (Python flattens a deeper nesting; flatten it before the call)"}
@@ -626,7 +602,6 @@
     },
     {
       "name": "roc_curve",
-      "python": "bindings/mojolearn/_metrics_curves.py",
       "doc": "Receiver operating characteristic curve of a binary target (scikit-learn's roc_curve): fpr, tpr, thresholds (the first +inf).",
       "signature": ["y_true", "y_score", "*", "pos_label", "sample_weight", "drop_intermediate", "numeric_mode", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -654,7 +629,6 @@
     },
     {
       "name": "det_curve",
-      "python": "bindings/mojolearn/_metrics_curves.py",
       "doc": "Detection error tradeoff curve of a binary target (scikit-learn's det_curve): fpr, fnr, thresholds.",
       "signature": ["y_true", "y_score", "*", "pos_label", "sample_weight", "drop_intermediate", "numeric_mode", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -683,12 +657,11 @@
     },
     {
       "name": "ranking_report",
-      "python": "bindings/mojolearn/_metrics_reports.py",
       "doc": "Binary ROC AUC and average precision of one score vector together, optionally with the ROC and precision-recall curves.",
       "signature": ["y_true", "y_score", "*", "pos_label", "sample_weight", "include_curves", "numeric_mode", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.metrics.functions.v1", "operation": 51, "host": "metrics/metrics_fn_entry.mojo metrics_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 28, "floats": 4},
-      "note": "lane old-python-core r2 F12 (the old bindings/metrics_exp_curve_door.mojo `_ranking_report` :479-552, which had no C entry): the targets as roc_curve reads them, more than two classes refused in the door's words, pos_label as roc_curve's, then one CV_REPORT run (metrics/metrics_fn_entry.mojo `_ranking_report`); numeric_mode only 'identical', refused in the door's words. Python's dict: roc_auc, average_precision and, with include_curves, roc_curve and precision_recall_curve, each the old tuple of its three rows (python_in's int positions)",
+      "note": "lane old-python-core r2 F12 (the old old door metrics_exp_curve_door `_ranking_report` :479-552, which had no C entry): the targets as roc_curve reads them, more than two classes refused in the door's words, pos_label as roc_curve's, then one CV_REPORT run (metrics/metrics_fn_entry.mojo `_ranking_report`); numeric_mode only 'identical', refused in the door's words. Python's dict: roc_auc, average_precision and, with include_curves, roc_curve and precision_recall_curve, each the old tuple of its three rows (python_in's int positions)",
       "dims": {"n": {"int": 0}, "ct": {"int": 20}, "c": {"int": 5}},
       "texts": [{"param": "pos_label", "address": 11, "length": {"int": 13}}],
       "entry_result": true,
@@ -718,7 +691,6 @@
     },
     {
       "name": "log_loss",
-      "python": "bindings/mojolearn/_metrics_impl.py",
       "doc": "Log loss (cross-entropy) of predicted probabilities (scikit-learn's log_loss for single-label targets).",
       "signature": ["y_true", "y_pred", "*", "normalize", "sample_weight", "labels", "numeric_mode", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -726,7 +698,7 @@
       "dims": {"n": {"int": 0}, "ct": {"int": 20}, "np": {"int": 19}, "c": {"int": 5}, "m": {"int": 7}, "lt": null},
       "arrays": [
         {"name": "y_true", "role": "labels", "dtypes": ["labels"], "dtype_pack": {"int": 1}, "rank_pack": {"int": 23}, "shape": "[n] or [n,ct]", "pack": {"address": 0}, "shape_text": "ValueError: y_true must be one-dimensional single-label data"},
-        {"name": "y_pred", "role": "probabilities", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "dtype_pack": {"int": 10}, "rank_pack": {"int": 24}, "shape": "[np] or [np,c]", "pack": {"address": 1}, "shape_text": "ValueError: log_loss probabilities must have shape (n,), (n,1) or (n,k)", "note": "audit-p3-f1b (F1 DOUBT 7): the two routes' dtype and row-count words differ (bindings/mcls_classify_door.mojo:796, :835 with sample_weight; :895, :901 without): the probabilities are handed over as given (any numeric dtype cast once, the CALLER's dtype in int 10, their own row count in int 19) and the entry refuses them in its route's words and order"},
+        {"name": "y_pred", "role": "probabilities", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "dtype_pack": {"int": 10}, "rank_pack": {"int": 24}, "shape": "[np] or [np,c]", "pack": {"address": 1}, "shape_text": "ValueError: log_loss probabilities must have shape (n,), (n,1) or (n,k)", "note": "audit-p3-f1b (F1 DOUBT 7): the two routes' dtype and row-count words differ (old door mcls_classify_door, :835 with sample_weight; :895, :901 without): the probabilities are handed over as given (any numeric dtype cast once, the CALLER's dtype in int 10, their own row count in int 19) and the entry refuses them in its route's words and order"},
         {"name": "labels", "role": "labels", "dtypes": ["labels"], "dtype_pack": {"int": 14}, "rank_pack": {"int": 25}, "shape": "[m] or [m,lt]", "optional": true, "pack": {"address": 8}, "shape_text": "ValueError: labels must be one-dimensional single-label data", "note": "audit-p3-f1b: an array of the targets' kind, as every other metric's labels= (the lane's number_list took integers only and could not carry TEXT labels)"},
         {"name": "sample_weight", "role": "weights", "dtypes": ["F32"], "cast": "F32", "shape": "[n]", "optional": true, "pack": {"address": 2}, "shape_text": "ValueError: mojolearn log_loss: sample_weight must be 1-D, got shape {got_shape}", "mismatch_text": "ValueError: mojolearn log_loss: sample_weight has {got} entries for {expected} samples"}
       ],
@@ -741,7 +713,7 @@
       "conformance": {"refusal": {"param": "normalize", "kind": "int", "value": 1, "text": "ValueError: normalize must be a bool"}}
     },
     {
-      "name": "accuracy_score", "python": "bindings/mojolearn/_metrics_impl.py", "doc": "Fraction (or count) of correct labels (scikit-learn's accuracy_score).",
+      "name": "accuracy_score", "doc": "Fraction (or count) of correct labels (scikit-learn's accuracy_score).",
       "signature": ["y_true", "y_pred", "*", "normalize", "sample_weight", "numeric_mode", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.metrics.functions.v1", "operation": 3, "host": "metrics/metrics_fn_entry.mojo metrics_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 28, "floats": 4},
       "dims": {"n": {"int": 0}, "ct": {"int": 20}, "cp": {"int": 21}, "np": {"int": 19}},
@@ -761,7 +733,7 @@
       "conformance": {"refusal": {"param": "normalize", "kind": "int", "value": 1, "text": "ValueError: normalize must be a bool"}}
     },
     {
-      "name": "confusion_matrix", "python": "bindings/mojolearn/_metrics_impl.py", "doc": "Confusion matrix of the true and predicted labels (scikit-learn's confusion_matrix).",
+      "name": "confusion_matrix", "doc": "Confusion matrix of the true and predicted labels (scikit-learn's confusion_matrix).",
       "signature": ["y_true", "y_pred", "*", "labels", "sample_weight", "normalize", "numeric_mode", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.metrics.functions.v1", "operation": 4, "host": "metrics/metrics_fn_entry.mojo metrics_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 28, "floats": 4},
       "dims": {"n": {"int": 0}, "ct": {"int": 20}, "cp": {"int": 21}, "np": {"int": 19}, "m": {"int": 7}, "lt": null},
@@ -784,7 +756,7 @@
       "conformance": {"refusal": {"param": "normalize", "kind": "str", "value": "rows", "text": "ValueError: normalize must be None, 'true', 'pred' or 'all'"}}
     },
     {
-      "name": "precision_score", "python": "bindings/mojolearn/_metrics_impl.py", "doc": "Precision (scikit-learn's precision_score).",
+      "name": "precision_score", "doc": "Precision (scikit-learn's precision_score).",
       "signature": ["y_true", "y_pred", "*", "labels", "pos_label", "average", "sample_weight", "zero_division", "numeric_mode", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.metrics.functions.v1", "operation": 5, "host": "metrics/metrics_fn_entry.mojo metrics_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 28, "floats": 4},
       "dims": {"n": {"int": 0}, "ct": {"int": 20}, "cp": {"int": 21}, "np": {"int": 19}, "m": {"int": 7}, "lt": null},
@@ -798,7 +770,7 @@
       ],
       "params": [
         {"name": "pos_label", "type": "union", "default": 1, "pack": {"int": 2}, "none": 0, "none_flag_word": 18, "forms": [{"accept": "none"}, {"accept": "int"}, {"accept": "bool"}, {"accept": "text"}], "kind_texts": ["", "TypeError: pos_label must contain only strings or only integers; floating labels, missing labels and mixed types are unsupported", "", "", ""], "stage": "fit_xy", "value": "int|bool|str|None", "doc": "The positive class of average='binary' (an int or a str, as the labels)."},
-        {"name": "average", "type": "union", "default": "binary", "pack": {"int": 11}, "none": 0, "forms": [{"accept": "none"}, {"accept": "spelling", "spellings": {"micro": 1, "macro": 2, "weighted": 3, "samples": 4, "binary": 5}}, {"accept": "text", "words": {"31": 1}}, {"accept": "number", "words": {"31": 1}}, {"accept": "bool", "words": {"31": 1}}], "note": "audit-p3-f1b: the door's two routes refuse a bad average in two wordings (unweighted bindings/mcls_classify_door.mojo:602 'average must be ...', with sample_weight `_set_wise_labels` :509 'average has to be one of ...'), at two points of their orders: every str, number and bool is taken here and one no spelling takes is marked in float 3 (word 31) for the entry to refuse in its route's words (metrics/metrics_fn_cls.mojo `_prf`); a tuple / array is refused in the default (unweighted) route's words", "kind_texts": ["", "", "", "", "", "ValueError: average must be 'binary', 'micro', 'macro', 'weighted' or None", "ValueError: average must be 'binary', 'micro', 'macro', 'weighted' or None"], "stage": "construct", "value": "str|None", "doc": "'binary', 'micro', 'macro', 'weighted' or None (the per-label values); 'samples' is refused (multilabel)."},
+        {"name": "average", "type": "union", "default": "binary", "pack": {"int": 11}, "none": 0, "forms": [{"accept": "none"}, {"accept": "spelling", "spellings": {"micro": 1, "macro": 2, "weighted": 3, "samples": 4, "binary": 5}}, {"accept": "text", "words": {"31": 1}}, {"accept": "number", "words": {"31": 1}}, {"accept": "bool", "words": {"31": 1}}], "note": "audit-p3-f1b: the door's two routes refuse a bad average in two wordings (unweighted old door mcls_classify_door 'average must be ...', with sample_weight `_set_wise_labels` :509 'average has to be one of ...'), at two points of their orders: every str, number and bool is taken here and one no spelling takes is marked in float 3 (word 31) for the entry to refuse in its route's words (metrics/metrics_fn_cls.mojo `_prf`); a tuple / array is refused in the default (unweighted) route's words", "kind_texts": ["", "", "", "", "", "ValueError: average must be 'binary', 'micro', 'macro', 'weighted' or None", "ValueError: average must be 'binary', 'micro', 'macro', 'weighted' or None"], "stage": "construct", "value": "str|None", "doc": "'binary', 'micro', 'macro', 'weighted' or None (the per-label values); 'samples' is refused (multilabel)."},
         {"name": "zero_division", "type": "union", "default": "warn", "pack": {"float": 1}, "forms": [{"accept": "spelling", "spellings": {"warn": 0}, "words": {"30": 0}}, {"accept": "text", "words": {"30": 2}}, {"accept": "number", "words": {"29": "value", "30": 1}}, {"accept": "bool", "words": {"30": 2}}, {"accept": "none", "words": {"30": 2}}], "note": "audit-p3-f1b: the two routes' words differ (unweighted :603-607 \"'warn', 0 or 1\", weighted `_zero_division_value` :488-499 \"'warn', 0.0, 1.0 or np.nan\") and their order differs: every str, number, bool and None is taken here (the number at float 1, word 29: the lane's form wrote only the marker, so a 1 read as 0), a value no route takes marked 2.0 in float 2 (word 30), refused by the entry in its route's words", "kind_texts": ["", "", "", "", "", "ValueError: zero_division must be 'warn', 0 or 1", "ValueError: zero_division must be 'warn', 0 or 1"], "stage": "construct", "value": "str|int|float", "doc": "The value of a zero denominator: 'warn' (0 and a warning), 0 or 1 (np.nan too with sample_weight)."},
         {"name": "numeric_mode", "type": "mode", "default": null, "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""], "enum_text": "ValueError: numeric_mode must be fast, identical or None", "stage": "fit_data", "value": "str|None", "doc": "Numeric mode of this call: None or this library's own."},
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
@@ -810,7 +782,7 @@
       "conformance": {"refusal": {"param": "average", "kind": "str", "value": "mean", "text": "ValueError: average must be 'binary', 'micro', 'macro', 'weighted' or None"}}
     },
     {
-      "name": "recall_score", "python": "bindings/mojolearn/_metrics_impl.py", "doc": "Recall (scikit-learn's recall_score).",
+      "name": "recall_score", "doc": "Recall (scikit-learn's recall_score).",
       "signature": ["y_true", "y_pred", "*", "labels", "pos_label", "average", "sample_weight", "zero_division", "numeric_mode", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.metrics.functions.v1", "operation": 6, "host": "metrics/metrics_fn_entry.mojo metrics_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 28, "floats": 4},
       "dims": {"n": {"int": 0}, "ct": {"int": 20}, "cp": {"int": 21}, "np": {"int": 19}, "m": {"int": 7}, "lt": null},
@@ -824,7 +796,7 @@
       ],
       "params": [
         {"name": "pos_label", "type": "union", "default": 1, "pack": {"int": 2}, "none": 0, "none_flag_word": 18, "forms": [{"accept": "none"}, {"accept": "int"}, {"accept": "bool"}, {"accept": "text"}], "kind_texts": ["", "TypeError: pos_label must contain only strings or only integers; floating labels, missing labels and mixed types are unsupported", "", "", ""], "stage": "fit_xy", "value": "int|bool|str|None", "doc": "The positive class of average='binary' (an int or a str, as the labels)."},
-        {"name": "average", "type": "union", "default": "binary", "pack": {"int": 11}, "none": 0, "forms": [{"accept": "none"}, {"accept": "spelling", "spellings": {"micro": 1, "macro": 2, "weighted": 3, "samples": 4, "binary": 5}}, {"accept": "text", "words": {"31": 1}}, {"accept": "number", "words": {"31": 1}}, {"accept": "bool", "words": {"31": 1}}], "note": "audit-p3-f1b: the door's two routes refuse a bad average in two wordings (unweighted bindings/mcls_classify_door.mojo:602 'average must be ...', with sample_weight `_set_wise_labels` :509 'average has to be one of ...'), at two points of their orders: every str, number and bool is taken here and one no spelling takes is marked in float 3 (word 31) for the entry to refuse in its route's words (metrics/metrics_fn_cls.mojo `_prf`); a tuple / array is refused in the default (unweighted) route's words", "kind_texts": ["", "", "", "", "", "ValueError: average must be 'binary', 'micro', 'macro', 'weighted' or None", "ValueError: average must be 'binary', 'micro', 'macro', 'weighted' or None"], "stage": "construct", "value": "str|None", "doc": "'binary', 'micro', 'macro', 'weighted' or None (the per-label values); 'samples' is refused (multilabel)."},
+        {"name": "average", "type": "union", "default": "binary", "pack": {"int": 11}, "none": 0, "forms": [{"accept": "none"}, {"accept": "spelling", "spellings": {"micro": 1, "macro": 2, "weighted": 3, "samples": 4, "binary": 5}}, {"accept": "text", "words": {"31": 1}}, {"accept": "number", "words": {"31": 1}}, {"accept": "bool", "words": {"31": 1}}], "note": "audit-p3-f1b: the door's two routes refuse a bad average in two wordings (unweighted old door mcls_classify_door 'average must be ...', with sample_weight `_set_wise_labels` :509 'average has to be one of ...'), at two points of their orders: every str, number and bool is taken here and one no spelling takes is marked in float 3 (word 31) for the entry to refuse in its route's words (metrics/metrics_fn_cls.mojo `_prf`); a tuple / array is refused in the default (unweighted) route's words", "kind_texts": ["", "", "", "", "", "ValueError: average must be 'binary', 'micro', 'macro', 'weighted' or None", "ValueError: average must be 'binary', 'micro', 'macro', 'weighted' or None"], "stage": "construct", "value": "str|None", "doc": "'binary', 'micro', 'macro', 'weighted' or None (the per-label values); 'samples' is refused (multilabel)."},
         {"name": "zero_division", "type": "union", "default": "warn", "pack": {"float": 1}, "forms": [{"accept": "spelling", "spellings": {"warn": 0}, "words": {"30": 0}}, {"accept": "text", "words": {"30": 2}}, {"accept": "number", "words": {"29": "value", "30": 1}}, {"accept": "bool", "words": {"30": 2}}, {"accept": "none", "words": {"30": 2}}], "note": "audit-p3-f1b: the two routes' words differ (unweighted :603-607 \"'warn', 0 or 1\", weighted `_zero_division_value` :488-499 \"'warn', 0.0, 1.0 or np.nan\") and their order differs: every str, number, bool and None is taken here (the number at float 1, word 29: the lane's form wrote only the marker, so a 1 read as 0), a value no route takes marked 2.0 in float 2 (word 30), refused by the entry in its route's words", "kind_texts": ["", "", "", "", "", "ValueError: zero_division must be 'warn', 0 or 1", "ValueError: zero_division must be 'warn', 0 or 1"], "stage": "construct", "value": "str|int|float", "doc": "The value of a zero denominator: 'warn' (0 and a warning), 0 or 1 (np.nan too with sample_weight)."},
         {"name": "numeric_mode", "type": "mode", "default": null, "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""], "enum_text": "ValueError: numeric_mode must be fast, identical or None", "stage": "fit_data", "value": "str|None", "doc": "Numeric mode of this call: None or this library's own."},
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
@@ -836,7 +808,7 @@
       "conformance": {"refusal": {"param": "zero_division", "kind": "str", "value": "never", "text": "ValueError: zero_division must be 'warn', 0 or 1"}}
     },
     {
-      "name": "f1_score", "python": "bindings/mojolearn/_metrics_impl.py", "doc": "F1 score (scikit-learn's f1_score).",
+      "name": "f1_score", "doc": "F1 score (scikit-learn's f1_score).",
       "signature": ["y_true", "y_pred", "*", "labels", "pos_label", "average", "sample_weight", "zero_division", "numeric_mode", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.metrics.functions.v1", "operation": 7, "host": "metrics/metrics_fn_entry.mojo metrics_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 28, "floats": 4},
       "dims": {"n": {"int": 0}, "ct": {"int": 20}, "cp": {"int": 21}, "np": {"int": 19}, "m": {"int": 7}, "lt": null},
@@ -850,7 +822,7 @@
       ],
       "params": [
         {"name": "pos_label", "type": "union", "default": 1, "pack": {"int": 2}, "none": 0, "none_flag_word": 18, "forms": [{"accept": "none"}, {"accept": "int"}, {"accept": "bool"}, {"accept": "text"}], "kind_texts": ["", "TypeError: pos_label must contain only strings or only integers; floating labels, missing labels and mixed types are unsupported", "", "", ""], "stage": "fit_xy", "value": "int|bool|str|None", "doc": "The positive class of average='binary' (an int or a str, as the labels)."},
-        {"name": "average", "type": "union", "default": "binary", "pack": {"int": 11}, "none": 0, "forms": [{"accept": "none"}, {"accept": "spelling", "spellings": {"micro": 1, "macro": 2, "weighted": 3, "samples": 4, "binary": 5}}, {"accept": "text", "words": {"31": 1}}, {"accept": "number", "words": {"31": 1}}, {"accept": "bool", "words": {"31": 1}}], "note": "audit-p3-f1b: the door's two routes refuse a bad average in two wordings (unweighted bindings/mcls_classify_door.mojo:602 'average must be ...', with sample_weight `_set_wise_labels` :509 'average has to be one of ...'), at two points of their orders: every str, number and bool is taken here and one no spelling takes is marked in float 3 (word 31) for the entry to refuse in its route's words (metrics/metrics_fn_cls.mojo `_prf`); a tuple / array is refused in the default (unweighted) route's words", "kind_texts": ["", "", "", "", "", "ValueError: average must be 'binary', 'micro', 'macro', 'weighted' or None", "ValueError: average must be 'binary', 'micro', 'macro', 'weighted' or None"], "stage": "construct", "value": "str|None", "doc": "'binary', 'micro', 'macro', 'weighted' or None (the per-label values); 'samples' is refused (multilabel)."},
+        {"name": "average", "type": "union", "default": "binary", "pack": {"int": 11}, "none": 0, "forms": [{"accept": "none"}, {"accept": "spelling", "spellings": {"micro": 1, "macro": 2, "weighted": 3, "samples": 4, "binary": 5}}, {"accept": "text", "words": {"31": 1}}, {"accept": "number", "words": {"31": 1}}, {"accept": "bool", "words": {"31": 1}}], "note": "audit-p3-f1b: the door's two routes refuse a bad average in two wordings (unweighted old door mcls_classify_door 'average must be ...', with sample_weight `_set_wise_labels` :509 'average has to be one of ...'), at two points of their orders: every str, number and bool is taken here and one no spelling takes is marked in float 3 (word 31) for the entry to refuse in its route's words (metrics/metrics_fn_cls.mojo `_prf`); a tuple / array is refused in the default (unweighted) route's words", "kind_texts": ["", "", "", "", "", "ValueError: average must be 'binary', 'micro', 'macro', 'weighted' or None", "ValueError: average must be 'binary', 'micro', 'macro', 'weighted' or None"], "stage": "construct", "value": "str|None", "doc": "'binary', 'micro', 'macro', 'weighted' or None (the per-label values); 'samples' is refused (multilabel)."},
         {"name": "zero_division", "type": "union", "default": "warn", "pack": {"float": 1}, "forms": [{"accept": "spelling", "spellings": {"warn": 0}, "words": {"30": 0}}, {"accept": "text", "words": {"30": 2}}, {"accept": "number", "words": {"29": "value", "30": 1}}, {"accept": "bool", "words": {"30": 2}}, {"accept": "none", "words": {"30": 2}}], "note": "audit-p3-f1b: the two routes' words differ (unweighted :603-607 \"'warn', 0 or 1\", weighted `_zero_division_value` :488-499 \"'warn', 0.0, 1.0 or np.nan\") and their order differs: every str, number, bool and None is taken here (the number at float 1, word 29: the lane's form wrote only the marker, so a 1 read as 0), a value no route takes marked 2.0 in float 2 (word 30), refused by the entry in its route's words", "kind_texts": ["", "", "", "", "", "ValueError: zero_division must be 'warn', 0 or 1", "ValueError: zero_division must be 'warn', 0 or 1"], "stage": "construct", "value": "str|int|float", "doc": "The value of a zero denominator: 'warn' (0 and a warning), 0 or 1 (np.nan too with sample_weight)."},
         {"name": "numeric_mode", "type": "mode", "default": null, "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""], "enum_text": "ValueError: numeric_mode must be fast, identical or None", "stage": "fit_data", "value": "str|None", "doc": "Numeric mode of this call: None or this library's own."},
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
@@ -862,7 +834,7 @@
       "conformance": {"refusal": {"param": "pos_label", "kind": "float", "value": 1.0, "text": "TypeError: pos_label must contain only strings or only integers; floating labels, missing labels and mixed types are unsupported"}}
     },
     {
-      "name": "roc_auc_score", "python": "bindings/mojolearn/_metrics_impl.py", "doc": "Area under the ROC curve (scikit-learn's roc_auc_score).",
+      "name": "roc_auc_score", "doc": "Area under the ROC curve (scikit-learn's roc_auc_score).",
       "signature": ["y_true", "y_score", "*", "average", "sample_weight", "max_fpr", "multi_class", "labels", "numeric_mode", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.metrics.functions.v1", "operation": 8, "host": "metrics/metrics_fn_entry.mojo metrics_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 28, "floats": 4},
       "dims": {"n": {"int": 0}, "ct": {"int": 20}, "c": {"int": 5}, "ns": {"int": 19}, "m": {"int": 7}, "lt": null},
@@ -887,7 +859,7 @@
       "conformance": {"refusal": {"param": "average", "kind": "str", "value": "binary", "text": "ValueError: average has to be one of (None, 'micro', 'macro', 'weighted', 'samples')"}}
     },
     {
-      "name": "precision_recall_curve", "python": "bindings/mojolearn/_metrics_impl.py", "doc": "Precision-recall pairs over thresholds (scikit-learn's precision_recall_curve).",
+      "name": "precision_recall_curve", "doc": "Precision-recall pairs over thresholds (scikit-learn's precision_recall_curve).",
       "signature": ["y_true", "y_score", "*", "pos_label", "sample_weight", "drop_intermediate", "numeric_mode", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.metrics.functions.v1", "operation": 9, "host": "metrics/metrics_fn_entry.mojo metrics_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 28, "floats": 4},
       "dims": {"n": {"int": 0}, "ct": {"int": 20}, "c": {"int": 5}, "ns": {"int": 19}},
@@ -913,7 +885,7 @@
       "conformance": {"refusal": {"param": "drop_intermediate", "kind": "int", "value": 1, "text": "ValueError: drop_intermediate must be a bool"}}
     },
     {
-      "name": "adjusted_rand_score", "python": "bindings/mojolearn/_metrics_impl.py", "doc": "Rand index adjusted for chance (scikit-learn's adjusted_rand_score).",
+      "name": "adjusted_rand_score", "doc": "Rand index adjusted for chance (scikit-learn's adjusted_rand_score).",
       "signature": ["labels_true", "labels_pred", "*", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.metrics.functions.v1", "operation": 10, "host": "metrics/metrics_fn_entry.mojo metrics_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 28, "floats": 4},
       "dims": {"n": {"int": 0}, "ct": {"int": 20}, "cp": {"int": 21}},
@@ -927,7 +899,7 @@
       "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
     },
     {
-      "name": "completeness_score", "python": "bindings/mojolearn/_metrics_impl.py", "doc": "Completeness of a clustering (scikit-learn's completeness_score).",
+      "name": "completeness_score", "doc": "Completeness of a clustering (scikit-learn's completeness_score).",
       "signature": ["labels_true", "labels_pred", "*", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.metrics.functions.v1", "operation": 11, "host": "metrics/metrics_fn_entry.mojo metrics_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 28, "floats": 4},
       "dims": {"n": {"int": 0}, "ct": {"int": 20}, "cp": {"int": 21}},
@@ -941,7 +913,7 @@
       "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
     },
     {
-      "name": "entropy", "python": "bindings/mojolearn/_metrics_impl.py", "doc": "Entropy of a labeling (cuML's cluster entropy), in nats unless base is given.",
+      "name": "entropy", "doc": "Entropy of a labeling (cuML's cluster entropy), in nats unless base is given.",
       "signature": ["clustering", "*", "base", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.metrics.functions.v1", "operation": 12, "host": "metrics/metrics_fn_entry.mojo metrics_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 28, "floats": 4},
       "dims": {"n": {"int": 0}, "ct": {"int": 20}},
@@ -949,14 +921,14 @@
         {"name": "clustering", "role": "labels", "dtypes": ["labels"], "dtype_pack": {"int": 1}, "shape": "[n] or [n,ct]", "pack": {"address": 0}, "shape_text": "ValueError: mojolearn metrics: clustering must be 1-D, got shape {got_shape}"}
       ],
       "params": [
-        {"name": "base", "type": "union", "default": null, "pack": {"float": 0}, "forms": [{"accept": "none", "words": {"31": 0}}, {"accept": "number", "words": {"28": "value", "31": 1}}, {"accept": "bool", "words": {"28": "value", "31": 1}}], "note": "audit-p3-f1b: the number goes to float 0 (word 28; the lane's form wrote only the marker, so every base read as 0.0: 'math domain error'); a bool is a real number to the door (`mc_float` = bindings/metrics_native_support_door.mojo `metric_float`: True is 1.0, log(1) = 0: ZeroDivisionError); a str is refused in `metric_float`'s words (:47-48; the lane's 'must be real number, not str' was not the door's)", "kind_texts": ["", "", "", "TypeError: metrics require a native real scalar without Python conversion hooks", "", "TypeError: metrics require a native real scalar without Python conversion hooks", "TypeError: metrics require a native real scalar without Python conversion hooks"], "stage": "fit", "value": "float|None", "doc": "The logarithm's base; None: nats."},
+        {"name": "base", "type": "union", "default": null, "pack": {"float": 0}, "forms": [{"accept": "none", "words": {"31": 0}}, {"accept": "number", "words": {"28": "value", "31": 1}}, {"accept": "bool", "words": {"28": "value", "31": 1}}], "note": "audit-p3-f1b: the number goes to float 0 (word 28; the lane's form wrote only the marker, so every base read as 0.0: 'math domain error'); a bool is a real number to the door (`mc_float` = old door metrics_native_support_door `metric_float`: True is 1.0, log(1) = 0: ZeroDivisionError); a str is refused in `metric_float`'s words (:47-48; the lane's 'must be real number, not str' was not the door's)", "kind_texts": ["", "", "", "TypeError: metrics require a native real scalar without Python conversion hooks", "", "TypeError: metrics require a native real scalar without Python conversion hooks", "TypeError: metrics require a native real scalar without Python conversion hooks"], "stage": "fit", "value": "float|None", "doc": "The logarithm's base; None: nats."},
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
       ],
       "outputs": [{"name": "score", "kind": "scalar", "dtype": "F64", "pack": {"address": 3}, "elements": 1, "doc": "The entropy."}],
       "conformance": {"refusal": {"param": "base", "kind": "str", "value": "e", "text": "TypeError: metrics require a native real scalar without Python conversion hooks"}}
     },
     {
-      "name": "fowlkes_mallows_score", "python": "bindings/mojolearn/_metrics_impl.py", "doc": "Fowlkes-Mallows index (scikit-learn's fowlkes_mallows_score).",
+      "name": "fowlkes_mallows_score", "doc": "Fowlkes-Mallows index (scikit-learn's fowlkes_mallows_score).",
       "signature": ["labels_true", "labels_pred", "*", "sparse", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.metrics.functions.v1", "operation": 13, "host": "metrics/metrics_fn_entry.mojo metrics_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 28, "floats": 4},
       "dims": {"n": {"int": 0}, "ct": {"int": 20}, "cp": {"int": 21}},
@@ -973,7 +945,7 @@
       "conformance": {"refusal": {"param": "sparse", "kind": "bool", "value": true, "text": "NotImplementedError: mojolearn fowlkes_mallows_score: sparse= is refused; scikit-learn deprecated and ignores it, and this surface has no sparse arm"}}
     },
     {
-      "name": "homogeneity_completeness_v_measure", "python": "bindings/mojolearn/_metrics_impl.py", "doc": "Homogeneity, completeness and V-measure in one pass (scikit-learn's homogeneity_completeness_v_measure).",
+      "name": "homogeneity_completeness_v_measure", "doc": "Homogeneity, completeness and V-measure in one pass (scikit-learn's homogeneity_completeness_v_measure).",
       "signature": ["labels_true", "labels_pred", "*", "beta", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.metrics.functions.v1", "operation": 14, "host": "metrics/metrics_fn_entry.mojo metrics_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 28, "floats": 4},
       "dims": {"n": {"int": 0}, "ct": {"int": 20}, "cp": {"int": 21}},
@@ -983,7 +955,7 @@
         {"name": "labels_pred", "role": "labels", "dtypes": ["labels"], "dtype_pack": {"int": 10}, "shape": "[n] or [n,cp]", "pack": {"address": 1}, "shape_text": "ValueError: mojolearn metrics: labels_pred must be 1-D, got shape {got_shape}"}
       ],
       "params": [
-        {"name": "beta", "type": "number", "default": 1.0, "pack": {"float": 0}, "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"], "stage": "fit_data", "value": "float", "note": "audit-p3-f1b: Python's float(beta) (bindings/mcls_cluster_door.mojo:797) reads a numeric str: text_read (C2; GEN requires it beside float()'s words)", "doc": "The weight of completeness over homogeneity in the V-measure."},
+        {"name": "beta", "type": "number", "default": 1.0, "pack": {"float": 0}, "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"], "stage": "fit_data", "value": "float", "note": "audit-p3-f1b: Python's float(beta) (old door mcls_cluster_door) reads a numeric str: text_read (C2; GEN requires it beside float()'s words)", "doc": "The weight of completeness over homogeneity in the V-measure."},
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
       ],
       "outputs": [
@@ -994,7 +966,7 @@
       "conformance": {"refusal": {"param": "beta", "kind": "None", "text": "TypeError: float() argument must be a string or a real number, not 'NoneType'"}}
     },
     {
-      "name": "homogeneity_score", "python": "bindings/mojolearn/_metrics_impl.py", "doc": "Homogeneity of a clustering (scikit-learn's homogeneity_score).",
+      "name": "homogeneity_score", "doc": "Homogeneity of a clustering (scikit-learn's homogeneity_score).",
       "signature": ["labels_true", "labels_pred", "*", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.metrics.functions.v1", "operation": 15, "host": "metrics/metrics_fn_entry.mojo metrics_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 28, "floats": 4},
       "dims": {"n": {"int": 0}, "ct": {"int": 20}, "cp": {"int": 21}},
@@ -1008,13 +980,13 @@
       "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
     },
     {
-      "name": "kl_divergence", "python": "bindings/mojolearn/_metrics_impl.py", "doc": "Kullback-Leibler divergence sum p (log p - log q), in float32 (cuML's kl_divergence).",
+      "name": "kl_divergence", "doc": "Kullback-Leibler divergence sum p (log p - log q), in float32 (cuML's kl_divergence).",
       "signature": ["P", "Q", "*", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.metrics.functions.v1", "operation": 16, "host": "metrics/metrics_fn_entry.mojo metrics_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 28, "floats": 4},
       "dims": {"n": {"int": 0}, "c1": {"int": 20}, "c2": {"int": 21}},
       "mismatch_text": "ValueError: mojolearn metrics: P has {expected} entries and Q has {got}; they must be the same length",
       "arrays": [
-        {"name": "P", "role": "values", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n] or [n,c1]", "pack": {"address": 0}, "shape_text": "ValueError: mojolearn metrics: P must be 1-D, got shape {got_shape}", "finite_text": "ValueError: mojolearn metrics: P contains NaN or infinity; refused here (metrics/README.md HAND-OFF ask 3) rather than letting it reach a kernel whose answer for it is a washed sentinel", "note": "audit-p3-f1b: an array goes through the exact-vector loader (bindings/mcls_common_unpack.mojo `mc_f32_1d` -> bindings/metrics_vector_input_pyapi_unpack.mojo `metric_f32_vector`): any numeric dtype cast to float32 (the lane refused float64 in the LIST loader's words) and an (n, 1) column taken (the entry refuses more columns in its words)"},
+        {"name": "P", "role": "values", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n] or [n,c1]", "pack": {"address": 0}, "shape_text": "ValueError: mojolearn metrics: P must be 1-D, got shape {got_shape}", "finite_text": "ValueError: mojolearn metrics: P contains NaN or infinity; refused here (metrics/README.md HAND-OFF ask 3) rather than letting it reach a kernel whose answer for it is a washed sentinel", "note": "audit-p3-f1b: an array goes through the exact-vector loader (old door mcls_common_unpack `mc_f32_1d` -> old door metrics_vector_input_pyapi_unpack `metric_f32_vector`): any numeric dtype cast to float32 (the lane refused float64 in the LIST loader's words) and an (n, 1) column taken (the entry refuses more columns in its words)"},
         {"name": "Q", "role": "values", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n] or [n,c2]", "pack": {"address": 1}, "shape_text": "ValueError: mojolearn metrics: Q must be 1-D, got shape {got_shape}", "finite_text": "ValueError: mojolearn metrics: Q contains NaN or infinity; refused here (metrics/README.md HAND-OFF ask 3) rather than letting it reach a kernel whose answer for it is a washed sentinel"}
       ],
       "params": [{"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}],
@@ -1022,7 +994,7 @@
       "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
     },
     {
-      "name": "mutual_info_score", "python": "bindings/mojolearn/_metrics_impl.py", "doc": "Mutual information of two labelings, in nats (scikit-learn's mutual_info_score).",
+      "name": "mutual_info_score", "doc": "Mutual information of two labelings, in nats (scikit-learn's mutual_info_score).",
       "signature": ["labels_true", "labels_pred", "*", "contingency", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.metrics.functions.v1", "operation": 17, "host": "metrics/metrics_fn_entry.mojo metrics_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 28, "floats": 4},
       "dims": {"n": {"int": 0}, "ct": {"int": 20}, "cp": {"int": 21}},
@@ -1039,7 +1011,7 @@
       "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
     },
     {
-      "name": "rand_score", "python": "bindings/mojolearn/_metrics_impl.py", "doc": "Rand index (scikit-learn's rand_score).",
+      "name": "rand_score", "doc": "Rand index (scikit-learn's rand_score).",
       "signature": ["labels_true", "labels_pred", "*", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.metrics.functions.v1", "operation": 18, "host": "metrics/metrics_fn_entry.mojo metrics_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 28, "floats": 4},
       "dims": {"n": {"int": 0}, "ct": {"int": 20}, "cp": {"int": 21}},
@@ -1053,7 +1025,7 @@
       "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
     },
     {
-      "name": "silhouette_samples", "python": "bindings/mojolearn/_metrics_impl.py", "doc": "Silhouette coefficient of each sample (scikit-learn's silhouette_samples).",
+      "name": "silhouette_samples", "doc": "Silhouette coefficient of each sample (scikit-learn's silhouette_samples).",
       "signature": ["X", "labels", "*", "metric", "chunksize", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.metrics.functions.v1", "operation": 19, "host": "metrics/metrics_fn_entry.mojo metrics_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 28, "floats": 4},
       "dims": {"n": {"int": 0}, "c": {"int": 5}, "cp": {"int": 21}},
@@ -1064,14 +1036,14 @@
       "mismatch_text": "ValueError: mojolearn silhouette_samples: labels has {got} entries and X has {expected} rows",
       "params": [
         {"name": "metric", "type": "union", "default": "euclidean", "pack": {"int": 12}, "fold": "lower", "forms": [{"accept": "spelling", "spellings": {"euclidean": 0, "l2": 1}, "enum_text": "NotImplementedError: mojolearn silhouette_samples: metric={repr} is refused; only 'euclidean' and 'l2' are implemented (they are the same DistanceType::L2SqrtUnexpanded, which is the arm cuML's silhouette_score.pyx dispatches by default). 'cityblock', 'cosine', 'l1', 'manhattan' and 'sqeuclidean' are other distance kernels and are not in metrics/ (NOT_IMPLEMENTED.tsv)"}], "kind_texts": ["NotImplementedError: mojolearn silhouette_samples: metric={repr} is refused; only 'euclidean' and 'l2' are implemented (they are the same DistanceType::L2SqrtUnexpanded, which is the arm cuML's silhouette_score.pyx dispatches by default). 'cityblock', 'cosine', 'l1', 'manhattan' and 'sqeuclidean' are other distance kernels and are not in metrics/ (NOT_IMPLEMENTED.tsv)", "NotImplementedError: mojolearn silhouette_samples: metric={repr} is refused; only 'euclidean' and 'l2' are implemented (they are the same DistanceType::L2SqrtUnexpanded, which is the arm cuML's silhouette_score.pyx dispatches by default). 'cityblock', 'cosine', 'l1', 'manhattan' and 'sqeuclidean' are other distance kernels and are not in metrics/ (NOT_IMPLEMENTED.tsv)", "NotImplementedError: mojolearn silhouette_samples: metric={repr} is refused; only 'euclidean' and 'l2' are implemented (they are the same DistanceType::L2SqrtUnexpanded, which is the arm cuML's silhouette_score.pyx dispatches by default). 'cityblock', 'cosine', 'l1', 'manhattan' and 'sqeuclidean' are other distance kernels and are not in metrics/ (NOT_IMPLEMENTED.tsv)", "", "NotImplementedError: mojolearn silhouette_samples: metric={repr} is refused; only 'euclidean' and 'l2' are implemented (they are the same DistanceType::L2SqrtUnexpanded, which is the arm cuML's silhouette_score.pyx dispatches by default). 'cityblock', 'cosine', 'l1', 'manhattan' and 'sqeuclidean' are other distance kernels and are not in metrics/ (NOT_IMPLEMENTED.tsv)"], "stage": "construct", "value": "str", "doc": "'euclidean' (or 'l2', the same distance)."},
-        {"name": "chunksize", "type": "union", "default": null, "pack": {"int": 16}, "none": 40000, "truncate": true, "text_read": "int", "forms": [{"accept": "none"}, {"accept": "number"}, {"accept": "bool"}], "note": "audit-p3-f1b: the door reads it as `mc_int(chunksize)` = Python's int() (bindings/mcls_cluster_door.mojo:349-350, bindings/mcls_common_unpack.mojo:133-135): a float truncated, a bool 0 / 1, a numeric str parsed; the lane refused them in C-API words", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", ""], "stage": "fit_data", "value": "int|None", "doc": "Rows per distance block (None: 40000)."},
+        {"name": "chunksize", "type": "union", "default": null, "pack": {"int": 16}, "none": 40000, "truncate": true, "text_read": "int", "forms": [{"accept": "none"}, {"accept": "number"}, {"accept": "bool"}], "note": "audit-p3-f1b: the door reads it as `mc_int(chunksize)` = Python's int() (old door mcls_cluster_door, old door mcls_common_unpack): a float truncated, a bool 0 / 1, a numeric str parsed; the lane refused them in C-API words", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", ""], "stage": "fit_data", "value": "int|None", "doc": "Rows per distance block (None: 40000)."},
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
       ],
       "outputs": [{"name": "samples", "kind": "array", "dtype": "F32", "shape": "[n]", "pack": {"address": 4}, "doc": "The silhouette coefficient of each row (float32)."}],
       "conformance": {"refusal": {"param": "metric", "kind": "str", "value": "cosine", "text": "NotImplementedError: mojolearn silhouette_samples: metric='cosine' is refused; only 'euclidean' and 'l2' are implemented (they are the same DistanceType::L2SqrtUnexpanded, which is the arm cuML's silhouette_score.pyx dispatches by default). 'cityblock', 'cosine', 'l1', 'manhattan' and 'sqeuclidean' are other distance kernels and are not in metrics/ (NOT_IMPLEMENTED.tsv)"}}
     },
     {
-      "name": "silhouette_score", "python": "bindings/mojolearn/_metrics_impl.py", "doc": "Mean silhouette coefficient (scikit-learn's silhouette_score).",
+      "name": "silhouette_score", "doc": "Mean silhouette coefficient (scikit-learn's silhouette_score).",
       "signature": ["X", "labels", "*", "metric", "sample_size", "random_state", "chunksize", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.metrics.functions.v1", "operation": 20, "host": "metrics/metrics_fn_entry.mojo metrics_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 28, "floats": 4},
       "dims": {"n": {"int": 0}, "c": {"int": 5}, "cp": {"int": 21}},
@@ -1084,14 +1056,14 @@
         {"name": "metric", "type": "union", "default": "euclidean", "pack": {"int": 12}, "fold": "lower", "forms": [{"accept": "spelling", "spellings": {"euclidean": 0, "l2": 1}, "enum_text": "NotImplementedError: mojolearn silhouette_score: metric={repr} is refused; only 'euclidean' and 'l2' are implemented (they are the same DistanceType::L2SqrtUnexpanded, which is the arm cuML's silhouette_score.pyx dispatches by default). 'cityblock', 'cosine', 'l1', 'manhattan' and 'sqeuclidean' are other distance kernels and are not in metrics/ (NOT_IMPLEMENTED.tsv)"}], "kind_texts": ["NotImplementedError: mojolearn silhouette_score: metric={repr} is refused; only 'euclidean' and 'l2' are implemented (they are the same DistanceType::L2SqrtUnexpanded, which is the arm cuML's silhouette_score.pyx dispatches by default). 'cityblock', 'cosine', 'l1', 'manhattan' and 'sqeuclidean' are other distance kernels and are not in metrics/ (NOT_IMPLEMENTED.tsv)", "NotImplementedError: mojolearn silhouette_score: metric={repr} is refused; only 'euclidean' and 'l2' are implemented (they are the same DistanceType::L2SqrtUnexpanded, which is the arm cuML's silhouette_score.pyx dispatches by default). 'cityblock', 'cosine', 'l1', 'manhattan' and 'sqeuclidean' are other distance kernels and are not in metrics/ (NOT_IMPLEMENTED.tsv)", "NotImplementedError: mojolearn silhouette_score: metric={repr} is refused; only 'euclidean' and 'l2' are implemented (they are the same DistanceType::L2SqrtUnexpanded, which is the arm cuML's silhouette_score.pyx dispatches by default). 'cityblock', 'cosine', 'l1', 'manhattan' and 'sqeuclidean' are other distance kernels and are not in metrics/ (NOT_IMPLEMENTED.tsv)", "", "NotImplementedError: mojolearn silhouette_score: metric={repr} is refused; only 'euclidean' and 'l2' are implemented (they are the same DistanceType::L2SqrtUnexpanded, which is the arm cuML's silhouette_score.pyx dispatches by default). 'cityblock', 'cosine', 'l1', 'manhattan' and 'sqeuclidean' are other distance kernels and are not in metrics/ (NOT_IMPLEMENTED.tsv)"], "stage": "construct", "value": "str", "doc": "'euclidean' (or 'l2', the same distance)."},
         {"name": "sample_size", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null, "refuse_text": "NotImplementedError: mojolearn silhouette_score: sample_size / random_state are refused; subsample X yourself so the rows that were scored are the rows you chose (cuML's surface has no subsampling either)", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "int|None", "doc": "Must be None: subsample X yourself."},
         {"name": "random_state", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null, "refuse_text": "NotImplementedError: mojolearn silhouette_score: sample_size / random_state are refused; subsample X yourself so the rows that were scored are the rows you chose (cuML's surface has no subsampling either)", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "int|None", "doc": "Must be None: subsample X yourself."},
-        {"name": "chunksize", "type": "union", "default": null, "pack": {"int": 16}, "none": 40000, "truncate": true, "text_read": "int", "forms": [{"accept": "none"}, {"accept": "number"}, {"accept": "bool"}], "note": "audit-p3-f1b: the door reads it as `mc_int(chunksize)` = Python's int() (bindings/mcls_cluster_door.mojo:349-350, bindings/mcls_common_unpack.mojo:133-135): a float truncated, a bool 0 / 1, a numeric str parsed; the lane refused them in C-API words", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", ""], "stage": "fit_data", "value": "int|None", "doc": "Rows per distance block (None: 40000)."},
+        {"name": "chunksize", "type": "union", "default": null, "pack": {"int": 16}, "none": 40000, "truncate": true, "text_read": "int", "forms": [{"accept": "none"}, {"accept": "number"}, {"accept": "bool"}], "note": "audit-p3-f1b: the door reads it as `mc_int(chunksize)` = Python's int() (old door mcls_cluster_door, old door mcls_common_unpack): a float truncated, a bool 0 / 1, a numeric str parsed; the lane refused them in C-API words", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", ""], "stage": "fit_data", "value": "int|None", "doc": "Rows per distance block (None: 40000)."},
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
       ],
       "outputs": [{"name": "score", "kind": "scalar", "dtype": "F64", "pack": {"address": 3}, "elements": 1, "doc": "The mean silhouette coefficient."}],
       "conformance": {"refusal": {"param": "sample_size", "kind": "int", "value": 10, "text": "NotImplementedError: mojolearn silhouette_score: sample_size / random_state are refused; subsample X yourself so the rows that were scored are the rows you chose (cuML's surface has no subsampling either)"}}
     },
     {
-      "name": "trustworthiness", "python": "bindings/mojolearn/_metrics_impl.py", "doc": "How well an embedding keeps the local neighbourhoods (scikit-learn's manifold trustworthiness).",
+      "name": "trustworthiness", "doc": "How well an embedding keeps the local neighbourhoods (scikit-learn's manifold trustworthiness).",
       "signature": ["X", "X_embedded", "*", "n_neighbors", "metric", "batch_size", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.metrics.functions.v1", "operation": 21, "host": "metrics/metrics_fn_entry.mojo metrics_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 28, "floats": 4},
       "dims": {"n": {"int": 0}, "c": {"int": 5}, "d": {"int": 18}},
@@ -1101,16 +1073,16 @@
         {"name": "X_embedded", "role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n,d]", "pack": {"address": 1}, "finite_text": "ValueError: mojolearn trustworthiness: X_embedded contains NaN or infinity; refused here (metrics/README.md HAND-OFF ask 3)"}
       ],
       "params": [
-        {"name": "n_neighbors", "type": "number", "default": 5, "pack": {"int": 16}, "truncate": true, "text_read": "int", "note": "audit-p3-f1b: `mc_int(n_neighbors)` = Python's int() (bindings/mcls_cluster_door.mojo:459): a float truncated, a numeric str parsed, None refused in int()'s words; the lane refused them in C-API words", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"], "stage": "fit_data", "value": "int", "doc": "The neighbourhood size."},
+        {"name": "n_neighbors", "type": "number", "default": 5, "pack": {"int": 16}, "truncate": true, "text_read": "int", "note": "audit-p3-f1b: `mc_int(n_neighbors)` = Python's int() (old door mcls_cluster_door): a float truncated, a numeric str parsed, None refused in int()'s words; the lane refused them in C-API words", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"], "stage": "fit_data", "value": "int", "doc": "The neighbourhood size."},
         {"name": "metric", "type": "union", "default": "euclidean", "pack": {"int": 12}, "fold": "lower", "forms": [{"accept": "spelling", "spellings": {"euclidean": 0}, "enum_text": "NotImplementedError: mojolearn trustworthiness: metric={repr} is refused; only 'euclidean' is implemented, and cuML's trustworthiness.pyx:86 refuses every other name too"}], "kind_texts": ["NotImplementedError: mojolearn trustworthiness: metric={repr} is refused; only 'euclidean' is implemented, and cuML's trustworthiness.pyx:86 refuses every other name too", "NotImplementedError: mojolearn trustworthiness: metric={repr} is refused; only 'euclidean' is implemented, and cuML's trustworthiness.pyx:86 refuses every other name too", "NotImplementedError: mojolearn trustworthiness: metric={repr} is refused; only 'euclidean' is implemented, and cuML's trustworthiness.pyx:86 refuses every other name too", "", "NotImplementedError: mojolearn trustworthiness: metric={repr} is refused; only 'euclidean' is implemented, and cuML's trustworthiness.pyx:86 refuses every other name too"], "stage": "construct", "value": "str", "doc": "'euclidean' only."},
-        {"name": "batch_size", "type": "number", "default": 512, "pack": {"int": 17}, "truncate": true, "text_read": "int", "note": "audit-p3-f1b: `mc_int(batch_size)` = Python's int() (bindings/mcls_cluster_door.mojo:439); its refusal below 1 prints repr(batch_size) of the given value (core prints the int: a float below 1 reads '0', Python '0.5': DOUBT)", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"], "stage": "fit_data", "value": "int", "doc": "Rows per k-NN batch (at least 1)."},
+        {"name": "batch_size", "type": "number", "default": 512, "pack": {"int": 17}, "truncate": true, "text_read": "int", "note": "audit-p3-f1b: `mc_int(batch_size)` = Python's int() (old door mcls_cluster_door); its refusal below 1 prints repr(batch_size) of the given value (core prints the int: a float below 1 reads '0', Python '0.5': DOUBT)", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"], "stage": "fit_data", "value": "int", "doc": "Rows per k-NN batch (at least 1)."},
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
       ],
       "outputs": [{"name": "score", "kind": "scalar", "dtype": "F64", "pack": {"address": 3}, "elements": 1, "doc": "The trustworthiness."}],
       "conformance": {"refusal": {"param": "metric", "kind": "str", "value": "cosine", "text": "NotImplementedError: mojolearn trustworthiness: metric='cosine' is refused; only 'euclidean' is implemented, and cuML's trustworthiness.pyx:86 refuses every other name too"}}
     },
     {
-      "name": "v_measure_score", "python": "bindings/mojolearn/_metrics_impl.py", "doc": "V-measure of a clustering (scikit-learn's v_measure_score).",
+      "name": "v_measure_score", "doc": "V-measure of a clustering (scikit-learn's v_measure_score).",
       "signature": ["labels_true", "labels_pred", "*", "beta", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.metrics.functions.v1", "operation": 22, "host": "metrics/metrics_fn_entry.mojo metrics_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 28, "floats": 4},
       "dims": {"n": {"int": 0}, "ct": {"int": 20}, "cp": {"int": 21}},
@@ -1120,14 +1092,14 @@
         {"name": "labels_pred", "role": "labels", "dtypes": ["labels"], "dtype_pack": {"int": 10}, "shape": "[n] or [n,cp]", "pack": {"address": 1}, "shape_text": "ValueError: mojolearn metrics: labels_pred must be 1-D, got shape {got_shape}"}
       ],
       "params": [
-        {"name": "beta", "type": "number", "default": 1.0, "pack": {"float": 0}, "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"], "stage": "fit_data", "value": "float", "note": "audit-p3-f1b: Python's float(beta) (bindings/mcls_cluster_door.mojo:194) reads a numeric str: text_read (C2)", "doc": "The weight of completeness over homogeneity."},
+        {"name": "beta", "type": "number", "default": 1.0, "pack": {"float": 0}, "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"], "stage": "fit_data", "value": "float", "note": "audit-p3-f1b: Python's float(beta) (old door mcls_cluster_door) reads a numeric str: text_read (C2)", "doc": "The weight of completeness over homogeneity."},
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
       ],
       "outputs": [{"name": "score", "kind": "scalar", "dtype": "F64", "pack": {"address": 3}, "elements": 1, "doc": "The V-measure."}],
       "conformance": {"refusal": {"param": "beta", "kind": "None", "text": "TypeError: float() argument must be a string or a real number, not 'NoneType'"}}
     },
     {
-      "name": "balanced_accuracy_score", "python": "bindings/mojolearn/_metrics_classification.py", "doc": "Balanced accuracy (scikit-learn's balanced_accuracy_score).",
+      "name": "balanced_accuracy_score", "doc": "Balanced accuracy (scikit-learn's balanced_accuracy_score).",
       "signature": ["y_true", "y_pred", "*", "sample_weight", "adjusted", "numeric_mode", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.metrics.functions.v1", "operation": 23, "host": "metrics/metrics_fn_entry.mojo metrics_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 28, "floats": 4},
       "dims": {"n": {"int": 0}, "ct": {"int": 20}, "cp": {"int": 21}, "np": {"int": 19}},
@@ -1149,7 +1121,7 @@
       "conformance": {"refusal": {"param": "numeric_mode", "kind": "str", "value": "exact", "text": "ValueError: numeric_mode must be fast, identical or None"}}
     },
     {
-      "name": "class_likelihood_ratios", "python": "bindings/mojolearn/_metrics_classification.py", "doc": "Positive and negative likelihood ratios of a binary target (scikit-learn's class_likelihood_ratios).",
+      "name": "class_likelihood_ratios", "doc": "Positive and negative likelihood ratios of a binary target (scikit-learn's class_likelihood_ratios).",
       "signature": ["y_true", "y_pred", "*", "labels", "sample_weight", "replace_undefined_by", "numeric_mode", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.metrics.functions.v1", "operation": 24, "host": "metrics/metrics_fn_entry.mojo metrics_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 28, "floats": 4},
       "aux_counts": [{"address": 16, "count": {"int": 16}}],
@@ -1163,7 +1135,7 @@
         {"name": "sample_weight", "role": "weights", "dtypes": ["F32"], "cast": "F32", "shape": "[n]", "optional": true, "pack": {"address": 2}, "shape_text": "ValueError: mojolearn class_likelihood_ratios: sample_weight must be 1-D, got shape {got_shape}", "mismatch_text": "ValueError: mojolearn class_likelihood_ratios: sample_weight has {got} entries for {expected} samples"}
       ],
       "params": [
-        {"name": "replace_undefined_by", "type": "union", "default": null, "default_number": "nan", "default_python": "float('nan')", "pack": {"address": 16}, "dict_keys": "text", "forms": [{"accept": "number", "words": {"28": "value"}}, {"accept": "dict"}], "note": "lane parity-main G01 (the dict form was refused NotImplementedError, a regression against origin/main bindings/metrics_exp_cls_door.mojo:474-486): a number goes to FF_PARAM (float word 28); a dict is lent at address 16 (its values, count in int 16) with its text keys at address 17 (byte count in int 17), checked by metrics/metrics_fn_cls.mojo `_likelihood_ratios` in the door's words.", "kind_texts": ["", "", "ValueError: replace_undefined_by must be np.nan, 1.0 or a dict", "ValueError: replace_undefined_by must be np.nan, 1.0 or a dict", "ValueError: replace_undefined_by must be np.nan, 1.0 or a dict", "ValueError: replace_undefined_by must be np.nan, 1.0 or a dict", "ValueError: replace_undefined_by must be np.nan, 1.0 or a dict", ""], "stage": "fit_data", "value": "float|dict", "doc": "The value of an undefined ratio: np.nan, 1.0, or a dict {'LR+': v1, 'LR-': v2} (LR+ in [1, inf], LR- in [0, 1], or NaN)."},
+        {"name": "replace_undefined_by", "type": "union", "default": null, "default_number": "nan", "default_python": "float('nan')", "pack": {"address": 16}, "dict_keys": "text", "forms": [{"accept": "number", "words": {"28": "value"}}, {"accept": "dict"}], "note": "lane parity-main G01 (the dict form was refused NotImplementedError, a regression against origin/main old door metrics_exp_cls_door): a number goes to FF_PARAM (float word 28); a dict is lent at address 16 (its values, count in int 16) with its text keys at address 17 (byte count in int 17), checked by metrics/metrics_fn_cls.mojo `_likelihood_ratios` in the door's words.", "kind_texts": ["", "", "ValueError: replace_undefined_by must be np.nan, 1.0 or a dict", "ValueError: replace_undefined_by must be np.nan, 1.0 or a dict", "ValueError: replace_undefined_by must be np.nan, 1.0 or a dict", "ValueError: replace_undefined_by must be np.nan, 1.0 or a dict", "ValueError: replace_undefined_by must be np.nan, 1.0 or a dict", ""], "stage": "fit_data", "value": "float|dict", "doc": "The value of an undefined ratio: np.nan, 1.0, or a dict {'LR+': v1, 'LR-': v2} (LR+ in [1, inf], LR- in [0, 1], or NaN)."},
         {"name": "numeric_mode", "type": "mode", "default": null, "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""], "enum_text": "ValueError: numeric_mode must be fast, identical or None", "stage": "fit_data", "value": "str|None", "doc": "Numeric mode of this call: None or this library's own."},
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
       ],
@@ -1175,7 +1147,7 @@
       "conformance": {"refusal": {"param": "replace_undefined_by", "kind": "str", "value": "nan", "text": "ValueError: replace_undefined_by must be np.nan, 1.0 or a dict"}}
     },
     {
-      "name": "classification_report", "python": "bindings/mojolearn/_metrics_classification.py", "doc": "Per-class precision, recall, F1 and support: the formatted text report (Python's default) or, with output_dict=True, the dict's values as named fields (scikit-learn's classification_report).",
+      "name": "classification_report", "doc": "Per-class precision, recall, F1 and support: the formatted text report (Python's default) or, with output_dict=True, the dict's values as named fields (scikit-learn's classification_report).",
       "signature": ["y_true", "y_pred", "*", "labels", "target_names", "sample_weight", "digits", "output_dict", "zero_division", "numeric_mode", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.metrics.functions.v1", "operation": 25, "host": "metrics/metrics_fn_entry.mojo metrics_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 28, "floats": 4},
       "dims": {"n": {"int": 0}, "ct": {"int": 20}, "cp": {"int": 21}, "np": {"int": 19}, "m": {"int": 7}, "lt": null, "t": {"int": 15}, "tt": null},
@@ -1211,7 +1183,7 @@
       "conformance": {"refusal": {"param": "zero_division", "kind": "str", "value": "never", "text": "ValueError: zero_division must be 'warn', 0.0, 1.0 or np.nan"}}
     },
     {
-      "name": "cohen_kappa_score", "undefined_returns": "replace_undefined_by", "python": "bindings/mojolearn/_metrics_classification.py", "doc": "Cohen's kappa of two annotators (scikit-learn's cohen_kappa_score).",
+      "name": "cohen_kappa_score", "undefined_returns": "replace_undefined_by", "doc": "Cohen's kappa of two annotators (scikit-learn's cohen_kappa_score).",
       "signature": ["y1", "y2", "*", "labels", "weights", "sample_weight", "replace_undefined_by", "numeric_mode", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.metrics.functions.v1", "operation": 26, "host": "metrics/metrics_fn_entry.mojo metrics_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 28, "floats": 4},
       "dims": {"n": {"int": 0}, "ct": {"int": 20}, "cp": {"int": 21}, "np": {"int": 19}, "m": {"int": 7}, "lt": null},
@@ -1235,7 +1207,7 @@
       "conformance": {"refusal": {"param": "weights", "kind": "str", "value": "cubic", "text": "ValueError: weights must be None, 'linear' or 'quadratic'"}}
     },
     {
-      "name": "fbeta_score", "python": "bindings/mojolearn/_metrics_classification.py", "doc": "F-beta score (scikit-learn's fbeta_score).",
+      "name": "fbeta_score", "doc": "F-beta score (scikit-learn's fbeta_score).",
       "signature": ["y_true", "y_pred", "*", "beta", "labels", "pos_label", "average", "sample_weight", "zero_division", "numeric_mode", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.metrics.functions.v1", "operation": 27, "host": "metrics/metrics_fn_entry.mojo metrics_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 28, "floats": 4},
       "dims": {"n": {"int": 0}, "ct": {"int": 20}, "cp": {"int": 21}, "np": {"int": 19}, "m": {"int": 7}, "lt": null},
@@ -1262,7 +1234,7 @@
       "conformance": {"refusal": {"param": "beta", "kind": "bool", "value": true, "text": "ValueError: beta should be >=0 in the F-beta score"}}
     },
     {
-      "name": "hamming_loss", "python": "bindings/mojolearn/_metrics_classification.py", "doc": "Fraction of wrong labels (scikit-learn's hamming_loss).",
+      "name": "hamming_loss", "doc": "Fraction of wrong labels (scikit-learn's hamming_loss).",
       "signature": ["y_true", "y_pred", "*", "sample_weight", "numeric_mode", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.metrics.functions.v1", "operation": 28, "host": "metrics/metrics_fn_entry.mojo metrics_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 28, "floats": 4},
       "dims": {"n": {"int": 0}, "ct": {"int": 20}, "cp": {"int": 21}, "np": {"int": 19}},
@@ -1280,7 +1252,7 @@
       "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
     },
     {
-      "name": "jaccard_score", "python": "bindings/mojolearn/_metrics_classification.py", "doc": "Jaccard similarity coefficient (scikit-learn's jaccard_score).",
+      "name": "jaccard_score", "doc": "Jaccard similarity coefficient (scikit-learn's jaccard_score).",
       "signature": ["y_true", "y_pred", "*", "labels", "pos_label", "average", "sample_weight", "zero_division", "numeric_mode", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.metrics.functions.v1", "operation": 29, "host": "metrics/metrics_fn_entry.mojo metrics_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 28, "floats": 4},
       "dims": {"n": {"int": 0}, "ct": {"int": 20}, "cp": {"int": 21}, "np": {"int": 19}, "m": {"int": 7}, "lt": null},
@@ -1306,7 +1278,7 @@
       "conformance": {"refusal": {"param": "average", "kind": "str", "value": "mean", "text": "ValueError: average has to be one of (None, 'micro', 'macro', 'weighted', 'samples', 'binary')"}}
     },
     {
-      "name": "matthews_corrcoef", "python": "bindings/mojolearn/_metrics_classification.py", "doc": "Matthews correlation coefficient (scikit-learn's matthews_corrcoef).",
+      "name": "matthews_corrcoef", "doc": "Matthews correlation coefficient (scikit-learn's matthews_corrcoef).",
       "signature": ["y_true", "y_pred", "*", "sample_weight", "numeric_mode", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.metrics.functions.v1", "operation": 30, "host": "metrics/metrics_fn_entry.mojo metrics_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 28, "floats": 4},
       "dims": {"n": {"int": 0}, "ct": {"int": 20}, "cp": {"int": 21}, "np": {"int": 19}},
@@ -1324,7 +1296,7 @@
       "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
     },
     {
-      "name": "multilabel_confusion_matrix", "python": "bindings/mojolearn/_metrics_classification.py", "doc": "Per-label one-vs-rest 2 x 2 confusion matrices (scikit-learn's multilabel_confusion_matrix, 1-D targets).",
+      "name": "multilabel_confusion_matrix", "doc": "Per-label one-vs-rest 2 x 2 confusion matrices (scikit-learn's multilabel_confusion_matrix, 1-D targets).",
       "signature": ["y_true", "y_pred", "*", "sample_weight", "labels", "samplewise", "numeric_mode", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.metrics.functions.v1", "operation": 31, "host": "metrics/metrics_fn_entry.mojo metrics_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 28, "floats": 4},
       "dims": {"n": {"int": 0}, "ct": {"int": 20}, "cp": {"int": 21}, "np": {"int": 19}, "m": {"int": 7}, "lt": null},
@@ -1347,7 +1319,7 @@
       "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
     },
     {
-      "name": "precision_recall_fscore_support", "python": "bindings/mojolearn/_metrics_classification.py", "doc": "Precision, recall, F-beta and support (scikit-learn's precision_recall_fscore_support).",
+      "name": "precision_recall_fscore_support", "doc": "Precision, recall, F-beta and support (scikit-learn's precision_recall_fscore_support).",
       "signature": ["y_true", "y_pred", "*", "beta", "labels", "pos_label", "average", "warn_for", "sample_weight", "zero_division", "numeric_mode", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.metrics.functions.v1", "operation": 32, "host": "metrics/metrics_fn_entry.mojo metrics_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 28, "floats": 4},
       "dims": {"n": {"int": 0}, "ct": {"int": 20}, "cp": {"int": 21}, "np": {"int": 19}, "m": {"int": 7}, "lt": null},
@@ -1364,7 +1336,7 @@
         {"name": "beta", "type": "number", "default": 1.0, "pack": {"float": 0}, "kind_texts": ["", "", "ValueError: beta should be >=0 in the F-beta score", "ValueError: beta should be >=0 in the F-beta score", "ValueError: beta should be >=0 in the F-beta score"], "stage": "construct", "value": "float", "doc": "The weight of recall in the F-score."},
         {"name": "pos_label", "type": "union", "default": 1, "pack": {"int": 2}, "none": 0, "none_flag_word": 18, "forms": [{"accept": "none"}, {"accept": "int"}, {"accept": "bool"}, {"accept": "text"}], "kind_texts": ["", "TypeError: pos_label must contain only strings or only integers; floating labels, missing labels and mixed types are unsupported", "", "", ""], "stage": "fit_xy", "value": "int|bool|str|None", "doc": "The positive class of average='binary'."},
         {"name": "average", "type": "union", "default": null, "pack": {"int": 11}, "none": 0, "forms": [{"accept": "none"}, {"accept": "spelling", "spellings": {"micro": 1, "macro": 2, "weighted": 3, "samples": 4, "binary": 5}, "enum_text": "ValueError: average has to be one of (None, 'micro', 'macro', 'weighted', 'samples', 'binary')"}], "kind_texts": ["ValueError: average has to be one of (None, 'micro', 'macro', 'weighted', 'samples', 'binary')", "ValueError: average has to be one of (None, 'micro', 'macro', 'weighted', 'samples', 'binary')", "ValueError: average has to be one of (None, 'micro', 'macro', 'weighted', 'samples', 'binary')", "", ""], "stage": "fit", "value": "str|None", "doc": "None (the per-label arrays), 'binary', 'micro', 'macro' or 'weighted'; 'samples' is refused (multilabel)."},
-        {"name": "warn_for", "type": "union", "default": null, "default_python": "(\"precision\", \"recall\", \"f-score\")", "pack": {"int": 6}, "none": 0, "forms": [{"accept": "none", "words": {"6": 4}}, {"accept": "text"}, {"accept": "int", "words": {"6": 1}}, {"accept": "float", "words": {"6": 2}}, {"accept": "bool", "words": {"6": 3}}], "note": "lane wiring-core (parity-main G01 W5): an EXPLICIT None (MOJOLEARN_VALUE_NONE given) marks kind 4, refused at the first warning due as origin/main's 'argument of type 'NoneType' is not iterable' (`_warn_for_kind`); not given (the value left out) is the default, all three. lane parity-main G01: an int, a float or a bool is taken and its kind marked in int 6 (1 / 2 / 3): origin/main's `py_contains(warn_for, name)` (bindings/metrics_exp_cls_door.mojo:232) raised Python's 'argument of type ... is not iterable' only when a warning was due, which metrics/metrics_fn_cls.mojo `_warn_for_kind` raises at that point. audit-p3-f1b: served (the lane refused any value but the default): a str, or a list of str (MOJOLEARN_VALUE_TEXTS), lent by `texts` at address 15 (its byte count in int 8) and read by the entry as `py_contains(warn_for, name)` (metrics/metrics_fn_cls.mojo `_warn_for`); not given: all three. Its own pack (int 6) is unread. Lane GENFIX: Python also takes a set; a C caller passes a set (or a tuple) as a list of str (MOJOLEARN_VALUE_TEXTS); a C caller wanting the default leaves the value out (the default: all three, `_warn_for` at == 0)", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "str|tuple|list", "doc": "The metrics whose zero-division warning is raised ('precision', 'recall', 'f-score')."},
+        {"name": "warn_for", "type": "union", "default": null, "default_python": "(\"precision\", \"recall\", \"f-score\")", "pack": {"int": 6}, "none": 0, "forms": [{"accept": "none", "words": {"6": 4}}, {"accept": "text"}, {"accept": "int", "words": {"6": 1}}, {"accept": "float", "words": {"6": 2}}, {"accept": "bool", "words": {"6": 3}}], "note": "lane wiring-core (parity-main G01 W5): an EXPLICIT None (MOJOLEARN_VALUE_NONE given) marks kind 4, refused at the first warning due as origin/main's 'argument of type 'NoneType' is not iterable' (`_warn_for_kind`); not given (the value left out) is the default, all three. lane parity-main G01: an int, a float or a bool is taken and its kind marked in int 6 (1 / 2 / 3): origin/main's `py_contains(warn_for, name)` (old door metrics_exp_cls_door) raised Python's 'argument of type ... is not iterable' only when a warning was due, which metrics/metrics_fn_cls.mojo `_warn_for_kind` raises at that point. audit-p3-f1b: served (the lane refused any value but the default): a str, or a list of str (MOJOLEARN_VALUE_TEXTS), lent by `texts` at address 15 (its byte count in int 8) and read by the entry as `py_contains(warn_for, name)` (metrics/metrics_fn_cls.mojo `_warn_for`); not given: all three. Its own pack (int 6) is unread. Lane GENFIX: Python also takes a set; a C caller passes a set (or a tuple) as a list of str (MOJOLEARN_VALUE_TEXTS); a C caller wanting the default leaves the value out (the default: all three, `_warn_for` at == 0)", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "str|tuple|list", "doc": "The metrics whose zero-division warning is raised ('precision', 'recall', 'f-score')."},
         {"name": "zero_division", "type": "union", "default": "warn", "pack": {"float": 1}, "forms": [{"accept": "spelling", "spellings": {"warn": 0}, "enum_text": "ValueError: zero_division must be 'warn', 0.0, 1.0 or np.nan", "words": {"30": 0}}, {"accept": "number", "words": {"29": "value", "30": 1}}], "kind_texts": ["", "", "ValueError: zero_division must be 'warn', 0.0, 1.0 or np.nan", "", "ValueError: zero_division must be 'warn', 0.0, 1.0 or np.nan"], "stage": "construct", "value": "str|int|float", "doc": "The value of a zero denominator: 'warn', 0.0, 1.0 or np.nan."},
         {"name": "numeric_mode", "type": "mode", "default": null, "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""], "enum_text": "ValueError: numeric_mode must be fast, identical or None", "stage": "fit_data", "value": "str|None", "doc": "Numeric mode of this call: None or this library's own."},
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
@@ -1378,7 +1350,7 @@
       "conformance": {"refusal": {"param": "beta", "kind": "str", "value": "1", "text": "ValueError: beta should be >=0 in the F-beta score"}}
     },
     {
-      "name": "zero_one_loss", "python": "bindings/mojolearn/_metrics_classification.py", "doc": "Fraction (or count) of misclassifications (scikit-learn's zero_one_loss).",
+      "name": "zero_one_loss", "doc": "Fraction (or count) of misclassifications (scikit-learn's zero_one_loss).",
       "signature": ["y_true", "y_pred", "*", "normalize", "sample_weight", "numeric_mode", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.metrics.functions.v1", "operation": 33, "host": "metrics/metrics_fn_entry.mojo metrics_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 28, "floats": 4},
       "dims": {"n": {"int": 0}, "ct": {"int": 20}, "cp": {"int": 21}, "np": {"int": 19}},
@@ -1398,7 +1370,7 @@
       "conformance": {"refusal": {"param": "normalize", "kind": "str", "value": "yes", "text": "ValueError: normalize must be a bool"}}
     },
     {
-      "name": "average_precision_score", "python": "bindings/mojolearn/_metrics_curves.py", "doc": "Average precision from prediction scores (scikit-learn's average_precision_score).",
+      "name": "average_precision_score", "doc": "Average precision from prediction scores (scikit-learn's average_precision_score).",
       "signature": ["y_true", "y_score", "*", "average", "pos_label", "sample_weight", "numeric_mode", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.metrics.functions.v1", "operation": 34, "host": "metrics/metrics_fn_entry.mojo metrics_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 28, "floats": 4},
       "dims": {"n": {"int": 0}, "ct": {"int": 20}, "c": {"int": 5}},
@@ -1411,7 +1383,7 @@
       ],
       "params": [
         {"name": "average", "type": "union", "default": "macro", "pack": {"int": 11}, "none": 0, "forms": [{"accept": "none"}, {"accept": "spelling", "spellings": {"micro": 1, "macro": 2, "weighted": 3, "samples": 4}, "enum_text": "ValueError: average has to be one of (None, 'micro', 'macro', 'weighted', 'samples')"}], "kind_texts": ["ValueError: average has to be one of (None, 'micro', 'macro', 'weighted', 'samples')", "ValueError: average has to be one of (None, 'micro', 'macro', 'weighted', 'samples')", "ValueError: average has to be one of (None, 'micro', 'macro', 'weighted', 'samples')", "", ""], "stage": "construct", "value": "str|None", "doc": "'macro', 'micro', 'weighted' or None (the per-class scores) for a multiclass target."},
-        {"name": "pos_label", "type": "union", "default": 1, "pack": {"int": 2}, "none": 0, "none_flag_word": 18, "forms": [{"accept": "none"}, {"accept": "int"}, {"accept": "bool"}, {"accept": "text"}, {"accept": "float", "words": {"28": "value", "31": 2}}], "note": "audit-p3-f1b: this door compares pos_label with Python's == (`pos_label in present`, `mx_map_eq`, `mx_eq(pos_label, 1)`: bindings/metrics_exp_curve_door.mojo:343, :349, :371), never through `mx_list_labels`: a float is taken (1.0 is the label 1); the lane refused it with the label-list words", "kind_texts": ["", "", "", "", ""], "stage": "fit_xy", "value": "int|float|bool|str|None", "doc": "The positive class of a binary target (1 for a multiclass one)."},
+        {"name": "pos_label", "type": "union", "default": 1, "pack": {"int": 2}, "none": 0, "none_flag_word": 18, "forms": [{"accept": "none"}, {"accept": "int"}, {"accept": "bool"}, {"accept": "text"}, {"accept": "float", "words": {"28": "value", "31": 2}}], "note": "audit-p3-f1b: this door compares pos_label with Python's == (`pos_label in present`, `mx_map_eq`, `mx_eq(pos_label, 1)`: old door metrics_exp_curve_door, :349, :371), never through `mx_list_labels`: a float is taken (1.0 is the label 1); the lane refused it with the label-list words", "kind_texts": ["", "", "", "", ""], "stage": "fit_xy", "value": "int|float|bool|str|None", "doc": "The positive class of a binary target (1 for a multiclass one)."},
         {"name": "numeric_mode", "type": "mode", "default": null, "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""], "enum_text": "ValueError: numeric_mode must be fast, identical or None", "stage": "fit_data", "value": "str|None", "doc": "Numeric mode of this call: None or this library's own."},
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
       ],
@@ -1422,7 +1394,7 @@
       "conformance": {"refusal": {"param": "average", "kind": "str", "value": "binary", "text": "ValueError: average has to be one of (None, 'micro', 'macro', 'weighted', 'samples')"}}
     },
     {
-      "name": "top_k_accuracy_score", "python": "bindings/mojolearn/_metrics_curves.py", "doc": "Fraction of samples whose true label is among the k best scores (scikit-learn's top_k_accuracy_score).",
+      "name": "top_k_accuracy_score", "doc": "Fraction of samples whose true label is among the k best scores (scikit-learn's top_k_accuracy_score).",
       "signature": ["y_true", "y_score", "*", "k", "normalize", "sample_weight", "labels", "numeric_mode", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.metrics.functions.v1", "operation": 35, "host": "metrics/metrics_fn_entry.mojo metrics_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 28, "floats": 4},
       "dims": {"n": {"int": 0}, "ct": {"int": 20}, "c": {"int": 5}, "m": {"int": 7}, "lt": null},
@@ -1446,7 +1418,7 @@
       "conformance": {"refusal": {"param": "k", "kind": "float", "value": 1.5, "text": "ValueError: k must be a positive integer"}}
     },
     {
-      "name": "brier_score_loss", "python": "bindings/mojolearn/_metrics_ranking.py", "doc": "Brier score of probabilistic predictions (scikit-learn's brier_score_loss).",
+      "name": "brier_score_loss", "doc": "Brier score of probabilistic predictions (scikit-learn's brier_score_loss).",
       "signature": ["y_true", "y_proba", "*", "sample_weight", "pos_label", "labels", "scale_by_half", "numeric_mode", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.metrics.functions.v1", "operation": 36, "host": "metrics/metrics_fn_entry.mojo metrics_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 28, "floats": 4},
       "dims": {"n": {"int": 0}, "ct": {"int": 20}, "c": {"int": 5}, "np": {"int": 19}, "m": {"int": 7}, "lt": null},
@@ -1454,13 +1426,13 @@
       "texts": [{"param": "pos_label", "address": 11, "length": {"int": 13}}],
       "arrays": [
         {"name": "y_true", "role": "labels", "dtypes": ["labels"], "dtype_pack": {"int": 1}, "rank_pack": {"int": 23}, "shape": "[n] or [n,ct]", "pack": {"address": 0}, "shape_text": "ValueError: y_true must be one-dimensional single-label data"},
-        {"name": "y_proba", "role": "probabilities", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64"], "dtype_pack": {"int": 10}, "rank_pack": {"int": 24}, "shape": "[np] or [np,c]", "pack": {"address": 1}, "dtype_text": "TypeError: mojolearn brier_score_loss: y_proba must have dtype float32 or float64", "note": "audit-p3-f1b: its own row count (int 19): the door refuses the rows AFTER the class checks (bindings/metrics_exp_rank_door.mojo:205-206); its rank in int 24 (a column is one column)"},
+        {"name": "y_proba", "role": "probabilities", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64"], "dtype_pack": {"int": 10}, "rank_pack": {"int": 24}, "shape": "[np] or [np,c]", "pack": {"address": 1}, "dtype_text": "TypeError: mojolearn brier_score_loss: y_proba must have dtype float32 or float64", "note": "audit-p3-f1b: its own row count (int 19): the door refuses the rows AFTER the class checks (old door metrics_exp_rank_door); its rank in int 24 (a column is one column)"},
         {"name": "sample_weight", "role": "weights", "dtypes": ["F32"], "cast": "F32", "shape": "[n]", "optional": true, "pack": {"address": 2}, "shape_text": "ValueError: mojolearn brier_score_loss: sample_weight must be 1-D, got shape {got_shape}", "mismatch_text": "ValueError: mojolearn brier_score_loss: sample_weight has {got} entries for {expected} samples"},
         {"name": "labels", "role": "labels", "dtypes": ["labels"], "dtype_pack": {"int": 14}, "rank_pack": {"int": 25}, "shape": "[m] or [m,lt]", "optional": true, "pack": {"address": 8}, "shape_text": "ValueError: labels must be one-dimensional single-label data"}
       ],
       "params": [
         {"name": "pos_label", "type": "union", "default": null, "pack": {"int": 2}, "none": 0, "none_flag_word": 18, "forms": [{"accept": "none"}, {"accept": "int"}, {"accept": "bool"}, {"accept": "text"}], "kind_texts": ["", "TypeError: pos_label must contain only strings or only integers; floating labels, missing labels and mixed types are unsupported", "", "", ""], "stage": "fit_xy", "value": "int|bool|str|None", "doc": "The positive class of one-column probabilities (None: 1 for {0, 1} / {-1, 1} targets, else the last class)."},
-        {"name": "scale_by_half", "type": "enum", "default": "auto", "pack": {"int": 12}, "spellings": {"auto": 2}, "truthy_otherwise": true, "note": "lane parity-main G01 (was a union refusing a float, None or another str NotImplementedError, and taking an int as its code, so 2 read as 'auto'): origin/main bindings/metrics_exp_rank_door.mojo:153-156: 'auto', else the value's truthiness (1 / 0), as decomposition.json's transpose", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "str|bool", "doc": "'auto' (halve for one or two columns), or a bool."},
+        {"name": "scale_by_half", "type": "enum", "default": "auto", "pack": {"int": 12}, "spellings": {"auto": 2}, "truthy_otherwise": true, "note": "lane parity-main G01 (was a union refusing a float, None or another str NotImplementedError, and taking an int as its code, so 2 read as 'auto'): origin/main old door metrics_exp_rank_door: 'auto', else the value's truthiness (1 / 0), as decomposition.json's transpose", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "str|bool", "doc": "'auto' (halve for one or two columns), or a bool."},
         {"name": "numeric_mode", "type": "mode", "default": null, "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""], "enum_text": "ValueError: numeric_mode must be fast, identical or None", "stage": "fit_data", "value": "str|None", "doc": "Numeric mode of this call: None or this library's own."},
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
       ],
@@ -1468,7 +1440,7 @@
       "conformance": {"refusal": {"param": "pos_label", "kind": "float", "value": 1.0, "text": "TypeError: pos_label must contain only strings or only integers; floating labels, missing labels and mixed types are unsupported"}}
     },
     {
-      "name": "d2_brier_score", "python": "bindings/mojolearn/_metrics_ranking.py", "doc": "D^2 of the Brier score (scikit-learn's d2_brier_score).",
+      "name": "d2_brier_score", "doc": "D^2 of the Brier score (scikit-learn's d2_brier_score).",
       "signature": ["y_true", "y_proba", "*", "sample_weight", "pos_label", "labels", "numeric_mode", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.metrics.functions.v1", "operation": 37, "host": "metrics/metrics_fn_entry.mojo metrics_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 28, "floats": 4},
       "dims": {"n": {"int": 0}, "ct": {"int": 20}, "c": {"int": 5}, "np": {"int": 19}, "m": {"int": 7}, "lt": null},
@@ -1492,7 +1464,7 @@
       "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
     },
     {
-      "name": "d2_log_loss_score", "python": "bindings/mojolearn/_metrics_ranking.py", "doc": "D^2 of the log loss (scikit-learn's d2_log_loss_score).",
+      "name": "d2_log_loss_score", "doc": "D^2 of the log loss (scikit-learn's d2_log_loss_score).",
       "signature": ["y_true", "y_proba", "*", "sample_weight", "labels", "numeric_mode", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.metrics.functions.v1", "operation": 38, "host": "metrics/metrics_fn_entry.mojo metrics_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 28, "floats": 4},
       "dims": {"n": {"int": 0}, "ct": {"int": 20}, "c": {"int": 5}, "np": {"int": 19}, "m": {"int": 7}, "lt": null},
@@ -1514,7 +1486,7 @@
       "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
     },
     {
-      "name": "hinge_loss", "python": "bindings/mojolearn/_metrics_ranking.py", "doc": "Average hinge loss of decision values (scikit-learn's hinge_loss).",
+      "name": "hinge_loss", "doc": "Average hinge loss of decision values (scikit-learn's hinge_loss).",
       "signature": ["y_true", "pred_decision", "*", "labels", "sample_weight", "numeric_mode", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.metrics.functions.v1", "operation": 39, "host": "metrics/metrics_fn_entry.mojo metrics_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 28, "floats": 4},
       "dims": {"n": {"int": 0}, "ct": {"int": 20}, "c": {"int": 5}, "m": {"int": 7}, "lt": null},
@@ -1533,7 +1505,7 @@
       "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
     },
     {
-      "name": "adjusted_mutual_info_score", "python": "bindings/mojolearn/_metrics_cluster.py", "doc": "Mutual information adjusted for chance (scikit-learn's adjusted_mutual_info_score).",
+      "name": "adjusted_mutual_info_score", "doc": "Mutual information adjusted for chance (scikit-learn's adjusted_mutual_info_score).",
       "signature": ["labels_true", "labels_pred", "*", "average_method", "numeric_mode", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.metrics.functions.v1", "operation": 40, "host": "metrics/metrics_fn_entry.mojo metrics_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 28, "floats": 4},
       "dims": {"n": {"int": 0}, "ct": {"int": 20}, "cp": {"int": 21}, "np": {"int": 19}},
@@ -1551,7 +1523,7 @@
       "conformance": {"refusal": {"param": "average_method", "kind": "str", "value": "mean", "text": "ValueError: 'average_method' must be 'min', 'geometric', 'arithmetic', or 'max'"}}
     },
     {
-      "name": "calinski_harabasz_score", "python": "bindings/mojolearn/_metrics_cluster.py", "doc": "Calinski-Harabasz index of a clustering (scikit-learn's calinski_harabasz_score).",
+      "name": "calinski_harabasz_score", "doc": "Calinski-Harabasz index of a clustering (scikit-learn's calinski_harabasz_score).",
       "signature": ["X", "labels", "*", "numeric_mode", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.metrics.functions.v1", "operation": 41, "host": "metrics/metrics_fn_entry.mojo metrics_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 28, "floats": 4},
       "dims": {"n": {"int": 0}, "c": {"int": 5}, "cp": {"int": 21}, "np": {"int": 19}},
@@ -1568,7 +1540,7 @@
       "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
     },
     {
-      "name": "contingency_matrix", "python": "bindings/mojolearn/_metrics_cluster.py", "doc": "Contingency matrix of two labelings (scikit-learn's contingency_matrix, dense).",
+      "name": "contingency_matrix", "doc": "Contingency matrix of two labelings (scikit-learn's contingency_matrix, dense).",
       "signature": ["labels_true", "labels_pred", "*", "eps", "sparse", "dtype", "numeric_mode", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.metrics.functions.v1", "operation": 42, "host": "metrics/metrics_fn_entry.mojo metrics_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 28, "floats": 4},
       "dims": {"n": {"int": 0}, "ct": {"int": 20}, "cp": {"int": 21}, "np": {"int": 19}},
@@ -1579,9 +1551,9 @@
         {"name": "labels_pred", "role": "labels", "dtypes": ["labels"], "dtype_pack": {"int": 10}, "rank_pack": {"int": 24}, "shape": "[np] or [np,cp]", "pack": {"address": 1}, "shape_text": "ValueError: labels_pred must be one-dimensional single-label data"}
       ],
       "params": [
-        {"name": "eps", "type": "union", "default": null, "pack": {"float": 0}, "forms": [{"accept": "none", "words": {"31": 0}}, {"accept": "number", "words": {"28": "value", "31": 1}}, {"accept": "bool", "words": {"28": "value", "31": 1}}], "note": "audit-p3-f1b: the number goes to float 0 (word 28; the lane's form wrote only the marker: every eps read as 0.0); the door reads it as `mx_float(eps)` (bindings/metrics_exp_cluster_door.mojo:197-198 = `metric_float`): a bool is 1.0 / 0.0, a str refused in its words (the lane's float() words were a guess)", "kind_texts": ["", "", "", "TypeError: metrics require a native real scalar without Python conversion hooks", "", "TypeError: metrics require a native real scalar without Python conversion hooks", "TypeError: metrics require a native real scalar without Python conversion hooks"], "stage": "fit_data", "value": "float|None", "doc": "Added to every cell (the matrix is then float64)."},
+        {"name": "eps", "type": "union", "default": null, "pack": {"float": 0}, "forms": [{"accept": "none", "words": {"31": 0}}, {"accept": "number", "words": {"28": "value", "31": 1}}, {"accept": "bool", "words": {"28": "value", "31": 1}}], "note": "audit-p3-f1b: the number goes to float 0 (word 28; the lane's form wrote only the marker: every eps read as 0.0); the door reads it as `mx_float(eps)` (old door metrics_exp_cluster_door = `metric_float`): a bool is 1.0 / 0.0, a str refused in its words (the lane's float() words were a guess)", "kind_texts": ["", "", "", "TypeError: metrics require a native real scalar without Python conversion hooks", "", "TypeError: metrics require a native real scalar without Python conversion hooks", "TypeError: metrics require a native real scalar without Python conversion hooks"], "stage": "fit_data", "value": "float|None", "doc": "Added to every cell (the matrix is then float64)."},
         {"name": "sparse", "type": "truthy", "default": false, "pack": {"int": 3}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "True is refused (no sparse matrix type)."},
-        {"name": "dtype", "type": "union", "default": "int64", "pack": {"int": 27}, "type_as_name": true, "none": 0, "forms": [{"accept": "text"}, {"accept": "number"}, {"accept": "bool"}, {"accept": "none"}], "note": "audit-p3-f1b: the name is lent by `texts`; its own pack moved off int 23 (now FI_TRUE_RANK, the rank_pack of labels_true). Lane parity-main G01: origin/main bindings/metrics_exp_cluster_door.mojo:168-175 read any other value by its __name__ or str(), so a number, a bool or None names no dtype and keeps int64 (they were refused NotImplementedError); they pack into the unread int 27 only.", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "str", "doc": "The counts' dtype by name: 'int64' (kept), 'int32', 'float64' or 'float32'; any other name keeps int64."},
+        {"name": "dtype", "type": "union", "default": "int64", "pack": {"int": 27}, "type_as_name": true, "none": 0, "forms": [{"accept": "text"}, {"accept": "number"}, {"accept": "bool"}, {"accept": "none"}], "note": "audit-p3-f1b: the name is lent by `texts`; its own pack moved off int 23 (now FI_TRUE_RANK, the rank_pack of labels_true). Lane parity-main G01: origin/main old door metrics_exp_cluster_door read any other value by its __name__ or str(), so a number, a bool or None names no dtype and keeps int64 (they were refused NotImplementedError); they pack into the unread int 27 only.", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "str", "doc": "The counts' dtype by name: 'int64' (kept), 'int32', 'float64' or 'float32'; any other name keeps int64."},
         {"name": "numeric_mode", "type": "mode", "default": null, "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""], "enum_text": "ValueError: numeric_mode must be fast, identical or None", "stage": "fit_data", "value": "str|None", "doc": "Numeric mode of this call: None or this library's own."},
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
       ],
@@ -1592,7 +1564,7 @@
       "conformance": {"refusal": {"param": "sparse", "kind": "bool", "value": true, "text": "NotImplementedError: mojolearn contingency_matrix: sparse=True is NOT IMPLEMENTED; this package has no sparse matrix type (metrics/NOT_IMPLEMENTED.tsv)"}}
     },
     {
-      "name": "davies_bouldin_score", "python": "bindings/mojolearn/_metrics_cluster.py", "doc": "Davies-Bouldin index of a clustering (scikit-learn's davies_bouldin_score).",
+      "name": "davies_bouldin_score", "doc": "Davies-Bouldin index of a clustering (scikit-learn's davies_bouldin_score).",
       "signature": ["X", "labels", "*", "numeric_mode", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.metrics.functions.v1", "operation": 43, "host": "metrics/metrics_fn_entry.mojo metrics_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 28, "floats": 4},
       "dims": {"n": {"int": 0}, "c": {"int": 5}, "cp": {"int": 21}, "np": {"int": 19}},
@@ -1609,7 +1581,7 @@
       "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
     },
     {
-      "name": "normalized_mutual_info_score", "python": "bindings/mojolearn/_metrics_cluster.py", "doc": "Normalized mutual information (scikit-learn's normalized_mutual_info_score).",
+      "name": "normalized_mutual_info_score", "doc": "Normalized mutual information (scikit-learn's normalized_mutual_info_score).",
       "signature": ["labels_true", "labels_pred", "*", "average_method", "numeric_mode", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.metrics.functions.v1", "operation": 44, "host": "metrics/metrics_fn_entry.mojo metrics_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 28, "floats": 4},
       "dims": {"n": {"int": 0}, "ct": {"int": 20}, "cp": {"int": 21}, "np": {"int": 19}},
@@ -1627,7 +1599,7 @@
       "conformance": {"refusal": {"param": "average_method", "kind": "str", "value": "mean", "text": "ValueError: 'average_method' must be 'min', 'geometric', 'arithmetic', or 'max'"}}
     },
     {
-      "name": "pair_confusion_matrix", "python": "bindings/mojolearn/_metrics_cluster.py", "doc": "Pair confusion matrix of two clusterings (scikit-learn's pair_confusion_matrix).",
+      "name": "pair_confusion_matrix", "doc": "Pair confusion matrix of two clusterings (scikit-learn's pair_confusion_matrix).",
       "signature": ["labels_true", "labels_pred", "*", "numeric_mode", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.metrics.functions.v1", "operation": 45, "host": "metrics/metrics_fn_entry.mojo metrics_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 28, "floats": 4},
       "dims": {"n": {"int": 0}, "ct": {"int": 20}, "cp": {"int": 21}, "np": {"int": 19}},

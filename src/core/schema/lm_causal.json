@@ -5,7 +5,7 @@
   "source": "lane LM3 HF-MODELS (2026-12-07), completed by lane lm3b the same day (docs/plans/C_LIBRARY_NN_SURFACE.md 2.7, 3, 8 family 72, 10, 12 row C11, 14 row LM3; the method grammar C52-C59 of docs/plans/SCHEMA_READER_SPEC.md, lane NN1: every method below is op PREDICT with `admit`, its values the C59 finals in the Python signature's order, its arrays the C54 block). bindings/mojolearn/models/: safetensors.py (TensorInfo :27, SafetensorsFile :81, Checkpoint :123), config.py (HFConfig :67, ModelPlan :102), causal_lm.py (CausalLMState :108, CausalLM :121, GenerationStream :388), tokenizer.py (Tokenizer :66), parallel_causal_lm.py (ParallelCausalLM :90, lane p1c's). THE MEMBER: transformer/causal_member.mojo `lm_causal_member_v2` (NEW word 0 the kind, word 1 a named constructor). THE CORE: transformer/causal_lm_core.mojo (the CausalLM record built from a plan and its tensors, its layers NN3's block records run by NN3's bodies (mamba/nn_block_member.mojo `_carried_lists` / `_carried_run`), the decode read the door's own typed loop transformer/causal_host_decode_run.mojo; the door's construction, forward, read, options, digest and checkpoint in core: bindings/causal_lm_construct_door.mojo :879-1205, bindings/causal_lm_public_door.mojo :863-966, :2339-2537, :2935-3003, :3582-4186, :4268-4675), transformer/hf_tokenizer_core.mojo (models.Tokenizer: tokenizer.json read in core, NFC in Mojo over tables generated from the pinned unicodedata, tokenizer/impl/unicode_nfc.mojo), transformer/safetensors_core.mojo and checkpoint_plan.mojo (the readers), transformer/hf_config_plan.mojo (the planner), core/native_json_value.mojo (the documents). The Python doors stay until the Python pass (AGENTS.md 'The order').",
   "estimators": [
     {
-      "name": "CausalLM", "kind": 0, "role": "spec", "python": "bindings/mojolearn/models/causal_lm.py",
+      "name": "CausalLM", "kind": 0, "role": "spec",
       "doc": "A causal language model (transformer, Mamba-1 or Mamba-2 layers) built from a ModelPlan and its weights, or loaded from a Hugging Face checkpoint directory: forward, step, decode states, generate, streams.",
       "signature": ["plan", "weights", "*", "weight_format", "max_positions", "device", "numeric_profile"],
       "words": 2, "fixed": {"0": 0.0, "1": 0.0},
@@ -24,7 +24,7 @@
          "arrays": [{"name": "ids", "dtypes": ["I32", "I64", "I8", "U8", "U32"], "rank": 2}],
          "params": [{"name": "state", "type": "estimator", "fitted": "borrow", "roles": ["spec"], "family": "LM_CAUSAL", "kinds": ["CausalLMState"], "default": null, "kind_texts": ["TypeError: state must be a CausalLMState or None", "TypeError: state must be a CausalLMState or None", "TypeError: state must be a CausalLMState or None", "TypeError: state must be a CausalLMState or None", "", "TypeError: state must be a CausalLMState or None", "TypeError: state must be a CausalLMState or None", "TypeError: state must be a CausalLMState or None", ""], "stage": "call", "value": "estimator|None", "doc": "A state updated in place; None: the sequence starts from fresh caches."}],
          "outputs": [{"name": "logits", "kind": "data", "dtype": "F32", "rank": [3, 3], "doc": "(B, L, vocabulary) logits."}],
-         "note": "bindings/causal_lm_public_door.mojo `causal_lm_forward_binding` :2488 (step False)."},
+         "note": "old door causal_lm_public_door `causal_lm_forward_binding` :2488 (step False)."},
         {"name": "step", "op": "PREDICT", "admit": "transformer/causal_member.mojo lm_causal_member_v2", "query": 1, "inputs": [],
          "arrays": [{"name": "ids", "dtypes": ["I32", "I64", "I8", "U8", "U32"], "rank": [1, 2]}],
          "params": [{"name": "state", "type": "estimator", "fitted": "borrow", "roles": ["spec"], "family": "LM_CAUSAL", "kinds": ["CausalLMState"], "required": true, "default": null, "kind_texts": ["TypeError: state must be a CausalLMState", "TypeError: state must be a CausalLMState", "TypeError: state must be a CausalLMState", "TypeError: state must be a CausalLMState", "CausalLM.step: state is required", "TypeError: state must be a CausalLMState", "TypeError: state must be a CausalLMState", "TypeError: state must be a CausalLMState", ""], "stage": "call", "value": "estimator", "doc": "The state, updated in place."}],
@@ -108,7 +108,7 @@
          "arrays": [], "named": true, "python_dict_keyword": "state_dict",
          "params": [],
          "outputs": [{"name": "none", "kind": "none", "doc": "All or nothing: a refused load leaves the model unchanged."}],
-         "note": "The dict of checkpoint name to float32 array, as the caller's NAMED array block (lane parity29: was a variadic list in checkpoint_names() order, which Python's dict cannot give without the adapter ordering it; the member matches each checkpoint name by its key and refuses a missing and an unexpected key in the old door's words, transformer/causal_member.mojo `_load_state_dict`; a block without keys is still taken in checkpoint_names() order); `causal_model_load_state_dict_binding` (bindings/causal_lm_construct_door.mojo :1265)."},
+         "note": "The dict of checkpoint name to float32 array, as the caller's NAMED array block (lane parity29: was a variadic list in checkpoint_names() order, which Python's dict cannot give without the adapter ordering it; the member matches each checkpoint name by its key and refuses a missing and an unexpected key in the old door's words, transformer/causal_member.mojo `_load_state_dict`; a block without keys is still taken in checkpoint_names() order); `causal_model_load_state_dict_binding` (old door causal_lm_construct_door :1265)."},
         {"name": "vendor_used", "op": "PREDICT", "admit": "transformer/causal_member.mojo lm_causal_member_v2", "query": 13, "inputs": [], "params": [],
          "outputs": [{"name": "value", "kind": "data", "dtype": "U8", "text": "utf8", "rank": [1, 1], "doc": "'metal', 'cuda', 'hip' or 'cpu': this library's column."}]},
         {"name": "numeric_mode_used", "op": "PREDICT", "admit": "transformer/causal_member.mojo lm_causal_member_v2", "query": 14, "inputs": [], "params": [],
@@ -121,7 +121,7 @@
         {"name": "blocks", "op": "PREDICT", "admit": "transformer/causal_member.mojo lm_causal_member_v2", "query": 16, "inputs": [], "python_property_item": true, "python_tuple_property": {"count": "n_layers"},
          "params": [{"name": "index", "type": "ignored", "required": true, "kind_texts": ["", "TypeError: tuple indices must be integers or slices, not float", "TypeError: tuple indices must be integers or slices, not bool", "TypeError: tuple indices must be integers or slices, not str", "TypeError: tuple indices must be integers or slices, not NoneType", "TypeError: tuple indices must be integers or slices, not tuple", "TypeError: tuple indices must be integers or slices, not ndarray", "TypeError: tuple indices must be integers or slices, not dict"], "stage": "call", "value": "int", "doc": "The layer (a negative index counts from the end); n_layers gives the count."}],
          "outputs": [{"name": "block", "kind": "state", "family": "NN_BLOCK", "kinds": ["Mamba1Block", "Mamba2Block", "TransformerBlock"], "holds": ["self"], "doc": "The layer's block (an NN_BLOCK state of its kind: forward, step, allocate_state, state_dict, digest_ as the Python block's); made from the layer as the model holds it: a load_state_dict on it does not change the model (CausalLM.load_state_dict does)."}],
-         "note": "The property `CausalLM.blocks` (bindings/mojolearn/models/causal_lm.py:185, the door's `causal_lm_blocks` :542-760) item by item: the adapter's `blocks` is the tuple of blocks(i) for i in range(n_layers) (lane lm3c)."}
+         "note": "The property `CausalLM.blocks` (old mojolearn.models.causal_lm, the door's `causal_lm_blocks` :542-760) item by item: the adapter's `blocks` is the tuple of blocks(i) for i in range(n_layers) (lane lm3c)."}
       ],
       "attributes": [
         {"name": "kind", "block": "FAMILY+0", "text_block": true, "shape": "scalar", "dtype": "text", "doc": "'transformer', 'mamba1' or 'mamba2'."},
@@ -141,14 +141,14 @@
       ]
     },
     {
-      "name": "CausalLM.load", "kind": 0, "role": "spec", "python": "bindings/mojolearn/models/causal_lm.py",
+      "name": "CausalLM.load", "kind": 0, "role": "spec",
       "doc": "Load a CausalLM from a checkpoint directory (config.json plus model.safetensors, or model.safetensors.index.json and its shards).",
       "signature": ["path", "*", "weight_format", "max_positions", "device", "numeric_profile"],
       "constructs": "CausalLM",
       "words": 2, "fixed": {"0": 0.0, "1": 1.0},
       "conformance_verify": {"none": "A loader of a checkpoint directory on disk: the smoke part capi/tests/smoke_p3lm3.h writes a tiny one and loads it."},
       "params": [
-        {"name": "path", "type": "ignored", "required": true, "path": "dir", "kind_texts": ["TypeError: expected str, bytes or os.PathLike object, not int", "TypeError: expected str, bytes or os.PathLike object, not float", "TypeError: expected str, bytes or os.PathLike object, not bool", "", "TypeError: expected str, bytes or os.PathLike object, not NoneType", "TypeError: expected str, bytes or os.PathLike object, not tuple", "TypeError: expected str, bytes or os.PathLike object, not ndarray", "TypeError: expected str, bytes or os.PathLike object, not dict"], "stage": "construct", "value": "str", "doc": "The checkpoint directory.", "note": "bindings/causal_lm_construct_door.mojo `causal_model_load_binding` :1161 ('FileNotFoundError: CausalLM.load requires a checkpoint directory')."},
+        {"name": "path", "type": "ignored", "required": true, "path": "dir", "kind_texts": ["TypeError: expected str, bytes or os.PathLike object, not int", "TypeError: expected str, bytes or os.PathLike object, not float", "TypeError: expected str, bytes or os.PathLike object, not bool", "", "TypeError: expected str, bytes or os.PathLike object, not NoneType", "TypeError: expected str, bytes or os.PathLike object, not tuple", "TypeError: expected str, bytes or os.PathLike object, not ndarray", "TypeError: expected str, bytes or os.PathLike object, not dict"], "stage": "construct", "value": "str", "doc": "The checkpoint directory.", "note": "old door causal_lm_construct_door `causal_model_load_binding` :1161 ('FileNotFoundError: CausalLM.load requires a checkpoint directory')."},
         {"name": "weight_format", "type": "ignored", "default": "float32", "kind_texts": ["TypeError: CausalLM weight format and device require ordinary strings", "TypeError: CausalLM weight format and device require ordinary strings", "TypeError: CausalLM weight format and device require ordinary strings", "", "TypeError: CausalLM weight format and device require ordinary strings", "TypeError: CausalLM weight format and device require ordinary strings", "TypeError: CausalLM weight format and device require ordinary strings", "TypeError: CausalLM weight format and device require ordinary strings"], "stage": "construct", "value": "str", "doc": "As for CausalLM."},
         {"name": "max_positions", "type": "ignored", "default": null, "kind_texts": ["", "", "TypeError: CausalLM maximum positions require a native scalar", "TypeError: CausalLM maximum positions require a native scalar", "", "TypeError: CausalLM maximum positions require a native scalar", "TypeError: CausalLM maximum positions require a native scalar", "TypeError: CausalLM maximum positions require a native scalar"], "stage": "construct", "value": "int|None", "doc": "As for CausalLM."},
         {"name": "device", "type": "device", "default": null, "kind_texts": ["TypeError: CausalLM device requires an ordinary route name", "TypeError: CausalLM device requires an ordinary route name", "TypeError: CausalLM device requires an ordinary route name", "", ""], "enum_text": "ValueError: CausalLM: device must be 'auto', 'cpu', 'gpu' or None", "stage": "construct", "value": "str|None", "doc": "As for CausalLM."},
@@ -157,7 +157,7 @@
       "methods": [], "attributes": []
     },
     {
-      "name": "ParallelCausalLM", "kind": 9, "role": "spec", "python": "bindings/mojolearn/models/parallel_causal_lm.py",
+      "name": "ParallelCausalLM", "kind": 9, "role": "spec",
       "unknown_text": "TypeError: ParallelCausalLM: unexpected constructor keyword {key}",
       "closed_text": "RuntimeError: ParallelCausalLM is closed",
       "doc": "Explicit layer ownership: a CausalLM whose layers are each owned by a device (one index per layer; repeated indices allowed; Metal requires every index to be 0). Output and state mathematics are the ordinary CausalLM path; hidden activations cross owners through host memory (sequential model parallelism, not tensor parallelism or a throughput claim).",
@@ -178,7 +178,7 @@
       "methods": [], "attributes": []
     },
     {
-      "name": "ParallelCausalLM.load", "kind": 9, "role": "spec", "python": "bindings/mojolearn/models/parallel_causal_lm.py",
+      "name": "ParallelCausalLM.load", "kind": 9, "role": "spec",
       "doc": "Load a checkpoint directory with one device index per layer.",
       "signature": ["path", "*", "layer_devices", "weight_format", "max_positions", "numeric_profile"],
       "constructs": "ParallelCausalLM",
@@ -194,7 +194,7 @@
       "methods": [], "attributes": []
     },
     {
-      "name": "CausalLMState", "kind": 1, "role": "spec", "python": "bindings/mojolearn/models/causal_lm.py",
+      "name": "CausalLMState", "kind": 1, "role": "spec",
       "doc": "The decode state of a CausalLM: one block state per layer, the batch size, the capacity and the positions consumed. Made by CausalLM.allocate_state, or from the layers' arrays.",
       "signature": ["batch_size", "max_tokens", "layers", "*", "owner"],
       "words": 1, "fixed": {"0": 1.0},
@@ -223,7 +223,7 @@
            {"name": "arithmetic_profile", "type": "ignored", "default": null, "keyword_only": true, "kind_texts": ["TypeError: CausalLMState: arithmetic_profile must be a str", "TypeError: CausalLMState: arithmetic_profile must be a str", "TypeError: CausalLMState: arithmetic_profile must be a str", "", ""], "stage": "call", "value": "str|None", "doc": "The transformer layer's arithmetic profile; '' sets it back to None; None leaves it. A forward refuses a layer whose profile is not the model's ('state arithmetic profile differs')."}
          ],
          "outputs": [{"name": "none", "kind": "none", "doc": "The layer state changed in place."}],
-         "note": "lane nn-gaps2 (checks-c row 449): the old package's `state.layers[index].cached_tokens = n` / `.arithmetic_profile = text` (e8b04101e1^ tests/test_resident_profile_contract.py), set through C: transformer/causal_lm_core.mojo `causal_state_layer_set`; the forward's refusals `causal_state_profile_admit` (old bindings/causal_lm_public_door.mojo :1310-1315)."}
+         "note": "lane nn-gaps2 (checks-c row 449): the old package's `state.layers[index].cached_tokens = n` / `.arithmetic_profile = text` (e8b04101e1^ tests/test_resident_profile_contract.py), set through C: transformer/causal_lm_core.mojo `causal_state_layer_set`; the forward's refusals `causal_state_profile_admit` (old old door causal_lm_public_door :1310-1315)."}
       ],
       "attributes": [
         {"name": "batch_size", "block": "FAMILY+0", "shape": "scalar", "dtype": "I64", "doc": "Sequences."},
@@ -234,7 +234,7 @@
       "note": "lane lm3c: the direct constructor is served from named arrays (Python's block state objects have no C value; their attributes are the arrays), its model the owner it holds (transformer/causal_member.mojo `_new`, `_load_layers`)."
     },
     {
-      "name": "GenerationStream", "conformance_skip": "own_smoke", "kind": 2, "role": "spec", "python": "bindings/mojolearn/models/causal_lm.py",
+      "name": "GenerationStream", "conformance_skip": "own_smoke", "kind": 2, "role": "spec",
       "doc": "A bounded, resumable continuation of a CausalLM: read(max_tokens), info(), state_dict(). Made by CausalLM.stream, stream_text and resume_generation.",
       "signature": [],
       "words": 1, "fixed": {"0": 2.0},
@@ -252,7 +252,7 @@
       "attributes": []
     },
     {
-      "name": "Checkpoint", "kind": 3, "role": "spec", "python": "bindings/mojolearn/models/safetensors.py",
+      "name": "Checkpoint", "kind": 3, "role": "spec",
       "doc": "A safetensors checkpoint: a single file, or a directory with model.safetensors.index.json and its shards. Shards are opened on first use and closed by close().",
       "signature": ["files", "weight_map", "root"],
       "conformance_verify": {"none": "A reader of weight files on disk: its lane needs a file the core verify cannot hold, so the smoke part capi/tests/smoke_p3lm3.h writes one and reads it, and checks/native_tests/safetensors_core_check.mojo checks the reads."},
@@ -287,25 +287,25 @@
       ]
     },
     {
-      "name": "Checkpoint.open", "kind": 3, "role": "spec", "python": "bindings/mojolearn/models/safetensors.py",
+      "name": "Checkpoint.open", "kind": 3, "role": "spec",
       "doc": "Open a checkpoint: a .safetensors file, or a directory holding model.safetensors, or model.safetensors.index.json and its shards.",
       "signature": ["path"],
       "constructs": "Checkpoint",
       "conformance_verify": {"none": "A reader of weight files on disk: its lane needs a file the core verify cannot hold, so the smoke part capi/tests/smoke_p3lm3.h writes one and reads it, and checks/native_tests/safetensors_core_check.mojo checks the reads."},
       "words": 1, "fixed": {"0": 3.0},
       "params": [
-        {"name": "path", "type": "ignored", "required": true, "path": "read", "kind_texts": ["TypeError: expected str, bytes or os.PathLike object, not int", "TypeError: expected str, bytes or os.PathLike object, not float", "TypeError: expected str, bytes or os.PathLike object, not bool", "", "TypeError: expected str, bytes or os.PathLike object, not NoneType", "TypeError: expected str, bytes or os.PathLike object, not tuple", "TypeError: expected str, bytes or os.PathLike object, not ndarray", "TypeError: expected str, bytes or os.PathLike object, not dict"], "stage": "construct", "value": "str", "doc": "The checkpoint file or directory.", "note": "bindings/causal_checkpoint_door.mojo `checkpoint_open_binding` :499 (`native_path`: os.fspath's words)."}
+        {"name": "path", "type": "ignored", "required": true, "path": "read", "kind_texts": ["TypeError: expected str, bytes or os.PathLike object, not int", "TypeError: expected str, bytes or os.PathLike object, not float", "TypeError: expected str, bytes or os.PathLike object, not bool", "", "TypeError: expected str, bytes or os.PathLike object, not NoneType", "TypeError: expected str, bytes or os.PathLike object, not tuple", "TypeError: expected str, bytes or os.PathLike object, not ndarray", "TypeError: expected str, bytes or os.PathLike object, not dict"], "stage": "construct", "value": "str", "doc": "The checkpoint file or directory.", "note": "old door causal_checkpoint_door `checkpoint_open_binding` :499 (`native_path`: os.fspath's words)."}
       ],
       "methods": [], "attributes": []
     },
     {
-      "name": "SafetensorsFile", "kind": 4, "role": "spec", "python": "bindings/mojolearn/models/safetensors.py",
+      "name": "SafetensorsFile", "kind": 4, "role": "spec",
       "doc": "One .safetensors file: names(), info(name), read(name); its header is read and checked when it is opened.",
       "signature": ["path"],
       "conformance_verify": {"none": "A reader of a weight file on disk: its lane needs a file the core verify cannot hold, so the smoke part capi/tests/smoke_p3lm3.h writes one and reads it, and checks/native_tests/safetensors_core_check.mojo checks the reads."},
       "words": 1, "fixed": {"0": 4.0},
       "params": [
-        {"name": "path", "type": "ignored", "required": true, "path": "read", "kind_texts": ["TypeError: expected str, bytes or os.PathLike object, not int", "TypeError: expected str, bytes or os.PathLike object, not float", "TypeError: expected str, bytes or os.PathLike object, not bool", "", "TypeError: expected str, bytes or os.PathLike object, not NoneType", "TypeError: expected str, bytes or os.PathLike object, not tuple", "TypeError: expected str, bytes or os.PathLike object, not ndarray", "TypeError: expected str, bytes or os.PathLike object, not dict"], "stage": "construct", "value": "str", "doc": "The .safetensors file.", "note": "bindings/causal_checkpoint_door.mojo `safetensors_init_binding` :315 ('FileNotFoundError: safetensors file does not exist' for a missing file)."}
+        {"name": "path", "type": "ignored", "required": true, "path": "read", "kind_texts": ["TypeError: expected str, bytes or os.PathLike object, not int", "TypeError: expected str, bytes or os.PathLike object, not float", "TypeError: expected str, bytes or os.PathLike object, not bool", "", "TypeError: expected str, bytes or os.PathLike object, not NoneType", "TypeError: expected str, bytes or os.PathLike object, not tuple", "TypeError: expected str, bytes or os.PathLike object, not ndarray", "TypeError: expected str, bytes or os.PathLike object, not dict"], "stage": "construct", "value": "str", "doc": "The .safetensors file.", "note": "old door causal_checkpoint_door `safetensors_init_binding` :315 ('FileNotFoundError: safetensors file does not exist' for a missing file)."}
       ],
       "methods": [
         {"name": "names", "op": "PREDICT", "admit": "transformer/causal_member.mojo lm_causal_member_v2", "query": 0, "inputs": [], "params": [],
@@ -331,7 +331,7 @@
       ]
     },
     {
-      "name": "Tokenizer", "kind": 5, "role": "spec", "python": "bindings/mojolearn/models/tokenizer.py",
+      "name": "Tokenizer", "kind": 5, "role": "spec",
       "doc": "A Hugging Face byte-level BPE tokenizer (GPT-2, Llama 3 and Qwen 2 pre-tokenization, added special tokens, optional NFC normalization, BOS/EOS templates): encode, decode, pretokenize.",
       "signature": ["tokens", "merges", "*", "pattern", "added", "normalizer", "bos_ids", "eos_ids", "ignore_merges", "source", "device"],
       "words": 2, "fixed": {"0": 5.0, "1": 0.0},
@@ -394,26 +394,26 @@
       ]
     },
     {
-      "name": "Tokenizer.from_pretrained", "kind": 5, "role": "spec", "python": "bindings/mojolearn/models/tokenizer.py",
+      "name": "Tokenizer.from_pretrained", "kind": 5, "role": "spec",
       "doc": "Load a tokenizer from a directory holding tokenizer.json (and optionally tokenizer_config.json), or from tokenizer.json itself.",
       "signature": ["path", "*", "device"],
       "constructs": "Tokenizer",
       "words": 2, "fixed": {"0": 5.0, "1": 1.0},
       "conformance_verify": {"none": "A reader of tokenizer.json on disk: the smoke part capi/tests/smoke_p3lm3.h writes one and loads it."},
       "params": [
-        {"name": "path", "type": "ignored", "required": true, "path": "read", "kind_texts": ["TypeError: expected str, bytes or os.PathLike object, not int", "TypeError: expected str, bytes or os.PathLike object, not float", "TypeError: expected str, bytes or os.PathLike object, not bool", "", "TypeError: expected str, bytes or os.PathLike object, not NoneType", "TypeError: expected str, bytes or os.PathLike object, not tuple", "TypeError: expected str, bytes or os.PathLike object, not ndarray", "TypeError: expected str, bytes or os.PathLike object, not dict"], "stage": "construct", "value": "str", "doc": "A directory holding tokenizer.json, or the file.", "note": "bindings/tokenizer_public_native_door.mojo `vocab_pretrained_public_binding` :1896."},
+        {"name": "path", "type": "ignored", "required": true, "path": "read", "kind_texts": ["TypeError: expected str, bytes or os.PathLike object, not int", "TypeError: expected str, bytes or os.PathLike object, not float", "TypeError: expected str, bytes or os.PathLike object, not bool", "", "TypeError: expected str, bytes or os.PathLike object, not NoneType", "TypeError: expected str, bytes or os.PathLike object, not tuple", "TypeError: expected str, bytes or os.PathLike object, not ndarray", "TypeError: expected str, bytes or os.PathLike object, not dict"], "stage": "construct", "value": "str", "doc": "A directory holding tokenizer.json, or the file.", "note": "old door tokenizer_public_native_door `vocab_pretrained_public_binding` :1896."},
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "As for the constructor."}
       ],
       "methods": [], "attributes": []
     },
     {
-      "name": "HFConfig", "kind": 6, "role": "spec", "python": "bindings/mojolearn/models/config.py",
+      "name": "HFConfig", "kind": 6, "role": "spec",
       "doc": "A Hugging Face config.json as a read-only mapping: model_type, get, keys, to_dict, the path it came from.",
       "signature": ["data", "path"],
       "conformance_verify": {"construct": {"data": "{\"model_type\": \"llama\", \"hidden_size\": 8}"}, "fit": false, "call": {"method": "to_dict", "keywords": {}, "input": "none"}},
       "words": 2, "fixed": {"0": 6.0, "1": 0.0},
       "params": [
-        {"name": "data", "type": "ignored", "required": true, "kind_texts": ["TypeError: model metadata requires an exact dictionary", "TypeError: model metadata requires an exact dictionary", "TypeError: model metadata requires an exact dictionary", "", "TypeError: model metadata requires an exact dictionary", "TypeError: model metadata requires an exact dictionary", "TypeError: model metadata requires an exact dictionary", "TypeError: model metadata requires an exact dictionary"], "stage": "construct", "value": "str", "doc": "The config: the JSON text of its dict.", "note": "Python takes a dict (bindings/causal_model_config_door.mojo `config_init_binding` :262, `model_dict`); across the C ABI the dict travels as its JSON text (nested values included), refused in the door's words when it is not an object."},
+        {"name": "data", "type": "ignored", "required": true, "kind_texts": ["TypeError: model metadata requires an exact dictionary", "TypeError: model metadata requires an exact dictionary", "TypeError: model metadata requires an exact dictionary", "", "TypeError: model metadata requires an exact dictionary", "TypeError: model metadata requires an exact dictionary", "TypeError: model metadata requires an exact dictionary", "TypeError: model metadata requires an exact dictionary"], "stage": "construct", "value": "str", "doc": "The config: the JSON text of its dict.", "note": "Python takes a dict (old door causal_model_config_door `config_init_binding` :262, `model_dict`); across the C ABI the dict travels as its JSON text (nested values included), refused in the door's words when it is not an object."},
         {"name": "path", "type": "ignored", "default": null, "kind_texts": ["TypeError: expected str, bytes or os.PathLike object, not int", "TypeError: expected str, bytes or os.PathLike object, not float", "TypeError: expected str, bytes or os.PathLike object, not bool", "", "", "TypeError: expected str, bytes or os.PathLike object, not tuple", "TypeError: expected str, bytes or os.PathLike object, not ndarray", "TypeError: expected str, bytes or os.PathLike object, not dict"], "stage": "construct", "value": "str|None", "doc": "The file the config came from (kept, not read)."}
       ],
       "methods": [
@@ -441,19 +441,19 @@
       ]
     },
     {
-      "name": "HFConfig.from_json", "kind": 6, "role": "spec", "python": "bindings/mojolearn/models/config.py",
+      "name": "HFConfig.from_json", "kind": 6, "role": "spec",
       "doc": "Read an HFConfig from config.json, or from the directory holding it.",
       "signature": ["path"],
       "constructs": "HFConfig",
       "conformance_verify": {"none": "A reader of config.json on disk: its lane needs a file the core verify cannot hold; HFConfig's lane covers the same document reading, and the smoke part capi/tests/smoke_p3lm3.h writes a config.json and reads it."},
       "words": 2, "fixed": {"0": 6.0, "1": 1.0},
       "params": [
-        {"name": "path", "type": "ignored", "required": true, "path": "read", "kind_texts": ["TypeError: expected str, bytes or os.PathLike object, not int", "TypeError: expected str, bytes or os.PathLike object, not float", "TypeError: expected str, bytes or os.PathLike object, not bool", "", "TypeError: expected str, bytes or os.PathLike object, not NoneType", "TypeError: expected str, bytes or os.PathLike object, not tuple", "TypeError: expected str, bytes or os.PathLike object, not ndarray", "TypeError: expected str, bytes or os.PathLike object, not dict"], "stage": "construct", "value": "str", "doc": "config.json or the directory holding it.", "note": "bindings/causal_model_config_door.mojo `config_load_binding` :273 ('FileNotFoundError: config.json does not exist')."}
+        {"name": "path", "type": "ignored", "required": true, "path": "read", "kind_texts": ["TypeError: expected str, bytes or os.PathLike object, not int", "TypeError: expected str, bytes or os.PathLike object, not float", "TypeError: expected str, bytes or os.PathLike object, not bool", "", "TypeError: expected str, bytes or os.PathLike object, not NoneType", "TypeError: expected str, bytes or os.PathLike object, not tuple", "TypeError: expected str, bytes or os.PathLike object, not ndarray", "TypeError: expected str, bytes or os.PathLike object, not dict"], "stage": "construct", "value": "str", "doc": "config.json or the directory holding it.", "note": "old door causal_model_config_door `config_load_binding` :273 ('FileNotFoundError: config.json does not exist')."}
       ],
       "methods": [], "attributes": []
     },
     {
-      "name": "ModelPlan", "kind": 7, "role": "spec", "python": "bindings/mojolearn/models/config.py",
+      "name": "ModelPlan", "kind": 7, "role": "spec",
       "receivers": ["CausalLM.plan"],
       "kwargs_init": true,
       "doc": "What CausalLM assembles from: the model kind, sizes, block options and the checkpoint tensor names of every layer. Built from its named fields (models.plan_for's answer holds every one of them).",
@@ -511,10 +511,10 @@
         {"name": "config", "block": "FAMILY+18", "text_block": true, "text": "json", "shape": "scalar", "dtype": "text", "doc": "The configuration (JSON)."},
         {"name": "family", "block": "FAMILY+19", "text_block": true, "text": "json", "shape": "scalar", "dtype": "text", "doc": "[tokenizer, note] (JSON)."}
       ],
-      "note": "Python's ModelPlan(**kw) keeps whatever fields it is given (bindings/causal_model_config_door.mojo `model_plan_init_binding` :320); through C the fields are the documented ones, the nested ones as JSON text. models.plan_for's JSON answer holds every field: an adapter builds the ModelPlan from it (translation of named values, no computation)."
+      "note": "Python's ModelPlan(**kw) keeps whatever fields it is given (old door causal_model_config_door `model_plan_init_binding` :320); through C the fields are the documented ones, the nested ones as JSON text. models.plan_for's JSON answer holds every field: an adapter builds the ModelPlan from it (translation of named values, no computation)."
     },
     {
-      "name": "TensorInfo", "kind": 8, "role": "spec", "python": "bindings/mojolearn/models/safetensors.py",
+      "name": "TensorInfo", "kind": 8, "role": "spec",
       "doc": "One safetensors header entry: name, dtype, shape, begin / end (offsets into the data section), file, nbytes and size.",
       "signature": ["name", "dtype", "shape", "begin", "end", "file"],
       "conformance_verify": {"none": "A record with no method: a lane digests one call and TensorInfo has none; its fields are attributes, read back by the smoke part capi/tests/smoke_p3lm3.h."},

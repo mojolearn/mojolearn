@@ -5,7 +5,6 @@
   "functions": [
     {
       "name": "min_cvar",
-      "python": "portfolio.min_cvar",
       "doc": "The minimum conditional value-at-risk (CVaR, expected shortfall) portfolio of a set of return scenarios.",
       "signature": ["returns", "mu", "*", "beta", "weight_bounds", "budget", "market_neutral", "A_ub", "b_ub", "eps_abs", "eps_rel", "max_iter"],
       "devices": ["cpu", "gpu"],
@@ -75,7 +74,6 @@
     },
     {
       "name": "cvar_efficient_return",
-      "python": "portfolio.cvar_efficient_return",
       "doc": "The minimum-CVaR portfolio whose expected return is at least a target (PyPortfolioOpt's EfficientCVaR.efficient_return).",
       "signature": ["returns", "mu", "target_return", "*", "beta", "weight_bounds", "budget", "market_neutral", "A_ub", "b_ub", "eps_abs", "eps_rel", "max_iter"],
       "devices": ["cpu", "gpu"],
@@ -147,7 +145,6 @@
     },
     {
       "name": "cvar_efficient_risk",
-      "python": "portfolio.cvar_efficient_risk",
       "doc": "The maximum expected return portfolio whose CVaR is at most a target (PyPortfolioOpt's EfficientCVaR.efficient_risk).",
       "signature": ["returns", "mu", "target_cvar", "*", "beta", "weight_bounds", "budget", "market_neutral", "A_ub", "b_ub", "eps_abs", "eps_rel", "max_iter"],
       "devices": ["cpu", "gpu"],
@@ -219,7 +216,6 @@
     },
     {
       "name": "cvar_efficient_frontier",
-      "python": "portfolio.cvar_efficient_frontier",
       "doc": "The minimum-CVaR portfolio at each of several target returns (an efficient frontier), solved as one batch.",
       "signature": ["returns", "mu", "target_returns", "*", "beta", "weight_bounds", "budget", "market_neutral", "A_ub", "b_ub", "eps_abs", "eps_rel", "max_iter"],
       "devices": ["cpu", "gpu"],

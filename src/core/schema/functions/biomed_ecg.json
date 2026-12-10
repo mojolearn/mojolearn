@@ -4,7 +4,6 @@
   "functions": [
     {
       "name": "pan_tompkins_detect",
-      "python": "mojolearn.ecg.pan_tompkins_detect",
       "doc": "QRS complexes of each ECG line by Pan-Tompkins: band-pass, derivative, squaring, moving-window integration, adaptive thresholds with a refractory period, T-wave discrimination and search-back; the R-peak sample of every beat.",
       "signature": ["sig", "fs", "*", "lowcut", "highcut", "order"],
       "devices": ["cpu", "gpu"],
@@ -28,7 +27,6 @@
     },
     {
       "name": "correct_peaks",
-      "python": "mojolearn.ecg.correct_peaks",
       "doc": "Each detected peak moved to the local extremum of the signal less its moving average (wfdb.processing.correct_peaks).",
       "signature": ["sig", "peak_inds", "search_radius", "smooth_window_size", "peak_dir"],
       "devices": ["cpu", "gpu"],
@@ -50,7 +48,6 @@
     },
     {
       "name": "compare_annotations",
-      "python": "mojolearn.ecg.compare_annotations",
       "doc": "Matches test beats to reference beats within a window and reports the detection statistics (wfdb.processing.compare_annotations), one line per recording.",
       "signature": ["ref_sample", "test_sample", "window_width", "signal"],
       "devices": ["cpu", "gpu"],
@@ -79,7 +76,6 @@
     },
     {
       "name": "calc_rr",
-      "python": "mojolearn.ecg.calc_rr",
       "doc": "RR intervals of each line's beats, optionally bounded (wfdb.processing.calc_rr).",
       "signature": ["qrs_locs", "fs", "min_rr", "max_rr", "qrs_units", "rr_units"],
       "devices": ["cpu", "gpu"],
@@ -103,7 +99,6 @@
     },
     {
       "name": "calc_mean_hr",
-      "python": "mojolearn.ecg.calc_mean_hr",
       "doc": "Mean heart rate of each line's RR intervals in beats per minute (wfdb.processing.calc_mean_hr).",
       "signature": ["rr", "fs", "min_rr", "max_rr", "rr_units"],
       "devices": ["cpu", "gpu"],
@@ -125,7 +120,6 @@
     },
     {
       "name": "hrv_time_domain",
-      "python": "mojolearn.ecg.hrv_time_domain",
       "doc": "Time-domain heart-rate variability of each line's beats: mean NN, SDNN, RMSSD, SDSD (milliseconds), pNN50 (percent) and the mean heart rate (beats per minute).",
       "signature": ["qrs_locs", "fs"],
       "devices": ["cpu", "gpu"],

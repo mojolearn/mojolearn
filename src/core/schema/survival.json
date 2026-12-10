@@ -10,7 +10,6 @@
       "kind": 0,
       "role": "transformer",
       "fixture": "positive_y",
-      "python": "bindings/mojolearn/_survival.py",
       "doc": "Kaplan-Meier estimate of a survival function, with Greenwood's variance and a pointwise band (lifelines' KaplanMeierFitter).",
       "signature": ["alpha", "label", "*", "ci_transform", "device"],
       "words": 5,
@@ -39,7 +38,7 @@
       ],
       "methods": [
         {"name": "fit", "op": "FIT", "inputs": ["y:F32[n,1]"], "output": "self",
-         "note": "y is `durations` (one value per subject, n x 1, read as given as float64; an (1, n) row is refused as Python's `_vec` refuses it). Lane lack-b: Python's fit(durations, event_observed=None, timeline=None, entry=None, label=None, alpha=None, ci_labels=None, weights=None) takes every argument by position (bindings/mojolearn/_survival.py:94).",
+         "note": "y is `durations` (one value per subject, n x 1, read as given as float64; an (1, n) row is refused as Python's `_vec` refuses it). Lane lack-b: Python's fit(durations, event_observed=None, timeline=None, entry=None, label=None, alpha=None, ci_labels=None, weights=None) takes every argument by position (old mojolearn._survival).",
          "input_names": {"y": "durations"},
          "python_positional": ["event_observed", "timeline", "entry", "label", "alpha", "ci_labels", "weights"],
          "params": [
@@ -73,7 +72,7 @@
             "stage": "fit", "value": "array|None", "doc": "Positive weight of each subject."}
          ]},
         {"name": "fit_right_censoring", "op": "FIT", "inputs": ["y:F32[n,1]"], "output": "self",
-         "note": "lifelines' second name of fit: the same call (mojolearn_member_fit), the same keywords as fit (lane lack-b: listed here too, as fit's, so every adapter offers them: bindings/mojolearn/_survival.py:136).",
+         "note": "lifelines' second name of fit: the same call (mojolearn_member_fit), the same keywords as fit (lane lack-b: listed here too, as fit's, so every adapter offers them: old mojolearn._survival).",
          "input_names": {"y": "durations"},
          "python_positional": ["event_observed", "timeline", "entry", "label", "alpha", "ci_labels", "weights"],
          "params": [
@@ -149,7 +148,6 @@
       "role": "regressor",
       "fixture": "positive_y",
       "conformance_construct": {"penalizer": 0.1},
-      "python": "bindings/mojolearn/_survival_cox.py",
       "doc": "Cox proportional hazards regression (lifelines' CoxPHFitter): Newton-Raphson on the standardized covariates, Breslow's baseline.",
       "signature": ["baseline_estimation_method", "penalizer", "strata", "l1_ratio", "n_baseline_knots", "knots", "breakpoints", "*", "alpha", "ties", "device"],
       "words": 9,

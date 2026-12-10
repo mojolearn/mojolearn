@@ -8,7 +8,6 @@
       "name": "StepLR",
       "conformance_verify": {"construct": {"base_lr": 0.1, "step_size": 2, "gamma": 0.5}, "call": {"method": "lr_values", "keywords": {"n": 8}}},
       "kind": 0, "role": "spec",
-      "python": "bindings/mojolearn/_x_sequence_sched.py",
       "doc": "The learning rate base_lr * gamma ** ((t - 1) // step_size) of one-based step t, as torch.optim.lr_scheduler.StepLR, as the float32 nearest the exact value.",
       "signature": ["base_lr", "step_size", "gamma", "*", "device"],
       "words": 4, "fixed": {"0": 0},
@@ -19,7 +18,7 @@
         {"name": "device", "param": true, "doc": "As constructed."}
       ],
       "params": [
-        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the schedule's owner runs; every device returns the same rates.", "note": "lane parity-main G08: listed first, as origin/main bindings/optimizer_schedule_native_door.mojo:109 admitted device before every setting."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the schedule's owner runs; every device returns the same rates.", "note": "lane parity-main G08: listed first, as origin/main old door optimizer_schedule_native_door admitted device before every setting."},
         {"name": "base_lr", "type": "number", "default": null, "required": true, "pack": {"word": 1}, "kind_texts": ["", "", "", "TypeError: StepLR: base_lr must be a real number", "TypeError: StepLR: base_lr must be a real number"], "stage": "construct", "value": "float", "doc": "Rate of steps 1 .. step_size; finite and >= 0."},
         {"name": "step_size", "type": "number", "default": null, "required": true, "pack": {"word": 2}, "kind_texts": ["", "TypeError: StepLR: step_size must be an integer", "TypeError: StepLR: step_size must be an integer", "TypeError: StepLR: step_size must be an integer", "TypeError: StepLR: step_size must be an integer"], "stage": "construct", "value": "int", "doc": "Steps between decays; >= 1."},
         {"name": "gamma", "type": "number", "default": 0.1, "pack": {"word": 3}, "kind_texts": ["", "", "", "TypeError: StepLR: gamma must be a real number", "TypeError: StepLR: gamma must be a real number"], "stage": "construct", "value": "float", "doc": "Decay factor; finite and >= 0."}
@@ -43,7 +42,6 @@
       "name": "ExponentialLR",
       "conformance_verify": {"construct": {"base_lr": 0.1, "gamma": 0.5}, "call": {"method": "lr_values", "keywords": {"n": 8}}},
       "kind": 1, "role": "spec",
-      "python": "bindings/mojolearn/_x_sequence_sched.py",
       "doc": "The learning rate base_lr * gamma ** (t - 1) of one-based step t, as torch.optim.lr_scheduler.ExponentialLR, as the float32 nearest the exact value.",
       "signature": ["base_lr", "gamma", "*", "device"],
       "words": 3, "fixed": {"0": 1},
@@ -53,7 +51,7 @@
         {"name": "device", "param": true, "doc": "As constructed."}
       ],
       "params": [
-        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the schedule's owner runs; every device returns the same rates.", "note": "lane parity-main G08: listed first, as origin/main bindings/optimizer_schedule_native_door.mojo:109 admitted device before every setting."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the schedule's owner runs; every device returns the same rates.", "note": "lane parity-main G08: listed first, as origin/main old door optimizer_schedule_native_door admitted device before every setting."},
         {"name": "base_lr", "type": "number", "default": null, "required": true, "pack": {"word": 1}, "kind_texts": ["", "", "", "TypeError: ExponentialLR: base_lr must be a real number", "TypeError: ExponentialLR: base_lr must be a real number"], "stage": "construct", "value": "float", "doc": "Rate of step 1; finite and >= 0."},
         {"name": "gamma", "type": "number", "default": null, "required": true, "pack": {"word": 2}, "kind_texts": ["", "", "", "TypeError: ExponentialLR: gamma must be a real number", "TypeError: ExponentialLR: gamma must be a real number"], "stage": "construct", "value": "float", "doc": "Decay per step; finite and >= 0."}
       ],
@@ -76,7 +74,6 @@
       "name": "OneCycleLR",
       "conformance_verify": {"construct": {"max_lr": 0.1, "total_steps": 10}, "call": {"method": "lr_values", "keywords": {"n": 8}}},
       "kind": 2, "role": "spec",
-      "python": "bindings/mojolearn/_x_sequence_sched.py",
       "doc": "The one-cycle learning rate of one-based step t, as torch.optim.lr_scheduler.OneCycleLR, as the float32 nearest the exact value; a step past total_steps + 1 is refused.",
       "signature": ["max_lr", "total_steps", "pct_start", "anneal_strategy", "div_factor", "final_div_factor", "three_phase", "*", "device"],
       "words": 8, "fixed": {"0": 2},
@@ -91,7 +88,7 @@
         {"name": "device", "param": true, "doc": "As constructed."}
       ],
       "params": [
-        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the schedule's owner runs; every device returns the same rates.", "note": "lane parity-main G08: listed first, as origin/main bindings/optimizer_schedule_native_door.mojo:109 admitted device before every setting."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the schedule's owner runs; every device returns the same rates.", "note": "lane parity-main G08: listed first, as origin/main old door optimizer_schedule_native_door admitted device before every setting."},
         {"name": "max_lr", "type": "number", "default": null, "required": true, "pack": {"word": 1}, "kind_texts": ["", "", "", "TypeError: OneCycleLR: max_lr must be a real number", "TypeError: OneCycleLR: max_lr must be a real number"], "stage": "construct", "value": "float", "doc": "Peak rate."},
         {"name": "total_steps", "type": "number", "default": null, "required": true, "pack": {"word": 2}, "kind_texts": ["", "TypeError: OneCycleLR: total_steps must be an integer", "TypeError: OneCycleLR: total_steps must be an integer", "TypeError: OneCycleLR: total_steps must be an integer", "TypeError: OneCycleLR: total_steps must be an integer"], "stage": "construct", "value": "int", "doc": "Steps of the cycle; >= 1."},
         {"name": "pct_start", "type": "number", "default": 0.3, "pack": {"word": 3}, "kind_texts": ["", "", "", "TypeError: OneCycleLR: pct_start must be a real number", "TypeError: OneCycleLR: pct_start must be a real number"], "stage": "construct", "value": "float", "doc": "Fraction of the cycle spent rising; in [0, 1]."},
@@ -119,7 +116,6 @@
       "name": "ConstantLR",
       "conformance_verify": {"construct": {"peak_lr": 0.1, "warmup_steps": 2}, "call": {"method": "lr_values", "keywords": {"n": 8}}},
       "kind": 3, "role": "spec",
-      "python": "bindings/mojolearn/_training_impl.py",
       "doc": "peak_lr after a linear warmup from 0 over warmup_steps one-based steps, as the float32 nearest the exact value (total_steps and min_lr are accepted and not used).",
       "signature": ["peak_lr", "warmup_steps", "total_steps", "min_lr", "*", "device"],
       "words": 6, "fixed": {"0": 3},
@@ -132,7 +128,7 @@
         {"name": "device", "param": true, "doc": "As constructed."}
       ],
       "params": [
-        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the schedule's owner runs; every device returns the same rates.", "note": "lane parity-main G08: listed first, as origin/main bindings/optimizer_schedule_native_door.mojo:109 admitted device before every setting."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the schedule's owner runs; every device returns the same rates.", "note": "lane parity-main G08: listed first, as origin/main old door optimizer_schedule_native_door admitted device before every setting."},
         {"name": "peak_lr", "type": "number", "default": null, "required": true, "pack": {"word": 1}, "kind_texts": ["", "", "", "TypeError: ConstantLR: peak_lr must be a real number", "TypeError: ConstantLR: peak_lr must be a real number"], "stage": "construct", "value": "float", "doc": "The rate after warmup; finite and >= 0."},
         {"name": "warmup_steps", "type": "number", "default": 0, "pack": {"word": 2}, "kind_texts": ["", "TypeError: ConstantLR: warmup_steps must be an integer", "TypeError: ConstantLR: warmup_steps must be an integer", "TypeError: ConstantLR: warmup_steps must be an integer", "TypeError: ConstantLR: warmup_steps must be an integer"], "stage": "construct", "value": "int", "doc": "Warmup steps; >= 0."},
         {"name": "total_steps", "type": "number", "default": null, "pack": {"word": 3}, "none_flag_word": 4, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "int|float|str|bool|None", "doc": "Accepted and not used (as Python's ConstantLR)."},
@@ -158,14 +154,13 @@
            {"name": "min_lr", "kind": "data", "dtype": "F64", "block": "FAMILY+7", "rank": 0, "doc": "min_lr as stored."},
            {"name": "device", "kind": "data", "dtype": "TEXT", "given": {"param": "device"}, "doc": "device as constructed (None when not given; lane thin4-core: answered by the core)."}
          ],
-         "note": "Python returns the dict {'kind', 'peak_lr', 'warmup_steps', 'total_steps', 'min_lr', 'device'} (origin/main bindings/optimizer_schedule_native_door.mojo:286-292): kind the class value attribute, device the construction's, total_steps None for -1 (lane wiring-rows, parity-main G08 W4: python_answer order / none_negative); from_config takes that dict back (training/schedule_schema.mojo reads it as the TREE Python sends)."}
+         "note": "Python returns the dict {'kind', 'peak_lr', 'warmup_steps', 'total_steps', 'min_lr', 'device'} (origin/main old door optimizer_schedule_native_door): kind the class value attribute, device the construction's, total_steps None for -1 (lane wiring-rows, parity-main G08 W4: python_answer order / none_negative); from_config takes that dict back (training/schedule_schema.mojo reads it as the TREE Python sends)."}
       ]
     },
     {
       "name": "WarmupLinearLR",
       "conformance_verify": {"construct": {"peak_lr": 0.1, "warmup_steps": 2, "total_steps": 8}, "call": {"method": "lr_values", "keywords": {"n": 8}}},
       "kind": 4, "role": "spec",
-      "python": "bindings/mojolearn/_training_impl.py",
       "doc": "A linear warmup to peak_lr over warmup_steps, then a linear decay to min_lr at total_steps (None: no decay), as the float32 nearest the exact value of one-based step t.",
       "signature": ["peak_lr", "warmup_steps", "total_steps", "min_lr", "*", "device"],
       "words": 6, "fixed": {"0": 4}, "init_from": "_Schedule",
@@ -178,7 +173,7 @@
         {"name": "device", "param": true, "doc": "As constructed."}
       ],
       "params": [
-        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the schedule's owner runs; every device returns the same rates.", "note": "lane parity-main G08: listed first, as origin/main bindings/optimizer_schedule_native_door.mojo:109 admitted device before every setting."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the schedule's owner runs; every device returns the same rates.", "note": "lane parity-main G08: listed first, as origin/main old door optimizer_schedule_native_door admitted device before every setting."},
         {"name": "peak_lr", "type": "number", "default": null, "required": true, "pack": {"word": 1}, "kind_texts": ["", "", "", "TypeError: WarmupLinearLR: peak_lr must be a real number", "TypeError: WarmupLinearLR: peak_lr must be a real number"], "stage": "construct", "value": "float", "doc": "The peak rate; finite and >= 0."},
         {"name": "warmup_steps", "type": "number", "default": 0, "pack": {"word": 2}, "kind_texts": ["", "TypeError: WarmupLinearLR: warmup_steps must be an integer", "TypeError: WarmupLinearLR: warmup_steps must be an integer", "TypeError: WarmupLinearLR: warmup_steps must be an integer", "TypeError: WarmupLinearLR: warmup_steps must be an integer"], "stage": "construct", "value": "int", "doc": "Warmup steps; >= 0."},
         {"name": "total_steps", "type": "number", "default": null, "pack": {"word": 3}, "none_flag_word": 4, "kind_texts": ["", "TypeError: WarmupLinearLR: total_steps must be an integer", "TypeError: WarmupLinearLR: total_steps must be an integer", "TypeError: WarmupLinearLR: total_steps must be an integer", ""], "stage": "construct", "value": "int|None", "doc": "Last step of the decay (>= max(1, warmup_steps)), or None."},
@@ -210,7 +205,6 @@
       "name": "WarmupCosineLR",
       "conformance_verify": {"construct": {"peak_lr": 0.1, "warmup_steps": 2, "total_steps": 8}, "call": {"method": "lr_values", "keywords": {"n": 8}}},
       "kind": 5, "role": "spec",
-      "python": "bindings/mojolearn/_training_impl.py",
       "doc": "A linear warmup to peak_lr over warmup_steps, then a cosine decay to min_lr at total_steps (None: no decay), as the float32 nearest the exact value of one-based step t.",
       "signature": ["peak_lr", "warmup_steps", "total_steps", "min_lr", "*", "device"],
       "words": 6, "fixed": {"0": 5}, "init_from": "_Schedule",
@@ -223,7 +217,7 @@
         {"name": "device", "param": true, "doc": "As constructed."}
       ],
       "params": [
-        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the schedule's owner runs; every device returns the same rates.", "note": "lane parity-main G08: listed first, as origin/main bindings/optimizer_schedule_native_door.mojo:109 admitted device before every setting."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the schedule's owner runs; every device returns the same rates.", "note": "lane parity-main G08: listed first, as origin/main old door optimizer_schedule_native_door admitted device before every setting."},
         {"name": "peak_lr", "type": "number", "default": null, "required": true, "pack": {"word": 1}, "kind_texts": ["", "", "", "TypeError: WarmupCosineLR: peak_lr must be a real number", "TypeError: WarmupCosineLR: peak_lr must be a real number"], "stage": "construct", "value": "float", "doc": "The peak rate; finite and >= 0."},
         {"name": "warmup_steps", "type": "number", "default": 0, "pack": {"word": 2}, "kind_texts": ["", "TypeError: WarmupCosineLR: warmup_steps must be an integer", "TypeError: WarmupCosineLR: warmup_steps must be an integer", "TypeError: WarmupCosineLR: warmup_steps must be an integer", "TypeError: WarmupCosineLR: warmup_steps must be an integer"], "stage": "construct", "value": "int", "doc": "Warmup steps; >= 0."},
         {"name": "total_steps", "type": "number", "default": null, "pack": {"word": 3}, "none_flag_word": 4, "kind_texts": ["", "TypeError: WarmupCosineLR: total_steps must be an integer", "TypeError: WarmupCosineLR: total_steps must be an integer", "TypeError: WarmupCosineLR: total_steps must be an integer", ""], "stage": "construct", "value": "int|None", "doc": "Last step of the decay (>= max(1, warmup_steps)), or None."},
@@ -254,9 +248,9 @@
     {
       "name": "ConstantLR.from_config", "constructs": "ConstantLR", "constructor": "from_config",
       "kind": 3, "role": "spec",
-      "python": "bindings/mojolearn/_training_impl.py", "methods": [], "attributes": [],
+      "methods": [], "attributes": [],
       "doc": "The schedule config() describes: the class its 'kind' names ('constant', 'linear' or 'cosine'), as Python's staticmethod makes it whichever class it is called on.",
-      "note": "lane nn2b2: the door's OPTIMIZER_OPN_SCHEDULE_FROM_CONFIG (bindings/optimizer_schedule_native_door.mojo :190-220). The hook packs the NEW words of the class cfg['kind'] names (word 0 the member kind), so a cfg of another kind makes that class's state (WIRING: the adapter wraps the state by the member kind it answers, `kind` attribute).",
+      "note": "lane nn2b2: the door's OPTIMIZER_OPN_SCHEDULE_FROM_CONFIG (old door optimizer_schedule_native_door :190-220). The hook packs the NEW words of the class cfg['kind'] names (word 0 the member kind), so a cfg of another kind makes that class's state (WIRING: the adapter wraps the state by the member kind it answers, `kind` attribute).",
       "signature": ["cfg"],
       "words": 6,
       "conformance_verify": {"construct": {"cfg": {"kind": "constant", "peak_lr": 0.25, "warmup_steps": 2, "total_steps": null, "min_lr": 0.0}}, "call": {"method": "lr_values", "keywords": {"n": 4}}},
@@ -267,7 +261,7 @@
     {
       "name": "WarmupLinearLR.from_config", "constructs": "WarmupLinearLR", "constructor": "from_config",
       "kind": 4, "role": "spec",
-      "python": "bindings/mojolearn/_training_impl.py", "methods": [], "attributes": [],
+      "methods": [], "attributes": [],
       "doc": "The schedule config() describes (the class its 'kind' names).",
       "signature": ["cfg"],
       "words": 6,
@@ -279,7 +273,7 @@
     {
       "name": "WarmupCosineLR.from_config", "constructs": "WarmupCosineLR", "constructor": "from_config",
       "kind": 5, "role": "spec",
-      "python": "bindings/mojolearn/_training_impl.py", "methods": [], "attributes": [],
+      "methods": [], "attributes": [],
       "doc": "The schedule config() describes (the class its 'kind' names).",
       "signature": ["cfg"],
       "words": 6,

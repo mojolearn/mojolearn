@@ -9,12 +9,11 @@
       "conformance_verify": {"make": [{"estimator": "LinearRegression"}], "construct": {"n_features_to_select": 2}, "refs": {"estimator": 0}, "call": {"method": "predict"}},
       "kind": 14,
       "role": "transformer",
-      "python": "bindings/mojolearn/_prep_encode.py",
       "doc": "Feature ranking with recursive feature elimination.",
       "signature": ["estimator", "*", "n_features_to_select", "step", "verbose", "importance_getter", "device"],
       "words": 1,
       "fixed": {"0": 14.0},
-      "note": "kind 14 names the RFE kind; the admission writes 15 (META_RFE_REGRESSOR) for a regressor estimator, as the Python admission does. The admission (model_selection/meta_admit_select.mojo `meta_admit_select`) runs at construction (spec 3.5, W1's `_meta_new_named`) but raises nothing Python raises at fit (audit-p3-e1d): a non-estimator by the fit stage of `estimator`; int() of n_features_to_select / step and the estimator's refusals (bindings/member_rfe_boundary_door.mojo `_rfe_base_admit` raising, bindings/prep_select_native_door.mojo `_rfe_meta_base`) kept in the plan and raised by the RFE kind's FIT where the door raises them (ensemble/ensemble_member.mojo `_rfe_check`, SHARED NEED 7 of audit-p3-e1d).",
+      "note": "kind 14 names the RFE kind; the admission writes 15 (META_RFE_REGRESSOR) for a regressor estimator, as the Python admission does. The admission (model_selection/meta_admit_select.mojo `meta_admit_select`) runs at construction (spec 3.5, W1's `_meta_new_named`) but raises nothing Python raises at fit (audit-p3-e1d): a non-estimator by the fit stage of `estimator`; int() of n_features_to_select / step and the estimator's refusals (old door member_rfe_boundary_door `_rfe_base_admit` raising, old door prep_select_native_door `_rfe_meta_base`) kept in the plan and raised by the RFE kind's FIT where the door raises them (ensemble/ensemble_member.mojo `_rfe_check`, SHARED NEED 7 of audit-p3-e1d).",
       "params": [
         {
           "name": "estimator", "type": "estimator", "default": null, "required": true,
@@ -22,14 +21,14 @@
           "kind_texts": ["TypeError: mojolearn: RFE requires a mojolearn estimator; got {type}", "TypeError: mojolearn: RFE requires a mojolearn estimator; got {type}", "TypeError: mojolearn: RFE requires a mojolearn estimator; got {type}", "TypeError: mojolearn: RFE requires a mojolearn estimator; got {type}", "TypeError: mojolearn: RFE requires a mojolearn estimator; got {type}"],
           "enum_text": "TypeError: mojolearn: RFE requires a mojolearn estimator; got {type}",
           "stage": "fit", "value": "estimator",
-          "note": "bindings/prep_native_estimator_door.mojo:70 `prep_estimator_admit` (\"got NoneType\" for None), raised by RFE.fit before X (bindings/prep_select_native_door.mojo:596; audit-p3-e1d: was the construct stage); enum_text: the same words for the kinds kind_texts does not list (a tuple, a list). The leaf / META admission's words are raised by the RFE kind's FIT after step's check (model_selection/meta_admit_select.mojo, ensemble/ensemble_member.mojo `meta_plan_rfe_door`).",
+          "note": "old door prep_native_estimator_door `prep_estimator_admit` (\"got NoneType\" for None), raised by RFE.fit before X (old door prep_select_native_door; audit-p3-e1d: was the construct stage); enum_text: the same words for the kinds kind_texts does not list (a tuple, a list). The leaf / META admission's words are raised by the RFE kind's FIT after step's check (model_selection/meta_admit_select.mojo, ensemble/ensemble_member.mojo `meta_plan_rfe_door`).",
           "doc": "A Mojolearn estimator whose fit exposes ``coef_`` or ``feature_importances_``, such as Ridge, BayesianRidge or SVR with a linear kernel."
         },
         {
           "name": "n_features_to_select", "type": "ignored", "default": null,
           "kind_texts": ["", "", "", "", ""],
           "stage": "fit", "value": "int|float|None",
-          "note": "bindings/member_rfe_boundary_door.mojo:422 `rfe_count_words`: None keeps half, a float in (0, 1) a fraction, anything else int(value) (a str is parsed as int() parses it; its refusal and a NaN / infinite float's, in Python's int() words, are raised by the RFE kind's FIT after X, before n_features_to_select is resolved: ensemble/ensemble_member.mojo `_rfe_check`, audit-p3-e1d).",
+          "note": "old door member_rfe_boundary_door `rfe_count_words`: None keeps half, a float in (0, 1) a fraction, anything else int(value) (a str is parsed as int() parses it; its refusal and a NaN / infinite float's, in Python's int() words, are raised by the RFE kind's FIT after X, before n_features_to_select is resolved: ensemble/ensemble_member.mojo `_rfe_check`, audit-p3-e1d).",
           "doc": "Number of features to keep, or a fraction of them when a float in ``(0, 1)``. None keeps half."
         },
         {
@@ -49,7 +48,7 @@
           "name": "importance_getter", "type": "ignored", "default": "auto",
           "kind_texts": ["mojolearn: RFE importance_getter must be 'auto', a str or a callable", "mojolearn: RFE importance_getter must be 'auto', a str or a callable", "mojolearn: RFE importance_getter must be 'auto', a str or a callable", "", "mojolearn: RFE importance_getter must be 'auto', a str or a callable"],
           "stage": "fit", "value": "str",
-          "note": "bindings/prep_select_native_door.mojo:604-608: a non-str that is not callable is refused in these words (a callable has no C form). A dotted path over a META estimator is served one step deep (model_selection/meta_admit_select.mojo `_dotted`).",
+          "note": "old door prep_select_native_door: a non-str that is not callable is refused in these words (a callable has no C form). A dotted path over a META estimator is served one step deep (model_selection/meta_admit_select.mojo `_dotted`).",
           "doc": "``'auto'`` uses ``coef_`` or ``feature_importances_``; a dotted attribute path of the fitted estimator picks the importances instead (they are squared)."
         },
         {
@@ -68,7 +67,7 @@
             "pack": {"option": 0},
             "kind_texts": ["feature_importances must be a boolean fit-output request", "feature_importances must be a boolean fit-output request", "", "feature_importances must be a boolean fit-output request", "feature_importances must be a boolean fit-output request", "feature_importances must be a boolean fit-output request"],
             "stage": "fit_xy", "value": "bool",
-            "note": "lane parity-main G01 (was c_refuse_unless_default, a regression against origin/main): fit option word 0, read by the RFE kind's FIT (ensemble/ensemble_member.mojo `_fit_rfe`): True keeps the final fit's importance word, so estimator_ (a RESULT) publishes feature_importances_, as origin/main's providers/python/member_rfe_boundary_door.mojo:617-629 `rfe_member_fit_params` (final_importances) and bindings/prep_select_native_door.mojo:463-465 did; a value that is not a bool is refused in the forest fit door's words.",
+            "note": "lane parity-main G01 (was c_refuse_unless_default, a regression against origin/main): fit option word 0, read by the RFE kind's FIT (ensemble/ensemble_member.mojo `_fit_rfe`): True keeps the final fit's importance word, so estimator_ (a RESULT) publishes feature_importances_, as origin/main's providers/python/member_rfe_boundary_door.mojo:617-629 `rfe_member_fit_params` (final_importances) and old door prep_select_native_door did; a value that is not a bool is refused in the forest fit door's words.",
             "doc": "A forest estimator's request to compute ``feature_importances_`` in the final fit."}
          ],
          "note": "y as labels for a classifier estimator (the caller passes MOJOLEARN_CLASSES_LABELS; the RFE classifier kind's mask carries MEMBER_CAN_CLASSIFIER, so the core encodes them), float32 targets for a regressor. sample_weight is RFE.fit's **fit_params sample_weight, handed to every round's fit and the final fit (ensemble/ensemble_member.mojo `_fit_rfe`)."},
@@ -87,13 +86,13 @@
             "stage": "fit_xy", "value": "bool",
             "doc": "A forest estimator's request to compute ``feature_importances_`` in the final fit."}
          ],
-         "note": "lane deleted-api-audit: fit's keywords too (the old package's RFE.fit_transform(X, y, **fit_params) handed them to fit: bindings/mojolearn/_prep_encode.py:43 at e8b04101e1^, as scikit-learn's TransformerMixin does), option word 0 and the nested estimator's forwarded fit keywords as fit's (core/member_host_door.mojo `_fit_keyword_method` finds this method by its fit_output)."},
+         "note": "lane deleted-api-audit: fit's keywords too (the old package's RFE.fit_transform(X, y, **fit_params) handed them to fit: old mojolearn._prep_encode at e8b04101e1^, as scikit-learn's TransformerMixin does), option word 0 and the nested estimator's forwarded fit keywords as fit's (core/member_host_door.mojo `_fit_keyword_method` finds this method by its fit_output)."},
         {"name": "get_support", "op": "PREDICT", "query": 0, "inputs": [], "outputs": [{"name": "support", "kind": "data", "dtype": "U8", "block": "FAMILY+21", "doc": "Mask of the selected features (bool)."}],
          "python_flags": {"flags": [{"name": "indices", "method": "get_support_indices", "returns": ["indices"]}]},
          "note": "lane lack-a2: Python's get_support(indices=False) (scikit-learn's SelectorMixin): the RFE kind's query 0 checks the fit (ensemble/ensemble_member.mojo `_call_rfe`), its RESULT the export block META_BLOCK_RFE_MASK (bool bytes of support_); indices=True is the method get_support_indices (python_flags, WIRING W2: one flag, one returned value)"},
         {"name": "get_support_indices", "op": "PREDICT", "query": 1, "inputs": [], "outputs": [{"name": "indices", "kind": "data", "dtype": "I64", "block": "FAMILY+22", "doc": "Indices of the selected features, ascending."}],
          "note": "lane lack-a2: get_support(indices=True): query 1, its RESULT the export block META_BLOCK_RFE_INDICES (the kept columns as int64); the Python adapter reaches it through get_support's flag only"},
-        {"name": "get_feature_names_out", "op": "NAMES", "inputs": [], "names": {"attribute": "support_", "axis": 0, "kind": "masked"}, "note": "lane lack-a, decision (a) with the MASKED rule (core/member_names.mojo `_masked_names`; SchemaMethod.names_kind 2, lane wire-gen: one names rule): the input names (given, else x0 ..) of the columns support_ keeps, as bindings/mojolearn/_prep_encode.py RFE (_SelectorMixin) names_rule(MASKED) / bindings/feature_names_pack.mojo `_masked`", "params": [{"name": "input_features", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "list|None", "doc": "Input feature names; None uses x0, x1, ...; their number must equal n_features_in_."}]}
+        {"name": "get_feature_names_out", "op": "NAMES", "inputs": [], "names": {"attribute": "support_", "axis": 0, "kind": "masked"}, "note": "lane lack-a, decision (a) with the MASKED rule (core/member_names.mojo `_masked_names`; SchemaMethod.names_kind 2, lane wire-gen: one names rule): the input names (given, else x0 ..) of the columns support_ keeps, as old mojolearn._prep_encode RFE (_SelectorMixin) names_rule(MASKED) / old door feature_names_pack `_masked`", "params": [{"name": "input_features", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "list|None", "doc": "Input feature names; None uses x0, x1, ...; their number must equal n_features_in_."}]}
       ],
       "attributes": [
         {"name": "n_features_in_", "block": "FAMILY+8", "at": 0, "shape": "scalar", "dtype": "F64", "as": "I64", "doc": "Number of columns seen in fit."},
@@ -109,12 +108,11 @@
       "conformance_verify": {"make": [{"estimator": "Ridge"}], "construct": {"max_iter": 3, "random_state": 0}, "refs": {"estimator": 0}},
       "kind": 16,
       "role": "transformer",
-      "python": "bindings/mojolearn/_prep_encode.py",
       "doc": "Impute missing values by modeling each feature from the others, round by round.",
       "signature": ["estimator", "*", "missing_values", "sample_posterior", "max_iter", "tol", "n_nearest_features", "initial_strategy", "fill_value", "imputation_order", "skip_complete", "min_value", "max_value", "verbose", "random_state", "add_indicator", "keep_empty_features", "device"],
       "words": 1,
       "fixed": {"0": 16.0},
-      "note": "The state is x_prep/meta_iterimp_owner.mojo's (its member entry `meta_iterimp_owner_v1`, chosen by the admission): it builds the request boxes the Python door builds (bindings/prep_iterimp_native_door.mojo `_fit_request`, `_initial_request`, `_apply_request`) from its NEW words and runs THE ITERATIVEIMPUTER KIND's FIT / TRANSFORM (x_prep/meta_iterimp_run.mojo) on a META_ITERIMP state it owns: ONE BODY with the Python route. X may hold NaN (no finite test on family ENSEMBLE).",
+      "note": "The state is x_prep/meta_iterimp_owner.mojo's (its member entry `meta_iterimp_owner_v1`, chosen by the admission): it builds the request boxes the Python door builds (old door prep_iterimp_native_door `_fit_request`, `_initial_request`, `_apply_request`) from its NEW words and runs THE ITERATIVEIMPUTER KIND's FIT / TRANSFORM (x_prep/meta_iterimp_run.mojo) on a META_ITERIMP state it owns: ONE BODY with the Python route. X may hold NaN (no finite test on family ENSEMBLE).",
       "params": [
         {
           "name": "estimator", "type": "estimator", "default": null,
@@ -122,7 +120,7 @@
           "kind_texts": ["TypeError: mojolearn: IterativeImputer requires a mojolearn estimator; got {type}", "TypeError: mojolearn: IterativeImputer requires a mojolearn estimator; got {type}", "TypeError: mojolearn: IterativeImputer requires a mojolearn estimator; got {type}", "TypeError: mojolearn: IterativeImputer requires a mojolearn estimator; got {type}", ""],
           "enum_text": "TypeError: mojolearn: IterativeImputer requires a mojolearn estimator; got {type}",
           "stage": "fit", "value": "estimator|None",
-          "note": "None: the built-in Bayesian ridge (the kind's own rounds, not a member). A supplied estimator's fit and predict (its kind's mask), sample_posterior's predict_std and its family are checked by the state's FIT where the door's `_member` checks them (bindings/prep_iterimp_native_door.mojo:750), in its words.",
+          "note": "None: the built-in Bayesian ridge (the kind's own rounds, not a member). A supplied estimator's fit and predict (its kind's mask), sample_posterior's predict_std and its family are checked by the state's FIT where the door's `_member` checks them (old door prep_iterimp_native_door), in its words.",
           "doc": "A Mojolearn regressor, cloned for each step. None uses the built-in Bayesian ridge regression."
         },
         {
@@ -132,7 +130,7 @@
           "default_python": "float('nan')",
           "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", ""],
           "stage": "fit_x", "value": "float|None",
-          "note": "bindings/prep_encode_words_unpack.mojo:79 `_missing_mark`: None and NaN mark NaN entries; a number marks itself (the admission's words W_MARK / W_MISSING).",
+          "note": "old door prep_encode_words_unpack `_missing_mark`: None and NaN mark NaN entries; a number marks itself (the admission's words W_MARK / W_MISSING).",
           "doc": "Value that marks a missing entry."
         },
         {
@@ -146,7 +144,7 @@
           "min": {"value": 0, "inclusive": true, "text": "The 'max_iter' parameter of IterativeImputer must be an int in the range [0, inf). Got {repr} instead."},
           "kind_texts": ["", "The 'max_iter' parameter of IterativeImputer must be an int in the range [0, inf). Got {repr} instead.", "The 'max_iter' parameter of IterativeImputer must be an int in the range [0, inf). Got {repr} instead.", "The 'max_iter' parameter of IterativeImputer must be an int in the range [0, inf). Got {repr} instead.", "The 'max_iter' parameter of IterativeImputer must be an int in the range [0, inf). Got {repr} instead."],
           "stage": "fit", "value": "int",
-          "note": "bindings/prep_iterimp_native_door.mojo:200-203 (a bool, a non-integral or a negative value).",
+          "note": "old door prep_iterimp_native_door (a bool, a non-integral or a negative value).",
           "doc": "Maximum number of imputation rounds."
         },
         {
@@ -160,7 +158,7 @@
           "min": {"value": 1, "inclusive": true, "text": "mojolearn: n_nearest_features must be an int >= 1; got {repr}"},
           "kind_texts": ["", "mojolearn: n_nearest_features must be an int >= 1; got {repr}", "", "mojolearn: n_nearest_features must be an int >= 1; got {repr}", ""],
           "stage": "fit", "value": "int|None",
-          "note": "bindings/prep_iterimp_native_door.mojo:208-210 (an int-like value, a bool included, >= 1).",
+          "note": "old door prep_iterimp_native_door (an int-like value, a bool included, >= 1).",
           "doc": "Number of other features used to predict each feature. None uses all of them. Must be an int ``>= 1``."
         },
         {
@@ -169,7 +167,7 @@
           "enum_text": "mojolearn: SimpleImputer strategy {repr} is not valid",
           "kind_texts": ["mojolearn: SimpleImputer strategy {repr} is not valid", "mojolearn: SimpleImputer strategy {repr} is not valid", "mojolearn: SimpleImputer strategy {repr} is not valid", "", "mojolearn: SimpleImputer strategy {repr} is not valid"],
           "stage": "fit_x", "value": "str",
-          "note": "the initial SimpleImputer's check (bindings/prep_iterimp_native_door.mojo:597-611 `_initial_request`, after X); the codes are x_prep/prep_encode_imputer_run.mojo IMP_*.",
+          "note": "the initial SimpleImputer's check (old door prep_iterimp_native_door `_initial_request`, after X); the codes are x_prep/prep_encode_imputer_run.mojo IMP_*.",
           "doc": "Strategy of the initial SimpleImputer."
         },
         {
@@ -185,7 +183,7 @@
           "enum_text": "mojolearn: invalid imputation_order {repr}",
           "kind_texts": ["mojolearn: invalid imputation_order {repr}", "mojolearn: invalid imputation_order {repr}", "mojolearn: invalid imputation_order {repr}", "", "mojolearn: invalid imputation_order {repr}"],
           "stage": "fit", "value": "str",
-          "note": "bindings/prep_iterimp_native_door.mojo:204-207; the codes are x_prep/iterimp_run.mojo II_ASCENDING .. II_RANDOM.",
+          "note": "old door prep_iterimp_native_door; the codes are x_prep/iterimp_run.mojo II_ASCENDING .. II_RANDOM.",
           "doc": "Order in which features are imputed in each round."
         },
         {
@@ -200,7 +198,7 @@
           "default_python": "-float('inf')",
           "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"],
           "stage": "fit_x", "value": "float|array",
-          "note": "bindings/prep_iterimp_native_door.mojo:218 `_per_bound`: a list / array is one bound per column as given, a number the same bound for every column (the admission's words).",
+          "note": "old door prep_iterimp_native_door `_per_bound`: a list / array is one bound per column as given, a number the same bound for every column (the admission's words).",
           "doc": "Lower bound for imputed values: one value, or one per feature."
         },
         {
@@ -221,7 +219,7 @@
           "name": "random_state", "type": "number", "default": null, "none": 0, "truncate": true,
           "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", ""],
           "stage": "fit_x", "value": "int|None",
-          "note": "bindings/prep_encode_words_unpack.mojo:106 `_seed64`: (0 if None else int(value)) modulo 2**64, two 32-bit words.",
+          "note": "old door prep_encode_words_unpack `_seed64`: (0 if None else int(value)) modulo 2**64, two 32-bit words.",
           "doc": "Seed for the random order, the feature draws and the posterior samples. None uses seed 0."
         },
         {
@@ -247,7 +245,7 @@
       "methods": [
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:F32[n]?"], "output": "self", "note": "y is accepted and ignored (Python's fit(X, y=None))."},
         {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,k]"},
-        {"name": "get_feature_names_out", "op": "NAMES", "inputs": [], "names": {"kind": "keep_indicator"}, "note": "lane lack-a2, decision (a) with the KEEP_INDICATOR rule (core/member_names.mojo `_keep_indicator_names`): the kept columns' input names, then missingindicator_<name> of each indicator column (x_prep/meta_iterimp_owner.mojo II_BLOCK_INITIAL + 4 / + 6), as bindings/feature_names_pack.mojo `_keep_indicator`", "params": [{"name": "input_features", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "list|None", "doc": "Input feature names (their number must be n_features_in_); None gives x0, x1, ..."}]},
+        {"name": "get_feature_names_out", "op": "NAMES", "inputs": [], "names": {"kind": "keep_indicator"}, "note": "lane lack-a2, decision (a) with the KEEP_INDICATOR rule (core/member_names.mojo `_keep_indicator_names`): the kept columns' input names, then missingindicator_<name> of each indicator column (x_prep/meta_iterimp_owner.mojo II_BLOCK_INITIAL + 4 / + 6), as old door feature_names_pack `_keep_indicator`", "params": [{"name": "input_features", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "list|None", "doc": "Input feature names (their number must be n_features_in_); None gives x0, x1, ..."}]},
         {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]", "y:F32[n]?"], "output": "F32[n,k]",
          "note": "the fit's own imputation (the door's `_fit_transform` result), not a second transform."}
       ],

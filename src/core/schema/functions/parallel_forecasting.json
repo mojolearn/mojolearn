@@ -3,7 +3,7 @@
   "source": "lane P1b MULTI-GPU-REST (2026-12-07; docs/plans/C_LIBRARY_PASS3_SPEC.md 5.4, row P1b of section 7): the four functions of bindings/mojolearn/parallel_forecasting.py __all__; the old door bindings/parallel_forecast_native_door.mojo `_predict_arima` :516, `_forecast_arima` :628, `_predict_hw` :642, `_forecast_hw` :778, its typed rules parallel/parallel_forecast_native_run.mojo. ONE typed entry: parallel/parallel_fn_entry.mojo (ops 6 - 9), routed by parallel/function_rows_p1b.mojo. The forecaster's own predict / forecast method (core/schema/forecast.json ARIMA, core/schema/forecast_x.json ExponentialSmoothing) runs each range of series_per_shard series as a SERIES TWIN on its device, as the old door split them (lane p1b2: parallel/parallel_fn_entry.mojo `_forecast_run`, `_series_twin`; ~/mojolearn-evidence/briefs-20261207/p1b2-RESULT.md item 3; parity-main G07 corrected this text, which still said the split was owed).",
   "functions": [
     {
-      "name": "predict_arima", "python": "bindings/mojolearn/parallel_forecasting.py predict_arima",
+      "name": "predict_arima",
       "cost_allow": "the made ARIMA's maxiter 1000 is its L-BFGS ceiling, stopped by its own gradient tolerance (as ARIMA's lane)",
       "doc": "Predict whole ARIMA series over [start, end) (end exclusive, None: the fitted length), the series of the batch spread over the devices: series x (end - start), float32.",
       "signature": ["estimator", "start", "end", "*", "exog", "devices", "series_per_shard"],
@@ -29,7 +29,7 @@
       "conformance": {"verify_none": "Its lane is the first succeeding case of capi/tests/function_estimator_cases_p1b.json (a made, and where needed fitted, estimator state: core/core_verify.mojo _function_with_states), which the generator reads once WIRING W-VERIFY of lane p1b2 is in."}
     },
     {
-      "name": "forecast_arima", "python": "bindings/mojolearn/parallel_forecasting.py forecast_arima",
+      "name": "forecast_arima",
       "cost_allow": "the made ARIMA's maxiter 1000 is its L-BFGS ceiling, stopped by its own gradient tolerance (as ARIMA's lane); steps 3 is the forecast horizon",
       "doc": "Forecast every ARIMA series steps ahead (the prediction of [n_obs, n_obs + steps)): series x steps, float32.",
       "signature": ["estimator", "steps", "*", "exog", "devices", "series_per_shard"],
@@ -54,7 +54,7 @@
       "conformance": {"verify_none": "Its lane is the first succeeding case of capi/tests/function_estimator_cases_p1b.json (a made, and where needed fitted, estimator state: core/core_verify.mojo _function_with_states), which the generator reads once WIRING W-VERIFY of lane p1b2 is in."}
     },
     {
-      "name": "predict_exponential_smoothing", "python": "bindings/mojolearn/parallel_forecasting.py predict_exponential_smoothing",
+      "name": "predict_exponential_smoothing",
       "doc": "Out-of-sample Holt-Winters predictions over [start, end) (end exclusive): time-major (end - start) x series float32, one column for one series or an index.",
       "signature": ["estimator", "start", "end", "*", "index", "devices", "series_per_shard"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -77,7 +77,7 @@
       "conformance": {"verify_none": "Its lane is the first succeeding case of capi/tests/function_estimator_cases_p1b.json (a made, and where needed fitted, estimator state: core/core_verify.mojo _function_with_states), which the generator reads once WIRING W-VERIFY of lane p1b2 is in."}
     },
     {
-      "name": "forecast_exponential_smoothing", "python": "bindings/mojolearn/parallel_forecasting.py forecast_exponential_smoothing",
+      "name": "forecast_exponential_smoothing",
       "doc": "Forecast every Holt-Winters series h steps ahead: time-major h x series float32, one column for one series or an index.",
       "signature": ["estimator", "h", "*", "index", "devices", "series_per_shard"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],

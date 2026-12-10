@@ -5,7 +5,6 @@
   "functions": [
     {
       "name": "ordered_fold",
-      "python": "bindings/mojolearn/cross_vendor.py",
       "doc": "Fold float32 shard buffers in logical order, optionally after a prefix: for every element, the prefix (or the first gradient) then each gradient added in turn with the fixed flush-to-zero reduction contract, so the shard order, not the device, decides the bits.",
       "signature": ["gradients", "*", "prefix", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -26,7 +25,6 @@
     },
     {
       "name": "fold_pair",
-      "python": "bindings/mojolearn/cross_vendor.py",
       "doc": "Add two float32 buffers with the fixed flush-to-zero reduction contract: ordered_fold([total, shard]).",
       "signature": ["total", "shard", "*", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -42,12 +40,11 @@
       "outputs": [
         {"name": "total", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "total + shard, element by element, float32 (Python's bytes of the same words)."}
       ],
-      "note": "The door's `pair` (bindings/cross_vendor_native_door.mojo:449-454): the fold of [total, shard] with no prefix; a length that differs is 'ordered_fold: gradients differ in length'.",
+      "note": "The door's `pair` (old door cross_vendor_native_door): the fold of [total, shard] with no prefix; a length that differs is 'ordered_fold: gradients differ in length'.",
       "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
     },
     {
       "name": "state_hash",
-      "python": "bindings/mojolearn/cross_vendor.py",
       "doc": "SHA-256 (hex) over a trainer state's parameters, m, v and flags buffers, in that order: the step witness the cross-vendor workers compare.",
       "signature": ["state"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -60,12 +57,11 @@
       "outputs": [
         {"name": "sha256", "kind": "data", "dtype": "TEXT", "shape": "[...]", "entry": true, "doc": "The 64 lower-case hex digits (one TEXT value)."}
       ],
-      "note": "A missing buffer is Python's KeyError of `state[key]` ('KeyError: 'm''), in the digest's order (bindings/cross_vendor_native_door.mojo:240-241).",
+      "note": "A missing buffer is Python's KeyError of `state[key]` ('KeyError: 'm''), in the digest's order (old door cross_vendor_native_door).",
       "conformance": {"note": "state_hash has no keyword to refuse; its refusal case is a missing state.m (Python's KeyError), in capi/tests/function_conformance_p1c.json."}
     },
     {
       "name": "trainer_state_hash",
-      "python": "bindings/mojolearn/cross_vendor.py",
       "doc": "SHA-256 (hex) over a ParallelByteLanguageModelTrainer's current complete replica state: replica 0's parameters, m, v and flags, exported from the device and hashed in that order, the same digest state_hash gives for that state.",
       "signature": ["trainer"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -81,7 +77,7 @@
       "outputs": [
         {"name": "sha256", "kind": "data", "dtype": "TEXT", "shape": "[...]", "entry": true, "doc": "The 64 lower-case hex digits (one TEXT value)."}
       ],
-      "note": "lane old-python-core r2 F2: the old package's cross_vendor.trainer_state_hash (bindings/mojolearn/cross_vendor.py:60), the door's `trainer_hash` (bindings/cross_vendor_native_door.mojo:423-424: `_cross_vendor_trainer` :868-879, export_raw(rank=0, into=None), then `cross_vendor_state_hash` :234-251), as operation 3 of the cross_vendor entry (training/cross_vendor_fn_entry.mojo `_trainer_state_hash`): the trainer's handle in int 0, its kept export buffers, the one digest body `cross_vendor_state_digest`. A handle of another family or class is refused in the door's words by the entry (the reader's C53 refusal first for a state of another class). On the CPU library the session refuses in the trainer's by-design words ('no CPU implementation of the cooperative multi-GPU driver ...', training/cross_vendor_trainer_member.mojo `cross_trainer_open`), as the old CPU install did.",
+      "note": "lane old-python-core r2 F2: the old package's cross_vendor.trainer_state_hash (old mojolearn.cross_vendor), the door's `trainer_hash` (old door cross_vendor_native_door: `_cross_vendor_trainer` :868-879, export_raw(rank=0, into=None), then `cross_vendor_state_hash` :234-251), as operation 3 of the cross_vendor entry (training/cross_vendor_fn_entry.mojo `_trainer_state_hash`): the trainer's handle in int 0, its kept export buffers, the one digest body `cross_vendor_state_digest`. A handle of another family or class is refused in the door's words by the entry (the reader's C53 refusal first for a state of another class). On the CPU library the session refuses in the trainer's by-design words ('no CPU implementation of the cooperative multi-GPU driver ...', training/cross_vendor_trainer_member.mojo `cross_trainer_open`), as the old CPU install did.",
       "conformance": {"verify_none": "Its one argument is a ParallelByteLanguageModelTrainer, whose construction borrows a second state (a LanguageModelTrainer) that a function's verify make cannot reference (makes take no refs) and whose session exists on a GPU column only; the same export and digest are covered by the trainer's own lane (core/schema/cross_vendor.json ParallelByteLanguageModelTrainer conformance_verify, its fault arm core/sabotage/p1c2_trainer_lr_double.patch) and by state_hash's cases and fault arm (core/sabotage/p1c_state_hash_order.patch), the digest body this function calls."}
     }
   ]
