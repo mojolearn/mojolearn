@@ -1435,6 +1435,21 @@ class _MemberCase:
             if len(f.shape) != len(want_shape) or any(w >= 0 and g != w for g, w in zip(f.shape, want_shape)):
                 self.fail("%s: shape %s differs from the expected shape %s" % (what, tuple(f.shape),
                                                                               tuple(want_shape)))
+        if f.texts is not None and ("at" in x or "count" in x):
+            # lane fix-convc-audit (the C runner's TEXT rules, src/capi/tests/member_cases_run.h): a TEXT output's
+            # values are its texts, never a numeric view, which a TEXT field does not have: `count` counts them, `at`
+            # selects them for `text` (WaveletPacket.get_level's paths, woe_binning's dtype)
+            if "count" in x and len(f.texts) != int(x["count"]):
+                self.fail("%s: %d elements, expected %d" % (what, len(f.texts), int(x["count"])))
+            if "at" in x:
+                for k in x["at"]:
+                    k = int(k)
+                    if not 0 <= k < len(f.texts):
+                        self.fail("%s: value %d is outside its text" % (what, k))
+                    elif "text" in x and f.texts[k] != _case_text(x["text"]):
+                        self.fail("%s[%d]: text\n  got:  %s\n  want: %s" % (what, k, f.texts[k],
+                                                                           _case_text(x["text"])))
+                return
         if "text" in x and not _expect_text(f, _case_text(x["text"])):
             self.fail("%s: text\n  got:  %s\n  want: %s" % (what, f.texts[0] if f.texts else "(no text)",
                                                             _case_text(x["text"])))
@@ -1531,7 +1546,7 @@ class _MemberCase:
                 if not math.isnan(e):
                     self.fail("%s[%d] = %.17g is not NaN" % (what, i, e))
                     break
-        if "count" in x and n != int(x["count"]):
+        if f.texts is None and "count" in x and n != int(x["count"]):
             self.fail("%s: %d elements, expected %d" % (what, n, int(x["count"])))
         if x.get("distinct"):
             seen = {}
@@ -1726,6 +1741,11 @@ class _MemberCase:
             return ctor(**params)
         cls = getattr(gen, cls_name, None) if cls_name else None
         if isinstance(cls, type) and issubclass(cls, rt._Estimator):
+            return cls(**params)
+        if callable(cls) and cls_name in getattr(gen, "PUBLIC_DEFS", ()):
+            # lane fix-convc-audit (the C runner's rule, src/capi/tests/member_cases_run.h `mc_make`): a module-level
+            # maker of another class (LanguageModel makes a Sequential, C56) answers a state of the class the core
+            # answers, whose methods a later call names (was skipped as "no Python class")
             return cls(**params)
         if params:
             raise _Skipped("%s has no Python class and the case gives construct values (made by name only bare)"
