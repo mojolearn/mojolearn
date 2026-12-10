@@ -107,6 +107,8 @@ from model_selection.msel_split_spec_run import (
 # ONE BODY (audit p3-f8): the SPLIT member's and the spec RUN's own helpers, not copies of them (the lane had copied
 # `_entropy_seed`, `_sabotage`, `_size_word`, the group encoder and the plan fill `_take` into this file)
 from model_selection.msel_split_spec_run import _take
+# lane caps-behind-c: the default folds' codes kept by the caller-held resident scope (the deleted door's block)
+from model_selection.msel_scope_codes import msel_scope_helper_codes_id
 from core.seed_none import SEED_NONE_SPLITTER
 from model_selection.split_member import (
     split_spec_of_handle, split_is_splitter, SPLIT_W_KIND, _entropy_seed, _sabotage, _size_word, _value_codes,
@@ -265,7 +267,10 @@ def _default_folds(route: MselSplitRoute, n: Int, k: Int, y: Int, dtype: Int, cl
         codes = MselCodes(Int(held.codes.unsafe_ptr()), n, held.m)
         coded = True
     var folds = MselSides()
-    _take(route, msel_plan_default_folds(route, n, k, codes, coded, _sabotage()), folds, codes.address, n, codes.m)
+    var sabotage = _sabotage()
+    # lane caps-behind-c: inside a caller-held resident scope the codes block is the scope's (-1 outside one)
+    var kept = msel_scope_helper_codes_id(route, n, k, codes, coded, sabotage)
+    _take(route, msel_plan_default_folds(route, n, k, codes, coded, sabotage, kept), folds, codes.address, n, codes.m)
     _ = len(held.codes)  # the plan and its fill read the codes through their address
     return folds^
 

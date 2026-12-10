@@ -2,6 +2,14 @@
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """Typed reads of Arrow C data interface columns (no Python import).
 
+THE ARROW y AND THE ARROW ARRAYS behind the C interface (lane caps-behind-c, 2026-12-10): a y, a function's array or
+a method's declared array given as a `mojolearn_table` of Arrow number columns (MOJOLEARN_X_TABLE in its dtype word;
+capi/mojolearn_core.h, the same descriptor a table X is) is admitted by `table_numeric_array` into ONE C-order array
+of the promoted dtype of its columns, through the plan and the parallel writer below (the old door's read, moved:
+e8b04101e1^ bindings/arrow_table_unpack.mojo `arrow_table_ndarray`, which classical_labels_door / classical_arrays_door
+called for a pyarrow or Polars y and array). A table X keeps its own admission (core/admission_table.mojo
+`_arrow_numbers`: a numeric Arrow X column is read there as numbers, for every family).
+
 Lane dataframe-1 (2026-11-28). A pyarrow Table, RecordBatch, ChunkedArray or
 Array, or a Polars DataFrame or Series, reaches the boundary
 (bindings/arrow_table_unpack.mojo), which reads its ArrowSchema and
@@ -30,8 +38,26 @@ from core.classical_pandas_impl import pd_raw_at
 from core.sequential_input_plan import sequence_promote, sequence_kind_code, _sequence_store
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
+from core.member_abi import (
+    MEMBER_F32, MEMBER_F64, MEMBER_F16, MEMBER_BOOL, MEMBER_I8, MEMBER_I16, MEMBER_I32, MEMBER_I64, MEMBER_U8,
+    MEMBER_U16, MEMBER_U32, MEMBER_U64,
+)
 
 comptime _AT_U8P = MutPointer[UInt8, MutUntrackedOrigin]
+comptime _AT_I64P = MutPointer[Int64, MutUntrackedOrigin]
+#: capi/mojolearn_core.h MOJOLEARN_COLUMN_ARROW (core/admission_table.mojo TABLE_COLUMN_ARROW: the same word)
+comptime ARROW_TABLE_COLUMN_ARROW = 4
+#: the int64 words of one `mojolearn_column` piece (core/admission_table.mojo TABLE_COLUMN_WORDS)
+comptime _AT_PIECE_WORDS = 12
+# ArrowSchema / ArrowArray words (the C data interface, 64-bit pointers; core/admission_table.mojo reads the same)
+comptime _AT_SCHEMA_FORMAT = 0
+comptime _AT_SCHEMA_DICTIONARY = 6
+comptime _AT_SCHEMA_RELEASE = 7
+comptime _AT_ARRAY_LENGTH = 0
+comptime _AT_ARRAY_OFFSET = 2
+comptime _AT_ARRAY_N_BUFFERS = 3
+comptime _AT_ARRAY_BUFFERS = 5
+comptime _AT_ARRAY_RELEASE = 8
 # float64 quiet NaN: the word a null of a floating column is written as
 comptime ARROW_NAN64 = UInt64(0x7FF8000000000000)
 
@@ -292,3 +318,139 @@ def arrow_table_write(plan: ArrowTablePlan, destination: Int, target_letter: Str
     if not clean:
         raise Error("TypeError: mojolearn: " + name + " holds a missing value in Arrow integer or boolean storage; "
                     + "missing values are admitted in floating columns only (as NaN)")
+
+
+@fieldwise_init
+struct TableArray(Copyable, Movable):
+    """A numeric table admitted as one array (`table_numeric_array`): `address` its C-order elements in the caller's
+    `held` words, `rows` x `cols` (`rank` 1: one column, `cols` 1), `dtype` the MEMBER_* code written (float64,
+    float32 or int64) and `source` the MEMBER_* code of the columns' promoted dtype before it was widened (the label
+    dtype a classifier answers in: capi `_strided_in`'s `held.y_source` rule)."""
+    var address: Int
+    var rows: Int
+    var cols: Int
+    var rank: Int
+    var dtype: Int
+    var source: Int
+
+
+def _arrow_member_code(letter: String, itemsize: Int) -> Int:
+    """The MEMBER_* code of a promoted kind letter and item size (once per admitted table)."""
+    if letter == "f":
+        return MEMBER_F64 if itemsize == 8 else (MEMBER_F32 if itemsize == 4 else MEMBER_F16)
+    if letter == "b":
+        return MEMBER_BOOL
+    if letter == "i":
+        return MEMBER_I8 if itemsize == 1 else (MEMBER_I16 if itemsize == 2 else (MEMBER_I32 if itemsize == 4 else MEMBER_I64))
+    return MEMBER_U8 if itemsize == 1 else (MEMBER_U16 if itemsize == 2 else (MEMBER_U32 if itemsize == 4 else MEMBER_U64))
+
+
+def table_numeric_array(name: String, descriptor: Int, accept: Int, mut held: List[UInt64]) raises -> TableArray:
+    """A `mojolearn_table` given where an ARRAY goes (a y, a function's array, a method's declared array; capi
+    MOJOLEARN_X_TABLE in its dtype word) whose pieces are Arrow boolean, integer or floating columns (a pyarrow
+    Array / ChunkedArray / Table / RecordBatch, a Polars Series / DataFrame, an Arrow.jl or R arrow column: one ARROW
+    piece per chunk, the old door's inputs): ONE C-order array of `rows` x `cols` (one column: a vector) written into
+    `held` by `arrow_table_write` (row units across the host's cores). The columns' dtype is promoted as a list's is
+    (`sequence_promote`); the array is float64 (a float64 or uint64 column among them), float32 (floating columns of
+    at most 4 bytes) or int64 (integers and booleans). A null in a floating column is NaN, in an integer or boolean
+    column refused (pandas' nullable rule, the old door's). `accept` (bits 1 << MEMBER_*; 0: any) is what the reader
+    takes: when the written dtype is not among them it is float64, else float32, else int64, whichever is (a method's
+    float32-only array is written float32 here, with no second cast). Refused in words: a piece that is not an Arrow column, a
+    dictionary, text, temporal or nested column (by its format), a released export, pieces that do not cover each
+    column's rows. Once per call that gives such a table; nothing here runs for any other array."""
+    if descriptor == 0:
+        raise Error("ValueError: mojolearn core: " + name + ": a table (MOJOLEARN_X_TABLE) needs its mojolearn_table "
+                    + "descriptor")
+    var t = _AT_I64P(unsafe_from_address=descriptor)
+    var rows = Int(t[0])
+    var cols = Int(t[1])
+    var n_pieces = Int(t[2])
+    var pieces = Int(t[3])
+    if rows < 0 or cols < 1 or n_pieces < 0 or (n_pieces > 0 and pieces == 0):
+        raise Error("ValueError: mojolearn core: " + name + ": a table of " + String(rows) + " rows, " + String(cols)
+                    + " columns and " + String(n_pieces) + " pieces at address " + String(pieces))
+    var plan = ArrowTablePlan()
+    plan.rows = rows
+    plan.cols = cols
+    plan.rank = 2 if cols > 1 else 1
+    var start = List[Int](length=cols, fill=0)
+    for p in range(n_pieces):  # driver-loop: over the table's pieces (their words only)
+        var w = _AT_I64P(unsafe_from_address=pieces + p * _AT_PIECE_WORDS * 8)
+        var kind = Int(w[0])
+        var feature = Int(w[1])
+        var n = Int(w[2])
+        var array = Int(w[4])
+        var schema = Int(w[5])
+        if feature < 0 or feature >= cols or n < 0:
+            raise Error("ValueError: mojolearn core: " + name + ": piece " + String(p) + " fills column "
+                        + String(feature) + " with " + String(n) + " rows of a table of " + String(cols) + " columns")
+        var what = name + " column " + String(feature)
+        if kind != ARROW_TABLE_COLUMN_ARROW:
+            raise Error("TypeError: mojolearn: " + what + " is not an Arrow column; a table given as " + name
+                        + " holds Arrow boolean, integer or floating columns (give it as an array otherwise)")
+        if array == 0 or schema == 0:
+            raise Error("ValueError: mojolearn core: " + what + ": an Arrow piece needs its ArrowArray (data) and its "
+                        + "ArrowSchema (aux)")
+        var s = _AT_I64P(unsafe_from_address=schema)
+        var a = _AT_I64P(unsafe_from_address=array)
+        if Int(s[_AT_SCHEMA_RELEASE]) == 0 or Int(a[_AT_ARRAY_RELEASE]) == 0:
+            raise Error("TypeError: mojolearn: " + what + "'s Arrow export is already released")
+        var format = arrow_format(Int(s[_AT_SCHEMA_FORMAT]))
+        if not format.valid() or Int(s[_AT_SCHEMA_DICTIONARY]) != 0:
+            raise Error("TypeError: mojolearn: " + what + " is an Arrow column of format '"
+                        + arrow_text(Int(s[_AT_SCHEMA_FORMAT]), 16)
+                        + ("' (a dictionary)" if Int(s[_AT_SCHEMA_DICTIONARY]) != 0 else "'")
+                        + "; only boolean, integer and floating Arrow columns are admitted")
+        var length = Int(a[_AT_ARRAY_LENGTH])
+        var offset = Int(a[_AT_ARRAY_OFFSET])
+        if length != n or offset < 0:
+            raise Error("ValueError: mojolearn core: " + what + ": an Arrow piece of " + String(length)
+                        + " rows (offset " + String(offset) + ") where its piece says " + String(n))
+        if Int(a[_AT_ARRAY_N_BUFFERS]) != 2:
+            raise Error("TypeError: mojolearn: " + what + " is an Arrow number array with "
+                        + String(Int(a[_AT_ARRAY_N_BUFFERS])) + " buffers (2 expected)")
+        var buffers = _AT_I64P(unsafe_from_address=Int(a[_AT_ARRAY_BUFFERS]))
+        var validity = Int(buffers[0])
+        var values = Int(buffers[1])
+        if values == 0 and n > 0:
+            raise Error("TypeError: mojolearn: " + what + " is an Arrow number array without its values buffer")
+        plan.column_format(format)
+        plan.add(ArrowPiece(n, offset, validity, values, format, feature, start[feature]))
+        start[feature] += n
+    for j in range(cols):  # small-loop(the table's columns)
+        if start[j] != rows:
+            raise Error("ValueError: mojolearn core: " + name + " column " + String(j) + ": its pieces hold "
+                        + String(start[j]) + " rows of a table of " + String(rows))
+    # the written dtype: float64 unless the columns are floats of at most 4 bytes (float32) or integers / booleans
+    # that int64 holds (int64); a uint64 column goes to float64, as numpy promotes uint64 with a signed integer
+    var source = _arrow_member_code(plan.letter, plan.itemsize) if plan.itemsize > 0 else MEMBER_F64
+    var letter = String("f")
+    var width = 8
+    var dtype = MEMBER_F64
+    if plan.letter == "f" and plan.itemsize > 0 and plan.itemsize < 8:
+        width = 4
+        dtype = MEMBER_F32
+    elif plan.itemsize > 0 and plan.letter != "f" and not (plan.letter == "u" and plan.itemsize == 8):
+        letter = "i"
+        dtype = MEMBER_I64
+    if accept != 0 and (accept & (1 << dtype)) == 0:
+        # the reader does not take it: the first of float64, float32, int64 it takes (one choice per table)
+        if (accept & (1 << MEMBER_F64)) != 0:
+            letter = "f"
+            width = 8
+            dtype = MEMBER_F64
+        elif (accept & (1 << MEMBER_F32)) != 0:
+            letter = "f"
+            width = 4
+            dtype = MEMBER_F32
+        elif (accept & (1 << MEMBER_I64)) != 0:
+            letter = "i"
+            width = 8
+            dtype = MEMBER_I64
+    var count = rows * cols
+    held = List[UInt64](unsafe_uninit_length=max((count * width + 7) // 8, 1))
+    var address = Int(held.unsafe_ptr())
+    if count > 0:
+        arrow_table_write(plan, address, letter, width, name)
+    _ = len(start)
+    return TableArray(address, rows, cols, plan.rank, dtype, source)

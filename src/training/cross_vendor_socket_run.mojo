@@ -9,16 +9,16 @@ core/native_posix_transport_run.mojo `posix_ready_run`, `posix_transfer_run`). T
 until the Python pass: the door's is deleted when the generated Python adapter serves cross_vendor (AGENTS.md "The
 order"); the Python door is not edited by this lane.
 
-THE HOST NAME. The door encodes a non-ASCII host with Python's IDNA codec (bindings/native_idna_door.mojo). The core
-has no IDNA table: an ASCII host is used as given (every IP literal and every ASCII DNS name, the only forms the
-libc resolver reads); a host with a byte above 127 is refused in words naming the ASCII (punycode) form, which the
-caller can give (the same name to the resolver).
+THE HOST NAME (lane caps-behind-c, 2026-12-10). Encoded as the door encoded it (bindings/native_idna_door.mojo, Python's
+IDNA codec): core/native_idna_impl.mojo `idna_encode_host`, IDNA 2003 with Unicode 3.2's tables in the core
+(core/idna_tables_generated.mojo); an ASCII host reads no table.
 
 Cost: one resolver call per listen / connect, one accept per worker, once per run (never per step). Serial by
 nature: one socket operation each.
 """
 from std.ffi import c_int, c_uint, external_call
 from std.sys.info import CompilationTarget
+from core.native_idna_impl import idna_encode_host  # lane caps-behind-c: a non-ASCII host (was refused)
 from core.native_posix_transport_run import (
     PosixBytes, PosixWords, posix_errno, posix_failure, posix_close, posix_again, posix_deadline,
     posix_socket_prepare, posix_ready_run,
@@ -26,15 +26,14 @@ from core.native_posix_transport_run import (
 
 
 def cross_host_text(host: String) raises -> String:
-    """The host as the resolver reads it (module note): "" any address, an ASCII name or literal as given."""
+    """The host as the resolver reads it (module note): "" any address; any other host its IDNA 2003 ASCII form
+    (core/native_idna_impl.mojo `idna_encode_host`, the old door's `_transport_host`: an ASCII host whose labels are
+    1 to 63 characters comes back as given; lane caps-behind-c: a non-ASCII host was refused here)."""
     var view = host.as_bytes()
     for i in range(len(view)):  # small-loop(the bytes of one host name)
-        if Int(view[i]) > 127:
-            raise Error("ValueError: cross_vendor: the host '" + host + "' is not ASCII; the C library takes the "
-                + "host's ASCII (IDNA punycode) form, which names the same host")
         if Int(view[i]) == 0:
             raise Error("ValueError: transport: hostname contains NUL")
-    return host.copy()
+    return idna_encode_host(host)
 
 
 def _resolve(var host: String, port: Int, passive: Bool) raises -> Int:

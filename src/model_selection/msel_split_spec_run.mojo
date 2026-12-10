@@ -41,6 +41,8 @@ from model_selection.msel_split_plan_run import (
     msel_plan_leave_one_out, msel_plan_leave_p_out, msel_repeated_check, msel_plan_repeat,
     msel_shuffle_sizes_run,
 )
+# lane caps-behind-c: StratifiedKFold's codes kept by the caller-held resident scope (the deleted door's slot)
+from model_selection.msel_scope_codes import msel_scope_codes_slot
 
 # The spec words (MSEL_SPEC_*, msel_spec_stratified / _has_n_splits / _grouped), MselSplitSpec and MselSides moved
 # unchanged to core/msel_split_words.mojo (lane untangle-front, 2026-12-09: core/member_schema_state.mojo's record holds
@@ -257,7 +259,10 @@ def msel_spec_sides(spec: MselSplitSpec, n: Int, codes: Int, classes: Int,
             # The door's order: the class-size refusal, then the seed's.
             _ = msel_plan_stratified(route, labels, MSEL_LABELS_SORTED, spec.k, False, spec.seed)
             _ = spec.seed.rng()
-        _take(route, msel_plan_stratified(route, labels, MSEL_LABELS_SORTED, spec.k, spec.shuffle, spec.seed),
+        # lane caps-behind-c: inside a caller-held resident scope the codes slot is the scope's (found on a later
+        # split of the same labels: nothing goes up); -1 outside one (one probe and one atomic load)
+        var kept = msel_scope_codes_slot(route, labels, MSEL_LABELS_SORTED, spec.k)
+        _take(route, msel_plan_stratified(route, labels, MSEL_LABELS_SORTED, spec.k, spec.shuffle, spec.seed, kept),
               sides, codes, n, classes)
     elif kind == MSEL_SPEC_GROUP_KFOLD:
         _take(route, msel_plan_group_kfold(route, groups.view(), spec.k, spec.shuffle, spec.seed), sides, codes, n,

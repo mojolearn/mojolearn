@@ -121,8 +121,11 @@ from core.result_store import (
 # and the C / Mojo API roots)
 from core.admission_array import admission_array, ADMIT_LAYOUT_STRIDED, ADMIT_RANK_1_OR_2, ADMIT_ACCEPT_GIVEN
 from core.sparse_strided_parts import sparse_parts_described, sparse_strided_parts  # lane core12 (last-py N2)
-# lane old-python-core r2 F8: a table (MOJOLEARN_X_TABLE) is a member's X only; a function's array is refused in words
-from core.admission_table import table_block_refusal, TABLE_X
+# lane old-python-core r2 F8: a table (MOJOLEARN_X_TABLE); lane caps-behind-c: a function's array given as one is
+# admitted as Arrow number columns (core/arrow_table_plan.mojo; arrow_table_plan imports neither module)
+from core.admission_table import TABLE_X
+# lane caps-behind-c: a function's array given as a table of Arrow number columns (was refused in words)
+from core.arrow_table_plan import table_numeric_array
 from core.member_param_tree import member_param_json_texts, tree_digest_structure, SCHEMA_VALUE_TREE
 # lane adapters-thin (rows 2, 20): the nested function outputs (`_nest_outputs`)
 from core.result_store import ResultNesting
@@ -740,7 +743,8 @@ struct FunctionRoute(Copyable, Movable):
 
     @staticmethod
     def refused(var text: String) -> Self:
-        # `-> Self`: the tree's form of a static constructor (core/device_rows_door_run.mojo:27-29)
+        # `-> Self`: the tree's form of a static constructor (as the deleted core/device_rows_door_run.mojo had it,
+        # recoverable at fb7dc9295a)
         var route = FunctionRoute(entry_ref_unresolved())
         route.served = False
         route.refusal = text^
@@ -2379,13 +2383,45 @@ def _json_given(e: SchemaEstimator, keys: List[String]) -> Bool:
 def _function_call_arrays(plan: FunctionPlan, keys: List[String], values: List[SchemaValue], array_keys: List[String],
                           arrays: List[FunctionView], dsts: List[FunctionView], values_out: Int,
                           n_values: Int, present: Int) raises -> Int:
-    """`function_call_body` after the JSON texts: the strided arrays admitted, then the dense body."""
+    """`function_call_body` after the JSON texts: an array given as a table of Arrow number columns admitted once
+    (lane caps-behind-c: core/arrow_table_plan.mojo `table_numeric_array`, the old door's pyarrow / Polars array read;
+    was refused here), then the strided arrays, then the dense body. One bit test per array for every other call."""
     for i in range(len(arrays)):  # small-loop(the call's arrays: one bit test each)
         if (arrays[i].dtype & TABLE_X) != 0:
+            var table_held = List[List[UInt64]]()
+            var tabled = _table_views(array_keys, arrays, table_held)
+            var handle = _function_call_described(plan, keys, values, array_keys, tabled, dsts, values_out, n_values,
+                                                  present)
+            _ = len(table_held)  # the admitted tables are read through `tabled` up to here
+            return handle
+    return _function_call_described(plan, keys, values, array_keys, arrays, dsts, values_out, n_values, present)
+
+
+def _table_views(array_keys: List[String], arrays: List[FunctionView],
+                 mut held: List[List[UInt64]]) raises -> List[FunctionView]:
+    """The call's arrays with each one given as a table (MOJOLEARN_X_TABLE) admitted by `table_numeric_array` into
+    `held` (its C-order elements: a vector for one column, a matrix otherwise); every other array as given. Once per
+    call that gives a table."""
+    var views = List[FunctionView]()
+    for i in range(len(arrays)):  # small-loop(the call's arrays)
+        if (arrays[i].dtype & TABLE_X) != 0 and arrays[i].data != 0:
             var which = "array " + String(i)
             if i < len(array_keys):
                 which = array_keys[i].copy()
-            raise Error(table_block_refusal(which, plan.params.name.copy()))
+            var words = List[UInt64]()
+            var t = table_numeric_array(which, arrays[i].data, 0, words)  # the function's own dtype rule reads it
+            held.append(words^)  # the elements' buffer does not move with the list that holds it
+            views.append(FunctionView(t.address, t.rows, t.cols if t.rank == 2 else 0, t.dtype))
+        else:
+            views.append(arrays[i])
+    return views^
+
+
+def _function_call_described(plan: FunctionPlan, keys: List[String], values: List[SchemaValue],
+                             array_keys: List[String], arrays: List[FunctionView], dsts: List[FunctionView],
+                             values_out: Int, n_values: Int, present: Int) raises -> Int:
+    """`_function_call_arrays` after the tables: the strided arrays admitted, then the dense body."""
+    for i in range(len(arrays)):  # small-loop(the call's arrays: one bit test each)
         if ((arrays[i].dtype & ADMIT_LAYOUT_STRIDED) != 0 and arrays[i].data != 0) or (
                 (arrays[i].dtype & _FUNCTION_LAYOUT_SPARSE) != 0 and sparse_parts_described(arrays[i].data)):
             # (lane core12, last-py N2: a sparse array whose parts are described goes through `_strided_views` too)

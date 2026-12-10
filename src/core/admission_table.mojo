@@ -193,8 +193,9 @@ def table_refusal(name: String, why: Int, row: Int, place: Int, feature: Int) ->
 
 
 def table_family_refusal(feature: Int) -> String:
-    """A table with text, cells or categories given to an estimator that reads numbers only (every family but the
-    Gbdt member's): refused at the boundary, before its door."""
+    """A table with text (or None, Arrow text, a Categorical of text) given to an estimator that reads numbers only
+    (every family but the Gbdt member's): refused at the boundary, before its door. (Lane caps-behind-c: cells,
+    categories and fixed-width text that are all numbers are read as those numbers by every family.)"""
     return ("TypeError: mojolearn: X column " + String(feature) + " holds text, Python cells or categories; only "
             + "GradientBoosting's cat_features columns may hold text, so this estimator takes X as numbers")
 
@@ -944,7 +945,20 @@ def table_call_in(mut call: MemberCall, family: Int, mut held: List[UInt64]) rai
     var descriptor = call.x.data
     var t = table_admit("X", descriptor, held)
     if t.keyed > 0 and family != MEMBER_FAMILY_GBDT:
-        raise Error(table_family_refusal(t.first_keyed))
+        # lane caps-behind-c (the old preprocessing doors' categorical and nullable exports, e8b04101e1^
+        # bindings/prep_category_pyapi_unpack.mojo / prep_transform_pyapi_unpack.mojo, x_prep/prep_boundary_impl.mojo):
+        # a keyed column whose every value is a number (a Categorical of numbers, object cells of numbers and
+        # pandas.NA, fixed-width text that spells numbers) is read as its numbers by every family, as the old doors
+        # exported it; the first column that holds something that is not a number (text, None, Arrow text, a
+        # Categorical of text) is refused as before (`table_family_refusal`). One pass over the keyed columns' info
+        # rows, once per table X.
+        var ip = _I64P(unsafe_from_address=t.info)
+        for k in range(t.keyed):  # small-loop(the keyed columns' info rows)
+            if Int(ip[k * TABLE_INFO_WORDS + 1]) != TABLE_WHY_NONE:
+                raise Error(table_family_refusal(Int(ip[k * TABLE_INFO_WORDS])))
+        # numbers only: the keys stay unread (only the Gbdt member reads them)
+        call.x = MemberMatrix(t.dense if t.rows > 0 else descriptor, t.rows, t.cols, MEMBER_F32)
+        return
     # an empty table keeps a non-NULL X of 0 rows and its width (`_x_view`'s rule: refused with its shape)
     call.x = MemberMatrix(t.dense if t.rows > 0 else descriptor, t.rows, t.cols, MEMBER_F32)
     if t.keyed > 0 and t.rows > 0:

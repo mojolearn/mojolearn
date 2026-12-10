@@ -41,7 +41,9 @@ from core.member_schema_text import schema_repr_text, schema_float_repr
 from core.member_host_door import member_host_cast
 from core.archive_member_common import archive_enum_table
 # lane old-python-core r2 F8: an eval_set X given as a table (capi/mojolearn_core.h MOJOLEARN_X_TABLE), admitted as X is
-from core.admission_table import table_admit, table_block_refusal, TABLE_X, TABLE_INFO_WORDS
+from core.admission_table import table_admit, TABLE_X, TABLE_INFO_WORDS
+# lane caps-behind-c: the fit's other keyword arrays given as tables of Arrow number columns
+from core.arrow_table_plan import table_numeric_array
 
 #: the query-wise losses, whose held-out set carries its query ids (the door's `grouped`)
 comptime _GROUPED: StaticString = "QueryRMSE,PairLogit,YetiRank,lambdarank,rank_xendcg"
@@ -57,8 +59,12 @@ struct FitArraysHeld(Movable):
     var eval_groups: List[Int64]
     #: an eval_set X given as a table: its dense float32 X, keys and info rows (core/admission_table.mojo)
     var eval_table: List[UInt64]
+    #: lane caps-behind-c: the other keyword arrays given as tables of Arrow number columns, admitted
+    #: (core/arrow_table_plan.mojo `table_numeric_array`); empty for every other fit
+    var tables: List[List[UInt64]]
 
     def __init__(out self):
+        self.tables = List[List[UInt64]]()
         self.eval_x = List[Float32]()
         self.eval_y = List[Float32]()
         self.pairs_weight = List[Float32]()
@@ -81,16 +87,38 @@ def _eval_x(view: MemberMatrix, mut call: MemberCall, mut held: FitArraysHeld) r
         call.eval_x_text_info = MemberMatrix(t.info, t.keyed, TABLE_INFO_WORDS, MEMBER_I64)
 
 
-def _tables_refused(record: MemberSchemaRecord, keys: List[String], views: List[MemberMatrix]) raises:
-    """A table is taken as eval_set's X only (its first item): any other keyword array given as a table is refused
-    by name, never read as float32 words. One bit test per array."""
+def _tables_given(keys: List[String], views: List[MemberMatrix]) -> Bool:
+    """Some keyword array other than eval_set's X (its first item, admitted as X is: `_eval_x`) is given as a table.
+    One bit test per array, once per fit given arrays."""
     var seen_eval = False
     for i in range(len(keys)):  # small-loop(the keyword arrays of one fit)
         var first_eval = keys[i] == "eval_set" and not seen_eval
         if keys[i] == "eval_set":
             seen_eval = True
         if (views[i].dtype & TABLE_X) != 0 and not first_eval:
-            raise Error(table_block_refusal(keys[i], record.name + ".fit"))
+            return True
+    return False
+
+
+def _tables_admitted(keys: List[String], views: List[MemberMatrix], mut held: FitArraysHeld) raises -> List[MemberMatrix]:
+    """The keyword arrays with each one given as a table (other than eval_set's X) admitted as Arrow number columns
+    (lane caps-behind-c: core/arrow_table_plan.mojo `table_numeric_array`, the old door's pyarrow / Polars array read;
+    was refused by name here): eval_set's y, group_id, pairs, pairs_weight as the C-order array the member's own
+    casts read; every other view as given. Only for a fit that gives such a table (`_tables_given`)."""
+    var admitted = List[MemberMatrix]()
+    var seen_eval = False
+    for i in range(len(keys)):  # small-loop(the keyword arrays of one fit)
+        var first_eval = keys[i] == "eval_set" and not seen_eval
+        if keys[i] == "eval_set":
+            seen_eval = True
+        if (views[i].dtype & TABLE_X) != 0 and not first_eval and views[i].data != 0:
+            var words = List[UInt64]()
+            var t = table_numeric_array(keys[i], views[i].data, 0, words)
+            held.tables.append(words^)  # the elements' buffer does not move with the list that holds it
+            admitted.append(MemberMatrix(t.address, t.rows, t.cols, t.dtype))
+        else:
+            admitted.append(views[i])
+    return admitted^
 
 
 def _loss_of(index: Int, keys: List[String], values: List[SchemaValue]) raises -> String:
@@ -219,7 +247,16 @@ def member_fit_arrays(record: MemberSchemaRecord, keys: List[String], views: Lis
     once per fit given arrays, after X, y and the weights are in `call`; `held` stays alive past the member's FIT."""
     if len(keys) == 0:
         return
-    _tables_refused(record, keys, views)
+    if _tables_given(keys, views):
+        var admitted = _tables_admitted(keys, views, held)
+        _member_fit_arrays_admitted(record, keys, admitted, call, held)
+        return
+    _member_fit_arrays_admitted(record, keys, views, call, held)
+
+
+def _member_fit_arrays_admitted(record: MemberSchemaRecord, keys: List[String], views: List[MemberMatrix],
+                                mut call: MemberCall, mut held: FitArraysHeld) raises:
+    """`member_fit_arrays` after its keyword tables are admitted."""
     var nested = _forwarded_to(record)
     if nested >= 0:
         # lane capi-root2 (checks-a gap 3): RFE.fit(**fit_params) hands its estimator's fit-keyword ARRAYS to the

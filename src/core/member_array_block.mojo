@@ -24,7 +24,9 @@ from core.member_abi import MemberCall, MemberMatrix, MEMBER_F32
 from core.member_schema_types import SchemaMethod, SchemaArray, SCHEMA_ARRAY_INOUT, SCHEMA_ARRAY_SPARSE_BIT
 from core.member_host_door import member_host_cast, MEMBER_LAYOUT_COLUMN_MAJOR, MEMBER_LAYOUT_DEVICE
 from core.member_csr_input import MEMBER_LAYOUT_SPARSE
-from core.admission_table import TABLE_X, table_block_refusal
+from core.admission_table import TABLE_X
+# lane caps-behind-c: a declared array given as a table of Arrow number columns (was refused in words)
+from core.arrow_table_plan import table_numeric_array
 from core.member_families import MEMBER_FAMILY_NN_SESSION
 # lane core11 (py-thin R3): a described entry admitted by the one admission
 from core.admission_array import admission_array, ADMIT_LAYOUT_STRIDED, ADMIT_DTYPE_BOOL
@@ -100,12 +102,10 @@ def _array_check(name: String, spec: SchemaArray, data: Int, rank: Int, word: In
     """One given array against its declaration (C54): its dtype among the declared ones, its rank in range, an INOUT
     array float32 row-major. Python's words where the door has them. `device_ok`: the method reads a caller's device
     array (MOJOLEARN_LAYOUT_DEVICE: a Program's run, `member_array_device_method`); every other method refuses one."""
-    if (word & (TABLE_X | MEMBER_LAYOUT_DEVICE)) != 0:
-        # lane old-python-core r2 F8: a table is X (or eval_set's X) only, never read as float32 words; lane forms-c: a
-        # device array only where the method reads it (its dtype and rank are checked below as any array's). One bit
-        # test for every other array (the two flags tested together)
-        if (word & TABLE_X) != 0:
-            raise Error(table_block_refusal(name, _what(est, method)))
+    if (word & MEMBER_LAYOUT_DEVICE) != 0:
+        # lane forms-c: a device array only where the method reads it (its dtype and rank are checked below as any
+        # array's). One bit test for every other array. (A table, MOJOLEARN_X_TABLE, never reaches here: lane
+        # caps-behind-c admits it first, `_admit_table`.)
         if not device_ok:
             raise Error("TypeError: " + _what(est, method) + ": " + name + " is a device array "
                 + "(MOJOLEARN_LAYOUT_DEVICE); this method reads host arrays only: copy it to the host first")
@@ -159,9 +159,33 @@ def _any_described(n: Int, arrays: Int, dtypes: Int) -> Bool:
         return False
     var data_words = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=arrays)
     for i in range(n):  # small-loop(the arrays of one call)
-        if data_words[i] != 0 and (Int(_array_word(dtypes, i)) & ADMIT_LAYOUT_STRIDED) != 0:
-            return True
+        if data_words[i] != 0 and (Int(_array_word(dtypes, i)) & (ADMIT_LAYOUT_STRIDED | TABLE_X)) != 0:
+            return True  # (lane caps-behind-c: a table is admitted too, the same one bit test)
     return False
+
+
+def _admit_table(desc: Int, accept: Int, name: String, mut block: MemberArrayBlock) raises -> _Admitted:
+    """An entry given as a table of Arrow number columns (lane caps-behind-c; MOJOLEARN_X_TABLE in its dtype word: the
+    old door's pyarrow / Polars array read, was refused here): admitted ONCE by core/arrow_table_plan.mojo
+    `table_numeric_array` into a C-order array (rank 1 for one column, else rank 2) of a dtype `accept` lists (bits
+    1 << MEMBER_*; 0 any), kept alive by the block with its extents (two int64 words). Once per such entry per call."""
+    var held = List[UInt64]()
+    var t = table_numeric_array(name, desc, accept, held)
+    var extents = List[UInt64](length=2, fill=UInt64(0))
+    extents[0] = UInt64(t.rows)
+    extents[1] = UInt64(t.cols)
+    var shape = Int(extents.unsafe_ptr())
+    block.admitted.append(held^)  # the buffers do not move with the lists that hold them
+    block.admitted.append(extents^)
+    return _Admitted(t.address, t.rank, shape, t.dtype, True)
+
+
+def _admit_named(desc: Int, word: Int, name: String, mut block: MemberArrayBlock) raises -> _Admitted:
+    """An entry of a named block (state_dict-like) given described or as a table: admitted in its own dtype where it
+    is a standard one (`_admit_words`), a table in the dtype its columns promote to (`_admit_table`)."""
+    if (word & TABLE_X) != 0:
+        return _admit_table(desc, 0, name, block)
+    return _admit_words(desc, _NAMED_ACCEPT, False, name, block)
 
 
 def _admit_words(desc: Int, accept: Int, final_f32: Bool, name: String, mut block: MemberArrayBlock) raises -> _Admitted:
@@ -175,10 +199,14 @@ def _admit_words(desc: Int, accept: Int, final_f32: Bool, name: String, mut bloc
     return _Admitted(a.address, a.rank, desc + 6 * 8, a.dtype, a.copied)
 
 
-def _admit_entry(spec: SchemaArray, desc: Int, mut block: MemberArrayBlock) raises -> _Admitted:
+def _admit_entry(spec: SchemaArray, desc: Int, word: Int, mut block: MemberArrayBlock) raises -> _Admitted:
     """A described entry of a declared array: taken as it is in a dtype the declaration lists (its `dtypes` bits are
     1 << MOJOLEARN_DTYPE_*, the BOOL declaration sharing the U8 bit; TEXT and sparse are not element types here),
-    else converted once (straight to float32 for a float32-only declaration, which then needs no second cast)."""
+    else converted once (straight to float32 for a float32-only declaration, which then needs no second cast). Lane
+    caps-behind-c: an entry given as a table (`word` carries TABLE_X) is admitted as Arrow number columns in a dtype
+    the declaration lists (`_admit_table`)."""
+    if (word & TABLE_X) != 0:
+        return _admit_table(desc, spec.dtypes & ((1 << 16) - 1), spec.name, block)
     var accept = spec.dtypes & ((1 << 16) - 1) & ~(1 << 5)
     if (spec.dtypes & (1 << 4)) != 0:
         accept |= 1 << ADMIT_DTYPE_BOOL  # one byte a value, read as the BOOL / U8 declaration reads it
@@ -205,8 +233,9 @@ def _block_through(method: SchemaMethod, est: String, n: Int, arrays: Int, ranks
             continue
         ref spec = declared[i if i < fixed else fixed]
         var word = Int(_array_word(dtypes, i))
-        if (word & ADMIT_LAYOUT_STRIDED) != 0:
-            return False  # lane core11: a described array is admitted first: the general reading holds its words
+        if (word & (ADMIT_LAYOUT_STRIDED | TABLE_X)) != 0:
+            return False  # lane core11: a described array (lane caps-behind-c: or a table) is admitted first: the
+                          # general reading holds its words
         if spec.f32_only() and ((word & 255) != MEMBER_F32 or (word & MEMBER_LAYOUT_COLUMN_MAJOR) != 0):
             return False  # a cast: the general reading holds it
         _array_check(spec.name, spec, data, Int(_array_word(ranks, i)), word, est, method.name, device_ok)
@@ -248,8 +277,8 @@ def member_array_block(method: SchemaMethod, est: String, n: Int, keys: Int, arr
             for i in range(n):  # small-loop(the arrays of one call)
                 var data = data_words[i]
                 var word = Int(_array_word(dtypes, i))
-                if data != 0 and (word & ADMIT_LAYOUT_STRIDED) != 0:
-                    var a = _admit_words(data, _NAMED_ACCEPT, False, String("array ") + String(i), block)
+                if data != 0 and (word & (ADMIT_LAYOUT_STRIDED | TABLE_X)) != 0:
+                    var a = _admit_named(data, word, String("array ") + String(i), block)
                     block.ptrs.append(a.address)
                     block.ranks.append(Int64(a.rank))
                     block.shapes.append(a.shape)
@@ -342,10 +371,12 @@ def member_array_block(method: SchemaMethod, est: String, n: Int, keys: Int, arr
         var rank = Int(_array_word(ranks, i))
         var word = Int(_array_word(dtypes, i))
         var shape_at = shape_words[i] if shapes != 0 else 0
-        if data != 0 and (word & ADMIT_LAYOUT_STRIDED) != 0:
+        if data != 0 and (word & (ADMIT_LAYOUT_STRIDED | TABLE_X)) != 0:
             # lane core11 (py-thin R3): a DESCRIBED array (a `mojolearn_strided` descriptor) admitted once by the
-            # core's one admission, as every X and function array is: its words from here on (one bit test otherwise)
-            var a = _admit_entry(spec, data, block)
+            # core's one admission, as every X and function array is: its words from here on (one bit test otherwise).
+            # Lane caps-behind-c: a TABLE of Arrow number columns admitted once in a dtype the declaration lists
+            # (float32 for a float32-only array, so no second cast)
+            var a = _admit_entry(spec, data, word, block)
             if spec.role == SCHEMA_ARRAY_INOUT and a.copied:
                 raise Error("TypeError: " + _what(est, method.name) + ": " + spec.name + " is written in place, so it "
                     + "must be float32 in C order (the core writes it without a cast)")
