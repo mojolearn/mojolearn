@@ -134,15 +134,18 @@ static int conformance_fixture(const cr_record *r, int64_t node, const char *nam
        be arrays of exactly that many elements: a wrong-size fixture FAILS the run */
     if (name == NULL || f->rows < 0 || f->rows > MOJOLEARN_CONFORMANCE_MAX_ROWS || f->cols < 0 || f->cols > (1 << 20) ||
         cr_kind(r, x) != 'a' || cr_kind(r, y) != 'a' || cr_kind(r, codes) != 'a' || cr_len(r, x) != f->rows * f->cols ||
-        cr_len(r, y) != f->rows || cr_len(r, codes) != f->rows) {
+        cr_len(r, y) != cr_len(r, codes) || cr_len(r, y) > MOJOLEARN_CONFORMANCE_MAX_ROWS) {
+        /* (compile round 2026-12-10: y's length is the fixture's own, not always `rows`: the `text` fixture is ONE
+           row of 44 bytes with 2 targets (wire-core3), and the old `== rows` test refused the whole case file at its
+           first load, so no estimator case ran. y and y_codes are stored at their own length below.) */
         fprintf(stderr, "conformance_load: fixture %s is %lld x %lld with %lld / %lld / %lld elements (at most %d rows)\n",
                 name ? name : "?", (long long)f->rows, (long long)f->cols, (long long)cr_len(r, x),
                 (long long)cr_len(r, y), (long long)cr_len(r, codes), MOJOLEARN_CONFORMANCE_MAX_ROWS);
         return -1;
     }
     float *xs = (float *)cr_alloc((size_t)(f->rows * f->cols), sizeof(float));
-    float *ys = (float *)cr_alloc((size_t)f->rows, sizeof(float));
-    int32_t *cs = (int32_t *)cr_alloc((size_t)f->rows, sizeof(int32_t));
+    float *ys = (float *)cr_alloc((size_t)cr_len(r, y), sizeof(float));
+    int32_t *cs = (int32_t *)cr_alloc((size_t)cr_len(r, codes), sizeof(int32_t));
     int64_t i = 0;
     for (int64_t e = cr_first(r, x); e >= 0; e = cr_after(r, x, e)) xs[i++] = (float)cr_number(r, e);
     i = 0;
