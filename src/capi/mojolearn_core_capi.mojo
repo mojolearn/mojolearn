@@ -3551,6 +3551,10 @@ struct _Named(Movable):
     # ABI 15 (lane parity-wiring, W6): the `_IterableCV` states this decoding made for FOLD_PAIRS values; the call's
     # owner frees them after the call (`_free_made_all`)
     var made: List[Int]
+    # lane core-audit3 (no double shift): the names of the values `_c_named_into` already took from base 1 (given
+    # MOJOLEARN_VALUE_BASE1); `_positions_from_base_of` leaves them, so a value an adapter still marks is shifted once
+    # whatever the state's base. Empty (no heap) for every call without a marked value
+    var shifted: List[String]
 
     def __init__(out self, var keys: List[String], var values: List[SchemaValue]):
         self.keys = keys^
@@ -3558,6 +3562,7 @@ struct _Named(Movable):
         self.refusal = String("")
         self.whole = False
         self.made = List[Int]()
+        self.shifted = List[String]()
 
     @staticmethod
     def refused(var text: String) -> _Named:
@@ -4364,7 +4369,10 @@ def _c_named_into(n: Int, keys: Int, kinds: Int, numbers: Int, integers: Int, te
         for k in range(len(values[at].exact)):  # small-loop(the value's exact positions, once per call)
             if values[at].exact[k] != -1:
                 values[at].exact[k] -= 1
-    return _Named(named^, values^)
+    var decoded = _Named(named^, values^)
+    for b in range(len(base1_at)):  # small-loop(the 1-based values of one call: none or a few)
+        decoded.shifted.append(decoded.keys[base1_at[b]].copy())  # lane core-audit3: shifted once, here
+    return decoded^
 
 
 # MOVED TO CORE (decision (r), lane W2-CAPI 2026-12-06; a move, not an experiment): `_meta_new_named` (a META estimator
@@ -4984,6 +4992,9 @@ def _positions_from_base_of(params: List[SchemaParam], mut named: _Named, base: 
         for j in range(len(params)):  # small-loop(the params)
             if params[j].name == named.keys[i] and params[j].positions:
                 positions = True
+        for j in range(len(named.shifted)):  # small-loop(the values given BASE1: none or a few)
+            if named.shifted[j] == named.keys[i]:
+                positions = False  # lane core-audit3: already taken from base 1 by `_c_named_into` (no double shift)
         if not positions:
             continue
         if named.values[i].lent_data != 0 or named.values[i].lent_dtype == MEMBER_F32:
