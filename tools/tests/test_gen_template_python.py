@@ -565,3 +565,128 @@ def test_c_signatures_are_generated_from_the_header():
     assert not (ROOT / "tools" / "ops" / "check_python_signatures.py").exists()
     runtime = (ROOT / "python_capi" / "mojolearn_capi" / "_runtime.py").read_text(encoding="utf-8")
     assert '"mojolearn_member_call_named": (' not in runtime and "_K.C_SIGNATURES" in runtime
+
+
+# ---- lane api-fix (2026-12-09): the template forms the final API comparison found lost (api-parity2-a / -b / -c)
+
+
+def _class_text(text, name):
+    return text.split("class %s(" % name, 1)[1].split("\nclass ", 1)[0]
+
+
+def test_a_property_setter_is_bound_after_and_reads_through_the_attribute_of_its_name():
+    # api-parity2-a row 22: bound before the attribute descriptor, the setter was replaced by it (50 dead setters)
+    setter = method("set_indices", op="PREDICT", inputs=(), form="result", call="admit",
+                    arrays=[{"name": "value", "dtypes": ["I64"], "rank": [0, 8]}], python_property_setter="indices_",
+                    outputs=[{"name": "none", "kind": "none"}])
+    state = method("set_state", op="PREDICT", inputs=(), form="result", call="admit", arrays=[], arrays_named=True,
+                   python_property_setter="state", outputs=[{"name": "none", "kind": "none"}])
+    m = manifest(estimator("Pool", role="spec", methods=[setter, state],
+                           attributes=[attribute("indices_"), attribute("state")]))
+    body = _class_text(estimators_text(m), "Pool")
+    assert "    indices_ = _PropertySetter('indices_', 'set_indices', indices_)" in body
+    assert body.index("    indices_ = _Attribute(") < body.index("    indices_ = _PropertySetter(")
+    # (a named array block's setter takes a list, named "<prop>.<i>" by the runtime)
+    assert "    state = _PropertySetter('state', 'set_state', state, named=True)" in body
+
+
+def test_python_star_on_an_admission_method():
+    # api-parity2-c row 1: Session.einsum(equation, *operands)
+    einsum = method("einsum", op="PREDICT", inputs=(), form="result", call="admit", python_star="operands",
+                    params=[param("equation", None, value="str", required=True, stage="call"),
+                            param("operands", None, value="list", required=True, stage="call")],
+                    outputs=[{"name": "result", "kind": "tensor"}])
+    text = estimators_text(manifest(estimator("Session", role="spec", methods=[einsum])))
+    assert "    def einsum(self, equation, *operands):" in text
+    assert "(equation, list(operands))" in text
+
+
+def test_an_optional_data_arrays_number_default_is_its_signature_default():
+    # api-parity2-b row 14: mcrisk's delta(..., q=0.0); a default that is no number stays None
+    f = function("delta", arrays=[{"name": "S", "optional": False},
+                                  {"name": "q", "optional": True, "default_python": "0.0"},
+                                  {"name": "bounds", "optional": True, "default_python": "(0, None)"}])
+    args, _arrays, _values = pt.function_signature(f)
+    assert args == ["S", "q=0.0", "bounds=None"]
+
+
+def test_a_class_offering_forward_is_callable_as_it():
+    # api-parity2-b rows 4-6, 10: the old `__call__ = forward`
+    fwd = method("forward", op="TRANSFORM", inputs=(inp("X", shape="[n,t,f]"),), form="rows", shape="[n,t,f]")
+    body = _class_text(estimators_text(manifest(estimator("Block", role="spec", methods=[fwd]))), "Block")
+    assert "    __call__ = forward" in body
+    assert body.index("    def forward(") < body.index("    __call__ = forward")
+
+
+def test_python_layer_args_call_the_layer_method_they_name():
+    # api-parity2-a row 56: Sequential.add("linear", 16) is linear(16)
+    add = method("add", op="TRANSFORM", inputs=(), form="self", python_positional=["kind"], python_layer_args="kind",
+                 params=[param("kind", None, value="str", required=True, stage="call")])
+    text = estimators_text(manifest(estimator("Seq", role="spec", methods=[add])))
+    assert "    def add(self, kind, *args, **kwargs):" in text
+    assert "            return _layer(*args, **kwargs)" in text
+
+
+def test_a_check_of_a_named_array_keeps_the_arrays_name():
+    # api-parity2-b row 11: CausalLM.check(ids, *, method=None)
+    check = method("check", op="PREDICT", inputs=(), form="result", call="admit",
+                   arrays=[{"name": "ids", "dtypes": ["I64"], "rank": 2}],
+                   params=[param("method", None, value="str|None", stage="call")],
+                   outputs=[{"name": "value", "kind": "data", "dtype": "U8", "text": "json"}])
+    text = estimators_text(manifest(estimator("LM", role="spec", methods=[check])))
+    assert "    def check(self, ids, *, method=None, **kwargs):" in text
+    assert "        return _Estimator.check(self, ids, method=method, **kwargs)" in text
+
+
+def test_python_call_function_makes_the_object_callable():
+    # api-parity2-b row 13: make_scorer's scorer(estimator, X, y)
+    text = estimators_text(manifest(estimator("Scorer", role="spec", methods=[],
+                                              python_call_function="model_selection.scorer_call")))
+    assert "        return FUNCTIONS['model_selection']['scorer_call'](self, *args, **kwargs)" in text
+
+
+def test_python_record_class_is_a_class_the_function_makes():
+    # api-parity2-b rows 1-2: lowbit.BF16Weight(bits) is a class with `format` and a repr
+    f = function("BF16Weight", arrays=[{"name": "bits", "optional": False}],
+                 outputs=[{"name": "bits", "kind": "data"}, {"name": "repr", "kind": "data"}],
+                 python_record_class={"constants": {"format": "bfloat16"}, "repr": "repr"})
+    text = pt.functions_py(manifest(estimator(), functions=[f]))
+    compile(text, "_generated_functions.py", "exec")
+    assert "def _BF16Weight_make(bits):" in text
+    assert ("BF16Weight = _record_type('BF16Weight', _BF16Weight_make, {'format': 'bfloat16'}, 'repr', "
+            "_BF16Weight_make.__doc__)") in text
+    assert "'BF16Weight': BF16Weight" in text
+
+
+def test_a_tuple_argument_left_out_of_the_positional_order_is_keyword_only():
+    # api-parity2-a row 58: Sequential.fit(..., graph=None), graph = (edge_index, edge_weight)
+    arrays = [{"name": "graph", "dtypes": ["I64"], "rank": 2, "optional": True},
+              {"name": "graph_weight", "dtypes": ["F32"], "rank": 1, "optional": True}]
+    fit = method("fit", inputs=("X", "y"), arrays=arrays, python_tuple_keyword={"graph": ["graph", "graph_weight"]})
+    text = estimators_text(manifest(estimator("Seq", role="regressor", methods=[fit])))
+    head = text.split("    def fit(self", 1)[1].split("\n", 1)[0]
+    assert "graph=None" in head
+    assert "graph, graph_weight = _tuple_items(graph, (None, None,))" in text
+
+
+def test_label_sets_take_one_argument_y():
+    # mlb-fix's FOR api-fix: MultiLabelBinarizer.fit(y), the sets as the block's entries "y" (the core counts them)
+    ragged = {"y": {"counts": "X", "values": "y"}}
+    fit = method("fit", inputs=(inp("X", shape="[n,1]"), "y"), python_ragged=ragged)
+    tr = method("transform", op="TRANSFORM", inputs=(inp("X", shape="[n,1]"), "y"), form="rows", shape="[n,k]",
+                python_ragged=ragged)
+    text = estimators_text(manifest(estimator("MLB", role="transformer", methods=[fit, tr])))
+    assert "    def fit(self, y):" in text and "return self._label_sets(_M_MLB_fit, y)" in text
+    assert "    def transform(self, y):" in text and "return self._label_sets(_M_MLB_transform, y)" in text
+    assert "_ragged_labels" not in text
+
+
+def test_a_class_with_a_model_file_takes_its_own_load_constructor():
+    # api-parity2-a row 59: Sequential.load(path, numeric_mode, device) is the class's, not the runtime's
+    seq = estimator("Seq", role="regressor", model_file=True, model_format="MLCKPT01")
+    load = estimator("Seq.load", role="regressor", constructs="Seq", constructor="load", methods=[],
+                     params=[param("path", None, value="str", required=True, path="read"),
+                             param("numeric_mode", None, value="str|None")])
+    est, left = offered(manifest(seq, load))
+    assert not any(name == "Seq.load" for name, _m, _why in left), left
+    assert "    def load(cls, path, numeric_mode=" in estimators_text(manifest(seq, load))
