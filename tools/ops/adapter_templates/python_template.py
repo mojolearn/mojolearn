@@ -551,14 +551,14 @@ def python_method_reason(m):
         rank = x["shape"].count(",") + 1
         if x.get("dtype") == "given":
             if rank not in (1, 2, 3):
-                # (parity-nn W-NN17: rank 3 in its own dtype too, n rows of t * f with MOJOLEARN_X_STEPS, `_x_in`)
+                # (parity-nn W-NN17: rank 3 in its own dtype too, one descriptor whose steps the core reads, `_x_in`)
                 # a "given" X (audit-p3-n-prophet X4) travels as a vector or a matrix in its own dtype
                 return "takes X of shape %s in its own dtype: the runtime passes a vector or a matrix" % x["shape"]
         elif x.get("dtype") == "C64":
             if rank != 2:
                 return "takes a complex X of shape %s: the runtime passes a complex matrix" % x["shape"]
         elif rank not in (2, 3):
-            # a matrix, or X of rank 3 (n x t x f) passed as n rows of t * f columns with MOJOLEARN_X_STEPS(t)
+            # a matrix, or X of rank 3 (n x t x f): one descriptor, the core reads t from its second extent
             return "takes X of shape %s: the runtime passes a matrix or a rank-3 array" % x["shape"]
     if y is not None and y.get("class_codes") and not y.get("labels") and op == "SCORE":
         pass  # lack-b W10: SCORE's y is the codes predict returns (EllipticEnvelope's +-1), passed as int32 as given
@@ -1564,7 +1564,7 @@ def method_lines(e, m):
     # (Deleted, lane thin4-core D1 a: the x forms' layout here, `_is_vector` / `_row_of`, `_rank_of` / `_column_of`,
     # `_shape_of` / `_lead_rows` / `_flat_column`, and the answer's `_scalar_if` / `_in_rank` / `_in_shape`. X goes as the
     # caller holds it (any rank, its strided descriptor); the core takes it in the method's form (SchemaMethod.x_vector)
-    # and answers in X's terms: mojolearn_member_output_form_x for a dst (the slot's `xform`), the RESULT laid out by
+    # and answers in X's terms: mojolearn_member_output_form_x for a dst (every call given X), the RESULT laid out by
     # the core for a named call.)
     # lack-a W2 / ABI 14 (lane wire5-gen, core-params row 26): the CORE chooses the method a call with these flags runs
     # (mojolearn_estimator_method_for: two flags, or a flag whose method is not served, refused in its words); the
@@ -2048,12 +2048,11 @@ def slot_lines(e, m):
     x = next((i for i in m["inputs"] if i["name"] == "X"), None)
     if x is not None and x.get("optional"):
         extra.append("x_optional=True")
-    if x is not None and x.get("dtype") in ("given", "C64"):
+    if x is not None and x.get("dtype") == "given":
+        # (lane py-thin, core10 M3: only "given" is read, `_x_given_in`; a C64 X and an x-form method's X are their
+        # descriptors like any X, every sizing call with X is mojolearn_member_output_form_x: the "C64" xdtype and the
+        # `xform` word deleted)
         extra.append("xdtype=%r" % x["dtype"])
-    if x is not None and any(m.get(k) for k in plan.X_FORM_KEYS):
-        # lane thin4-core (D1 a): the method states an x form (plan.CORE_READ_KEYS): its dst is sized by
-        # mojolearn_member_output_form_x from X's descriptor (the answer in X's terms); X goes as the caller holds it
-        extra.append("xform=True")
     fields = result_object_fields(m, {a["name"]: a for a in e["attributes"]})
     if fields:
         extra.append("result_object=(%r, %s)" % (m["result_object"]["class"], py_value(tuple(fields))))

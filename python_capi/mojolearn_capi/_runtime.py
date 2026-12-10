@@ -15,7 +15,7 @@ THE RUNTIME'S DUTIES (capi/README.md "ADDING A LANGUAGE"):
      every C entry ONCE (argtypes / restype resolved at import, never per call) and refuses a library of another C API
      version or estimator schema in words;
   2. values: a Python value becomes one named value (`_pack`), packed once per call;
-  3. arrays in and out BY POINTER (`_matrix_in`, `_vector_in`, `_empty`): the copy rule is stated there;
+  3. arrays in as their strided descriptors, out BY POINTER (`_array_in`, `_empty`): the copy rule is stated there;
   4. errors: a nonzero return raises the Python exception the core's class word names, with the core's text;
   5. lifetime: the core owns the state; an estimator holds its handle, freed once by its finalizer or by close().
 
@@ -728,20 +728,31 @@ class _In:
     """One array argument as the core takes it: address, rows, cols, the dtype word (with the layout bit), the
     objects kept alive through the call, and whether this runtime copied it."""
 
-    __slots__ = ("addr", "rows", "cols", "dtype", "keep", "copied", "ndim", "steps")
+    __slots__ = ("addr", "rows", "cols", "dtype", "keep", "copied", "ndim")
 
-    def __init__(self, addr, rows, cols, dtype, keep, copied, ndim, steps=0):
+    def __init__(self, addr, rows, cols, dtype, keep, copied, ndim):
         self.addr, self.rows, self.cols, self.dtype = addr, rows, cols, dtype
         self.keep, self.copied, self.ndim = keep, copied, ndim
-        # X of rank 3 (n x t x f, passed as n rows of t * f columns): t, the call's MOJOLEARN_X_STEPS(t); 0 a matrix
-        self.steps = steps
+        # (lane py-thin, core10 M3: the "steps" slot deleted: a rank-3 X's steps are its descriptor's second extent,
+        # read by the core, capi `_strided_in` / mojolearn_member_output_form_x)
 
 
 _NO_IN = _In(None, 0, 0, DTYPE_F32, None, False, 0)
 
 
+def _dense_in(obj, accept, ndims, arg):
+    """An array by its DENSE POINTER (an accepted dtype, native order, C or Fortran order, a rank of `ndims`), or None.
+    Only for the readers that take no strided descriptor: a dst the core writes in place (`_dst_in`), a sparse
+    matrix's parts (`_sparse_in`), a method's array block and label sets (`_block_arrays`, `_label_set_block`: the
+    core's member_array_block / member_call_label_sets read raw words) and a "given" X of rank 1 (`_x_given_in`)."""
+    ai = getattr(obj, "__array_interface__", None)
+    if ai is not None:
+        return _interface_in(obj, ai, accept, ndims, arg)
+    return _buffer_in(obj, accept, ndims, arg)
+
+
 def _interface_in(obj, ai, accept, ndims, arg):
-    """An object with __array_interface__ by pointer, or None when it must be copied."""
+    """An object with __array_interface__ by its dense pointer, or None."""
     shape = tuple(ai["shape"])
     if len(shape) not in ndims:
         return None  # ABI 14: described (strided); the core refuses the rank in its words
@@ -765,12 +776,7 @@ def _dst_in(buf, arg):
     (a numpy array or a buffer-protocol object, contiguous, writable, float32 / float64 / int32 / int64, rank 1 or 2);
     anything that would need a copy is refused here, the one check the core cannot make (it sees an address, not
     whether Python lets it be written). The core then checks its dtype and length in the door's words."""
-    accept = (DTYPE_F32, DTYPE_F64, DTYPE_I32, DTYPE_I64)
-    ai = getattr(buf, "__array_interface__", None)
-    if ai is not None:
-        found = _interface_in(buf, ai, accept, (1, 2), arg)
-    else:
-        found = _buffer_in(buf, accept, (1, 2), arg)
+    found = _dense_in(buf, _CORE_REALS, (1, 2), arg)
     if found is None or not _writable(buf):
         raise ValueError("%s must be a writable contiguous array (float32, float64, int32 or int64) the core writes in "
                          "place; this one would need a copy" % arg)
@@ -780,7 +786,10 @@ def _dst_in(buf, arg):
 def _writable(obj):
     """Whether Python lets the memory of `obj` (an __array_interface__ or buffer-protocol object) be written: a layout
     fact the core cannot see (it sees an address). Read by `_dst_in` and by `_call` (audit doors-data F: an X handed by
-    pointer is marked MOJOLEARN_ARRAY_INOUT when writable; the core decides whether to write it)."""
+    pointer is marked MOJOLEARN_ARRAY_INOUT when writable; the core decides whether to write it). A described buffer's
+    holder (memoryview, hold) is read through its memoryview."""
+    if type(obj) is tuple:
+        obj = obj[0]
     ai = getattr(obj, "__array_interface__", None)
     if ai is not None:
         return not (isinstance(ai.get("data"), tuple) and ai["data"][1])
@@ -883,10 +892,16 @@ def _describe(holder, addr, typestr, shape, strides, arg):
                  count, (c_int64 * 8)(*[int(e) for e in shape]), (c_int64 * 8)(*[int(s) for s in strides]))
     rows = int(shape[0]) if rank else 1
     cols = int(shape[1]) if rank >= 2 else 1
-    steps = 0
-    if rank == 3:
-        cols, steps = int(shape[1]) * int(shape[2]), int(shape[1])  # (rank 3: the X_STEPS form's rows / steps)
-    return _In(ctypes.addressof(d), rows, cols, LAYOUT_STRIDED, (d, holder), False, rank, steps)
+    return _In(ctypes.addressof(d), rows, cols, LAYOUT_STRIDED, (d, holder), False, rank)
+
+
+def _descriptor(found):
+    """The mojolearn_strided of a described argument: the first of the objects it keeps (`_describe`'s (d, holder),
+    nested once per layout step). Read once per call where a word of it is needed (its rank, extents, dtype)."""
+    held = found.keep
+    while isinstance(held, tuple):
+        held = held[0]
+    return held
 
 
 def _strided_in(obj, arg):
@@ -959,24 +974,18 @@ def _laid_out(obj, arg, dtype=None):
                     "buffer protocol, or a list" % (arg, t.__name__))
 
 
-def _array_in(obj, accept, ndims, arg, integer_to=False):
-    """An array argument: by its dense pointer when the core reads it as it is (`_interface_in` / `_buffer_in`: an
-    accepted dtype, native order, C or Fortran order, a rank of `ndims`), else its strided descriptor (ABI 14: the
-    core converts once, refuses a rank in its words). `integer_to` is kept for the callers' signature: the core
-    decides every conversion now."""
+def _array_in(obj, arg, dense=None):
+    """Every array argument as its strided descriptor (lane py-thin, core10 M3): the core admits a dense array of an
+    accepted dtype BY POINTER from it, converts once otherwise and refuses a rank in its words. `dense` ((accept,
+    ndims)): only for the readers that take no descriptor (`_dense_in`), the dense pointer first."""
     # glue (doors-device-audit): inside `with resident():` every array argument of the block is kept referenced until
     # the block ends (the old block's pin), so its address is never reused for other words while the scope may hold a
     # device copy of it; one thread-local read per array argument outside a block
     pins = getattr(_RESIDENT_LOCAL, "pins", None)
     if pins is not None:
         pins.append(obj)
-    ai = getattr(obj, "__array_interface__", None)
-    if ai is not None:
-        found = _interface_in(obj, ai, accept, ndims, arg)
-        if found is not None:
-            return found
-    elif _has_buffer(obj):
-        found = _buffer_in(obj, accept, ndims, arg)
+    if dense is not None:
+        found = _dense_in(obj, dense[0], dense[1], arg)
         if found is not None:
             return found
     return _strided_in(obj, arg)
@@ -988,15 +997,6 @@ def _has_buffer(obj):
         return True
     except TypeError:
         return False
-
-
-def _matrix_in(X, arg="X"):
-    """X: a matrix (rows = samples, columns = features) by pointer, or copied once (THE COPY RULE)."""
-    return _array_in(X, _CORE_REALS, (2,), arg)
-
-
-def _vector_in(v, arg, accept, integer_to=False):
-    return _array_in(v, accept, (1,), arg, integer_to)
 
 
 # ---- SPARSE X (ABI 10, decision (g); capi/mojolearn_core.h `mojolearn_sparse`). An OPTIONAL integration by duck typing:
@@ -1055,15 +1055,15 @@ def _sparse_in(X, layout, arg="X"):
     keeps that CSR alive with the call."""
     X = _sparse_native(X)
     rows, cols = (int(s) for s in X.shape)
-    data = _vector_in(X.data, arg + ".data", _CORE_REALS)
+    data = _array_in(X.data, arg + ".data", (_CORE_REALS, (1,)))
     if layout == SPARSE_COO:
         coords = getattr(X, "coords", None)
         row, col = (coords[0], coords[1]) if coords is not None else (X.row, X.col)
-        minor = _vector_in(col, arg + ".col", _INDEX_DTYPES, integer_to=True)
-        major = _vector_in(row, arg + ".row", _INDEX_DTYPES, integer_to=True)
+        minor = _array_in(col, arg + ".col", (_INDEX_DTYPES, (1,)))
+        major = _array_in(row, arg + ".row", (_INDEX_DTYPES, (1,)))
     else:
-        minor = _vector_in(X.indices, arg + ".indices", _INDEX_DTYPES, integer_to=True)
-        major = _vector_in(X.indptr, arg + ".indptr", _INDEX_DTYPES, integer_to=True)
+        minor = _array_in(X.indices, arg + ".indices", (_INDEX_DTYPES, (1,)))
+        major = _array_in(X.indptr, arg + ".indptr", (_INDEX_DTYPES, (1,)))
     if (data.dtype | minor.dtype | major.dtype) & LAYOUT_STRIDED:
         raise TypeError("%s: a sparse matrix's data are float32, float64, int32 or int64 and its indices int32 or "
                         "int64, contiguous: the core's sparse descriptor takes them as they are" % arg)
@@ -1084,36 +1084,28 @@ def _x_given_in(X, arg="X"):
     """X of a method whose X dtype is "given" (ABI 11, audit-p3-n-prophet X4): the caller's array in ITS dtype, by
     pointer, as a vector or a matrix. ABI 14 (core-admission row 3): a datetime array of any unit (numpy datetime64, a
     pandas datetime column, a list of datetime / date) is DESCRIBED with its unit (`_strided_in`); the core converts it
-    to nanoseconds once. An int64 array is NEVER read as nanoseconds: it is int64."""
-    return _array_in(X, _GIVEN_CODES, (1, 2), arg)
+    to nanoseconds once. An int64 array is NEVER read as nanoseconds: it is int64. A dense vector or matrix goes by
+    its dense pointer (rows x cols): the core's X admission takes a strided rank-1 X only for a method with a vector
+    form, which no "given" method declares (FOR core in lane py-thin's RESULT)."""
+    return _array_in(X, arg, (_GIVEN_CODES, (1, 2)))
 
 
-def _x_in(X, arg="X", x3=False, xdtype=None):
-    """X of a fit or a call: a sparse matrix as its descriptor; for a method that takes X of rank 3 (`x3`: the
-    method's MOJOLEARN_INPUT_X3), a rank-3 array as n rows of t * f columns with its step count t; an X the manifest
-    gives as "given" (`_x_given_in`) or "C64" (complex64, converted once when it is not); else a dense matrix (THE
-    COPY RULE). A CNN's rank-4 images (n, c, h, w) go as their strided descriptor: the core lays them out as n rows
-    of c * h * w (lane thin7-core: the method's x form METHOD_X_IMAGES; was the reshape here)."""
+def _x_in(X, arg="X", xdtype=None):
+    """X of a fit or a call: a sparse matrix as its descriptor; an X the manifest gives as "given" (`_x_given_in`);
+    THE TABLE X; else its strided descriptor of any rank (a rank-3 X: the core reads its steps from the second
+    extent; a CNN's rank-4 images: the core lays them out as n rows of c * h * w; a complex64 X: the core converts
+    once when it is not). (lane py-thin, core10 M3: `_x3_in`, the `x3` argument and the C64 branch deleted.)"""
     layout = _sparse_layout(X)
     if layout is not None:
         return _sparse_in(X, layout, arg)
     if xdtype == "given":
-        # (lane thin6-core, item 1: a "given" X of rank 3, train_steps' ids, is no longer reshaped here: `_x_given_in`
-        # describes it as ONE rank-3 strided descriptor in its dtype, which the core admits as given, steps its second
-        # extent; was the (n, t * f) reshape of parity-nn W-NN17)
         return _x_given_in(X, arg)
-    if xdtype == "C64":
-        return _array_in(X, (DTYPE_C64,), (2,), arg)
-    if x3:
-        found = _x3_in(X, arg)
-        if found is not None:
-            return found
     # lane old-python-core r2 F8: an X whose columns are not all numbers is THE TABLE X (`_table_in`); a numeric one
-    # keeps the matrix path below (a list of rows is laid out by numpy once, as before)
+    # keeps the array path below (a list of rows, of any rank, is laid out by numpy once there)
     found = _table_in(X, arg)
     if found is not None:
         return found
-    return _matrix_in(X, arg)
+    return _array_in(X, arg)
 
 
 # ---- lane old-python-core r2 F8: THE TABLE X (capi/mojolearn_core.h MOJOLEARN_X_TABLE, mojolearn_table /
@@ -1365,8 +1357,8 @@ def _table_in(X, arg="X"):
         dated = arr.dtype.kind == "O" and arr.size and isinstance(arr.flat[0], _datetime.date)
         if arr.ndim != 2 or arr.dtype.kind not in "OUS" or dated:
             if dated:
-                return _matrix_in(X, arg)  # a list of datetime rows keeps its datetime64 layout (`_strided_in`)
-            found = _matrix_in(arr, arg)
+                return _array_in(X, arg)  # a list of datetime rows keeps its datetime64 layout (`_strided_in`)
+            found = _array_in(arr, arg)
             found.keep, found.copied = (found.keep, arr, X), True
             return found
         rows, cols = (int(s) for s in arr.shape)
@@ -1377,53 +1369,6 @@ def _table_in(X, arg="X"):
     block = (_Column * max(len(pieces), 1))(*pieces)
     table = _Table(rows, cols, len(pieces), ctypes.addressof(block), 0, 0)
     return _In(ctypes.addressof(table), rows, cols, X_TABLE, (table, block, keep), True, 2)
-
-
-X_STEPS_SHIFT = 16
-
-
-def _x3_in(X, arg="X"):
-    """X of rank 3 (samples x steps x features) by pointer as the core takes it (capi/mojolearn_core.h
-    MOJOLEARN_X_STEPS: n rows of t * f columns, row-major), with t in `steps`; ABI 14: described (strided, rank 3) when
-    it is not dense C order of a dtype the core reads (the core converts once). None when X is not of rank 3."""
-    if _np is not None:
-        arr = _laid_out(X, arg)  # (lane thin6-core, item 3: no caller's hook is invoked)
-        if arr.ndim != 3:
-            if arr is X or not hasattr(X, "__len__") or hasattr(X, "__array_interface__"):
-                return None
-            # a list (or another sequence) numpy has laid out once already: never a second time by the matrix rule
-            found = _matrix_in(arr, arg)
-            found.copied = found.copied or arr.base is None  # a DataFrame's block is a view: not a copy
-            return found
-        # lane thin6-core (item 1, thin5-core's `_x_in` rank-3 reshape): a rank-3 X is ONE strided descriptor of rank 3
-        # in every layout (the core admits it by pointer when dense, converts once otherwise, and reads its steps from
-        # the second extent: capi `_strided_in`); was this adapter's (n, t * f) reshape of a C-ordered X
-        found = _strided_in(arr, arg)
-        found.keep = (found.keep, X)
-        found.copied = found.copied or (arr is not X and arr.base is None)
-        return found
-    try:
-        mv = memoryview(X)
-    except TypeError:
-        return None
-    if mv.ndim != 3:
-        return None
-    return _strided_in(mv, arg)  # (lane thin6-core: described in every layout; the core takes it as above)
-
-
-def _pack_classes(named, classes):
-    """partial_fit's `classes` as its keyword (capi/mojolearn_core.h ABI 10, core/member_partial_classes.mojo): text
-    labels a TEXTS list, integer labels an exact INTEGERS array, other numbers an ARRAY."""
-    key = b"classes"
-    if isinstance(classes, (list, tuple)) and classes and all(isinstance(c, str) for c in classes):
-        _texts_value(named, key, list(classes))
-    elif _is_text_labels(classes):
-        _pack(named, key, classes, "list")
-    elif _is_integer_array(classes) or (isinstance(classes, (list, tuple)) and classes
-                                        and all(_is_int(c) and not _is_bool(c) for c in classes)):
-        _integers_value(named, key, classes if not isinstance(classes, (list, tuple)) else _int64_buffer(classes))
-    else:
-        _pack(named, key, classes, "array")
 
 
 def _int64_buffer(values, arg="classes"):
@@ -1437,15 +1382,8 @@ def _int64_buffer(values, arg="classes"):
         raise TypeError("%s holds a value that is not an int" % arg) from None
 
 
-def _y_in(y):
-    """ABI 14 (core-labels-out row 4): y AS THE CALLER HOLDS IT (passed with MOJOLEARN_CLASSES_GIVEN to a fit): text
-    labels as one TEXT buffer (`_labels_in`), any array by pointer or described; the core decides labels / targets /
-    as-given and every cast. (Deleted: `_target_in`'s int-to-float copy and the y_codes refusal: the core's.)"""
-    return _labels_in(y)[0]
-
-
 def _weights_in(w):
-    return _vector_in(w, "sample_weight", _FLOATS)
+    return _array_in(w, "sample_weight")
 
 
 # THE LABELS RULE (capi/mojolearn_core.h `classes`; ABI 14, core-labels-out rows 4-7: no adapter encodes, maps or
@@ -1454,8 +1392,6 @@ def _weights_in(w):
 # into one buffer of NUL-ended UTF-8 values (the join and the encode are single C-level passes: layout). predict on
 # TEXT labels answers the LABELS in a RESULT field (mojolearn_member_output_form: MOJOLEARN_CALL_FORM_RESULT), numeric
 # labels in the fit's dtype; the runtime keeps no classes_ and maps nothing.
-
-LABELS_TEXT = "text"
 
 
 def _is_text_labels(y):
@@ -1489,8 +1425,11 @@ def _text_buffer(values, arg="y"):
     return (joined + "\0").encode("utf-8", "surrogateescape"), n
 
 
-def _labels_in(y):
-    """(an _In of the labels, the label kind: LABELS_TEXT or the numeric dtype word)."""
+def _y_in(y):
+    """ABI 14 (core-labels-out row 4): y AS THE CALLER HOLDS IT (passed with MOJOLEARN_CLASSES_GIVEN to a fit; a
+    function's label array): text labels as one TEXT buffer, any other array its strided descriptor; the core decides
+    labels / targets / as-given and every cast. (lane py-thin: `_labels_in`, its unread label-kind answer and
+    LABELS_TEXT merged into this one reader.)"""
     if _is_text_labels(y):
         if getattr(getattr(y, "dtype", None), "kind", None) == "S":
             values = [v.decode("utf-8") for v in y.tolist()]  # bytes labels: once, as text
@@ -1498,18 +1437,17 @@ def _labels_in(y):
             values = y
         buf, n = _text_buffer(values)
         addr = ctypes.cast(c_char_p(buf), c_void_p).value
-        return _In(addr, n, 1, DTYPE_TEXT, buf, True, 1), LABELS_TEXT
+        return _In(addr, n, 1, DTYPE_TEXT, buf, True, 1)
     if isinstance(y, (list, tuple)) and _np is None:
         import array
         try:
             packed = array.array("q", y)
         except TypeError:
             packed = array.array("d", y)
-        found = _array_in(packed, _CORE_REALS, (1, 2), "y")
+        found = _array_in(packed, "y")
         found.copied = True
-        return found, found.dtype
-    found = _array_in(y, _CORE_REALS, (1, 2), "y")
-    return found, found.dtype
+        return found
+    return _array_in(y, "y")
 
 
 # ---- outputs
@@ -2129,32 +2067,16 @@ def _texts_value(named, key, items):
     named.push(key, _VALUE["texts"], integer=len(items), text=buf)
 
 
-def _integers_value(named, key, a):
-    """An INTEGERS value (ABI 10): exact int64 elements by pointer (a vector, or a matrix row-major: its column
-    count in `number`), from an integer array (copied once when it is not int64 C order)."""
-    _push_array_value(named, key, _VALUE["integers"], _array_in(a, (DTYPE_I64,), (1, 2), key.decode()))
-
-
-def _push_array_value(named, key, kind, found):
-    """One INTEGERS / DATETIMES / ARRAY value of an `_In`: dense row-major int64 / float64 by pointer, or (ABI 14,
-    core-admission W-ADM3) any other array as its strided descriptor with MOJOLEARN_VALUE_STRIDED or-ed into the kind
-    (a column-major, strided or other-dtype array: the core converts once; nothing is copied here)."""
+def _array_value(named, key, kind, x):
+    """THE ONE ARRAY VALUE: an INTEGERS (exact int64; | MOJOLEARN_VALUE_BOOLS a boolean mask), DATETIMES (any unit) or
+    ARRAY (float64, any rank) value as its strided descriptor with MOJOLEARN_VALUE_STRIDED: the core admits it in the
+    kind and converts once (a vector where the param takes a list). Nothing is copied here. (lane py-thin, core10 M3:
+    `_integers_value`, `_push_array_value`, `_datetimes_value` and `_pack_array`'s dense branch merged into this.)"""
+    found = _array_in(x, key.decode())
     named.keep.append(found.keep)
-    if found.dtype & (LAYOUT_COLUMN_MAJOR | LAYOUT_STRIDED):
-        if found.dtype & LAYOUT_COLUMN_MAJOR:
-            src = found.keep[0] if isinstance(found.keep, tuple) else found.keep
-            found = _strided_in(src, key.decode())  # a Fortran-order array: described (no copy)
-            named.keep.append(found.keep)
-        kind |= VALUE_STRIDED
     vector = found.ndim == 1
-    named.push(key, kind, number=0.0 if vector else float(found.cols), integer=found.rows * (1 if vector else found.cols),
-               tuple_addr=found.addr)
-
-
-def _datetimes_value(named, key, x):
-    """A DATETIMES value (ABI 11, MOJOLEARN_VALUE_DATETIMES 13). ABI 14 (core-admission row 3): a datetime array of
-    any unit DESCRIBED with its unit (MOJOLEARN_VALUE_STRIDED); the core converts it to nanoseconds once."""
-    _push_array_value(named, key, _DATETIMES_KIND, _strided_in(x, key.decode()))
+    named.push(key, kind | VALUE_STRIDED, number=0.0 if vector else float(found.cols),
+               integer=found.rows * (1 if vector else found.cols), tuple_addr=found.addr)
 
 
 def _is_integer_array(x):
@@ -2173,10 +2095,10 @@ def _bools_mask_value(named, key, x):
     if a.dtype.kind == "b":
         # (lane thin6-core, item 7: the bool array goes as it is, DESCRIBED (MOJOLEARN_VALUE_STRIDED, dtype BOOL): the
         # core converts it to its int64 0 / 1 once; was this adapter's astype(int64) copy)
-        _push_array_value(named, key, _VALUE["integers"] | VALUE_BOOLS, _array_in(a, (DTYPE_I64,), (1, 2), key.decode()))
+        _array_value(named, key, _VALUE["integers"] | VALUE_BOOLS, a)
         return True
     if a.dtype.kind in ("i", "u"):
-        _integers_value(named, key, a)
+        _array_value(named, key, _VALUE["integers"], a)
         return True
     return False
 
@@ -2267,19 +2189,25 @@ def _pack(named, key, x, vtype):
             # `_kind_phase`; was `_array_only`'s choice here)
             named.push(key, _VALUE["tuple"], number=0.0, integer=len(x),
                        tuple_addr=_doubles(named, [float(e) for e in x]))
-        elif _is_integer_array(x) and "array" not in (vtype.split("|") if vtype else ()):
-            # ABI 10: an integer array where the parameter takes a list (or a method keyword of no stated type):
-            # INTEGERS, exact (classes above 2**53, index lists); an "array" parameter keeps its float64 ARRAY form
-            _integers_value(named, key, x)
+        elif _is_integer_array(x):
+            # ABI 10: an integer array is INTEGERS by its TYPE, exact (classes above 2**53, index lists); the core makes
+            # it the param's ARRAY or list (lane py-thin, core10 M4: was a choice by the param's "array" type here)
+            _array_value(named, key, _VALUE["integers"], x)
         elif _is_text_labels(x) and not isinstance(x, (list, tuple)):
             # a numpy array of str (or object holding str): TEXTS, once
             values = [v.decode("utf-8") for v in x.tolist()] if x.dtype.kind == "S" else [str(v) for v in x.tolist()]
             _texts_value(named, key, values)
         elif getattr(getattr(x, "dtype", None), "kind", None) == "M" and _np is not None:
-            # ABI 11: a datetime array as DATETIMES (int64 nanoseconds, laid out as INTEGERS), converted once
-            _datetimes_value(named, key, x)
+            # ABI 11: a datetime array as DATETIMES (any unit, described; the core converts it to nanoseconds once)
+            _array_value(named, key, _DATETIMES_KIND, x)
         elif hasattr(x, "__array_interface__") or (_np is None and _has_buffer(x)):
-            _pack_array(named, key, x, vtype)
+            # an ARRAY (any rank, any dtype, described): the core converts it once to its float64 form and takes a
+            # vector as a list where the param takes a list (core/member_schema.mojo `_kind_phase`)
+            _array_value(named, key, _VALUE["array"], x)
+        elif isinstance(x, (tuple, list)):
+            # lane py-thin (core10 M5): a tuple / list that is not all numbers and not all str (a bool or a str among
+            # numbers) reaches the core as a TREE, which refuses it in the param's item words (was this TypeError)
+            _pack_tree(named, key, list(x))
         elif callable(x):
             # ABI 11 (decision (s)): a Python callable is never called; it travels as CALLABLE with its repr, and the
             # core refuses it in the parameter's own words (never this adapter)
@@ -2291,24 +2219,6 @@ def _pack(named, key, x, vtype):
                             "of numbers or of str, an array, a dict of numbers, an estimator, or a list of "
                             "estimators)" % (key.decode(), type(x).__name__))
     return named
-
-
-def _pack_array(named, key, x, vtype=None):
-    """An ARRAY value (a float64 matrix or vector, row-major: its elements, its column count; 0 for a vector). The core
-    takes a vector as a list of numbers where the parameter takes a list and not an array (lane thin7-core:
-    core/member_schema.mojo `_kind_phase`; was the manifest-type choice here). One float64 copy at most, once per call.
-    An array of rank 3 or more travels in the X_STEPS form (rows its leading axis, cols the rest flattened: a
-    per-filter (n_filters, n, n) state-space model array; audit-p3-n-seqss SN5)."""
-    a = _array_in(x, (DTYPE_F64,), (1, 2), key.decode())
-    vector = a.ndim == 1
-    if a.dtype & (LAYOUT_COLUMN_MAJOR | LAYOUT_STRIDED) or a.ndim >= 3:
-        # ABI 14 (core-admission W-ADM3): another dtype, a Fortran-order or strided array, a rank of 3 or more (the
-        # X_STEPS form's per-filter arrays): its descriptor, MOJOLEARN_VALUE_STRIDED; the core converts once
-        _push_array_value(named, key, _VALUE["array"], a)
-        return
-    named.keep.append(a.keep)
-    named.push(key, _VALUE["array"], number=0.0 if vector else float(a.cols),
-               integer=a.rows * (1 if vector else a.cols), tuple_addr=a.addr)
 
 
 def _pack_dict(named, key, x):
@@ -2355,27 +2265,25 @@ def _keywords(given):
 
 def _with_inputs(named, inputs):
     """A method's ARRAY-VALUED INPUTS passed as its named values (ABI 11, W2 decision (m); the manifest inputs
-    offer.KEYWORD_INPUTS): `inputs` a tuple of (name, value), None not given. partial_fit's / any method's `classes`
-    by `_pack_classes` (TEXTS, exact INTEGERS or an ARRAY); `lengths` exact INTEGERS; any other (a forecaster's
-    `exog`) an ARRAY, a rank-3 one in the X_STEPS form. Returns the named values (a new `_Named` when there were
-    none; `named` is never the shared empty one)."""
+    offer.KEYWORD_INPUTS): `inputs` a tuple of (name, value), None not given. `classes` and `lengths` as `_pack` sends
+    any value by its Python type (a list of str TEXTS, a str array TEXTS, an int array INTEGERS, floats an ARRAY; a
+    list of Python ints exact INTEGERS, as a function's ints_exact param): the core reads every form (lane py-thin,
+    core10 M4: `_pack_classes` and the "lengths" INTEGERS rule deleted). Any other (a forecaster's `exog`) an ARRAY,
+    described as the caller holds it. Returns the named values (a new `_Named` when there were none; `named` is never
+    the shared empty one)."""
     for key, value in inputs:
         if value is None:
             continue
         if named is None:
             named = _Named()
-        if key == "classes":
-            _pack_classes(named, value)
-        elif key == "lengths":
-            if isinstance(value, (list, tuple)):
-                value = _int64_buffer(value, "lengths")
-            _integers_value(named, b"lengths", value)
+        k = key.encode("utf-8")
+        if key == "classes" or key == "lengths":
+            if isinstance(value, (list, tuple)) and value and all(_is_int(e) and not _is_bool(e) for e in value):
+                _array_value(named, k, _VALUE["integers"], _int64_buffer(value, key))  # exact above 2**53
+            else:
+                _pack(named, k, value, "")
         else:
-            if not hasattr(value, "__array_interface__") and _np is not None and not _is_bool(value):
-                # a list / DataFrame laid out once (layout); its dtype is the core's to convert (`_pack_array` describes
-                # any dtype the ARRAY value does not take as it is). Lane thin6-core (item 7): was asarray(float64)
-                value = _laid_out(value, key)
-            _pack_array(named, key.encode("utf-8"), value, "array")
+            _array_value(named, k, _VALUE["array"], value)
     return named
 
 
@@ -2423,14 +2331,14 @@ def _columns(columns, names):
 
 def _with_columns(named, input_name, columns):
     """The columns of an input given one by one (`_Columns`) as the named ARRAY values "<input>.<k>", each by pointer
-    or described as the caller holds it (`_pack_array`: no conversion here). Once per call, over the input's few
+    described as the caller holds it (`_array_value`: no conversion here). Once per call, over the input's few
     columns. Returns the named values (a new `_Named` when there were none)."""
     for k, column in enumerate(columns):  # over the input's columns (a call's arguments), never data
         if column is None:
             continue
         if named is None:
             named = _Named()
-        _pack_array(named, ("%s.%d" % (input_name, k)).encode("utf-8"), column, "array")
+        _array_value(named, ("%s.%d" % (input_name, k)).encode("utf-8"), _VALUE["array"], column)
     return named
 
 
@@ -3395,7 +3303,7 @@ def _label_set_block(y):
             addrs[k] = ctypes.cast(c_char_p(buf), c_void_p).value
             dtypes[k] = DTYPE_TEXT
         else:
-            found, rank, shape = _function_array(entry, "y", _CORE_REALS)
+            found, rank, shape = _function_array(entry, "y", _CORE_REALS, block=True)
             # (its rank and shape as given: the core refuses a rank above 1 in its words)
             ext = (c_int64 * max(len(shape), 1))(*shape) if shape else (c_int64 * 1)(1)
             keep.append((found, ext))
@@ -3468,7 +3376,7 @@ def _block_arrays(specs, given, named_keys=None):
             continue
         inout = s[1] == _ARRAY_INOUT_ROLE
         accept = tuple(_ANY_TYPECODE.values()) if inout else (_accept_of(s[2]) if s[2] else _CORE_REALS)
-        found, rank, shape = _function_array(a, name, accept)
+        found, rank, shape = _function_array(a, name, accept, block=True)
         ext = (c_int64 * max(len(shape), 1))(*shape)
         keep.append((found, ext))
         addrs[k] = found.addr
@@ -3660,15 +3568,13 @@ class _Method:
                  "array_one",
                  # adapters3 (wire6 W6-3): a RESULT method of python_result "flat_dict" that is no admission
                  # (Sequential.layers): every field read, the dotted names and @nesting as Python's value (_nest_flat)
-                 "flat",
-                 # lane thin4-core (D1 a): the method states an x form (x_vector_row / _column, x_lead_rows,
-                 # x_any_rank): its dst is sized by mojolearn_member_output_form_x from X's descriptor
-                 "xform")
+                 # (lane py-thin, core10 M3: "xform" deleted: every call given X is sized from its descriptor)
+                 "flat")
 
     def __init__(self, estimator, name, shape, outputs=(), protocol=None, output_key=None, x_optional=False,
                  read_all=False, nested=None, result_object=None, xdtype=None, admit=False, arrays=(),
                  arrays_named=False, out_specs=(), texts=None, states=None, sparse_out=False,
-                 array_kw=None, absent=(), array_one=None, flat=False, xform=False):
+                 array_kw=None, absent=(), array_one=None, flat=False):
         """`outputs`: the names of a RESULT method's output fields, in the manifest's order; `protocol`: 'len',
         'iter', 'getitem' or 'call' for a method offered as Python's protocol; `output_key`: the key the old surface
         returns the output under (a dict of one entry); `x_optional`: X may be left out (a splitter's split).
@@ -3707,7 +3613,6 @@ class _Method:
         self.array_one = dict(array_one or {})
         self.absent = frozenset(absent)
         self.flat = flat
-        self.xform = xform
         # several outputs come back as one named tuple (tuple unpacking and attribute access), made once here
         self.result_type = (collections.namedtuple("%s_%s_result" % (estimator, name.strip("_")), self.outputs,
                                                    rename=True) if len(self.outputs) > 1 else None)
@@ -4832,9 +4737,9 @@ class _Estimator:
         object.__setattr__(self, name, value)
 
     def _assign_attribute(self, name, value):
-        """mojolearn_estimator_set_attribute: `value` described as every array argument is (by pointer, else its
-        strided descriptor: THE COPY RULE); the core checks the attribute, shape and dtype, converts once and copies."""
-        found = _matrix_in(value, name)
+        """mojolearn_estimator_set_attribute: `value` described as every array argument is (its strided descriptor:
+        THE COPY RULE); the core checks the attribute, shape and dtype, converts once and copies."""
+        found = _array_in(value, name)
         d = self.__dict__
         with d["_lock"]:
             rc = _set_attribute(self._NAME_B, self._live(), name.encode("utf-8"), found.addr, found.rows, found.cols,
@@ -5135,24 +5040,22 @@ class _Estimator:
         # audit runtime-decisions: X or y given as its columns (`_Columns`) goes as named arrays the core stacks
         X, y, cols_x, cols_y = _columns_apart(X, y)
         x = _NO_IN if (X is None and (cols_x is not None or not slot.inputs & _IN["X"])) else _x_in(
-            X, x3=slot.inputs & _IN["x3"], xdtype=slot.xdtype)
+            X, xdtype=slot.xdtype)
         # ABI 14 (core-labels-out row 4): y AS THE CALLER HOLDS IT, classes MOJOLEARN_CLASSES_GIVEN: the core routes it by
         # the method's schema inputs (labels encoded, targets cast, a y taken as given kept) and refuses in its words;
-        # a waiting set_params is applied by the core before the fit (core-params row 16)
+        # a waiting set_params is applied by the core before the fit (core-params row 16). A y is TEXT or described:
+        # the descriptor says its rank (lane py-thin: the dense y's LAYOUT_Y_MATRIX word went with the dense path)
         ya = _NO_IN if y is None or not slot.takes_y else _y_in(y)
         classes = CLASSES_GIVEN if ya.addr is not None else 0
-        # (lane adapters2: a DENSE y of rank 2 is a matrix even of one column, MOJOLEARN_LAYOUT_Y_MATRIX; a described y
-        # says its rank itself)
-        y_word = ya.dtype | (LAYOUT_Y_MATRIX if ya.ndim == 2 and not ya.dtype & LAYOUT_STRIDED else 0)
         wa = _NO_IN if w is None else _weights_in(w)
         # adapters3 (wire6 W6-1): X's column names as the reserved "feature_names_in" (none: the core forgets old ones)
         named = _call_values(kw, inputs, cols_x, cols_y, X) or _EMPTY
         n, keys, kinds, numbers, integers, texts, tuples, _h, keep = named.c()
-        steps = x.steps << X_STEPS_SHIFT  # MOJOLEARN_X_STEPS(t) for X of rank 3, 0 for a matrix
         # (adapters3, wire6 W6-2: a partial step asks for its warnings by MOJOLEARN_CALL_NOTICES; lane old-python-core
         # r2 F1: a whole fit asks too, for a column-vector y's DataConversionWarning, which the core raises for a fit of
-        # any family; a family that keeps fit notices reads them after the fit, below, as before)
-        flags = (OP_PARTIAL_FIT if slot.op == OP_PARTIAL_FIT else 0) | CALL_NOTICES | steps
+        # any family; a family that keeps fit notices reads them after the fit, below, as before. lane py-thin: a
+        # rank-3 X's steps are read by the core from its descriptor)
+        flags = (OP_PARTIAL_FIT if slot.op == OP_PARTIAL_FIT else 0) | CALL_NOTICES
         out = None
         dst, dst_rows, dst_cols, dst_dtype = None, 0, 0, 0
         rc = 0
@@ -5161,16 +5064,16 @@ class _Estimator:
             form = None
             if slot.fit_output:
                 # ABI 14 (core-labels-out rows 5, 7): the output's presented form, asked once (as member_outputs was)
-                form = self._output_form(h, slot.fit_output, SIZE_FIT_OUTPUT | steps, x.rows, x.cols, ya)
+                form = self._output_form(h, slot.fit_output, SIZE_FIT_OUTPUT, x.rows, x.cols, ya, x)
                 if form[7] != _W["CALL_FORM_RESULT"]:
                     out, dst = _empty(form[2], form[4:4 + form[3]])
                     dst_rows, dst_cols, dst_dtype = form[0], form[1], form[2]
             if form is not None and form[7] == _W["CALL_FORM_RESULT"]:
                 # TEXT labels: the core writes the LABELS into a RESULT field (no dst holds text; nothing mapped here)
-                out = self._result_call(h, slot.op, x, ya, wa, named, slot.fit_output | steps)
+                out = self._result_call(h, slot.op, x, ya, wa, named, slot.fit_output)
             else:
                 rc = _member_fit(d["_family"], h, x.addr, x.rows, x.cols, x.dtype, ya.addr, ya.rows, ya.cols,
-                                 y_word, wa.addr, wa.rows, wa.dtype, classes, flags, slot.fit_output, dst, dst_rows,
+                                 ya.dtype, wa.addr, wa.rows, wa.dtype, classes, flags, slot.fit_output, dst, dst_rows,
                                  dst_cols, dst_dtype, n, keys, kinds, numbers, integers, texts, tuples)
                 if rc and rc != NOTICED:
                     _raise("fit", rc)
@@ -5205,12 +5108,9 @@ class _Estimator:
             # labels' dtype before the fit; its rank 2 is Y_MATRIX as a dense y's)
             code = ya.dtype & 0xFF
             if ya.dtype & LAYOUT_STRIDED:
-                held = ya.keep
-                while isinstance(held, tuple):  # (the descriptor is the first of the objects the argument keeps)
-                    held = held[0]
                 # adapters3 (wire6 W6-7): the descriptor's element dtype in the low byte BESIDE
                 # MOJOLEARN_LAYOUT_STRIDED (the core reads `& 255`)
-                code = (held.dtype & 0xFF) | LAYOUT_STRIDED
+                code = (_descriptor(ya).dtype & 0xFF) | LAYOUT_STRIDED
             y_dtype = code | (LAYOUT_Y_MATRIX if ya.ndim == 2 else 0)
         if x is not None and x.addr is not None and x.dtype & LAYOUT_STRIDED:
             # lane thin4-core (D1 a): a method with an x form given X as its descriptor (any rank): the core sizes the
@@ -5316,7 +5216,7 @@ class _Estimator:
         """X of a call: absent for a method without X (or an optional X not given), else by the copy rule."""
         if X is None and (not slot.inputs & _IN["X"] or slot.x_optional):
             return _NO_IN
-        return _x_in(X, x3=slot.inputs & _IN["x3"], xdtype=slot.xdtype)
+        return _x_in(X, xdtype=slot.xdtype)
 
     def _apply(self, slot, X, y, w, kw, inputs=None):
         """One call of a fitted estimator by slot: a rows output sized by mojolearn_member_outputs and written by
@@ -5355,14 +5255,14 @@ class _Estimator:
             # ABI 14 (core-labels-out rows 5, 7): the core's presented form of the output (rows, cols, dtype, rank and
             # extents, call form), one call where mojolearn_member_outputs was: the fit's label dtype, a vector or a
             # matrix by the fit's y, a rank-3 output of a rank-3 X, TEXT labels answered in a RESULT (decided there)
-            # (lane thin4-core, D1 a: a method with an x form sends X's descriptor, one slot test for every other call)
-            form = self._output_form(h, slot.op, slot.flags | (x.steps << X_STEPS_SHIFT), rows_in, x.cols, ya,
-                                     x if slot.xform else None)
+            # (lane thin4-core, D1 a; lane py-thin, core10 M3: X is its descriptor whenever given, so every sizing call
+            # with X goes through mojolearn_member_output_form_x; the 8-word form is a call without X, or a TABLE /
+            # sparse / dense "given" X)
+            form = self._output_form(h, slot.op, slot.flags, rows_in, x.cols, ya, x)
             if form[7] == _W["CALL_FORM_RESULT"] or form[7] == CALL_FORM_LIST:
                 # (lane adapters-thin, row 1: MOJOLEARN_CALL_FORM_LIST, a fit of several outputs: the core answers one
                 # array per output in the RESULT; the list is read as the RESULT says, nothing cut here)
-                return self._result_call(h, slot.op, x, ya, _NO_IN, named,
-                                         slot.flags | (x.steps << X_STEPS_SHIFT))
+                return self._result_call(h, slot.op, x, ya, _NO_IN, named, slot.flags)
             rows, cols, code, rank = form[0], form[1], form[2], form[3]
             # (lane thin4-core, D1 a: the 17-word form's answer rank and extents in X's terms, words 8 .. 16: the dst is
             # allocated in X's shape, the same C-order bytes; a rank-0 answer is Python's scalar)
@@ -5423,7 +5323,7 @@ class _Estimator:
             rc = _member_call_named(d["_family"], h, slot.op, x.addr, x.rows, x.cols, x.dtype, ya.addr, ya.rows,
                                     ya.cols, ya.dtype, wa.addr, wa.rows, wa.dtype, n, keys, kinds, numbers, integers,
                                     texts, tuples, handles, *block[:6], 0, None, None, None,
-                                    None, (slot.fit_output if fit else slot.flags) | (x.steps << X_STEPS_SHIFT)
+                                    None, (slot.fit_output if fit else slot.flags)
                                     | CALL_NOTICES, byref(value), byref(result))
             # (read before any other call on this thread; wire6 W6-2: MOJOLEARN_NOTICED is success)
             text = _text_of_error("call_named", rc) if rc and rc != NOTICED else None
@@ -5560,7 +5460,7 @@ class _Estimator:
             rc = _member_call_named(d["_family"], h, slot.op, x.addr, x.rows, x.cols, x.dtype, None, 0, 0, 0, None, 0,
                                     0, n, keywords, kinds, numbers, integers, texts, tuples, handles, na, akeys, aaddr,
                                     aranks, ashapes, adtypes, *dst_args,
-                                    slot.flags | (x.steps << X_STEPS_SHIFT) | CALL_NOTICES, byref(value),
+                                    slot.flags | CALL_NOTICES, byref(value),
                                     byref(result))
             # (read before any other call on this thread; wire6 W6-2: MOJOLEARN_NOTICED is success)
             text = _text_of_error("call_named", rc) if rc and rc != NOTICED else None
@@ -5695,20 +5595,18 @@ class _Estimator:
         specs = tuple((key, 0, (), False, False) for key, _ in pairs)
         na, _k, aaddr, aranks, ashapes, adtypes, akeep = _block_arrays(specs, tuple(a for _, a in pairs))
         akeys = (c_char_p * na)(*[key.encode("utf-8") for key, _ in pairs]) if na else None
-        x = _NO_IN if (X is None and not slot.inputs & _IN["X"]) else _x_in(X, x3=slot.inputs & _IN["x3"],
-                                                                             xdtype=slot.xdtype)
+        x = _NO_IN if (X is None and not slot.inputs & _IN["X"]) else _x_in(X, xdtype=slot.xdtype)
         ya = _NO_IN if y is None or not slot.takes_y else _y_in(y)  # ABI 14: as the caller holds it
         wa = _NO_IN if w is None else _weights_in(w)
         # (adapters3, wire6 W6-1: X's column names as the reserved "feature_names_in")
         named = _with_feature_names(_keywords(rest), X) or _EMPTY
         n, keys, kinds, numbers, integers, texts, tuples, handles, keep = named.c()
-        steps = x.steps << X_STEPS_SHIFT
         with d["_lock"]:
             h = self._live()
             rc = _member_call_named(d["_family"], h, slot.op, x.addr, x.rows, x.cols, x.dtype, ya.addr, ya.rows,
                                     ya.cols, ya.dtype, wa.addr, wa.rows, wa.dtype, n, keys, kinds, numbers, integers,
                                     texts, tuples, handles, na, akeys, aaddr, aranks, ashapes, adtypes, 0, None,
-                                    None, None, None, (OP_PARTIAL_FIT if slot.op == OP_PARTIAL_FIT else 0) | steps
+                                    None, None, None, (OP_PARTIAL_FIT if slot.op == OP_PARTIAL_FIT else 0)
                                     | CALL_NOTICES, None, None)
             text = _text_of_error("call_named", rc) if rc and rc != NOTICED else None
             if text is not None:
@@ -5889,15 +5787,17 @@ class _Estimator:
         family = self.__dict__["_family"]
         na, akeys, aaddr, aranks, ashapes, adtypes = (0, None, None, None, None, None) if block is None else block[:6]
         xw = x.dtype
-        if (slot.op == OP_TRANSFORM or slot.op == OP_TRANSFORM + 1) and xw == DTYPE_F32 and not x.copied \
-                and _writable(x.keep):
-            # audit doors-data F (capi/mojolearn_core.h MOJOLEARN_ARRAY_INOUT on x_dtype): the caller's own float32 X,
-            # by pointer and writable, is marked so; the core alone decides whether to write it (copy=False)
+        if (slot.op == OP_TRANSFORM or slot.op == OP_TRANSFORM + 1) and xw == LAYOUT_STRIDED and not x.copied \
+                and _writable(x.keep[1]):
+            # audit doors-data F (capi/mojolearn_core.h MOJOLEARN_ARRAY_INOUT on x_dtype): the caller's own X, described
+            # and writable (a layout fact the core cannot see), is marked so; the core alone decides whether to write it
+            # (copy=False: a float32 X it admits by pointer; a converted X's copy is never the caller's). (lane py-thin:
+            # was a float32 dense-pointer test here, a dtype decision; X is always described now)
             xw |= ARRAY_INOUT
         if named is None and block is None:
             rc = _member_call(family, h, slot.op, x.addr, x.rows, x.cols, xw, ya.addr, ya.rows, ya.cols,
                               ya.dtype, wa.addr, wa.rows, wa.dtype, dst, rows, cols, code,
-                              slot.flags | (x.steps << X_STEPS_SHIFT) | CALL_NOTICES, value)
+                              slot.flags | CALL_NOTICES, value)
             if rc and rc != NOTICED:
                 _raise("call", rc)
             self._warn_noticed(h, rc, 4)  # (wire6 W6-2; the user's line: _call <- _apply <- the method)
@@ -5916,7 +5816,7 @@ class _Estimator:
         rc = _member_call_named(family, h, slot.op, x.addr, x.rows, x.cols, xw, ya.addr, ya.rows, ya.cols,
                                 ya.dtype, wa.addr, wa.rows, wa.dtype, n, keys, kinds, numbers, integers, texts, tuples,
                                 handles, na, akeys, aaddr, aranks, ashapes, adtypes, n_dst, dsts, ranks, shapes, dtypes,
-                                slot.flags | (x.steps << X_STEPS_SHIFT) | CALL_NOTICES, value, byref(result))
+                                slot.flags | CALL_NOTICES, value, byref(result))
         del block  # (the arrays' words were read through the block's pointers during the call)
         # the refusal text is read BEFORE any other call on this thread (capi/mojolearn_core.h THREADS: "read
         # mojolearn_core_last_error ... before that thread's next call that may refuse"); wire6 W6-2: MOJOLEARN_NOTICED
@@ -6566,11 +6466,14 @@ def _accept_of(names):
     return codes
 
 
-def _function_array(a, key, accept=_CORE_REALS):
-    """One array of a function as the core takes it: (_In, rank, shape). A number is rank 0, a vector rank 1, a
-    matrix rank 2 by the copy rule; an array of rank above 2 is row-major (C order) by pointer, else copied once.
-    `accept`: the dtype words passed as they are (the array's manifest dtypes; another is converted once). A
-    bfloat16 array (ml_dtypes' dtype, which numpy has not) is passed by pointer as BF16 where the array takes it."""
+def _function_array(a, key, accept=_CORE_REALS, block=False):
+    """One array of a function or of a method's array block as the core takes it: (_In, rank, shape). A number is
+    rank 0; text labels one TEXT buffer; a sparse matrix its descriptor. A FUNCTION's array of any rank is its strided
+    descriptor (core/function_call.mojo `_strided_views` admits a dense one by pointer, converts any other once; lane
+    py-thin, core10 M3: the rank > 2 dense branches deleted for functions). A method's array BLOCK (`block`:
+    member_array_block / member_call_label_sets read raw words, no descriptor; FOR core in lane py-thin's RESULT) goes
+    by its dense pointer in an `accept` dtype, else described. A bfloat16 array (ml_dtypes' dtype, which numpy has
+    not) is passed by pointer as BF16 where the array takes it."""
     if DTYPE_BF16 in accept and getattr(getattr(a, "dtype", None), "name", None) == "bfloat16" \
             and hasattr(a, "__array_interface__"):
         if not a.flags.c_contiguous:
@@ -6588,12 +6491,16 @@ def _function_array(a, key, accept=_CORE_REALS):
     if _is_text_labels(a):
         # ABI 10 (decision (c)): an array of str labels (a metric's y_true / y_pred) as TEXT, rank 1: the values'
         # UTF-8 bytes, each followed by a NUL, in one buffer (one join, one encode)
-        found, _kind = _labels_in(a)
+        found = _y_in(a)
         return found, 1, (found.rows,)
     layout = _sparse_layout(a)
     if layout is not None:
         found = _sparse_in(a, layout, key)  # ABI 10: a sparse matrix as its descriptor (rank 2)
         return found, 2, (found.rows, found.cols)
+    if not block:
+        found = _array_in(a, key)
+        d = _descriptor(found)
+        return found, d.rank, tuple(d.extents[:d.rank])
     ai = getattr(a, "__array_interface__", None)
     ndim = len(ai["shape"]) if ai is not None else (getattr(a, "ndim", None) if hasattr(a, "ndim") else None)
     if ndim is None:
@@ -6604,7 +6511,7 @@ def _function_array(a, key, accept=_CORE_REALS):
             ndim = memoryview(a).ndim
     if ndim <= 2:
         # ABI 11: the array's own dtypes by pointer (U8, U32, I8, C64, C128 where the manifest names them)
-        found = _array_in(a, accept, (1, 2), key, integer_to=True)
+        found = _array_in(a, key, (accept, (1, 2)))
         return found, found.ndim, (found.rows,) if found.ndim == 1 else (found.rows, found.cols)
     if _np is None:
         mv = memoryview(a)
@@ -6665,7 +6572,7 @@ def _function_call(f, arrays, values, outs=()):
             if key in f.ints_exact and isinstance(v, (list, tuple)) and v \
                     and all(_is_int(e) and not _is_bool(e) for e in v):
                 # (leftovers3 W-LO12: ints only, INTEGERS; one float item and the list is NUMBERS, as `_pack` sends it)
-                _integers_value(named, key.encode("utf-8"), _int64_buffer(v, key))
+                _array_value(named, key.encode("utf-8"), _VALUE["integers"], _int64_buffer(v, key))
                 continue
             # (ABI 14, core-params W8: a json_text param's structured value is ONE TREE value; the core writes its JSON)
             _pack_value(named, key.encode("utf-8"), v, f.types.get(key, ""),

@@ -213,7 +213,16 @@ def test_given_and_complex_x():
     text = estimators_text(manifest(estimator("G", methods=[given]),
                                     estimator("C", methods=[method("fit", inputs=(inp("X", dtype="C64"),))])))
     assert "_Method('G', 'fit', 0, xdtype='given')" in text
-    assert "_Method('C', 'fit', 0, xdtype='C64')" in text
+    # (lane py-thin, core10 M3: a C64 X is its strided descriptor like any X: the core converts it; no slot word)
+    assert "_Method('C', 'fit', 0)" in text
+
+
+def test_x_form_methods_emit_no_xform_word():
+    # (lane py-thin, core10 M3: every X is a descriptor, so every sizing call with X takes the x form: no slot word)
+    m = method("forward", op="PREDICT", inputs=("X",), form="rows", shape="[n,d]", x_lead_rows=True)
+    text = estimators_text(manifest(estimator("L", methods=[method(), m])))
+    assert "_M_L_forward = _Method(" in text
+    assert "xform" not in text
 
 
 # ---- feature 16: protocol call, python_name / python_positional, construct_input, python_def, nested_result

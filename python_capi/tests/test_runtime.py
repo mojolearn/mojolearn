@@ -161,37 +161,24 @@ def test_an_unfitted_attribute_is_not_there():
 
 
 def test_view_or_copy():
-    a = rt._matrix_in(X)
-    assert not a.copied and a.dtype == rt.DTYPE_F64
+    # lane py-thin (core10 M3): every array is ONE strided descriptor of the caller's own memory, never copied here:
+    # the core admits a dense one of an accepted dtype by pointer and converts any other once
     f = np.asfortranarray(X)
-    a = rt._matrix_in(f)
-    assert not a.copied and a.dtype == rt.DTYPE_F64 | rt.LAYOUT_COLUMN_MAJOR
-    a = rt._matrix_in(X.astype(np.float32))
-    assert not a.copied and a.dtype == rt.DTYPE_F32
-    a = rt._matrix_in(np.round(X * 4).astype(np.int64))
-    assert not a.copied and a.dtype == rt.DTYPE_I64
     tall = np.zeros((2 * X.shape[0], X.shape[1]))
     tall[::2] = X
-    assert rt._matrix_in(tall[::2]).copied  # strided with gaps: copied once
-    assert rt._matrix_in(X.astype(np.float16)).copied  # another dtype: copied once into float64
-    assert rt._matrix_in(X.tolist()).copied  # a list: copied once
     big_endian = X.astype(">f8")
-    assert rt._matrix_in(big_endian).copied
-    with pytest.raises(ValueError, match="2D"):
-        rt._matrix_in(X[:, 0])
-    reversed_rows = X[::-1]  # negative strides: copied once into C order, never read backwards
-    a = rt._matrix_in(reversed_rows)
-    assert a.copied and a.dtype == rt.DTYPE_F64
-    every_other_column = np.asfortranarray(X)[:, ::2]  # Fortran order with gaps: copied once
-    assert rt._matrix_in(every_other_column).copied
+    reversed_rows = X[::-1]
     read_only = X.copy()
-    read_only.setflags(write=False)  # X is const for the core: a read-only array passes by pointer
-    a = rt._matrix_in(read_only)
-    assert not a.copied and a.addr == read_only.__array_interface__["data"][0]
-    a = rt._matrix_in(X)
-    assert a.addr == X.__array_interface__["data"][0]  # the very buffer, no copy
-    one_row = np.asfortranarray(X[:1])  # one row in either order is the same layout: no layout bit
-    assert rt._matrix_in(one_row).dtype == rt.DTYPE_F64
+    read_only.setflags(write=False)
+    for a in (X, f, X.astype(np.float32), np.round(X * 4).astype(np.int64), tall[::2], X.astype(np.float16),
+              big_endian, reversed_rows, np.asfortranarray(X)[:, ::2], read_only, X[:, 0]):
+        found = rt._array_in(a, "X")
+        assert found.dtype == rt.LAYOUT_STRIDED and not found.copied
+        d = found.keep[0]
+        assert d.data == a.__array_interface__["data"][0] and d.rank == a.ndim  # the caller's memory, its rank
+        assert list(d.strides[:a.ndim]) == list(a.strides)
+    assert rt._array_in(big_endian, "X").keep[0].flags & rt._W["STRIDED_SWAP"]
+    assert rt._array_in(X.tolist(), "X").copied  # a list: laid out once (a list has no memory)
     m = kmeans().fit(X)
     p = m.predict(X)
     assert p.dtype == np.int32 and p.shape == (X.shape[0],)
@@ -544,10 +531,14 @@ def test_texts_and_integers_value_kinds():
     assert named.kinds == [rt._VALUE["texts"]] and named.integers == [2]
     assert named.texts[0] == b"a\0bc\0"
     named = rt._pack(rt._Named(), b"k", np.asarray([1, 2 ** 60], dtype=np.int64), "list|None")
-    assert named.kinds == [rt._VALUE["integers"]] and named.integers == [2]
+    assert named.kinds == [rt._VALUE["integers"] | rt.VALUE_STRIDED] and named.integers == [2]
     named = rt._pack(rt._Named(), b"k", np.asarray([1, 2], dtype=np.int64), "array|None")
-    # an "array" parameter keeps its ARRAY form; ABI 14: an int64 array is described (strided), the core converts it
+    # lane py-thin (core10 M4): an int array is INTEGERS by its type, described; the core makes it the param's ARRAY
+    assert named.kinds == [rt._VALUE["integers"] | rt.VALUE_STRIDED]
+    named = rt._pack(rt._Named(), b"k", np.asarray([1.5, 2.0]), "array|None")
     assert named.kinds == [rt._VALUE["array"] | rt.VALUE_STRIDED]
+    named = rt._pack(rt._Named(), b"k", (1.0, "a", 2.0), "tuple")
+    assert named.kinds == [rt._TREE_KIND]  # (core10 M5: a mixed tuple is a TREE; the core refuses it in words)
     with pytest.raises(ValueError, match="NUL"):
         rt._pack(rt._Named(), b"k", ["a\0b"], "list")
 
@@ -555,8 +546,11 @@ def test_texts_and_integers_value_kinds():
 def test_arrays_the_core_converts_are_described_never_copied():
     # ABI 14 (core-admission rows 1-3): another dtype, a strided view, a datetime of any unit: one descriptor, no copy
     for a in (np.asarray([[True, False]]), np.zeros((3, 4))[:, ::2], np.asarray(["2020-01-01"], "datetime64[D]")):
-        found = rt._array_in(a, rt._CORE_REALS, (1, 2), "X")
+        found = rt._array_in(a, "X")
         assert found.dtype & rt.LAYOUT_STRIDED and not found.copied
+    # the readers that take no descriptor (a dst, a sparse part, a method's array block) keep the dense pointer
+    dense = rt._array_in(X, "X", (rt._CORE_REALS, (1, 2)))
+    assert dense.dtype == rt.DTYPE_F64 and dense.addr == X.__array_interface__["data"][0]
     d = rt._strided_in(np.asarray(["2020-01-01"], "datetime64[s]"), "t").keep[0]
     assert d.dtype == rt._W["DTYPE_DATETIME"] and d.unit == 7 and d.rank == 1
 
@@ -710,13 +704,19 @@ def test_text_labels_transform_through_the_core():
         assert list(enc.inverse_transform(np.asarray([1, 0, 2], dtype=np.int32))) == ["b", "a", "c"]
 
 
-def test_rank_3_x_is_passed_with_its_steps():
+def test_rank_3_x_is_one_descriptor_whose_steps_the_core_reads():
+    # lane py-thin (core10 M3): no steps word here; the core reads t from the descriptor's second extent
     X3 = np.arange(2 * 3 * 4, dtype=np.float32).reshape(2, 3, 4)
-    found = rt._x_in(X3, x3=True)
-    assert (found.rows, found.cols, found.steps, found.copied) == (2, 12, 3, False)
-    assert found.addr == X3.__array_interface__["data"][0]  # by pointer
-    assert rt._x_in(X3[:, ::-1, :], x3=True).copied  # strided: copied once into C order
-    assert rt._x_in(X, x3=True).steps == 0  # a matrix stays a matrix
+    found = rt._x_in(X3)
+    d = found.keep[0]
+    assert found.dtype == rt.LAYOUT_STRIDED and not found.copied and not hasattr(found, "steps")
+    assert d.rank == 3 and list(d.extents[:3]) == [2, 3, 4] and d.data == X3.__array_interface__["data"][0]
+    assert not rt._x_in(X3[:, ::-1, :]).copied  # strided: described as it is; the core converts once
+    found = rt._x_in(X3.tolist())  # a rank-3 list: laid out once (through the table test), rank 3
+    held = found.keep
+    while isinstance(held, tuple):  # (the descriptor is the first of the objects the argument keeps)
+        held = held[0]
+    assert found.dtype == rt.LAYOUT_STRIDED and found.copied and held.rank == 3
 
 
 # ---- audit-w2-gen/py: the old package's forms and the ABI 11 lifetime rules
