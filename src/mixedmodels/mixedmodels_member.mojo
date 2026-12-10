@@ -64,7 +64,6 @@ that compile this file share it. SERIAL BY NATURE here: the store's bookkeeping,
 (the finite scans and the label encoder run across the host's cores inside), the coefficient table (p words); the
 fits are the entries' own parallel work (groups in leaves over the cores, or the device).
 """
-from std.sys.info import size_of
 from std.memory import unsafe_memcpy, bitcast
 from core.member_abi import (
     MemberCall, MemberMatrix, MEMBER_F64, MEMBER_I64, MEMBER_U8,
@@ -77,7 +76,7 @@ from core.member_abi import (
 from core.member_families import MEMBER_FAMILY_MIXEDMODELS
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
-from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
+from core.member_store import MemberStore
 from core.entry_table import entry_ref_call
 from core.host_finite_scan import host_all_finite_f64
 from core.labels_native_api import LabelsPrepareRequest
@@ -215,8 +214,7 @@ def _kind_name(kind: Int) -> String:
 
 
 struct MixedMemberSlot(Copyable, Movable, Defaultable):
-    var generation: Int
-    var live: Bool
+    # the store's words (generation, live) are the cell's (core/member_store.mojo, lane store-rollout 2026-12-10)
     var fitted: Bool
     var kind: Int
     var params: List[Float64]           # the NEW words (the data included)
@@ -227,8 +225,6 @@ struct MixedMemberSlot(Copyable, Movable, Defaultable):
     var dtypes: List[Int]               # each block's MEMBER_* dtype (MEMBER_F64 but groups_: its labels' own)
 
     def __init__(out self):
-        self.generation = 0
-        self.live = False
         self.fitted = False
         self.kind = 0
         self.params = List[Float64]()
@@ -239,29 +235,13 @@ struct MixedMemberSlot(Copyable, Movable, Defaultable):
         self.dtypes = List[Int]()
 
 
-struct MixedMemberStore(Defaultable, Movable):
-    var synchronization: List[Int64]
-    var chunks: List[List[MixedMemberSlot]]
-    var free: List[Int]
-    var count: Int
-
-    def __init__(out self):
-        # Side-effect-free even when the process slot's initializers race.
-        self.synchronization = List[Int64](length=2, fill=0)
-        self.chunks = List[List[MixedMemberSlot]]()
-        self.free = List[Int]()
-        self.count = 0
-
-
-comptime _STORE = SharedSlot[MixedMemberStore, "MojolearnMixedModelsMemberStoreV1", 1]
+# THE STORE (lane store-rollout, 2026-12-10): core/member_store.mojo, the process this file carried as
+# MixedMemberStore / _slot_address / _lookup and the store half of _mint (same lock, same handle words, same refusals;
+# FREE's lists are freed after the unlock). V2: the store became MemberStoreTable[MixedMemberSlot] (generation / live
+# moved from the slot to the store's cell); name and version moved together.
+comptime _STORE = MemberStore[MixedMemberSlot, "MojolearnMixedModelsMemberStoreV2", 2, "mixed-models", _CHUNK, _INDEX_SPAN]
 comptime _SlotPtr = MutPointer[MixedMemberSlot, MutUntrackedOrigin]
 comptime _CallPtr = MutPointer[MemberCall, MutUntrackedOrigin]
-
-
-def _slot_address(index: Int) raises -> Int:
-    # Under the store's lock; a chunk's buffer never grows.
-    var store = _STORE.get_or_create_ptr()
-    return Int(store[].chunks[index // _CHUNK].unsafe_ptr()) + (index % _CHUNK) * size_of[MixedMemberSlot]()
 
 
 def _empty_blocks(slot: _SlotPtr):
@@ -273,63 +253,21 @@ def _empty_blocks(slot: _SlotPtr):
 
 
 def _mint(words: F64P, count: Int, kind: Int) raises -> Int:
-    var store = _STORE.get_or_create_ptr()
-    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
-    shared_slot_lock(lock)
-    try:
-        var index = -1
-        if len(store[].free) > 0:
-            index = store[].free.pop()
-        else:
-            if store[].count >= _INDEX_SPAN - 1:
-                raise Error("RuntimeError: mojolearn: too many live mixed-models member states")
-            if store[].count == len(store[].chunks) * _CHUNK:
-                store[].chunks.append(List[MixedMemberSlot](length=_CHUNK, fill=MixedMemberSlot()))
-            index = store[].count
-            store[].count += 1
-        var slot = _SlotPtr(unsafe_from_address=_slot_address(index))
-        slot[].generation += 1
-        slot[].live = True
-        slot[].fitted = False
-        slot[].kind = kind
-        var params = List[Float64](unsafe_uninit_length=count)
-        if count > 0:
-            # the NEW words, data included: one copy; a LENT array's data is not in them (one address word: lane LENT,
-            # read in the caller's memory at every fit and predict, core/member_lent.mojo)
-            unsafe_memcpy(dest=params.unsafe_ptr(), src=words, count=count)
-        slot[].params = params^
-        _empty_blocks(slot)
-        return slot[].generation * _INDEX_SPAN + index + 1
-    finally:
-        shared_slot_unlock(lock)
-
-
-def _lookup(handle: Int, release: Bool) raises -> Int:
-    """The slot address of a live handle; a released, foreign or made-up handle is refused (never a stale read)."""
-    var store = _STORE.get_or_create_ptr()
-    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
-    shared_slot_lock(lock)
-    try:
-        var index = handle % _INDEX_SPAN - 1
-        if handle <= 0 or index < 0 or index >= store[].count:
-            raise Error("NotFittedError: this member state was released or never created")
-        var address = _slot_address(index)
-        var slot = _SlotPtr(unsafe_from_address=address)
-        if not slot[].live or slot[].generation != handle // _INDEX_SPAN:
-            raise Error("NotFittedError: this member state was released or never created")
-        if release:
-            slot[].live = False
-            slot[].fitted = False
-            slot[].params = List[Float64]()
-            slot[].scalars = List[Float64]()
-            slot[].blocks = List[List[Float64]]()
-            slot[].rows = List[Int]()
-            slot[].cols = List[Int]()
-            slot[].dtypes = List[Int]()
-            store[].free.append(index)
-        return address
-    finally:
-        shared_slot_unlock(lock)
+    """A new state holding the NEW words and empty blocks (built here, outside the store's lock; the five block lists
+    as `_empty_blocks` writes them)."""
+    var state = MixedMemberSlot()
+    state.kind = kind
+    var params = List[Float64](unsafe_uninit_length=count)
+    if count > 0:
+        # the NEW words, data included: one copy; a LENT array's data is not in them (one address word: lane LENT,
+        # read in the caller's memory at every fit and predict, core/member_lent.mojo)
+        unsafe_memcpy(dest=params.unsafe_ptr(), src=words, count=count)
+    state.params = params^
+    state.blocks = List[List[Float64]](length=MM_BLOCKS, fill=List[Float64]())
+    state.rows = List[Int](length=MM_BLOCKS, fill=0)
+    state.cols = List[Int](length=MM_BLOCKS, fill=0)
+    state.dtypes = List[Int](length=MM_BLOCKS, fill=MEMBER_F64)
+    return _STORE.mint(state^)
 
 
 # ---------------------------------------------------------------- the data the construction packed
@@ -1136,19 +1074,19 @@ def _mixedmodels_member(operation: Int, address: Int) raises -> Int:
     if operation == MEMBER_OP_CAPABILITIES:
         if call[].state == 0:
             return _CAPABILITIES
-        var s = _SlotPtr(unsafe_from_address=_lookup(call[].state, False))
+        var s = _SlotPtr(unsafe_from_address=_STORE.lookup(call[].state))
         return 0 if mm_is_spec(s[].kind) else _CAPABILITIES
     if operation == MEMBER_OP_NEW:
         _new(call)
         return 0
     if operation == MEMBER_OP_FREE:
-        _ = _lookup(call[].state, True)
+        _ = _STORE.release(call[].state)  # the state's lists are freed here, after the store's unlock
         call[].state = 0
         return 0
     if operation == MEMBER_OP_OUTPUTS:
         # every output of this family is a RESULT (data-sized: the fit's p, n and groups), read by name after the call
         member_unsupported("a mixed-models member", operation)
-    var slot = _SlotPtr(unsafe_from_address=_lookup(call[].state, False))
+    var slot = _SlotPtr(unsafe_from_address=_STORE.lookup(call[].state))
     var kind = slot[].kind
     if mm_is_spec(kind):
         # a specification is a value (passed as `family` / `cov_struct`), never fitted or called: Python's object
