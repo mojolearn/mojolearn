@@ -47446,7 +47446,7 @@
   },
   {
    "name": "py173_gpr_surface_refusals",
-   "fixture": "test_parity_gaussian_process.py:232-260 (archive) test_surface_refusals, test_a_two_dimensional_y_is_refused, test_unfitted_covariance_and_sample_y_are_refused on 32 x 2 rows (lcg for the old draw): optimizer='fmin_l_bfgs_b' with n_restarts_optimizer=3 and no seed 'random_state'; copy_X_train=False NotImplementedError 'copy_X_train'; random_state=-1 'random_state'; alpha=nan 'alpha' (each a fit-stage value, refused at fit); kernel='rbf' TypeError 'composition' (a kind the make refuses, as py168's normalize_y); Matern(nu=0.7) 'nu' (Matern's nu is construct-stage); a (32, 1) y ValueError; predict(return_cov=True) and sample_y before fit 'fit'. The callable optimizer is the Python adapter's; normalize_y='yes' is case py168 (checks-a missing-python 173)",
+   "fixture": "test_parity_gaussian_process.py:232-260 (archive) test_surface_refusals, test_a_two_dimensional_y_is_refused, test_unfitted_covariance_and_sample_y_are_refused on 32 x 2 rows (lcg for the old draw): optimizer='fmin_l_bfgs_b' with n_restarts_optimizer=3 and no seed 'random_state'; copy_X_train=False NotImplementedError 'copy_X_train'; random_state=-1 'random_state'; alpha=nan 'alpha' (each a fit-stage value, refused at fit); kernel='rbf' TypeError 'composition'; Matern(nu=0.7) 'nu' (lane fix-convc: both at the GPR's fit, as the old test refused them: core/schema/gp.json kernel stage 'fit', gp_kernels.json nu 'refused at fit'; the case had expected the makes refused); return_cov=True is the C method predict_cov (gp.json predict's note: the flags select the method); a (32, 1) y ValueError; predict(return_cov=True) and sample_y before fit 'fit'. The callable optimizer is the Python adapter's; normalize_y='yes' is case py168 (checks-a missing-python 173)",
    "calls": [
     {
      "make": {
@@ -47663,7 +47663,13 @@
        }
       ]
      },
-     "as": "$e",
+     "as": "$e"
+    },
+    {
+     "method": "fit",
+     "on": "$e",
+     "arrays": [{"key": "X", "dtype": "F32", "shape": [32, 2], "fill": {"rule": "lcg", "seed": 6, "lo": 0, "hi": 1}},
+                {"key": "y", "dtype": "F32", "shape": [32], "fill": {"rule": "lcg", "seed": 7, "lo": 0, "hi": 1}}],
      "refusal": {
       "contains": [
        "TypeError",
@@ -47687,7 +47693,25 @@
        }
       ]
      },
-     "as": "$f",
+     "as": "$f"
+    },
+    {
+     "make": {
+      "estimator": "GaussianProcessRegressor",
+      "construct": [
+       {
+        "param": "kernel",
+        "ref": "$f"
+       }
+      ]
+     },
+     "as": "$fm"
+    },
+    {
+     "method": "fit",
+     "on": "$fm",
+     "arrays": [{"key": "X", "dtype": "F32", "shape": [32, 2], "fill": {"rule": "lcg", "seed": 6, "lo": 0, "hi": 1}},
+                {"key": "y", "dtype": "F32", "shape": [32], "fill": {"rule": "lcg", "seed": 7, "lo": 0, "hi": 1}}],
      "refusal": {
       "contains": "nu"
      }
@@ -47761,15 +47785,8 @@
      "as": "$h"
     },
     {
-     "method": "predict",
+     "method": "predict_cov",
      "on": "$h",
-     "values": [
-      {
-       "key": "return_cov",
-       "kind": "bool",
-       "integer": 1
-      }
-     ],
      "arrays": [
       {
        "key": "X",

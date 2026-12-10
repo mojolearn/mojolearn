@@ -794,6 +794,14 @@ def member_state_fit(entry: MemberStatePtr, mut call: MemberCall, operation: Int
     # One AND and one compare for every fit that uses neither
     var y_matrix = member_present_take_y_matrix(call.y)
     var y_word = (call.y.dtype & 255) if call.y.supplied() else -1
+    # lane fix-convc: GaussianProcessRegressor refuses a MATRIX y, even one column, as the old door did before any cast
+    # (e8b04101e1^ bindings/gpr_member_public_door.mojo:643-648; archived test_parity_gaussian_process.py
+    # test_a_two_dimensional_y_is_refused): the column-vector ravel below is scikit-learn's rule, which the old GP fit
+    # never applied. CARE: one Bool test for every fit given a vector y; a name compare only for a matrix y
+    if y_matrix and call.y.supplied() and entry[].record.name == "GaussianProcessRegressor":
+        raise Error("ValueError: mojolearn GaussianProcessRegressor: y must be 1-D, got 2-D shape (" + String(call.y.rows)
+            + ", " + String(call.y.cols) + "); multi-target GP fits are not implemented (the n_targets refusal in "
+            + "__init__ is this same boundary)")
     # lane old-python-core r2 F12 (old bindings/trees_public_meta_door.mojo:3032 `_multioutput_y`, :3484, :3525): a
     # MultiOutputRegressor / MultiOutputClassifier FIT refuses a 1-D y (one column given without MEMBER_Y_MATRIX) in
     # scikit-learn's words, before anything reads it (the member's own check admits y.cols == 1 and never sees the
