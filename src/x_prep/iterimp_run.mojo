@@ -83,6 +83,7 @@ from x_prep.prep_encode_kbins_run import enc_seed_words
 from x_prep.prep_encode_imputer_run import (
     ImputerFit, ImputerApply, imputer_fit_stage, imputer_transform_stage, imputer_transform_stage_kept)
 from core.prep_kinds import IMP_CONSTANT  # audit layer-ens: moved from x_prep/prep_encode_imputer_run.mojo
+from core.meta_iterimp_words import IterImpHeldStep  # audit layer-ens: moved there unchanged
 from core.normal_dist_helpers_run import truncnorm_draws
 from core.member_class_weight import member_cw_from_values, member_cw_values_refusal
 from core.member_abi import (
@@ -1412,28 +1413,9 @@ def iterimp_member_rounds[R: IterImpRunner](mut runner: R, r: IterImpFit, mut pl
 
 
 # ---------------------------------------------------------------- transform with a supplied estimator
-struct IterImpHeldStep(Copyable, Movable):
-    """One fitted step of a supplied estimator for transform: feature `j`,
-    its neighbour list `nbl`, and the HELD member state of the step's fitted
-    estimator (`plan`, `state`: bindings/member_held_door.mojo, read once
-    per transform by the door's UNPACK; the estimator owns it). A
-    classifier step (set by the door after construction): its ascending
-    class values `classes` (empty for a regressor) and the element type of
-    its predicted codes `code_dtype`."""
-    var j: Int
-    var nbl: List[Int]
-    var plan: MemberPlan
-    var state: Int
-    var classes: List[Float32]
-    var code_dtype: Int
-
-    def __init__(out self, j: Int, var nbl: List[Int], var plan: MemberPlan, state: Int):
-        self.j = j
-        self.nbl = nbl^
-        self.plan = plan^
-        self.state = state
-        self.classes = List[Float32]()
-        self.code_dtype = MEMBER_I32
+# `IterImpHeldStep` (one fitted step of a supplied estimator) lives in core/meta_iterimp_words.mojo (audit layer-ens,
+# 2026-12-10: moved unchanged, so the Ensemble member and its IterativeImputer seam name the type without importing
+# this run); imported at the top of this file
 
 
 def iterimp_member_transform[R: IterImpRunner](mut runner: R, r: IterImpApply, steps: List[IterImpHeldStep],

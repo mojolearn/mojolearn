@@ -14,7 +14,7 @@ nothing per row, per round or per feature. Ids: core/seam_ids_u3.mojo.
 """
 from core.native_descriptor_abi import NativeDescriptorCall
 from core.seam_ids_u3 import SEAM_META_ENSEMBLE_ENTRY, SEAM_META_ITERIMP_ADOPT
-from x_prep.iterimp_run import IterImpHeldStep
+from core.meta_iterimp_words import IterImpHeldStep  # audit layer-ens: moved from x_prep/iterimp_run.mojo
 from ensemble.ensemble_member import ensemble_member_v2, meta_iterimp_adopt
 
 
