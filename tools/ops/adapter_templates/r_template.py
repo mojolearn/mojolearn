@@ -73,8 +73,9 @@ RUNTIME_EXPORTS = ["fit", "fit_predict", "fit_transform", "predict_proba", "inve
                    "save_model", "load_model", "model_format",
                    # ABI 11 (lane W2-GEN): the manifest's package version
                    "mojolearn_version",
-                   # lane adapt2: an optimizer's held arrays as its steps left them; a list of tuples' texts
-                   "held_params", "tuple_texts",
+                   # lane adapt2: an optimizer's held arrays as its steps left them (lane thin8-g2: tuple_texts
+                   # deleted, a list of tuples is one TREE)
+                   "held_params",
                    # lane adapters2 (genfix3 G3-3): check() of a result object
                    "check_result_object"]
 S3 = [("fit", "mojolearn_model"), ("fit_predict", "mojolearn_model"), ("fit_transform", "mojolearn_model"),
@@ -1578,11 +1579,6 @@ RUNTIME_DOCS = [
      "this reads them as its steps left them.",
      [("held_params", None, "model")], [("model", "a model made with held arrays.")],
      "a list of numeric vectors (or matrices), one per array given at construction; NULL for any other model."),
-    ("tuple_texts", "A list of tuples as texts",
-     "A keyword whose Python value is a list of tuples takes one text per tuple: its fields joined by the unit "
-     "separator.",
-     [("tuple_texts", None, "tuples")], [("tuples", "a list of vectors or lists, each one tuple's fields.")],
-     "a character vector, one text per tuple."),
     # lane adapters2 (genfix3 G3-3): check() of a result object (R/model.R)
     ("check_result_object", "check() of a result object",
      "Python's check(result): the report for a result object of this package (its class is read), or for a class "
