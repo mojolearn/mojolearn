@@ -12,10 +12,8 @@
 --   LanguageModelTrainer.load_state_dict: Lean: its argument m meets another argument or a name the wrapper uses
 --   CausalLM.vendor_used: Lean: the name vendorUsed is taken in CausalLM's namespace
 --   CausalLM.numeric_mode_used: Lean: the name numericModeUsed is taken in CausalLM's namespace
---   CausalLM.check: the top-level check(estimator, X, method=...) function is this method (the core's check driver)
 --   ParallelCausalLM.vendor_used: Lean: the name vendorUsed is taken in ParallelCausalLM's namespace
 --   ParallelCausalLM.numeric_mode_used: Lean: the name numericModeUsed is taken in ParallelCausalLM's namespace
---   ParallelCausalLM.check: the top-level check(estimator, X, method=...) function is this method (the core's check driver)
 --   HFConfig.getitem: Lean: the name get is taken in HFConfig's namespace
 --   GEE.model: Lean: the name model is taken in GEE's namespace
 --   MixedLM.model: Lean: the name model is taken in MixedLM's namespace
@@ -180,7 +178,6 @@
 --   Sequential.pixel_unshuffle: returns the model from an operation that is not a fit: the runtime has no such call
 --   Sequential.compile: returns the model from an operation that is not a fit: the runtime has no such call
 --   Sequential.add: returns the model from an operation that is not a fit: the runtime has no such call
---   Sequential.check: the top-level check(estimator, X, method=...) function is this method (the core's check driver)
 --   Sequential.load_state_dict: Lean: its argument state meets another argument or a name the wrapper uses
 --   Session.save_state: Lean: the name saveState is taken in Session's namespace
 --   Session.load_state: Lean: the name loadState is taken in Session's namespace

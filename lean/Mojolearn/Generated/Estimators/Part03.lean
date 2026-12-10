@@ -1816,7 +1816,7 @@ end LanguageModelInference
 
 /-- A causal language model (transformer, Mamba-1 or Mamba-2 layers) built from a ModelPlan and its weights, or loaded from a Hugging Face checkpoint directory: forward, step, decode states, generate, streams.
 
-Make it with `CausalLM.new`. Methods: `forward`, `step`, `allocateState`, `resetState`, `generate`, `stream`, `generateText`, `streamText`, `resumeGeneration`, `stateDict`, `parameters`, `namedParameters`, `loadStateDict`, `blocks`. Fitted attributes: `kind`, `modelType`, `numericProfile`, `device`, `weightFormat`, `digest_`, `plan`, `dModel`, `vocabSize`, `nLayers`, `maxPositions`, `normEps`, `unusedNames`, `config`. -/
+Make it with `CausalLM.new`. Methods: `forward`, `step`, `allocateState`, `resetState`, `generate`, `stream`, `generateText`, `streamText`, `resumeGeneration`, `stateDict`, `parameters`, `namedParameters`, `loadStateDict`, `check`, `blocks`. Fitted attributes: `kind`, `modelType`, `numericProfile`, `device`, `weightFormat`, `digest_`, `plan`, `dModel`, `vocabSize`, `nLayers`, `maxPositions`, `normEps`, `unusedNames`, `config`. -/
 mojolearn_model CausalLM
 
 namespace CausalLM
@@ -1896,9 +1896,13 @@ def namedParameters (m : CausalLM) (kwargs : Kwargs := #[]) : IO Value := do
 def loadStateDict (m : CausalLM) (kwargs : Kwargs := #[]) : IO Value := do
   Runtime.callRich m.model 523 "load_state_dict" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("none", 7)]
 
+/-- Python's `CausalLM.check`: the core runs it and returns its output. -/
+def check (m : CausalLM) (ids : NDArray) (method : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
+  Runtime.callRich m.model 524 "check" Option.none Option.none Option.none 0 #[] (Runtime.given #[("method", method)] kwargs) (Runtime.blockOne "ids" ids) #[("value", 0)]
+
 /-- Python's `CausalLM.blocks`: the core runs it and returns its output. -/
 def blocks (m : CausalLM) (index : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 524 "blocks" Option.none Option.none Option.none 0 #[] (Runtime.given #[("index", index)] kwargs) (#[]) #[("block", 3)]
+  Runtime.callRich m.model 525 "blocks" Option.none Option.none Option.none 0 #[] (Runtime.given #[("index", index)] kwargs) (#[]) #[("block", 3)]
 
 /-- 'transformer', 'mamba1' or 'mamba2'. (Python's `kind`, shape scalar.) -/
 def kind (m : CausalLM) : IO Value := Runtime.attr m.model "kind" 0
@@ -1948,7 +1952,7 @@ end CausalLM
 
 /-- Explicit layer ownership: a CausalLM whose layers are each owned by a device (one index per layer; repeated indices allowed; Metal requires every index to be 0). Output and state mathematics are the ordinary CausalLM path; hidden activations cross owners through host memory (sequential model parallelism, not tensor parallelism or a throughput claim).
 
-Make it with `ParallelCausalLM.new`. Methods: `forward`, `step`, `allocateState`, `resetState`, `generate`, `stream`, `generateText`, `streamText`, `resumeGeneration`, `stateDict`, `parameters`, `namedParameters`, `loadStateDict`, `blocks`. Fitted attributes: `kind`, `modelType`, `numericProfile`, `device`, `weightFormat`, `digest_`, `plan`, `dModel`, `vocabSize`, `nLayers`, `maxPositions`, `normEps`, `unusedNames`, `config`. -/
+Make it with `ParallelCausalLM.new`. Methods: `forward`, `step`, `allocateState`, `resetState`, `generate`, `stream`, `generateText`, `streamText`, `resumeGeneration`, `stateDict`, `parameters`, `namedParameters`, `loadStateDict`, `check`, `blocks`. Fitted attributes: `kind`, `modelType`, `numericProfile`, `device`, `weightFormat`, `digest_`, `plan`, `dModel`, `vocabSize`, `nLayers`, `maxPositions`, `normEps`, `unusedNames`, `config`. -/
 mojolearn_model ParallelCausalLM
 
 namespace ParallelCausalLM
@@ -1972,59 +1976,63 @@ def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO ParallelCausalLM := do
 
 /-- Python's `ParallelCausalLM.forward`: the core runs it and returns its output. -/
 def forward (m : ParallelCausalLM) (ids : NDArray) (state : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 525 "forward" Option.none Option.none Option.none 0 #[] (Runtime.given #[("state", state)] kwargs) (Runtime.blockOne "ids" ids) #[("logits", 0)]
+  Runtime.callRich m.model 526 "forward" Option.none Option.none Option.none 0 #[] (Runtime.given #[("state", state)] kwargs) (Runtime.blockOne "ids" ids) #[("logits", 0)]
 
 /-- Python's `ParallelCausalLM.step`: the core runs it and returns its output. -/
 def step (m : ParallelCausalLM) (ids : NDArray) (state : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 526 "step" Option.none Option.none Option.none 0 #[] (Runtime.given #[("state", state)] kwargs) (Runtime.blockOne "ids" ids) #[("logits", 0)]
+  Runtime.callRich m.model 527 "step" Option.none Option.none Option.none 0 #[] (Runtime.given #[("state", state)] kwargs) (Runtime.blockOne "ids" ids) #[("logits", 0)]
 
 /-- Python's `ParallelCausalLM.allocate_state`: the core runs it and returns its output. -/
 def allocateState (m : ParallelCausalLM) (batchSize : Arg := .unset) (maxTokens : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 527 "allocate_state" Option.none Option.none Option.none 0 #[] (Runtime.given #[("batch_size", batchSize), ("max_tokens", maxTokens)] kwargs) (#[]) #[("state", 3)]
+  Runtime.callRich m.model 528 "allocate_state" Option.none Option.none Option.none 0 #[] (Runtime.given #[("batch_size", batchSize), ("max_tokens", maxTokens)] kwargs) (#[]) #[("state", 3)]
 
 /-- Python's `ParallelCausalLM.reset_state`: the core runs it and returns its output. -/
 def resetState (m : ParallelCausalLM) (state : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 528 "reset_state" Option.none Option.none Option.none 0 #[] (Runtime.given #[("state", state)] kwargs) (#[]) #[("none", 7)]
+  Runtime.callRich m.model 529 "reset_state" Option.none Option.none Option.none 0 #[] (Runtime.given #[("state", state)] kwargs) (#[]) #[("none", 7)]
 
 /-- Python's `ParallelCausalLM.generate`: the core runs it and returns its output. -/
 def generate (m : ParallelCausalLM) (ids : NDArray) (maxNewTokens : Arg := .unset) (greedy : Arg := .unset) (seed : Arg := .unset) (temperature : Arg := .unset) (topK : Arg := .unset) (topP : Arg := .unset) (eosTokenId : Arg := .unset) (padTokenId : Arg := .unset) (resident : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 529 "generate" Option.none Option.none Option.none 0 #[] (Runtime.given #[("max_new_tokens", maxNewTokens), ("greedy", greedy), ("seed", seed), ("temperature", temperature), ("top_k", topK), ("top_p", topP), ("eos_token_id", eosTokenId), ("pad_token_id", padTokenId), ("resident", resident)] kwargs) (Runtime.blockOne "ids" ids) #[("ids", 0)]
+  Runtime.callRich m.model 530 "generate" Option.none Option.none Option.none 0 #[] (Runtime.given #[("max_new_tokens", maxNewTokens), ("greedy", greedy), ("seed", seed), ("temperature", temperature), ("top_k", topK), ("top_p", topP), ("eos_token_id", eosTokenId), ("pad_token_id", padTokenId), ("resident", resident)] kwargs) (Runtime.blockOne "ids" ids) #[("ids", 0)]
 
 /-- Python's `ParallelCausalLM.stream`: the core runs it and returns its output. -/
 def stream (m : ParallelCausalLM) (ids : NDArray) (maxNewTokens : Arg := .unset) (greedy : Arg := .unset) (seed : Arg := .unset) (temperature : Arg := .unset) (topK : Arg := .unset) (topP : Arg := .unset) (eosTokenId : Arg := .unset) (padTokenId : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 530 "stream" Option.none Option.none Option.none 0 #[] (Runtime.given #[("max_new_tokens", maxNewTokens), ("greedy", greedy), ("seed", seed), ("temperature", temperature), ("top_k", topK), ("top_p", topP), ("eos_token_id", eosTokenId), ("pad_token_id", padTokenId)] kwargs) (Runtime.blockOne "ids" ids) #[("stream", 3)]
+  Runtime.callRich m.model 531 "stream" Option.none Option.none Option.none 0 #[] (Runtime.given #[("max_new_tokens", maxNewTokens), ("greedy", greedy), ("seed", seed), ("temperature", temperature), ("top_k", topK), ("top_p", topP), ("eos_token_id", eosTokenId), ("pad_token_id", padTokenId)] kwargs) (Runtime.blockOne "ids" ids) #[("stream", 3)]
 
 /-- Python's `ParallelCausalLM.generate_text`: the core runs it and returns its output. -/
 def generateText (m : ParallelCausalLM) (text : Arg := .unset) (maxNewTokens : Arg := .unset) (tokenizer : Arg := .unset) (greedy : Arg := .unset) (seed : Arg := .unset) (temperature : Arg := .unset) (topK : Arg := .unset) (topP : Arg := .unset) (eosTokenId : Arg := .unset) (padTokenId : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 531 "generate_text" Option.none Option.none Option.none 0 #[] (Runtime.given #[("text", text), ("max_new_tokens", maxNewTokens), ("tokenizer", tokenizer), ("greedy", greedy), ("seed", seed), ("temperature", temperature), ("top_k", topK), ("top_p", topP), ("eos_token_id", eosTokenId), ("pad_token_id", padTokenId)] kwargs) (#[]) #[("text", 0)]
+  Runtime.callRich m.model 532 "generate_text" Option.none Option.none Option.none 0 #[] (Runtime.given #[("text", text), ("max_new_tokens", maxNewTokens), ("tokenizer", tokenizer), ("greedy", greedy), ("seed", seed), ("temperature", temperature), ("top_k", topK), ("top_p", topP), ("eos_token_id", eosTokenId), ("pad_token_id", padTokenId)] kwargs) (#[]) #[("text", 0)]
 
 /-- Python's `ParallelCausalLM.stream_text`: the core runs it and returns its output. -/
 def streamText (m : ParallelCausalLM) (text : Arg := .unset) (maxNewTokens : Arg := .unset) (tokenizer : Arg := .unset) (greedy : Arg := .unset) (seed : Arg := .unset) (temperature : Arg := .unset) (topK : Arg := .unset) (topP : Arg := .unset) (eosTokenId : Arg := .unset) (padTokenId : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 532 "stream_text" Option.none Option.none Option.none 0 #[] (Runtime.given #[("text", text), ("max_new_tokens", maxNewTokens), ("tokenizer", tokenizer), ("greedy", greedy), ("seed", seed), ("temperature", temperature), ("top_k", topK), ("top_p", topP), ("eos_token_id", eosTokenId), ("pad_token_id", padTokenId)] kwargs) (#[]) #[("stream", 3)]
+  Runtime.callRich m.model 533 "stream_text" Option.none Option.none Option.none 0 #[] (Runtime.given #[("text", text), ("max_new_tokens", maxNewTokens), ("tokenizer", tokenizer), ("greedy", greedy), ("seed", seed), ("temperature", temperature), ("top_k", topK), ("top_p", topP), ("eos_token_id", eosTokenId), ("pad_token_id", padTokenId)] kwargs) (#[]) #[("stream", 3)]
 
 /-- Python's `ParallelCausalLM.resume_generation`: the core runs it and returns its output. -/
 def resumeGeneration (m : ParallelCausalLM) (checkpoint : Array (String × NDArray) := #[]) (tokenizer : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 533 "resume_generation" Option.none Option.none Option.none 0 #[] (Runtime.given #[("tokenizer", tokenizer)] kwargs) (Runtime.blockNamed checkpoint) #[("stream", 3)]
+  Runtime.callRich m.model 534 "resume_generation" Option.none Option.none Option.none 0 #[] (Runtime.given #[("tokenizer", tokenizer)] kwargs) (Runtime.blockNamed checkpoint) #[("stream", 3)]
 
 /-- Python's `ParallelCausalLM.state_dict`: the core runs it and returns its output. -/
 def stateDict (m : ParallelCausalLM) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 534 "state_dict" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("names", 0)]
+  Runtime.callRich m.model 535 "state_dict" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("names", 0)]
 
 /-- Python's `ParallelCausalLM.parameters`: the core runs it and returns its output. -/
 def parameters (m : ParallelCausalLM) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 535 "parameters" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("names", 0)]
+  Runtime.callRich m.model 536 "parameters" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("names", 0)]
 
 /-- Python's `ParallelCausalLM.named_parameters`: the core runs it and returns its output. -/
 def namedParameters (m : ParallelCausalLM) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 536 "named_parameters" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("names", 0)]
+  Runtime.callRich m.model 537 "named_parameters" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("names", 0)]
 
 /-- Python's `ParallelCausalLM.load_state_dict`: the core runs it and returns its output. -/
 def loadStateDict (m : ParallelCausalLM) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 537 "load_state_dict" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("none", 7)]
+  Runtime.callRich m.model 538 "load_state_dict" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("none", 7)]
+
+/-- Python's `ParallelCausalLM.check`: the core runs it and returns its output. -/
+def check (m : ParallelCausalLM) (ids : NDArray) (method : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
+  Runtime.callRich m.model 539 "check" Option.none Option.none Option.none 0 #[] (Runtime.given #[("method", method)] kwargs) (Runtime.blockOne "ids" ids) #[("value", 0)]
 
 /-- Python's `ParallelCausalLM.blocks`: the core runs it and returns its output. -/
 def blocks (m : ParallelCausalLM) (index : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 538 "blocks" Option.none Option.none Option.none 0 #[] (Runtime.given #[("index", index)] kwargs) (#[]) #[("block", 3)]
+  Runtime.callRich m.model 540 "blocks" Option.none Option.none Option.none 0 #[] (Runtime.given #[("index", index)] kwargs) (#[]) #[("block", 3)]
 
 /-- 'transformer', 'mamba1' or 'mamba2'. (Python's `kind`, shape scalar.) -/
 def kind (m : ParallelCausalLM) : IO Value := Runtime.attr m.model "kind" 0
@@ -2100,15 +2108,15 @@ def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO CausalLMState := do
 
 /-- Python's `CausalLMState.load_layers`: the core runs it and returns its output. -/
 def loadLayers (m : CausalLMState) (layers : Array (String × NDArray) := #[]) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 539 "load_layers" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockNamed layers) #[("none", 7)]
+  Runtime.callRich m.model 541 "load_layers" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockNamed layers) #[("none", 7)]
 
 /-- Python's `CausalLMState.layer_state`: the core runs it and returns its output. -/
 def layerState (m : CausalLMState) (index : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 540 "layer_state" Option.none Option.none Option.none 0 #[] (Runtime.given #[("index", index)] kwargs) (#[]) #[("value", 0)]
+  Runtime.callRich m.model 542 "layer_state" Option.none Option.none Option.none 0 #[] (Runtime.given #[("index", index)] kwargs) (#[]) #[("value", 0)]
 
 /-- Python's `CausalLMState.set_layer_state`: the core runs it and returns its output. -/
 def setLayerState (m : CausalLMState) (index : Arg := .unset) (cachedTokens : Arg := .unset) (arithmeticProfile : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 541 "set_layer_state" Option.none Option.none Option.none 0 #[] (Runtime.given #[("index", index), ("cached_tokens", cachedTokens), ("arithmetic_profile", arithmeticProfile)] kwargs) (#[]) #[("none", 7)]
+  Runtime.callRich m.model 543 "set_layer_state" Option.none Option.none Option.none 0 #[] (Runtime.given #[("index", index), ("cached_tokens", cachedTokens), ("arithmetic_profile", arithmeticProfile)] kwargs) (#[]) #[("none", 7)]
 
 /-- Sequences. (Python's `batch_size`, shape scalar.) -/
 def batchSize (m : CausalLMState) : IO Value := Runtime.attr m.model "batch_size" 0
@@ -2144,15 +2152,15 @@ mojolearn_new GenerationStream "GenerationStream"
 
 /-- Python's `GenerationStream.read`: the core runs it and returns its output. -/
 def read (m : GenerationStream) (maxTokens : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 542 "read" Option.none Option.none Option.none 0 #[] (Runtime.given #[("max_tokens", maxTokens)] kwargs) (#[]) #[("value", 0)]
+  Runtime.callRich m.model 544 "read" Option.none Option.none Option.none 0 #[] (Runtime.given #[("max_tokens", maxTokens)] kwargs) (#[]) #[("value", 0)]
 
 /-- Python's `GenerationStream.info`: the core runs it and returns its output. -/
 def info (m : GenerationStream) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 543 "info" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("value", 0)]
+  Runtime.callRich m.model 545 "info" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("value", 0)]
 
 /-- Python's `GenerationStream.state_dict`: the core runs it and returns its output. -/
 def stateDict (m : GenerationStream) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 544 "state_dict" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("checkpoint", 0)]
+  Runtime.callRich m.model 546 "state_dict" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("checkpoint", 0)]
 
 mojolearn_common GenerationStream "GenerationStream"
 
@@ -2182,23 +2190,23 @@ mojolearn_new Checkpoint "Checkpoint"
 
 /-- Python's `Checkpoint.names`: the core runs it and returns its output. -/
 def names (m : Checkpoint) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 545 "names" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("names", 0)]
+  Runtime.callRich m.model 547 "names" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("names", 0)]
 
 /-- Python's `Checkpoint.info`: the core runs it and returns its output. -/
 def info (m : Checkpoint) (name : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 546 "info" Option.none Option.none Option.none 0 #[] (Runtime.given #[("name", name)] kwargs) (#[]) #[("info", 3)]
+  Runtime.callRich m.model 548 "info" Option.none Option.none Option.none 0 #[] (Runtime.given #[("name", name)] kwargs) (#[]) #[("info", 3)]
 
 /-- Python's `Checkpoint.__contains__`: the core runs it and returns its output. -/
 def contains (m : Checkpoint) (name : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 547 "contains" Option.none Option.none Option.none 0 #[] (Runtime.given #[("name", name)] kwargs) (#[]) #[("found", 4)]
+  Runtime.callRich m.model 549 "contains" Option.none Option.none Option.none 0 #[] (Runtime.given #[("name", name)] kwargs) (#[]) #[("found", 4)]
 
 /-- Python's `Checkpoint.read`: the core runs it and returns its output. -/
 def read (m : Checkpoint) (name : Arg := .unset) (bf16 : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 548 "read" Option.none Option.none Option.none 0 #[] (Runtime.given #[("name", name), ("bf16", bf16)] kwargs) (#[]) #[("tensor", 0)]
+  Runtime.callRich m.model 550 "read" Option.none Option.none Option.none 0 #[] (Runtime.given #[("name", name), ("bf16", bf16)] kwargs) (#[]) #[("tensor", 0)]
 
 /-- Python's `Checkpoint.close`: the core runs it and returns its output. -/
 def close (m : Checkpoint) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 549 "close" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("none", 7)]
+  Runtime.callRich m.model 551 "close" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("none", 7)]
 
 /-- The directory the checkpoint's files are in. (Python's `root`, shape scalar.) -/
 def root (m : Checkpoint) : IO Value := Runtime.attr m.model "root" 0
@@ -2230,23 +2238,23 @@ mojolearn_new SafetensorsFile "SafetensorsFile"
 
 /-- Python's `SafetensorsFile.names`: the core runs it and returns its output. -/
 def names (m : SafetensorsFile) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 550 "names" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("names", 0)]
+  Runtime.callRich m.model 552 "names" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("names", 0)]
 
 /-- Python's `SafetensorsFile.info`: the core runs it and returns its output. -/
 def info (m : SafetensorsFile) (name : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 551 "info" Option.none Option.none Option.none 0 #[] (Runtime.given #[("name", name)] kwargs) (#[]) #[("info", 3)]
+  Runtime.callRich m.model 553 "info" Option.none Option.none Option.none 0 #[] (Runtime.given #[("name", name)] kwargs) (#[]) #[("info", 3)]
 
 /-- Python's `SafetensorsFile.__contains__`: the core runs it and returns its output. -/
 def contains (m : SafetensorsFile) (name : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 552 "contains" Option.none Option.none Option.none 0 #[] (Runtime.given #[("name", name)] kwargs) (#[]) #[("found", 4)]
+  Runtime.callRich m.model 554 "contains" Option.none Option.none Option.none 0 #[] (Runtime.given #[("name", name)] kwargs) (#[]) #[("found", 4)]
 
 /-- Python's `SafetensorsFile.read`: the core runs it and returns its output. -/
 def read (m : SafetensorsFile) (name : Arg := .unset) (bf16 : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 553 "read" Option.none Option.none Option.none 0 #[] (Runtime.given #[("name", name), ("bf16", bf16)] kwargs) (#[]) #[("tensor", 0)]
+  Runtime.callRich m.model 555 "read" Option.none Option.none Option.none 0 #[] (Runtime.given #[("name", name), ("bf16", bf16)] kwargs) (#[]) #[("tensor", 0)]
 
 /-- Python's `SafetensorsFile.close`: the core runs it and returns its output. -/
 def close (m : SafetensorsFile) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 554 "close" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("none", 7)]
+  Runtime.callRich m.model 556 "close" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("none", 7)]
 
 /-- The file's path. (Python's `path`, shape scalar.) -/
 def path (m : SafetensorsFile) : IO Value := Runtime.attr m.model "path" 0
@@ -2296,23 +2304,23 @@ mojolearn_new Tokenizer "Tokenizer"
 
 /-- Python's `Tokenizer.encode`: the core runs it and returns its output. -/
 def encode (m : Tokenizer) (data : Option NDArray := Option.none) (text : Arg := .unset) (addSpecialTokens : Arg := .unset) (allowSpecial : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 555 "encode" Option.none Option.none Option.none 0 #[] (Runtime.given #[("text", text), ("add_special_tokens", addSpecialTokens), ("allow_special", allowSpecial)] kwargs) (Runtime.blockOpt "data" data) #[("ids", 0)]
+  Runtime.callRich m.model 557 "encode" Option.none Option.none Option.none 0 #[] (Runtime.given #[("text", text), ("add_special_tokens", addSpecialTokens), ("allow_special", allowSpecial)] kwargs) (Runtime.blockOpt "data" data) #[("ids", 0)]
 
 /-- Python's `Tokenizer.encode_bytes`: the core runs it and returns its output. -/
 def encodeBytes (m : Tokenizer) (data : Option NDArray := Option.none) (text : Arg := .unset) (allowSpecial : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 556 "encode_bytes" Option.none Option.none Option.none 0 #[] (Runtime.given #[("text", text), ("allow_special", allowSpecial)] kwargs) (Runtime.blockOpt "data" data) #[("ids", 0)]
+  Runtime.callRich m.model 558 "encode_bytes" Option.none Option.none Option.none 0 #[] (Runtime.given #[("text", text), ("allow_special", allowSpecial)] kwargs) (Runtime.blockOpt "data" data) #[("ids", 0)]
 
 /-- Python's `Tokenizer.decode`: the core runs it and returns its output. -/
 def decode (m : Tokenizer) (ids : NDArray) (errors : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 557 "decode" Option.none Option.none Option.none 0 #[] (Runtime.given #[("errors", errors)] kwargs) (Runtime.blockOne "ids" ids) #[("text", 0)]
+  Runtime.callRich m.model 559 "decode" Option.none Option.none Option.none 0 #[] (Runtime.given #[("errors", errors)] kwargs) (Runtime.blockOne "ids" ids) #[("text", 0)]
 
 /-- Python's `Tokenizer.decode_bytes`: the core runs it and returns its output. -/
 def decodeBytes (m : Tokenizer) (ids : NDArray) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 558 "decode_bytes" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockOne "ids" ids) #[("data", 0)]
+  Runtime.callRich m.model 560 "decode_bytes" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockOne "ids" ids) #[("data", 0)]
 
 /-- Python's `Tokenizer.pretokenize`: the core runs it and returns its output. -/
 def pretokenize (m : Tokenizer) (data : Option NDArray := Option.none) (text : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 559 "pretokenize" Option.none Option.none Option.none 0 #[] (Runtime.given #[("text", text)] kwargs) (Runtime.blockOpt "data" data) #[("bytes", 0)]
+  Runtime.callRich m.model 561 "pretokenize" Option.none Option.none Option.none 0 #[] (Runtime.given #[("text", text)] kwargs) (Runtime.blockOpt "data" data) #[("bytes", 0)]
 
 /-- The pre-tokenization pattern's name. (Python's `pattern`, shape scalar.) -/
 def pattern (m : Tokenizer) : IO Value := Runtime.attr m.model "pattern" 0
@@ -2379,19 +2387,19 @@ mojolearn_new HFConfig "HFConfig"
 
 /-- Python's `HFConfig.get`: the core runs it and returns its output. -/
 def get (m : HFConfig) (key : Arg := .unset) (default : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 560 "get" Option.none Option.none Option.none 0 #[] (Runtime.given #[("key", key), ("default", default)] kwargs) (#[]) #[("value", 0)]
+  Runtime.callRich m.model 562 "get" Option.none Option.none Option.none 0 #[] (Runtime.given #[("key", key), ("default", default)] kwargs) (#[]) #[("value", 0)]
 
 /-- Python's `HFConfig.__contains__`: the core runs it and returns its output. -/
 def contains (m : HFConfig) (key : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 561 "contains" Option.none Option.none Option.none 0 #[] (Runtime.given #[("key", key)] kwargs) (#[]) #[("found", 4)]
+  Runtime.callRich m.model 563 "contains" Option.none Option.none Option.none 0 #[] (Runtime.given #[("key", key)] kwargs) (#[]) #[("found", 4)]
 
 /-- Python's `HFConfig.keys`: the core runs it and returns its output. -/
 def keys (m : HFConfig) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 562 "keys" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("keys", 0)]
+  Runtime.callRich m.model 564 "keys" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("keys", 0)]
 
 /-- Python's `HFConfig.to_dict`: the core runs it and returns its output. -/
 def toDict (m : HFConfig) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 563 "to_dict" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("value", 0)]
+  Runtime.callRich m.model 565 "to_dict" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("value", 0)]
 
 /-- The config's model_type; UnsupportedModel 'model config has no string model_type' when it is not a str. (Python's `model_type`, shape scalar.) -/
 def modelType (m : HFConfig) : IO Value := Runtime.attr m.model "model_type" 0
@@ -2461,11 +2469,11 @@ mojolearn_new ModelPlan "ModelPlan"
 
 /-- Python's `ModelPlan.layer_weights`: the core runs it and returns its output. -/
 def layerWeights (m : ModelPlan) (i : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 564 "layer_weights" Option.none Option.none Option.none 0 #[] (Runtime.given #[("i", i)] kwargs) (#[]) #[("value", 0)]
+  Runtime.callRich m.model 566 "layer_weights" Option.none Option.none Option.none 0 #[] (Runtime.given #[("i", i)] kwargs) (#[]) #[("value", 0)]
 
 /-- Python's `ModelPlan.checkpoint_names`: the core runs it and returns its output. -/
 def checkpointNames (m : ModelPlan) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 565 "checkpoint_names" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("names", 0)]
+  Runtime.callRich m.model 567 "checkpoint_names" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("names", 0)]
 
 /-- The layer kind. (Python's `kind`, shape scalar.) -/
 def kind (m : ModelPlan) : IO Value := Runtime.attr m.model "kind" 0
@@ -2609,31 +2617,31 @@ mojolearn_new BpeTokenizer "BpeTokenizer"
 
 /-- Python's `BpeTokenizer.encode_bytes`: the core runs it and returns its output. -/
 def encodeBytes (m : BpeTokenizer) (X : NDArray) (allowEndoftext : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 566 "encode_bytes" (Option.some X) Option.none Option.none 1 #[] (Runtime.given #[("allow_endoftext", allowEndoftext)] kwargs) (#[]) #[("ids", 0)]
+  Runtime.callRich m.model 568 "encode_bytes" (Option.some X) Option.none Option.none 1 #[] (Runtime.given #[("allow_endoftext", allowEndoftext)] kwargs) (#[]) #[("ids", 0)]
 
 /-- Python's `BpeTokenizer.encode`: the core runs it and returns its output. -/
 def encode (m : BpeTokenizer) (X : NDArray) (allowEndoftext : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 567 "encode" (Option.some X) Option.none Option.none 1 #[] (Runtime.given #[("allow_endoftext", allowEndoftext)] kwargs) (#[]) #[("ids", 0)]
+  Runtime.callRich m.model 569 "encode" (Option.some X) Option.none Option.none 1 #[] (Runtime.given #[("allow_endoftext", allowEndoftext)] kwargs) (#[]) #[("ids", 0)]
 
 /-- Python's `BpeTokenizer.encode_batch`: the core runs it and returns its output. -/
 def encodeBatch (m : BpeTokenizer) (X : Array NDArray) (allowEndoftext : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 568 "encode_batch" Option.none Option.none Option.none 3 X (Runtime.given #[("allow_endoftext", allowEndoftext)] kwargs) (#[]) #[("ids", 0), ("counts", 0)]
+  Runtime.callRich m.model 570 "encode_batch" Option.none Option.none Option.none 3 X (Runtime.given #[("allow_endoftext", allowEndoftext)] kwargs) (#[]) #[("ids", 0), ("counts", 0)]
 
 /-- Python's `BpeTokenizer.decode_bytes`: the core runs it and returns its output. -/
 def decodeBytes (m : BpeTokenizer) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 569 "decode_bytes" (Option.some X) Option.none Option.none 2 #[] kwargs (#[]) #[("bytes", 0)]
+  Runtime.callRich m.model 571 "decode_bytes" (Option.some X) Option.none Option.none 2 #[] kwargs (#[]) #[("bytes", 0)]
 
 /-- Python's `BpeTokenizer.decode`: the core runs it and returns its output. -/
 def decode (m : BpeTokenizer) (X : NDArray) (errors : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 570 "decode" (Option.some X) Option.none Option.none 2 #[] (Runtime.given #[("errors", errors)] kwargs) (#[]) #[("text", 0)]
+  Runtime.callRich m.model 572 "decode" (Option.some X) Option.none Option.none 2 #[] (Runtime.given #[("errors", errors)] kwargs) (#[]) #[("text", 0)]
 
 /-- Python's `BpeTokenizer.decode_bytes_batch`: the core runs it and returns its output. -/
 def decodeBytesBatch (m : BpeTokenizer) (X : Array NDArray) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 571 "decode_bytes_batch" Option.none Option.none Option.none 3 X kwargs (#[]) #[("bytes", 0), ("lengths", 0)]
+  Runtime.callRich m.model 573 "decode_bytes_batch" Option.none Option.none Option.none 3 X kwargs (#[]) #[("bytes", 0), ("lengths", 0)]
 
 /-- Python's `BpeTokenizer.decode_batch`: the core runs it and returns its output. -/
 def decodeBatch (m : BpeTokenizer) (X : Array NDArray) (errors : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 572 "decode_batch" Option.none Option.none Option.none 3 X (Runtime.given #[("errors", errors)] kwargs) (#[]) #[("text", 0), ("lengths", 0)]
+  Runtime.callRich m.model 574 "decode_batch" Option.none Option.none Option.none 3 X (Runtime.given #[("errors", errors)] kwargs) (#[]) #[("text", 0), ("lengths", 0)]
 
 /-- Number of ids: the ranks plus <|endoftext|>. (Python's `n_vocab`, shape scalar.) -/
 def nVocab (m : BpeTokenizer) : IO Value := Runtime.attr m.model "n_vocab" 0
@@ -2676,31 +2684,31 @@ mojolearn_new GPT2Tokenizer "GPT2Tokenizer"
 
 /-- Python's `GPT2Tokenizer.encode_bytes`: the core runs it and returns its output. -/
 def encodeBytes (m : GPT2Tokenizer) (X : NDArray) (allowEndoftext : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 573 "encode_bytes" (Option.some X) Option.none Option.none 1 #[] (Runtime.given #[("allow_endoftext", allowEndoftext)] kwargs) (#[]) #[("ids", 0)]
+  Runtime.callRich m.model 575 "encode_bytes" (Option.some X) Option.none Option.none 1 #[] (Runtime.given #[("allow_endoftext", allowEndoftext)] kwargs) (#[]) #[("ids", 0)]
 
 /-- Python's `GPT2Tokenizer.encode`: the core runs it and returns its output. -/
 def encode (m : GPT2Tokenizer) (X : NDArray) (allowEndoftext : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 574 "encode" (Option.some X) Option.none Option.none 1 #[] (Runtime.given #[("allow_endoftext", allowEndoftext)] kwargs) (#[]) #[("ids", 0)]
+  Runtime.callRich m.model 576 "encode" (Option.some X) Option.none Option.none 1 #[] (Runtime.given #[("allow_endoftext", allowEndoftext)] kwargs) (#[]) #[("ids", 0)]
 
 /-- Python's `GPT2Tokenizer.encode_batch`: the core runs it and returns its output. -/
 def encodeBatch (m : GPT2Tokenizer) (X : Array NDArray) (allowEndoftext : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 575 "encode_batch" Option.none Option.none Option.none 3 X (Runtime.given #[("allow_endoftext", allowEndoftext)] kwargs) (#[]) #[("ids", 0), ("counts", 0)]
+  Runtime.callRich m.model 577 "encode_batch" Option.none Option.none Option.none 3 X (Runtime.given #[("allow_endoftext", allowEndoftext)] kwargs) (#[]) #[("ids", 0), ("counts", 0)]
 
 /-- Python's `GPT2Tokenizer.decode_bytes`: the core runs it and returns its output. -/
 def decodeBytes (m : GPT2Tokenizer) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 576 "decode_bytes" (Option.some X) Option.none Option.none 2 #[] kwargs (#[]) #[("bytes", 0)]
+  Runtime.callRich m.model 578 "decode_bytes" (Option.some X) Option.none Option.none 2 #[] kwargs (#[]) #[("bytes", 0)]
 
 /-- Python's `GPT2Tokenizer.decode`: the core runs it and returns its output. -/
 def decode (m : GPT2Tokenizer) (X : NDArray) (errors : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 577 "decode" (Option.some X) Option.none Option.none 2 #[] (Runtime.given #[("errors", errors)] kwargs) (#[]) #[("text", 0)]
+  Runtime.callRich m.model 579 "decode" (Option.some X) Option.none Option.none 2 #[] (Runtime.given #[("errors", errors)] kwargs) (#[]) #[("text", 0)]
 
 /-- Python's `GPT2Tokenizer.decode_bytes_batch`: the core runs it and returns its output. -/
 def decodeBytesBatch (m : GPT2Tokenizer) (X : Array NDArray) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 578 "decode_bytes_batch" Option.none Option.none Option.none 3 X kwargs (#[]) #[("bytes", 0), ("lengths", 0)]
+  Runtime.callRich m.model 580 "decode_bytes_batch" Option.none Option.none Option.none 3 X kwargs (#[]) #[("bytes", 0), ("lengths", 0)]
 
 /-- Python's `GPT2Tokenizer.decode_batch`: the core runs it and returns its output. -/
 def decodeBatch (m : GPT2Tokenizer) (X : Array NDArray) (errors : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 579 "decode_batch" Option.none Option.none Option.none 3 X (Runtime.given #[("errors", errors)] kwargs) (#[]) #[("text", 0), ("lengths", 0)]
+  Runtime.callRich m.model 581 "decode_batch" Option.none Option.none Option.none 3 X (Runtime.given #[("errors", errors)] kwargs) (#[]) #[("text", 0), ("lengths", 0)]
 
 /-- Number of ids: the ranks plus <|endoftext|>. (Python's `n_vocab`, shape scalar.) -/
 def nVocab (m : GPT2Tokenizer) : IO Value := Runtime.attr m.model "n_vocab" 0
@@ -2747,7 +2755,7 @@ mojolearn_new BpeVocabularyTrainer "BpeVocabularyTrainer"
 
 /-- Python's `BpeVocabularyTrainer.train`: the core runs it and returns its output. -/
 def train (m : BpeVocabularyTrainer) (X : Array NDArray) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 580 "train" Option.none Option.none Option.none 3 X kwargs (#[]) #[("vocabulary", 3)]
+  Runtime.callRich m.model 582 "train" Option.none Option.none Option.none 3 X kwargs (#[]) #[("vocabulary", 3)]
 
 /-- Number of ranks to train. (Python's `vocab_size`, shape scalar.) -/
 def vocabSize (m : BpeVocabularyTrainer) : IO Value := Runtime.attr m.model "vocab_size" 0
@@ -2783,23 +2791,23 @@ mojolearn_new TrainedBpeVocabulary "TrainedBpeVocabulary"
 
 /-- Python's `TrainedBpeVocabulary.render_ranks`: the core runs it and returns its output. -/
 def renderRanks (m : TrainedBpeVocabulary) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 581 "render_ranks" Option.none Option.none Option.none kwargs
+  Runtime.call m.model 583 "render_ranks" Option.none Option.none Option.none kwargs
 
 /-- Python's `TrainedBpeVocabulary.render_tokenizer_json`: the core runs it and returns its output. -/
 def renderTokenizerJson (m : TrainedBpeVocabulary) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 582 "render_tokenizer_json" Option.none Option.none Option.none kwargs
+  Runtime.call m.model 584 "render_tokenizer_json" Option.none Option.none Option.none kwargs
 
 /-- Python's `TrainedBpeVocabulary.write_ranks`: the core runs it and returns its output. -/
 def writeRanks (m : TrainedBpeVocabulary) (path : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 583 "write_ranks" Option.none Option.none Option.none (Runtime.given #[("path", path)] kwargs)
+  Runtime.call m.model 585 "write_ranks" Option.none Option.none Option.none (Runtime.given #[("path", path)] kwargs)
 
 /-- Python's `TrainedBpeVocabulary.write_tokenizer_json`: the core runs it and returns its output. -/
 def writeTokenizerJson (m : TrainedBpeVocabulary) (path : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 584 "write_tokenizer_json" Option.none Option.none Option.none (Runtime.given #[("path", path)] kwargs)
+  Runtime.call m.model 586 "write_tokenizer_json" Option.none Option.none Option.none (Runtime.given #[("path", path)] kwargs)
 
 /-- Python's `TrainedBpeVocabulary.tokenizer`: the core runs it and returns its output. -/
 def tokenizer (m : TrainedBpeVocabulary) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 585 "tokenizer" Option.none Option.none Option.none 0 #[] (Runtime.given #[("device", device)] kwargs) (#[]) #[("tokenizer", 3)]
+  Runtime.callRich m.model 587 "tokenizer" Option.none Option.none Option.none 0 #[] (Runtime.given #[("device", device)] kwargs) (#[]) #[("tokenizer", 3)]
 
 /-- Number of ranks; <|endoftext|> takes the id after the last one. (Python's `n_tokens`, shape scalar.) -/
 def nTokens (m : TrainedBpeVocabulary) : IO Value := Runtime.attr m.model "n_tokens" 0
@@ -2848,11 +2856,11 @@ mojolearn_new TokenizedCorpus "TokenizedCorpus"
 
 /-- Python's `TokenizedCorpus.tokenizer`: the core runs it and returns its output. -/
 def tokenizer (m : TokenizedCorpus) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 586 "tokenizer" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("tokenizer", 3)]
+  Runtime.callRich m.model 588 "tokenizer" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("tokenizer", 3)]
 
 /-- Python's `TokenizedCorpus.batches`: the core runs it and returns its output. -/
 def batches (m : TokenizedCorpus) (batch : Arg := .unset) (length : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 587 "batches" Option.none Option.none Option.none 0 #[] (Runtime.given #[("batch", batch), ("length", length)] kwargs) (#[]) #[("batches", 3)]
+  Runtime.callRich m.model 589 "batches" Option.none Option.none Option.none 0 #[] (Runtime.given #[("batch", batch), ("length", length)] kwargs) (#[]) #[("batches", 3)]
 
 /-- Number of token ids in the vocabulary, <|endoftext|> included. (Python's `n_vocab`, shape scalar.) -/
 def nVocab (m : TokenizedCorpus) : IO Value := Runtime.attr m.model "n_vocab" 0
@@ -2900,19 +2908,19 @@ mojolearn_new TokenBatches "TokenBatches"
 
 /-- Python's `TokenBatches.ids`: the core runs it and returns its output. -/
 def ids (m : TokenBatches) (stepIndex : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 588 "ids" Option.none Option.none Option.none (Runtime.given #[("step_index", stepIndex)] kwargs)
+  Runtime.call m.model 590 "ids" Option.none Option.none Option.none (Runtime.given #[("step_index", stepIndex)] kwargs)
 
 /-- Python's `TokenBatches.prefetch`: the core runs it and returns its output. -/
 def prefetch (m : TokenBatches) (startStep : Arg := .unset) (steps : Arg := .unset) (depth : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 589 "prefetch" Option.none Option.none Option.none (Runtime.given #[("start_step", startStep), ("steps", steps), ("depth", depth)] kwargs)
+  Runtime.call m.model 591 "prefetch" Option.none Option.none Option.none (Runtime.given #[("start_step", startStep), ("steps", steps), ("depth", depth)] kwargs)
 
 /-- Python's `TokenBatches.describe`: the core runs it and returns its output. -/
 def describe (m : TokenBatches) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 590 "describe" Option.none Option.none Option.none kwargs
+  Runtime.call m.model 592 "describe" Option.none Option.none Option.none kwargs
 
 /-- Python's `TokenBatches.data_schedule`: the core runs it and returns its output. -/
 def dataSchedule (m : TokenBatches) (extra : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 591 "data_schedule" Option.none Option.none Option.none (Runtime.given #[("extra", extra)] kwargs)
+  Runtime.call m.model 593 "data_schedule" Option.none Option.none Option.none (Runtime.given #[("extra", extra)] kwargs)
 
 /-- The vocabulary identity record (schema, sha256, n_vocab). (Python's `vocabulary`, shape scalar.) -/
 def vocabulary (m : TokenBatches) : IO Value := Runtime.attr m.model "vocabulary" 0

@@ -43233,39 +43233,29 @@ struct MultiLabelBinarizer(Movable):
         """This estimator over a state the core made and named MultiLabelBinarizer (`load`, `clone`)."""
         self.member = wrapped^
 
-    def fit(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int) raises:
-        """`fit`: X, y -> self."""
-        self.member.fit(f32_matrix(x, rows, cols, "X"), i32_matrix(y, rows, "y"), MemberMatrix(), classes)
+    def fit(mut self, y: List[List[Float64]]) raises:
+        """`fit`: y as its samples' label sets (one list of numbers per sample)."""
+        _ = self.member.call_label_sets(MEMBER_OP_FIT, -1, y)
 
-    def fit(mut self, x: List[Float32], y: List[Float64], rows: Int, cols: Int) raises:
-        """`fit`: X, y -> self."""
-        self.member.fit(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN)
+    def fit(mut self, y: List[List[String]]) raises:
+        """`fit`: y as its samples' label sets (one list of texts per sample)."""
+        _ = self.member.call_label_sets(MEMBER_OP_FIT, -1, y)
 
-    def fit(mut self, x: List[Float32], y: List[String], rows: Int, cols: Int) raises:
-        """`fit`: X, y -> self."""
-        self.member.fit_text(f32_matrix(x, rows, cols, "X"), y, MemberMatrix(), List[String](), List[SchemaValue]())
+    def transform(mut self, y: List[List[Float64]]) raises -> NamedOutputs:
+        """`transform`: y as its samples' label sets (one list of numbers per sample); the output by name."""
+        return self.member.call_label_sets(MEMBER_OP_TRANSFORM, -1, y)
 
-    def transform(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Int32]:
-        """`transform`: X, y -> I32[n,k]."""
-        return apply_int32(self.member, MEMBER_OP_TRANSFORM, x, rows, cols)
+    def transform(mut self, y: List[List[String]]) raises -> NamedOutputs:
+        """`transform`: y as its samples' label sets (one list of texts per sample); the output by name."""
+        return self.member.call_label_sets(MEMBER_OP_TRANSFORM, -1, y)
 
-    def transform(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Int32]:
-        """`transform`: X, y -> I32[n,k]."""
-        return apply_int32(self.member, MEMBER_OP_TRANSFORM, x, rows, cols)
+    def fit_transform(mut self, y: List[List[Float64]]) raises -> NamedOutputs:
+        """`fit_transform`: y as its samples' label sets (one list of numbers per sample); the output by name."""
+        return self.member.call_label_sets(MEMBER_OP_FIT, MEMBER_OP_TRANSFORM - 1, y)
 
-    def fit_transform(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int) raises -> List[Int32]:
-        """`fit_transform`: X, y -> I32[n,k]."""
-        var size = self.member.fit_outputs(MEMBER_OP_TRANSFORM, rows, cols, 1)
-        var out = List[Int32](unsafe_uninit_length=size[0] * size[1])
-        self.member.fit_output(f32_matrix(x, rows, cols, "X"), i32_matrix(y, rows, "y"), MemberMatrix(), classes, MEMBER_OP_TRANSFORM, out_matrix(out, size[0], size[1], MEMBER_I32))
-        return out^
-
-    def fit_transform(mut self, x: List[Float32], y: List[Float64], rows: Int, cols: Int) raises -> List[Int32]:
-        """`fit_transform`: X, y -> I32[n,k]."""
-        var size = self.member.fit_outputs(MEMBER_OP_TRANSFORM, rows, cols, 1)
-        var out = List[Int32](unsafe_uninit_length=size[0] * size[1])
-        self.member.fit_output(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN, MEMBER_OP_TRANSFORM, out_matrix(out, size[0], size[1], MEMBER_I32))
-        return out^
+    def fit_transform(mut self, y: List[List[String]]) raises -> NamedOutputs:
+        """`fit_transform`: y as its samples' label sets (one list of texts per sample); the output by name."""
+        return self.member.call_label_sets(MEMBER_OP_FIT, MEMBER_OP_TRANSFORM - 1, y)
 
     def inverse_transform(mut self, x: List[Float32], rows: Int, cols: Int) raises -> NamedOutputs:
         """`inverse_transform` (the Python method inverse_transform) through the core's call_named: its RESULT's fields by name."""

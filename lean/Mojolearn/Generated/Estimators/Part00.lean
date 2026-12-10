@@ -1176,8 +1176,8 @@ def match_ (m : NearestNeighborMatch) (X : NDArray) (treatment : Arg := .unset) 
   Runtime.call m.model 29 "match" (Option.some X) Option.none Option.none (Runtime.given #[("treatment", treatment)] kwargs)
 
 /-- Python's `NearestNeighborMatch.estimate_att`: the core runs it and returns its output. -/
-def estimateAtt (m : NearestNeighborMatch) (X : NDArray) (treatment : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 30 "estimate_att" (Option.some X) Option.none Option.none (Runtime.given #[("treatment", treatment)] kwargs)
+def estimateAtt (m : NearestNeighborMatch) (X : NDArray) (y : Option NDArray := Option.none) (treatment : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.call m.model 30 "estimate_att" (Option.some X) y Option.none (Runtime.given #[("treatment", treatment)] kwargs)
 
 /-- Python's `NearestNeighborMatch.att_interval`: the core runs it and returns its output. -/
 def attInterval (m : NearestNeighborMatch) (alpha : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
