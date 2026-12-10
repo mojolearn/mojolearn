@@ -98,7 +98,8 @@ from core.host_predict_threads import host_predict_task_count_work, host_predict
 from core.admitted_input import admitted_cast_f32
 from core.cast_in import CAST_KIND_FLOAT, CAST_KIND_SIGNED, CAST_KIND_UNSIGNED
 from core.member_schema_types import SCHEMA_DTYPE_TEXT
-from sequence.xseq_prophet_run import (
+# lane seams (2026-12-10): this member and its RUN moved unchanged from sequence/ to tsa/ (the series unit routes them)
+from tsa.xseq_prophet_run import (
     ProphetSeason, ProphetAuto, ProphetTimes, ProphetFitInput, ProphetFitPlan, ProphetPredictPlan,
     ProphetPredictInput, PROPHET_AUTO_AUTO, PROPHET_AUTO_ON, PROPHET_AUTO_OFF, PROPHET_AUTO_ORDER,
     prophet_run_prepare_fit, prophet_run_prior_count, prophet_run_parameter_count, prophet_run_fit_plan,
