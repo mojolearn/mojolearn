@@ -2,7 +2,7 @@ classdef Mamba2State < mojolearn.Model
 %MAMBA2STATE  Recurrent state of a Mamba2Block, owned by the caller.
 %
 %   m = mojolearn.Mamba2State(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
-%   m.fit(X, y, ...) fits it in place; m.apply(method, ...) reaches any method by its Python name.
+%   m.fit(X, y, ...) fits it in place; m.apply_method(method, ...) reaches any method by its Python name.
 %
 %   Parameters (name-value; [] is Python's None):
 %     conv_window: (B, CD, 4) float32 (array, required).

@@ -75,9 +75,11 @@ from x_prep.prep_classify_prog_run import ClsProgram, CLS_KIND_LDA, cls_lda_svd_
 from x_prep.prep_select_run import (
     MiProgram, mi_columns, mi_mask_of_bools, mi_mask_of_indices, mi_gather_stage, mi_class_count_stage,
     mi_int_words, mi_class_check, mi_discrete_check, mi_stage, mi_scatter,
-    RfeKeys, rfe_first_stage, rfe_round_stage, rfe_member_importances, rfe_member_source, rfe_select_count,
-    RFE_NO_IMPORTANCES, RfeFitPlan, RfeFitResult, rfe_fit_run,
+    RfeKeys, rfe_first_stage, rfe_round_stage, rfe_member_importances, rfe_fit_run,
 )
+# lane seams: moved unchanged from x_prep/prep_select_run.mojo
+from core.rfe_source import rfe_member_source, rfe_select_count, RFE_NO_IMPORTANCES
+from x_prep.rfe_fit_words import RfeFitPlan, RfeFitResult
 from x_prep.prep_classify_prog_run import ClsRunPlan
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from core.device_route import DeviceRoute, DEVICE_CPU

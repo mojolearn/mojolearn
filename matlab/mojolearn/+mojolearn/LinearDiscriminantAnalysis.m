@@ -2,7 +2,7 @@ classdef LinearDiscriminantAnalysis < mojolearn.Model
 %LINEARDISCRIMINANTANALYSIS  Linear discriminant analysis classifier and supervised dimensionality reduction.
 %
 %   m = mojolearn.LinearDiscriminantAnalysis(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
-%   m.fit(X, y, ...) fits it in place; m.apply(method, ...) reaches any method by its Python name.
+%   m.fit(X, y, ...) fits it in place; m.apply_method(method, ...) reaches any method by its Python name.
 %   X may be a table of numeric and logical variables (a cell of numbers is read as its numbers; a text or categorical variable is refused).
 %
 %   Parameters (name-value; [] is Python's None):
@@ -99,22 +99,22 @@ classdef LinearDiscriminantAnalysis < mojolearn.Model
 
         function varargout = predict_log_proba(obj, varargin)
             %PREDICT_LOG_PROBA  The Python method predict_log_proba.
-            [varargout{1:max(nargout, 1)}] = obj.apply('predict_log_proba', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('predict_log_proba', varargin{:});
         end
 
         function varargout = predict_joint_log_proba(obj, varargin)
             %PREDICT_JOINT_LOG_PROBA  The Python method predict_joint_log_proba.
-            [varargout{1:max(nargout, 1)}] = obj.apply('predict_joint_log_proba', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('predict_joint_log_proba', varargin{:});
         end
 
         function varargout = decision_function(obj, varargin)
             %DECISION_FUNCTION  The Python method decision_function.
-            [varargout{1:max(nargout, 1)}] = obj.apply('decision_function', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('decision_function', varargin{:});
         end
 
         function varargout = get_feature_names_out(obj, varargin)
             %GET_FEATURE_NAMES_OUT  The Python method get_feature_names_out (keywords: input_features).
-            [varargout{1:max(nargout, 1)}] = obj.apply('get_feature_names_out', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('get_feature_names_out', varargin{:});
         end
     end
 end

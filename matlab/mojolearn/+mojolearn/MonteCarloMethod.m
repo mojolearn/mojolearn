@@ -2,7 +2,7 @@ classdef MonteCarloMethod < mojolearn.Model
 %MONTECARLOMETHOD  Configuration of a Monte Carlo version of a hypothesis test.
 %
 %   m = mojolearn.MonteCarloMethod(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
-%   m.fit(X, y, ...) fits it in place; m.apply(method, ...) reaches any method by its Python name.
+%   m.fit(X, y, ...) fits it in place; m.apply_method(method, ...) reaches any method by its Python name.
 %
 %   Parameters (name-value; [] is Python's None):
 %     n_resamples: The number of Monte Carlo samples (int, default 9999).

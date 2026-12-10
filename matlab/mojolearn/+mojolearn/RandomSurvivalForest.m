@@ -2,7 +2,7 @@ classdef RandomSurvivalForest < mojolearn.Model
 %RANDOMSURVIVALFOREST  A random survival forest: survival trees grown with the log-rank splitting rule (scikit-survival's RandomSurvivalForest).
 %
 %   m = mojolearn.RandomSurvivalForest(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
-%   m.fit(X, y, ...) fits it in place; m.apply(method, ...) reaches any method by its Python name.
+%   m.fit(X, y, ...) fits it in place; m.apply_method(method, ...) reaches any method by its Python name.
 %   X may be a table of numeric and logical variables (a cell of numbers is read as its numbers; a text or categorical variable is refused).
 %
 %   Parameters (name-value; [] is Python's None):
@@ -68,12 +68,12 @@ classdef RandomSurvivalForest < mojolearn.Model
 
         function varargout = predict_cumulative_hazard_function(obj, varargin)
             %PREDICT_CUMULATIVE_HAZARD_FUNCTION  The Python method predict_cumulative_hazard_function (keywords: return_array, numeric_mode).
-            [varargout{1:max(nargout, 1)}] = obj.apply('predict_cumulative_hazard_function', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('predict_cumulative_hazard_function', varargin{:});
         end
 
         function varargout = predict_survival_function(obj, varargin)
             %PREDICT_SURVIVAL_FUNCTION  The Python method predict_survival_function (keywords: return_array, numeric_mode).
-            [varargout{1:max(nargout, 1)}] = obj.apply('predict_survival_function', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('predict_survival_function', varargin{:});
         end
     end
 end

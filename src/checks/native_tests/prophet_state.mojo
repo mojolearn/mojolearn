@@ -38,7 +38,7 @@ from core.entry_table import EntryRef, entry_ref_word
 from core.xseq_entry_table import XS_OP_COUNT
 from sequence.xseq_glue_host import x_sequence_glue_host_v1
 from sequence.xseq_glue_device import x_sequence_glue_device_v1
-from sequence.xseq_prophet_run import (
+from tsa.xseq_prophet_run import (  # lane seams: moved unchanged from sequence/
     PROPHET_AUTO_AUTO, ProphetAuto, ProphetFitInput, ProphetSeason, ProphetTimes, prophet_run_fit_plan,
     prophet_run_prepare_fit, ProphetFitPlan, ProphetPredictInput, prophet_predict_plan, prophet_run_predict_setup,
     prophet_run_prior_count, prophet_run_parameter_count,

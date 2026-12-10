@@ -2,7 +2,7 @@ classdef Mamba3Block < mojolearn.Model
 %MAMBA3BLOCK  One Mamba-3 (SISO) block: RMSNorm, mixer and residual, on (B, L, d_model) float32 with an explicit state.
 %
 %   m = mojolearn.Mamba3Block(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
-%   m.fit(X, y, ...) fits it in place; m.apply(method, ...) reaches any method by its Python name.
+%   m.fit(X, y, ...) fits it in place; m.apply_method(method, ...) reaches any method by its Python name.
 %   X may be a table of numeric and logical variables (a cell of numbers is read as its numbers; a text or categorical variable is refused).
 %
 %   Parameters (name-value; [] is Python's None):
@@ -59,57 +59,57 @@ classdef Mamba3Block < mojolearn.Model
 
         function varargout = forward(obj, varargin)
             %FORWARD  The Python method forward (keywords: state, lengths).
-            [varargout{1:max(nargout, 1)}] = obj.apply('forward', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('forward', varargin{:});
         end
 
         function varargout = step(obj, varargin)
             %STEP  The Python method step (keywords: state).
-            [varargout{1:max(nargout, 1)}] = obj.apply('step', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('step', varargin{:});
         end
 
         function varargout = backward(obj, varargin)
             %BACKWARD  The Python method backward.
-            [varargout{1:max(nargout, 1)}] = obj.apply('backward', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('backward', varargin{:});
         end
 
         function varargout = state_dict(obj, varargin)
             %STATE_DICT  The Python method state_dict.
-            [varargout{1:max(nargout, 1)}] = obj.apply('state_dict', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('state_dict', varargin{:});
         end
 
         function varargout = parameters(obj, varargin)
             %PARAMETERS  The Python method parameters.
-            [varargout{1:max(nargout, 1)}] = obj.apply('parameters', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('parameters', varargin{:});
         end
 
         function varargout = named_parameters(obj, varargin)
             %NAMED_PARAMETERS  The Python method named_parameters.
-            [varargout{1:max(nargout, 1)}] = obj.apply('named_parameters', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('named_parameters', varargin{:});
         end
 
         function varargout = load_state_dict(obj, varargin)
             %LOAD_STATE_DICT  The Python method load_state_dict (keywords: strict).
-            [varargout{1:max(nargout, 1)}] = obj.apply('load_state_dict', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('load_state_dict', varargin{:});
         end
 
         function varargout = allocate_state(obj, varargin)
             %ALLOCATE_STATE  The Python method allocate_state (keywords: batch_size).
-            [varargout{1:max(nargout, 1)}] = obj.apply('allocate_state', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('allocate_state', varargin{:});
         end
 
         function varargout = decode_session(obj, varargin)
             %DECODE_SESSION  The Python method decode_session (keywords: state).
-            [varargout{1:max(nargout, 1)}] = obj.apply('decode_session', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('decode_session', varargin{:});
         end
 
         function varargout = to(obj, varargin)
             %TO  The Python method to (keywords: device, dtype, non_blocking, copy).
-            [varargout{1:max(nargout, 1)}] = obj.apply('to', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('to', varargin{:});
         end
 
         function varargout = session_info(obj, varargin)
             %SESSION_INFO  The Python method session_info.
-            [varargout{1:max(nargout, 1)}] = obj.apply('session_info', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('session_info', varargin{:});
         end
     end
 end

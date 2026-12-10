@@ -2,7 +2,7 @@ classdef MixedGLM < mojolearn.Model
 %MIXEDGLM  Generalized linear mixed model for binary and count data, fitted by the Laplace approximation.
 %
 %   m = mojolearn.MixedGLM(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
-%   m.fit(X, y, ...) fits it in place; m.apply(method, ...) reaches any method by its Python name.
+%   m.fit(X, y, ...) fits it in place; m.apply_method(method, ...) reaches any method by its Python name.
 %
 %   Parameters (name-value; [] is Python's None):
 %     endog: The response: 0 and 1 for the binomial family, non-negative integers for the Poisson family (array|list|None, required).
@@ -162,12 +162,12 @@ classdef MixedGLM < mojolearn.Model
 
         function varargout = conf_int(obj, varargin)
             %CONF_INT  The Python method conf_int (keywords: alpha).
-            [varargout{1:max(nargout, 1)}] = obj.apply('conf_int', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('conf_int', varargin{:});
         end
 
         function varargout = cov_params(obj, varargin)
             %COV_PARAMS  The Python method cov_params.
-            [varargout{1:max(nargout, 1)}] = obj.apply('cov_params', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('cov_params', varargin{:});
         end
     end
 end

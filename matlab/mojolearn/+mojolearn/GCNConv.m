@@ -2,7 +2,7 @@ classdef GCNConv < mojolearn.Model
 %GCNCONV  Graph convolution layer, as PyTorch Geometric's GCNConv: out = D^-1/2 (A + I) D^-1/2 X W^T + b.
 %
 %   m = mojolearn.GCNConv(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
-%   m.fit(X, y, ...) fits it in place; m.apply(method, ...) reaches any method by its Python name.
+%   m.fit(X, y, ...) fits it in place; m.apply_method(method, ...) reaches any method by its Python name.
 %
 %   Parameters (name-value; [] is Python's None):
 %     in_channels: Features per input node (int, required).
@@ -65,37 +65,37 @@ classdef GCNConv < mojolearn.Model
 
         function varargout = forward(obj, varargin)
             %FORWARD  The Python method forward.
-            [varargout{1:max(nargout, 1)}] = obj.apply('forward', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('forward', varargin{:});
         end
 
         function varargout = backward(obj, varargin)
             %BACKWARD  The Python method backward.
-            [varargout{1:max(nargout, 1)}] = obj.apply('backward', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('backward', varargin{:});
         end
 
         function varargout = state_dict(obj, varargin)
             %STATE_DICT  The Python method state_dict.
-            [varargout{1:max(nargout, 1)}] = obj.apply('state_dict', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('state_dict', varargin{:});
         end
 
         function varargout = parameters(obj, varargin)
             %PARAMETERS  The Python method parameters.
-            [varargout{1:max(nargout, 1)}] = obj.apply('parameters', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('parameters', varargin{:});
         end
 
         function varargout = named_parameters(obj, varargin)
             %NAMED_PARAMETERS  The Python method named_parameters.
-            [varargout{1:max(nargout, 1)}] = obj.apply('named_parameters', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('named_parameters', varargin{:});
         end
 
         function varargout = load_state_dict(obj, varargin)
             %LOAD_STATE_DICT  The Python method load_state_dict.
-            [varargout{1:max(nargout, 1)}] = obj.apply('load_state_dict', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('load_state_dict', varargin{:});
         end
 
         function varargout = set_cached(obj, varargin)
             %SET_CACHED  The Python method set_cached (keywords: value).
-            [varargout{1:max(nargout, 1)}] = obj.apply('set_cached', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('set_cached', varargin{:});
         end
     end
 end

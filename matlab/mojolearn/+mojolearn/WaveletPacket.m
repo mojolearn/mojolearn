@@ -2,7 +2,7 @@ classdef WaveletPacket < mojolearn.Model
 %WAVELETPACKET  Wavelet packet decomposition tree, as pywt.WaveletPacket.
 %
 %   m = mojolearn.WaveletPacket(data, Name, Value, ...) makes the model from data (a matrix, or a vector for one signal) at once;
-%   m.fit(X, y, ...) fits it in place; m.apply(method, ...) reaches any method by its Python name.
+%   m.fit(X, y, ...) fits it in place; m.apply_method(method, ...) reaches any method by its Python name.
 %   X may be a table of numeric and logical variables (a cell of numbers is read as its numbers; a text or categorical variable is refused).
 %
 %   Parameters (name-value; [] is Python's None):
@@ -41,22 +41,22 @@ classdef WaveletPacket < mojolearn.Model
 
         function varargout = get_level(obj, varargin)
             %GET_LEVEL  The Python method get_level (keywords: level, order, decompose).
-            [varargout{1:max(nargout, 1)}] = obj.apply('get_level', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('get_level', varargin{:});
         end
 
         function varargout = getitem(obj, i)
             %GETITEM  Python's __getitem__ (__getitem__): item i, counting from 0.
-            [varargout{1:max(nargout, 1)}] = obj.apply('__getitem__', 'path', i);
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('__getitem__', 'path', i);
         end
 
         function varargout = reconstruct(obj, varargin)
             %RECONSTRUCT  The Python method reconstruct (keywords: update).
-            [varargout{1:max(nargout, 1)}] = obj.apply('reconstruct', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('reconstruct', varargin{:});
         end
 
         function setitem(obj, key, value)
             %SETITEM  Python's __setitem__ (__setitem__): obj[key] = value.
-            obj.apply('__setitem__', 'path', key, 'data', value);
+            obj.apply_method('__setitem__', 'path', key, 'data', value);
         end
     end
 end

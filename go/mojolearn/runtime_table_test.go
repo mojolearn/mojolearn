@@ -27,11 +27,11 @@ type tableWords struct {
 }
 
 type stridedWords struct {
-	data                         unsafe.Pointer
-	dtype, rank, unit, flags     int64
-	count, extent0               int64
-	_                            [7]int64
-	stride0                      int64
+	data                     unsafe.Pointer
+	dtype, rank, unit, flags int64
+	count, extent0           int64
+	_                        [7]int64
+	stride0                  int64
 }
 
 // A table of a numbers, a text and a categorical column: MOJOLEARN_X_TABLE, one piece per column in column order,

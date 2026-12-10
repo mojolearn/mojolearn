@@ -2,7 +2,7 @@ classdef CategoricalNB < mojolearn.Model
 %CATEGORICALNB  Naive Bayes classifier for categorical features.
 %
 %   m = mojolearn.CategoricalNB(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
-%   m.fit(X, y, ...) fits it in place; m.apply(method, ...) reaches any method by its Python name.
+%   m.fit(X, y, ...) fits it in place; m.apply_method(method, ...) reaches any method by its Python name.
 %   X may be a table of numeric and logical variables (a cell of numbers is read as its numbers; a text or categorical variable is refused).
 %
 %   Parameters (name-value; [] is Python's None):
@@ -67,12 +67,12 @@ classdef CategoricalNB < mojolearn.Model
 
         function varargout = predict_log_proba(obj, varargin)
             %PREDICT_LOG_PROBA  The Python method predict_log_proba.
-            [varargout{1:max(nargout, 1)}] = obj.apply('predict_log_proba', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('predict_log_proba', varargin{:});
         end
 
         function varargout = predict_joint_log_proba(obj, varargin)
             %PREDICT_JOINT_LOG_PROBA  The Python method predict_joint_log_proba.
-            [varargout{1:max(nargout, 1)}] = obj.apply('predict_joint_log_proba', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('predict_joint_log_proba', varargin{:});
         end
     end
 end

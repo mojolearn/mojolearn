@@ -2,7 +2,7 @@ classdef BayesianRidge < mojolearn.Model
 %BAYESIANRIDGE  Bayesian ridge regression.
 %
 %   m = mojolearn.BayesianRidge(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
-%   m.fit(X, y, ...) fits it in place; m.apply(method, ...) reaches any method by its Python name.
+%   m.fit(X, y, ...) fits it in place; m.apply_method(method, ...) reaches any method by its Python name.
 %   X may be a table of numeric and logical variables (a cell of numbers is read as its numbers; a text or categorical variable is refused).
 %
 %   Parameters (name-value; [] is Python's None):
@@ -85,7 +85,7 @@ classdef BayesianRidge < mojolearn.Model
 
         function varargout = predict_std(obj, varargin)
             %PREDICT_STD  The Python method predict_std.
-            [varargout{1:max(nargout, 1)}] = obj.apply('predict_std', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('predict_std', varargin{:});
         end
     end
 end

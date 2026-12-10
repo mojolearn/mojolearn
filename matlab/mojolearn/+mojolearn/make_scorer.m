@@ -2,7 +2,7 @@ classdef make_scorer < mojolearn.Model
 %MAKE_SCORER  Make a scorer from a supported Mojolearn metric function (scikit-learn's make_scorer).
 %
 %   m = mojolearn.make_scorer(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
-%   m.fit(X, y, ...) fits it in place; m.apply(method, ...) reaches any method by its Python name.
+%   m.fit(X, y, ...) fits it in place; m.apply_method(method, ...) reaches any method by its Python name.
 %
 %   Parameters (name-value; [] is Python's None):
 %     score_func: The Mojolearn metric the scorer computes, by its public name in mojolearn.metrics (for example 'mean_absolute_error'); called as score_func(y, predictions, **kwargs) (str, required).

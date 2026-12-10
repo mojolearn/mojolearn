@@ -2,7 +2,7 @@ classdef BayesianGaussianMixture < mojolearn.Model
 %BAYESIANGAUSSIANMIXTURE  Variational Bayesian estimation of a Gaussian mixture.
 %
 %   m = mojolearn.BayesianGaussianMixture(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
-%   m.fit(X, y, ...) fits it in place; m.apply(method, ...) reaches any method by its Python name.
+%   m.fit(X, y, ...) fits it in place; m.apply_method(method, ...) reaches any method by its Python name.
 %   X may be a table of numeric and logical variables (a cell of numbers is read as its numbers; a text or categorical variable is refused).
 %
 %   Parameters (name-value; [] is Python's None):
@@ -130,7 +130,7 @@ classdef BayesianGaussianMixture < mojolearn.Model
 
         function varargout = score_samples(obj, varargin)
             %SCORE_SAMPLES  The Python method score_samples.
-            [varargout{1:max(nargout, 1)}] = obj.apply('score_samples', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('score_samples', varargin{:});
         end
     end
 end

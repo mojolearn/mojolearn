@@ -47,11 +47,12 @@ from core.member_route_rule import (
     member_route_device_refusal, member_route_mode_refusal, member_route_vendor_refusal,
 )
 from core.member_route_rows import member_route_row_device
-from sequence.forecast_x_member import forecast_x_member_v2, FX_KIND_HW
+# lane seams (2026-12-10): the ForecastX members are the series family's (moved from sequence/; rule b)
+from tsa.forecast_x_member import forecast_x_member_v2, FX_KIND_HW
 # AutoARIMA (kind 7): its own member entry and route (lane P3-N-AUTOARIMA)
 from tsa.autoarima_rows import autoarima_plan
 from tsa.autoarima_member import AUTOARIMA_KIND
-from sequence.prophet_member_form import prophet_member_v2, FX_KIND_PROPHET
+from tsa.prophet_member_form import prophet_member_v2, FX_KIND_PROPHET
 # the x_sequence glue entries (Croston, GARCH, VAR, STL): the neural stack's table of the column, through its seam
 # (sub-lane split-stack-nn: autograd/seam_nnrt_entries.mojo; once per route, the same pointer in the single library)
 from autograd.seam_nnrt_entries import nnrt_entry_xseq_glue

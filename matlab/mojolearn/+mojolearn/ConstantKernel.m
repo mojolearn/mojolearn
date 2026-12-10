@@ -2,7 +2,7 @@ classdef ConstantKernel < mojolearn.Model
 %CONSTANTKERNEL  Constant kernel: k(x, y) = constant_value for every pair of points.
 %
 %   m = mojolearn.ConstantKernel(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
-%   m.fit(X, y, ...) fits it in place; m.apply(method, ...) reaches any method by its Python name.
+%   m.fit(X, y, ...) fits it in place; m.apply_method(method, ...) reaches any method by its Python name.
 %
 %   Parameters (name-value; [] is Python's None):
 %     constant_value: The constant (float, default 1.0).

@@ -2,7 +2,7 @@ classdef Poisson < mojolearn.Model
 %POISSON  The Poisson family with the log link (a specification).
 %
 %   m = mojolearn.Poisson(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
-%   m.fit(X, y, ...) fits it in place; m.apply(method, ...) reaches any method by its Python name.
+%   m.fit(X, y, ...) fits it in place; m.apply_method(method, ...) reaches any method by its Python name.
 %
 %   Parameters (name-value; [] is Python's None):
 %     link: The link function; only the canonical log link is available (str|None|int|float|bool|tuple|array|dict, default null).

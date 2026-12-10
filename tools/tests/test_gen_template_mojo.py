@@ -490,6 +490,122 @@ def test_several_state_outputs_pass_their_names():
     assert "states_[2j + 1] (their member families)" in text
 
 
+def test_struct_helpers_are_renamed_and_a_clash_fails():
+    # lane matlab-mojo (the names rule): the struct's helpers are runtime_numeric_mode / runtime_vendor / kernel_devices
+    # / kernel_modes (CausalLM's own numeric_mode_used / vendor_used had two definitions of one signature); a core
+    # member meeting a helper fails generation
+    text = render(manifest([estimator()]))[OUT]
+    assert "    def runtime_numeric_mode(self) -> String:" in text and "    def runtime_vendor(self)" in text
+    assert "    def kernel_devices() -> List[String]:" in text and "    def kernel_modes() -> List[String]:" in text
+    assert "def numeric_mode_used(self)" not in text and "def devices()" not in text
+    clash = method("digest", "PREDICT", "result", inputs=[], call="admit", query=1, positional=[],
+                   output={"form": "result", "dtype": None, "shape": None, "role": "values"},
+                   outputs=[{"name": "value", "kind": "data", "dtype": "F64", "shape": None, "role": "values"}])
+    try:
+        render(manifest([estimator(methods=[method(), clash])]))
+    except mojo_template.NameClash as why:
+        assert "digest" in str(why)
+    else:
+        raise AssertionError("a core method named as a struct helper was generated")
+
+
+def test_public_taken_method_keeps_its_core_name():
+    # lane matlab-mojo (plan `public_taken`): Python's one name `forward` for two core methods: the second is its core
+    # name forward_tensor (was a second `forward`)
+    fwd = method("forward", "PREDICT", "rows")
+    tensor = method("forward_tensor", "PREDICT", "rows", python_name="forward")
+    text = render(manifest([estimator(methods=[method(), fwd, tensor])]))[OUT]
+    assert "    def forward_tensor(" in text
+
+
+def test_dict_arrays_params_are_offered_as_the_dict_keys_and_values():
+    # lane matlab-mojo (fix-cpp-args audit, owed): fit_conformalize's fit_params / predict_params (manifest
+    # "dict_arrays") are offered as `<name>_keys` / `<name>_values` and sent as the DICT naming the block's entries
+    arr = {"role": "input", "dtypes": ["F32", "F64"], "rank": [1, 2], "optional": False, "variadic": False}
+    dict_param = {"value": "dict|None", "default": None, "keyword_only": False, "stage": "call", "doc": "",
+                  "dict_arrays": True}
+    fc = method("fit_conformalize", "PREDICT", "result", inputs=[], call="admit", query=2, arrays_named=True,
+                positional=["X", "y", "fit_params", "predict_params", "params_arrays"],
+                output={"form": "result", "dtype": None, "shape": None, "role": "values"},
+                params=[dict(dict_param, name="fit_params"), dict(dict_param, name="predict_params")],
+                outputs=[{"name": "self", "kind": "self"}],
+                arrays=[dict(arr, name="X"), dict(arr, name="y"),
+                        dict(arr, name="params_arrays", optional=True, variadic=True,
+                             dict_of=["fit_params", "predict_params"])])
+    text = render(manifest([estimator(methods=[method(), fc])]))[OUT]
+    assert ("fit_params_keys: Optional[List[String]] = None, fit_params_values: Optional[List[Float64]] = None, "
+            "predict_params_keys: Optional[List[String]] = None") in text
+    assert '        if fit_params_keys:\n            keys.append(String("fit_params"))' in text
+    assert "values.append(named_dict(predict_params_keys.value(), predict_params_values.value()))" in text
+    assert "return self.member.call_admit_named(MEMBER_OP_PREDICT, 2, keys, values, arrays_, array_keys_," in text
+    # audit matlab-mojo: the declared arrays go under their CORE names, written by the generated body; the caller names
+    # only the variadic list's entries, one name per array
+    assert ("    def fit_conformalize(mut self, X: MemberMatrix, y: MemberMatrix, params_arrays: List[MemberMatrix], "
+            "params_arrays_keys: List[String], *, ") in text
+    assert '        arrays_.append(X)\n        array_keys_.append(String("X"))' in text
+    assert '        arrays_.append(y)\n        array_keys_.append(String("y"))' in text
+    assert "        if len(params_arrays_keys) != len(params_arrays):" in text
+    assert "            array_keys_.append(params_arrays_keys[k_])" in text
+    assert "array_keys_: List[String]" not in text.split("def fit_conformalize(")[1].split("\n")[0]
+
+
+def test_an_unused_parameter_fails_generation():
+    # audit matlab-mojo (rust_template's rule, audit fix-cpp-args): a def naming a parameter its body never reads is a
+    # generation failure; a docstring, a comment or a string naming it is no use; `_name` is unread on purpose
+    text = "\n".join([
+        "struct S(Movable):",
+        "    def f(mut self, x: Int, y: Int) raises -> Int:",
+        '        """y is only documented."""',
+        '        var s = String("y")',
+        "        return x  # y",
+        "",
+        "    def g(self, _z: Int, *, w: Optional[Int] = None) -> Int:",
+        '        """A docstring',
+        "        of two lines naming nothing.",
+        '        """',
+        "        if w:",
+        "            return w.value()",
+        "        return 0",
+        "",
+        "    def h(self, v: Int) -> Int: return v",
+        "",
+        "trait T:",
+        "    def k(self, q: Int) -> Int:",
+        "        ...",
+    ])
+    assert mojo_template.mojo_unused_parameters(text) == [(2, "f", "y")]
+    try:
+        mojo_template.no_unused_parameters("x.mojo", text)
+    except mojo_template.UnusedParameter as why:
+        assert "line 2 f(... y ...)" in str(why)
+    else:
+        raise AssertionError("an unused parameter was generated")
+    # the whole render runs the check: a class-codes score writes its unread count unnamed
+    y = {"name": "y", "dtype": "I32", "shape": "[n]", "optional": False, "class_codes": True, "labels": False}
+    fit = method(inputs=[x_input(), y], positional=["X", "y"])
+    score = method("score", "SCORE", "scalar", inputs=[x_input(), y], positional=["X", "y"],
+                   output={"form": "scalar", "dtype": "F64", "shape": None, "role": "values"})
+    text = render(manifest([estimator(role="classifier", methods=[fit, score])]))[OUT]
+    for line in text.split("\n"):
+        if line.startswith("    def score(") and "List[Int32]" in line:
+            assert "_classes: Int" in line and " classes: Int" not in line, line
+
+
+def test_two_core_members_of_one_mojo_name_fail_generation():
+    # audit matlab-mojo (the names rule): a method and an attribute of one Mojo name are two definitions in one struct;
+    # generation fails naming both
+    clash = method("alpha", "PREDICT", "result", inputs=[], call="admit", query=1, positional=[],
+                   output={"form": "result", "dtype": None, "shape": None, "role": "values"},
+                   outputs=[{"name": "value", "kind": "data", "dtype": "F64", "shape": None, "role": "values"}])
+    attrs = [{"name": "alpha", "dtype": "F64", "rank": 0, "shape": "[]", "doc": "A."}]
+    try:
+        render(manifest([estimator(methods=[method(), clash], attributes=attrs)]))
+    except mojo_template.NameClash as why:
+        assert "alpha" in str(why)
+    else:
+        raise AssertionError("a method and an attribute of one Mojo name were generated")
+
+
 def test_label_sets_replace_the_counts_and_values_forms():
     # lane mojo-fix (core8 FOR THE LANGUAGE LANES): a method whose Python y is its samples' label sets (manifest
     # "python_ragged") takes one list of labels per sample, numbers or texts, through Member.call_label_sets; the

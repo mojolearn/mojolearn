@@ -2,7 +2,7 @@ classdef MultivariateNormalModel < mojolearn.Model
 %MULTIVARIATENORMALMODEL  A multivariate normal target: x ~ MultivariateNormal(loc, covariance_matrix) (a specification: pass it as a sampler's model).
 %
 %   m = mojolearn.MultivariateNormalModel(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
-%   m.fit(X, y, ...) fits it in place; m.apply(method, ...) reaches any method by its Python name.
+%   m.fit(X, y, ...) fits it in place; m.apply_method(method, ...) reaches any method by its Python name.
 %
 %   Parameters (name-value; [] is Python's None):
 %     loc: The mean, shape (k,) (array|list|float|int, required).

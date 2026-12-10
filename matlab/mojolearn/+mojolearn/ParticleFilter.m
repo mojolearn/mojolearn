@@ -2,7 +2,7 @@ classdef ParticleFilter < mojolearn.Model
 %PARTICLEFILTER  Bootstrap or auxiliary particle filter on a built-in state-space model.
 %
 %   m = mojolearn.ParticleFilter(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
-%   m.fit(X, y, ...) fits it in place; m.apply(method, ...) reaches any method by its Python name.
+%   m.fit(X, y, ...) fits it in place; m.apply_method(method, ...) reaches any method by its Python name.
 %   X may be a table of numeric and logical variables (a cell of numbers is read as its numbers; a text or categorical variable is refused).
 %
 %   Parameters (name-value; [] is Python's None):
@@ -72,7 +72,7 @@ classdef ParticleFilter < mojolearn.Model
 
         function varargout = filter(obj, varargin)
             %FILTER  The Python method filter.
-            [varargout{1:max(nargout, 1)}] = obj.apply('filter', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('filter', varargin{:});
         end
     end
 end

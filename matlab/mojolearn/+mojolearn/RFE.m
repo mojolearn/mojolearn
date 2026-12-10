@@ -2,7 +2,7 @@ classdef RFE < mojolearn.Model
 %RFE  Feature ranking with recursive feature elimination.
 %
 %   m = mojolearn.RFE(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
-%   m.fit(X, y, ...) fits it in place; m.apply(method, ...) reaches any method by its Python name.
+%   m.fit(X, y, ...) fits it in place; m.apply_method(method, ...) reaches any method by its Python name.
 %   X may be a table of numeric and logical variables (a cell of numbers is read as its numbers; a text or categorical variable is refused).
 %
 %   Parameters (name-value; [] is Python's None):
@@ -57,22 +57,22 @@ classdef RFE < mojolearn.Model
 
         function varargout = decision_function(obj, varargin)
             %DECISION_FUNCTION  The Python method decision_function.
-            [varargout{1:max(nargout, 1)}] = obj.apply('decision_function', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('decision_function', varargin{:});
         end
 
         function varargout = get_support(obj, varargin)
             %GET_SUPPORT  The Python method get_support.
-            [varargout{1:max(nargout, 1)}] = obj.apply('get_support', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('get_support', varargin{:});
         end
 
         function varargout = get_support_indices(obj, varargin)
             %GET_SUPPORT_INDICES  The Python method get_support_indices.
-            [varargout{1:max(nargout, 1)}] = obj.apply('get_support_indices', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('get_support_indices', varargin{:});
         end
 
         function varargout = get_feature_names_out(obj, varargin)
             %GET_FEATURE_NAMES_OUT  The Python method get_feature_names_out (keywords: input_features).
-            [varargout{1:max(nargout, 1)}] = obj.apply('get_feature_names_out', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('get_feature_names_out', varargin{:});
         end
     end
 end

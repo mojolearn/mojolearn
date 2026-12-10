@@ -131,7 +131,7 @@ def _predict_refusal(mut m: ARIMA, s: Int, start: Int, end: Int, fut: List[Float
 
 
 def _identical(m: ARIMA) -> Bool:
-    return m.numeric_mode_used() == "identical"
+    return m.runtime_numeric_mode() == "identical"
 
 
 def _none() -> List[Float32]:

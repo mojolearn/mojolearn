@@ -2,7 +2,7 @@ classdef GaussianProcessRegressor < mojolearn.Model
 %GAUSSIANPROCESSREGRESSOR  Exact Gaussian process regression on the GPU.
 %
 %   m = mojolearn.GaussianProcessRegressor(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
-%   m.fit(X, y, ...) fits it in place; m.apply(method, ...) reaches any method by its Python name.
+%   m.fit(X, y, ...) fits it in place; m.apply_method(method, ...) reaches any method by its Python name.
 %   X may be a table of numeric and logical variables (a cell of numbers is read as its numbers; a text or categorical variable is refused).
 %
 %   Parameters (name-value; [] is Python's None):
@@ -111,22 +111,22 @@ classdef GaussianProcessRegressor < mojolearn.Model
 
         function varargout = predict_std(obj, varargin)
             %PREDICT_STD  The Python method predict_std.
-            [varargout{1:max(nargout, 1)}] = obj.apply('predict_std', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('predict_std', varargin{:});
         end
 
         function varargout = predict_cov(obj, varargin)
             %PREDICT_COV  The Python method predict_cov.
-            [varargout{1:max(nargout, 1)}] = obj.apply('predict_cov', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('predict_cov', varargin{:});
         end
 
         function varargout = sample_y(obj, varargin)
             %SAMPLE_Y  The Python method sample_y (keywords: n_samples, random_state).
-            [varargout{1:max(nargout, 1)}] = obj.apply('sample_y', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('sample_y', varargin{:});
         end
 
         function varargout = log_marginal_likelihood(obj, varargin)
             %LOG_MARGINAL_LIKELIHOOD  The Python method log_marginal_likelihood (keywords: theta, eval_gradient, clone_kernel).
-            [varargout{1:max(nargout, 1)}] = obj.apply('log_marginal_likelihood', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('log_marginal_likelihood', varargin{:});
         end
     end
 end

@@ -2,7 +2,7 @@ classdef PartitionedProgram < mojolearn.Model
 %PARTITIONEDPROGRAM  A captured graph partitioned across native workers by stages and tensor shards, trained with fixed microbatches. Made by Program.partition or Session.load_partitioned.
 %
 %   m = mojolearn.PartitionedProgram(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
-%   m.fit(X, y, ...) fits it in place; m.apply(method, ...) reaches any method by its Python name.
+%   m.fit(X, y, ...) fits it in place; m.apply_method(method, ...) reaches any method by its Python name.
 %
 %   Methods: run, state, residency, save, close, profile
 %   Fitted attributes (properties): n_graph_code, n_graph_arg_offsets, n_graph_args, n_graph_int_offsets, n_graph_ints, n_graph_float_offsets, n_graph_floats, n_graph_outputs, n_graph_signature, n_optimizer_ints, n_optimizer_floats, n_train_counters, n_parameters, n_first_moments, n_second_moments
@@ -94,32 +94,32 @@ classdef PartitionedProgram < mojolearn.Model
 
         function varargout = run(obj, varargin)
             %RUN  The Python method run.
-            [varargout{1:max(nargout, 1)}] = obj.apply('run', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('run', varargin{:});
         end
 
         function varargout = state(obj, varargin)
             %STATE  The Python method state.
-            [varargout{1:max(nargout, 1)}] = obj.apply('state', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('state', varargin{:});
         end
 
         function varargout = residency(obj, varargin)
             %RESIDENCY  The Python method residency.
-            [varargout{1:max(nargout, 1)}] = obj.apply('residency', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('residency', varargin{:});
         end
 
         function varargout = save(obj, varargin)
             %SAVE  The Python method save (keywords: path).
-            [varargout{1:max(nargout, 1)}] = obj.apply('save', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('save', varargin{:});
         end
 
         function varargout = close(obj, varargin)
             %CLOSE  The Python method close.
-            [varargout{1:max(nargout, 1)}] = obj.apply('close', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('close', varargin{:});
         end
 
         function varargout = profile(obj, varargin)
             %PROFILE  The Python method profile.
-            [varargout{1:max(nargout, 1)}] = obj.apply('profile', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('profile', varargin{:});
         end
     end
 end

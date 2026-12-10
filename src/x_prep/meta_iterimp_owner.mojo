@@ -89,7 +89,8 @@ from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
 # unit compiles the member), so the prep stack imports no META member code
 from core.meta_words import META_ITERIMP, META_PARAM_COUNT
 from ensemble.seam_meta_iterimp import seam_ensemble_member_entry, seam_meta_iterimp_adopt_at
-from x_prep.meta_iterimp_run import MetaIterImpFitBox, MetaIterImpApplyBox, MetaIterImpOut, META_ITERIMP_BOX
+from x_prep.meta_iterimp_run import MetaIterImpFitBox, MetaIterImpApplyBox, MetaIterImpOut
+from core.meta_iterimp_words import META_ITERIMP_BOX  # lane seams: moved there from x_prep/meta_iterimp_run.mojo
 from x_prep.prep_encode_imputer_run import ImputerFit, ImputerApply
 from x_prep.iterimp_run import (
     IterImpFit, IterImpMember, IterImpStep, IterImpApply, iterimp_member_free,
@@ -97,39 +98,16 @@ from x_prep.iterimp_run import (
 from core.meta_iterimp_words import IterImpHeldStep  # audit layer-ens: moved from x_prep/iterimp_run.mojo
 
 # ---------------------------------------------------------------- the NEW words (core/meta_admit_select.mojo)
-comptime II_OWNER_KIND = 0          # META_ITERIMP
-comptime II_OWNER_STORE = 1         # 0: no plan store entry
-comptime II_OWNER_FAMILY = 2        # the supplied estimator's member family (-1: the built-in Bayesian ridge)
-comptime II_OWNER_NESTED_KIND = 3   # its kind
-comptime II_OWNER_INDEX = 4         # its schema estimator (its class name for the door's words)
-comptime II_OWNER_MASK = 5          # its kind-exact capability mask (the door's `member_kind_capabilities`)
-comptime II_OWNER_MARK = 6          # missing_values is a number (1.0; `_missing_mark`)
-comptime II_OWNER_MISSING = 7       # its value
-comptime II_OWNER_POSTERIOR = 8     # sample_posterior (truth)
-comptime II_OWNER_MAX_ITER = 9
-comptime II_OWNER_TOL = 10
-comptime II_OWNER_NNF = 11          # n_nearest_features (-1: None, x_prep/iterimp_run.mojo II_NONE)
-comptime II_OWNER_STRATEGY = 12     # initial_strategy (IMP_* of core/prep_encode_imputer_run.mojo)
-comptime II_OWNER_FILL = 13         # fill_value under 'constant' (0.0 otherwise or None)
-comptime II_OWNER_ORDER = 14        # imputation_order (II_ASCENDING .. II_RANDOM)
-comptime II_OWNER_SKIP = 15         # skip_complete
-comptime II_OWNER_SEED_LO = 16      # random_state's 64-bit word, low and high 32 bits (`_seed64`)
-comptime II_OWNER_SEED_HI = 17
-comptime II_OWNER_INDICATOR = 18    # add_indicator
-comptime II_OWNER_KEEP_EMPTY = 19   # keep_empty_features
-comptime II_OWNER_QSELECT = 20      # the initial imputer's median by radix select (`_qselect`, fam2f's route word 4)
-comptime II_OWNER_STATS = 21        # the image's blocked column statistics (`_fam & IDN_STATS_BLOCKED`, word 5)
-comptime II_OWNER_WORK = 22         # the R3 work region (`xprep_r3("work")`, word 9)
-comptime II_OWNER_REGION = 23       # the image's output region (`caps.has_out`: PREP_ROUTE_OUT of the route)
-comptime II_OWNER_HEAD = 24         # then: m, the supplied estimator's m NEW words; the lower bounds; the upper bounds
-
-#: The capabilities of every state of this entry (and the union): fit (fit_transform with fit_output TRANSFORM),
-#: transform, the attributes' export, the supplied estimator's steps' fit notices; fix-csmoke audit: fit_transform's
-#: own imputation (its last round, never a transform of the training rows) held by the one fit when asked with no dst
-#: (MEMBER_FIT_OUTPUT_HELD, `_fit`).
-#: lane iterimp-save: and the save walk's import (EXPORT by index, IMPORT; section "THE SAVE")
-comptime II_OWNER_CAPABILITIES = (MEMBER_CAN_FIT | MEMBER_CAN_TRANSFORM | MEMBER_CAN_EXPORT | MEMBER_CAN_NOTICES
-                                  | MEMBER_FIT_OUTPUT_HELD | MEMBER_CAN_IMPORT)
+# lane seams (2026-12-10): II_OWNER_KIND .. II_OWNER_HEAD and II_OWNER_CAPABILITIES (with lane iterimp-save's
+# MEMBER_CAN_IMPORT) moved unchanged to core/meta_iterimp_words.mojo (the meta admission names them there, rule b),
+# imported back
+from core.meta_iterimp_words import (
+    II_OWNER_KIND, II_OWNER_STORE, II_OWNER_FAMILY, II_OWNER_NESTED_KIND, II_OWNER_INDEX, II_OWNER_MASK, II_OWNER_MARK,
+    II_OWNER_MISSING, II_OWNER_POSTERIOR, II_OWNER_MAX_ITER, II_OWNER_TOL, II_OWNER_NNF, II_OWNER_STRATEGY,
+    II_OWNER_FILL, II_OWNER_ORDER, II_OWNER_SKIP, II_OWNER_SEED_LO, II_OWNER_SEED_HI, II_OWNER_INDICATOR,
+    II_OWNER_KEEP_EMPTY, II_OWNER_QSELECT, II_OWNER_STATS, II_OWNER_WORK, II_OWNER_REGION, II_OWNER_HEAD,
+    II_OWNER_CAPABILITIES,
+)
 #: MEMBER_BLOCK_SCALARS: [n_features_in_, n_iter_, n_features_with_missing_, the output width].
 comptime II_OWNER_SCALARS = 4
 #: (lane lack-a2) initial_imputer_: its spec words, then its five fitted blocks (`_initial_export`), by name only

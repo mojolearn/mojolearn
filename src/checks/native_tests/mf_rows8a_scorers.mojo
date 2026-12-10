@@ -30,10 +30,11 @@ of `row.param` (case 0 with param 2.0, below); in `_numpy_float_words` take `max
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import check_cases, require
 from core.arena_prog_run import MetricRoute
-from model_selection.msel_scorer_run import (
-    msel_scorer_row, msel_scorer_value, msel_scorer_code, msel_scorer_metric_code, MselScorer, MselScorerOptions,
-    SCORER_POSITIVE_ABSENT, SCORER_POSITIVE_KIND, SCORER_FLOAT_POS_WORDS, SCORER_REAL_WORDS, _numpy_float_words,
+from core.msel_scorer_words import (  # lane seams: the table moved to core, the value is the metrics' half
+    msel_scorer_row, msel_scorer_code, msel_scorer_metric_code, MselScorer, MselScorerOptions,
+    SCORER_POSITIVE_ABSENT, SCORER_POSITIVE_KIND, SCORER_FLOAT_POS_WORDS, SCORER_REAL_WORDS,
 )
+from metrics.msel_scorer_run import msel_scorer_value, _numpy_float_words
 from model_selection.msel_search_run import _classes_words
 from core.entry_table import entry_ref_unresolved
 from x_metrics.descriptor_host import metrics_program_host_v1

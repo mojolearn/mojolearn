@@ -2,7 +2,7 @@ classdef GradientBoostingRegressor < mojolearn.Model
 %GRADIENTBOOSTINGREGRESSOR  Gradient-boosted tree regressor with a scikit-learn interface.
 %
 %   m = mojolearn.GradientBoostingRegressor(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
-%   m.fit(X, y, ...) fits it in place; m.apply(method, ...) reaches any method by its Python name.
+%   m.fit(X, y, ...) fits it in place; m.apply_method(method, ...) reaches any method by its Python name.
 %   X may be a table: numeric and logical variables as numbers, cellstr, string and categorical variables as categories (cat_features).
 %
 %   Parameters (name-value; [] is Python's None):

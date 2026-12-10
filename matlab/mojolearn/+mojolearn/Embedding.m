@@ -2,7 +2,7 @@ classdef Embedding < mojolearn.Model
 %EMBEDDING  Embedding table with a reproducible gather and dense gradient, as torch.nn.Embedding.
 %
 %   m = mojolearn.Embedding(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
-%   m.fit(X, y, ...) fits it in place; m.apply(method, ...) reaches any method by its Python name.
+%   m.fit(X, y, ...) fits it in place; m.apply_method(method, ...) reaches any method by its Python name.
 %
 %   Parameters (name-value; [] is Python's None):
 %     num_embeddings: Number of rows V; at least 1 (int, required).
@@ -61,22 +61,22 @@ classdef Embedding < mojolearn.Model
 
         function varargout = forward(obj, varargin)
             %FORWARD  The Python method forward (keywords: device, session).
-            [varargout{1:max(nargout, 1)}] = obj.apply('forward', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('forward', varargin{:});
         end
 
         function varargout = backward(obj, varargin)
             %BACKWARD  The Python method backward (keywords: dy_tensor, grad_tensor, session).
-            [varargout{1:max(nargout, 1)}] = obj.apply('backward', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('backward', varargin{:});
         end
 
         function varargout = set_weights(obj, varargin)
             %SET_WEIGHTS  The Python method set_weights.
-            [varargout{1:max(nargout, 1)}] = obj.apply('set_weights', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('set_weights', varargin{:});
         end
 
         function varargout = to_device(obj, varargin)
             %TO_DEVICE  The Python method to_device (keywords: session).
-            [varargout{1:max(nargout, 1)}] = obj.apply('to_device', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('to_device', varargin{:});
         end
     end
 end

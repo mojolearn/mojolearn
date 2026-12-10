@@ -2,7 +2,7 @@ classdef PermutationExplainer < mojolearn.Model
 %PERMUTATIONEXPLAINER  Model-agnostic Permutation SHAP values.
 %
 %   m = mojolearn.PermutationExplainer(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
-%   m.fit(X, y, ...) fits it in place; m.apply(method, ...) reaches any method by its Python name.
+%   m.fit(X, y, ...) fits it in place; m.apply_method(method, ...) reaches any method by its Python name.
 %
 %   Parameters (name-value; [] is Python's None):
 %     model: A fitted Mojolearn estimator: a classifier's predict_proba is explained, else its predict (estimator, required).
@@ -40,7 +40,7 @@ classdef PermutationExplainer < mojolearn.Model
 
         function varargout = shap_values(obj, varargin)
             %SHAP_VALUES  The Python method shap_values (keywords: npermutations).
-            [varargout{1:max(nargout, 1)}] = obj.apply('shap_values', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('shap_values', varargin{:});
         end
     end
 end

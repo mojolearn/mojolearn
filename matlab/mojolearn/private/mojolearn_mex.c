@@ -292,6 +292,14 @@ static void ml_raise_core_freeing(const char *what, int64_t rc, int64_t result) 
     }
     char id[80];
     ml_error_id(text, id, sizeof id);
+#ifdef ML_OCTAVE
+    /* lane matlab-mojo: GNU Octave has no MException class to extend (Octave 11.3 lists `MException` among its
+     * unimplemented functions), so +mojolearn/Error.m is MATLAB's alone and is never made here: under Octave a refusal
+     * keeps its field lines ("\n@<name>: <value>", core/refusal_fields.mojo) in its message, the values not lost, and
+     * is raised with the same identifier. (Was: the call to mojolearn.Error failed under Octave and the message was
+     * raised cut, the values dropped.) */
+    mexErrMsgIdAndTxt(id, "%s", text);
+#endif
     mxArray *fields = ml_refusal_fields(text);
     if (fields != NULL) {
         mxArray *in[3] = {mxCreateString(id), ml_str(text, strlen(text)), fields};
@@ -575,7 +583,10 @@ static char *ml_utf8(const mxArray *a, const char *what, size_t *len) {
     size_t o = 0;
     for (size_t i = 0; i < n; i++) {  /* one conversion of the text's code units */
         uint32_t u = (uint32_t)c[i], cp = u;
-        if (u >= 0xD800 && u <= 0xDBFF && i + 1 < n && c[i + 1] >= 0xDC00 && c[i + 1] <= 0xDFFF) {
+        /* (the next unit read as uint32_t: under a header whose mxChar is 8 bits the compare was always false, a
+         * -Wtautological warning; MATLAB's mxChar is 16 bits) */
+        uint32_t next = i + 1 < n ? (uint32_t)c[i + 1] : 0;
+        if (u >= 0xD800 && u <= 0xDBFF && i + 1 < n && next >= 0xDC00 && next <= 0xDFFF) {
             cp = 0x10000 + ((u - 0xD800) << 10) + ((uint32_t)c[i + 1] - 0xDC00);
             i++;
         } else if (u >= 0xD800 && u <= 0xDFFF) {
@@ -4150,8 +4161,25 @@ static void cmd_function_call(ML_ARGS) {
             double x = values[scalar++];
             /* thin6-g2 (thin6-core M3): a scalar flag output is answered as MOJOLEARN_DTYPE_BOOL, its value word 0 / 1:
              * MATLAB's logical by that dtype word (Model.m's "bool_outputs" map of the manifest's list is deleted) */
-            if (sdtypes[k] == MOJOLEARN_DTYPE_BOOL) mxSetCell(outs, (mwIndex)k, mxCreateLogicalScalar(x != 0.0));
-            else if (sdtypes[k] >= 0) mxSetCell(outs, (mwIndex)k, ml_scalar(x));
+            if (sdtypes[k] == MOJOLEARN_DTYPE_BOOL) {
+                mxSetCell(outs, (mwIndex)k, mxCreateLogicalScalar(x != 0.0));
+                continue;
+            }
+            if (sdtypes[k] == MOJOLEARN_DTYPE_I64 && result != 0 &&
+                (x >= 9007199254740992.0 || x <= -9007199254740992.0)) {
+                /* lane matlab-mojo (the C runner's rule, audit fix-conv-ab): an int64 scalar past 2^53 (a state
+                 * handle, (generation << 32) | slot, of a function's "handle_family" output) has no exact double:
+                 * answered as the RESULT field's exact int64 word, which Model.m's function_forms adopts. A scalar a
+                 * double holds exactly keeps its double. */
+                int64_t w = 0, wrows = 0, wcols = 0, wdtype = 0;
+                if (ml_result_get(result, oname[k], &w, 8, MOJOLEARN_DTYPE_I64, &wrows, &wcols, &wdtype) == 0) {
+                    mxArray *e = mxCreateNumericMatrix(1, 1, mxINT64_CLASS, mxREAL);
+                    *(int64_t *)mxGetData(e) = w;
+                    mxSetCell(outs, (mwIndex)k, e);
+                    continue;
+                }
+            }
+            if (sdtypes[k] >= 0) mxSetCell(outs, (mwIndex)k, ml_scalar(x));
             continue;
         }
         int keyed = 0;

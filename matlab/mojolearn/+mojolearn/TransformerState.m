@@ -2,7 +2,7 @@ classdef TransformerState < mojolearn.Model
 %TRANSFORMERSTATE  KV cache of a TransformerBlock, owned by the caller.
 %
 %   m = mojolearn.TransformerState(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
-%   m.fit(X, y, ...) fits it in place; m.apply(method, ...) reaches any method by its Python name.
+%   m.fit(X, y, ...) fits it in place; m.apply_method(method, ...) reaches any method by its Python name.
 %
 %   Parameters (name-value; [] is Python's None):
 %     batch_size: Number of sequences (int, required).
@@ -73,12 +73,12 @@ classdef TransformerState < mojolearn.Model
 
         function varargout = keys(obj, varargin)
             %KEYS  The Python method keys.
-            [varargout{1:max(nargout, 1)}] = obj.apply('keys', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('keys', varargin{:});
         end
 
         function varargout = values(obj, varargin)
             %VALUES  The Python method values.
-            [varargout{1:max(nargout, 1)}] = obj.apply('values', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('values', varargin{:});
         end
     end
 end

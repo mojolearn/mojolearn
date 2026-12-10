@@ -2,7 +2,7 @@ classdef BpeTokenizer < mojolearn.Model
 %BPETOKENIZER  Byte-level BPE tokenizer in the GPT-2 format, over your vocabulary.
 %
 %   m = mojolearn.BpeTokenizer(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
-%   m.fit(X, y, ...) fits it in place; m.apply(method, ...) reaches any method by its Python name.
+%   m.fit(X, y, ...) fits it in place; m.apply_method(method, ...) reaches any method by its Python name.
 %
 %   Parameters (name-value; [] is Python's None):
 %     ranks_file: A rank file (see from_ranks_file). Required: there is no built-in vocabulary, so omitting it raises ValueError (str|None, default null).
@@ -67,37 +67,37 @@ classdef BpeTokenizer < mojolearn.Model
 
         function varargout = encode_bytes(obj, varargin)
             %ENCODE_BYTES  The Python method encode_bytes (keywords: allow_endoftext).
-            [varargout{1:max(nargout, 1)}] = obj.apply('encode_bytes', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('encode_bytes', varargin{:});
         end
 
         function varargout = encode(obj, varargin)
             %ENCODE  The Python method encode (keywords: allow_endoftext).
-            [varargout{1:max(nargout, 1)}] = obj.apply('encode', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('encode', varargin{:});
         end
 
         function varargout = encode_batch(obj, varargin)
             %ENCODE_BATCH  The Python method encode_batch (keywords: allow_endoftext).
-            [varargout{1:max(nargout, 1)}] = obj.apply('encode_batch', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('encode_batch', varargin{:});
         end
 
         function varargout = decode_bytes(obj, varargin)
             %DECODE_BYTES  The Python method decode_bytes.
-            [varargout{1:max(nargout, 1)}] = obj.apply('decode_bytes', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('decode_bytes', varargin{:});
         end
 
         function varargout = decode(obj, varargin)
             %DECODE  The Python method decode (keywords: errors).
-            [varargout{1:max(nargout, 1)}] = obj.apply('decode', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('decode', varargin{:});
         end
 
         function varargout = decode_bytes_batch(obj, varargin)
             %DECODE_BYTES_BATCH  The Python method decode_bytes_batch.
-            [varargout{1:max(nargout, 1)}] = obj.apply('decode_bytes_batch', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('decode_bytes_batch', varargin{:});
         end
 
         function varargout = decode_batch(obj, varargin)
             %DECODE_BATCH  The Python method decode_batch (keywords: errors).
-            [varargout{1:max(nargout, 1)}] = obj.apply('decode_batch', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('decode_batch', varargin{:});
         end
     end
 end

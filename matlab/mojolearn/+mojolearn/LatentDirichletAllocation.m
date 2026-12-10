@@ -2,7 +2,7 @@ classdef LatentDirichletAllocation < mojolearn.Model
 %LATENTDIRICHLETALLOCATION  Latent Dirichlet allocation topic model, fitted by variational EM.
 %
 %   m = mojolearn.LatentDirichletAllocation(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
-%   m.fit(X, y, ...) fits it in place; m.apply(method, ...) reaches any method by its Python name.
+%   m.fit(X, y, ...) fits it in place; m.apply_method(method, ...) reaches any method by its Python name.
 %   X may be a table of numeric and logical variables (a cell of numbers is read as its numbers; a text or categorical variable is refused).
 %
 %   Parameters (name-value; [] is Python's None):
@@ -79,12 +79,12 @@ classdef LatentDirichletAllocation < mojolearn.Model
 
         function varargout = perplexity(obj, varargin)
             %PERPLEXITY  The Python method perplexity (keywords: sub_sampling).
-            [varargout{1:max(nargout, 1)}] = obj.apply('perplexity', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('perplexity', varargin{:});
         end
 
         function varargout = get_feature_names_out(obj, varargin)
             %GET_FEATURE_NAMES_OUT  The Python method get_feature_names_out (keywords: input_features).
-            [varargout{1:max(nargout, 1)}] = obj.apply('get_feature_names_out', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('get_feature_names_out', varargin{:});
         end
     end
 end

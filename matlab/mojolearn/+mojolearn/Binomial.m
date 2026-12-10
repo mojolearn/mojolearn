@@ -2,7 +2,7 @@ classdef Binomial < mojolearn.Model
 %BINOMIAL  The binomial family with the logit link (a specification).
 %
 %   m = mojolearn.Binomial(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
-%   m.fit(X, y, ...) fits it in place; m.apply(method, ...) reaches any method by its Python name.
+%   m.fit(X, y, ...) fits it in place; m.apply_method(method, ...) reaches any method by its Python name.
 %
 %   Parameters (name-value; [] is Python's None):
 %     link: The link function; only the canonical logit link is available (str|None|int|float|bool|tuple|array|dict, default null).

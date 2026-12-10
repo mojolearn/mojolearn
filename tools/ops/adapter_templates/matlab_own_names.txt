@@ -1,0 +1,105 @@
+# SPDX-License-Identifier: Apache-2.0
+# MATLAB'S OWN NAMES (audit matlab-mojo, 2026-12-10; was the hand set MATLAB_OWN in matlab_template.py).
+# tools/ops/adapter_templates/matlab_template.py reads this file as MATLAB_OWN, the one rule of MATLAB's idiom for a
+# generated member's name: a core method, attribute or named constructor whose MATLAB name is one of these takes the
+# one suffix (names.RENAME_SUFFIX: size -> size_), its help naming the core name. These are the names a method of a
+# classdef handle class cannot take without breaking the class: the handle superclass's own methods (sealed: the class
+# would not load) and the functions MATLAB itself calls on an object, which a method of that name overloads for the
+# class (indexing, display, concatenation, conversion, save / load, the operators). A method named like any other
+# MATLAB function (sum, max, contains, fit) only overloads that function for this class's objects and is kept.
+#
+# Sources, one section each (each name once; `#` starts a comment):
+#   1. the handle class's methods: MATLAB `methods('handle')` (R2024b; GNU Octave 11 lists the same set)
+#      matlab/mojolearn/tests/run_tests.m `test_matlab_own_names` checks the live list against this section at test
+#      time: a handle method the file lacks fails there, naming itself (then add it here and regenerate).
+#   2. "Methods That Modify Default Behavior" (MATLAB documentation, Object-Oriented Programming > Customize Class
+#      Behavior): concatenation, display, conversion, indexing, object arrays, save and load
+#   3. "Operator Overloading" (MATLAB documentation, Object-Oriented Programming > Methods > Operator Overloading): the
+#      function of every operator
+#   4. the functions the Mojolearn runtime and MATLAB's tools call on a model object (Model.m, the property inspector):
+#      class / isa / properties / methods / events / isprop / ismethod / struct / cell / isequal, and copy / set / get /
+#      reshape / repmat / sort (the matlab.mixin and array forms MATLAB applies to any object)
+#
+# -- 1. handle
+addlistener
+delete
+eq
+findobj
+findprop
+ge
+gt
+isvalid
+le
+listener
+lt
+ne
+notify
+# -- 2. default behavior
+cat
+horzcat
+vertcat
+disp
+display
+double
+single
+int8
+int16
+int32
+int64
+uint8
+uint16
+uint32
+uint64
+logical
+char
+cellstr
+string
+subsref
+subsasgn
+subsindex
+numArgumentsFromSubscript
+end
+numel
+size
+length
+ndims
+isempty
+empty
+saveobj
+loadobj
+# -- 3. operators
+plus
+minus
+uminus
+uplus
+times
+mtimes
+rdivide
+ldivide
+mrdivide
+mldivide
+power
+mpower
+and
+or
+not
+colon
+transpose
+ctranspose
+# -- 4. called on any object
+class
+isa
+properties
+methods
+events
+isprop
+ismethod
+struct
+cell
+isequal
+copy
+set
+get
+reshape
+repmat
+sort

@@ -2,7 +2,7 @@ classdef ParallelByteLanguageModelTrainer < mojolearn.Model
 %PARALLELBYTELANGUAGEMODELTRAINER  Byte LM training over several GPUs, or in less GPU memory than one model: every schedule runs the same identical model kernels and sums the logical shards' gradients in a fixed left fold, so the logical shard count and order, not the number of physical devices, decide the result. 'replica' (default) keeps a resident replica on every device; 'model_pool' gives each device decoder layers to own; 'offload' keeps one decoder layer resident at a time on one device. No GPU is opened until the first step or export.
 %
 %   m = mojolearn.ParallelByteLanguageModelTrainer(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
-%   m.fit(X, y, ...) fits it in place; m.apply(method, ...) reaches any method by its Python name.
+%   m.fit(X, y, ...) fits it in place; m.apply_method(method, ...) reaches any method by its Python name.
 %
 %   Parameters (name-value; [] is Python's None):
 %     state: A LanguageModelTrainer whose state (its state_dict()) the trainer starts from; it is copied once (estimator, required).
@@ -85,82 +85,82 @@ classdef ParallelByteLanguageModelTrainer < mojolearn.Model
 
         function varargout = train_step(obj, varargin)
             %TRAIN_STEP  The Python method train_step.
-            [varargout{1:max(nargout, 1)}] = obj.apply('train_step', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('train_step', varargin{:});
         end
 
         function varargout = train_step_from(obj, varargin)
             %TRAIN_STEP_FROM  The Python method train_step_from (keywords: batches, steps).
-            [varargout{1:max(nargout, 1)}] = obj.apply('train_step_from', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('train_step_from', varargin{:});
         end
 
         function varargout = state_dict(obj, varargin)
             %STATE_DICT  The Python method state_dict (keywords: rank).
-            [varargout{1:max(nargout, 1)}] = obj.apply('state_dict', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('state_dict', varargin{:});
         end
 
         function varargout = export_raw(obj, varargin)
             %EXPORT_RAW  The Python method export_raw (keywords: rank, into).
-            [varargout{1:max(nargout, 1)}] = obj.apply('export_raw', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('export_raw', varargin{:});
         end
 
         function varargout = set_lr(obj, varargin)
             %SET_LR  The Python method set_lr (keywords: lr).
-            [varargout{1:max(nargout, 1)}] = obj.apply('set_lr', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('set_lr', varargin{:});
         end
 
         function varargout = export_gradients(obj, varargin)
             %EXPORT_GRADIENTS  The Python method export_gradients (keywords: rank, into).
-            [varargout{1:max(nargout, 1)}] = obj.apply('export_gradients', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('export_gradients', varargin{:});
         end
 
         function varargout = shard_gradient(obj, varargin)
             %SHARD_GRADIENT  The Python method shard_gradient.
-            [varargout{1:max(nargout, 1)}] = obj.apply('shard_gradient', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('shard_gradient', varargin{:});
         end
 
         function varargout = apply_gradient(obj, varargin)
             %APPLY_GRADIENT  The Python method apply_gradient.
-            [varargout{1:max(nargout, 1)}] = obj.apply('apply_gradient', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('apply_gradient', varargin{:});
         end
 
         function varargout = fold_reset(obj, varargin)
             %FOLD_RESET  The Python method fold_reset.
-            [varargout{1:max(nargout, 1)}] = obj.apply('fold_reset', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('fold_reset', varargin{:});
         end
 
         function varargout = shard_gradient_fold(obj, varargin)
             %SHARD_GRADIENT_FOLD  The Python method shard_gradient_fold.
-            [varargout{1:max(nargout, 1)}] = obj.apply('shard_gradient_fold', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('shard_gradient_fold', varargin{:});
         end
 
         function varargout = fold_add(obj, varargin)
             %FOLD_ADD  The Python method fold_add.
-            [varargout{1:max(nargout, 1)}] = obj.apply('fold_add', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('fold_add', varargin{:});
         end
 
         function varargout = fold_export(obj, varargin)
             %FOLD_EXPORT  The Python method fold_export (keywords: into).
-            [varargout{1:max(nargout, 1)}] = obj.apply('fold_export', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('fold_export', varargin{:});
         end
 
         function varargout = optimizer_ownership(obj, varargin)
             %OPTIMIZER_OWNERSHIP  The Python method optimizer_ownership.
-            [varargout{1:max(nargout, 1)}] = obj.apply('optimizer_ownership', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('optimizer_ownership', varargin{:});
         end
 
         function varargout = model_ownership(obj, varargin)
             %MODEL_OWNERSHIP  The Python method model_ownership.
-            [varargout{1:max(nargout, 1)}] = obj.apply('model_ownership', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('model_ownership', varargin{:});
         end
 
         function varargout = checkpoint(obj, varargin)
             %CHECKPOINT  The Python method checkpoint (keywords: path).
-            [varargout{1:max(nargout, 1)}] = obj.apply('checkpoint', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('checkpoint', varargin{:});
         end
 
         function varargout = close(obj, varargin)
             %CLOSE  The Python method close.
-            [varargout{1:max(nargout, 1)}] = obj.apply('close', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('close', varargin{:});
         end
     end
 end

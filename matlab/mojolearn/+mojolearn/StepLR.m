@@ -2,7 +2,7 @@ classdef StepLR < mojolearn.Model
 %STEPLR  The learning rate base_lr * gamma ** ((t - 1) // step_size) of one-based step t, as torch.optim.lr_scheduler.StepLR, as the float32 nearest the exact value.
 %
 %   m = mojolearn.StepLR(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
-%   m.fit(X, y, ...) fits it in place; m.apply(method, ...) reaches any method by its Python name.
+%   m.fit(X, y, ...) fits it in place; m.apply_method(method, ...) reaches any method by its Python name.
 %
 %   Parameters (name-value; [] is Python's None):
 %     base_lr: Rate of steps 1 .. step_size; finite and >= 0 (float, required).
@@ -44,22 +44,22 @@ classdef StepLR < mojolearn.Model
 
         function varargout = lr_at(obj, varargin)
             %LR_AT  The Python method lr_at (keywords: t).
-            [varargout{1:max(nargout, 1)}] = obj.apply('lr_at', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('lr_at', varargin{:});
         end
 
         function varargout = lr_values(obj, varargin)
             %LR_VALUES  The Python method lr_values (keywords: n).
-            [varargout{1:max(nargout, 1)}] = obj.apply('lr_values', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('lr_values', varargin{:});
         end
 
         function varargout = bits_at(obj, varargin)
             %BITS_AT  The Python method bits_at (keywords: t).
-            [varargout{1:max(nargout, 1)}] = obj.apply('bits_at', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('bits_at', varargin{:});
         end
 
         function varargout = lrs(obj, varargin)
             %LRS  The Python method lrs (keywords: n).
-            [varargout{1:max(nargout, 1)}] = obj.apply('lrs', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('lrs', varargin{:});
         end
     end
 end

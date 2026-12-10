@@ -2,7 +2,7 @@ classdef BpeVocabularyTrainer < mojolearn.Model
 %BPEVOCABULARYTRAINER  Train a byte-level BPE vocabulary deterministically: the same corpus and settings give the same vocabulary bytes on any machine.
 %
 %   m = mojolearn.BpeVocabularyTrainer(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
-%   m.fit(X, y, ...) fits it in place; m.apply(method, ...) reaches any method by its Python name.
+%   m.fit(X, y, ...) fits it in place; m.apply_method(method, ...) reaches any method by its Python name.
 %
 %   Parameters (name-value; [] is Python's None):
 %     vocab_size: Number of ranks to train, including the 256 single bytes; at least 256 (int, default 32000).
@@ -34,7 +34,7 @@ classdef BpeVocabularyTrainer < mojolearn.Model
 
         function varargout = train(obj, varargin)
             %TRAIN  The Python method train.
-            [varargout{1:max(nargout, 1)}] = obj.apply('train', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('train', varargin{:});
         end
     end
 end

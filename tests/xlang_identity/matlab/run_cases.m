@@ -187,7 +187,7 @@ for k = 1:numel(outputs)
             case 'transform'
                 value = m.transform(Xo);
             otherwise
-                value = m.apply(o.method, Xo);
+                value = m.apply_method(o.method, Xo);  % (Model.m's generic call; was `apply`, renamed by the names rule)
         end
     elseif isprop(m, o.attribute)
         value = m.(o.attribute);  % the generated class's property

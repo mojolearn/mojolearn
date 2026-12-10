@@ -2,7 +2,7 @@ classdef Adam < mojolearn.Model
 %ADAM  Adam, as torch.optim.Adam, over float32 arrays updated in place; coupled weight decay; bias corrections in float32.
 %
 %   m = mojolearn.Adam(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
-%   m.fit(X, y, ...) fits it in place; m.apply(method, ...) reaches any method by its Python name.
+%   m.fit(X, y, ...) fits it in place; m.apply_method(method, ...) reaches any method by its Python name.
 %
 %   Parameters (name-value; [] is Python's None):
 %     params: float32 parameter arrays, updated in place; or parameter groups (array|list, required).
@@ -131,102 +131,102 @@ classdef Adam < mojolearn.Model
 
         function varargout = step(obj, varargin)
             %STEP  The Python method step (keywords: max_norm).
-            [varargout{1:max(nargout, 1)}] = obj.apply('step', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('step', varargin{:});
         end
 
         function varargout = step_accumulated(obj, varargin)
             %STEP_ACCUMULATED  The Python method step_accumulated (keywords: tokens, max_norm).
-            [varargout{1:max(nargout, 1)}] = obj.apply('step_accumulated', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('step_accumulated', varargin{:});
         end
 
         function varargout = zero_grad(obj, varargin)
             %ZERO_GRAD  The Python method zero_grad.
-            [varargout{1:max(nargout, 1)}] = obj.apply('zero_grad', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('zero_grad', varargin{:});
         end
 
         function varargout = state_dict(obj, varargin)
             %STATE_DICT  The Python method state_dict.
-            [varargout{1:max(nargout, 1)}] = obj.apply('state_dict', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('state_dict', varargin{:});
         end
 
         function varargout = load_state_dict(obj, varargin)
             %LOAD_STATE_DICT  The Python method load_state_dict (keywords: state).
-            [varargout{1:max(nargout, 1)}] = obj.apply('load_state_dict', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('load_state_dict', varargin{:});
         end
 
         function varargout = params_resident_available(obj, varargin)
             %PARAMS_RESIDENT_AVAILABLE  The Python method params_resident_available.
-            [varargout{1:max(nargout, 1)}] = obj.apply('params_resident_available', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('params_resident_available', varargin{:});
         end
 
         function varargout = params_to_device(obj, varargin)
             %PARAMS_TO_DEVICE  The Python method params_to_device.
-            [varargout{1:max(nargout, 1)}] = obj.apply('params_to_device', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('params_to_device', varargin{:});
         end
 
         function varargout = params_to_host(obj, varargin)
             %PARAMS_TO_HOST  The Python method params_to_host.
-            [varargout{1:max(nargout, 1)}] = obj.apply('params_to_host', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('params_to_host', varargin{:});
         end
 
         function varargout = grads_to_device(obj, varargin)
             %GRADS_TO_DEVICE  The Python method grads_to_device.
-            [varargout{1:max(nargout, 1)}] = obj.apply('grads_to_device', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('grads_to_device', varargin{:});
         end
 
         function varargout = grads_to_host(obj, varargin)
             %GRADS_TO_HOST  The Python method grads_to_host.
-            [varargout{1:max(nargout, 1)}] = obj.apply('grads_to_host', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('grads_to_host', varargin{:});
         end
 
         function varargout = step_device(obj, varargin)
             %STEP_DEVICE  The Python method step_device (keywords: max_norm).
-            [varargout{1:max(nargout, 1)}] = obj.apply('step_device', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('step_device', varargin{:});
         end
 
         function varargout = set_lr(obj, varargin)
             %SET_LR  The Python method set_lr (keywords: value).
-            [varargout{1:max(nargout, 1)}] = obj.apply('set_lr', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('set_lr', varargin{:});
         end
 
         function varargout = set_lr_schedule(obj, varargin)
             %SET_LR_SCHEDULE  The Python method set_lr_schedule (keywords: value).
-            [varargout{1:max(nargout, 1)}] = obj.apply('set_lr_schedule', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('set_lr_schedule', varargin{:});
         end
 
         function varargout = set_t(obj, varargin)
             %SET_T  The Python method set_t (keywords: value).
-            [varargout{1:max(nargout, 1)}] = obj.apply('set_t', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('set_t', varargin{:});
         end
 
         function varargout = set_exp_avg(obj, varargin)
             %SET_EXP_AVG  The Python method set_exp_avg (keywords: which).
-            [varargout{1:max(nargout, 1)}] = obj.apply('set_exp_avg', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('set_exp_avg', varargin{:});
         end
 
         function varargout = set_exp_avg_sq(obj, varargin)
             %SET_EXP_AVG_SQ  The Python method set_exp_avg_sq (keywords: which).
-            [varargout{1:max(nargout, 1)}] = obj.apply('set_exp_avg_sq', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('set_exp_avg_sq', varargin{:});
         end
 
         function varargout = param_device(obj, varargin)
             %PARAM_DEVICE  The Python method param_device (keywords: j, session).
-            [varargout{1:max(nargout, 1)}] = obj.apply('param_device', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('param_device', varargin{:});
         end
 
         function varargout = step_all_reduce(obj, varargin)
             %STEP_ALL_REDUCE  The Python method step_all_reduce (keywords: max_norm, world_size).
-            [varargout{1:max(nargout, 1)}] = obj.apply('step_all_reduce', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('step_all_reduce', varargin{:});
         end
 
         function varargout = join(obj, varargin)
             %JOIN  The Python method join (keywords: address, ranks, world_size, name, connect_timeout, timeout).
-            [varargout{1:max(nargout, 1)}] = obj.apply('join', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('join', varargin{:});
         end
 
         function varargout = leave(obj, varargin)
             %LEAVE  The Python method leave.
-            [varargout{1:max(nargout, 1)}] = obj.apply('leave', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('leave', varargin{:});
         end
     end
 end

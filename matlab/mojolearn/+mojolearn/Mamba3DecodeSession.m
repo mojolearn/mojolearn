@@ -2,7 +2,7 @@ classdef Mamba3DecodeSession < mojolearn.Model
 %MAMBA3DECODESESSION  Token-by-token decoding on one Mamba3Block and one Mamba3State.
 %
 %   m = mojolearn.Mamba3DecodeSession(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
-%   m.fit(X, y, ...) fits it in place; m.apply(method, ...) reaches any method by its Python name.
+%   m.fit(X, y, ...) fits it in place; m.apply_method(method, ...) reaches any method by its Python name.
 %   X may be a table of numeric and logical variables (a cell of numbers is read as its numbers; a text or categorical variable is refused).
 %
 %   Parameters (name-value; [] is Python's None):
@@ -33,27 +33,27 @@ classdef Mamba3DecodeSession < mojolearn.Model
 
         function varargout = step(obj, varargin)
             %STEP  The Python method step.
-            [varargout{1:max(nargout, 1)}] = obj.apply('step', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('step', varargin{:});
         end
 
         function varargout = decode(obj, varargin)
             %DECODE  The Python method decode.
-            [varargout{1:max(nargout, 1)}] = obj.apply('decode', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('decode', varargin{:});
         end
 
         function varargout = sync_state(obj, varargin)
             %SYNC_STATE  The Python method sync_state.
-            [varargout{1:max(nargout, 1)}] = obj.apply('sync_state', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('sync_state', varargin{:});
         end
 
         function varargout = load_state(obj, varargin)
             %LOAD_STATE  The Python method load_state.
-            [varargout{1:max(nargout, 1)}] = obj.apply('load_state', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('load_state', varargin{:});
         end
 
         function varargout = close(obj, varargin)
             %CLOSE  The Python method close.
-            [varargout{1:max(nargout, 1)}] = obj.apply('close', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('close', varargin{:});
         end
     end
 end

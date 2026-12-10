@@ -2,7 +2,7 @@ classdef TreeExplainer < mojolearn.Model
 %TREEEXPLAINER  Exact SHAP values for mojolearn tree models.
 %
 %   m = mojolearn.TreeExplainer(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
-%   m.fit(X, y, ...) fits it in place; m.apply(method, ...) reaches any method by its Python name.
+%   m.fit(X, y, ...) fits it in place; m.apply_method(method, ...) reaches any method by its Python name.
 %
 %   Parameters (name-value; [] is Python's None):
 %     model: A fitted RandomForest*, ExtraTrees*, DecisionTree*, DART*, GradientBoosting* model or an ImportedTreeModel (estimator, required).
@@ -45,17 +45,17 @@ classdef TreeExplainer < mojolearn.Model
 
         function varargout = shap_values(obj, varargin)
             %SHAP_VALUES  The Python method shap_values (keywords: y, tree_limit, approximate, check_additivity).
-            [varargout{1:max(nargout, 1)}] = obj.apply('shap_values', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('shap_values', varargin{:});
         end
 
         function varargout = shap_interaction_values(obj, varargin)
             %SHAP_INTERACTION_VALUES  The Python method shap_interaction_values (keywords: y, tree_limit).
-            [varargout{1:max(nargout, 1)}] = obj.apply('shap_interaction_values', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('shap_interaction_values', varargin{:});
         end
 
         function varargout = close(obj, varargin)
             %CLOSE  The Python method close.
-            [varargout{1:max(nargout, 1)}] = obj.apply('close', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('close', varargin{:});
         end
     end
 end

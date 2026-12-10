@@ -2,7 +2,7 @@ classdef Halton < mojolearn.Model
 %HALTON  Halton low-discrepancy points in [0, 1)^d, as scipy.stats.qmc.Halton.
 %
 %   m = mojolearn.Halton(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
-%   m.fit(X, y, ...) fits it in place; m.apply(method, ...) reaches any method by its Python name.
+%   m.fit(X, y, ...) fits it in place; m.apply_method(method, ...) reaches any method by its Python name.
 %
 %   Parameters (name-value; [] is Python's None):
 %     d: Dimension, 1 to 10000 (int, required).
@@ -30,17 +30,17 @@ classdef Halton < mojolearn.Model
 
         function varargout = random(obj, varargin)
             %RANDOM  The Python method random (keywords: n).
-            [varargout{1:max(nargout, 1)}] = obj.apply('random', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('random', varargin{:});
         end
 
         function varargout = reset(obj, varargin)
             %RESET  The Python method reset.
-            [varargout{1:max(nargout, 1)}] = obj.apply('reset', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('reset', varargin{:});
         end
 
         function varargout = fast_forward(obj, varargin)
             %FAST_FORWARD  The Python method fast_forward (keywords: n).
-            [varargout{1:max(nargout, 1)}] = obj.apply('fast_forward', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('fast_forward', varargin{:});
         end
     end
 end

@@ -2,7 +2,7 @@ classdef GenerationStream < mojolearn.Model
 %GENERATIONSTREAM  A bounded, resumable continuation of a CausalLM: read(max_tokens), info(), state_dict(). Made by CausalLM.stream, stream_text and resume_generation.
 %
 %   m = mojolearn.GenerationStream(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
-%   m.fit(X, y, ...) fits it in place; m.apply(method, ...) reaches any method by its Python name.
+%   m.fit(X, y, ...) fits it in place; m.apply_method(method, ...) reaches any method by its Python name.
 %
 %   Methods: read, info, state_dict
 %
@@ -15,17 +15,17 @@ classdef GenerationStream < mojolearn.Model
 
         function varargout = read(obj, varargin)
             %READ  The Python method read (keywords: max_tokens).
-            [varargout{1:max(nargout, 1)}] = obj.apply('read', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('read', varargin{:});
         end
 
         function varargout = info(obj, varargin)
             %INFO  The Python method info.
-            [varargout{1:max(nargout, 1)}] = obj.apply('info', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('info', varargin{:});
         end
 
         function varargout = state_dict(obj, varargin)
             %STATE_DICT  The Python method state_dict.
-            [varargout{1:max(nargout, 1)}] = obj.apply('state_dict', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('state_dict', varargin{:});
         end
     end
 end

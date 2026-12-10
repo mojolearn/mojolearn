@@ -2,7 +2,7 @@ classdef GARCH < mojolearn.Model
 %GARCH  GARCH(p, o, q) conditional volatility model with normal or Student's t errors.
 %
 %   m = mojolearn.GARCH(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
-%   m.fit(X, y, ...) fits it in place; m.apply(method, ...) reaches any method by its Python name.
+%   m.fit(X, y, ...) fits it in place; m.apply_method(method, ...) reaches any method by its Python name.
 %
 %   Parameters (name-value; [] is Python's None):
 %     p: Order of the lagged squared innovations (ARCH terms) (int, default 1).
@@ -58,12 +58,12 @@ classdef GARCH < mojolearn.Model
 
         function varargout = forecast(obj, varargin)
             %FORECAST  The Python method forecast (keywords: horizon, method, simulations, seed).
-            [varargout{1:max(nargout, 1)}] = obj.apply('forecast', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('forecast', varargin{:});
         end
 
         function varargout = simulate(obj, varargin)
             %SIMULATE  The Python method simulate (keywords: nobs, burn, simulations, seed).
-            [varargout{1:max(nargout, 1)}] = obj.apply('simulate', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('simulate', varargin{:});
         end
     end
 end

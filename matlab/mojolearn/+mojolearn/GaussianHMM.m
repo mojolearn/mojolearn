@@ -2,7 +2,7 @@ classdef GaussianHMM < mojolearn.Model
 %GAUSSIANHMM  Hidden Markov model with Gaussian emissions (diagonal or spherical covariances).
 %
 %   m = mojolearn.GaussianHMM(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
-%   m.fit(X, y, ...) fits it in place; m.apply(method, ...) reaches any method by its Python name.
+%   m.fit(X, y, ...) fits it in place; m.apply_method(method, ...) reaches any method by its Python name.
 %   X may be a table of numeric and logical variables (a cell of numbers is read as its numbers; a text or categorical variable is refused).
 %
 %   Parameters (name-value; [] is Python's None):
@@ -84,12 +84,12 @@ classdef GaussianHMM < mojolearn.Model
 
         function varargout = score_samples(obj, varargin)
             %SCORE_SAMPLES  The Python method score_samples (keywords: lengths).
-            [varargout{1:max(nargout, 1)}] = obj.apply('score_samples', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('score_samples', varargin{:});
         end
 
         function varargout = decode(obj, varargin)
             %DECODE  The Python method decode (keywords: lengths, algorithm).
-            [varargout{1:max(nargout, 1)}] = obj.apply('decode', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('decode', varargin{:});
         end
     end
 end

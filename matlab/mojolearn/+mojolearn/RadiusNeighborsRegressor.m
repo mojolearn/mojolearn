@@ -2,7 +2,7 @@ classdef RadiusNeighborsRegressor < mojolearn.Model
 %RADIUSNEIGHBORSREGRESSOR  Regressor that averages the targets of the training points within a radius.
 %
 %   m = mojolearn.RadiusNeighborsRegressor(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
-%   m.fit(X, y, ...) fits it in place; m.apply(method, ...) reaches any method by its Python name.
+%   m.fit(X, y, ...) fits it in place; m.apply_method(method, ...) reaches any method by its Python name.
 %   X may be a table of numeric and logical variables (a cell of numbers is read as its numbers; a text or categorical variable is refused).
 %
 %   Parameters (name-value; [] is Python's None):
@@ -65,12 +65,12 @@ classdef RadiusNeighborsRegressor < mojolearn.Model
 
         function varargout = radius_neighbors(obj, varargin)
             %RADIUS_NEIGHBORS  The Python method radius_neighbors (keywords: radius, return_distance, sort_results).
-            [varargout{1:max(nargout, 1)}] = obj.apply('radius_neighbors', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('radius_neighbors', varargin{:});
         end
 
         function varargout = radius_neighbors_graph(obj, varargin)
             %RADIUS_NEIGHBORS_GRAPH  The Python method radius_neighbors_graph (keywords: radius, mode, sort_results).
-            [varargout{1:max(nargout, 1)}] = obj.apply('radius_neighbors_graph', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('radius_neighbors_graph', varargin{:});
         end
     end
 end

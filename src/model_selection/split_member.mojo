@@ -128,6 +128,7 @@ from core.msel_split_words import StResample  # audit layer-ens: moved from x_pr
 from model_selection.msel_split_spec_run import MSEL_SPEC_LISTED, msel_listed_sides_of_words
 from core.seam_words import seam_word  # lane split-seams-b: `split_member_answer`
 from core.seam_ids_b import SEAM_SPLIT_SPEC
+from core.seam_ids_w3 import SEAM_SPLIT_RESAMPLE  # lane seams: core/seam_split.mojo `seam_split_resample_of_handle`
 
 # ---- the kinds beside the splitters' MSEL_SPEC_* codes (core/schema/split.json "kind" and NEW word 0)
 comptime SPLIT_KIND_GRID = 20
@@ -446,6 +447,12 @@ def split_member_answer(seam: Int, aa: Int, na: Int, pp: Int, np: Int) raises ->
     if seam == SEAM_SPLIT_SPEC:
         MutPointer[MselSplitSpec, MutUntrackedOrigin](unsafe_from_address=seam_word(aa, na, 0))[] = (
             split_spec_of_handle(seam_word(pp, np, 1)))
+        return True
+    if seam == SEAM_SPLIT_RESAMPLE:
+        # lane seams (core/seam_ids_w3.mojo): a stats call's `method=` state, once per such call
+        var who = MutPointer[String, MutUntrackedOrigin](unsafe_from_address=seam_word(aa, na, 1))
+        MutPointer[StResample, MutUntrackedOrigin](unsafe_from_address=seam_word(aa, na, 0))[] = (
+            split_resample_of_handle(seam_word(pp, np, 1), seam_word(pp, np, 2) != 0, who[]))
         return True
     return False
 

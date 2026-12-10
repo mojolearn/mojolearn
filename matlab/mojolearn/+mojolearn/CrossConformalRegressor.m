@@ -2,7 +2,7 @@ classdef CrossConformalRegressor < mojolearn.Model
 %CROSSCONFORMALREGRESSOR  Cross-conformal prediction intervals (CV+, jackknife+, minmax, base) over a regressor (MAPIE's class).
 %
 %   m = mojolearn.CrossConformalRegressor(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
-%   m.fit(X, y, ...) fits it in place; m.apply(method, ...) reaches any method by its Python name.
+%   m.fit(X, y, ...) fits it in place; m.apply_method(method, ...) reaches any method by its Python name.
 %
 %   Parameters (name-value; [] is Python's None):
 %     estimator: The regressor. None uses LinearRegression() (estimator|None, default null).
@@ -49,12 +49,12 @@ classdef CrossConformalRegressor < mojolearn.Model
 
         function varargout = fit_conformalize(obj, varargin)
             %FIT_CONFORMALIZE  The Python method fit_conformalize (keywords: groups, fit_params, predict_params).
-            [varargout{1:max(nargout, 1)}] = obj.apply('fit_conformalize', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('fit_conformalize', varargin{:});
         end
 
         function varargout = predict_interval(obj, varargin)
             %PREDICT_INTERVAL  The Python method predict_interval (keywords: aggregate_predictions, minimize_interval_width, allow_infinite_bounds).
-            [varargout{1:max(nargout, 1)}] = obj.apply('predict_interval', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('predict_interval', varargin{:});
         end
     end
 end

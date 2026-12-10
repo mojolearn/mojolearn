@@ -2,7 +2,7 @@ classdef SplitConformalClassifier < mojolearn.Model
 %SPLITCONFORMALCLASSIFIER  Prediction sets from a classifier and a held-out conformalization set (MAPIE's class).
 %
 %   m = mojolearn.SplitConformalClassifier(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
-%   m.fit(X, y, ...) fits it in place; m.apply(method, ...) reaches any method by its Python name.
+%   m.fit(X, y, ...) fits it in place; m.apply_method(method, ...) reaches any method by its Python name.
 %
 %   Parameters (name-value; [] is Python's None):
 %     estimator: The classifier. None uses LogisticRegression(). Its classes_ must be numeric. With prefit=True it must already be fitted (estimator|None, default null).
@@ -55,12 +55,12 @@ classdef SplitConformalClassifier < mojolearn.Model
 
         function varargout = conformalize(obj, varargin)
             %CONFORMALIZE  The Python method conformalize (keywords: predict_params).
-            [varargout{1:max(nargout, 1)}] = obj.apply('conformalize', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('conformalize', varargin{:});
         end
 
         function varargout = predict_set(obj, varargin)
             %PREDICT_SET  The Python method predict_set (keywords: conformity_score_params).
-            [varargout{1:max(nargout, 1)}] = obj.apply('predict_set', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('predict_set', varargin{:});
         end
     end
 end

@@ -45,10 +45,8 @@ from x_prep.iterimp_run import (
 from core.meta_iterimp_words import IterImpHeldStep  # audit layer-ens: moved from x_prep/iterimp_run.mojo
 from x_prep.iterimp_native_runner import IterImpNativeRunner, iterimp_words_free
 
-#: `MemberCall.param_count` of an IterativeImputer FIT or TRANSFORM whose `params` is the address of its request
-#: box (`MetaIterImpFitBox` / `MetaIterImpApplyBox`): family-local to the META kinds (META_MULTI_RIDGE_FIT 1,
-#: META_MULTI_HELD_FIT 2, META_STACK_FOLDS_FIT 3 in core/ensemble_member.mojo).
-comptime META_ITERIMP_BOX = 4
+# (lane seams, 2026-12-10: META_ITERIMP_BOX, the request box's `MemberCall.param_count`, moved unchanged to
+# core/meta_iterimp_words.mojo, where the META member and the owner name it.)
 
 comptime _MetaCall = MutPointer[MemberCall, MutUntrackedOrigin]
 

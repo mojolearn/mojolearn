@@ -97,6 +97,52 @@ func (m *Model) CallMethod(method string, x, y Array, opts ...CallOption) (Outpu
 	if err != nil {
 		return nil, math.NaN(), err
 	}
+	return m.callDynamic(md, x, y, opts)
+}
+
+// callSelf is a generated method that answers the estimator itself (Python's `return self`: Sequential's layer
+// builders, compile and add, a block's to / load_state_dict; lane go-api, which offers them): THE DYNAMIC CALL with the
+// method's generated data (callDynamic: one mojolearn_member_call_named, its arrays in the ARRAY BLOCK, any RESULT
+// freed), answering only whether it succeeded. The member cases replay these methods through the same call.
+func (m *Model) callSelf(md *methodInfo, x, y Array, opts []CallOption) error {
+	_, _, err := m.callDynamic(md, x, y, opts)
+	return err
+}
+
+// firstArray is the one array output of a dynamic call (callDynamic's Outputs: a fit's training output read from its
+// RESULT), nil when it answered none; its warnings are the model's already (withNotices).
+func firstArray(out Outputs, _ float64, err error) (Array, error) {
+	if err != nil {
+		return nil, err
+	}
+	for _, o := range out { // small-loop(the call's output and its warnings entry)
+		if o.Warnings == nil && !o.Absent && o.Array != nil {
+			return o.Array, nil
+		}
+	}
+	return nil, nil
+}
+
+// namedKeywordArrays is a method's NAMED array block given as one map (Python's one dict argument: a block's
+// load_state_dict(state_dict)) as one KeywordArrays option per entry, in the keys' sorted order (namedArrays: a Go map
+// has no order; the core matches the names), before opts; blockOf sends each under its name, by view, no copy (a nil
+// entry is absent). Audit go-api: a method of form self with a named block was not offered.
+func namedKeywordArrays(named map[string]Array, opts []CallOption) []CallOption {
+	arrays, keys := namedArrays(named)
+	out := make([]CallOption, 0, len(keys)+len(opts))
+	for i, k := range keys { // driver-loop: over the caller's named arrays (one block's few), once per call
+		out = append(out, KeywordArrays(k, arrays[i]))
+	}
+	return append(out, opts...)
+}
+
+// callDynamic is CallMethod's call once the method's data is known (CallMethod: asked of the core by name; a generated
+// method: its own; lane go-api moved the body here unchanged): a plain fit or a partial fit is Model.fit, every other
+// call ONE mojolearn_member_call_named with the call's keyword arrays in its array block and a RESULT, read once.
+func (m *Model) callDynamic(md *methodInfo, x, y Array, opts []CallOption) (Outputs, float64, error) {
+	if m == nil {
+		return nil, math.NaN(), nilModel()
+	}
 	block := false
 	for _, o := range opts { // small-loop(the call's few options)
 		block = block || o.isA
@@ -148,7 +194,7 @@ func (m *Model) CallMethod(method string, x, y Array, opts ...CallOption) (Outpu
 	if err != nil {
 		return nil, math.NaN(), err
 	}
-	out, err = withNotices(out, result, m)
+	out, err = withNotices(out, result, m, md.readsNotices())
 	return out, value, err
 }
 
@@ -189,7 +235,7 @@ func (m *Model) callLabelSets(md *methodInfo, y []Array, opts []CallOption) (Out
 	if err != nil {
 		return nil, err
 	}
-	return withNotices(out, result, m)
+	return withNotices(out, result, m, md.readsNotices())
 }
 
 // callNamed is THE ONE mojolearn_member_call_named of a fit or a method given its packed values and its array block
@@ -203,14 +249,21 @@ func (m *Model) callNamedBlock(md *methodInfo, xv, yv, wv arrayView, p *packed, 
 	do := m.do
 	yword := C.int64_t(yv.dtype)
 	fit := md.op == opFit || md.op == opPartialFit
+	noticed := md.readsNotices()
 	if fit {
 		flags = C.MOJOLEARN_CALL_NOTICES
 		if md.op == opFit {
 			flags |= C.int64_t(md.fitOutput)
 		}
+		yword = yFitWord(yv)
+	} else if noticed {
+		// audit go-api: a method that answers the estimator itself asks for its warnings too (its query kept; y as
+		// given, never a fit's Y_MATRIX word), as the Rust adapter's call_self does
+		flags |= C.MOJOLEARN_CALL_NOTICES
+	}
+	if noticed {
 		m.noticed = false
 		do = m.doNoticed
-		yword = yFitWord(yv)
 	}
 	family := C.int64_t(m.family)
 	state := C.int64_t(m.state.Load())
@@ -238,6 +291,8 @@ func (m *Model) callNamedBlock(md *methodInfo, xv, yv, wv arrayView, p *packed, 
 	})
 	if err == nil && fit {
 		m.fitted = true
+	}
+	if err == nil && noticed {
 		err = m.readWarnings(state)
 	}
 	if err != nil {

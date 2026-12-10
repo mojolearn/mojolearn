@@ -2,7 +2,7 @@ classdef MVLinearGauss < mojolearn.Model
 %MVLINEARGAUSS  The multivariate linear Gaussian state-space model, as particles.state_space_models.MVLinearGauss.
 %
 %   m = mojolearn.MVLinearGauss(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
-%   m.fit(X, y, ...) fits it in place; m.apply(method, ...) reaches any method by its Python name.
+%   m.fit(X, y, ...) fits it in place; m.apply_method(method, ...) reaches any method by its Python name.
 %
 %   Parameters (name-value; [] is Python's None):
 %     F: The transition matrix, (dx, dx) (array|None, default null).

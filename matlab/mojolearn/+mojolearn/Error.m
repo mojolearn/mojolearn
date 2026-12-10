@@ -5,6 +5,8 @@ classdef Error < MException
 %   import refused construct by construct: err.Fields.problems, an n x 3 cell {name, op ([] for a value), why} in
 %   graph order).
 %   A refusal without such values is a plain MException with the same identifier and message.
+%   MATLAB only: GNU Octave has no MException class to extend, so under Octave this class is never made and a refusal
+%   keeps its values as the message's "@<name>: <value>" lines after the core's words, with the same identifier.
 %
 %   try
 %       m = mojolearn.importers.import_onnx('model.onnx');

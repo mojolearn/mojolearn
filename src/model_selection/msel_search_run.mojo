@@ -112,8 +112,11 @@ from core.entry_table import EntryRef, entry_ref_unresolved
 from core.accelerator_target import TARGET_HAS_APPLE_GPU
 from std.sys.compile import is_defined
 from core.host_parallel import host_parallelize
-from model_selection.msel_scorer_run import (
-    MselScorer, MselScorerOptions, msel_scorer_row, msel_scorer_value, msel_scorer_pos_words, msel_scorer_regression, msel_scorer_binary_column,
+# lane seams (2026-12-10): the scorers' table from core (moved there unchanged) and the value through its seam
+# (core/seam_scorer.mojo: the direct call in the single library), not the metric runs (rule b)
+from core.seam_scorer import seam_msel_scorer_value
+from core.msel_scorer_words import (
+    MselScorer, MselScorerOptions, msel_scorer_row, msel_scorer_pos_words, msel_scorer_regression, msel_scorer_binary_column,
     msel_scorer_float_labels, msel_scorer_float_proba,
     msel_scorer_positive, msel_scorer_ap, msel_scorer_cluster, msel_scorer_cluster_entry,
     msel_scorer_labels_from_truth, msel_scorer_log_loss, msel_scorer_brier,
@@ -941,8 +944,8 @@ def _fold_view_side(route: MetricRoute, cluster: EntryRef, label_words: List[Str
             raise Error("ValueError: y_true and y_pred contain different number of classes " + String(label_count)
                         + ", " + String(predicted) + ". Please provide the true labels explicitly through the "
                         + "labels argument. Classes found in y_true: " + present + "]")
-    var value = msel_scorer_value(route, cluster, label_words, row, labels_at, view, count, label_count, view_cols,
-                                  -1 if msel_scorer_labels_from_truth(row) else positive, notices)
+    var value = seam_msel_scorer_value(route, cluster, label_words, row, labels_at, view, count, label_count,
+                                       view_cols, -1 if msel_scorer_labels_from_truth(row) else positive, notices)
     _ = len(column)  # read by the program above
     _ = len(ranked)
     return value
@@ -1001,12 +1004,13 @@ def _scorer_side(route: MetricRoute, cluster: EntryRef, label_words: List[String
         else:
             for i in range(count):  # driver-loop: over the side's rows (one column of the probabilities)
                 column[i] = src[2 * i + pick]
-        var value = msel_scorer_value(route, cluster, label_words, row, truth, Int(column.unsafe_ptr()), count,
-                                      classes, 1, positive, notices)
+        var value = seam_msel_scorer_value(route, cluster, label_words, row, truth, Int(column.unsafe_ptr()), count,
+                                           classes, 1, positive, notices)
         _ = len(column)  # read by the program above
         return value
-    return msel_scorer_value(route, cluster, label_words, row, truth, response, count, classes, cols, positive,
-                             notices)
+    # lane seams: the value through core/seam_scorer.mojo (once per scored side; inlined in the single library)
+    return seam_msel_scorer_value(route, cluster, label_words, row, truth, response, count, classes, cols, positive,
+                                  notices)
 
 
 def _same_image(a: MemberPlan, b: MemberPlan) -> Bool:

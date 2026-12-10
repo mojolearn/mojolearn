@@ -2,7 +2,7 @@ classdef NAdam < mojolearn.Model
 %NADAM  NAdam, as torch.optim.NAdam, over float32 arrays updated in place.
 %
 %   m = mojolearn.NAdam(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
-%   m.fit(X, y, ...) fits it in place; m.apply(method, ...) reaches any method by its Python name.
+%   m.fit(X, y, ...) fits it in place; m.apply_method(method, ...) reaches any method by its Python name.
 %
 %   Parameters (name-value; [] is Python's None):
 %     params: float32 parameter arrays, updated in place (array|list, required).
@@ -59,52 +59,52 @@ classdef NAdam < mojolearn.Model
 
         function varargout = step(obj, varargin)
             %STEP  The Python method step.
-            [varargout{1:max(nargout, 1)}] = obj.apply('step', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('step', varargin{:});
         end
 
         function varargout = state_dict(obj, varargin)
             %STATE_DICT  The Python method state_dict.
-            [varargout{1:max(nargout, 1)}] = obj.apply('state_dict', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('state_dict', varargin{:});
         end
 
         function varargout = load_state_dict(obj, varargin)
             %LOAD_STATE_DICT  The Python method load_state_dict (keywords: sd).
-            [varargout{1:max(nargout, 1)}] = obj.apply('load_state_dict', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('load_state_dict', varargin{:});
         end
 
         function varargout = set_lr(obj, varargin)
             %SET_LR  The Python method set_lr (keywords: value).
-            [varargout{1:max(nargout, 1)}] = obj.apply('set_lr', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('set_lr', varargin{:});
         end
 
         function varargout = set_lr_schedule(obj, varargin)
             %SET_LR_SCHEDULE  The Python method set_lr_schedule (keywords: value).
-            [varargout{1:max(nargout, 1)}] = obj.apply('set_lr_schedule', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('set_lr_schedule', varargin{:});
         end
 
         function varargout = set_t(obj, varargin)
             %SET_T  The Python method set_t (keywords: value).
-            [varargout{1:max(nargout, 1)}] = obj.apply('set_t', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('set_t', varargin{:});
         end
 
         function varargout = set_state(obj, varargin)
             %SET_STATE  The Python method set_state (keywords: which).
-            [varargout{1:max(nargout, 1)}] = obj.apply('set_state', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('set_state', varargin{:});
         end
 
         function varargout = step_all_reduce(obj, varargin)
             %STEP_ALL_REDUCE  The Python method step_all_reduce (keywords: max_norm, world_size).
-            [varargout{1:max(nargout, 1)}] = obj.apply('step_all_reduce', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('step_all_reduce', varargin{:});
         end
 
         function varargout = join(obj, varargin)
             %JOIN  The Python method join (keywords: address, ranks, world_size, name, connect_timeout, timeout).
-            [varargout{1:max(nargout, 1)}] = obj.apply('join', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('join', varargin{:});
         end
 
         function varargout = leave(obj, varargin)
             %LEAVE  The Python method leave.
-            [varargout{1:max(nargout, 1)}] = obj.apply('leave', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('leave', varargin{:});
         end
     end
 end

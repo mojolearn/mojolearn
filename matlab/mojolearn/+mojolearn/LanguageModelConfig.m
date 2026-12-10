@@ -2,7 +2,7 @@ classdef LanguageModelConfig < mojolearn.Model
 %LANGUAGEMODELCONFIG  Dimensions of the decoder language model (the same class as ByteLanguageModelConfig).
 %
 %   m = mojolearn.LanguageModelConfig(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
-%   m.fit(X, y, ...) fits it in place; m.apply(method, ...) reaches any method by its Python name.
+%   m.fit(X, y, ...) fits it in place; m.apply_method(method, ...) reaches any method by its Python name.
 %
 %   Parameters (name-value; [] is Python's None):
 %     batch: Sequences per training step (int, default 2).
@@ -70,12 +70,12 @@ classdef LanguageModelConfig < mojolearn.Model
 
         function varargout = to_dict(obj, varargin)
             %TO_DICT  The Python method to_dict.
-            [varargout{1:max(nargout, 1)}] = obj.apply('to_dict', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('to_dict', varargin{:});
         end
 
         function varargout = parameter_registry(obj, varargin)
             %PARAMETER_REGISTRY  The Python method parameter_registry.
-            [varargout{1:max(nargout, 1)}] = obj.apply('parameter_registry', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('parameter_registry', varargin{:});
         end
     end
 end

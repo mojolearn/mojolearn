@@ -55,12 +55,13 @@ from std.math import isnan, isinf
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import check_cases, require
 from core.arena_prog_run import MetricRoute
-from metrics.metrics_reg_run import REG_MO_RAW, REG_MO_VARIANCE
-from model_selection.msel_scorer_run import (
-    msel_scorer_row, msel_scorer_value, msel_scorer_metric_code, msel_scorer_code, msel_scorer_group_words,
+from core.metric_codes import REG_MO_RAW, REG_MO_VARIANCE  # lane seams: moved there from metrics/metrics_reg_run.mojo
+from core.msel_scorer_words import (  # lane seams: the table moved to core, the value is the metrics' half
+    msel_scorer_row, msel_scorer_metric_code, msel_scorer_code, msel_scorer_group_words,
     msel_scorer_group_read, MselScorer, MselScorerOptions, SCORER_GROUP_WORDS, SCORER_LABEL_NUMBER,
     SCORER_LABEL_TEXT, SCORER_LABEL_UNREAD, SCORER_NUMERIC_WORDS,
 )
+from metrics.msel_scorer_run import msel_scorer_value
 from core.member_notices import MEMBER_NOTICE_METRIC_FEW, MEMBER_NOTICE_METRIC_KAPPA
 from core.entry_table import entry_ref_unresolved
 from x_metrics.descriptor_host import metrics_program_host_v1

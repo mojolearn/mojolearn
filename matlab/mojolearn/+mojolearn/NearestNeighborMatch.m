@@ -2,7 +2,7 @@ classdef NearestNeighborMatch < mojolearn.Model
 %NEARESTNEIGHBORMATCH  Nearest-neighbour matching of treated rows to control rows on one score, with a caliper in standard deviations of the score (causalml's NearestNeighborMatch).
 %
 %   m = mojolearn.NearestNeighborMatch(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
-%   m.fit(X, y, ...) fits it in place; m.apply(method, ...) reaches any method by its Python name.
+%   m.fit(X, y, ...) fits it in place; m.apply_method(method, ...) reaches any method by its Python name.
 %   X may be a table of numeric and logical variables (a cell of numbers is read as its numbers; a text or categorical variable is refused).
 %
 %   Parameters (name-value; [] is Python's None):
@@ -63,17 +63,17 @@ classdef NearestNeighborMatch < mojolearn.Model
 
         function varargout = match(obj, varargin)
             %MATCH  The Python method match (keywords: treatment).
-            [varargout{1:max(nargout, 1)}] = obj.apply('match', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('match', varargin{:});
         end
 
         function varargout = estimate_att(obj, varargin)
             %ESTIMATE_ATT  The Python method estimate_att (keywords: treatment).
-            [varargout{1:max(nargout, 1)}] = obj.apply('estimate_att', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('estimate_att', varargin{:});
         end
 
         function varargout = att_interval(obj, varargin)
             %ATT_INTERVAL  The Python method att_interval (keywords: alpha).
-            [varargout{1:max(nargout, 1)}] = obj.apply('att_interval', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('att_interval', varargin{:});
         end
     end
 end

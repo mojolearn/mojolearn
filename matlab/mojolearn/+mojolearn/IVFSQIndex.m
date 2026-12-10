@@ -2,7 +2,7 @@ classdef IVFSQIndex < mojolearn.Model
 %IVFSQINDEX  Approximate nearest-neighbor index with inverted lists and scalar-quantized rows (IVF-SQ).
 %
 %   m = mojolearn.IVFSQIndex(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
-%   m.fit(X, y, ...) fits it in place; m.apply(method, ...) reaches any method by its Python name.
+%   m.fit(X, y, ...) fits it in place; m.apply_method(method, ...) reaches any method by its Python name.
 %   X may be a table of numeric and logical variables (a cell of numbers is read as its numbers; a text or categorical variable is refused).
 %
 %   Parameters (name-value; [] is Python's None):
@@ -78,7 +78,7 @@ classdef IVFSQIndex < mojolearn.Model
 
         function varargout = search(obj, varargin)
             %SEARCH  The Python method search.
-            [varargout{1:max(nargout, 1)}] = obj.apply('search', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('search', varargin{:});
         end
     end
 end

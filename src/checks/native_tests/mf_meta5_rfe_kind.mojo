@@ -49,7 +49,10 @@ from core.member_abi import (
 from core.member_families import MEMBER_FAMILY_DISCRIMINANT, MEMBER_FAMILY_ENSEMBLE
 from naive_bayes.discriminant_member import discriminant_member_v2
 from x_prep.prep_classify_prog_run import ClsRunPlan
-from x_prep.prep_select_run import RfeFitPlan, rfe_fit_run, rfe_member_source, RFE_SELECT_COUNT
+from x_prep.prep_select_run import rfe_fit_run
+# lane seams: moved unchanged from x_prep/prep_select_run.mojo
+from x_prep.rfe_fit_words import RfeFitPlan
+from core.rfe_source import rfe_member_source, RFE_SELECT_COUNT
 from x_prep.transport_host import x_prep_transport_host_v1
 from core.transport_abi import XP_OP_COUNT
 from xtrees.glue_runs import publish_x_trees_glue

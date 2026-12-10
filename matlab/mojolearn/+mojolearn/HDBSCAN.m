@@ -2,7 +2,7 @@ classdef HDBSCAN < mojolearn.Model
 %HDBSCAN  Hierarchical density-based clustering (HDBSCAN).
 %
 %   m = mojolearn.HDBSCAN(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
-%   m.fit(X, y, ...) fits it in place; m.apply(method, ...) reaches any method by its Python name.
+%   m.fit(X, y, ...) fits it in place; m.apply_method(method, ...) reaches any method by its Python name.
 %   X may be a table of numeric and logical variables (a cell of numbers is read as its numbers; a text or categorical variable is refused).
 %
 %   Parameters (name-value; [] is Python's None):
@@ -112,17 +112,17 @@ classdef HDBSCAN < mojolearn.Model
 
         function varargout = approximate_predict(obj, varargin)
             %APPROXIMATE_PREDICT  The Python method approximate_predict (keywords: device).
-            [varargout{1:max(nargout, 1)}] = obj.apply('approximate_predict', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('approximate_predict', varargin{:});
         end
 
         function varargout = membership_vector(obj, varargin)
             %MEMBERSHIP_VECTOR  The Python method membership_vector (keywords: batch_size, device).
-            [varargout{1:max(nargout, 1)}] = obj.apply('membership_vector', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('membership_vector', varargin{:});
         end
 
         function varargout = all_points_membership_vectors(obj, varargin)
             %ALL_POINTS_MEMBERSHIP_VECTORS  The Python method all_points_membership_vectors (keywords: batch_size, device).
-            [varargout{1:max(nargout, 1)}] = obj.apply('all_points_membership_vectors', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('all_points_membership_vectors', varargin{:});
         end
     end
 end

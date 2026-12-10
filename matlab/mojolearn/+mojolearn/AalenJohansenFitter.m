@@ -2,7 +2,7 @@ classdef AalenJohansenFitter < mojolearn.Model
 %AALENJOHANSENFITTER  Aalen-Johansen estimate of the cumulative incidence of one cause among competing risks (lifelines' AalenJohansenFitter).
 %
 %   m = mojolearn.AalenJohansenFitter(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
-%   m.fit(X, y, ...) fits it in place; m.apply(method, ...) reaches any method by its Python name.
+%   m.fit(X, y, ...) fits it in place; m.apply_method(method, ...) reaches any method by its Python name.
 %   X may be a table of numeric and logical variables (a cell of numbers is read as its numbers; a text or categorical variable is refused).
 %
 %   Parameters (name-value; [] is Python's None):
@@ -86,7 +86,7 @@ classdef AalenJohansenFitter < mojolearn.Model
 
         function varargout = cumulative_density_at_times(obj, varargin)
             %CUMULATIVE_DENSITY_AT_TIMES  The Python method cumulative_density_at_times (keywords: label).
-            [varargout{1:max(nargout, 1)}] = obj.apply('cumulative_density_at_times', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('cumulative_density_at_times', varargin{:});
         end
     end
 end

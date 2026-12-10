@@ -2,7 +2,7 @@ classdef PermutationMethod < mojolearn.Model
 %PERMUTATIONMETHOD  Configuration of a permutation version of a hypothesis test.
 %
 %   m = mojolearn.PermutationMethod(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
-%   m.fit(X, y, ...) fits it in place; m.apply(method, ...) reaches any method by its Python name.
+%   m.fit(X, y, ...) fits it in place; m.apply_method(method, ...) reaches any method by its Python name.
 %
 %   Parameters (name-value; [] is Python's None):
 %     n_resamples: The number of random arrangements; float('inf') enumerates every arrangement (int|float, default 9999).

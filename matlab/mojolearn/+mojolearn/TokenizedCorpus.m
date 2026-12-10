@@ -2,7 +2,7 @@ classdef TokenizedCorpus < mojolearn.Model
 %TOKENIZEDCORPUS  A prepared corpus: cached token ids and the vocabulary they use.
 %
 %   m = mojolearn.TokenizedCorpus(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
-%   m.fit(X, y, ...) fits it in place; m.apply(method, ...) reaches any method by its Python name.
+%   m.fit(X, y, ...) fits it in place; m.apply_method(method, ...) reaches any method by its Python name.
 %
 %   Parameters (name-value; [] is Python's None):
 %     tokens_dir: Directory holding tokens.i32 and manifest.json (str, required).
@@ -52,12 +52,12 @@ classdef TokenizedCorpus < mojolearn.Model
 
         function varargout = tokenizer(obj, varargin)
             %TOKENIZER  The Python method tokenizer.
-            [varargout{1:max(nargout, 1)}] = obj.apply('tokenizer', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('tokenizer', varargin{:});
         end
 
         function varargout = batches(obj, varargin)
             %BATCHES  The Python method batches (keywords: batch, length).
-            [varargout{1:max(nargout, 1)}] = obj.apply('batches', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('batches', varargin{:});
         end
     end
 end

@@ -76,7 +76,7 @@ from causal.dr import DrResult, dr_nuisance_fits, dr_post, dr_finish, effect_row
 from causal.matching import MatchResult, nn_match
 from causal.meta import META_S, META_T, META_X, meta_fit_stage1, meta_impute, meta_fit_stage2, meta_effect, meta_rows, meta_width
 from causal.causal_plans import (
-    CausalNested, causal_plans_take, causal_kind_name, CAUSAL_REG_MODEL0, CAUSAL_REG_MODEL1, CAUSAL_REG_CATE0,
+    CausalNested, CausalPlans, causal_kind_name, CAUSAL_REG_MODEL0, CAUSAL_REG_MODEL1, CAUSAL_REG_CATE0,
     CAUSAL_REG_CATE1, CAUSAL_REG_FINAL, CAUSAL_R_SPEC, CAUSAL_R_ADMIT, CAUSAL_R_CLIP, CAUSAL_R_ESTIMAND,
     CAUSAL_R_WEIGHTING, CAUSAL_R_ALPHA, CAUSAL_R_TRIM, CAUSAL_R_CV, CAUSAL_R_FINAL, CAUSAL_R_FEATURIZER, CAUSAL_R_MC,
     CAUSAL_R_CATEGORIES, CAUSAL_R_MINP, CAUSAL_R_SEED, CAUSAL_R_MISSING, CAUSAL_R_CALIPER, CAUSAL_R_RATIO,
@@ -1310,7 +1310,7 @@ def _new(call: _CallPtr) raises:
         raise Error("NotImplementedError: mojolearn core: " + causal_kind_name(kind) + " is made by name through the "
             + "C library's construction of a causal estimator (mojolearn_estimator_new_named / _with_handles), which "
             + "admits its nuisance models; it has no state made from raw words")
-    var nested = causal_plans_take(handle)  # the entry leaves the store now, whatever follows
+    var nested = CausalPlans.take(handle)  # the entry leaves the store now, whatever follows
     if call[].param_count < _words_of(kind):
         raise Error("member ABI: a " + causal_kind_name(kind) + " member takes " + String(_words_of(kind)) + " words")
     call[].state = _mint(kind, words, call[].param_count, nested^)

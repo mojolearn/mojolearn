@@ -40,8 +40,8 @@ from adapter_templates import plan
 LANG = "mojo"
 
 #: THE COMPACT GENERATED FORM (docs/plans/WAITING_ON_2026-12-09.md section 1c, eighth item; lane thin6-g3): OFF. When
-#: True, the methods every generated estimator struct repeats (clone, digest, training_digest, numeric_mode_used,
-#: vendor_used; load and save where the model file serves the class) are written ONCE as default methods of two traits
+#: True, the methods every generated estimator struct repeats (clone, digest, training_digest, runtime_numeric_mode,
+#: runtime_vendor; load and save where the model file serves the class) are written ONCE as default methods of two traits
 #: (`COMPACT_TRAITS`: MojolearnModel, MojolearnModelFile) and each struct adopts one and writes only its accessor
 #: `core_member` (and, for a model-file class, `class_name`). Same public names and signatures. The orchestrator turns
 #: it on only after src/mojo_api/tests/trait_default_trial.mojo compiles and prints its two lines in the compile round
@@ -78,11 +78,11 @@ COMPACT_TRAITS = [
     '        """The training digest (64 lowercase hex digits over the training records)."""',
     "        return self.core_member().training_digest()",
     "",
-    "    def numeric_mode_used(self) -> String:",
+    "    def runtime_numeric_mode(self) -> String:",
     '        """Python\'s numeric_mode_used(): "identical" or "fast"."""',
     "        return member_used_mode_name(self.core_member().used()[2])",
     "",
-    "    def vendor_used(self) raises -> String:",
+    "    def runtime_vendor(self) raises -> String:",
     '        """Python\'s vendor_used(): "cpu", "metal", "cuda" or "hip"."""',
     "        return member_used_vendor_name(self.core_member().used()[1])",
     "",
@@ -785,6 +785,10 @@ def _method_variant(m, weighted, labels, fit_params):
         return ["    def %s(mut self, %s) raises:" % (m["name"], ", ".join(args)), doc,
                 "        self.member.update(%s, %s, %s, %s, %s)" % (op, x_view, y_view, w_view, classes)]
     if form == "scalar":
+        # (audit matlab-mojo, the unused-parameter rule: a score reads the fitted model's classes, so the class-codes
+        # overload's count, kept for the fit overload's argument shape, is written unnamed, `_classes`; it was named
+        # `classes` and never sent, which mojo_unused_parameters now fails)
+        args = ["_classes: Int" if a == "classes: Int" else a for a in args]
         if labels == TEXT:
             return ["    def %s(mut self, %s) raises -> Float64:" % (m["name"], ", ".join(args)), doc,
                     "        return self.member.score_text(%s, %s, y, %s)" % (op, x_view, w_view)]
@@ -873,8 +877,12 @@ def mojo_arg(name, taken):
 
 
 def method_ident(m):
-    """A method's Mojo name: its protocol's (MOJO_PROTOCOL), else mojo_name of its PUBLIC name (MCMC's fit is run)."""
-    return MOJO_PROTOCOL.get(m.get("protocol")) or mojo_name(m["public"], "method")
+    """A method's Mojo name: its protocol's (MOJO_PROTOCOL), else mojo_name of its PUBLIC name (MCMC's fit is run).
+    Lane matlab-mojo (plan `public_taken`, the names rule as C++ / Rust / Go / Julia): Python's ONE name for two core
+    methods (Conv2d's forward on arrays, forward_tensor on a tape tensor id) is the core name (was: `forward` twice, an
+    overload by argument types)."""
+    public = m["name"] if m.get("public_taken") else m["public"]
+    return MOJO_PROTOCOL.get(m.get("protocol")) or mojo_name(public, "method")
 
 
 def fn_constant(path, suffix=""):
@@ -1381,9 +1389,22 @@ def admit_method_text(m):
     name = method_ident(m)
     if m["hidden"]:
         name = "_" + name  # lane adapt2 (nn2b2 W2): the core's construction step (Member.with_block), private by name
-    taken = {"keys", "values", "arrays_", "words_", "flags_", "result_", "states_", "state_names_"}
+    taken = {"keys", "values", "arrays_", "words_", "flags_", "result_", "states_", "state_names_", "array_keys_"}
     args, body = [], ["        var keys = List[String]()", "        var values = List[SchemaValue]()",
                       "        var arrays_ = List[MemberMatrix]()"]
+    # audit matlab-mojo (fix-cpp-args audit, as C++ / Rust / Go and Python's _dict_of_block): a NAMED block that has
+    # declared arrays (the conformal X_train / y_train / X_conformalize / y_conformalize, MoEBlock.set_weights' router
+    # ...) sends each declared array under its CORE name, written here; the caller names only a variadic list's
+    # entries (`<list>_keys`, one per array: a dict param's array entries). Was: the caller gave one `array_keys_` for
+    # the whole block and retyped the declared names, a wrong or short list naming the wrong array (or fewer names
+    # than arrays). A block of only caller-named lists (a state dict) keeps its one `array_keys_`. Not on the states
+    # path (call_admit_states sends no names) nor beside held arrays (their names are the core's own order).
+    arrays_of = m.get("arrays") or []
+    declared_named = (bool(m.get("arrays_named")) and "state" not in [o.get("kind") for o in m.get("outputs") or []]
+                      and any(not a.get("variadic") for a in arrays_of)
+                      and all(not a.get("held") and not a.get("held_by") for a in arrays_of))
+    if declared_named:
+        body.append("        var array_keys_ = List[String]()")
     # adapters5 (core-asks CA-3; genfix4 G4-2 "held_by"): an estimator param whose held arrays the block passes
     # (GradScaler.step's optimizer) is the caller's Member, first in Python's order: its held arrays go in the declared
     # place and it travels as its ESTIMATOR value (Member.estimator_value: registered once, unregistered at its free)
@@ -1407,13 +1428,26 @@ def admit_method_text(m):
             continue
         arg = mojo_arg(a["name"], taken)
         taken.add(arg)
-        if a.get("variadic"):
+        if a.get("variadic") and declared_named:
+            # (audit matlab-mojo: the list's entries under the caller's names, one name per array, checked once)
+            akeys = mojo_arg(a["name"] + "_keys", taken)
+            taken.add(akeys)
+            args += ["%s: List[MemberMatrix]" % arg, "%s: List[String]" % akeys]
+            body += ["        if len(%s) != len(%s):" % (akeys, arg),
+                     "            raise Error(\"ValueError: %s: \" + String(len(%s)) + \" names for \" + String(len(%s)) "
+                     "+ \" arrays\")" % (a["name"], akeys, arg),
+                     "        for k_ in range(len(%s)):  # driver-loop: over the caller's arrays" % arg,
+                     "            arrays_.append(%s[k_])" % arg,
+                     "            array_keys_.append(%s[k_])" % akeys]
+        elif a.get("variadic"):
             args.append("%s: List[MemberMatrix]" % arg)
             body += ["        for k_ in range(len(%s)):  # driver-loop: over the caller's arrays" % arg,
                      "            arrays_.append(%s[k_])" % arg]
         else:
             args.append("%s: MemberMatrix" % arg)
             body.append("        arrays_.append(%s)" % arg)
+            if declared_named:
+                body.append("        array_keys_.append(String(%s))" % json.dumps(a["name"]))
     kw = []
     for q in m.get("params", []):
         key = json.dumps(q["name"])
@@ -1432,6 +1466,30 @@ def admit_method_text(m):
         elif q["tuple_texts"]:
             # lane adapt2 (nn1b W4): a list of tuples, each its fields' texts (named_tuple_texts)
             ty, helper = "List[List[String]]", "named_tuple_texts"
+        elif q.get("dict_arrays"):
+            # lane matlab-mojo (fix-cpp-args audit, owed): a dict whose array entries travel in the method's named block
+            # (the conformal fit_params / predict_params, manifest "dict_arrays"; the block's variadic list "dict_of"
+            # it): the DICT naming its entries, as the C++ / Rust / Go keywords and Python's `_dict_of_value` send it.
+            # `<arg>_keys` the entries' names: an ARRAY entry is given in the block under its key (the variadic list's
+            # `<list>_keys` names it: declared_named), a NUMBER entry is `<arg>_values[k]` (absent: every entry is an
+            # array entry). The core
+            # (conformal_member.mojo `_keywords`) takes each named key from the block, else the DICT's number; a method
+            # with two dicts (fit_conformalize) needs this to place an entry (the core refused it in words without it).
+            # Was: not offered (fit_keyword_form has no dict form), so a Mojo caller could not give it.
+            kk, kv = mojo_arg(q["name"] + "_keys", taken), mojo_arg(q["name"] + "_values", taken)
+            taken.update((kk, kv))
+            kw += ["%s: Optional[List[String]] = None" % kk, "%s: Optional[List[Float64]] = None" % kv]
+            body += ["        if %s:" % kk,
+                     "            keys.append(String(%s))" % key,
+                     "            if %s:" % kv,
+                     "                if len(%s.value()) != len(%s.value()):" % (kv, kk),
+                     "                    raise Error(\"ValueError: %s: \" + String(len(%s.value())) + \" values for \" "
+                     "+ String(len(%s.value())) + \" keys\")" % (kv, kv, kk),
+                     "                values.append(named_dict(%s.value(), %s.value()))" % (kk, kv),
+                     "            else:",
+                     "                values.append(named_dict(%s.value(), List[Float64](length=len(%s.value()), "
+                     "fill=0.0)))" % (kk, kk)]
+            continue
         else:
             # (adapters4, genfix4 G4-3 / driver-gaps W-DG1: an admit method's values in the fit keywords' one form,
             # `fit_keyword_form`: a plain scalar, an optional scalar of default None, a union of scalars or numbers as a
@@ -1491,8 +1549,9 @@ def admit_method_text(m):
         sig = "".join(", " + a for a in args)
         return ["    def %s(mut self%s) raises -> Member:" % (name, sig), doc] + body
     named_block = bool(m.get("arrays_named"))
-    if named_block:
-        # lane wire-gen2 (C54 "named": true): the caller names the arrays (a state_dict's names)
+    if named_block and not declared_named:
+        # lane wire-gen2 (C54 "named": true): the caller names the arrays (a state_dict's names); a block with declared
+        # arrays names them itself (declared_named, above)
         args = ["array_keys_: List[String]"] + args
     body.append("        var flags_ = List[Bool]()")
     for k in kinds:
@@ -1514,6 +1573,52 @@ def admit_method_text(m):
         args = ["mut words_: List[Int64]"] + args
     sig = "".join(", " + a for a in args)
     return ["    def %s(mut self%s) raises -> NamedOutputs:" % (name, sig), doc] + body
+
+
+class NameClash(Exception):
+    """A core member's Mojo name that meets a helper the template writes into every struct (STRUCT_HELPERS): generation
+    FAILS (lane matlab-mojo, the names rule, as Rust's and Go's NameClash; not a ValueError, so no caller turns it into
+    a LEFT line): the helper is renamed in this template, never the core's member left out or suffixed."""
+
+
+#: THE HELPERS EVERY GENERATED STRUCT HAS (lane matlab-mojo): the field `member` and the methods of no argument but
+#: self that the template writes beside the core's members (a core member of one of these names would be a second
+#: definition of one signature: CausalLM's numeric_mode_used / vendor_used and DistributedIVFIndex's `devices` were,
+#: before the helpers were renamed runtime_numeric_mode / runtime_vendor / kernel_devices / kernel_modes). The static
+#: `load(bytes)` and `with_arrays(...)` take arguments of their own: a core constructor of that name (Sequential.load)
+#: is an overload of other argument types, not a second definition.
+STRUCT_HELPERS = frozenset({"member", "core_member", "class_name", "clone", "classes_text", "digest", "training_digest",
+                            "runtime_numeric_mode", "runtime_vendor", "save", "kernel_devices", "kernel_modes"})
+
+
+def struct_names_check(e, ctors):
+    """Raise NameClash when a core member of estimator plan `e` (its offered, named, iterated and admit methods, its
+    offered attributes, its named constructors `ctors` [(entry, method)]) has the Mojo name of a STRUCT_HELPERS helper,
+    or the Mojo name of ANOTHER core member of the struct (method vs method: Python's one name `forward` for two core
+    methods; method vs attribute accessor), naming both sides. Once per struct at generation."""
+    own = [(method_ident(m), m["name"], "method") for m in e["offered_methods"]]
+    own += [(method_ident(m), m["name"], "method") for m in e.get("named_methods", [])]
+    # (a hidden admit method, the core's construction step, is written "_" + its name: admit_method_text)
+    own += [(("_" if m.get("hidden") else "") + method_ident(m), m["name"], "method")
+            for m in e.get("admit_methods", [])]
+    own += [(method_ident(m), m["name"], "method") for m, _, _, _ in e.get("iterated_methods", [])]
+    own += [(mojo_name(a["name"], "attribute"), a["name"], "attribute") for a in e["offered_attributes"]]
+    own += [(mojo_name(method, "method"), method, "constructor") for _, method in ctors]
+    # (`save` is written only where the model file serves the class: Program.save, SCVI.save keep their core name)
+    helpers = STRUCT_HELPERS if e["model_file"] is not False else STRUCT_HELPERS - {"save"}
+    by_name = {}
+    for emitted, core, kind in own:
+        if emitted in helpers:
+            raise NameClash("mojo_template: %s's core member %s would be the Mojo name %s, the helper every generated "
+                            "struct has: rename the helper in this template (the names rule)" % (e["name"], core,
+                                                                                                   emitted))
+        # (audit matlab-mojo: core vs core in one struct, a method and an attribute of one name included; the same core
+        # member of one kind reached by two lists is one member)
+        other = by_name.setdefault(emitted, (core, kind))
+        if other != (core, kind):
+            raise NameClash("mojo_template: %s's core %s %s and core %s %s would both be the Mojo name %s: give each "
+                            "its core name (the names rule; plan `public_taken`)" % (e["name"], other[1], other[0],
+                                                                                   kind, core, emitted))
 
 
 def mojo_offered(plans):
@@ -1886,6 +1991,7 @@ def render(manifest, conformance, function_conformance=None):
         attrs = {a["name"]: a for a in e["attributes"]}
         # (lane adapter-names: the struct's Mojo name, mojo_name of kind estimator; strings keep the class name)
         sname = mojo_name(e["name"], "estimator")
+        struct_names_check(e, constructors.get(e["name"], []))
         struct_doc = e["doc"].rstrip(".") + ("" if sname == e["name"] else ". " + names.renamed_doc(e["name"]))
         # (COMPACT_COMMON: the struct adopts the trait that writes its common methods once)
         adopts = (("MojolearnModelFile, " if e["model_file"] is not False else "MojolearnModel, ")
@@ -1914,9 +2020,11 @@ def render(manifest, conformance, function_conformance=None):
             # lane wire-gen2 (nn3 construct_with): Python's constructor takes a dict of arrays (CausalLM(plan, weights),
             # a block's state dict) that the core receives through this method's array block
             named = bool(cw.get("arrays_named"))
+            # (audit matlab-mojo, the unused-parameter rule: a block in its declared order reads no names, so the
+            # argument is written unnamed, `_array_keys`, the same position for every caller)
             out += ["", "    @staticmethod",
-                    "    def with_arrays(var keys: List[String], var values: List[SchemaValue], array_keys: List[String], "
-                    "arrays: List[MemberMatrix]) raises -> %s:" % sname,
+                    "    def with_arrays(var keys: List[String], var values: List[SchemaValue], %s: List[String], "
+                    "arrays: List[MemberMatrix]) raises -> %s:" % ("array_keys" if named else "_array_keys", sname),
                     '        """Python\'s %s(...) with its arrays: made by name from the named values and the arrays '
                     'handed to %s (%s) in ONE call (the core delivers them: mojolearn_estimator_new_with_block)."""' % (
                         e["name"], cw["name"], "by the caller's names" if named
@@ -2032,22 +2140,26 @@ def render(manifest, conformance, function_conformance=None):
                 "        return self.member.training_digest()",
                 # (audit-a3-r: the core's ONE word tables, core/member_used.mojo over core/device_route.mojo, not a
                 # second copy here: audit P3-F9 removed the last one)
-                "", "    def numeric_mode_used(self) -> String:",
+                # (lane matlab-mojo, the names rule as Rust / Go: was numeric_mode_used / vendor_used, CausalLM's and
+                # ParallelCausalLM's own core methods, which then had two definitions of one signature in their struct)
+                "", "    def runtime_numeric_mode(self) -> String:",
                 '        """Python\'s numeric_mode_used(): "identical" or "fast"."""',
                 "        return member_used_mode_name(self.member.used()[2])",
-                "", "    def vendor_used(self) raises -> String:",
+                "", "    def runtime_vendor(self) raises -> String:",
                 '        """Python\'s vendor_used(): "cpu", "metal", "cuda" or "hip"."""',
                 "        return member_used_vendor_name(self.member.used()[1])"]
         if e["model_file"] is not False and not COMPACT_COMMON:
             out += ["", "    def save(self) raises -> List[UInt8]:",
                     '        """The model file\'s bytes (the Python package\'s format); `load` reads them back."""',
                     "        return self.member.save()"]
-        out += ["", "    @staticmethod", "    def devices() -> List[String]:",
+        # (lane matlab-mojo, the names rule as Rust: was devices / modes, the name of DistributedIVFIndex's and
+        # ParallelByteLanguageModelTrainer's own `devices` attribute, whose accessor then met this static method)
+        out += ["", "    @staticmethod", "    def kernel_devices() -> List[String]:",
                 '        """The devices this estimator\'s family has kernels for (the manifest\'s); a binary runs one '
                 'column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target\'s GPU."""',
                 "        var names: List[String] = [%s]" % ", ".join(json.dumps(d) for d in e["devices"]),
                 "        return names^",
-                "", "    @staticmethod", "    def modes() -> List[String]:",
+                "", "    @staticmethod", "    def kernel_modes() -> List[String]:",
                 '        """The numeric modes its family has kernels for (the manifest\'s); a binary runs its compiled '
                 'mode."""',
                 "        var names: List[String] = [%s]" % ", ".join(json.dumps(m) for m in e["modes"]),
@@ -2109,7 +2221,124 @@ def render(manifest, conformance, function_conformance=None):
     verify = verify_text(plans["verify"])
     if verify:
         files[VERIFY_OUT] = verify  # ABI 12 (lane CORE-VERIFY)
+    # (audit matlab-mojo, as rust_template's: every parameter a generated def names is sent or is written unnamed)
+    for path in files:
+        no_unused_parameters(path, files[path])
     return files
+
+
+class UnusedParameter(Exception):
+    """A generated Mojo def names a parameter its body never reads (audit matlab-mojo, the rule of rust_template's
+    UnusedParameter, audit fix-cpp-args 2026-12-10: the conformal fit took X_train and y_train and sent only the
+    params' arrays). The Mojo compiler does not refuse an unused argument, so generation FAILS here, naming the def and
+    the parameter. A parameter whose name starts with "_" is unread on purpose and is not reported. Not a ValueError
+    (nothing turns it into a LEFT line)."""
+
+
+#: a def head of the generated Mojo: its indent, its name, its parameters' bracket (and the "(" that opens its list)
+_MOJO_DEF_HEAD = re.compile(r"^( *)def +([A-Za-z_]\w*) *(?:\[[^\]]*\])? *\(")
+
+
+def _mojo_code_lines(lines):
+    """`lines` as code: string literals (one-line '...' / "..." and triple-quoted, across lines) emptied, `#` comments
+    removed; each line keeps its indent. One scan over the lines (serial by nature: a docstring spans lines)."""
+    out, open_quote = [], None
+    for line in lines:
+        cur, k, n = [], 0, len(line)
+        while k < n:
+            if open_quote is not None:  # inside a triple-quoted string: up to its closing quotes
+                end = line.find(open_quote, k)
+                if end < 0:
+                    k = n
+                    break
+                k = end + 3
+                open_quote = None
+                cur.append('""')
+                continue
+            ch = line[k]
+            if ch == "#":
+                break
+            if line.startswith('"""', k) or line.startswith("'''", k):
+                open_quote = line[k:k + 3]
+                k += 3
+                continue
+            if ch in "\"'":
+                k += 1
+                while k < n and line[k] != ch:
+                    k += 2 if line[k] == "\\" else 1
+                k += 1
+                cur.append(ch * 2)
+                continue
+            cur.append(ch)
+            k += 1
+        out.append("".join(cur))
+    return out
+
+
+def _mojo_parameter_names(params):
+    """The named parameters of a Mojo def's parameter list: `self` in any convention, `*`, `/` and a name that starts
+    with "_" give none; `mut x: T`, `var x: T = d`, `*args: T` give x / args."""
+    found = []
+    for part in _split_args(params):
+        if ":" not in part:
+            continue  # (self, mut self, out self, *, /)
+        name = re.sub(r"^(?:var|mut|out|ref|owned|deinit|imm)\s+", "", part.split(":", 1)[0].strip()).lstrip("*")
+        if re.fullmatch(r"[A-Za-z]\w*", name) and name != "self":
+            found.append(name)
+    return found
+
+
+def mojo_unused_parameters(text):
+    """Every (line number, def, parameter) of `text`'s defs whose body never names a parameter of its own, read from
+    the emitted text itself: a def head holds its whole parameter list on its line (a head whose list does not close
+    there FAILS: the scan must see every def); its body is the rest of the head's line after the ":" and every later
+    line indented deeper than the head (or blank). Literals and comments are not uses. A body that is only `...` (a
+    trait's declaration) is not read."""
+    lines = text.split("\n")
+    code = _mojo_code_lines(lines)
+    found = []
+    for i, line in enumerate(code):
+        head = _MOJO_DEF_HEAD.match(line)
+        if head is None:
+            continue
+        start = head.end() - 1
+        depth, close = 0, -1
+        for k in range(start, len(line)):
+            if line[k] in "([":
+                depth += 1
+            elif line[k] in ")]":
+                depth -= 1
+                if depth == 0:
+                    close = k
+                    break
+        if close < 0:
+            raise UnusedParameter("mojo_template: line %d: def %s's parameter list does not close on its line; the "
+                                  "unused-parameter scan reads one-line heads only" % (i + 1, head.group(2)))
+        indent = len(head.group(1))
+        rest = line[close + 1:]
+        body = [rest[rest.find(":") + 1:]] if ":" in rest else []
+        j = i + 1
+        while j < len(code) and (not code[j].strip() or len(code[j]) - len(code[j].lstrip(" ")) > indent):
+            body.append(code[j])
+            j += 1
+        text_of_body = "\n".join(body)
+        if text_of_body.strip() == "...":
+            continue
+        for name in _mojo_parameter_names(line[start + 1:close]):
+            if not re.search(r"\b%s\b" % re.escape(name), text_of_body):
+                found.append((i + 1, head.group(2), name))
+    return found
+
+
+def no_unused_parameters(path, text):
+    """`text` when no def it holds names a parameter its body does not use; else generation FAILS (UnusedParameter),
+    naming each one."""
+    unused = mojo_unused_parameters(text)
+    if unused:
+        raise UnusedParameter("mojo_template: %s: %d named parameter(s) the generated body never sends: %s. Send each "
+                              "under its core name, or write it `_name` with the reason it is unread" % (
+                                  path, len(unused), "; ".join("line %d %s(... %s ...)" % u for u in unused[:20])))
+    return text
 
 
 #: ABI 12 (lane CORE-VERIFY): the Mojo adapter's verify (lane mojo-over-c: through the C entries mojolearn_verify_run /
@@ -2298,7 +2527,10 @@ def identifiers(plans):
             mname = method_ident(m)
             lines = method_text(dict(m, name=mname, estimator_name=e["name"]), fit_params,
                                 tables=bool(e.get("text_x")))
-            for row in _member_rows(scope, m["public"], mname, lines, "method"):
+            # (audit matlab-mojo: each row under the method's CORE name, so two core methods of one Python name
+            # (`forward` / `forward_tensor`) that would give one Mojo name are a collision the check reports; keyed by
+            # the public name they were one core name and passed)
+            for row in _member_rows(scope, m["name"], mname, lines, "method"):
                 yield row
             if m["sparse_output"] in ("same", "csr") and m["call_form"] != "admit":
                 yield scope, "method", "%s (%s_sparse)" % (m["public"], mname), mname + "_sparse"
@@ -2311,11 +2543,16 @@ def identifiers(plans):
                     continue
                 yield scope, "method", "%s (reader of %s)" % (m["public"], cls), mojo_name(snake(cls), "method")
         for m in e.get("named_methods", []):
-            for row in _member_rows(scope, m["public"], method_ident(m), named_method_text(m), "method"):
+            for row in _member_rows(scope, m["name"], method_ident(m), named_method_text(m), "method"):
+                yield row
+        for m, window, total, chunk in e.get("iterated_methods", []):
+            # (audit matlab-mojo: the lazy forms are struct members too; they had no rows)
+            for row in _member_rows(scope, m["name"], method_ident(m), iterated_method_text(m, window, total, chunk),
+                                    "method"):
                 yield row
         for m in e.get("admit_methods", []):
             name = method_ident(m)
-            for row in _member_rows(scope, m["public"], "_" + name if m["hidden"] else name, admit_method_text(m),
+            for row in _member_rows(scope, m["name"], "_" + name if m["hidden"] else name, admit_method_text(m),
                                     "method"):
                 yield row
         for a in e["offered_attributes"]:

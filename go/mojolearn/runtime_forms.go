@@ -27,6 +27,7 @@ import "C"
 
 import (
 	"fmt"
+	"strings"
 	"time"
 	"unsafe"
 )
@@ -229,13 +230,114 @@ func attributeItems[T int64 | float64](m *Model, name string) ([]T, error) {
 	return vectorOf[T](a)
 }
 
-// attributeTexts: one presented text read as []string (the text keys of a keyed state map).
+// attributeTexts: one presented text read as []string (the text keys of a keyed state map; a text attribute of rank 1).
 func attributeTexts(m *Model, name string) ([]string, error) {
 	a, err := m.Attribute(name)
 	if err != nil {
 		return nil, err
 	}
 	return textsOf(a)
+}
+
+// ---- lane go-api: the typed reads of the attributes Go did not offer (text, BOOL, ESTIMATOR) --------------------------
+// Each is ONE presented read (Model.Attribute: the core's form, copied once) given its Go type; nothing is converted
+// but the one value's type.
+
+// attributeText is a text attribute of rank 0 (a mode word, a name, a digest) as Go's string ("" for Python's None).
+func attributeText(m *Model, name string) (string, error) {
+	a, err := m.Attribute(name)
+	if err != nil || a == nil {
+		return "", err
+	}
+	switch v := a.(type) {
+	case Labels:
+		if len(v) <= 1 {
+			return strings.Join(v, ""), nil
+		}
+	case TextValue:
+		return string(v), nil
+	}
+	return "", newError("TypeError", fmt.Sprintf("mojolearn: %s's attribute %s is not one text", m.EstimatorName(), name))
+}
+
+// attributeJSON is a text attribute holding a JSON document (the schema's "text": "json") as Go's raw JSON.
+func attributeJSON(m *Model, name string) (JSON, error) {
+	s, err := attributeText(m, name)
+	return JSON(s), err
+}
+
+// attributeBools is a BOOL attribute (the schema's "as": "BOOL") as its presented *BoolMatrix (nil for Python's None).
+func attributeBools(m *Model, name string) (*BoolMatrix, error) {
+	a, err := m.Attribute(name)
+	if err != nil || a == nil {
+		return nil, err
+	}
+	if b, ok := a.(*BoolMatrix); ok {
+		return b, nil
+	}
+	return nil, newError("TypeError", fmt.Sprintf("mojolearn: %s's attribute %s is not a bool", m.EstimatorName(), name))
+}
+
+// attributeBool is a BOOL attribute of rank 0 as Go's bool.
+func attributeBool(m *Model, name string) (bool, error) {
+	b, err := attributeBools(m, name)
+	if err != nil || b == nil {
+		return false, err
+	}
+	if len(b.Data) != 1 {
+		return false, newError("TypeError", fmt.Sprintf("mojolearn: %s's attribute %s holds %d bools, not one",
+			m.EstimatorName(), name, len(b.Data)))
+	}
+	return b.Data[0], nil
+}
+
+// attributeOptionalBool is a BOOL attribute of rank 0 that may be Python's None (the schema's "none_negative"): nil
+// for None, else the bool.
+func attributeOptionalBool(m *Model, name string) (*bool, error) {
+	b, err := attributeBools(m, name)
+	if err != nil || b == nil {
+		return nil, err
+	}
+	if len(b.Data) != 1 {
+		return nil, newError("TypeError", fmt.Sprintf("mojolearn: %s's attribute %s holds %d bools, not one",
+			m.EstimatorName(), name, len(b.Data)))
+	}
+	v := b.Data[0]
+	return &v, nil
+}
+
+// attributeBoolVector is a BOOL attribute of rank 1 as Go's []bool (the presented matrix's own slice, no copy).
+func attributeBoolVector(m *Model, name string) ([]bool, error) {
+	b, err := attributeBools(m, name)
+	if err != nil || b == nil {
+		return nil, err
+	}
+	return b.Data, nil
+}
+
+// attributeEstimator is an ESTIMATOR attribute (an optimizer's lr_schedule, a decode session's state): the model it
+// holds as a NEW model of its generated type that the caller owns and releases (TypedEstimators), nil for Python's
+// None (one presented-form read first: a None attribute has no RESULT to read).
+func attributeEstimator(m *Model, name string) (Estimator, error) {
+	none, err := m.attributeIsNone(name)
+	if err != nil || none {
+		return nil, err
+	}
+	es, err := m.TypedEstimators(name)
+	if err != nil {
+		return nil, err
+	}
+	if len(es) == 1 {
+		return es[0], nil
+	}
+	for _, e := range es { // (the models made are released: none leaks)
+		_ = e.base().Release()
+	}
+	if len(es) == 0 {
+		return nil, nil
+	}
+	return nil, newError("TypeError", fmt.Sprintf("mojolearn: %s's attribute %s holds %d estimators, not one",
+		m.EstimatorName(), name, len(es)))
 }
 
 // dictOf is Python's dict(zip(keys, values)) (plan "keyed_states": CauseSpecificCoxFitter.fitters_ keyed by causes_;

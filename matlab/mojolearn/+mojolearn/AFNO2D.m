@@ -2,7 +2,7 @@ classdef AFNO2D < mojolearn.Model
 %AFNO2D  FourCastNet's adaptive Fourier neural operator block for Sequential.add.
 %
 %   m = mojolearn.AFNO2D(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
-%   m.fit(X, y, ...) fits it in place; m.apply(method, ...) reaches any method by its Python name.
+%   m.fit(X, y, ...) fits it in place; m.apply_method(method, ...) reaches any method by its Python name.
 %
 %   Parameters (name-value; [] is Python's None):
 %     hidden_size: Channels of the input (its last axis) (int|float|bool|str|None|tuple|list, required).

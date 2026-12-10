@@ -2,7 +2,7 @@ classdef WarmupCosineLR < mojolearn.Model
 %WARMUPCOSINELR  A linear warmup to peak_lr over warmup_steps, then a cosine decay to min_lr at total_steps (None: no decay), as the float32 nearest the exact value of one-based step t.
 %
 %   m = mojolearn.WarmupCosineLR(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
-%   m.fit(X, y, ...) fits it in place; m.apply(method, ...) reaches any method by its Python name.
+%   m.fit(X, y, ...) fits it in place; m.apply_method(method, ...) reaches any method by its Python name.
 %
 %   Parameters (name-value; [] is Python's None):
 %     peak_lr: The peak rate; finite and >= 0 (float, required).
@@ -65,22 +65,22 @@ classdef WarmupCosineLR < mojolearn.Model
 
         function varargout = lr_at(obj, varargin)
             %LR_AT  The Python method lr_at (keywords: t).
-            [varargout{1:max(nargout, 1)}] = obj.apply('lr_at', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('lr_at', varargin{:});
         end
 
         function varargout = lr_values(obj, varargin)
             %LR_VALUES  The Python method lr_values (keywords: n).
-            [varargout{1:max(nargout, 1)}] = obj.apply('lr_values', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('lr_values', varargin{:});
         end
 
         function varargout = bits_at(obj, varargin)
             %BITS_AT  The Python method bits_at (keywords: t).
-            [varargout{1:max(nargout, 1)}] = obj.apply('bits_at', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('bits_at', varargin{:});
         end
 
         function varargout = config(obj, varargin)
             %CONFIG  The Python method config.
-            [varargout{1:max(nargout, 1)}] = obj.apply('config', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('config', varargin{:});
         end
     end
 end

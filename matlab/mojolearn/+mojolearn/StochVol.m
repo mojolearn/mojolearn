@@ -2,7 +2,7 @@ classdef StochVol < mojolearn.Model
 %STOCHVOL  The stochastic volatility model, as particles.state_space_models.StochVol.
 %
 %   m = mojolearn.StochVol(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
-%   m.fit(X, y, ...) fits it in place; m.apply(method, ...) reaches any method by its Python name.
+%   m.fit(X, y, ...) fits it in place; m.apply_method(method, ...) reaches any method by its Python name.
 %
 %   Parameters (name-value; [] is Python's None):
 %     mu: The mean log-variance (float, default -1.02).

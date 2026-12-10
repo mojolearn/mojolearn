@@ -2,7 +2,7 @@ classdef InverseRealVectorSHT < mojolearn.Model
 %INVERSEREALVECTORSHT  Inverse vector spherical harmonic transform to real tangent fields, as torch-harmonics' InverseRealVectorSHT.
 %
 %   m = mojolearn.InverseRealVectorSHT(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
-%   m.fit(X, y, ...) fits it in place; m.apply(method, ...) reaches any method by its Python name.
+%   m.fit(X, y, ...) fits it in place; m.apply_method(method, ...) reaches any method by its Python name.
 %   X may be a table of numeric and logical variables (a cell of numbers is read as its numbers; a text or categorical variable is refused).
 %
 %   Parameters (name-value; [] is Python's None):
@@ -64,7 +64,7 @@ classdef InverseRealVectorSHT < mojolearn.Model
 
         function varargout = invoke(obj, varargin)
             %INVOKE  The Python method __call__ (keywords: pairs).
-            [varargout{1:max(nargout, 1)}] = obj.apply('__call__', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('__call__', varargin{:});
         end
     end
 end

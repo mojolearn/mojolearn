@@ -2,7 +2,7 @@ classdef FineGrayFitter < mojolearn.Model
 %FINEGRAYFITTER  Fine-Gray proportional subdistribution hazards regression for one cause among competing risks.
 %
 %   m = mojolearn.FineGrayFitter(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
-%   m.fit(X, y, ...) fits it in place; m.apply(method, ...) reaches any method by its Python name.
+%   m.fit(X, y, ...) fits it in place; m.apply_method(method, ...) reaches any method by its Python name.
 %   X may be a table of numeric and logical variables (a cell of numbers is read as its numbers; a text or categorical variable is refused).
 %
 %   Parameters (name-value; [] is Python's None):
@@ -171,7 +171,7 @@ classdef FineGrayFitter < mojolearn.Model
 
         function varargout = predict_cumulative_incidence(obj, varargin)
             %PREDICT_CUMULATIVE_INCIDENCE  The Python method predict_cumulative_incidence (keywords: times).
-            [varargout{1:max(nargout, 1)}] = obj.apply('predict_cumulative_incidence', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('predict_cumulative_incidence', varargin{:});
         end
     end
 end

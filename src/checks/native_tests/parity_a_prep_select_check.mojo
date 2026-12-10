@@ -19,10 +19,9 @@ Every case is an independent unit across the host cores (`check_cases`).
 """
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import check_cases, require
-from x_prep.prep_select_run import (
-    rfe_select_count, rfe_step_count, RFE_SELECT_HALF, RFE_SELECT_FRACTION, RFE_SELECT_COUNT, mi_mask_of_bools,
-    mi_mask_of_indices,
-)
+from x_prep.prep_select_run import mi_mask_of_bools, mi_mask_of_indices
+# lane seams: moved unchanged from x_prep/prep_select_run.mojo
+from core.rfe_source import rfe_select_count, rfe_step_count, RFE_SELECT_HALF, RFE_SELECT_FRACTION, RFE_SELECT_COUNT
 
 comptime D = 8
 

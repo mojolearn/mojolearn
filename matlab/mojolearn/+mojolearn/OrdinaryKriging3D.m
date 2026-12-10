@@ -2,7 +2,7 @@ classdef OrdinaryKriging3D < mojolearn.Model
 %ORDINARYKRIGING3D  Ordinary kriging in three dimensions, as PyKrige's OrdinaryKriging3D.
 %
 %   m = mojolearn.OrdinaryKriging3D(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
-%   m.fit(X, y, ...) fits it in place; m.apply(method, ...) reaches any method by its Python name.
+%   m.fit(X, y, ...) fits it in place; m.apply_method(method, ...) reaches any method by its Python name.
 %   X may be a table of numeric and logical variables (a cell of numbers is read as its numbers; a text or categorical variable is refused).
 %
 %   Parameters (name-value; [] is Python's None):
@@ -96,7 +96,7 @@ classdef OrdinaryKriging3D < mojolearn.Model
 
         function varargout = execute(obj, varargin)
             %EXECUTE  The Python method execute (keywords: style, xpoints, ypoints, zpoints, mask, backend, n_closest_points).
-            [varargout{1:max(nargout, 1)}] = obj.apply('execute', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('execute', varargin{:});
         end
     end
 end

@@ -2,7 +2,7 @@ classdef SVGP < mojolearn.Model
 %SVGP  Sparse variational Gaussian process regression with inducing points.
 %
 %   m = mojolearn.SVGP(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
-%   m.fit(X, y, ...) fits it in place; m.apply(method, ...) reaches any method by its Python name.
+%   m.fit(X, y, ...) fits it in place; m.apply_method(method, ...) reaches any method by its Python name.
 %   X may be a table of numeric and logical variables (a cell of numbers is read as its numbers; a text or categorical variable is refused).
 %
 %   Parameters (name-value; [] is Python's None):
@@ -69,12 +69,12 @@ classdef SVGP < mojolearn.Model
 
         function varargout = predict_f(obj, varargin)
             %PREDICT_F  The Python method predict_f.
-            [varargout{1:max(nargout, 1)}] = obj.apply('predict_f', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('predict_f', varargin{:});
         end
 
         function varargout = predict_y(obj, varargin)
             %PREDICT_Y  The Python method predict_y.
-            [varargout{1:max(nargout, 1)}] = obj.apply('predict_y', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('predict_y', varargin{:});
         end
     end
 end

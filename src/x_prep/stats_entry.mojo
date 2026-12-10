@@ -80,7 +80,9 @@ from core.env_switches import xprep_r3  # audit layer-ens: moved from x_prep/x_p
 from core.msel_split_words import StResample  # audit layer-ens: moved from x_prep/stats_tests_run.mojo
 from core.padjust64 import harmonic
 from core.padjust_words import ADJ_BH, ADJ_BY
-from model_selection.split_member import split_resample_of_handle
+# lane seams (2026-12-10): the SPLIT member through its seam (core/seam_split.mojo; SEAM_SPLIT_RESAMPLE in a split
+# build), so this image no longer compiles the whole SPLIT member (layer-ens-audit.md, rule b)
+from core.seam_split import seam_split_resample_of_handle
 from x_prep.scorecard_table import SC_OP_PADJUST, SC_OP_MULTITEST, sc_call
 from x_prep.fn_prog_run import FnProgRun, fn_prog_run, fn_select_plan
 from x_prep.stats_tests_run import (
@@ -245,8 +247,8 @@ def _rank_of(word: Int) -> Int:
 
 def _resampling(word: Int, allow_mc: Bool, who: String) raises -> StResample:
     """A `method=` SPLIT state handle as the program's words (core/split_member.mojo, lane N-SPLIT: the door's
-    `_resampling` checks and words)."""
-    return split_resample_of_handle(word, allow_mc, who)
+    `_resampling` checks and words). Once per stats call with `method=` (lane seams: through core/seam_split.mojo)."""
+    return seam_split_resample_of_handle(word, allow_mc, who)
 
 
 def _method_word(word: Int) raises -> Int:

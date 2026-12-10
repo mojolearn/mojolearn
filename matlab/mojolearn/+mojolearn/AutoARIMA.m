@@ -2,7 +2,7 @@ classdef AutoARIMA < mojolearn.Model
 %AUTOARIMA  Automatic ARIMA order selection for a batch of series.
 %
 %   m = mojolearn.AutoARIMA(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
-%   m.fit(X, y, ...) fits it in place; m.apply(method, ...) reaches any method by its Python name.
+%   m.fit(X, y, ...) fits it in place; m.apply_method(method, ...) reaches any method by its Python name.
 %
 %   Parameters (name-value; [] is Python's None):
 %     endog: The series, (batch_size, n_obs) or (n_obs,), converted to float32 once (array, required).
@@ -47,12 +47,12 @@ classdef AutoARIMA < mojolearn.Model
 
         function varargout = search(obj, varargin)
             %SEARCH  The Python method search (keywords: s, d, D, p, q, P, Q, fit_intercept, ic, test, seasonal_test, h, maxiter, method, truncate).
-            [varargout{1:max(nargout, 1)}] = obj.apply('search', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('search', varargin{:});
         end
 
         function varargout = forecast(obj, varargin)
             %FORECAST  The Python method forecast (keywords: nsteps, level).
-            [varargout{1:max(nargout, 1)}] = obj.apply('forecast', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('forecast', varargin{:});
         end
     end
 end

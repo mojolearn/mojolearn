@@ -27,6 +27,20 @@ _fspec = importlib.util.spec_from_file_location("gen_function_schema", OPS / "ge
 fn = importlib.util.module_from_spec(_fspec)
 _fspec.loader.exec_module(fn)
 
+
+class NamedTexts(gen.Texts):
+    """The text pool, each emitted reference written as the text's logical name instead of its pool entry `_T<n>`, so
+    an assertion reads WHICH text a field holds (lane schema-compact; the real references: test_table_emission)."""
+
+    def add(self, name, text):
+        super().add(name, text)
+        return "String(%s)" % name
+
+    def kind(self, name, text, param, owner):
+        super().kind(name, text, param, owner)
+        return name
+
+
 ENTRY = '''comptime XFAM_ABI = "mojolearn.xfam.v1"
 comptime XFAM_OPERATIONS = "0 alpha -;1 beta p"
 comptime XFAM_ADDRESSES = 4
@@ -281,7 +295,7 @@ def test_table_emission(repo):
     f["fixed"] = [{"float": 0, "value": 0.5}]
     ok, found = checked(f)
     assert found == [], found
-    texts = gen.Texts()
+    texts = NamedTexts()
     params = fn.params_lines(gen, 0, f, texts)
     for want in ('    var e = SchemaEstimator("beta", -1, 0, 4)', '    e.function = String("")',
                  "    e.devices = 3", "    e.modes = 2", "    e.fixed_index.append(3)", "    e.fixed_value.append(0.5)",
@@ -313,6 +327,11 @@ def test_table_emission(repo):
                  "from core.function_call import (\n    FunctionLayout, FunctionArraySpec, FunctionOutputSpec, "
                  "FunctionTextSpec,"):
         assert want in text, want
+    # lane schema-compact (mojo_text uses the real gen.Texts): the table's texts are its own pool, no named constant,
+    # its kind texts one row call per param, the slots filled from the FUNCTION's name ("beta"), never FN_<path>
+    assert "SCHEMA_TEXT_" not in text and "comptime _T0: StaticString = " in text
+    assert "schema_kind_texts," in text and "    schema_kind_texts(p0, e.name, " in text
+    assert "FN_METRICS_BETA" not in "".join(x for x in text.split("\n") if x.startswith("comptime _T"))
     header = fn.c_text(gen, [f], 7)
     assert '#define MOJOLEARN_FN_METRICS_BETA "metrics.beta"' in header and " *   output curve " in header
 
@@ -329,7 +348,7 @@ def test_fixed_int_bits_and_mode_word(repo):
     f["outputs"][2] = {k: v for k, v in f["outputs"][2].items() if k != "capacity"}
     _, found = checked(f)
     assert found == [], found
-    lines = fn.params_lines(gen, 0, f, gen.Texts())
+    lines = fn.params_lines(gen, 0, f, NamedTexts())
     assert "    e.fixed_value.append(bitcast[DType.float64](Int64(-1)))" in lines
     assert "    e.mode_word = 2" in lines and "    e.mode_identical = bitcast[DType.float64](Int64(1))" in lines
 
@@ -388,7 +407,7 @@ def test_hidden_outputs(repo):
     assert found == [], found
     assert [o["name"] for o in fn.manifest_function(gen, f)["outputs"]] == ["score", "curve", "per_row"]
     assert " *   output totals" not in fn.c_text(gen, [f], 7)
-    layout = fn.layout_lines(gen, 0, f, ABI, gen.Texts())
+    layout = fn.layout_lines(gen, 0, f, ABI, NamedTexts())
     for want in ("    o1.count_output = 3", "    o1.count_at = 1", "    o3.hidden = True", "    o3.elements = 2",
                  "    o0.from_result = True"):
         assert want in layout, want
@@ -498,7 +517,7 @@ def test_f0_audit_keys_and_ranks(repo):
     f = wide()
     ok, found = checked(f)
     assert ok and found == [], found
-    layout = fn.layout_lines(gen, 0, f, ABI, gen.Texts())
+    layout = fn.layout_lines(gen, 0, f, ABI, NamedTexts())
     for want in ("    lay.dim_param_slots.append(-1)", "    lay.dim_param_slots.append(2)",
                  "    lay.dim_fallback.append(1)",
                  '    var a0 = FunctionArraySpec(String("x"), FUNCTION_DTYPE_F32, 0, 3, 0)', "    a0.dim0 = 0",
@@ -620,7 +639,7 @@ def test_w1_array_order_rank_and_mismatch(repo):
     f["arrays"][0]["dtypes"] = ["F64"]
     ok, found = checked(f)
     assert ok and found == [], found
-    layout = fn.layout_lines(gen, 0, f, ABI, gen.Texts())
+    layout = fn.layout_lines(gen, 0, f, ABI, NamedTexts())
     assert "    a1.column_major = True" in layout and "    a1.rank_slot = 2" in layout
     assert "    a1.mismatch_dims.append(0)" in layout
     assert any(x.startswith("    a1.mismatch_texts.append(String(SCHEMA_TEXT_FN_METRICS_BETA_Y_PRED_MISMATCH_N")
@@ -654,7 +673,7 @@ def test_w2_entry_result_and_any_rank(repo):
     f = entry_fn()
     ok, found = checked(f)
     assert ok and found == [], found
-    layout = fn.layout_lines(gen, 0, f, ABI, gen.Texts())
+    layout = fn.layout_lines(gen, 0, f, ABI, NamedTexts())
     for want in ('    var a0 = FunctionArraySpec(String("x"), FUNCTION_DTYPE_F32 | FUNCTION_DTYPE_C64, 0, '
                  'FUNCTION_RANK_ANY, 0)', "    a0.rank_slot = 0",
                  "    a0.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_U8",
@@ -690,7 +709,7 @@ def test_genfix4_per_item_names_a_keys_output(repo):
     f = entry_fn(outputs=[keys, fields])
     ok, found = checked(f)
     assert ok and found == [], found
-    layout = fn.layout_lines(gen, 0, f, ABI, gen.Texts())
+    layout = fn.layout_lines(gen, 0, f, ABI, NamedTexts())
     assert not any(".per_item" in x for x in layout)
     assert '    var o1 = FunctionOutputSpec(String("elements"), 2, -1, FUNCTION_RANK_ANY, -1)' in layout
     m = fn.manifest_function(gen, f)["outputs"][1]
@@ -708,7 +727,7 @@ def test_genfix_entry_decided_dtype(repo):
     ok, found = checked(f)
     assert ok and found == [], found
     assert fn.output_code(gen, ABI, "entry") == -1
-    layout = fn.layout_lines(gen, 0, f, ABI, gen.Texts())
+    layout = fn.layout_lines(gen, 0, f, ABI, NamedTexts())
     assert '    var o0 = FunctionOutputSpec(String("score"), 2, -1, FUNCTION_RANK_ANY, -1)' in layout
     plain = good()
     plain["outputs"] = [dict(plain["outputs"][0], dtype="entry")]
@@ -735,7 +754,7 @@ def test_genfix_fixed_length_array_output(repo):
     f["outputs"][2] = dict(f["outputs"][2], shape="[11]")
     ok, found = checked(f)
     assert ok and found == [], found
-    layout = fn.layout_lines(gen, 0, f, ABI, gen.Texts())
+    layout = fn.layout_lines(gen, 0, f, ABI, NamedTexts())
     assert "    o2.bound_add = 11" in layout and not any(x.startswith("    o2.dim0") for x in layout)
     assert fn.output_rank(f["outputs"][2]) == 1 and fn.manifest_output(gen, f, f["outputs"][2])["rank"] == 1
     bounded = good()
@@ -782,7 +801,7 @@ def test_w2_array_list_and_per_item(repo):
     f = list_fn()
     ok, found = checked(f)
     assert ok and found == [], found
-    layout = fn.layout_lines(gen, 0, f, ABI, gen.Texts())
+    layout = fn.layout_lines(gen, 0, f, ABI, NamedTexts())
     assert "    a0.list = True" in layout and "    o0.per_item = 0" in layout
     # (Texts.add returns the constant as `String(<name>)`, as every other text line of the layout)
     assert "    a0.min_text = String(SCHEMA_TEXT_FN_METRICS_BETA_ARRAYS_MIN)" in layout
@@ -825,7 +844,7 @@ def test_core11_none_item_text_and_one_item_itself(repo):
     f["outputs"] = [dict(f["outputs"][0], one_item_itself=True), f["outputs"][1]]
     ok, found = checked(f)
     assert ok and found == [], found
-    layout = fn.layout_lines(gen, 0, f, ABI, gen.Texts())
+    layout = fn.layout_lines(gen, 0, f, ABI, NamedTexts())
     assert sum(".none_item_text = " in x for x in layout) == 1
     assert layout.count("    o0.one_item_itself = True") == 1
     bad = list_fn()
@@ -844,7 +863,7 @@ def test_core11_digest_outputs(repo):
                                     "digest": ["out", "coeffs"]}]
     ok, found = checked(f)
     assert ok and found == [], found
-    layout = fn.layout_lines(gen, 0, f, ABI, gen.Texts())
+    layout = fn.layout_lines(gen, 0, f, ABI, NamedTexts())
     assert layout.count('    o2.digest_of.append(String("out"))') == 1
     assert layout.count("    lay.has_digest = True") == 1
     for digest, dtype in ((["nope"], "TEXT"), (["digest_"], "TEXT"), ([], "TEXT"), (["out"], "F64")):
@@ -871,12 +890,12 @@ def test_w2_layout_keys(repo):
                     {"name": "total", "kind": "scalar", "dtype": "F64", "pack": {"address": 6}}]
     ok, found = checked(f)
     assert ok and found == [], found
-    layout = fn.layout_lines(gen, 0, f, ABI, gen.Texts())
+    layout = fn.layout_lines(gen, 0, f, ABI, NamedTexts())
     for want in ("    lay.sizes_slot = 7", "    lay.dim_select_slot.append(3)", "    lay.dim_select_first.append(1)",
                  "    lay.dim_select_second.append(2)", "    t0.count_slot = 6", "    a0.sparse = True",
                  "    o0.shape_of = 0", "    o1.bound_mul_dim = 1", "    o1.bound_dim2 = 2", "    o1.count_axis = 1"):
         assert want in layout, want
-    assert "    p0.none_flag_word = 7" in fn.params_lines(gen, 0, f, gen.Texts())
+    assert "    p0.none_flag_word = 7" in fn.params_lines(gen, 0, f, NamedTexts())
     assert fn.manifest_function(gen, f)["arrays"][0]["sparse"] == {"rule": "kernel"}
     for change, want in ((dict(sizes={"int": 7}), "sizes is"), (dict(dim_select={"m": {"int": 3, "of": ["m", "w"]}}),
                                                                 "two other symbols"),
@@ -908,7 +927,7 @@ def test_w2_dst_of_part_of_none_positional_and_notices(repo):
                     "part_of": "x", "optional": True}]
     ok, found = checked(w)
     assert ok and found == [], found
-    layout = fn.layout_lines(gen, 0, w, ABI, gen.Texts())
+    layout = fn.layout_lines(gen, 0, w, ABI, NamedTexts())
     assert "    o3.notice_bits.append(0)" in layout and "    o3.notice_categories.append(3)" in layout
     notice = dict(w, outputs=w["outputs"][:3] + [dict(w["outputs"][3], dtype="F64")])
     assert any("notices is a nonempty list, on an I64" in x for x in checked(notice)[1])
@@ -1043,7 +1062,7 @@ def test_wave1_state_output(repo, monkeypatch):
                      "dtype": "I64", "entry": True}]
     ok, found = checked(f)
     assert ok and found == [], found
-    layout = fn.layout_lines(gen, 0, f, ABI, gen.Texts())
+    layout = fn.layout_lines(gen, 0, f, ABI, NamedTexts())
     assert '    var o0 = FunctionOutputSpec(String("made"), 3, 3, 1, -1)' in layout
     assert "    o0.state_family = %d" % gen.family_of("SURVIVAL") in layout and "    o0.state_kind = 0" in layout
     out = fn.manifest_output(gen, f, f["outputs"][0])

@@ -2,7 +2,7 @@ classdef KaplanMeierFitter < mojolearn.Model
 %KAPLANMEIERFITTER  Kaplan-Meier estimate of a survival function, with Greenwood's variance and a pointwise band (lifelines' KaplanMeierFitter).
 %
 %   m = mojolearn.KaplanMeierFitter(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
-%   m.fit(X, y, ...) fits it in place; m.apply(method, ...) reaches any method by its Python name.
+%   m.fit(X, y, ...) fits it in place; m.apply_method(method, ...) reaches any method by its Python name.
 %   X may be a table of numeric and logical variables (a cell of numbers is read as its numbers; a text or categorical variable is refused).
 %
 %   Parameters (name-value; [] is Python's None):
@@ -105,27 +105,27 @@ classdef KaplanMeierFitter < mojolearn.Model
 
         function varargout = fit_right_censoring(obj, varargin)
             %FIT_RIGHT_CENSORING  The Python method fit_right_censoring (keywords: event_observed, timeline, entry, label, alpha, ci_labels, weights).
-            [varargout{1:max(nargout, 1)}] = obj.apply('fit_right_censoring', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('fit_right_censoring', varargin{:});
         end
 
         function varargout = survival_function_at_times(obj, varargin)
             %SURVIVAL_FUNCTION_AT_TIMES  The Python method survival_function_at_times (keywords: label, interpolate).
-            [varargout{1:max(nargout, 1)}] = obj.apply('survival_function_at_times', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('survival_function_at_times', varargin{:});
         end
 
         function varargout = cumulative_density_at_times(obj, varargin)
             %CUMULATIVE_DENSITY_AT_TIMES  The Python method cumulative_density_at_times (keywords: label, interpolate).
-            [varargout{1:max(nargout, 1)}] = obj.apply('cumulative_density_at_times', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('cumulative_density_at_times', varargin{:});
         end
 
         function varargout = percentile(obj, varargin)
             %PERCENTILE  The Python method percentile.
-            [varargout{1:max(nargout, 1)}] = obj.apply('percentile', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('percentile', varargin{:});
         end
 
         function varargout = at_risk_counts(obj, varargin)
             %AT_RISK_COUNTS  The Python method at_risk_counts.
-            [varargout{1:max(nargout, 1)}] = obj.apply('at_risk_counts', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('at_risk_counts', varargin{:});
         end
     end
 end
