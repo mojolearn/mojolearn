@@ -925,6 +925,26 @@
        {"make": {"estimator": "IterativeImputer", "construct": [{"param": "estimator", "ref": "$lr"}, {"param": "imputation_order", "kind": "str", "value": "bogus"}]}, "as": "$bogus"},
        {"method": "fit", "on": "$bogus", "arrays": [{"key": "X", "dtype": "F32", "rows": 10, "cols": 3, "data": [1, 0, 1, "nan", 2, 4, 3, 4, 7, 4, 1, 5, 5, 3, "nan", 6, 0, 6, 7, 2, 9, 8, 4, "nan", 9, 1, 10, 10, 3, 13]}],
         "refusal": {"contains": "mojolearn: invalid imputation_order 'bogus'"}}
+     ]},
+    {"name": "p3search_refusal_case_no_grid",
+     "fixture": "capi/tests/smoke_p3search.h:253-283 (5962180d95) ps_refusal_case: GridSearchCV(estimator = a Ridge() state, no grid set) refused at the fit: scoring 'nope' in scikit-learn's words (bindings/msel_common_door.mojo:899), cv=1 in KFold's n_splits words (contains 'n_splits'), n_jobs=0 in joblib's words (msel_cv_door.mojo:522-523) (lane conv-b, version 2 construct ref; every check that sets a grid stays C: the grid entry has no case form)",
+     "calls": [
+       {"make": {"estimator": "Ridge"}, "as": "$ridge"},
+       {"make": {"estimator": "GridSearchCV", "construct": [{"param": "estimator", "ref": "$ridge"}, {"param": "scoring", "kind": "str", "value": "nope"}]}, "as": "$scorer"},
+       {"method": "fit", "on": "$scorer", "classes": 0,
+        "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 2, "data": [0.0, 1.0, 1.0, 0.5, 2.0, 1.5, 3.0, 0.0, 4.0, 2.0, 5.0, 1.0, 6.0, 2.5, 7.0, 0.5, 8.0, 3.0, 9.0, 1.5, 10.0, 2.0, 11.0, 0.0]},
+                   {"key": "y", "dtype": "F32", "rows": 12, "cols": 1, "data": [-0.4, 2.1, 2.4, 6.6, 6.4, 9.6, 10.0, 14.1, 13.4, 17.0, 18.6, 22.4]}],
+        "refusal": {"contains": "'nope' is not a valid scoring value. Use sklearn.metrics.get_scorer_names() to get valid options."}},
+       {"make": {"estimator": "GridSearchCV", "construct": [{"param": "estimator", "ref": "$ridge"}, {"param": "cv", "kind": "int", "value": 1}]}, "as": "$cv1"},
+       {"method": "fit", "on": "$cv1", "classes": 0,
+        "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 2, "data": [0.0, 1.0, 1.0, 0.5, 2.0, 1.5, 3.0, 0.0, 4.0, 2.0, 5.0, 1.0, 6.0, 2.5, 7.0, 0.5, 8.0, 3.0, 9.0, 1.5, 10.0, 2.0, 11.0, 0.0]},
+                   {"key": "y", "dtype": "F32", "rows": 12, "cols": 1, "data": [-0.4, 2.1, 2.4, 6.6, 6.4, 9.6, 10.0, 14.1, 13.4, 17.0, 18.6, 22.4]}],
+        "refusal": {"contains": "n_splits"}},
+       {"make": {"estimator": "GridSearchCV", "construct": [{"param": "estimator", "ref": "$ridge"}, {"param": "n_jobs", "kind": "int", "value": 0}]}, "as": "$jobs0"},
+       {"method": "fit", "on": "$jobs0", "classes": 0,
+        "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 2, "data": [0.0, 1.0, 1.0, 0.5, 2.0, 1.5, 3.0, 0.0, 4.0, 2.0, 5.0, 1.0, 6.0, 2.5, 7.0, 0.5, 8.0, 3.0, 9.0, 1.5, 10.0, 2.0, 11.0, 0.0]},
+                   {"key": "y", "dtype": "F32", "rows": 12, "cols": 1, "data": [-0.4, 2.1, 2.4, 6.6, 6.4, 9.6, 10.0, 14.1, 13.4, 17.0, 18.6, 22.4]}],
+        "refusal": {"contains": "n_jobs == 0 in Parallel has no meaning"}}
      ]}
   ]
 }
