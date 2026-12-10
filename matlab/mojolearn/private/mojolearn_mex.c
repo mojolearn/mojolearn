@@ -1170,26 +1170,15 @@ static void ml_x_of(const mxArray *X, ml_xarg *x, int xform) {
         ml_x_described(X, ext, (int)nd, x);
         return;
     }
-    if (nd == 4) {
-        /* ABI 15 (lane forms-b round 2, MOJOLEARN_INPUT_X4: a CNN's n x c x h x w images; +mojolearn/Model.m lets a
-         * rank-4 X reach only a method whose input mask has the X4 bit): n rows of c * h * w in C order, the one
-         * reorder of MATLAB's column-major array into that row-major form (a strided descriptor cannot express it) */
-        if (dt < 0) ml_fail("X of rank 4 is double, single, int32 or int64");
-        int64_t ext[4] = {(int64_t)d[0], (int64_t)d[1], (int64_t)d[2], (int64_t)d[3]};
-        int64_t n = ext[0] * ext[1] * ext[2] * ext[3];
-        size_t elem = mxGetElementSize(X);
-        unsigned char *rm = (unsigned char *)mxMalloc(n > 0 ? (size_t)n * elem : 1);
-        ml_reorder((const unsigned char *)data, rm, 4, ext, elem, 0);
-        x->data = n > 0 ? (const void *)rm : (const void *)&ml_no_rows;
-        x->rows = ext[0];
-        x->cols = ext[1] * ext[2] * ext[3];
-        x->dtype = dt;  /* row-major (no column-major flag) */
-        return;
-    }
-    if (nd != 2 && nd != 3) ml_fail("X is a matrix (rows x features), a rows x steps x features array or n x c x h x w images");
-    if (nd == 3 || dt < 0) {
-        /* rank 3, or a class the core reads through a descriptor: described as it is (lane adapters-cost) */
-        const int64_t ext[3] = {(int64_t)d[0], (int64_t)d[1], nd == 3 ? (int64_t)d[2] : 1};
+    if (nd > 8) ml_fail("X has %d dimensions; an array has at most 8", (int)nd);
+    if (nd >= 3 || dt < 0) {
+        /* rank 3 .. 8, or a class the core reads through a descriptor: described as it is, one column-major strided
+         * descriptor (lane adapters-cost). Lane thin8-g2 (capi-root2 thin7 FOR 2 / M1 X4): a CNN's n x c x h x w X
+         * too: the core admits a rank-4 descriptor for a method of images (`_strided_in` METHOD_X_IMAGES) and refuses
+         * a rank another method does not take in its words. (Deleted: the rank-4 reorder into C order here, a copy per
+         * call, and +mojolearn/Model.m's rank-4 refusal.) */
+        int64_t ext[8] = {0, 0, 0, 0, 0, 0, 0, 0};
+        for (mwSize a = 0; a < nd; a++) ext[a] = (int64_t)d[a];  /* driver-loop: over X's axes (at most 8) */
         ml_x_described(X, ext, (int)nd, x);
         return;
     }
@@ -1750,10 +1739,12 @@ static void ml_value_of_given(const mxArray *v, const char *key, const char *typ
 /* lane leftovers-b (Andrew, 2026-12-08: MATLAB presents 1-based indices like Julia and R): a parameter the manifest
  * marks positions (its value type carries "positions": matlab_template.py `value_type`) goes as given with
  * MOJOLEARN_VALUE_BASE1 on a number kind; the core takes 1 off each element once. A logical (a mask) and None are no
- * positions. One bit test per value */
-static void ml_value_of(const mxArray *v, const char *key, const char *types, ml_named *out, int64_t i) {
+ * positions. One bit test per value. `marking`: the types read for the mark (NULL at a construction, whose positions
+ * the core takes by its "__index_base__": lane thin8-g2) */
+static void ml_value_of(const mxArray *v, const char *key, const char *marking, const char *types, ml_named *out,
+                        int64_t i) {
     ml_value_of_given(v, key, types, out, i);
-    if (types != NULL && ml_type_has(types, "positions") && !mxIsLogical(v)) {
+    if (marking != NULL && ml_type_has(marking, "positions") && !mxIsLogical(v)) {
         int64_t k = out->kinds[i];
         if (k == MOJOLEARN_VALUE_INT || k == MOJOLEARN_VALUE_INTEGERS || k == MOJOLEARN_VALUE_NUMBERS ||
             k == MOJOLEARN_VALUE_ARRAY || k == MOJOLEARN_VALUE_FLOAT) {
@@ -2077,8 +2068,11 @@ static void ml_value_of_given(const mxArray *v, const char *key, const char *typ
 }
 
 /* The named values of keys (a cell of texts) / values (a cell) / types (a cell of the manifest's value types, "" where
- * unknown), each array mxMalloc'd for this call. */
-static void ml_named_of(const mxArray *keys, const mxArray *values, const mxArray *types, ml_named *v) {
+ * unknown), each array mxMalloc'd for this call. `mark_positions`: 0 for a CONSTRUCTION (lane thin8-g2, capi-root2
+ * J3: +mojolearn/Model.m sends the reserved "__index_base__" 1 and the core takes the schema's position params from 1),
+ * 1 for every other call (set_params, a method's keywords, a function's values: a position value marked BASE1). */
+static void ml_named_with(const mxArray *keys, const mxArray *values, const mxArray *types, ml_named *v,
+                          int mark_positions) {
     memset(v, 0, sizeof *v);
     if (ml_is_none(keys) || mxGetNumberOfElements(keys) == 0) return;
     if (!mxIsCell(keys) || !mxIsCell(values) || mxGetNumberOfElements(values) != mxGetNumberOfElements(keys) ||
@@ -2101,8 +2095,12 @@ static void ml_named_of(const mxArray *keys, const mxArray *values, const mxArra
             const mxArray *te = mxGetCell(types, (mwIndex)i);
             if (te != NULL && mxIsChar(te) && mxGetNumberOfElements(te) > 0) t = ml_text(te, "a value type");
         }
-        ml_value_of(mxGetCell(values, (mwIndex)i), v->keys[i], t, v, (int64_t)i);
+        ml_value_of(mxGetCell(values, (mwIndex)i), v->keys[i], mark_positions ? t : NULL, t, v, (int64_t)i);
     }
+}
+
+static void ml_named_of(const mxArray *keys, const mxArray *values, const mxArray *types, ml_named *v) {
+    ml_named_with(keys, values, types, v, 1);
 }
 
 /* ---- notices and RESULT fields --------------------------------------------------------------------------------- */
@@ -2461,7 +2459,7 @@ static void cmd_new(ML_ARGS) {
     ml_load();
     char *name = ml_text(prhs[1], "estimator");
     ml_named v;
-    ml_named_of(prhs[2], prhs[3], prhs[4], &v);
+    ml_named_with(prhs[2], prhs[3], prhs[4], &v, 0);  /* (a construction: "__index_base__", no marks: thin8-g2) */
     int64_t family = -1, state = 0;
     /* ABI 9: one construction call for every estimator (new_named's body with the nested estimators' handles). No
      * value is LENT (MOJOLEARN_VALUE_LENT): neither MATLAB nor Octave promises that a MEX input's data stays at its
@@ -3027,7 +3025,7 @@ static void cmd_new_block(ML_ARGS) {
     ml_load();
     char *name = ml_text(prhs[1], "estimator");
     ml_named v;
-    ml_named_of(prhs[2], prhs[3], prhs[4], &v);
+    ml_named_with(prhs[2], prhs[3], prhs[4], &v, 0);  /* (a construction: "__index_base__", no marks: thin8-g2) */
     const mxArray *akeys_in = prhs[5], *arrays = prhs[6];
     size_t na = mxIsCell(arrays) ? mxGetNumberOfElements(arrays) : 0;
     if (na > 0 && (!mxIsCell(akeys_in) || mxGetNumberOfElements(akeys_in) != na)) {

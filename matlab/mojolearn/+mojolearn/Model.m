@@ -165,10 +165,13 @@ classdef Model < handle
             end
             x = [];
             if strcmp(s.construct_input, 'data')
-                if isvector(data)
-                    data = reshape(data, 1, []);
-                end
                 x = data;
+                if isvector(data) && ~isstruct(data)
+                    % (lane thin8-g2, capi-root2 thin7 FOR 6: a vector of data is Python's 1-D data, the gateway's
+                    % rank-1 descriptor, and the core reads a construction's rank-1 data as ONE row. Deleted: the
+                    % 1 x n reshape that decided it here.)
+                    x = mojolearn.Model.shaped(data, numel(data));
+                end
             end
             obj.Estimator = estimator;
             obj.Params = [names; values];
@@ -829,6 +832,12 @@ classdef Model < handle
                     core_values{k} = mojolearn.Model.core_value(values{k});
                 end
             end
+            % lane thin8-g2 (capi-root2 J3): the construction's positions are given from 1: the reserved
+            % "__index_base__" 1 (as every function call sends it); the core takes the schema's position params from 1
+            % once (-1 "no position" kept). (Deleted: the gateway's BASE1 mark per position param at a construction.)
+            names = [names, {'__index_base__'}];
+            core_values = [core_values, {int64(1)}];
+            types = [types, {''}];
             % (adapters3: the construction's array block and X in the same call, 'new_block'; none: 'new')
             held = {};
             if nargin < 5 || (isempty(keys) && isempty(x))
@@ -1168,14 +1177,9 @@ classdef Model < handle
                 % method's X refuses a table in the gateway's words
                 X = mojolearn.Model.table_in(X);
             end
-            if ndims(X) == 4 && ~(isfield(c.inputs, 'x4') && bitand(inputs, c.inputs.x4)) && ~isfield(mi, 'xform')
-                % lane forms-b round 2 (MOJOLEARN_INPUT_X4): only a method of images takes an n x c x h x w X (the
-                % gateway passes it as n rows of c*h*w in C order); any other method's X is a matrix or rows x steps
-                % x features. (thin5-g2: a method stating an x form takes an array of any rank as MATLAB holds it,
-                % the core refusing a rank it does not take in its words: not refused here)
-                error('mojolearn:ValueError', ['X of rank 4 (n x c x h x w) is taken only by a method of images; ' ...
-                      'this method takes a matrix or a rows x steps x features array']);
-            end
+            % (lane thin8-g2, capi-root2 M1 X4: an n x c x h x w X goes as MATLAB holds it, one descriptor; the core
+            % takes it for a method of images and refuses a rank another method does not take, in its words. Deleted:
+            % the rank-4 refusal by the input mask here.)
         end
 
         % (Deleted, lane runtime-decisions: exog_rows and series_of, the regressors' layout by the series count; the
@@ -1713,15 +1717,13 @@ classdef Model < handle
             % the core from this X). A fit whose outputs are a RESULT goes through call_named with op FIT.
             c = mojolearn.Model.consts();
             h = obj.live();
-            inputs = core(3);
             partial = core(1) == mojolearn.Model.OP_PARTIAL_FIT;
             % ABI 14 (core-labels-out row 4; lane adapters2): y AS MATLAB HOLDS IT (`labels`: MATLAB's text types as a
             % cell of texts, a logical as 0 / 1), the mex passing MOJOLEARN_CLASSES_GIVEN: the core routes it by the
-            % method's schema (labels encoded, targets cast, a y taken as given kept, a series in its form). A method
-            % that takes no y sends none.
-            if ~bitand(inputs, c.inputs.y)
-                y = [];
-            elseif ~isempty(y) || iscell(y)
+            % method's schema (labels encoded, targets cast, a y taken as given kept, a series in its form). (Lane
+            % thin8-g2, capi-root2 J1: a y given to a method that reads none is sent too; the core ignores it, as
+            % Python does, in mojolearn_member_fit and _call_named. Deleted: the input-mask test here.)
+            if ~isempty(y) || iscell(y)
                 y = mojolearn.Model.labels(y);
             end
             [kk, kv, kt] = mojolearn.Model.keywords(kw, mi);
@@ -1868,7 +1870,9 @@ classdef Model < handle
             if r.ragged && ~isempty(X)
                 % thin4-g2 (thin3-core row 31, core/member_call_forms.mojo member_call_ragged): a RAGGED X (lm1 G4) is
                 % the array block's entries named 'X', one row vector per item (uint8 bytes, a text's UTF-8 bytes, or
-                % int64 ids), no y; the core joins them once. (Deleted: the join here and the lengths sent as y.)
+                % ids as MATLAB holds them: lane thin8-g2, capi-root2 g2 #1, the core casts double / int32 ids to int64
+                % once and refuses a non-whole one in words; deleted: the int64() conversion here), no y; the core joins
+                % them once. (Deleted: the join here and the lengths sent as y.)
                 items = X;
                 if ~iscell(items), items = cellstr(items); end
                 for k = 1:numel(items)
@@ -1879,7 +1883,7 @@ classdef Model < handle
                             part = uint8(items{k}(:).');
                         end
                     else
-                        part = int64(items{k}(:).');
+                        part = items{k};
                     end
                     keys{end + 1} = 'X'; %#ok<AGROW>
                     arrays{end + 1} = reshape(part, 1, []); %#ok<AGROW>
