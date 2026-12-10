@@ -1042,6 +1042,22 @@ def _dtype_bytes(dtype: Int) -> Int:
     return 1  # U8, TEXT, I8, BOOL
 
 
+struct StoredAttribute(Movable):
+    """One attribute read by name as stored (`Member.attribute_stored`): its MOJOLEARN_DTYPE_* word, the rows and
+    columns the core sized it as, and its row-major bytes (one copy by the core)."""
+
+    var dtype: Int
+    var rows: Int
+    var cols: Int
+    var bytes: List[UInt8]
+
+    def __init__(out self, dtype: Int, rows: Int, cols: Int, var bytes: List[UInt8]):
+        self.dtype = dtype
+        self.rows = rows
+        self.cols = cols
+        self.bytes = bytes^
+
+
 struct Member(Movable):
     """One state of the core's state table, owned by this value (module note): `handle` its table handle, `state_family`
     its member family (the two words every entry names), `class_bytes` its class name NUL-ended (the `estimator`
@@ -1400,12 +1416,23 @@ struct Member(Movable):
         """Fitted attribute `name` of a state made by name, as dense row-major bytes as stored (the core says where it
         is stored and how big: the two-call protocol of mojolearn_estimator_attribute); the typed accessors below read
         them. Python's None answers no bytes."""
+        var stored = self.attribute_stored(name)
+        var bytes = List[UInt8]()
+        swap(bytes, stored.bytes)
+        return bytes^
+
+    def attribute_stored(self, name: String) raises -> StoredAttribute:
+        """Fitted attribute `name` as stored: its bytes AND its MOJOLEARN_DTYPE_* word, rows and columns (the third,
+        first and second sizing words mojolearn_estimator_attribute answers: the same two entry calls as `attribute`,
+        nothing more). A TEXT attribute's bytes are its NUL-ended values; Python's None answers dtype
+        MOJOLEARN_DTYPE_NONE and no bytes. Lane mojo-fix: the dtype of an attribute read by name (the conformance
+        runner's `dtype` expectation of an attribute)."""
         var size = self._attribute_size(name)
         var n = size[0] * size[1] * _dtype_bytes(size[2])
-        var bytes = List[UInt8](length=n, fill=0)
+        var out = StoredAttribute(size[2], size[0], size[1], List[UInt8](length=n, fill=0))
         if n > 0:
-            self._attribute_into(name, Int(bytes.unsafe_ptr()), n, -1)
-        return bytes^
+            self._attribute_into(name, Int(out.bytes.unsafe_ptr()), n, -1)
+        return out^
 
     def attribute_f32(self, name: String) raises -> List[Float32]:
         var bytes = self.attribute(name)
@@ -1979,8 +2006,8 @@ struct Member(Movable):
                    arrays: List[MemberMatrix], word_outputs: List[Bool], mut words: List[Int64]) raises -> NamedOutputs:
         """The admit call (`_admit`) whose outputs are words and RESULT fields (no "state" output, no named block)."""
         var made = List[Int]()
-        return self._admit(operation, query, keys, values, arrays, List[String](), word_outputs, List[String](),
-                           False, words, made)
+        return self._admit(operation, query, MemberMatrix(), MemberMatrix(), MemberMatrix(), keys, values,
+                           CArrays(arrays, List[String]()), word_outputs, List[String](), False, words, made)
 
     def call_admit_named(mut self, operation: Int, query: Int, keys: List[String], values: List[SchemaValue],
                          arrays: List[MemberMatrix], array_keys: List[String], word_outputs: List[Bool],
@@ -1988,8 +2015,33 @@ struct Member(Movable):
         """The admit call with the caller's NAMES for its array block (`array_keys[k]` names `arrays[k]`: a
         state_dict's names)."""
         var made = List[Int]()
-        return self._admit(operation, query, keys, values, arrays, array_keys, word_outputs, List[String](), False,
-                           words, made)
+        return self._admit(operation, query, MemberMatrix(), MemberMatrix(), MemberMatrix(), keys, values,
+                           CArrays(arrays, array_keys), word_outputs, List[String](), False, words, made)
+
+    def call_admit_named(mut self, operation: Int, query: Int, x: MemberMatrix, y: MemberMatrix,
+                         weights: MemberMatrix, keys: List[String], values: List[SchemaValue],
+                         arrays: List[MemberMatrix], array_keys: List[String], word_outputs: List[Bool],
+                         mut words: List[Int64]) raises -> NamedOutputs:
+        """`call_admit_named` of a method that takes X (and y, sample_weight: `MemberMatrix()` none) BESIDE its declared
+        arrays, as the C entry does (lane mojo-fix: the admit call took no X). X may be a rank-3 view (`x.steps`)."""
+        var made = List[Int]()
+        return self._admit(operation, query, x, y, weights, keys, values, CArrays(arrays, array_keys), word_outputs,
+                           List[String](), False, words, made)
+
+    def call_admit_arrays(mut self, operation: Int, query: Int, x: MemberMatrix, y: MemberMatrix,
+                          weights: MemberMatrix, keys: List[String], values: List[SchemaValue], datas: List[Int],
+                          shapes: List[List[Int]], dtypes: List[Int], array_keys: List[String],
+                          word_outputs: List[Bool], state_names: List[String], mut words: List[Int64],
+                          mut made: List[Int]) raises -> NamedOutputs:
+        """THE WHOLE ADMIT CALL (lane mojo-fix: what the C entry takes, one mojolearn_member_call_named): X / y /
+        sample_weight (`MemberMatrix()` none) beside the ARRAY BLOCK of ANY RANK (array k at `datas[k]`, 0 an absent
+        optional array, of extents `shapes[k]` and dtype word `dtypes[k]`, named `array_keys[k]`: empty the declared
+        order; laid out by the one packer, capi_pack `CArrays`), output k one int64 word written into `words[k]` when
+        `word_outputs[k]` (every other output kept in the RESULT), and the NEW states of the outputs `state_names`
+        read into `made` as (handle, family) pairs (`call_admit_states`). The arrays are borrowed for the call."""
+        return self._admit(operation, query, x, y, weights, keys, values,
+                           CArrays(datas=datas, shapes=shapes, dtypes=dtypes, array_keys=array_keys), word_outputs,
+                           state_names, False, words, made)
 
     def call_admit_state(mut self, operation: Int, query: Int, keys: List[String], values: List[SchemaValue],
                          arrays: List[MemberMatrix], class_name: String) raises -> Member:
@@ -1999,8 +2051,8 @@ struct Member(Movable):
         var words = List[Int64]()
         var made = List[Int]()
         var flags = List[Bool]()
-        var answer = self._admit(operation, query, keys, values, arrays, List[String](), flags, List[String](), True,
-                                 words, made)
+        var answer = self._admit(operation, query, MemberMatrix(), MemberMatrix(), MemberMatrix(), keys, values,
+                                 CArrays(arrays, List[String]()), flags, List[String](), True, words, made)
         _ = answer.value
         if len(made) < 2 or made[0] == 0:
             raise mojo_api_error("the core answered no new state for " + class_name)
@@ -2015,8 +2067,8 @@ struct Member(Movable):
         `adopt_made(made[2 * k], class_name)` (the class the manifest names) or `adopt_made_kind(made[2 * k],
         made[2 * k + 1], -1)`. (Lane mojo-audit: was a count of trailing RESULT fields, which misread a member field as
         a state when an output was not made: the core keeps no field for it.)"""
-        return self._admit(operation, query, keys, values, arrays, List[String](), word_outputs, state_names, False,
-                           words, made)
+        return self._admit(operation, query, MemberMatrix(), MemberMatrix(), MemberMatrix(), keys, values,
+                           CArrays(arrays, List[String]()), word_outputs, state_names, False, words, made)
 
     def call_admit_nd(mut self, operation: Int, query: Int, keys: List[String], values: List[SchemaValue],
                       datas: List[Int], shapes: List[List[Int]], dtypes: List[Int], word_outputs: Int,
@@ -2025,67 +2077,26 @@ struct Member(Movable):
         array k at address `datas[k]` (0: an absent optional array) of extents `shapes[k]` and dtype word `dtypes[k]`,
         borrowed for the call; the method's first `word_outputs` outputs are one int64 word each (a tensor id), written
         into `words`, every other output kept in the RESULT. One mojolearn_member_call_named. (Lane mojo-audit: the
-        native checks' `admit_nd` called the core's member_host_call in place for this.)"""
-        var c = c_named(keys, values)
-        var n = len(datas)
-        if len(shapes) != n or len(dtypes) != n:
-            raise mojo_api_error("call_admit_nd: " + String(n) + " arrays with " + String(len(shapes)) + " shapes and "
-                + String(len(dtypes)) + " dtypes")
-        var total = 0
-        for k in range(n):  # small-loop(the method's arrays: a few)
-            total += len(shapes[k])
-        var w = word_outputs
-        # ONE buffer of 8-byte words, sized once: [ptrs n | ranks n | shape addresses n | dtypes n | extents total |
-        # dsts w | dst ranks w | dst dtypes w | dst shape addresses w | the one-element shape 1]
-        var block = List[Int](length=4 * n + total + 4 * w + 1, fill=0)
-        var base = Int(block.unsafe_ptr())
-        var at = 4 * n
-        for k in range(n):  # small-loop(the method's arrays)
-            block[k] = datas[k]
-            block[n + k] = len(shapes[k])
-            block[2 * n + k] = base + 8 * at
-            block[3 * n + k] = dtypes[k]
-            for j in range(len(shapes[k])):  # small-loop(the array's extents: at most 8)
-                block[at] = shapes[k][j]
-                at += 1
-        var d = 4 * n + total
-        var one = d + 4 * w
-        block[one] = 1
-        words = List[Int64](length=w, fill=0)
-        for k in range(w):  # driver-loop: over the method's word outputs (a few)
-            block[d + k] = Int(words.unsafe_ptr()) + 8 * k
-            block[d + w + k] = 1
-            block[d + 2 * w + k] = MEMBER_I64
-            block[d + 3 * w + k] = base + 8 * one
-        var value = Array[Float64, 1](fill=0.0)
-        var result = Array[Int64, 1](fill=Int64(0))
-        capi_check(mojolearn_member_call_named(
-            self.state_family, self.handle, operation, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, c.n, c.keys_at(), c.kinds_at(),
-            c.numbers_at(), c.integers_at(), c.texts_at(), c.tuples_at(), c.handles_at(), n, 0,
-            base if n > 0 else 0, base + 8 * n if n > 0 else 0, base + 8 * (2 * n) if n > 0 else 0,
-            base + 8 * (3 * n) if n > 0 else 0, w, base + 8 * d if w > 0 else 0, base + 8 * (d + w) if w > 0 else 0,
-            base + 8 * (d + 3 * w) if w > 0 else 0, base + 8 * (d + 2 * w) if w > 0 else 0,
-            query + 1 if query >= 0 else 0, Int(value.unsafe_ptr()), Int(result.unsafe_ptr())))
-        # (named again after the call: Mojo frees a local at its last named use, AGENTS.md part 6)
-        _ = len(values)
-        _ = c.n
-        _ = len(block) + len(words) + len(datas)
-        return NamedOutputs(value[0], Int(result[0]))
+        native checks' `admit_nd` called the core's member_host_call in place for this; lane mojo-fix: its hand-laid
+        block went, `call_admit_arrays` over the one packer.)"""
+        var made = List[Int]()
+        return self.call_admit_arrays(operation, query, MemberMatrix(), MemberMatrix(), MemberMatrix(), keys, values,
+                                      datas, shapes, dtypes, List[String](),
+                                      List[Bool](length=word_outputs, fill=True), List[String](), words, made)
 
-    def _admit(mut self, operation: Int, query: Int, keys: List[String], values: List[SchemaValue],
-               arrays: List[MemberMatrix], array_keys: List[String], word_outputs: List[Bool],
+    def _admit(mut self, operation: Int, query: Int, x: MemberMatrix, y: MemberMatrix, weights: MemberMatrix,
+               keys: List[String], values: List[SchemaValue], block: CArrays, word_outputs: List[Bool],
                state_names: List[String], lone_state: Bool, mut words: List[Int64],
                mut made: List[Int]) raises -> NamedOutputs:
-        """AN ADMIT METHOD (mojolearn_member_call_named: ops.Session, a block, a tokenizer). No X; the KEYWORDS by name
-        (the core checks them in Python's order and words); the ARRAY BLOCK `arrays` in the declared order (a variadic
-        list last; `MemberMatrix()` an absent optional one), each a rows x cols view (rank 2, or rank 1 when cols is
-        0), borrowed for the call; `word_outputs[k]` True for an output of one int64 word (a tensor id, an int),
-        written into `words[k]` (its dst; every other output's dst is NULL: kept in the RESULT). The `state_outputs`
-        NEW states are the RESULT's LAST public fields (the entry appends each state output, int64 (family, handle), after
-        the member's own fields: capi `_state_outputs`): read into `made` as (handle, family) pairs. The words the entry
-        reads (pointers, ranks, shapes, dtypes) live in this frame for the call."""
+        """AN ADMIT METHOD (mojolearn_member_call_named: ops.Session, a block, a tokenizer). X / y / sample_weight as
+        given (`MemberMatrix()` none: most admit methods take no X); the KEYWORDS by name (the core checks them in
+        Python's order and words); the ARRAY BLOCK `block` (capi_pack `CArrays`, the one layout: views of rank 1 or 2,
+        or arrays of any rank) in the declared order (a variadic list last; an absent optional one at address 0) or by
+        its keys, borrowed for the call; `word_outputs[k]` True for an output of one int64 word (a tensor id, an int),
+        written into `words[k]` (its dst; every other output's dst is NULL: kept in the RESULT). The NEW states of the
+        outputs `state_names` are read by name from the RESULT into `made` as (handle, family) pairs. The words the
+        entry reads (pointers, ranks, shapes, dtypes) live in the caller's frame for the call."""
         var c = c_named(keys, values)
-        var block = CArrays(arrays, array_keys)
         var w = len(word_outputs)
         words = List[Int64](length=w, fill=0)
         # the dst block in ONE buffer of 8-byte words (an admit call runs per session step / per decoded token): [dsts w
@@ -2103,11 +2114,12 @@ struct Member(Movable):
         var value = Array[Float64, 1](fill=0.0)
         var result = Array[Int64, 1](fill=Int64(0))
         capi_check(mojolearn_member_call_named(
-            self.state_family, self.handle, operation, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, c.n, c.keys_at(), c.kinds_at(),
-            c.numbers_at(), c.integers_at(), c.texts_at(), c.tuples_at(), c.handles_at(), block.n, block.keys_at(),
-            block.ptrs_at(), block.ranks_at(), block.shapes_at(), block.dtypes_at(), w, base if w > 0 else 0,
-            base + 8 * w if w > 0 else 0, base + 8 * (3 * w) if w > 0 else 0, base + 8 * (2 * w) if w > 0 else 0,
-            query + 1 if query >= 0 else 0, Int(value.unsafe_ptr()), Int(result.unsafe_ptr())))
+            self.state_family, self.handle, operation, x.data, x.rows, x.cols, x.dtype, y.data, y.rows, y.cols, y.dtype,
+            weights.data, weights.rows, weights.dtype, c.n, c.keys_at(), c.kinds_at(), c.numbers_at(), c.integers_at(),
+            c.texts_at(), c.tuples_at(), c.handles_at(), block.n, block.keys_at(), block.ptrs_at(), block.ranks_at(),
+            block.shapes_at(), block.dtypes_at(), w, base if w > 0 else 0, base + 8 * w if w > 0 else 0,
+            base + 8 * (3 * w) if w > 0 else 0, base + 8 * (2 * w) if w > 0 else 0, _flags(query, x),
+            Int(value.unsafe_ptr()), Int(result.unsafe_ptr())))
         # (named again after the call: Mojo frees a local at its last named use, AGENTS.md part 6)
         _ = len(values)
         _ = c.n

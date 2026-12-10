@@ -41,7 +41,9 @@ from capi.mojolearn_core_capi import mojolearn_core_column  # lane mojo-over-c: 
 from capi.mojolearn_core_capi import (
     mojolearn_estimator_method, mojolearn_estimator_method_output, mojolearn_result_get, mojolearn_result_shape,
 )
-from mojo_api.capi_pack import c_text, text_of, capi_check, capi_error, result_size, result_text_bytes
+from mojo_api.capi_pack import (
+    c_text, text_of, capi_check, capi_error, result_size, result_text_bytes, CAPI_DTYPE_NONE_WORD,
+)
 from mojo_api.member import (
     Member, f32_matrix, labels_matrix, apply_float64, list_float32, list_float64, named_int, named_float, named_bool,
     named_text, named_none, named_numbers, named_texts, named_integers, named_array, NamedOutputs, text_values,
@@ -1286,13 +1288,6 @@ def _mc_array(mut c: MCase, r: CaseRecord, a: Int, to: String) raises -> MemberM
             dtype = RESULT_DTYPE_TEXT
             shape = List[Int](length=1, fill=len(f.texts))
             buf = f.raw.copy()
-        elif f.dtype < 0:
-            dtype = MEMBER_F64
-            shape = f.shape.copy()
-            buf = List[UInt8](length=max(len(f.values) * 8, 1), fill=0)
-            var p = buf.unsafe_ptr()
-            for k in range(len(f.values)):  # small-loop(the attribute's values)
-                p.bitcast[Float64]()[k] = f.values[k]
         else:
             dtype = f.dtype
             shape = f.shape.copy()
@@ -1514,10 +1509,7 @@ def _mc_expect(mut c: MCase, r: CaseRecord, o: MOut, x: Int) raises:
     var node = r.get(x, "dtype")
     if r.tag(node) == ord("s"):
         var want = r.text(node)
-        if f.dtype == -1:
-            _mc_skip(c, what + ": dtype " + want + ": the Mojo API reads an attribute by name as its values, not its "
-                + "stored dtype")
-        elif f.dtype != _mc_dtype_code(want):
+        if f.dtype != _mc_dtype_code(want):
             _mc_fail(c, what + ": dtype " + String(f.dtype) + ", expected " + want)
     node = r.get(x, "shape")
     if r.tag(node) == ord("a"):
@@ -1657,28 +1649,23 @@ def _mc_call(mut c: MCase, r: CaseRecord, call: Int) raises:
         o = _mc_method(c, r, call, k, name)
     elif op == "attribute":
         try:
-            var raw = c.states[k].attribute(name)
+            # mc_attribute_field: the attribute AS STORED (its dtype word, lane mojo-fix: Member.attribute_stored), its
+            # extents (attribute_shape), its elements as float64 from the stored bytes (mc_field_values)
+            var stored = c.states[k].attribute_stored(name)
             var f = MField(name.copy())
-            f.raw = raw.copy()
-            try:
-                f.values = c.states[k].attribute_as_f64(name)
-            except:
-                pass  # (values only for a numeric attribute; a check on them reports the count)
-            try:
+            f.dtype = stored.dtype
+            f.raw = stored.bytes.copy()
+            if stored.dtype == RESULT_DTYPE_TEXT:
+                f.is_text = True  # (rank 0, as C: its NUL-ended values)
+                if len(f.raw) > 0:
+                    f.texts = text_values(f.raw)
+            elif stored.dtype != CAPI_DTYPE_NONE_WORD:
                 var s = c.states[k].attribute_shape(name)
                 for j in range(1, len(s)):  # small-loop(the extents)
                     f.shape.append(s[j])
-            except:
-                pass
-            try:
-                var t = String(from_utf8=raw)
-                var parts = t.split(chr(0))
-                for j in range(len(parts)):  # small-loop(the texts)
-                    if j == len(parts) - 1 and String(parts[j]).byte_length() == 0:
-                        break
-                    f.texts.append(String(parts[j]))
-            except:
-                pass  # (bytes that are not UTF-8: no text)
+                var parts = 2 if (stored.dtype == MEMBER_C64 or stored.dtype == MEMBER_C128) else 1
+                for i in range(stored.rows * stored.cols * parts):  # small-loop(the attribute's elements, once)
+                    f.values.append(_mc_element(f.raw, stored.dtype, i))
             o.has_out = True
             o.answer.fields.append(f^)
         except err:

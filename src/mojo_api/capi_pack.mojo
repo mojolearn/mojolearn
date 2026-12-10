@@ -367,9 +367,10 @@ def c_named(keys: List[String], values: List[SchemaValue]) raises -> CNamed:
 
 
 struct CArrays(Movable):
-    """Views as an array block: `ptrs[i]` the elements (0: an absent optional array), `ranks[i]` 1 (cols 0: a vector)
-    or 2, `shapes[i]` the address of its extents (rows, cols), `dtypes[i]` its dtype word; `keys` the caller's
-    names NUL-ended (none: the declared order). Sized once (no growth after the addresses are taken)."""
+    """Views as an array block: `ptrs[i]` the elements (0: an absent optional array), `ranks[i]` its rank (a view: 1
+    when cols is 0, else 2; the any-rank constructor: its shape's length), `shapes[i]` the address of its extents,
+    `dtypes[i]` its dtype word; `keys` the caller's names NUL-ended (none: the declared order). Sized once (no growth
+    after the addresses are taken). The one layout of an array block in the Mojo API (and its native checks)."""
 
     var n: Int
     # ONE buffer of 8-byte words, sized once (no arrays: nothing allocated): [ptrs n | ranks n | shape addresses n |
@@ -392,6 +393,37 @@ struct CArrays(Movable):
             self.words[4 * n + 2 * k] = Int64(arrays[k].rows)
             self.words[4 * n + 2 * k + 1] = Int64(arrays[k].cols)
         # the names: NUL-ended in one buffer (none: the declared order, nothing allocated)
+        self.keys = CKeys(array_keys)
+
+    def __init__(out self, *, datas: List[Int], shapes: List[List[Int]], dtypes: List[Int],
+                 array_keys: List[String]) raises:
+        """Arrays of ANY RANK as the same block (lane mojo-fix: THE ONE LAYOUT of an array block; was laid out by hand
+        again in Member.call_admit_nd and in the native checks' `admit_impl`): array k at `datas[k]` (0: an absent
+        optional array) of extents `shapes[k]` (row-major, axis 0 first; its length the rank: the entry takes 0 .. 8 and
+        refuses others in its words) and dtype word `dtypes[k]`. ONE buffer of 8-byte words sized once: [ptrs n |
+        ranks n | shape addresses n | dtypes n | extents (the sum of the ranks)]."""
+        var n = len(datas)
+        if len(shapes) != n or len(dtypes) != n:
+            raise Error("ValueError: mojolearn Mojo API: " + String(n) + " arrays with " + String(len(shapes))
+                + " shapes and " + String(len(dtypes)) + " dtypes")
+        var total = 0
+        for k in range(n):  # small-loop(the call's arrays: a few)
+            total += len(shapes[k])
+        var words = List[Int64]()
+        if n > 0:
+            words = List[Int64](length=4 * n + total, fill=Int64(0))
+        var base = Int(words.unsafe_ptr())
+        var at = 4 * n
+        for k in range(n):  # driver-loop: over the call's arrays (a few)
+            words[k] = Int64(datas[k])
+            words[n + k] = Int64(len(shapes[k]))
+            words[2 * n + k] = Int64(base + 8 * at)
+            words[3 * n + k] = Int64(dtypes[k])
+            for j in range(len(shapes[k])):  # small-loop(the array's extents)
+                words[at] = Int64(shapes[k][j])
+                at += 1
+        self.n = n
+        self.words = words^  # (a List's heap block does not move with the value: the addresses above stay valid)
         self.keys = CKeys(array_keys)
 
     @always_inline
