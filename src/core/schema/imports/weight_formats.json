@@ -1,6 +1,6 @@
 {
  "kind": "weight_formats",
- "doc": "The weight files the importers read. safetensors: a single `single_name` file or a directory whose `index_name` maps tensors to shards; per storage dtype (the safetensors spelling) the Array typestr and memoryview code of mojolearn.models.safetensors.DTYPES, the bytes per element, and `storage`, the code the reader reads the stored words as (half types are read as their uint16 bits and then widened or kept as bits: bindings/causal_checkpoint_run.mojo).",
+ "doc": "The weight files the importers read. safetensors: a single `single_name` file or a directory whose `index_name` maps tensors to shards; per storage dtype (the safetensors spelling) the Array typestr and memoryview code of mojolearn.models.safetensors.DTYPES, the bytes per element, and `storage`, the code the reader reads the stored words as (half types are read as their uint16 bits and then widened or kept as bits).",
  "safetensors": {
   "single_name": "model.safetensors",
   "index_name": "model.safetensors.index.json",

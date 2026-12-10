@@ -39,7 +39,7 @@ def param(name="a", **kw):
 
 
 def est(params, **kw):
-    e = {"name": "T", "kind": 0, "role": "transformer", "words": 8, "doc": "T.", "python": "x.py",
+    e = {"name": "T", "kind": 0, "role": "transformer", "words": 8, "doc": "T.",
          "signature": [p["name"] for p in params], "params": params, "methods": [], "attributes": [], "_conds": []}
     e.update(kw)
     return e
@@ -1260,11 +1260,12 @@ def test_pass3_mojo_functions_and_constants():
 
 def test_pass3_constant_rule_zero():
     del gen._PROBLEMS[:]
-    good = {"module": "astro", "name": "GM_EARTH", "python": "bindings/mojolearn/astro.py", "doc": "G.", "value": 1.0}
+    good = {"module": "astro", "name": "GM_EARTH", "doc": "G.", "value": 1.0}
     assert gen.check_constant(good, "c") and gen._PROBLEMS == []
     for bad, want in ((dict(good, unit="m"), "unknown key 'unit'"), (dict(good, form="map"), "form 'map'"),
                       (dict(good, form="pairs", value=[[1]]), "list of [key, value]"),
-                      (dict(good, python="astro.py"), "bindings/mojolearn/<path>.py"),
+                      # lane legacy-py: the provenance "python" key is retired
+                      (dict(good, python="bindings/mojolearn/astro.py"), "unknown key 'python'"),
                       (dict(good, module="Astro"), "module is the public module path")):
         del gen._PROBLEMS[:]
         gen.check_constant(bad, "c")
@@ -1274,7 +1275,7 @@ def test_pass3_constant_rule_zero():
 def test_pass3_constant_manifest_form():
     # (lane old-python-core r3 G: the value comparison with the old package's module is gone with it; the schema's
     # value is what the manifest carries)
-    c = {"module": "x", "name": "C", "python": "bindings/mojolearn/x.py", "doc": "d.", "value": [[None, 0], ["x", 1]],
+    c = {"module": "x", "name": "C", "doc": "d.", "value": [[None, 0], ["x", 1]],
          "form": "pairs"}
     assert gen.manifest_constants([c]) == [{"module": "x", "name": "C", "value": [[None, 0], ["x", 1]],
                                             "doc": "d.", "form": "pairs"}]
@@ -1290,7 +1291,7 @@ def test_pass3_constant_rows(tmp_path, monkeypatch):
     monkeypatch.setattr(gen, "SRC", tmp_path / "src", raising=False)  # the Mojo import root (2026-12-09)
     monkeypatch.setattr(gen, "SCHEMA_DIR", tmp_path / "src" / "core" / "schema")
     rows = {"file": "imports/t.json", "list": "families", "key": "model_type", "fields": ["tokenizer", "note"]}
-    c = {"module": "m", "name": "F", "python": "bindings/mojolearn/m/c.py", "doc": "d.", "omitted": "the plan",
+    c = {"module": "m", "name": "F", "doc": "d.", "omitted": "the plan",
          "rows": rows}
     del gen._PROBLEMS[:]
     assert gen.check_constant(c, "c") and gen._PROBLEMS == []
