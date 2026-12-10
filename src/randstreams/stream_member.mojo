@@ -42,7 +42,7 @@ C values are doubles, exact to 2**53; an entry past it is refused in words namin
 other than int64 is refused (Python refuses it too). Everything of the three classes is served.
 
 SECOND BINARY: compiled into the C library only (it imports the C library's column constant); its state store is a
-process slot by name, `MojolearnRandStreamMemberStoreV1`: a second C library in the process has its own store and
+process slot by name, `MojolearnRandStreamMemberStoreV3` (core/member_store.mojo): a second C library in the process has its own store and
 handles (a handle of the other library is refused by the generation check of its own store). Nothing here publishes a
 member entry. The bodies it calls are the Python images' too; they keep no state but the device context slot of the
 GPU image (randstreams/device.mojo `_RS_DEVCTX_SLOT`, one per binding name: the C library's GPU column compiles its
@@ -53,7 +53,6 @@ Cost (AGENTS.md "Care"): per call one store lookup under the store's lock, the o
 buffer of the draw's size (the door allocates the returned Array once too) and one request; the draw itself is the
 family's parallel body (every host core on the CPU column, the device fill on a GPU column). Nothing per element here.
 """
-from std.sys.info import size_of
 from std.memory import bitcast
 from core.member_abi import MEMBER_GIL_FREE
 from core.member_abi import (
@@ -64,7 +63,7 @@ from core.member_abi import (
 )
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
-from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
+from core.member_store import MemberStore
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from randstreams.run import RsRequest, RS_RUN_DRAW, RS_RUN_INT, RS_RUN_PERM, RS_RUN_QMC, rs_run_host
 from randstreams.device import rs_run_device
@@ -157,8 +156,7 @@ def randstream_kind_name(kind: Int) -> String:
 
 
 struct RandStreamSlot(Copyable, Movable, Defaultable):
-    var generation: Int
-    var live: Bool
+    # the store's words (generation, live) are the cell's (core/member_store.mojo, lane store-rollout 2026-12-10)
     var kind: Int
     var seed: UInt64
     var stream: UInt64
@@ -174,8 +172,6 @@ struct RandStreamSlot(Copyable, Movable, Defaultable):
     var scalars: List[Float64]
 
     def __init__(out self):
-        self.generation = 0
-        self.live = False
         self.kind = 0
         self.seed = 0
         self.stream = 0
@@ -191,75 +187,17 @@ struct RandStreamSlot(Copyable, Movable, Defaultable):
         self.scalars = List[Float64](length=3, fill=0.0)
 
 
-struct RandStreamStore(Defaultable, Movable):
-    var synchronization: List[Int64]
-    var chunks: List[List[RandStreamSlot]]
-    var free: List[Int]
-    var count: Int
-
-    def __init__(out self):
-        # Side-effect-free even when the process slot's initializers race.
-        self.synchronization = List[Int64](length=2, fill=0)
-        self.chunks = List[List[RandStreamSlot]]()
-        self.free = List[Int]()
-        self.count = 0
-
-
-comptime _STORE = SharedSlot[RandStreamStore, "MojolearnRandStreamMemberStoreV2", 2]  # name V2 with version 2 (lane concurrency, THE RULE)
+# THE STORE (lane store-rollout, 2026-12-10): core/member_store.mojo, the process this file carried as
+# RandStreamStore / _slot_address / _lookup and the store half of _mint (same lock, same handle words, same refusals;
+# FREE's state is freed after the unlock). V3: the store became MemberStoreTable[RandStreamSlot] (generation / live
+# moved from the slot to the store's cell); name and version moved together.
+comptime _STORE = MemberStore[RandStreamSlot, "MojolearnRandStreamMemberStoreV3", 3, "RANDSTREAM", _CHUNK, _INDEX_SPAN]
 comptime _SlotPtr = MutPointer[RandStreamSlot, MutUntrackedOrigin]
 
 
-def _slot_address(index: Int) raises -> Int:
-    # Under the store's lock; a chunk's buffer never grows.
-    var store = _STORE.get_or_create_ptr()
-    return Int(store[].chunks[index // _CHUNK].unsafe_ptr()) + (index % _CHUNK) * size_of[RandStreamSlot]()
-
-
 def _mint(var slot_in: RandStreamSlot) raises -> Int:
-    var store = _STORE.get_or_create_ptr()
-    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
-    shared_slot_lock(lock)
-    try:
-        var index = -1
-        if len(store[].free) > 0:
-            index = store[].free.pop()
-        else:
-            if store[].count >= _INDEX_SPAN - 1:
-                raise Error("RuntimeError: mojolearn: too many live RANDSTREAM member states")
-            if store[].count == len(store[].chunks) * _CHUNK:
-                store[].chunks.append(List[RandStreamSlot](length=_CHUNK, fill=RandStreamSlot()))
-            index = store[].count
-            store[].count += 1
-        var slot = _SlotPtr(unsafe_from_address=_slot_address(index))
-        slot_in.generation = slot[].generation + 1
-        slot_in.live = True
-        slot[] = slot_in^
-        return slot[].generation * _INDEX_SPAN + index + 1
-    finally:
-        shared_slot_unlock(lock)
-
-
-def _lookup(handle: Int, release: Bool) raises -> Int:
-    """The slot address of a live handle; a released, foreign or made-up handle is refused (never a stale read)."""
-    var store = _STORE.get_or_create_ptr()
-    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
-    shared_slot_lock(lock)
-    try:
-        var index = handle % _INDEX_SPAN - 1
-        if handle <= 0 or index < 0 or index >= store[].count:
-            raise Error("NotFittedError: this member state was released or never created")
-        var address = _slot_address(index)
-        var slot = _SlotPtr(unsafe_from_address=address)
-        if not slot[].live or slot[].generation != handle // _INDEX_SPAN:
-            raise Error("NotFittedError: this member state was released or never created")
-        if release:
-            var empty = RandStreamSlot()
-            empty.generation = slot[].generation
-            slot[] = empty^
-            store[].free.append(index)
-        return address
-    finally:
-        shared_slot_unlock(lock)
+    """A new handle holding the state the caller built (outside the store's lock)."""
+    return _STORE.mint(slot_in^)
 
 
 # ---------------------------------------------------------------- the call's option words
@@ -602,13 +540,13 @@ def _randstream_member(operation: Int, address: Int) raises -> Int:
         _new(call)
         return 0
     if operation == MEMBER_OP_FREE:
-        _ = _lookup(call[].state, True)
+        _ = _STORE.release(call[].state)  # the state's lists are freed here, after the store's unlock
         call[].state = 0
         return 0
     if operation == MEMBER_OP_OUTPUTS:
         raise Error("NotImplementedError: mojolearn core: a RANDSTREAM member's outputs are data-sized: call the "
                     + "method with mojolearn_member_call_named and read its RESULT")
-    var slot = _SlotPtr(unsafe_from_address=_lookup(call[].state, False))
+    var slot = _SlotPtr(unsafe_from_address=_STORE.lookup(call[].state))
     var kind = slot[].kind
     if operation == MEMBER_OP_EXPORT:
         _export(slot, call)

@@ -254,7 +254,6 @@ upload per fitted state, as the estimator's own resident lease), released at
 its next fit, import or free. Serial by nature here: the store's bookkeeping.
 """
 from std.memory import bitcast, unsafe_memcpy
-from std.sys.info import size_of
 from std.atomic import Atomic, Ordering
 from cluster.kmeans_variants_api import (
     KMeansVariantsDriver, VariantsSpan, VariantsResultSlot, VariantsQueryRequest, BisectFitRequest,
@@ -313,7 +312,8 @@ from mixture.mixture_door_run import (
 )
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
-from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
+from core.shared_slot import shared_slot_lock, shared_slot_unlock
+from core.member_store import MemberStore
 
 comptime _CHUNK = 256
 comptime _INDEX_SPAN = 16777216
@@ -388,8 +388,7 @@ comptime _RES_TRANSFORM = 2
 
 
 struct XClusterMemberSlot(Copyable, Movable, Defaultable):
-    var generation: Int
-    var live: Bool
+    # the store's words (generation, live) are the cell's (core/member_store.mojo, lane store-rollout 2026-12-10)
     var kind: Int
     var words: List[Float64]
     var fitted: Bool
@@ -452,8 +451,6 @@ struct XClusterMemberSlot(Copyable, Movable, Defaultable):
     var concentration: List[Float32]
 
     def __init__(out self):
-        self.generation = 0
-        self.live = False
         self.kind = -1
         self.words = List[Float64]()
         self.fitted = False
@@ -524,33 +521,19 @@ struct XClusterMemberSlot(Copyable, Movable, Defaultable):
         self.importance = List[Float32]()
         self.concentration = List[Float32]()
         # `fit_loop` and `stream` are NOT cleared here: a fit or a partial step clears the fitted blocks but the
-        # door keeps fit_loop_ across partial steps and _partial_state across a fit (module note); `forget` clears
-        # them when the slot is minted or released.
-
-    def forget(mut self):
-        """Everything, the kept fit loop and partial stream too (a slot minted or released)."""
-        self.clear()
-        self.fit_loop = List[Float64]()
-        self.stream = List[Float64]()
+        # door keeps fit_loop_ across partial steps and _partial_state across a fit (module note); a minted state
+        # starts without them and a released one takes them with it (core/member_store.mojo; was `forget`, whose
+        # only callers were the store's mint and release, lane store-rollout 2026-12-10).
 
 
-struct XClusterMemberStore(Defaultable, Movable):
-    var synchronization: List[Int64]
-    var chunks: List[List[XClusterMemberSlot]]
-    var free: List[Int]
-    var count: Int
-
-    def __init__(out self):
-        # Side-effect-free even when the process slot's initializers race.
-        self.synchronization = List[Int64](length=2, fill=0)
-        self.chunks = List[List[XClusterMemberSlot]]()
-        self.free = List[Int]()
-        self.count = 0
-
-
+# THE STORE (lane store-rollout, 2026-12-10): core/member_store.mojo, the process this file carried as
+# XClusterMemberStore / _slot_address / _lookup and the store half of _mint (same lock, same handle words, same
+# refusals; FREE's lists are freed after the unlock; THE FIRST-QUERY RACE takes the same word through `lock_word()`).
+# V5: the store became MemberStoreTable[XClusterMemberSlot] (generation / live moved from the slot to the store's
+# cell); name and version moved together.
 # V3 (audit XC, wave 6): XClusterMemberSlot gained `step`, `warm` this wave (THE RULE, core/shared_slot.mojo).
 # V4 (lane M-XCL, pass 3): it gained `fit_loop`, `stream` and the Harmony / SOM / FlowSOM blocks.
-comptime _STORE = SharedSlot[XClusterMemberStore, "MojolearnXClusterMemberStoreV4", 4]
+comptime _STORE = MemberStore[XClusterMemberSlot, "MojolearnXClusterMemberStoreV5", 5, "x_cluster", _CHUNK, _INDEX_SPAN]
 comptime _Slot = MutPointer[XClusterMemberSlot, MutUntrackedOrigin]
 comptime _Call = MutPointer[MemberCall, MutUntrackedOrigin]
 comptime _Words = MutPointer[Float64, MutUntrackedOrigin]
@@ -671,65 +654,15 @@ def _word_count(kind: Int, w: _Words, given: Int) raises -> Int:
     raise Error("member ABI: a " + _name(kind) + " member's data words are incomplete")
 
 
-def _slot_address(index: Int) raises -> Int:
-    # Under the store's lock. A chunk's buffer is allocated once and never
-    # grows, so the address stays valid after the lock is released.
-    var store = _STORE.get_or_create_ptr()
-    return Int(store[].chunks[index // _CHUNK].unsafe_ptr()) + (index % _CHUNK) * size_of[XClusterMemberSlot]()
-
-
 def _mint(words: _Words, count: Int) raises -> Int:
-    var store = _STORE.get_or_create_ptr()
-    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
-    shared_slot_lock(lock)
-    try:
-        var index = -1
-        if len(store[].free) > 0:
-            index = store[].free.pop()
-        else:
-            if store[].count >= _INDEX_SPAN - 1:
-                raise Error("RuntimeError: mojolearn: too many live x_cluster member states")
-            if store[].count == len(store[].chunks) * _CHUNK:
-                store[].chunks.append(List[XClusterMemberSlot](length=_CHUNK, fill=XClusterMemberSlot()))
-            index = store[].count
-            store[].count += 1
-        var slot = _Slot(unsafe_from_address=_slot_address(index))
-        slot[].generation += 1
-        slot[].live = True
-        slot[].kind = Int(words[0])
-        # One copy: the words may carry a data block (lane mf-clu6).
-        slot[].words = List[Float64](unsafe_uninit_length=count)
-        unsafe_memcpy(dest=slot[].words.unsafe_ptr(), src=words, count=count)
-        slot[].forget()
-        slot[].handle = -1
-        return slot[].generation * _INDEX_SPAN + index + 1
-    finally:
-        shared_slot_unlock(lock)
-
-
-def _lookup(handle: Int, release: Bool) raises -> Int:
-    """The slot address of a live handle. A released handle, a handle of
-    another store or a made-up integer is refused: never a stale read."""
-    var store = _STORE.get_or_create_ptr()
-    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
-    shared_slot_lock(lock)
-    try:
-        var index = handle % _INDEX_SPAN - 1
-        if handle <= 0 or index < 0 or index >= store[].count:
-            raise Error("NotFittedError: this member state was released or never created")
-        var address = _slot_address(index)
-        var slot = _Slot(unsafe_from_address=address)
-        if not slot[].live or slot[].generation != handle // _INDEX_SPAN:
-            raise Error("NotFittedError: this member state was released or never created")
-        if release:
-            slot[].live = False
-            slot[].handle = -1
-            slot[].forget()
-            slot[].words = List[Float64]()
-            store[].free.append(index)
-        return address
-    finally:
-        shared_slot_unlock(lock)
+    """A new state holding the NEW words (built here, outside the store's lock; a default state is forgotten, with no
+    resident handle)."""
+    var state = XClusterMemberSlot()
+    state.kind = Int(words[0])
+    # One copy: the words may carry a data block (lane mf-clu6).
+    state.words = List[Float64](unsafe_uninit_length=count)
+    unsafe_memcpy(dest=state.words.unsafe_ptr(), src=words, count=count)
+    return _STORE.mint(state^)
 
 
 def _driver(call: _Call) -> KMeansVariantsDriver:
@@ -754,8 +687,7 @@ def _resident_keep(slot: _Slot, call: _Call, handle: Int) raises:
     the slot keeps; the other copy is released at once (never leaked, never a
     handle overwritten under a reader). Only the build path takes the lock
     (once per fitted state; a query that finds the handle takes none)."""
-    var store = _STORE.get_or_create_ptr()
-    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
+    var lock = _STORE.lock_word()  # the store's lock word, as before (core/member_store.mojo)
     var spare = handle
     shared_slot_lock(lock)
     if slot[].handle < 0:
@@ -2716,7 +2648,7 @@ def _xcluster_member(operation: Int, address: Int) raises -> Int:
     if operation == MEMBER_OP_CAPABILITIES:
         var which = -1
         if call[].state != 0:
-            which = _Slot(unsafe_from_address=_lookup(call[].state, False))[].kind
+            which = _Slot(unsafe_from_address=_STORE.lookup(call[].state))[].kind
         # MEMBER_CAN_ROW_INDEX | MEMBER_CAN_SCOPE (lane vdf-scope-cluster3): the fold kinds on a route that reads
         # THE FOLD X WORD (`_fold_ready`); every other kind and the CPU column keep the caller's gather.
         var fold = (MEMBER_CAN_ROW_INDEX | MEMBER_CAN_SCOPE) if (_fold_kind(which) and _fold_ready(call)) else 0
@@ -2746,11 +2678,11 @@ def _xcluster_member(operation: Int, address: Int) raises -> Int:
         call[].state = _mint(words, count)
         return 0
     if operation == MEMBER_OP_FREE:
-        var held = _Slot(unsafe_from_address=_lookup(call[].state, False))
+        var held = _Slot(unsafe_from_address=_STORE.lookup(call[].state))
         try:
             _release_resident(held, call)
         finally:
-            _ = _lookup(call[].state, True)
+            _ = _STORE.release(call[].state)  # the state's lists are freed here, after the store's unlock
         call[].state = 0
         return 0
     if operation == MEMBER_OP_OUTPUTS:
@@ -2760,7 +2692,7 @@ def _xcluster_member(operation: Int, address: Int) raises -> Int:
         var asked = MEMBER_OP_TRANSFORM
         var which = -1
         if call[].state != 0:
-            var held = _Slot(unsafe_from_address=_lookup(call[].state, False))
+            var held = _Slot(unsafe_from_address=_STORE.lookup(call[].state))
             which = held[].kind
             if _fixed_k(which) or which == _KIND_BGMM:
                 clusters = Int(held[].words[1])
@@ -2789,7 +2721,7 @@ def _xcluster_member(operation: Int, address: Int) raises -> Int:
                 call[].out_cols = call[].x.cols
                 call[].out_dtype = MEMBER_F32
         return 0
-    var slot = _Slot(unsafe_from_address=_lookup(call[].state, False))
+    var slot = _Slot(unsafe_from_address=_STORE.lookup(call[].state))
     var kind = slot[].kind
     if (call[].row_index.rows > 0 and _fold_kind(kind) and _fold_operation(kind, operation)
             and _fold_ready(call)):

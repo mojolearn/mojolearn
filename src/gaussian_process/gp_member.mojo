@@ -151,7 +151,7 @@ from core.member_notices import member_notice_add, MEMBER_NOTICE_GP_RIDGE, MEMBE
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.scaler_native_api import ScalerDriver, PrepProgramDriver, SCALER_OP_DIRECT
-from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
+from core.member_store import MemberStore
 
 comptime _CHUNK = 256
 comptime _INDEX_SPAN = 16777216
@@ -217,8 +217,7 @@ comptime _GPC_PUBLIC = "mojolearn GaussianProcessClassifier"
 
 
 struct GpMemberSlot(Copyable, Movable, Defaultable):
-    var generation: Int
-    var live: Bool
+    # the store's words (generation, live) are the cell's (core/member_store.mojo, lane store-rollout 2026-12-10)
     var params: List[Float64]
     # The unfitted kernel (NEW's postfix table) and its free-parameter words.
     var base: GPKernelStorage
@@ -302,8 +301,6 @@ struct GpMemberSlot(Copyable, Movable, Defaultable):
     var spec: List[Float64]
 
     def __init__(out self):
-        self.generation = 0
-        self.live = False
         self.params = List[Float64]()
         self.base = GPKernelStorage()
         self.flags = List[Int32]()
@@ -405,20 +402,11 @@ struct GpMemberSlot(Copyable, Movable, Defaultable):
         self.spec = List[Float64]()
 
 
-struct GpMemberStore(Defaultable, Movable):
-    var synchronization: List[Int64]
-    var chunks: List[List[GpMemberSlot]]
-    var free: List[Int]
-    var count: Int
-
-    def __init__(out self):
-        # Side-effect-free even when the process slot's initializers race.
-        self.synchronization = List[Int64](length=2, fill=0)
-        self.chunks = List[List[GpMemberSlot]]()
-        self.free = List[Int]()
-        self.count = 0
-
-
+# THE STORE (lane store-rollout, 2026-12-10): core/member_store.mojo, the process this file carried as GpMemberStore
+# / _slot_address / _lookup and the store half of _mint (same lock, same handle words, same refusals; FREE's state
+# comes back from `release` and its lease and fold slot are freed after the unlock, `_release_slot`). V6: the store
+# became MemberStoreTable[GpMemberSlot] (generation / live moved from the slot to the store's cell); name and version
+# moved together.
 # V3 (lane M-GP, pass 3): GpMemberSlot gained the C path's kept answers (call_lml, call_grad, clamped, n_clamped); a
 # new name, so a binary built with the V2 slot layout (the Python image and the C library load this store by name in
 # one process) never reads a V3 slot
@@ -426,47 +414,23 @@ struct GpMemberStore(Defaultable, Movable):
 # never reads a V4 slot
 # V5 (lane doors-data P7, audit doors-data: the bump the lane owed): GpMemberSlot gained `fp_fit` / `fp_query` (the
 # unpacked fingerprint X); a new name, so a V4 binary in the same process never reads a V5 slot
-comptime _STORE = SharedSlot[GpMemberStore, "MojolearnGpMemberStoreV5", 5]
+comptime _STORE = MemberStore[GpMemberSlot, "MojolearnGpMemberStoreV6", 6, "Gp", _CHUNK, _INDEX_SPAN]
 comptime _Slot = MutPointer[GpMemberSlot, MutUntrackedOrigin]
 comptime _Call = MutPointer[MemberCall, MutUntrackedOrigin]
 comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
 
 
-def _slot_address(index: Int) raises -> Int:
-    # Under the store's lock. A chunk's buffer is allocated once and never
-    # grows, so the address stays valid after the lock is released.
-    var store = _STORE.get_or_create_ptr()
-    return Int(store[].chunks[index // _CHUNK].unsafe_ptr()) + (index % _CHUNK) * size_of[GpMemberSlot]()
-
-
 def _mint(var params: List[Float64], var base: GPKernelStorage, var flags: List[Int32], var bounds: List[Float32],
           var targets: List[Int]) raises -> Int:
-    var store = _STORE.get_or_create_ptr()
-    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
-    shared_slot_lock(lock)
-    try:
-        var index = -1
-        if len(store[].free) > 0:
-            index = store[].free.pop()
-        else:
-            if store[].count >= _INDEX_SPAN - 1:
-                raise Error("RuntimeError: mojolearn: too many live Gp member states")
-            if store[].count == len(store[].chunks) * _CHUNK:
-                store[].chunks.append(List[GpMemberSlot](length=_CHUNK, fill=GpMemberSlot()))
-            index = store[].count
-            store[].count += 1
-        var slot = _Slot(unsafe_from_address=_slot_address(index))
-        slot[].generation += 1
-        slot[].live = True
-        slot[].params = params^
-        slot[].base = base^
-        slot[].flags = flags^
-        slot[].bounds = bounds^
-        slot[].targets = targets^
-        slot[].clear()
-        return slot[].generation * _INDEX_SPAN + index + 1
-    finally:
-        shared_slot_unlock(lock)
+    # the state is built here, outside the store's lock (clear() as the old _mint ran it), then minted
+    var state = GpMemberSlot()
+    state.params = params^
+    state.base = base^
+    state.flags = flags^
+    state.bounds = bounds^
+    state.targets = targets^
+    state.clear()
+    return _STORE.mint(state^)
 
 
 def _close_lease(entry: EntryRef, lease: Int):
@@ -530,48 +494,14 @@ def _drop_device(slot: _Slot):
         _free_x_slot(slot[].x_store, held)
 
 
-def _lookup(handle: Int, release: Bool) raises -> Int:
-    """The slot address of a live handle. A released handle, a handle of
-    another store or a made-up integer is refused: never a stale read. A
-    release closes the lease after the lock is released."""
-    var store = _STORE.get_or_create_ptr()
-    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
-    var address = 0
-    var lease = 0
-    var entry = entry_ref_unresolved()
-    var held = -1
-    var held_store = entry_ref_unresolved()
-    shared_slot_lock(lock)
-    try:
-        var index = handle % _INDEX_SPAN - 1
-        if handle <= 0 or index < 0 or index >= store[].count:
-            raise Error("NotFittedError: this member state was released or never created")
-        address = _slot_address(index)
-        var slot = _Slot(unsafe_from_address=address)
-        if not slot[].live or slot[].generation != handle // _INDEX_SPAN:
-            raise Error("NotFittedError: this member state was released or never created")
-        if release:
-            lease = slot[].lease
-            entry = slot[].lease_entry
-            slot[].lease = 0
-            held = slot[].x_slot
-            held_store = slot[].x_store
-            slot[].x_slot = -1
-            slot[].live = False
-            slot[].clear()
-            slot[].params = List[Float64]()
-            slot[].base = GPKernelStorage()
-            slot[].flags = List[Int32]()
-            slot[].bounds = List[Float32]()
-            slot[].targets = List[Int]()
-            store[].free.append(index)
-    finally:
-        shared_slot_unlock(lock)
-    if lease != 0:
-        _close_lease(entry, lease)
-    if held >= 0:
-        _free_x_slot(held_store, held)
-    return address
+def _release_slot(handle: Int) raises:
+    """FREE: the state comes back from the store (`release`) and its lease and kept fold slot are freed after the
+    store's unlock (as the old `_lookup(handle, True)` freed them after its unlock), with its lists. Once per free."""
+    var gone = _STORE.release(handle)
+    if gone.lease != 0:
+        _close_lease(gone.lease_entry, gone.lease)
+    if gone.x_slot >= 0:
+        _free_x_slot(gone.x_store, gone.x_slot)
 
 
 def _f32p(address: Int) -> MutPointer[Float32, MutUntrackedOrigin]:
@@ -2176,7 +2106,7 @@ def _gp_member(operation: Int, address: Int) raises -> Int:
             and call[].row_index.home != MEMBER_HOME_DEVICE
             and call[].state != 0 and (operation == MEMBER_OP_FIT or operation == MEMBER_OP_PREDICT
             or operation == MEMBER_OP_PREDICT_STD or operation == MEMBER_OP_PREDICT_PROBA)):
-        _fold_op(_Slot(unsafe_from_address=_lookup(call[].state, False)), call, operation, address)
+        _fold_op(_Slot(unsafe_from_address=_STORE.lookup(call[].state)), call, operation, address)
         return 0
     return _gp_member_whole(operation, address)
 
@@ -2186,7 +2116,7 @@ def _asked_kind(call: _Call) -> Int:
     NEW words', else -1 (the family union: both kinds must read folds)."""
     try:
         if call[].state != 0:
-            return Int(_Slot(unsafe_from_address=_lookup(call[].state, False))[].params[0])
+            return Int(_Slot(unsafe_from_address=_STORE.lookup(call[].state))[].params[0])
         if call[].params and call[].param_count >= 1:
             return Int(_F64P(unsafe_from_address=call[].params)[0])
     except:
@@ -2364,7 +2294,7 @@ def _gp_member_whole(operation: Int, address: Int) raises -> Int:
     if (call[].state != 0 and call[].x.given() and _fp_word_item(call[].x.dtype & 255) != 0 and (
             operation == MEMBER_OP_FIT or operation == MEMBER_OP_PREDICT or operation == MEMBER_OP_PREDICT_STD
             or operation == MEMBER_OP_PREDICT_PROBA)):
-        var fp_slot = _Slot(unsafe_from_address=_lookup(call[].state, False))
+        var fp_slot = _Slot(unsafe_from_address=_STORE.lookup(call[].state))
         if not _spec(fp_slot):
             var saved = call[].x
             if _fp_words_in(fp_slot, call, operation == MEMBER_OP_FIT):
@@ -2393,7 +2323,7 @@ def _gp_member_body(operation: Int, address: Int) raises -> Int:
                 return _CAN_GPC if asked == _KIND_GPC else _CAN_GPR
             return _CAN_GPR | _CAN_GPC
         # A live state answers for its own kind.
-        var held = _Slot(unsafe_from_address=_lookup(call[].state, False))
+        var held = _Slot(unsafe_from_address=_STORE.lookup(call[].state))
         if _spec(held):
             return 0
         # lane doors-data P7: a Tanimoto-only kernel takes X as fingerprint words (the C entry passes them by pointer)
@@ -2415,10 +2345,10 @@ def _gp_member_body(operation: Int, address: Int) raises -> Int:
         _gp_outputs(call, classifier, call[].classes)
         return 0
     if operation == MEMBER_OP_FREE:
-        _ = _lookup(call[].state, True)
+        _release_slot(call[].state)  # the lease, the fold slot and the state's lists are freed after the store's unlock
         call[].state = 0
         return 0
-    var slot = _Slot(unsafe_from_address=_lookup(call[].state, False))
+    var slot = _Slot(unsafe_from_address=_STORE.lookup(call[].state))
     if _spec(slot):
         _spec_operation(slot, call, operation)  # a kernel specification (lane M-GP): its blocks, else refused
         return 0

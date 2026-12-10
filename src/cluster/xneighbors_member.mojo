@@ -261,7 +261,6 @@ lock covers only mint, free and the handle lookup. Per-state scratch (the
 predicted codes, a probability cast) is grown once and reused by every later
 query of the state.
 """
-from std.sys.info import size_of
 from std.memory import unsafe_memcpy
 from std.memory import bitcast
 from std.atomic import Atomic, Ordering
@@ -303,7 +302,8 @@ from neighbors.nearest_centroid_plan import NcFitPlan
 from neighbors.lof_run import (
     LofFitRequest, LofFitOutcome, LofQueryRequest, lof_fit_run, lof_fit_labels_run, lof_query_run,
 )
-from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
+from core.shared_slot import shared_slot_lock, shared_slot_unlock
+from core.member_store import MemberStore
 from svm.ocsvm_resident_api import OcResidentDriver
 from svm.ocsvm_plan import oc_take_rows_into
 from x_decomp.kpca_native_api import KPCAEigenRequest, KPCANativeDriver
@@ -511,8 +511,7 @@ comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
 
 
 struct XNeighborsMemberSlot(Copyable, Movable, Defaultable):
-    var generation: Int
-    var live: Bool
+    # the store's words (generation, live) are the cell's (core/member_store.mojo, lane store-rollout 2026-12-10)
     var kind: Int
     var fitted: Bool
     var rows: Int
@@ -736,8 +735,6 @@ struct XNeighborsMemberSlot(Copyable, Movable, Defaultable):
     var lp_loop: List[Float64]
 
     def __init__(out self):
-        self.generation = 0
-        self.live = False
         self.kind = 0
         self.fitted = False
         self.rows = 0
@@ -921,343 +918,211 @@ struct XNeighborsMemberSlot(Copyable, Movable, Defaultable):
         self.lp_loop = List[Float64](length=2, fill=0.0)
 
 
-struct XNeighborsMemberStore(Defaultable, Movable):
-    var synchronization: List[Int64]
-    var chunks: List[List[XNeighborsMemberSlot]]
-    var free: List[Int]
-    var count: Int
-
-    def __init__(out self):
-        # Side-effect-free even when the process slot's initializers race.
-        self.synchronization = List[Int64](length=2, fill=0)
-        self.chunks = List[List[XNeighborsMemberSlot]]()
-        self.free = List[Int]()
-        self.count = 0
-
-
+# THE STORE (lane store-rollout, 2026-12-10): core/member_store.mojo, the process this file carried as
+# XNeighborsMemberStore / _slot_address / _lookup / the store half of _mint / _release_slot's store half, and
+# `_clear` (what a reused slot was reset to: a minted state is now a default one). Same lock, same handle words, same
+# refusals; FREE's state comes back from `release` and its resident rows and lists are freed after the unlock; THE
+# FIRST QUERY'S CACHE takes the same word through `lock_word()`. V5: the store became
+# MemberStoreTable[XNeighborsMemberSlot] (generation / live moved from the slot to the store's cell); name and version
+# moved together.
 # V3 (audit XC, wave 6): XNeighborsMemberSlot gained the graph kinds' fields (`ld_*`, `lp_*`, `lv_*`, ...) this
 # wave (THE RULE, core/shared_slot.mojo).
 # V4 (wave 7 round 3, lane R3-NEI): `sc_scratch` removed (SkewedChi2Sampler's log scratch is per call).
-comptime _STORE = SharedSlot[XNeighborsMemberStore, "MojolearnXNeighborsMemberStoreV4", 4]
+comptime _STORE = MemberStore[XNeighborsMemberSlot, "MojolearnXNeighborsMemberStoreV5", 5, "XNeighbors", _CHUNK, _INDEX_SPAN]
 comptime _SlotPtr = MutPointer[XNeighborsMemberSlot, MutUntrackedOrigin]
 comptime _CallPtr = MutPointer[MemberCall, MutUntrackedOrigin]
 
 
-def _slot_address(index: Int) raises -> Int:
-    # Under the store's lock; a chunk's buffer never grows.
-    var store = _STORE.get_or_create_ptr()
-    return Int(store[].chunks[index // _CHUNK].unsafe_ptr()) + (index % _CHUNK) * size_of[XNeighborsMemberSlot]()
-
-
-def _clear(slot: _SlotPtr):
-    slot[].fitted = False
-    try:
-        _rows_dev_free(slot)
-    except:
-        slot[].rows_slot = -1  # the store is gone with its image (process teardown): nothing left to free
-    slot[].given = List[Float64]()
-    slot[].centroids = List[Float32]()
-    slot[].std = List[Float32]()
-    slot[].deviations = List[Float32]()
-    slot[].prior = List[Float64]()
-    slot[].proba32 = List[Float32]()
-    slot[].proba64 = List[Float64]()
-    slot[].rows_addr = 0
-    slot[].fit_rows = List[Float32]()
-    slot[].distances = List[Float32]()
-    slot[].densities = List[Float32]()
-    slot[].scores = List[Float32]()
-    slot[].oc_support = List[Int32]()
-    slot[].oc_vectors = List[Float32]()
-    slot[].oc_dual = List[Float32]()
-    slot[].kp_values = List[Float32]()
-    slot[].kp_vectors = List[Float32]()
-    slot[].kp_columns = List[Float32]()
-    slot[].kp_total = List[Float32]()
-    slot[].kp_alphas = List[Float32]()
-    slot[].kp_alphas_ready = False
-    slot[].pc_indices = List[Int32]()
-    slot[].pc_signs = List[Int32]()
-    slot[].sc_weights = List[Float32]()
-    slot[].sc_offset = List[Float32]()
-    slot[].im_valid = List[Int32]()
-    slot[].im_miss = List[Int]()
-    slot[].im_miss32 = List[Int32]()
-    slot[].im_plan = ImpKeepPlan(List[Int](), List[Int](), True)
-    slot[].sv_z = List[Float32]()
-    slot[].sv_z_lent = 0
-    slot[].pr_rank = List[Float32]()
-    slot[].lv_labels = List[Int32]()
-    slot[].pa_conn_ptr = List[Int32]()
-    slot[].pa_conn_idx = List[Int32]()
-    slot[].pa_conn_val = List[Float32]()
-    slot[].pa_tree_ptr = List[Int32]()
-    slot[].pa_tree_idx = List[Int32]()
-    slot[].pa_tree_val = List[Float32]()
-    slot[].pa_sizes = List[Int32]()
-    slot[].ph_indptr = List[Int32]()
-    slot[].ph_indices = List[Int32]()
-    slot[].ph_data = List[Float32]()
-    slot[].sv_alpha = List[Float32]()
-    slot[].sv_c = List[Float32]()
-    slot[].sv_qmu = List[Float32]()
-    slot[].sv_qsqrt = List[Float32]()
-    slot[].lp_dist = List[Float32]()
-    slot[].lp_codes = List[Int32]()
-    slot[].lp_k = 0
-    slot[].lp_iterations = 0
-    slot[].lp_loop_ns = -1
-
-
 def _mint(words: _F64P, count: Int) raises -> Int:
-    var store = _STORE.get_or_create_ptr()
-    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
-    shared_slot_lock(lock)
-    try:
-        var index = -1
-        if len(store[].free) > 0:
-            index = store[].free.pop()
-        else:
-            if store[].count >= _INDEX_SPAN - 1:
-                raise Error("RuntimeError: mojolearn: too many live XNeighbors member states")
-            if store[].count == len(store[].chunks) * _CHUNK:
-                store[].chunks.append(List[XNeighborsMemberSlot](length=_CHUNK, fill=XNeighborsMemberSlot()))
-            index = store[].count
-            store[].count += 1
-        var slot = _SlotPtr(unsafe_from_address=_slot_address(index))
-        slot[].generation += 1
-        slot[].live = True
-        _clear(slot)
-        slot[].kind = Int(words[0])
-        if slot[].kind == XNEIGHBORS_KIND_NEAREST_CENTROID:
-            slot[].euclidean = words[1] == 0.0
-            slot[].priors = Int(words[2])
-            slot[].shrink = words[3]
-            slot[].fused = words[4] != 0.0
-            slot[].wide = words[5] != 0.0
-            for i in range(6, count):  # driver-loop: over the given priors (one word per class)
-                slot[].given.append(words[i])
-        elif slot[].kind == XNEIGHBORS_KIND_OCSVM:
-            slot[].oc_kernel = Int(words[1])
-            slot[].oc_nu = words[2]
-            slot[].oc_degree = Int(words[3])
-            slot[].oc_coef0 = words[4]
-            slot[].oc_gamma_mode = Int(words[5])
-            slot[].oc_gamma_given = words[6]
-            slot[].oc_cap = Int(words[7])
-            slot[].oc_tol = words[8]
-            slot[].oc_solve = Int(words[9])
-            slot[].oc_fast = words[10] != 0.0
-            slot[].oc_labels = words[11] != 0.0
-            slot[].oc_weighted = words[12] != 0.0
-            slot[].oc_precomputed = words[13] != 0.0
-        elif slot[].kind == XNEIGHBORS_KIND_KERNEL_PCA:
-            slot[].kp_kernel = Int(words[1])
-            slot[].kp_requested = Int(words[2])
-            slot[].kp_auto = words[3] != 0.0
-            slot[].kp_resident = words[4] != 0.0
-            slot[].kp_gamma_given = words[5] != 0.0
-            slot[].kp_gamma_value = words[6]
-            slot[].kp_degree = Int(words[7])
-            slot[].kp_coef0 = words[8]
-            slot[].kp_remove_zero = words[9] != 0.0
-        elif slot[].kind == XNEIGHBORS_KIND_PCS:
-            # THE SCHEMA'S SIX WORDS (core/schema/xneighbors.json PolynomialCountSketch: [kind, gamma, degree, coef0,
-            # n_components, random_state's int64 bits (None: 0)]). lane fix-classical (smoke 2afcec3334: "degree and
-            # n_components must be >= 1", 2 verify lanes): the member read a seven-word layout no caller packs any more
-            # (degree from gamma's word, so gamma=0.5 read as degree 0)
-            slot[].pc_gamma = words[1]
-            slot[].pc_degree = Int(words[2])
-            slot[].pc_coef0 = words[3]
-            slot[].pc_components = Int(words[4])
-            slot[].pc_seed = Int(bitcast[DType.int64](words[5]))
-        elif slot[].kind == XNEIGHBORS_KIND_ACHI2:
-            slot[].ac_steps = Int(words[1])
-            slot[].ac_interval = words[2]
-            slot[].ac_valid = words[3] != 0.0
-            slot[].ac_scan = words[4] != 0.0
-        elif slot[].kind == XNEIGHBORS_KIND_SCHI2:
-            slot[].sc_components = Int(words[1])
-            slot[].sc_skew = words[2]
-            slot[].sc_seed = Int(words[3])
-            slot[].sc_lazy = words[4] != 0.0
-        elif slot[].kind == XNEIGHBORS_KIND_IMPUTER:
-            slot[].im_k = Int(words[1])
-            slot[].im_distance = words[2] != 0.0
-            slot[].im_mask = words[3] != 0.0
-            slot[].im_missing = words[4]
-            slot[].im_keep_empty = words[5] != 0.0
-            slot[].im_indicator = words[6] != 0.0
-            slot[].im_uncompact = words[7] != 0.0
-            slot[].im_lean = words[9] != 0.0
-        elif slot[].kind == XNEIGHBORS_KIND_LABEL_PROPAGATION or slot[].kind == XNEIGHBORS_KIND_LABEL_SPREADING:
-            slot[].lp_knn = words[1] != 0.0
-            slot[].lp_neighbors = Int(words[2])
-            slot[].lp_kernel = Int(words[3])
-            slot[].lp_gamma = words[4]
-            slot[].lp_raw = words[5] != 0.0
-            slot[].lp_weight = words[6]
-            slot[].lp_alpha = words[7]
-            slot[].lp_tol = words[8]
-            slot[].lp_max_iter = Int(words[9])
-            slot[].lp_unfused = words[10] != 0.0
-            slot[].lp_flags = Int(words[LP_FLAGS_WORD])
-            slot[].lp_fused = words[12] != 0.0
-            slot[].lp_marker = Int(words[LP_MARKER_WORD])
-            if (slot[].lp_flags & LP_ALPHA_GIVEN) != 0:
-                # THE SCHEMA FORM (lane M-XNB): the door's two derived words, from alpha as given, once per state
-                if slot[].kind == XNEIGHBORS_KIND_LABEL_SPREADING:
-                    slot[].lp_weight = xn_lp_static_weight(words[7])
-                    slot[].lp_alpha = xn_f32_word(words[7])
-                else:
-                    slot[].lp_weight = 1.0
-                    slot[].lp_alpha = 0.0
-            if (slot[].lp_flags & LP_UNLABELED_CODES) != 0:
-                slot[].lp_marker = -1  # the unlabeled rows are the codes -1 (`_lp_core_codes`), never a marker code
-        elif slot[].kind == XNEIGHBORS_KIND_SVGP:
-            slot[].sv_inducing = Int(words[1])
-            slot[].sv_gamma = words[2]
-            slot[].sv_kernel_variance = words[3]
-            slot[].sv_noise_variance = words[4]
-            slot[].sv_jitter = words[5]
-            slot[].sv_flags = Int(words[6])
-            slot[].sv_given = Int(words[7])
-            slot[].sv_given_rows = Int(words[8])
-            slot[].sv_given_cols = Int(words[9])
-            if (slot[].sv_flags & SV_LENGTHSCALE_GIVEN) != 0:
-                # THE SCHEMA FORM (lane AUDIT-P3-M-XNB): word [2] is lengthscale as given; gamma is the door's
-                # `_svgp_gamma` (`xn_svgp_gamma`, the same IEEE double 1 / (2 ls ls)), once per state. A zero
-                # denominator is refused at fit and at a query, where the door computes it (SV_LENGTHSCALE_ZERO).
-                slot[].sv_flags &= ~SV_LENGTHSCALE_ZERO
-                if xn_svgp_zero_denominator(words[2]):
-                    slot[].sv_flags |= SV_LENGTHSCALE_ZERO
-                    slot[].sv_gamma = 0.0
-                else:
-                    slot[].sv_gamma = xn_svgp_gamma(words[2], 0)
-        elif slot[].kind == XNEIGHBORS_KIND_PAGERANK:
-            slot[].pr_max_iter = Int(words[1])
-            slot[].pr_tol = words[2]
-            slot[].pr_binary = words[3] != 0.0
-            slot[].pr_alpha = words[4]
-            slot[].pr_csr = words[5] != 0.0
-            slot[].pr_indptr = Int(words[6])
-            slot[].pr_indices = Int(words[7])
-            slot[].pr_vals = Int(words[8])
-            slot[].pr_nnz = Int(words[9])
-            slot[].pr_n = Int(words[10])
-            slot[].pr_personalization = Int(words[11])
-            slot[].pr_dangling = Int(words[12])
-            slot[].pr_nstart = Int(words[13])
-        elif slot[].kind == XNEIGHBORS_KIND_LOUVAIN:
-            slot[].lv_max_level = Int(words[1])
-            slot[].lv_resolution = words[2]
-            slot[].lv_threshold = words[3]
-            slot[].lv_by_size = words[4] != 0.0
-            slot[].pr_csr = words[5] != 0.0
-            slot[].pr_indptr = Int(words[6])
-            slot[].pr_indices = Int(words[7])
-            slot[].pr_vals = Int(words[8])
-            slot[].pr_nnz = Int(words[9])
-            slot[].pr_n = Int(words[10])
-        elif slot[].kind == XNEIGHBORS_KIND_LEIDEN:
-            slot[].ld_iterations = Int(words[1])
-            slot[].ld_quality = Int(words[2])
-            slot[].ld_seed = Int(bitcast[DType.int64](words[3]))
-            slot[].ld_resolution = words[4]
-            slot[].lv_by_size = words[5] != 0.0
-            slot[].pr_csr = words[6] != 0.0
-            slot[].pr_indptr = Int(words[7])
-            slot[].pr_indices = Int(words[8])
-            slot[].pr_vals = Int(words[9])
-            slot[].pr_nnz = Int(words[10])
-            slot[].pr_n = Int(words[11])
-        elif slot[].kind == XNEIGHBORS_KIND_PAGA:
-            slot[].pr_csr = words[1] != 0.0
-            slot[].pr_indptr = Int(words[2])
-            slot[].pr_indices = Int(words[3])
-            slot[].pr_nnz = Int(words[4])
-            slot[].pr_n = Int(words[5])
-            slot[].pa_labels = Int(words[6])
-        elif slot[].kind == XNEIGHBORS_KIND_PHENOGRAPH:
-            slot[].ph_k = Int(words[1])
-            slot[].pr_csr = words[2] != 0.0
-            slot[].pr_indptr = Int(words[3])
-            slot[].pr_indices = Int(words[4])
-            slot[].pr_nnz = Int(words[5])
-            slot[].pr_n = Int(words[6])
-            slot[].ph_prune = words[7] != 0.0
-            slot[].ph_algo = Int(words[8])
-            slot[].ph_weighted = words[9] != 0.0
-            slot[].ld_resolution = words[10]
-            slot[].lv_threshold = words[11]
-            slot[].ld_iterations = Int(words[12])
-            slot[].ld_quality = Int(words[13])
-            slot[].ld_seed = Int(bitcast[DType.int64](words[14]))
-            slot[].ph_min_size = Int(words[15])
-        else:
-            slot[].k = Int(words[1])
-            slot[].novelty = words[2] != 0.0
-            slot[].auto = words[3] != 0.0
-            slot[].contamination = words[4]
-            slot[].unfused = words[5] != 0.0
-        return slot[].generation * _INDEX_SPAN + index + 1
-    finally:
-        shared_slot_unlock(lock)
+    """A new state holding the kind's parameter words (built here, outside the store's lock; a default state is what
+    `_clear` leaves, with no resident rows)."""
+    var state = XNeighborsMemberSlot()
+    state.kind = Int(words[0])
+    if state.kind == XNEIGHBORS_KIND_NEAREST_CENTROID:
+        state.euclidean = words[1] == 0.0
+        state.priors = Int(words[2])
+        state.shrink = words[3]
+        state.fused = words[4] != 0.0
+        state.wide = words[5] != 0.0
+        for i in range(6, count):  # driver-loop: over the given priors (one word per class)
+            state.given.append(words[i])
+    elif state.kind == XNEIGHBORS_KIND_OCSVM:
+        state.oc_kernel = Int(words[1])
+        state.oc_nu = words[2]
+        state.oc_degree = Int(words[3])
+        state.oc_coef0 = words[4]
+        state.oc_gamma_mode = Int(words[5])
+        state.oc_gamma_given = words[6]
+        state.oc_cap = Int(words[7])
+        state.oc_tol = words[8]
+        state.oc_solve = Int(words[9])
+        state.oc_fast = words[10] != 0.0
+        state.oc_labels = words[11] != 0.0
+        state.oc_weighted = words[12] != 0.0
+        state.oc_precomputed = words[13] != 0.0
+    elif state.kind == XNEIGHBORS_KIND_KERNEL_PCA:
+        state.kp_kernel = Int(words[1])
+        state.kp_requested = Int(words[2])
+        state.kp_auto = words[3] != 0.0
+        state.kp_resident = words[4] != 0.0
+        state.kp_gamma_given = words[5] != 0.0
+        state.kp_gamma_value = words[6]
+        state.kp_degree = Int(words[7])
+        state.kp_coef0 = words[8]
+        state.kp_remove_zero = words[9] != 0.0
+    elif state.kind == XNEIGHBORS_KIND_PCS:
+        # THE SCHEMA'S SIX WORDS (core/schema/xneighbors.json PolynomialCountSketch: [kind, gamma, degree, coef0,
+        # n_components, random_state's int64 bits (None: 0)]). lane fix-classical (smoke 2afcec3334: "degree and
+        # n_components must be >= 1", 2 verify lanes): the member read a seven-word layout no caller packs any more
+        # (degree from gamma's word, so gamma=0.5 read as degree 0)
+        state.pc_gamma = words[1]
+        state.pc_degree = Int(words[2])
+        state.pc_coef0 = words[3]
+        state.pc_components = Int(words[4])
+        state.pc_seed = Int(bitcast[DType.int64](words[5]))
+    elif state.kind == XNEIGHBORS_KIND_ACHI2:
+        state.ac_steps = Int(words[1])
+        state.ac_interval = words[2]
+        state.ac_valid = words[3] != 0.0
+        state.ac_scan = words[4] != 0.0
+    elif state.kind == XNEIGHBORS_KIND_SCHI2:
+        state.sc_components = Int(words[1])
+        state.sc_skew = words[2]
+        state.sc_seed = Int(words[3])
+        state.sc_lazy = words[4] != 0.0
+    elif state.kind == XNEIGHBORS_KIND_IMPUTER:
+        state.im_k = Int(words[1])
+        state.im_distance = words[2] != 0.0
+        state.im_mask = words[3] != 0.0
+        state.im_missing = words[4]
+        state.im_keep_empty = words[5] != 0.0
+        state.im_indicator = words[6] != 0.0
+        state.im_uncompact = words[7] != 0.0
+        state.im_lean = words[9] != 0.0
+    elif state.kind == XNEIGHBORS_KIND_LABEL_PROPAGATION or state.kind == XNEIGHBORS_KIND_LABEL_SPREADING:
+        state.lp_knn = words[1] != 0.0
+        state.lp_neighbors = Int(words[2])
+        state.lp_kernel = Int(words[3])
+        state.lp_gamma = words[4]
+        state.lp_raw = words[5] != 0.0
+        state.lp_weight = words[6]
+        state.lp_alpha = words[7]
+        state.lp_tol = words[8]
+        state.lp_max_iter = Int(words[9])
+        state.lp_unfused = words[10] != 0.0
+        state.lp_flags = Int(words[LP_FLAGS_WORD])
+        state.lp_fused = words[12] != 0.0
+        state.lp_marker = Int(words[LP_MARKER_WORD])
+        if (state.lp_flags & LP_ALPHA_GIVEN) != 0:
+            # THE SCHEMA FORM (lane M-XNB): the door's two derived words, from alpha as given, once per state
+            if state.kind == XNEIGHBORS_KIND_LABEL_SPREADING:
+                state.lp_weight = xn_lp_static_weight(words[7])
+                state.lp_alpha = xn_f32_word(words[7])
+            else:
+                state.lp_weight = 1.0
+                state.lp_alpha = 0.0
+        if (state.lp_flags & LP_UNLABELED_CODES) != 0:
+            state.lp_marker = -1  # the unlabeled rows are the codes -1 (`_lp_core_codes`), never a marker code
+    elif state.kind == XNEIGHBORS_KIND_SVGP:
+        state.sv_inducing = Int(words[1])
+        state.sv_gamma = words[2]
+        state.sv_kernel_variance = words[3]
+        state.sv_noise_variance = words[4]
+        state.sv_jitter = words[5]
+        state.sv_flags = Int(words[6])
+        state.sv_given = Int(words[7])
+        state.sv_given_rows = Int(words[8])
+        state.sv_given_cols = Int(words[9])
+        if (state.sv_flags & SV_LENGTHSCALE_GIVEN) != 0:
+            # THE SCHEMA FORM (lane AUDIT-P3-M-XNB): word [2] is lengthscale as given; gamma is the door's
+            # `_svgp_gamma` (`xn_svgp_gamma`, the same IEEE double 1 / (2 ls ls)), once per state. A zero
+            # denominator is refused at fit and at a query, where the door computes it (SV_LENGTHSCALE_ZERO).
+            state.sv_flags &= ~SV_LENGTHSCALE_ZERO
+            if xn_svgp_zero_denominator(words[2]):
+                state.sv_flags |= SV_LENGTHSCALE_ZERO
+                state.sv_gamma = 0.0
+            else:
+                state.sv_gamma = xn_svgp_gamma(words[2], 0)
+    elif state.kind == XNEIGHBORS_KIND_PAGERANK:
+        state.pr_max_iter = Int(words[1])
+        state.pr_tol = words[2]
+        state.pr_binary = words[3] != 0.0
+        state.pr_alpha = words[4]
+        state.pr_csr = words[5] != 0.0
+        state.pr_indptr = Int(words[6])
+        state.pr_indices = Int(words[7])
+        state.pr_vals = Int(words[8])
+        state.pr_nnz = Int(words[9])
+        state.pr_n = Int(words[10])
+        state.pr_personalization = Int(words[11])
+        state.pr_dangling = Int(words[12])
+        state.pr_nstart = Int(words[13])
+    elif state.kind == XNEIGHBORS_KIND_LOUVAIN:
+        state.lv_max_level = Int(words[1])
+        state.lv_resolution = words[2]
+        state.lv_threshold = words[3]
+        state.lv_by_size = words[4] != 0.0
+        state.pr_csr = words[5] != 0.0
+        state.pr_indptr = Int(words[6])
+        state.pr_indices = Int(words[7])
+        state.pr_vals = Int(words[8])
+        state.pr_nnz = Int(words[9])
+        state.pr_n = Int(words[10])
+    elif state.kind == XNEIGHBORS_KIND_LEIDEN:
+        state.ld_iterations = Int(words[1])
+        state.ld_quality = Int(words[2])
+        state.ld_seed = Int(bitcast[DType.int64](words[3]))
+        state.ld_resolution = words[4]
+        state.lv_by_size = words[5] != 0.0
+        state.pr_csr = words[6] != 0.0
+        state.pr_indptr = Int(words[7])
+        state.pr_indices = Int(words[8])
+        state.pr_vals = Int(words[9])
+        state.pr_nnz = Int(words[10])
+        state.pr_n = Int(words[11])
+    elif state.kind == XNEIGHBORS_KIND_PAGA:
+        state.pr_csr = words[1] != 0.0
+        state.pr_indptr = Int(words[2])
+        state.pr_indices = Int(words[3])
+        state.pr_nnz = Int(words[4])
+        state.pr_n = Int(words[5])
+        state.pa_labels = Int(words[6])
+    elif state.kind == XNEIGHBORS_KIND_PHENOGRAPH:
+        state.ph_k = Int(words[1])
+        state.pr_csr = words[2] != 0.0
+        state.pr_indptr = Int(words[3])
+        state.pr_indices = Int(words[4])
+        state.pr_nnz = Int(words[5])
+        state.pr_n = Int(words[6])
+        state.ph_prune = words[7] != 0.0
+        state.ph_algo = Int(words[8])
+        state.ph_weighted = words[9] != 0.0
+        state.ld_resolution = words[10]
+        state.lv_threshold = words[11]
+        state.ld_iterations = Int(words[12])
+        state.ld_quality = Int(words[13])
+        state.ld_seed = Int(bitcast[DType.int64](words[14]))
+        state.ph_min_size = Int(words[15])
+    else:
+        state.k = Int(words[1])
+        state.novelty = words[2] != 0.0
+        state.auto = words[3] != 0.0
+        state.contamination = words[4]
+        state.unfused = words[5] != 0.0
+    return _STORE.mint(state^)
 
 
-def _lookup(handle: Int, release: Bool) raises -> Int:
-    """The slot address of a live handle; a released, foreign or made-up
-    handle is refused (never a stale read)."""
-    if release:
-        return _release_slot(handle)
-    var store = _STORE.get_or_create_ptr()
-    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
-    shared_slot_lock(lock)
-    try:
-        var index = handle % _INDEX_SPAN - 1
-        if handle <= 0 or index < 0 or index >= store[].count:
-            raise Error("NotFittedError: this member state was released or never created")
-        var address = _slot_address(index)
-        var slot = _SlotPtr(unsafe_from_address=address)
-        if not slot[].live or slot[].generation != handle // _INDEX_SPAN:
-            raise Error("NotFittedError: this member state was released or never created")
-        return address
-    finally:
-        shared_slot_unlock(lock)
-
-
-def _release_slot(handle: Int) raises -> Int:
-    """`_lookup`'s release (once per free; lane concurrency): the state's resident rows (a device slot of another
-    image's arena store) are taken out under the lock and freed AFTER the unlock (was: `_clear` -> `_rows_dev_free`
-    -> `arena_cache_free`, a call into another image with device work, inside this store's spin lock)."""
-    var store = _STORE.get_or_create_ptr()
-    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
-    var held = -1
-    var held_store = entry_ref_unresolved()
-    var address = 0
-    shared_slot_lock(lock)
-    try:
-        var index = handle % _INDEX_SPAN - 1
-        if handle <= 0 or index < 0 or index >= store[].count:
-            raise Error("NotFittedError: this member state was released or never created")
-        address = _slot_address(index)
-        var slot = _SlotPtr(unsafe_from_address=address)
-        if not slot[].live or slot[].generation != handle // _INDEX_SPAN:
-            raise Error("NotFittedError: this member state was released or never created")
-        slot[].live = False
-        held = slot[].rows_slot
-        held_store = slot[].rows_store
-        slot[].rows_slot = -1  # so `_clear` frees nothing under the lock
-        _clear(slot)
-        store[].free.append(index)
-    finally:
-        shared_slot_unlock(lock)
-    if held >= 0:
+def _release_slot(handle: Int) raises:
+    """FREE (once per free; lane concurrency): the state comes back from the store and its resident rows (a device
+    slot of another image's arena store) are freed AFTER the store's unlock, with its lists (was: `_clear` ->
+    `_rows_dev_free` -> `arena_cache_free`, a call into another image with device work, inside this store's spin
+    lock; then the rows were taken out under the lock; now `release` swaps the whole state out)."""
+    var gone = _STORE.release(handle)
+    if gone.rows_slot >= 0:
         try:
-            arena_cache_free(held_store, held)
+            arena_cache_free(gone.rows_store, gone.rows_slot)
         except:
             pass  # the store is gone with its image (process teardown): nothing left to free (`_clear`'s rule)
-    return address
 
 
 def _name(slot: _SlotPtr) -> String:
@@ -2311,8 +2176,7 @@ def _kp_transform(slot: _SlotPtr, call: _CallPtr) raises:
             var built = List[Float32](length=max(slot[].rows * count, 1), fill=Float32(0.0))
             near.alpha(KPCAAlphaRequest(Int(slot[].kp_vectors.unsafe_ptr()), Int(slot[].kp_values.unsafe_ptr()),
                 Int(built.unsafe_ptr()), slot[].rows, count, True))
-            var store = _STORE.get_or_create_ptr()
-            var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
+            var lock = _STORE.lock_word()  # the store's lock word, as before (core/member_store.mojo)
             shared_slot_lock(lock)
             try:
                 if not slot[].kp_alphas_ready:
@@ -4263,7 +4127,7 @@ def _xneighbors_member(operation: Int, address: Int) raises -> Int:
         if call[].state == 0:
             return (_NC_EUCLIDEAN | _LOF_NOVELTY | _OCSVM | _TRANSFORMER | _SVGP | _LABEL_PROP | MEMBER_BORROWS_FIT
                 | _fold_bits(call))
-        var held = _SlotPtr(unsafe_from_address=_lookup(call[].state, False))
+        var held = _SlotPtr(unsafe_from_address=_STORE.lookup(call[].state))
         if _rows_fold_kind(held[].kind):
             # THE FITTED-ROWS SLOT (lane vdf-scope-cluster5): a state whose rows are resident borrows nothing.
             var bits = _capabilities(held) | _fold_bits(call)
@@ -4275,7 +4139,7 @@ def _xneighbors_member(operation: Int, address: Int) raises -> Int:
         _new(call)
         return 0
     if operation == MEMBER_OP_FREE:
-        _ = _lookup(call[].state, True)
+        _release_slot(call[].state)  # the state's resident rows and lists are freed after the store's unlock
         call[].state = 0
         return 0
     if operation == MEMBER_OP_OUTPUTS and call[].state == 0:
@@ -4320,7 +4184,7 @@ def _xneighbors_member(operation: Int, address: Int) raises -> Int:
             return 0
         _outputs(asked, call[].classes, call)
         return 0
-    var slot = _SlotPtr(unsafe_from_address=_lookup(call[].state, False))
+    var slot = _SlotPtr(unsafe_from_address=_STORE.lookup(call[].state))
     if (operation == MEMBER_OP_OUTPUTS and slot[].kind == XNEIGHBORS_KIND_SVGP
             and (call[].flags & MEMBER_FAMILY_QUERY) != 0
             and (call[].block == SV_QUERY_LATENT or call[].block == SV_QUERY_NOISY)):

@@ -116,7 +116,6 @@ store's lock (the lock covers mint, free and the handle lookup). Serial by
 nature here: the store's bookkeeping.
 """
 from std.memory import bitcast, unsafe_memcpy
-from std.sys.info import size_of
 from core.member_abi import (
     MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_HOME_DEVICE,
     MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_PREDICT,
@@ -134,7 +133,7 @@ from mixture.mixture_native_api import (
 )
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
-from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
+from core.member_store import MemberStore
 from core.member_abi import MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE
 from core.member_abi import MEMBER_GIL_FREE
 from mixture.mixture_native_api import MIXTURE_CAP_DEV_STORE
@@ -178,8 +177,7 @@ comptime _TEXT_SAMPLE_SEED = ("mojolearn GaussianMixture: sample needs random_st
 
 
 struct MixtureMemberSlot(Copyable, Movable, Defaultable):
-    var generation: Int
-    var live: Bool
+    # the store's words (generation, live) are the cell's (core/member_store.mojo, lane store-rollout 2026-12-10)
     var components: Int
     var max_iter: Int
     var tolerance: Float64
@@ -207,8 +205,6 @@ struct MixtureMemberSlot(Copyable, Movable, Defaultable):
     var inner: Int               # the option route's fitted x_cluster kind-5 state (0: none)
 
     def __init__(out self):
-        self.generation = 0
-        self.live = False
         self.components = 0
         self.max_iter = 0
         self.tolerance = 0.0
@@ -245,33 +241,16 @@ struct MixtureMemberSlot(Copyable, Movable, Defaultable):
         self.scalars = List[Float64]()
 
 
-struct MixtureMemberStore(Defaultable, Movable):
-    var synchronization: List[Int64]
-    var chunks: List[List[MixtureMemberSlot]]
-    var free: List[Int]
-    var count: Int
-
-    def __init__(out self):
-        # Side-effect-free even when the process slot's initializers race.
-        self.synchronization = List[Int64](length=2, fill=0)
-        self.chunks = List[List[MixtureMemberSlot]]()
-        self.free = List[Int]()
-        self.count = 0
-
-
+# THE STORE (lane store-rollout, 2026-12-10): core/member_store.mojo, the process this file carried as
+# MixtureMemberStore / _slot_address / _lookup and the store half of _mint (same lock, same handle words, same
+# refusals; FREE's lists are freed after the unlock). V4: the store became MemberStoreTable[MixtureMemberSlot]
+# (generation / live moved from the slot to the store's cell); name and version moved together.
 # V3 (lane P3-M-MIX): the slot gained the schema form's fields (core/shared_slot.mojo: the name's V<n> and the
 # version move together on any field change of the slot).
-comptime _STORE = SharedSlot[MixtureMemberStore, "MojolearnMixtureMemberStoreV3", 3]
+comptime _STORE = MemberStore[MixtureMemberSlot, "MojolearnMixtureMemberStoreV4", 4, "GaussianMixture", _CHUNK, _INDEX_SPAN]
 comptime _Slot = MutPointer[MixtureMemberSlot, MutUntrackedOrigin]
 comptime _Call = MutPointer[MemberCall, MutUntrackedOrigin]
 comptime _Words = MutPointer[Float64, MutUntrackedOrigin]
-
-
-def _slot_address(index: Int) raises -> Int:
-    # Under the store's lock. A chunk's buffer is allocated once and never
-    # grows, so the address stays valid after the lock is released.
-    var store = _STORE.get_or_create_ptr()
-    return Int(store[].chunks[index // _CHUNK].unsafe_ptr()) + (index % _CHUNK) * size_of[MixtureMemberSlot]()
 
 
 def _schema_form(words: _Words, count: Int) -> Bool:
@@ -340,104 +319,52 @@ def _schema_starts(words: _Words, mut starts: List[Float32], mut shape: List[Int
         word += member_words_f32_slots(count)
 
 
-def _schema_settings(slot: _Slot, words: _Words, mut starts: List[Float32], mut shape: List[Int]):
-    """The schema form's settings into the slot (once per NEW, under the store lock): the codes, n_init, warm_start,
-    the starts `_schema_starts` read (MOVED in by swap, no copy), and whether the option route fits it (the Python
-    door's `_gmm_needs_ext`: covariance_type, init_params, n_init, warm_start, then any start)."""
+def _schema_settings(mut state: MixtureMemberSlot, words: _Words, mut starts: List[Float32], mut shape: List[Int]):
+    """The schema form's settings into the new state (once per NEW, before it is minted): the codes, n_init,
+    warm_start, the starts `_schema_starts` read (MOVED in by swap, no copy), and whether the option route fits it
+    (the Python door's `_gmm_needs_ext`: covariance_type, init_params, n_init, warm_start, then any start)."""
     var code = Int(words[5])
-    slot[].init_code = code
-    slot[].init_name = _init_name(code)
-    slot[].covariance_code = Int(words[6])
-    slot[].covariance_name = _covariance_name(slot[].covariance_code)
-    slot[].n_init = Int(words[7])
-    slot[].warm_start = words[8] != 0.0
+    state.init_code = code
+    state.init_name = _init_name(code)
+    state.covariance_code = Int(words[6])
+    state.covariance_name = _covariance_name(state.covariance_code)
+    state.n_init = Int(words[7])
+    state.warm_start = words[8] != 0.0
     var any_start = shape[0] != 0 or shape[3] != 0 or shape[6] != 0
-    swap(slot[].starts, starts)
-    swap(slot[].start_shape, shape)
-    slot[].ext = (slot[].covariance_code != 0 or code == 2 or code == 3 or slot[].n_init != 1 or slot[].warm_start
-                  or any_start)
+    swap(state.starts, starts)
+    swap(state.start_shape, shape)
+    state.ext = (state.covariance_code != 0 or code == 2 or code == 3 or state.n_init != 1 or state.warm_start
+                 or any_start)
 
 
 def _mint(words: _Words, count: Int) raises -> Int:
+    """A new state holding the NEW words (built here, outside the store's lock; a default state is clear, with no
+    starts and no inner state)."""
     # THE SCHEMA FORM's starts are read before the lock (audit-p3-m-mix: `_schema_starts`); the door form: none
     var starts = List[Float32]()
     var start_shape = List[Int]()
     var schema_form = _schema_form(words, count)
     if schema_form:
         _schema_starts(words, starts, start_shape)
-    var store = _STORE.get_or_create_ptr()
-    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
-    shared_slot_lock(lock)
-    try:
-        var index = -1
-        if len(store[].free) > 0:
-            index = store[].free.pop()
-        else:
-            if store[].count >= _INDEX_SPAN - 1:
-                raise Error("RuntimeError: mojolearn: too many live GaussianMixture member states")
-            if store[].count == len(store[].chunks) * _CHUNK:
-                store[].chunks.append(List[MixtureMemberSlot](length=_CHUNK, fill=MixtureMemberSlot()))
-            index = store[].count
-            store[].count += 1
-        var slot = _Slot(unsafe_from_address=_slot_address(index))
-        slot[].generation += 1
-        slot[].live = True
-        slot[].components = Int(words[0])
-        slot[].max_iter = Int(words[1])
-        slot[].tolerance = words[2]
-        slot[].reg_covar = words[3]
-        slot[].seed = Int(bitcast[DType.int64](words[4]))
-        slot[].covariance_name = String("full")
-        slot[].seed_none = False
-        slot[].init_code = 0
-        slot[].covariance_code = 0
-        slot[].n_init = 1
-        slot[].warm_start = False
-        slot[].ext = False
-        slot[].starts = List[Float32]()
-        slot[].start_shape = List[Int]()
-        slot[].inner = 0
-        if schema_form:
-            # THE SCHEMA FORM (lane P3-M-MIX): random_state None is -1 (the fit's seed 0, `_seed`)
-            if slot[].seed < 0:
-                slot[].seed_none = True
-                slot[].seed = 0
-            _schema_settings(slot, words, starts, start_shape)
-        elif words[5] < 0.0:
-            # A name outside the two the entry runs: its bytes (word 6 the
-            # count), handed to the entry by name, which refuses it in its words.
-            slot[].init_name = member_words_take_text(Int(words), 7, Int(words[6]))
-        else:
-            slot[].init_name = String("random") if words[5] != 0.0 else String("kmeans")
-        slot[].clear()
-        return slot[].generation * _INDEX_SPAN + index + 1
-    finally:
-        shared_slot_unlock(lock)
-
-
-def _lookup(handle: Int, release: Bool) raises -> Int:
-    """The slot address of a live handle. A released handle, a handle of
-    another store or a made-up integer is refused: never a stale read."""
-    var store = _STORE.get_or_create_ptr()
-    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
-    shared_slot_lock(lock)
-    try:
-        var index = handle % _INDEX_SPAN - 1
-        if handle <= 0 or index < 0 or index >= store[].count:
-            raise Error("NotFittedError: this member state was released or never created")
-        var address = _slot_address(index)
-        var slot = _Slot(unsafe_from_address=address)
-        if not slot[].live or slot[].generation != handle // _INDEX_SPAN:
-            raise Error("NotFittedError: this member state was released or never created")
-        if release:
-            slot[].live = False
-            slot[].clear()
-            slot[].starts = List[Float32]()  # the schema form's starts (its inner state was freed by FREE)
-            slot[].inner = 0
-            store[].free.append(index)
-        return address
-    finally:
-        shared_slot_unlock(lock)
+    var state = MixtureMemberSlot()
+    state.components = Int(words[0])
+    state.max_iter = Int(words[1])
+    state.tolerance = words[2]
+    state.reg_covar = words[3]
+    state.seed = Int(bitcast[DType.int64](words[4]))
+    if schema_form:
+        # THE SCHEMA FORM (lane P3-M-MIX): random_state None is -1 (the fit's seed 0, `_seed`)
+        if state.seed < 0:
+            state.seed_none = True
+            state.seed = 0
+        _schema_settings(state, words, starts, start_shape)
+    elif words[5] < 0.0:
+        # A name outside the two the entry runs: its bytes (word 6 the
+        # count), handed to the entry by name, which refuses it in its words.
+        state.init_name = member_words_take_text(Int(words), 7, Int(words[6]))
+    else:
+        state.init_name = String("random") if words[5] != 0.0 else String("kmeans")
+    return _STORE.mint(state^)
 
 
 comptime _PREFIX = "mixture"
@@ -1142,20 +1069,20 @@ def _mixture_member(operation: Int, address: Int) raises -> Int:
         call[].state = _mint(words, call[].param_count)
         return 0
     if operation == MEMBER_OP_FREE:
-        var held = _Slot(unsafe_from_address=_lookup(call[].state, False))
+        var held = _Slot(unsafe_from_address=_STORE.lookup(call[].state))
         try:
             _inner_free(held, call)  # the option route's kind-5 state (lane P3-M-MIX); none: one compare
         finally:
-            _ = _lookup(call[].state, True)
+            _ = _STORE.release(call[].state)  # the state's lists are freed here, after the store's unlock
         call[].state = 0
         return 0
     if operation == MEMBER_OP_OUTPUTS:
         if (call[].flags & MEMBER_FAMILY_QUERY) != 0 and call[].block == MIXTURE_SAMPLE and call[].state != 0:
-            _sample_outputs(_Slot(unsafe_from_address=_lookup(call[].state, False)), call)
+            _sample_outputs(_Slot(unsafe_from_address=_STORE.lookup(call[].state)), call)
             return 0
         var components = 0
         if call[].state != 0:
-            components = _Slot(unsafe_from_address=_lookup(call[].state, False))[].components
+            components = _Slot(unsafe_from_address=_STORE.lookup(call[].state))[].components
         elif call[].params and call[].param_count >= 6:
             components = Int(_Words(unsafe_from_address=call[].params)[0])
         call[].out_cols = components if call[].flags == MEMBER_OP_PREDICT_PROBA else 1
@@ -1166,7 +1093,7 @@ def _mixture_member(operation: Int, address: Int) raises -> Int:
         elif call[].flags == MEMBER_OP_PREDICT_PROBA or call[].flags == MEMBER_OP_SCORE_SAMPLES:
             call[].out_dtype = MEMBER_F32
         return 0
-    var slot = _Slot(unsafe_from_address=_lookup(call[].state, False))
+    var slot = _Slot(unsafe_from_address=_STORE.lookup(call[].state))
     if operation == MEMBER_OP_FIT:
         _fit(slot, call)
     elif operation == MEMBER_OP_PREDICT and call[].block == MIXTURE_SAMPLE:

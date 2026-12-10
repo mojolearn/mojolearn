@@ -85,7 +85,6 @@ fitted state, as the estimator's own resident owner), released at its next
 fit, import or free. Serial by nature here: the store's bookkeeping.
 """
 from std.memory import unsafe_memcpy
-from std.sys.info import size_of
 from cluster.dbscan_door_run import dbscan_fit_request, dbscan_core_request, dbscan_check_x
 from core.admitted_input import admitted_check_weights_f32
 from core.admitted_refusals import admitted_finite_refuse, admitted_finite_wording
@@ -120,7 +119,8 @@ from neighbors.neighbors_kde_run import kde_query_finite_status
 from core.member_families import MEMBER_FAMILY_DENSITY
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
-from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
+from core.shared_slot import shared_slot_lock, shared_slot_unlock
+from core.member_store import MemberStore
 
 comptime _CHUNK = 256
 comptime _INDEX_SPAN = 16777216
@@ -148,8 +148,7 @@ comptime _I32P = MutPointer[Int32, MutUntrackedOrigin]
 
 
 struct DensityMemberSlot(Copyable, Movable, Defaultable):
-    var generation: Int
-    var live: Bool
+    # the store's words (generation, live) are the cell's (core/member_store.mojo, lane store-rollout 2026-12-10)
     var kind: Int
     # KernelDensity: its words, the names built once at NEW, the training
     # rows and weights (borrowed addresses after a fit, else the state's own
@@ -180,8 +179,6 @@ struct DensityMemberSlot(Copyable, Movable, Defaultable):
     var scalars: List[Float64]
 
     def __init__(out self):
-        self.generation = 0
-        self.live = False
         self.kind = -1
         self.bandwidth = 0.0
         self.kernel = String("")
@@ -222,101 +219,43 @@ struct DensityMemberSlot(Copyable, Movable, Defaultable):
         self.scalars = List[Float64]()
 
 
-struct DensityMemberStore(Defaultable, Movable):
-    var synchronization: List[Int64]
-    var chunks: List[List[DensityMemberSlot]]
-    var free: List[Int]
-    var count: Int
-
-    def __init__(out self):
-        # Side-effect-free even when the process slot's initializers race.
-        self.synchronization = List[Int64](length=2, fill=0)
-        self.chunks = List[List[DensityMemberSlot]]()
-        self.free = List[Int]()
-        self.count = 0
-
-
-comptime _STORE = SharedSlot[DensityMemberStore, "MojolearnDensityMemberStoreV2", 2]
+# THE STORE (lane store-rollout, 2026-12-10): core/member_store.mojo, the process this file carried as
+# DensityMemberStore / _slot_address / _lookup and the store half of _mint (same lock, same handle words, same
+# refusals; FREE's cleared lists are freed after the unlock; THE FIRST-QUERY RACE takes the same word through
+# `lock_word()`). V3: the store became MemberStoreTable[DensityMemberSlot] (generation / live moved from the slot to
+# the store's cell); name and version moved together.
+comptime _STORE = MemberStore[DensityMemberSlot, "MojolearnDensityMemberStoreV3", 3, "DBSCAN", _CHUNK, _INDEX_SPAN]
 comptime _Slot = MutPointer[DensityMemberSlot, MutUntrackedOrigin]
 comptime _Call = MutPointer[MemberCall, MutUntrackedOrigin]
 comptime _Words = MutPointer[Float64, MutUntrackedOrigin]
 
 
-def _slot_address(index: Int) raises -> Int:
-    # Under the store's lock. A chunk's buffer is allocated once and never
-    # grows, so the address stays valid after the lock is released.
-    var store = _STORE.get_or_create_ptr()
-    return Int(store[].chunks[index // _CHUNK].unsafe_ptr()) + (index % _CHUNK) * size_of[DensityMemberSlot]()
-
-
 def _mint(words: _Words, count: Int) raises -> Int:
-    var store = _STORE.get_or_create_ptr()
-    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
-    shared_slot_lock(lock)
-    try:
-        var index = -1
-        if len(store[].free) > 0:
-            index = store[].free.pop()
+    """A new state holding the kind's parameter words (built here, outside the store's lock; a default state is
+    clear, with no resident handle)."""
+    var state = DensityMemberSlot()
+    state.kind = Int(words[0])
+    if state.kind == _KIND_KDE:
+        state.bandwidth = words[1]
+        if words[2] < 0.0 or words[3] < 0.0:
+            var kernel_bytes = Int(words[4])
+            var metric_at = 6 + member_words_byte_slots(kernel_bytes)
+            state.kernel = (member_words_take_text(Int(words), 6, kernel_bytes) if words[2] < 0.0
+                else _kde_kernel_name(Int(words[2])))
+            state.kde_metric = (member_words_take_text(Int(words), metric_at, Int(words[5]))
+                if words[3] < 0.0 else _kde_metric_name(Int(words[3])))
         else:
-            if store[].count >= _INDEX_SPAN - 1:
-                raise Error("RuntimeError: mojolearn: too many live DBSCAN member states")
-            if store[].count == len(store[].chunks) * _CHUNK:
-                store[].chunks.append(List[DensityMemberSlot](length=_CHUNK, fill=DensityMemberSlot()))
-            index = store[].count
-            store[].count += 1
-        var slot = _Slot(unsafe_from_address=_slot_address(index))
-        slot[].generation += 1
-        slot[].live = True
-        slot[].kind = Int(words[0])
-        if slot[].kind == _KIND_KDE:
-            slot[].bandwidth = words[1]
-            if words[2] < 0.0 or words[3] < 0.0:
-                var kernel_bytes = Int(words[4])
-                var metric_at = 6 + member_words_byte_slots(kernel_bytes)
-                slot[].kernel = (member_words_take_text(Int(words), 6, kernel_bytes) if words[2] < 0.0
-                    else _kde_kernel_name(Int(words[2])))
-                slot[].kde_metric = (member_words_take_text(Int(words), metric_at, Int(words[5]))
-                    if words[3] < 0.0 else _kde_metric_name(Int(words[3])))
-            else:
-                slot[].kernel = _kde_kernel_name(Int(words[2]))
-                slot[].kde_metric = _kde_metric_name(Int(words[3]))
-        else:
-            slot[].eps = words[1]
-            slot[].min_samples = Int(words[2])
-            slot[].metric = Int(words[3])
-            slot[].method = Int(words[4])
-            slot[].cap = Int(words[5])
-            slot[].budget = Int(words[6])
-            slot[].predicting = count < 8 or words[7] != 0.0
-        slot[].clear()
-        slot[].handle = -1
-        return slot[].generation * _INDEX_SPAN + index + 1
-    finally:
-        shared_slot_unlock(lock)
-
-
-def _lookup(handle: Int, release: Bool) raises -> Int:
-    """The slot address of a live handle. A released handle, a handle of
-    another store or a made-up integer is refused: never a stale read."""
-    var store = _STORE.get_or_create_ptr()
-    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
-    shared_slot_lock(lock)
-    try:
-        var index = handle % _INDEX_SPAN - 1
-        if handle <= 0 or index < 0 or index >= store[].count:
-            raise Error("NotFittedError: this member state was released or never created")
-        var address = _slot_address(index)
-        var slot = _Slot(unsafe_from_address=address)
-        if not slot[].live or slot[].generation != handle // _INDEX_SPAN:
-            raise Error("NotFittedError: this member state was released or never created")
-        if release:
-            slot[].live = False
-            slot[].handle = -1
-            slot[].clear()
-            store[].free.append(index)
-        return address
-    finally:
-        shared_slot_unlock(lock)
+            state.kernel = _kde_kernel_name(Int(words[2]))
+            state.kde_metric = _kde_metric_name(Int(words[3]))
+    else:
+        state.eps = words[1]
+        state.min_samples = Int(words[2])
+        state.metric = Int(words[3])
+        state.method = Int(words[4])
+        state.cap = Int(words[5])
+        state.budget = Int(words[6])
+        state.predicting = count < 8 or words[7] != 0.0
+    return _STORE.mint(state^)
 
 
 def _driver(call: _Call) -> DBSCANNativeDriver:
@@ -359,8 +298,7 @@ def _resident_keep(slot: _Slot, call: _Call, handle: Int) raises:
     slot keeps; the other copy is released at once (never leaked, never a
     handle overwritten under a reader). Only the build path takes the lock
     (once per fitted state; a query that finds the handle takes none)."""
-    var store = _STORE.get_or_create_ptr()
-    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
+    var lock = _STORE.lock_word()  # the store's lock word, as before (core/member_store.mojo)
     var spare = handle
     shared_slot_lock(lock)
     if slot[].handle < 0:
@@ -933,7 +871,7 @@ def _density_member(operation: Int, address: Int) raises -> Int:
                 and call[].route.has_second):
             kde |= MEMBER_CAN_SCOPE
         if call[].state != 0:
-            var kind = _Slot(unsafe_from_address=_lookup(call[].state, False))[].kind
+            var kind = _Slot(unsafe_from_address=_STORE.lookup(call[].state))[].kind
             return kde if kind == _KIND_KDE else dbscan
         return dbscan | kde
     if operation == MEMBER_OP_NEW:
@@ -963,11 +901,11 @@ def _density_member(operation: Int, address: Int) raises -> Int:
         call[].state = _mint(words, call[].param_count)
         return 0
     if operation == MEMBER_OP_FREE:
-        var held = _Slot(unsafe_from_address=_lookup(call[].state, False))
+        var held = _Slot(unsafe_from_address=_STORE.lookup(call[].state))
         try:
             _release_resident(held, call)
         finally:
-            _ = _lookup(call[].state, True)
+            _ = _STORE.release(call[].state)  # the state's lists are freed here, after the store's unlock
         call[].state = 0
         return 0
     if operation == MEMBER_OP_OUTPUTS:
@@ -982,7 +920,7 @@ def _density_member(operation: Int, address: Int) raises -> Int:
         # labels; KernelDensity score_samples: float32 log densities.
         var which = -1
         if call[].state != 0:
-            which = _Slot(unsafe_from_address=_lookup(call[].state, False))[].kind
+            which = _Slot(unsafe_from_address=_STORE.lookup(call[].state))[].kind
         elif call[].params and call[].param_count >= 1:
             which = Int(_Words(unsafe_from_address=call[].params)[0])
         if which == _KIND_DBSCAN and call[].flags == MEMBER_OP_PREDICT:
@@ -990,7 +928,7 @@ def _density_member(operation: Int, address: Int) raises -> Int:
         elif which == _KIND_KDE and call[].flags == MEMBER_OP_SCORE_SAMPLES:
             call[].out_dtype = MEMBER_F32
         return 0
-    var slot = _Slot(unsafe_from_address=_lookup(call[].state, False))
+    var slot = _Slot(unsafe_from_address=_STORE.lookup(call[].state))
     if slot[].kind == _KIND_KDE:
         if operation == MEMBER_OP_PREDICT and call[].block == KDE_SAMPLE:
             # KernelDensity.sample (lane P3-M-MIX): the class's refusal, fitted or not, whatever its arguments

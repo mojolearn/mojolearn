@@ -1,13 +1,13 @@
 diff --git a/cluster/neighbors_member.mojo b/cluster/neighbors_member.mojo
 --- a/cluster/neighbors_member.mojo
 +++ b/cluster/neighbors_member.mojo
-@@ -736,7 +736,8 @@
-         slot[].k = Int(words[1])
-         slot[].metric = Int(words[2])
-         slot[].metric_arg = words[3]
--        slot[].weights = Int(words[4])
-+        # SABOTAGE (coverage-neighbors-knn_door, lane fault-arms): uniform and distance weights swapped at NEW
-+        slot[].weights = 1 - Int(words[4])
-         slot[].query_tile = Int(words[5])
-         slot[].fitted = False
-         slot[].outputs = 1
+@@ -709,7 +709,8 @@
+     state.k = Int(words[1])
+     state.metric = Int(words[2])
+     state.metric_arg = words[3]
+-    state.weights = Int(words[4])
++    # SABOTAGE (coverage-neighbors-knn_door, lane fault-arms): uniform and distance weights swapped at NEW
++    state.weights = 1 - Int(words[4])
+     state.query_tile = Int(words[5])
+     # THE MEMBER FORM (lane M-NBR): the algorithm of an eight-word NEW (`algorithm`, decoded from word [6] by
+     # the dispatcher's NEW), the ball cover's metric code, the default radius (word [7]) and the radius

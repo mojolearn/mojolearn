@@ -61,7 +61,6 @@ buffer after FIT. THE GIL: MEMBER_GIL_FREE (the doors released the GIL around th
 slot by name, its own lock. SERIAL BY NATURE here: admission order, the store's bookkeeping, p-sized statistics; every
 n-sized step is the request's RUN, split over the host's cores or the device.
 """
-from std.sys.info import size_of
 from std.memory import unsafe_memcpy, bitcast
 from core.member_abi import (
     MemberCall, MemberMatrix, MEMBER_F64, MEMBER_U8, MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT,
@@ -73,7 +72,7 @@ from core.member_abi import (
 from core.member_families import MEMBER_FAMILY_SURVIVAL
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
-from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
+from core.member_store import MemberStore
 from core.entry_table import EntryRef, entry_ref_call
 from core.device_route import DEVICE_CPU
 from core.member_schema_text import schema_float_repr
@@ -264,8 +263,7 @@ struct SurvFitBlocks(Copyable, Movable, Defaultable):
 
 
 struct SurvSlot(Copyable, Movable, Defaultable):
-    var generation: Int
-    var live: Bool
+    # the store's words (generation, live) are the cell's (core/member_store.mojo, lane store-rollout 2026-12-10)
     var fitted: Bool
     var kind: Int
     var params: List[Float64]
@@ -273,8 +271,6 @@ struct SurvSlot(Copyable, Movable, Defaultable):
     var result: SurvFitBlocks
 
     def __init__(out self):
-        self.generation = 0
-        self.live = False
         self.fitted = False
         self.kind = 0
         self.params = List[Float64]()
@@ -282,80 +278,21 @@ struct SurvSlot(Copyable, Movable, Defaultable):
         self.result = SurvFitBlocks()
 
 
-struct SurvStore(Defaultable, Movable):
-    var synchronization: List[Int64]
-    var chunks: List[List[SurvSlot]]
-    var free: List[Int]
-    var count: Int
-
-    def __init__(out self):
-        # side-effect-free even when the process slot's initializers race
-        self.synchronization = List[Int64](length=2, fill=0)
-        self.chunks = List[List[SurvSlot]]()
-        self.free = List[Int]()
-        self.count = 0
-
-
-comptime _STORE = SharedSlot[SurvStore, "MojolearnSurvivalMemberStoreV2", 2]  # name V2 with version 2 (lane concurrency, THE RULE)
+# THE STORE (lane store-rollout, 2026-12-10): core/member_store.mojo, the process this file carried as SurvStore /
+# _slot_address / _lookup and the store half of _mint (same lock, same handle words, same refusals; FREE's blocks are
+# freed after the unlock). V3: the store became MemberStoreTable[SurvSlot] (generation / live moved from the slot to
+# the store's cell); name and version moved together.
+comptime _STORE = MemberStore[SurvSlot, "MojolearnSurvivalMemberStoreV3", 3, "survival", _CHUNK, _INDEX_SPAN]
 comptime _SlotPtr = MutPointer[SurvSlot, MutUntrackedOrigin]
 comptime _CallPtr = MutPointer[MemberCall, MutUntrackedOrigin]
 
 
-def _slot_address(index: Int) raises -> Int:
-    var store = _STORE.get_or_create_ptr()
-    return Int(store[].chunks[index // _CHUNK].unsafe_ptr()) + (index % _CHUNK) * size_of[SurvSlot]()
-
-
 def _mint(words: F64P, count: Int) raises -> Int:
-    var store = _STORE.get_or_create_ptr()
-    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
-    shared_slot_lock(lock)
-    try:
-        var index = -1
-        if len(store[].free) > 0:
-            index = store[].free.pop()
-        else:
-            if store[].count >= _INDEX_SPAN - 1:
-                raise Error("RuntimeError: mojolearn: too many live survival member states")
-            if store[].count == len(store[].chunks) * _CHUNK:
-                store[].chunks.append(List[SurvSlot](length=_CHUNK, fill=SurvSlot()))
-            index = store[].count
-            store[].count += 1
-        var slot = _SlotPtr(unsafe_from_address=_slot_address(index))
-        slot[].generation += 1
-        slot[].live = True
-        slot[].fitted = False
-        slot[].kind = Int(words[0])
-        slot[].params = surv_copy(words, count)
-        slot[].fit = SurvFitBlocks()
-        slot[].result = SurvFitBlocks()
-        return slot[].generation * _INDEX_SPAN + index + 1
-    finally:
-        shared_slot_unlock(lock)
-
-
-def _lookup(handle: Int, release: Bool) raises -> Int:
-    var store = _STORE.get_or_create_ptr()
-    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
-    shared_slot_lock(lock)
-    try:
-        var index = handle % _INDEX_SPAN - 1
-        if handle <= 0 or index < 0 or index >= store[].count:
-            raise Error("NotFittedError: this member state was released or never created")
-        var address = _slot_address(index)
-        var slot = _SlotPtr(unsafe_from_address=address)
-        if not slot[].live or slot[].generation != handle // _INDEX_SPAN:
-            raise Error("NotFittedError: this member state was released or never created")
-        if release:
-            slot[].live = False
-            slot[].fitted = False
-            slot[].params = List[Float64]()
-            slot[].fit = SurvFitBlocks()
-            slot[].result = SurvFitBlocks()
-            store[].free.append(index)
-        return address
-    finally:
-        shared_slot_unlock(lock)
+    """A new state holding the NEW words (built here, outside the store's lock)."""
+    var state = SurvSlot()
+    state.kind = Int(words[0])
+    state.params = surv_copy(words, count)
+    return _STORE.mint(state^)
 
 
 # ---------------------------------------------------------------- shared with the survx member
@@ -1299,13 +1236,13 @@ def _survival_member(operation: Int, address: Int) raises -> Int:
         call[].state = _mint(words, call[].param_count)
         return 0
     if operation == MEMBER_OP_FREE:
-        _ = _lookup(call[].state, True)
+        _ = _STORE.release(call[].state)  # the state's lists are freed here, after the store's unlock
         call[].state = 0
         return 0
     if operation == MEMBER_OP_OUTPUTS:
         # every read keeps its output in a RESULT (module note): nothing is sized before the call
         member_unsupported("survival", operation)
-    var slot = _SlotPtr(unsafe_from_address=_lookup(call[].state, False))
+    var slot = _SlotPtr(unsafe_from_address=_STORE.lookup(call[].state))
     var kind = slot[].kind
     if operation == MEMBER_OP_FIT or operation == MEMBER_OP_PREDICT:
         # X and y AS GIVEN (SURV_AS_GIVEN): read here as dense row-major float64, no copy of a float64 row-major view;

@@ -74,7 +74,6 @@ handle is one state's), the entries are API tables published once. So its C call
 store is one process slot by name. SERIAL BY NATURE here: admission, p-sized statistics, the cause loop of the
 cause-specific fit (a handful of causes, each fit parallel inside); every n-sized step is the requests' RUN.
 """
-from std.sys.info import size_of
 from std.memory import unsafe_memcpy, bitcast
 from core.member_abi import (
     MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW,
@@ -86,7 +85,7 @@ from core.member_abi import (
 from core.member_families import MEMBER_FAMILY_SURVX
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
-from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
+from core.member_store import MemberStore
 from core.entry_table import EntryRef, entry_ref_call
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
@@ -247,8 +246,7 @@ struct SurvxForest(Copyable, Movable, Defaultable):
 
 
 struct SurvxSlot(Copyable, Movable, Defaultable):
-    var generation: Int
-    var live: Bool
+    # the store's words (generation, live) are the cell's (core/member_store.mojo, lane store-rollout 2026-12-10)
     var fitted: Bool
     var kind: Int
     var params: List[Float64]
@@ -257,8 +255,6 @@ struct SurvxSlot(Copyable, Movable, Defaultable):
     var forest: SurvxForest
 
     def __init__(out self):
-        self.generation = 0
-        self.live = False
         self.fitted = False
         self.kind = 0
         self.params = List[Float64]()
@@ -267,83 +263,23 @@ struct SurvxSlot(Copyable, Movable, Defaultable):
         self.forest = SurvxForest()
 
 
-struct SurvxStore(Defaultable, Movable):
-    var synchronization: List[Int64]
-    var chunks: List[List[SurvxSlot]]
-    var free: List[Int]
-    var count: Int
-
-    def __init__(out self):
-        self.synchronization = List[Int64](length=2, fill=0)
-        self.chunks = List[List[SurvxSlot]]()
-        self.free = List[Int]()
-        self.count = 0
-
-
-comptime _STORE = SharedSlot[SurvxStore, "MojolearnSurvxMemberStoreV2", 2]  # name V2 with version 2 (lane concurrency, THE RULE)
+# THE STORE (lane store-rollout, 2026-12-10): core/member_store.mojo, the process this file carried as SurvxStore /
+# _slot_address / _lookup and the store half of _mint (same lock, same handle words, same refusals; FREE's blocks and
+# forest are freed after the unlock). V3: the store became MemberStoreTable[SurvxSlot] (generation / live moved from
+# the slot to the store's cell); name and version moved together.
+comptime _STORE = MemberStore[SurvxSlot, "MojolearnSurvxMemberStoreV3", 3, "survx", _CHUNK, _INDEX_SPAN]
 comptime _SlotPtr = MutPointer[SurvxSlot, MutUntrackedOrigin]
 comptime _CallPtr = MutPointer[MemberCall, MutUntrackedOrigin]
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
 comptime _I32P = MutPointer[Int32, MutUntrackedOrigin]
 
 
-def _slot_address(index: Int) raises -> Int:
-    var store = _STORE.get_or_create_ptr()
-    return Int(store[].chunks[index // _CHUNK].unsafe_ptr()) + (index % _CHUNK) * size_of[SurvxSlot]()
-
-
 def _mint(words: F64P, count: Int) raises -> Int:
-    var store = _STORE.get_or_create_ptr()
-    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
-    shared_slot_lock(lock)
-    try:
-        var index = -1
-        if len(store[].free) > 0:
-            index = store[].free.pop()
-        else:
-            if store[].count >= _INDEX_SPAN - 1:
-                raise Error("RuntimeError: mojolearn: too many live survx member states")
-            if store[].count == len(store[].chunks) * _CHUNK:
-                store[].chunks.append(List[SurvxSlot](length=_CHUNK, fill=SurvxSlot()))
-            index = store[].count
-            store[].count += 1
-        var slot = _SlotPtr(unsafe_from_address=_slot_address(index))
-        slot[].generation += 1
-        slot[].live = True
-        slot[].fitted = False
-        slot[].kind = Int(words[0])
-        slot[].params = surv_copy(words, count)
-        slot[].fit = SurvFitBlocks()
-        slot[].result = SurvFitBlocks()
-        slot[].forest = SurvxForest()
-        return slot[].generation * _INDEX_SPAN + index + 1
-    finally:
-        shared_slot_unlock(lock)
-
-
-def _lookup(handle: Int, release: Bool) raises -> Int:
-    var store = _STORE.get_or_create_ptr()
-    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
-    shared_slot_lock(lock)
-    try:
-        var index = handle % _INDEX_SPAN - 1
-        if handle <= 0 or index < 0 or index >= store[].count:
-            raise Error("NotFittedError: this member state was released or never created")
-        var address = _slot_address(index)
-        var slot = _SlotPtr(unsafe_from_address=address)
-        if not slot[].live or slot[].generation != handle // _INDEX_SPAN:
-            raise Error("NotFittedError: this member state was released or never created")
-        if release:
-            slot[].live = False
-            slot[].fitted = False
-            slot[].params = List[Float64]()
-            slot[].fit = SurvFitBlocks()
-            slot[].result = SurvFitBlocks()
-            slot[].forest = SurvxForest()
-            store[].free.append(index)
-        return address
-    finally:
-        shared_slot_unlock(lock)
+    """A new state holding the NEW words (built here, outside the store's lock)."""
+    var state = SurvxSlot()
+    state.kind = Int(words[0])
+    state.params = surv_copy(words, count)
+    return _STORE.mint(state^)
 
 
 def _who(kind: Int) -> String:
@@ -1446,7 +1382,7 @@ def _survx_member(operation: Int, address: Int) raises -> Int:
         # AS GIVEN (module note THE INPUTS); the family's union (no state) is the forest's, the narrower one
         if call[].state != 0:
             try:
-                var held = _SlotPtr(unsafe_from_address=_lookup(call[].state, False))
+                var held = _SlotPtr(unsafe_from_address=_STORE.lookup(call[].state))
                 if held[].kind != SURVX_KIND_RSF:
                     return _CAPABILITIES | SURV_AS_GIVEN
             except:
@@ -1466,14 +1402,14 @@ def _survx_member(operation: Int, address: Int) raises -> Int:
         call[].state = _mint(words, call[].param_count)
         return 0
     if operation == MEMBER_OP_FREE:
-        var held = _SlotPtr(unsafe_from_address=_lookup(call[].state, False))
+        var held = _SlotPtr(unsafe_from_address=_STORE.lookup(call[].state))
         _rsf_release(call, held[].forest)
-        _ = _lookup(call[].state, True)
+        _ = _STORE.release(call[].state)  # the state's lists are freed here, after the store's unlock
         call[].state = 0
         return 0
     if operation == MEMBER_OP_OUTPUTS:
         member_unsupported("survx", operation)  # every read keeps its output in a RESULT (module note)
-    var slot = _SlotPtr(unsafe_from_address=_lookup(call[].state, False))
+    var slot = _SlotPtr(unsafe_from_address=_STORE.lookup(call[].state))
     var kind = slot[].kind
     var who = _who(kind)
     if (operation == MEMBER_OP_FIT or operation == MEMBER_OP_PREDICT) and kind != SURVX_KIND_RSF:

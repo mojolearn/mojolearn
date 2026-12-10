@@ -65,7 +65,6 @@ THE STORE: `MojolearnNnCnnLayerMemberStoreV1` (fixed chunks; the lock covers min
 BINARY: compiled into the C library only; no Python image publishes or reads it. SERIAL BY NATURE: the store's
 bookkeeping and the method dispatch (once per call); the numerical work is the image's own parallel kernels.
 """
-from std.sys.info import size_of
 from std.memory import unsafe_memcpy
 from std.math import isnan
 from core.entry_table import EntryRef
@@ -79,7 +78,7 @@ from core.member_abi import (
 from core.member_abi import MEMBER_GIL_FREE, MEMBER_STATE_LOCKED  # lane core11 (item 6): the traced kinds' bits
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
-from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
+from core.member_store import MemberStore
 from core.result_store import ResultArray
 from core.member_schema_types import (
     SchemaValue, SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NONE,
@@ -145,8 +144,7 @@ comptime _RESULTS = MutPointer[List[ResultArray], MutUntrackedOrigin]
 
 
 struct NnCnnSlot(Copyable, Movable, Defaultable):
-    var generation: Int
-    var live: Bool
+    # the store's words (generation, live) are the cell's (core/member_store.mojo, lane store-rollout 2026-12-10)
     var kind: Int
     var conv: NnCnnConv
     var pool: NnCnnPool
@@ -157,8 +155,6 @@ struct NnCnnSlot(Copyable, Movable, Defaultable):
     var scalars: List[Float64]       # the SCALARS block of the last export (kept for the view's life)
 
     def __init__(out self):
-        self.generation = 0
-        self.live = False
         self.kind = -1
         self.conv = NnCnnConv()
         self.pool = NnCnnPool()
@@ -169,75 +165,20 @@ struct NnCnnSlot(Copyable, Movable, Defaultable):
         self.scalars = List[Float64]()
 
 
-struct NnCnnStore(Defaultable, Movable):
-    var synchronization: List[Int64]
-    var chunks: List[List[NnCnnSlot]]
-    var free: List[Int]
-    var count: Int
-
-    def __init__(out self):
-        self.synchronization = List[Int64](length=2, fill=0)
-        self.chunks = List[List[NnCnnSlot]]()
-        self.free = List[Int]()
-        self.count = 0
-
-
-comptime _STORE = SharedSlot[NnCnnStore, "MojolearnNnCnnLayerMemberStoreV1", 1]
+# THE STORE (lane store-rollout, 2026-12-10): core/member_store.mojo, the process this file carried as NnCnnStore /
+# _slot_address / _lookup and the store half of _mint (same lock, same handle words, same refusals; FREE's state is
+# freed after the unlock). A state handle is NN_CNN_HANDLE_TAG + the store's handle: every call site passes the
+# store the untagged word (`call[].state - NN_CNN_HANDLE_TAG`); a handle at or below the tag is an untagged word <= 0,
+# which the store refuses as the old `_lookup` did. V2: the store became MemberStoreTable[NnCnnSlot] (generation /
+# live moved from the slot to the store's cell); name and version moved together.
+comptime _STORE = MemberStore[NnCnnSlot, "MojolearnNnCnnLayerMemberStoreV2", 2, "CNN layer", _CHUNK, _INDEX_SPAN]
 comptime _SlotP = MutPointer[NnCnnSlot, MutUntrackedOrigin]
 comptime _CallP = MutPointer[MemberCall, MutUntrackedOrigin]
 
 
-def _slot_address(index: Int) raises -> Int:
-    var store = _STORE.get_or_create_ptr()
-    return Int(store[].chunks[index // _CHUNK].unsafe_ptr()) + (index % _CHUNK) * size_of[NnCnnSlot]()
-
-
 def _mint(var slot_value: NnCnnSlot) raises -> Int:
-    var store = _STORE.get_or_create_ptr()
-    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
-    shared_slot_lock(lock)
-    try:
-        var index = -1
-        if len(store[].free) > 0:
-            index = store[].free.pop()
-        else:
-            if store[].count >= _INDEX_SPAN - 1:
-                raise Error("RuntimeError: mojolearn: too many live CNN layer member states")
-            if store[].count == len(store[].chunks) * _CHUNK:
-                store[].chunks.append(List[NnCnnSlot](length=_CHUNK, fill=NnCnnSlot()))
-            index = store[].count
-            store[].count += 1
-        var slot = _SlotP(unsafe_from_address=_slot_address(index))
-        var generation = slot[].generation + 1
-        slot[] = slot_value^
-        slot[].generation = generation
-        slot[].live = True
-        return NN_CNN_HANDLE_TAG + generation * _INDEX_SPAN + index + 1
-    finally:
-        shared_slot_unlock(lock)
-
-
-def _lookup(handle: Int, release: Bool) raises -> Int:
-    var store = _STORE.get_or_create_ptr()
-    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
-    shared_slot_lock(lock)
-    try:
-        var word = handle - NN_CNN_HANDLE_TAG
-        var index = word % _INDEX_SPAN - 1
-        if handle <= NN_CNN_HANDLE_TAG or index < 0 or index >= store[].count:
-            raise Error("NotFittedError: this member state was released or never created")
-        var address = _slot_address(index)
-        var slot = _SlotP(unsafe_from_address=address)
-        if not slot[].live or slot[].generation != word // _INDEX_SPAN:
-            raise Error("NotFittedError: this member state was released or never created")
-        if release:
-            var generation = slot[].generation
-            slot[] = NnCnnSlot()
-            slot[].generation = generation
-            store[].free.append(index)
-        return address
-    finally:
-        shared_slot_unlock(lock)
+    """A new handle (tagged NN_CNN_HANDLE_TAG) holding the state the caller built (outside the store's lock)."""
+    return NN_CNN_HANDLE_TAG + _STORE.mint(slot_value^)
 
 
 # ---------------------------------------------------------------------------------------------------------------
@@ -1782,14 +1723,14 @@ def _nn_cnn_member(operation: Int, address: Int) raises -> Int:
             # and the adaptive pools keep no other state's words: their device-tensor forms (`_conv_tensor`) read and
             # make tensors of the Session NAMED at the call (its last ESTIMATOR value: capi `_call_locks` then takes the
             # process lock, which the Session's own calls take), and their kept arrays are their own (winners, mask);
-            # their store is locked and its slots never move (`_mint` / `_lookup`); the x_cnn entry and device context
+            # their store is locked and its slots never move (`_mint` / `_STORE.lookup`); the x_cnn entry and device context
             # are the ones the cnn family already runs GIL_FREE (lock-device-TABLE.md row 46). They run under their own
             # state lock. Conv2d / Conv1d (x_cnn/nn_cnn_layers.mojo NnCnnConv.x_ext :240, set by forward_ext :612, and
             # x_at :216 via `keep` on the CPU column), BatchNorm2d / 1d (NnCnnBn.x_at :1021, `keep` :1238 from
             # forward_ext :1207) and BasicBlock (NnCnnBlock.x_ext :1831, set :2024) KEEP a Session tensor's words after
             # a device-tensor forward and read them in a later host backward that names no Session (:507-511, :542,
             # :2154): a state reached indirectly, so they stay on the process lock (the design's rule)
-            var kind = _SlotP(unsafe_from_address=_lookup(call[].state, False))[].kind
+            var kind = _SlotP(unsafe_from_address=_STORE.lookup(call[].state - NN_CNN_HANDLE_TAG))[].kind
             if (kind >= NN_CNN_MAXPOOL2D and kind <= NN_CNN_AVGPOOL1D) or kind == NN_CNN_DROPOUT2D or (
                     kind == NN_CNN_ADAPTIVE_AVG or kind == NN_CNN_ADAPTIVE_MAX):
                 can |= MEMBER_GIL_FREE | MEMBER_STATE_LOCKED
@@ -1803,15 +1744,15 @@ def _nn_cnn_member(operation: Int, address: Int) raises -> Int:
         comptime if NN_CNN_DEVICE:
             # the state's resident arrays go with it (the owner's finalizer in Python); a refused free of one does not
             # keep the state (its handle is released below either way)
-            var live = _SlotP(unsafe_from_address=_lookup(call[].state, False))
+            var live = _SlotP(unsafe_from_address=_STORE.lookup(call[].state - NN_CNN_HANDLE_TAG))
             try:
                 nn_cnn_release(live, _entry(call))
             except:
                 pass
-        _ = _lookup(call[].state, True)
+        _ = _STORE.release(call[].state - NN_CNN_HANDLE_TAG)  # the state is freed here, after the store's unlock
         call[].state = 0
         return 0
-    var slot = _SlotP(unsafe_from_address=_lookup(call[].state, False))
+    var slot = _SlotP(unsafe_from_address=_STORE.lookup(call[].state - NN_CNN_HANDLE_TAG))
     var cls = nn_cnn_class_name(slot[].kind)
     if operation == MEMBER_OP_PREDICT:
         if (call[].flags & MEMBER_FAMILY_QUERY) == 0:

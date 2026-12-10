@@ -59,7 +59,6 @@ operation (the provider's kernels are parallel inside); the host test of X
 is row tasks across the cores (core/host_finite_scan.mojo).
 """
 from std.memory import unsafe_memcpy
-from std.sys.info import size_of
 from core.admitted_refusals import admitted_finite_wording
 from kernel_methods.scale_gamma_exact import SGX_BAD
 from core.family_cast_impl import family_min_f32
@@ -82,7 +81,7 @@ from core.member_fold_x import (
 from core.member_notices import member_notice_add, MEMBER_NOTICE_NYSTROEM_COMPONENTS, MEMBER_NOTICE_WORDS
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report, native_descriptor_leased_call
-from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
+from core.member_store import MemberStore
 from kernel_methods.km_door_run import (
     KM_KERNEL_PRECOMPUTED, km_is_chi2, km_check_nonnegative, km_check_features, km_gamma_default,
     km_check_scale_cells, km_check_components, km_components_clamp, km_nys_fit_operation, km_nys_joint_described,
@@ -103,8 +102,7 @@ comptime _B_FIRST = MEMBER_BLOCK_FAMILY
 
 
 struct KernelApproxMemberSlot(Copyable, Movable, Defaultable):
-    var generation: Int
-    var live: Bool
+    # the store's words (generation, live) are the cell's (core/member_store.mojo, lane store-rollout 2026-12-10)
     var params: List[Float64]
     var fitted: Bool
     var cols: Int
@@ -126,8 +124,6 @@ struct KernelApproxMemberSlot(Copyable, Movable, Defaultable):
     var notices: List[Float64]
 
     def __init__(out self):
-        self.generation = 0
-        self.live = False
         self.params = List[Float64]()
         self.fitted = False
         self.cols = 0
@@ -160,79 +156,21 @@ struct KernelApproxMemberSlot(Copyable, Movable, Defaultable):
         self.notices = List[Float64]()
 
 
-struct KernelApproxMemberStore(Defaultable, Movable):
-    var synchronization: List[Int64]
-    var chunks: List[List[KernelApproxMemberSlot]]
-    var free: List[Int]
-    var count: Int
-
-    def __init__(out self):
-        # Side-effect-free even when the process slot's initializers race.
-        self.synchronization = List[Int64](length=2, fill=0)
-        self.chunks = List[List[KernelApproxMemberSlot]]()
-        self.free = List[Int]()
-        self.count = 0
-
-
-comptime _STORE = SharedSlot[KernelApproxMemberStore, "MojolearnKernelApproxMemberStoreV2", 2]
+# THE STORE (lane store-rollout, 2026-12-10): core/member_store.mojo, the process this file carried as
+# KernelApproxMemberStore / _slot_address / _lookup and the store half of _mint (same lock, same handle words, same
+# refusals; FREE's cleared lists are freed after the unlock). V3: the store became
+# MemberStoreTable[KernelApproxMemberSlot] (generation / live moved from the slot to the store's cell); name and
+# version moved together.
+comptime _STORE = MemberStore[KernelApproxMemberSlot, "MojolearnKernelApproxMemberStoreV3", 3, "kernel approximation", _CHUNK, _INDEX_SPAN]
 comptime _Slot = MutPointer[KernelApproxMemberSlot, MutUntrackedOrigin]
 comptime _Call = MutPointer[MemberCall, MutUntrackedOrigin]
 
 
-def _slot_address(index: Int) raises -> Int:
-    # Under the store's lock. A chunk's buffer is allocated once and never
-    # grows, so the address stays valid after the lock is released.
-    var store = _STORE.get_or_create_ptr()
-    return Int(store[].chunks[index // _CHUNK].unsafe_ptr()) + (index % _CHUNK) * size_of[KernelApproxMemberSlot]()
-
-
 def _mint(var params: List[Float64]) raises -> Int:
-    var store = _STORE.get_or_create_ptr()
-    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
-    shared_slot_lock(lock)
-    try:
-        var index = -1
-        if len(store[].free) > 0:
-            index = store[].free.pop()
-        else:
-            if store[].count >= _INDEX_SPAN - 1:
-                raise Error("RuntimeError: mojolearn: too many live kernel approximation member states")
-            if store[].count == len(store[].chunks) * _CHUNK:
-                store[].chunks.append(List[KernelApproxMemberSlot](length=_CHUNK, fill=KernelApproxMemberSlot()))
-            index = store[].count
-            store[].count += 1
-        var slot = _Slot(unsafe_from_address=_slot_address(index))
-        slot[].generation += 1
-        slot[].live = True
-        slot[].params = params^
-        slot[].clear()
-        return slot[].generation * _INDEX_SPAN + index + 1
-    finally:
-        shared_slot_unlock(lock)
-
-
-def _lookup(handle: Int, release: Bool) raises -> Int:
-    """The slot address of a live handle. A released handle, a handle of
-    another store or a made-up integer is refused: never a stale read."""
-    var store = _STORE.get_or_create_ptr()
-    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
-    shared_slot_lock(lock)
-    try:
-        var index = handle % _INDEX_SPAN - 1
-        if handle <= 0 or index < 0 or index >= store[].count:
-            raise Error("NotFittedError: this member state was released or never created")
-        var address = _slot_address(index)
-        var slot = _Slot(unsafe_from_address=address)
-        if not slot[].live or slot[].generation != handle // _INDEX_SPAN:
-            raise Error("NotFittedError: this member state was released or never created")
-        if release:
-            slot[].live = False
-            slot[].clear()
-            slot[].params = List[Float64]()
-            store[].free.append(index)
-        return address
-    finally:
-        shared_slot_unlock(lock)
+    """A new state holding the parameter words (built here, outside the store's lock; a default state is clear)."""
+    var state = KernelApproxMemberSlot()
+    state.params = params^
+    return _STORE.mint(state^)
 
 
 def _run(entry: NativeDescriptorCall, call: KmCall) raises -> Int:
@@ -421,7 +359,7 @@ def _route_fold(call: _Call) -> Bool:
     var nystroem = True
     if call[].state != 0:
         try:
-            nystroem = _nystroem(_Slot(unsafe_from_address=_lookup(call[].state, False)))
+            nystroem = _nystroem(_Slot(unsafe_from_address=_STORE.lookup(call[].state)))
         except:
             return False
     return (call[].route.flags & 2) != 0 or not nystroem
@@ -646,7 +584,7 @@ def _kernel_approx_member(operation: Int, address: Int) raises -> Int:
         call[].state = _mint(words^)
         return 0
     if operation == MEMBER_OP_FREE:
-        _ = _lookup(call[].state, True)
+        _ = _STORE.release(call[].state)  # the state's lists are freed here, after the store's unlock
         call[].state = 0
         return 0
     if operation == MEMBER_OP_OUTPUTS:
@@ -658,7 +596,7 @@ def _kernel_approx_member(operation: Int, address: Int) raises -> Int:
             member_unsupported("a kernel approximation member", call[].flags)
         var width = 0
         if call[].state != 0:
-            var held = _Slot(unsafe_from_address=_lookup(call[].state, False))
+            var held = _Slot(unsafe_from_address=_STORE.lookup(call[].state))
             if held[].fitted:
                 width = held[].components
             elif not _nystroem(held):
@@ -674,7 +612,7 @@ def _kernel_approx_member(operation: Int, address: Int) raises -> Int:
         call[].out_dtype = MEMBER_F32
         call[].classes = 0
         return 0
-    var slot = _Slot(unsafe_from_address=_lookup(call[].state, False))
+    var slot = _Slot(unsafe_from_address=_STORE.lookup(call[].state))
     if (call[].row_index.rows > 0 and call[].column_index.rows == 0 and call[].route.device == DEVICE_GPU
             and (operation == MEMBER_OP_FIT or operation == MEMBER_OP_TRANSFORM)):
         _fold_op(slot, call, operation)

@@ -154,7 +154,7 @@ from core.member_abi import (
 from core.member_families import MEMBER_FAMILY_NAIVE_BAYES
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
-from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
+from core.member_store import MemberStore
 from core.host_parallel import host_widen_index_i64, host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 
@@ -273,8 +273,7 @@ comptime _INDEX_SPAN = 16777216
 
 
 struct NaiveBayesMemberSlot(Copyable, Movable, Defaultable):
-    var generation: Int
-    var live: Bool
+    # the store's words (generation, live) are the cell's (core/member_store.mojo, lane store-rollout 2026-12-10)
     var words: List[Float64]
     var fitted: Bool
     var features: Int
@@ -305,8 +304,6 @@ struct NaiveBayesMemberSlot(Copyable, Movable, Defaultable):
     var retired: List[List[Float32]]
 
     def __init__(out self):
-        self.generation = 0
-        self.live = False
         self.words = List[Float64]()
         self.fitted = False
         self.features = 0
@@ -350,82 +347,24 @@ struct NaiveBayesMemberSlot(Copyable, Movable, Defaultable):
         self.retired = List[List[Float32]]()
 
 
-struct NaiveBayesMemberStore(Defaultable, Movable):
-    var synchronization: List[Int64]
-    var chunks: List[List[NaiveBayesMemberSlot]]
-    var free: List[Int]
-    var count: Int
-
-    def __init__(out self):
-        # Side-effect-free even when the process slot's initializers race.
-        self.synchronization = List[Int64](length=2, fill=0)
-        self.chunks = List[List[NaiveBayesMemberSlot]]()
-        self.free = List[Int]()
-        self.count = 0
-
-
+# THE STORE (lane store-rollout, 2026-12-10): core/member_store.mojo, the process this file carried as
+# NaiveBayesMemberStore / _slot_address / _lookup and the store half of _mint (same lock, same handle words, same
+# refusals; FREE's lists, retired blocks included, are freed after the unlock). V4: the store became
+# MemberStoreTable[NaiveBayesMemberSlot] (generation / live moved from the slot to the store's cell); name and version
+# moved together.
 # V3 (audit XC, wave 6): NaiveBayesMemberSlot gained `retired` this wave (THE RULE, core/shared_slot.mojo).
-comptime _STORE = SharedSlot[NaiveBayesMemberStore, "MojolearnNaiveBayesMemberStoreV3", 3]
+comptime _STORE = MemberStore[NaiveBayesMemberSlot, "MojolearnNaiveBayesMemberStoreV4", 4, "NaiveBayes", _CHUNK, _INDEX_SPAN]
 comptime _Slot = MutPointer[NaiveBayesMemberSlot, MutUntrackedOrigin]
 comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
 comptime _I32P = MutPointer[Int32, MutUntrackedOrigin]
 comptime _I64P = MutPointer[Int64, MutUntrackedOrigin]
 
 
-def _slot_address(index: Int) raises -> Int:
-    # Under the store's lock. A chunk's buffer is allocated once and never
-    # grows, so the address stays valid after the lock is released.
-    var store = _STORE.get_or_create_ptr()
-    return Int(store[].chunks[index // _CHUNK].unsafe_ptr()) + (index % _CHUNK) * size_of[NaiveBayesMemberSlot]()
-
-
 def _mint(var words: List[Float64]) raises -> Int:
-    var store = _STORE.get_or_create_ptr()
-    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
-    shared_slot_lock(lock)
-    try:
-        var index = -1
-        if len(store[].free) > 0:
-            index = store[].free.pop()
-        else:
-            if store[].count >= _INDEX_SPAN - 1:
-                raise Error("RuntimeError: mojolearn: too many live NaiveBayes member states")
-            if store[].count == len(store[].chunks) * _CHUNK:
-                store[].chunks.append(List[NaiveBayesMemberSlot](length=_CHUNK, fill=NaiveBayesMemberSlot()))
-            index = store[].count
-            store[].count += 1
-        var slot = _Slot(unsafe_from_address=_slot_address(index))
-        slot[].generation += 1
-        slot[].live = True
-        slot[].words = words^
-        slot[].clear()
-        return slot[].generation * _INDEX_SPAN + index + 1
-    finally:
-        shared_slot_unlock(lock)
-
-
-def _lookup(handle: Int, release: Bool) raises -> Int:
-    """The slot address of a live handle. A released handle, a handle of
-    another store or a made-up integer is refused: never a stale read."""
-    var store = _STORE.get_or_create_ptr()
-    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
-    shared_slot_lock(lock)
-    try:
-        var index = handle % _INDEX_SPAN - 1
-        if handle <= 0 or index < 0 or index >= store[].count:
-            raise Error("NotFittedError: this member state was released or never created")
-        var address = _slot_address(index)
-        var slot = _Slot(unsafe_from_address=address)
-        if not slot[].live or slot[].generation != handle // _INDEX_SPAN:
-            raise Error("NotFittedError: this member state was released or never created")
-        if release:
-            slot[].live = False
-            slot[].clear()
-            slot[].words = List[Float64]()
-            store[].free.append(index)
-        return address
-    finally:
-        shared_slot_unlock(lock)
+    """A new state holding the parameter words (built here, outside the store's lock; a default state is clear)."""
+    var state = NaiveBayesMemberSlot()
+    state.words = words^
+    return _STORE.mint(state^)
 
 
 def _kind_name(kind: Int) -> String:
@@ -696,7 +635,7 @@ def _partial_previous(slot: _Slot, call: _Call) raises -> _Slot:
     """THE PREVIOUS STATE of a PARTIAL_FIT (note at NB_PARTIAL_CODES): the
     fitted state `call.params` names, whose blocks the batch merges into
     while `slot` (new, nothing fitted) receives them; `slot` itself without
-    one. The handle is checked by `_lookup` (generation word): a released
+    one. The handle is checked by `_STORE.lookup` (generation word): a released
     or made-up handle is refused, never read."""
     if call[].param_count == 0:
         return slot
@@ -707,7 +646,7 @@ def _partial_previous(slot: _Slot, call: _Call) raises -> _Slot:
     var handle = Int(_I64P(unsafe_from_address=call[].params)[0])
     if handle == call[].state:
         raise Error("member ABI: a " + estimator + " member's partial_fit reads a previous state other than its own")
-    var previous = _Slot(unsafe_from_address=_lookup(handle, False))
+    var previous = _Slot(unsafe_from_address=_STORE.lookup(handle))
     if slot[].fitted or not previous[].fitted or previous[].kind() != slot[].kind():
         raise Error("member ABI: a " + estimator + " member's partial_fit merges a fitted state of its kind into a "
                     + "new state")
@@ -1827,7 +1766,7 @@ def _outputs(call: _Call) raises:
     var label_dtype = MEMBER_I64
     var estimator = String("NaiveBayes")
     if call[].state != 0:
-        var slot = _Slot(unsafe_from_address=_lookup(call[].state, False))
+        var slot = _Slot(unsafe_from_address=_STORE.lookup(call[].state))
         estimator = _kind_name(slot[].kind())
         if slot[].fitted:
             classes = slot[].classes
@@ -1884,13 +1823,13 @@ def _naive_bayes_member(operation: Int, address: Int) raises -> Int:
         _new(call)
         return 0
     if operation == MEMBER_OP_FREE:
-        _ = _lookup(call[].state, True)
+        _ = _STORE.release(call[].state)  # the state's lists are freed here, after the store's unlock
         call[].state = 0
         return 0
     if operation == MEMBER_OP_OUTPUTS:
         _outputs(call)
         return 0
-    var slot = _Slot(unsafe_from_address=_lookup(call[].state, False))
+    var slot = _Slot(unsafe_from_address=_STORE.lookup(call[].state))
     # A host int32 row index (a meta-estimator's draws): widened once to the
     # int64 row numbers every kind reads, the caller's view restored after.
     var given = call[].row_index

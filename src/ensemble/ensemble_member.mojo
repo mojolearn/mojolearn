@@ -293,6 +293,7 @@ from core.member_set_run import (
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
+from core.member_store import MemberStore
 from xtrees.trees_entry_table import TreesEntryKey
 from xtrees.glue_calls import (
     xt_ref, xt_device_folds, xt_gather_f32, xt_scatter, xt_indicator_codes, xt_binary_proba, xt_argmax_rows,
@@ -1470,8 +1471,7 @@ def _plan_final(handle: Int) raises -> MemberPlan:
 
 
 struct EnsembleMemberSlot(Copyable, Movable, Defaultable):
-    var generation: Int
-    var live: Bool
+    # the store's words (generation, live) are the cell's (core/member_store.mojo, lane store-rollout 2026-12-10)
     var kind: Int
     var flag: Bool        # soft (vote) / passthrough (stack)
     var folds: Int
@@ -1659,12 +1659,10 @@ struct EnsembleMemberSlot(Copyable, Movable, Defaultable):
     # Lane meta-cross (wave 6): the word of the library whose code minted this state (core/member_state_table.mojo
     # MEMBER_STATE_LIBRARY). The store is one process-wide slot shared by name, and a META of one library runs a nested
     # META of the other through THAT library's member (ensemble/meta_admit.mojo THE NESTED META OF THE OTHER LIBRARY):
-    # `_lookup` refuses a state another library minted, so this library's code never reads or frees it in place.
+    # `_held` refuses a state another library minted, so this library's code never reads or frees it in place.
     var library: Int
 
     def __init__(out self):
-        self.generation = 0
-        self.live = False
         self.library = -1
         self.kind = 0
         self.flag = False
@@ -1775,19 +1773,14 @@ struct EnsembleMemberSlot(Copyable, Movable, Defaultable):
         self.ii_gil = 0
 
 
-struct EnsembleMemberStore(Defaultable, Movable):
-    var synchronization: List[Int64]
-    var chunks: List[List[EnsembleMemberSlot]]
-    var free: List[Int]
-    var count: Int
-
-    def __init__(out self):
-        self.synchronization = List[Int64](length=2, fill=0)
-        self.chunks = List[List[EnsembleMemberSlot]]()
-        self.free = List[Int]()
-        self.count = 0
-
-
+# THE STORE (lane store-rollout, 2026-12-10): core/member_store.mojo, the process this file carried as
+# EnsembleMemberStore / _slot_address / _lookup and the store half of _mint (same lock, same handle words, same
+# refusals; FREE's state is freed after the unlock). The library check (lane meta-cross) is the family's own word on
+# top of the store's lookup (`_held`, `_release_held`): `library` is written once, at NEW, and never changes while the
+# state is live, so reading it after the store's unlock answers what reading it under the lock did. V11: the store
+# became MemberStoreTable[EnsembleMemberSlot] (generation / live moved from the slot to the store's cell); name and
+# version moved together. (The plan store `_PLANS` below is a different store: its locked readers copy entries under
+# its lock, so it is not this generic's; left as it is.)
 # V2 (audit XC, wave 6): EnsembleMemberSlot gained the search and failure fields (`fail_notices`, `notice_cut`,
 # `target_*`, ...) this wave (THE RULE, core/shared_slot.mojo).
 # V3 (integration merge, wave 6): the slot's layout changed again with the IterativeImputer kind (lane ENS2,
@@ -1800,66 +1793,35 @@ struct EnsembleMemberStore(Defaultable, Movable):
 # V6 (lane lack-a2): EnsembleMemberSlot gained `rfe_mask`, `rfe_indices` (RFE get_support).
 # V7 (rt4r2-walk): EnsembleMemberSlot gained `vote_form` (META_BLOCK_VOTE_FORM).
 # V10 (lane meta-cross, wave 6): EnsembleMemberSlot gained `library` (the minting library's word, checked by `_lookup`).
-comptime _STORE = SharedSlot[EnsembleMemberStore, "MojolearnEnsembleMemberStoreV11", 11]  # V11: EnsembleMemberSlot.ii_words deleted (lane seams, 2026-12-10); V9: the MemberPlan change of lane nested-meta (2026-12-09); V8: audit doors-meta G
+# V12 (audit store-rollout merge, 2026-12-10): both V11s at once -- the store became MemberStoreTable[EnsembleMemberSlot]
+# (lane store-rollout) and EnsembleMemberSlot.ii_words was deleted (lane seams); name and version move together.
+comptime _STORE = MemberStore[EnsembleMemberSlot, "MojolearnEnsembleMemberStoreV12", 12, "meta", _CHUNK, _INDEX_SPAN]  # V9: the MemberPlan change of lane nested-meta (2026-12-09); V8: audit doors-meta G
 comptime _SlotPtr = MutPointer[EnsembleMemberSlot, MutUntrackedOrigin]
 
 
-def _slot_address(index: Int) raises -> Int:
-    var store = _STORE.get_or_create_ptr()
-    return Int(store[].chunks[index // _CHUNK].unsafe_ptr()) + (index % _CHUNK) * size_of[EnsembleMemberSlot]()
-
-
 def _mint() raises -> Int:
-    var store = _STORE.get_or_create_ptr()
-    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
-    shared_slot_lock(lock)
-    try:
-        var index = -1
-        if len(store[].free) > 0:
-            index = store[].free.pop()
-        else:
-            if store[].count >= _INDEX_SPAN - 1:
-                raise Error("RuntimeError: mojolearn: too many live meta member states")
-            if store[].count == len(store[].chunks) * _CHUNK:
-                store[].chunks.append(List[EnsembleMemberSlot](length=_CHUNK, fill=EnsembleMemberSlot()))
-            index = store[].count
-            store[].count += 1
-        var slot = _SlotPtr(unsafe_from_address=_slot_address(index))
-        slot[].generation += 1
-        slot[].live = True
-        slot[].fitted = False
-        slot[].library = MEMBER_STATE_LIBRARY  # lane meta-cross: the minting library (one word)
-        return slot[].generation * _INDEX_SPAN + index + 1
-    finally:
-        shared_slot_unlock(lock)
+    """A new state, unfitted, of this library (lane meta-cross: the minting library's word), built outside the store's
+    lock; its words are written by the caller, which owns it from here."""
+    var state = EnsembleMemberSlot()
+    state.library = MEMBER_STATE_LIBRARY  # lane meta-cross: the minting library (one word)
+    return _STORE.mint(state^)
 
 
-def _lookup(handle: Int, release: Bool) raises -> Int:
-    """The slot address of a live handle; a released, foreign or made-up
-    handle is refused (never a stale read). `release`: the slot's words are
-    dropped (the caller freed its nested states first)."""
-    var store = _STORE.get_or_create_ptr()
-    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
-    shared_slot_lock(lock)
-    try:
-        var index = handle % _INDEX_SPAN - 1
-        if handle <= 0 or index < 0 or index >= store[].count:
-            raise Error("NotFittedError: this member state was released or never created")
-        var address = _slot_address(index)
-        var slot = _SlotPtr(unsafe_from_address=address)
-        if not slot[].live or slot[].generation != handle // _INDEX_SPAN:
-            raise Error("NotFittedError: this member state was released or never created")
-        if slot[].library != MEMBER_STATE_LIBRARY:
-            # lane meta-cross: a state another Mojolearn library minted (a nested META of that library, run through its
-            # own member) is never read or freed by this library's code. One compare per lookup
-            raise Error(String(META_STATE_OTHER_LIBRARY) + String(slot[].library) + ")")
-        if release:
-            slot[] = EnsembleMemberSlot()
-            slot[].generation = handle // _INDEX_SPAN
-            store[].free.append(index)
-        return address
-    finally:
-        shared_slot_unlock(lock)
+@always_inline
+def _own(address: Int) raises -> Int:
+    """lane meta-cross: a state another Mojolearn library minted (a nested META of that library, run through its own
+    member) is never read or freed by this library's code. One compare per lookup, as before."""
+    var library = _SlotPtr(unsafe_from_address=address)[].library
+    if library != MEMBER_STATE_LIBRARY:
+        raise Error(String(META_STATE_OTHER_LIBRARY) + String(library) + ")")
+    return address
+
+
+@always_inline
+def _held(handle: Int) raises -> Int:
+    """The state address of a live handle of this library (`_STORE.lookup`, then the library word); a released,
+    foreign or made-up handle is refused in the store's words, another library's in META_STATE_OTHER_LIBRARY's."""
+    return _own(_STORE.lookup(handle))
 
 
 def _name(kind: Int) -> String:
@@ -1972,7 +1934,7 @@ def _drop_states(slot: _SlotPtr):
     # lane w3-fix-c (2026-11-23): `rfe_hops` is NEW's (the plan entry's dotted-getter path, as `rfe_run` and
     # `refusal`), not fitted state: FIT's `_drop_states` emptied it before `_fit_rfe` read it, so the rounds'
     # forwarded export read the base plan's NEW words (META_RFE_CLASSIFIER 14) as its first hop. The release
-    # (`_lookup(handle, True)`, a whole new slot) still clears it.
+    # (`_STORE.release`, the whole state swapped out) still clears it.
 
 
 # --------------------------------------------------------------- the masks
@@ -2213,7 +2175,7 @@ def _new(call: _CallPtr) raises:
     var state = _mint()
     var store = _PLANS.get_or_create_ptr()
     var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
-    var slot = _SlotPtr(unsafe_from_address=_lookup(state, False))
+    var slot = _SlotPtr(unsafe_from_address=_held(state))
     slot[].kind = kind
     slot[].flag = words[2] != 0.0
     slot[].folds = Int(words[3])
@@ -2331,7 +2293,7 @@ def _new(call: _CallPtr) raises:
         # resolved once per state (never per call): the plan's (`_glue_of`).
         slot[].glue = _glue_of(call)
     except error:
-        _ = _lookup(state, True)
+        _ = _STORE.release(state)  # this library's state (minted above): the store's release, its words freed after
         raise error^
     call[].state = state
 
@@ -7408,7 +7370,7 @@ def _outputs(call: _CallPtr) raises:
         if kind != META_STACK_CLASSIFIER:
             call[].classes = 0
         return
-    var slot = _SlotPtr(unsafe_from_address=_lookup(call[].state, False))
+    var slot = _SlotPtr(unsafe_from_address=_held(call[].state))
     if slot[].kind == META_ITERIMP:
         member_unsupported(_name(slot[].kind), MEMBER_OP_OUTPUTS)  # audit lane AIMP (as above)
         return
@@ -7974,7 +7936,7 @@ def meta_state_plans(state: Int) raises -> List[MemberPlan]:
     """PACK (the boundary): the nested plans of a META state, in member
     order (a stack's final last), copied. The state owns their states
     (`META_BLOCK_NESTED`)."""
-    var slot = _SlotPtr(unsafe_from_address=_lookup(state, False))
+    var slot = _SlotPtr(unsafe_from_address=_held(state))
     return slot[].plans.copy()
 
 
@@ -7987,7 +7949,7 @@ def meta_state_nested_plan(state: Int, u: Int, family: Int, kind: Int) raises ->
     are the admission's: the caller replaces a leaf's with the saved ones (a nested META's name this state's own
     plan store clone and are kept). A saved family or kind the META does not hold there is refused in words (a
     hostile or foreign file never makes a state of another member). Once per nested state per load."""
-    var slot = _SlotPtr(unsafe_from_address=_lookup(state, False))
+    var slot = _SlotPtr(unsafe_from_address=_held(state))
     var plan = MemberPlan()
     if len(slot[].base_plans) > 0:
         var at = 0
@@ -8019,7 +7981,7 @@ def meta_state_nested_words(state: Int, words: List[List[Float64]]) raises:
     seed, a search's best candidate, an RFE's final estimator), and the per-member outputs are asked again of the
     restored states (`_nested_outputs`). A nested META's plan keeps its words (they name this state's plan store
     clone). Refused in words when the counts differ. Once per load of a META state."""
-    var slot = _SlotPtr(unsafe_from_address=_lookup(state, False))
+    var slot = _SlotPtr(unsafe_from_address=_held(state))
     _fitted(slot)
     if len(words) != len(slot[].plans):
         raise Error("ValueError: mojolearn: the model bytes hold " + String(len(words)) + " nested states; the restored "
@@ -8036,7 +7998,7 @@ def meta_state_nested_words(state: Int, words: List[List[Float64]]) raises:
 def meta_state_view(state: Int) raises -> MetaStateView:
     """The fitted META state's `MetaStateView` (refused in the member's words when it is not fitted). Once per C
     attribute read."""
-    var slot = _SlotPtr(unsafe_from_address=_lookup(state, False))
+    var slot = _SlotPtr(unsafe_from_address=_held(state))
     _fitted(slot)
     var view = MetaStateView()
     view.kind = slot[].kind
@@ -8061,7 +8023,7 @@ def meta_state_folds(state: Int, var fold_train: List[List[Int32]], var fold_tes
     int32 rows the Python UNPACK reads from a user's index list (`_user_folds`), written into the STATE before its
     FIT reads them (`_user_folds` checks them against the fit's rows in the door's words; the int cv and a splitter
     are then not read: the splitter spec is cleared). Once per fit of such a state; Python callers never call it."""
-    var slot = _SlotPtr(unsafe_from_address=_lookup(state, False))
+    var slot = _SlotPtr(unsafe_from_address=_held(state))
     if len(fold_train) != len(fold_test):
         raise Error("member ABI: a meta member's user folds need a train and a test side each")
     slot[].fold_train = fold_train^
@@ -8074,7 +8036,7 @@ def meta_state_split(state: Int, spec: MselSplitSpec) raises:
     read again at this fit (as the Python admission reads its cv object at every fit: a random_state=None splitter
     draws a new seed), written into the STATE (THE SPLITTER CV: `_split_folds` writes each fit's folds from it).
     Once per fit of such a state."""
-    var slot = _SlotPtr(unsafe_from_address=_lookup(state, False))
+    var slot = _SlotPtr(unsafe_from_address=_held(state))
     slot[].split = spec.copy()
 
 
@@ -8084,7 +8046,7 @@ def meta_state_split_spec(state: Int) raises -> MselSplitSpec:
     after construction (spec 3.3: the caller may free a nested handle at once), as `meta_vote_renew` keeps the
     construction's spec for a Stacking / CalibratedClassifierCV. Kind MSEL_SPEC_NONE: the state holds none. Once per
     fit of such a state; one copy of the spec."""
-    var slot = _SlotPtr(unsafe_from_address=_lookup(state, False))
+    var slot = _SlotPtr(unsafe_from_address=_held(state))
     return slot[].split.copy()
 
 
@@ -8093,7 +8055,7 @@ def meta_state_base_word(state: Int, at: Int, value: Float64) raises:
     unit's plan is a copy of it, `_expand`): a CalibratedClassifierCV over LabelPropagation / LabelSpreading gets
     the unlabeled marker's class code of this fit's labels (core/xneighbors_member.mojo LP_MARKER_WORD), as the
     Python admission writes it over the fit's labels (`_admit_cal_base`). Once per fit of such a state."""
-    var slot = _SlotPtr(unsafe_from_address=_lookup(state, False))
+    var slot = _SlotPtr(unsafe_from_address=_held(state))
     if len(slot[].base_plans) < 1 or at < 0 or at >= len(slot[].base_plans[0].params):
         raise Error("member ABI: a meta member's base plan has no word " + String(at))
     slot[].base_plans[0].params[at] = value
@@ -8107,7 +8069,7 @@ def meta_state_nested_cw(state: Int, var specs: List[List[Float64]], var names: 
     those labels does. CalibratedClassifierCV: one spec, the base plan's. MultiOutputClassifier: one spec per output,
     THE OUTPUT PLANS (`_expand` takes unit u's own plan when the base plans are one per unit). Nothing for a base
     without a dict (its cw_form). Once per fit of such a state."""
-    var slot = _SlotPtr(unsafe_from_address=_lookup(state, False))
+    var slot = _SlotPtr(unsafe_from_address=_held(state))
     if len(slot[].base_plans) < 1 or len(specs) == 0 or len(specs) != len(names):
         return
     if not member_plan_cw_dict(slot[].base_plans[0]):
@@ -8139,7 +8101,7 @@ def _cal_lacking(plan: CalFitPlan, upto: Int, k: Int, mut out: List[List[Float64
 def meta_state_fail_notices(state: Int) raises -> List[List[Float64]]:
     """The boundary's failure path (wave 4j): the notices a failed FIT kept to be raised before its words
     (CalibratedClassifierCV's lacking folds), handed over once."""
-    var slot = _SlotPtr(unsafe_from_address=_lookup(state, False))
+    var slot = _SlotPtr(unsafe_from_address=_held(state))
     var out = slot[].fail_notices.copy()
     slot[].fail_notices = List[List[Float64]]()
     return out^
@@ -8148,7 +8110,7 @@ def meta_state_fail_notices(state: Int) raises -> List[List[Float64]]:
 def meta_state_notices(state: Int, mut owners: List[Int], mut words: List[List[Float64]]) raises:
     """PACK: the nested fit notices of a META state, in fit order (each with
     the nested member it belongs to), handed over once."""
-    var slot = _SlotPtr(unsafe_from_address=_lookup(state, False))
+    var slot = _SlotPtr(unsafe_from_address=_held(state))
     owners = slot[].notice_owner.copy()
     words = slot[].notice_words.copy()
     slot[].notice_owner = List[Int]()
@@ -8158,14 +8120,14 @@ def meta_state_notices(state: Int, mut owners: List[Int], mut words: List[List[F
 def meta_state_notice_cut(state: Int) raises -> Int:
     """PACK (audit L7f): THE NOTICE PHASES of a public Stacking FIT, read BEFORE `meta_state_notices` hands
     the notices over: how many of them the full set left (the first phase), else -1 (one phase)."""
-    var slot = _SlotPtr(unsafe_from_address=_lookup(state, False))
+    var slot = _SlotPtr(unsafe_from_address=_held(state))
     return slot[].notice_cut
 
 
 def meta_state_search_failures(state: Int, mut fit_failed: List[String], mut score_failed: List[String]) raises:
     """PACK (lane w3f3-b): a search state's failed fits' and failed scores'
     words under a numeric error_score, handed over once."""
-    var slot = _SlotPtr(unsafe_from_address=_lookup(state, False))
+    var slot = _SlotPtr(unsafe_from_address=_held(state))
     fit_failed = slot[].search_fit_failed.copy()
     score_failed = slot[].search_score_failed.copy()
     slot[].search_fit_failed = List[String]()
@@ -8176,14 +8138,14 @@ def meta_state_notices_read(state: Int, mut owners: List[Int], mut words: List[L
     """`meta_state_notices` COPIED, not handed over (audit p3-e1c SHARED NEED A1, applied by lane p3-e0b): the C
     library renders a state's warnings at every mojolearn_estimator_notice call (the count, then each index), as
     `member_notices_take` reads every other state's. Once per notice read."""
-    var slot = _SlotPtr(unsafe_from_address=_lookup(state, False))
+    var slot = _SlotPtr(unsafe_from_address=_held(state))
     owners = slot[].notice_owner.copy()
     words = slot[].notice_words.copy()
 
 
 def meta_state_search_failures_read(state: Int, mut fit_failed: List[String], mut score_failed: List[String]) raises:
     """`meta_state_search_failures` COPIED, not handed over (as `meta_state_notices_read`)."""
-    var slot = _SlotPtr(unsafe_from_address=_lookup(state, False))
+    var slot = _SlotPtr(unsafe_from_address=_held(state))
     fit_failed = slot[].search_fit_failed.copy()
     score_failed = slot[].search_score_failed.copy()
 
@@ -8195,7 +8157,7 @@ def meta_state_search_targets(state: Int, mut fits: List[Int], mut fit_failed: L
     target its fits' count, failed fits' and failed scores' words and notices, and the deferred error of the
     target that raised (`failure`, empty: none; audit AM), handed over once. Empty for a search fitted without
     `MemberCall.targets`."""
-    var slot = _SlotPtr(unsafe_from_address=_lookup(state, False))
+    var slot = _SlotPtr(unsafe_from_address=_held(state))
     fits = slot[].target_fits.copy()
     fit_failed = slot[].target_fit_failed.copy()
     score_failed = slot[].target_score_failed.copy()
@@ -8213,7 +8175,7 @@ def meta_state_search_tool(state: Int, tool: List[Float64]) raises:
     appended to a search state's words, between the fit-time admission that made the state and the member fit that
     reads them (lane misc-a2, misc-a WIRING W-MSEL-2: core/msel_cv_entry.mojo wrote the slot through the private
     `_lookup`). Once per tool call; seven appends."""
-    var slot = _SlotPtr(unsafe_from_address=_lookup(state, False))
+    var slot = _SlotPtr(unsafe_from_address=_held(state))
     for i in range(len(tool)):  # small-loop(the seven tail words)
         slot[].words.append(tool[i])
 
@@ -8222,14 +8184,14 @@ def meta_state_kept_units(state: Int) raises -> List[Int]:
     """A fitted search state's kept unit states (THE CV TOOLS' keep word: cross_validate's return_estimator), 0 for a
     failed fit, copied (the state keeps owning them). Lane misc-a2: replaces core/msel_cv_entry.mojo's private
     `_lookup` read. Once per call that returns estimators."""
-    var slot = _SlotPtr(unsafe_from_address=_lookup(state, False))
+    var slot = _SlotPtr(unsafe_from_address=_held(state))
     return slot[].fold_states.copy()
 
 
 def meta_state_base_plan(state: Int) raises -> MemberPlan:
     """A search state's base estimator's plan (its first base plan), copied. Lane misc-a2 (as `meta_state_kept_units`).
     Once per call that returns estimators."""
-    var slot = _SlotPtr(unsafe_from_address=_lookup(state, False))
+    var slot = _SlotPtr(unsafe_from_address=_held(state))
     if len(slot[].base_plans) == 0:
         raise Error("RuntimeError: mojolearn: the search state holds no base estimator plan")
     return slot[].base_plans[0].copy()
@@ -8245,7 +8207,7 @@ def _new_iterimp(call: _CallPtr) raises:
     """NEW of META_ITERIMP: a state with no plan entry (the kind reads no nested plan: a supplied estimator's
     plan travels in the FIT box, each step's in its held step), its six words [META_ITERIMP, 0, 0, 0, 0, 0]."""
     var state = _mint()
-    var slot = _SlotPtr(unsafe_from_address=_lookup(state, False))
+    var slot = _SlotPtr(unsafe_from_address=_held(state))
     slot[].kind = META_ITERIMP
     call[].state = state
 
@@ -8295,7 +8257,7 @@ def meta_iterimp_adopt(state: Int, var steps: List[IterImpHeldStep], gil: Int) r
     per-call META_ITERIMP `state` BORROWS them (it never frees their states: the caller frees the imported
     ones after the TRANSFORM and before or after this state's FREE, the held ones stay their estimators'),
     with its GIL bits `gil`. When this raises it took nothing."""
-    var slot = _SlotPtr(unsafe_from_address=_lookup(state, False))
+    var slot = _SlotPtr(unsafe_from_address=_held(state))
     if slot[].kind != META_ITERIMP:
         raise Error("member ABI: imported imputation steps go to an IterativeImputer member state")
     _drop_states(slot)
@@ -8310,7 +8272,7 @@ def _ensemble_member(operation: Int, address: Int) raises -> Int:
     if operation == MEMBER_OP_CAPABILITIES:
         if call[].state == 0:
             return _UNION
-        var kind = _SlotPtr(unsafe_from_address=_lookup(call[].state, False))
+        var kind = _SlotPtr(unsafe_from_address=_held(call[].state))
         if kind[].kind == META_ITERIMP:
             return MEMBER_CAN_FIT | MEMBER_CAN_TRANSFORM | kind[].ii_gil
         if _refused_first(kind):
@@ -8324,15 +8286,15 @@ def _ensemble_member(operation: Int, address: Int) raises -> Int:
         _new(call)
         return 0
     if operation == MEMBER_OP_FREE:
-        var held = _SlotPtr(unsafe_from_address=_lookup(call[].state, False))
+        var held = _SlotPtr(unsafe_from_address=_held(call[].state))
         _drop_states(held)
-        _ = _lookup(call[].state, True)
+        _ = _STORE.release(call[].state)  # `held` passed the library check; the state is freed after the unlock
         call[].state = 0
         return 0
     if operation == MEMBER_OP_OUTPUTS:
         _outputs(call)
         return 0
-    var slot = _SlotPtr(unsafe_from_address=_lookup(call[].state, False))
+    var slot = _SlotPtr(unsafe_from_address=_held(call[].state))
     if slot[].kind == META_ITERIMP:
         # THE ITERATIVEIMPUTER KIND: its own FIT and TRANSFORM (X read where the door read it: never gathered here)
         _iterimp(slot, call, operation)
@@ -8518,5 +8480,4 @@ def ensemble_member_publish_image(vendor_word: Int) raises:
     table key (`x_trees_glue_vendor`; -1 publishes nothing)."""
     if vendor_word < 0:
         return
-    var store = _STORE.get_or_create_ptr()
-    ensemble_member_publish(Int(GLOBAL_NUMERIC_MODE), vendor_word, Int(store))
+    ensemble_member_publish(Int(GLOBAL_NUMERIC_MODE), vendor_word, _STORE.store_address())

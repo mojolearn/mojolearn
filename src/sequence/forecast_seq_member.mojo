@@ -122,7 +122,6 @@ the handle lookup. The series copy and the forecast publication split their
 series (or rows) across the host workers; the theta runs are the image's
 own glue operations (one task per series inside the glue).
 """
-from std.sys.info import size_of
 from std.memory import unsafe_memcpy
 from core.member_abi import (
     MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64,
@@ -138,7 +137,8 @@ from core.sparse_result import dense_f32_result  # fix-csmoke audit: forecast(y,
 from core.member_families import MEMBER_FAMILY_FORECAST_SEQ
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
-from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock, shared_slot_try_lock
+from core.shared_slot import shared_slot_unlock, shared_slot_try_lock
+from core.member_store import MemberStore
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 from core.host_column import host_transpose_f32 as _transpose  # lane dedup-core: the one body
@@ -175,8 +175,7 @@ comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
 
 
 struct ForecastSeqMemberSlot(Copyable, Movable, Defaultable):
-    var generation: Int
-    var live: Bool
+    # the store's words (generation, live) are the cell's (core/member_store.mojo, lane store-rollout 2026-12-10)
     var kind: Int
     var fitted: Bool
     var words: List[Float64]
@@ -210,8 +209,6 @@ struct ForecastSeqMemberSlot(Copyable, Movable, Defaultable):
     var codes: List[Int32]
 
     def __init__(out self):
-        self.generation = 0
-        self.live = False
         self.kind = 0
         self.fitted = False
         self.major = False
@@ -231,34 +228,18 @@ struct ForecastSeqMemberSlot(Copyable, Movable, Defaultable):
         self.claim = List[Int64](length=1, fill=Int64(0))
 
 
-struct ForecastSeqMemberStore(Defaultable, Movable):
-    var synchronization: List[Int64]
-    var chunks: List[List[ForecastSeqMemberSlot]]
-    var free: List[Int]
-    var count: Int
-
-    def __init__(out self):
-        # Side-effect-free even when the process slot's initializers race.
-        self.synchronization = List[Int64](length=2, fill=0)
-        self.chunks = List[List[ForecastSeqMemberSlot]]()
-        self.free = List[Int]()
-        self.count = 0
-
-
+# THE STORE (lane store-rollout, 2026-12-10): core/member_store.mojo, the process this file carried as
+# ForecastSeqMemberStore / _slot_address / _lookup and the store half of _mint (same lock, same handle words, same
+# refusals; FREE's lists are freed after the unlock). V6: the store became MemberStoreTable[ForecastSeqMemberSlot]
+# (generation / live moved from the slot to the store's cell); name and version moved together.
 # V3 (audit XC, wave 6): ForecastSeqMemberSlot gained `borrowed`, `states` this wave (THE RULE,
 # core/shared_slot.mojo).
 # V4 (round 3 R3-NN): ForecastSeqMemberSlot gained `claim` (the predict claim word).
 # V5 (lane P3-M-FCST): ForecastSeqMemberSlot gained `major` (the C form) and `codes` (the model_ block).
-comptime _STORE = SharedSlot[ForecastSeqMemberStore, "MojolearnForecastSeqMemberStoreV5", 5]
+comptime _STORE = MemberStore[ForecastSeqMemberSlot, "MojolearnForecastSeqMemberStoreV6", 6, "forecaster", _CHUNK, _INDEX_SPAN]
 
 comptime _SlotP = MutPointer[ForecastSeqMemberSlot, MutUntrackedOrigin]
 comptime _CallP = MutPointer[MemberCall, MutUntrackedOrigin]
-
-
-def _slot_address(index: Int) raises -> Int:
-    # Under the store's lock; a chunk never grows, so the address stays valid.
-    var store = _STORE.get_or_create_ptr()
-    return Int(store[].chunks[index // _CHUNK].unsafe_ptr()) + (index % _CHUNK) * size_of[ForecastSeqMemberSlot]()
 
 
 def _clear(slot: _SlotP):
@@ -279,53 +260,12 @@ def _clear(slot: _SlotP):
 
 
 def _mint(var words: List[Float64]) raises -> Int:
-    var store = _STORE.get_or_create_ptr()
-    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
-    shared_slot_lock(lock)
-    try:
-        var index = -1
-        if len(store[].free) > 0:
-            index = store[].free.pop()
-        else:
-            if store[].count >= _INDEX_SPAN - 1:
-                raise Error("RuntimeError: mojolearn: too many live forecaster member states")
-            if store[].count == len(store[].chunks) * _CHUNK:
-                store[].chunks.append(List[ForecastSeqMemberSlot](length=_CHUNK, fill=ForecastSeqMemberSlot()))
-            index = store[].count
-            store[].count += 1
-        var slot = _SlotP(unsafe_from_address=_slot_address(index))
-        slot[].generation += 1
-        slot[].live = True
-        slot[].kind = Int(words[0])
-        _clear(slot)
-        slot[].words = words^
-        return slot[].generation * _INDEX_SPAN + index + 1
-    finally:
-        shared_slot_unlock(lock)
-
-
-def _lookup(handle: Int, release: Bool) raises -> Int:
-    """The slot address of a live handle; a stale or foreign handle is
-    refused, never read."""
-    var store = _STORE.get_or_create_ptr()
-    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
-    shared_slot_lock(lock)
-    try:
-        var index = handle % _INDEX_SPAN - 1
-        if handle <= 0 or index < 0 or index >= store[].count:
-            raise Error("NotFittedError: this member state was released or never created")
-        var address = _slot_address(index)
-        var slot = _SlotP(unsafe_from_address=address)
-        if not slot[].live or slot[].generation != handle // _INDEX_SPAN:
-            raise Error("NotFittedError: this member state was released or never created")
-        if release:
-            slot[].live = False
-            slot[].words = List[Float64]()
-            _clear(slot)
-            store[].free.append(index)
-        return address
-    finally:
-        shared_slot_unlock(lock)
+    """A new state holding the parameter words (built here, outside the store's lock; a default state is what
+    `_clear` leaves, with its own free claim word)."""
+    var state = ForecastSeqMemberSlot()
+    state.kind = Int(words[0])
+    state.words = words^
+    return _STORE.mint(state^)
 
 
 def _series_addr(slot: _SlotP) -> Int:
@@ -889,7 +829,7 @@ def _forecast_seq_member(operation: Int, address: Int) raises -> Int:
         var borrows = 0
         if call[].state != 0:
             # every kind answers the same bits, but MEMBER_BORROWS_FIT only while the state borrows the series
-            var held = _SlotP(unsafe_from_address=_lookup(call[].state, False))
+            var held = _SlotP(unsafe_from_address=_STORE.lookup(call[].state))
             if held[].borrowed != 0:
                 borrows = MEMBER_BORROWS_FIT
         # MEMBER_GIL_FREE (THE GIL RULE; lane lock-device, 2026-12-09; was
@@ -910,10 +850,10 @@ def _forecast_seq_member(operation: Int, address: Int) raises -> Int:
         _outputs(call, 0)
         return 0
     if operation == MEMBER_OP_FREE:
-        _ = _lookup(call[].state, True)
+        _ = _STORE.release(call[].state)  # the state's lists are freed here, after the store's unlock
         call[].state = 0
         return 0
-    var slot = _SlotP(unsafe_from_address=_lookup(call[].state, False))
+    var slot = _SlotP(unsafe_from_address=_STORE.lookup(call[].state))
     if operation == MEMBER_OP_FIT:
         _fit(slot, call)
     elif operation == MEMBER_OP_PREDICT:

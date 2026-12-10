@@ -43,7 +43,6 @@ Cost (AGENTS.md "Care"): per call the doors' checks (each scan split across the 
 body), the RUN, one copy of each output into the state. Nothing per row here. Serial by nature: admission order and
 the store's bookkeeping; every n-sized step is the RUN's.
 """
-from std.sys.info import size_of
 from std.memory import unsafe_memcpy, bitcast
 from core.seed_u64 import seed_of_word
 from core.member_abi import (
@@ -57,7 +56,7 @@ from core.member_abi import (
 from core.member_convert import member_convert
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
-from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
+from core.member_store import MemberStore
 from core.entry_table import EntryRef, entry_ref_call
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.host_finite_scan import host_all_finite_f64, host_all_finite_f32
@@ -234,8 +233,7 @@ def _f64_out(n: Int) -> CausalBlock:
 
 
 struct CausalSlot(Copyable, Movable, Defaultable):
-    var generation: Int
-    var live: Bool
+    # the store's words (generation, live) are the cell's (core/member_store.mojo, lane store-rollout 2026-12-10)
     var fitted: Bool
     var kind: Int
     var params: List[Float64]
@@ -245,8 +243,6 @@ struct CausalSlot(Copyable, Movable, Defaultable):
     var result: List[CausalBlock]
 
     def __init__(out self):
-        self.generation = 0
-        self.live = False
         self.fitted = False
         self.kind = 0
         self.params = List[Float64]()
@@ -256,86 +252,25 @@ struct CausalSlot(Copyable, Movable, Defaultable):
         self.result = List[CausalBlock]()
 
 
-struct CausalStore(Defaultable, Movable):
-    var synchronization: List[Int64]
-    var chunks: List[List[CausalSlot]]
-    var free: List[Int]
-    var count: Int
-
-    def __init__(out self):
-        # side-effect-free even when the process slot's initializers race
-        self.synchronization = List[Int64](length=2, fill=0)
-        self.chunks = List[List[CausalSlot]]()
-        self.free = List[Int]()
-        self.count = 0
-
-
-comptime _STORE = SharedSlot[CausalStore, "MojolearnCausalMemberStoreV4", 4]  # V4: the MemberPlan change (lane nested-meta, 2026-12-09); V3: audit doors-meta G  # name V2 with version 2 (lane concurrency, THE RULE)
+# THE STORE (lane store-rollout, 2026-12-10): core/member_store.mojo, the process this file carried as CausalStore /
+# _slot_address / _lookup and the store half of _mint (same lock, same handle words, same refusals; FREE's cleared
+# lists and nested plan are freed after the unlock). V5: the store became MemberStoreTable[CausalSlot] (generation /
+# live moved from the slot to the store's cell); V4: the MemberPlan change (lane nested-meta, 2026-12-09); V3: audit
+# doors-meta G; name and version move together (THE RULE).
+comptime _STORE = MemberStore[CausalSlot, "MojolearnCausalMemberStoreV5", 5, "causal", _CHUNK, _INDEX_SPAN]
 comptime _SlotPtr = MutPointer[CausalSlot, MutUntrackedOrigin]
 comptime _CallPtr = MutPointer[MemberCall, MutUntrackedOrigin]
 
 
-def _slot_address(index: Int) raises -> Int:
-    var store = _STORE.get_or_create_ptr()
-    return Int(store[].chunks[index // _CHUNK].unsafe_ptr()) + (index % _CHUNK) * size_of[CausalSlot]()
-
-
 def _mint(kind: Int, words: F64P, count: Int, var nested: CausalNested) raises -> Int:
-    var store = _STORE.get_or_create_ptr()
-    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
-    shared_slot_lock(lock)
-    try:
-        var index = -1
-        if len(store[].free) > 0:
-            index = store[].free.pop()
-        else:
-            if store[].count >= _INDEX_SPAN - 1:
-                raise Error("RuntimeError: mojolearn: too many live causal member states")
-            if store[].count == len(store[].chunks) * _CHUNK:
-                store[].chunks.append(List[CausalSlot](length=_CHUNK, fill=CausalSlot()))
-            index = store[].count
-            store[].count += 1
-        var slot = _SlotPtr(unsafe_from_address=_slot_address(index))
-        slot[].generation += 1
-        slot[].live = True
-        slot[].fitted = False
-        slot[].kind = kind
-        slot[].params = List[Float64](length=count, fill=0.0)
-        for k in range(count):  # small-loop(the state's few NEW words, once per construction)
-            slot[].params[k] = words[k]
-        swap(slot[].nested, nested)  # taken by swap (AGENTS.md part 6), never moved out of an aggregate with ^
-        slot[].scalars = List[Float64]()
-        slot[].blocks = List[CausalBlock]()
-        slot[].result = List[CausalBlock]()
-        return slot[].generation * _INDEX_SPAN + index + 1
-    finally:
-        shared_slot_unlock(lock)
-
-
-def _lookup(handle: Int, release: Bool) raises -> Int:
-    var store = _STORE.get_or_create_ptr()
-    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
-    shared_slot_lock(lock)
-    try:
-        var index = handle % _INDEX_SPAN - 1
-        if handle <= 0 or index < 0 or index >= store[].count:
-            raise Error("NotFittedError: this member state was released or never created")
-        var address = _slot_address(index)
-        var slot = _SlotPtr(unsafe_from_address=address)
-        if not slot[].live or slot[].generation != handle // _INDEX_SPAN:
-            raise Error("NotFittedError: this member state was released or never created")
-        if release:
-            slot[].live = False
-            slot[].fitted = False
-            slot[].params = List[Float64]()
-            slot[].nested = CausalNested()
-            slot[].scalars = List[Float64]()
-            slot[].blocks = List[CausalBlock]()
-            slot[].result = List[CausalBlock]()
-            store[].free.append(index)
-        return address
-    finally:
-        shared_slot_unlock(lock)
+    """A new state holding the NEW words and the nested plan (built here, outside the store's lock)."""
+    var state = CausalSlot()
+    state.kind = kind
+    state.params = List[Float64](length=count, fill=0.0)
+    for k in range(count):  # small-loop(the state's few NEW words, once per construction)
+        state.params[k] = words[k]
+    swap(state.nested, nested)  # taken by swap (AGENTS.md part 6), never moved out of an aggregate with ^
+    return _STORE.mint(state^)
 
 
 # ---------------------------------------------------------------- the inputs (the doors' UNPACK checks)
@@ -629,7 +564,7 @@ def causal_propensity_spec(state: Int) raises -> Tuple[LogitSpec, Float64, Float
     """compute_propensity_score(p_model=<state>) (causal/fn_entry.mojo; audit-p3-f6a-RESULT.md E3A CONTRACT 2): the
     model's admitted fit arguments and member and its clip_bounds, refused in the door's words at the door's point
     (`logit_spec`, `logit_member`, then the scores' `clip_pair`). `state` is the member's state word."""
-    var slot = _SlotPtr(unsafe_from_address=_lookup(state, False))
+    var slot = _SlotPtr(unsafe_from_address=_STORE.lookup(state))
     if slot[].kind != CAUSAL_KIND_PROPENSITY:
         raise Error("TypeError: compute_propensity_score: p_model must be None or a mojolearn "
             + "LogisticRegressionPropensityModel (got " + causal_kind_name(slot[].kind) + ")")
@@ -642,7 +577,7 @@ def causal_propensity_spec(state: Int) raises -> Tuple[LogitSpec, Float64, Float
 def causal_propensity_keep(state: Int, coef: List[Float32], iterations: Int, d: Int) raises:
     """The fit of compute_propensity_score written into the model's state (Python's in-place attributes,
     bindings/causal_ipw_door.mojo:235-238). `state` is the member's state word."""
-    var slot = _SlotPtr(unsafe_from_address=_lookup(state, False))
+    var slot = _SlotPtr(unsafe_from_address=_STORE.lookup(state))
     _propensity_keep_fit(slot, coef, iterations, d)
 
 
@@ -1417,16 +1352,16 @@ def _causal_member(operation: Int, address: Int) raises -> Int:
     if operation == MEMBER_OP_CAPABILITIES:
         if call[].state == 0:
             return _CAPABILITIES
-        var probe = _SlotPtr(unsafe_from_address=_lookup(call[].state, False))
+        var probe = _SlotPtr(unsafe_from_address=_STORE.lookup(call[].state))
         return _capabilities(probe[].kind)
     if operation == MEMBER_OP_NEW:
         _new(call)
         return 0
     if operation == MEMBER_OP_FREE:
-        _ = _lookup(call[].state, True)
+        _ = _STORE.release(call[].state)  # the state's lists are freed here, after the store's unlock
         call[].state = 0
         return 0
-    var slot = _SlotPtr(unsafe_from_address=_lookup(call[].state, False))
+    var slot = _SlotPtr(unsafe_from_address=_STORE.lookup(call[].state))
     if operation == MEMBER_OP_FIT:
         _fit(slot, call)
     elif operation == MEMBER_OP_PREDICT:

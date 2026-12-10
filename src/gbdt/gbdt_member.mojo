@@ -119,7 +119,6 @@ The state is OWNED by its slot in a process-wide store of fixed chunks
 per-row work (the code scan, the NaN scan, the column-major copy, the
 widening cast) splits rows or columns over the host workers.
 """
-from std.sys.info import size_of
 from std.memory import unsafe_memcpy, bitcast
 from std.math import isfinite
 from checks.numerics import GLOBAL_NUMERIC_MODE
@@ -179,7 +178,8 @@ from core.member_families import MEMBER_FAMILY_GBDT
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report, native_descriptor_call
 from metrics.metrics_entry_table import MR_R2
-from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
+from core.shared_slot import shared_slot_lock, shared_slot_unlock
+from core.member_store import MemberStore
 from std.atomic import Atomic, Ordering
 
 # V4 (wave 5 audit A3b): the slot gained `parse_ready` / `resident_ready` / `build_lock` (core/shared_slot.mojo
@@ -191,7 +191,10 @@ from std.atomic import Atomic, Ordering
 # Version 7 (lane fix-slots, 2026-12-06): AUDIT-P3-M-GBDT moved the name from the recorded V6 and left the version at 6.
 # V8, version 8 (lane lack-a, 2026-12-07): the slot gained `fit_loop_ms` (GB_BLOCK_FIT_LOOP_MS, `fit_loop_` through
 # C); a new layout is a new name and version (tools/ops/hand_numbers_slots.tsv is regenerated: RUN OWED).
-comptime _STORE_NAME: StaticString = "MojolearnGbdtMemberStoreV8"
+# V9, version 9 (lane store-rollout, 2026-12-10): the store became core/member_store.mojo
+# MemberStoreTable[GbdtMemberSlot] (generation / live moved from the slot to the store's cell); name and version (9,
+# `_STORE`) moved together.
+comptime _STORE_NAME: StaticString = "MojolearnGbdtMemberStoreV9"
 comptime _ESTIMATOR = "GradientBoosting"
 #: the member kinds (the classes' `_mojolearn_member` words)
 comptime _KIND_CLASSIFIER = 0
@@ -411,8 +414,7 @@ trait GbdtMemberImage:
 
 
 struct GbdtMemberSlot(Copyable, Movable, Defaultable):
-    var generation: Int
-    var live: Bool
+    # the store's words (generation, live) are the cell's (core/member_store.mojo, lane store-rollout 2026-12-10)
     var kind: Int
     var config: GbdtConfig
     var fitted: Bool
@@ -488,8 +490,6 @@ struct GbdtMemberSlot(Copyable, Movable, Defaultable):
     var fit_loop_ms: List[Float64]
 
     def __init__(out self):
-        self.generation = 0
-        self.live = False
         self.kind = _KIND_BOOSTER
         self.config = GbdtConfig()
         self.fitted = False
@@ -536,26 +536,11 @@ struct GbdtMemberSlot(Copyable, Movable, Defaultable):
         self.fit_loop_ms = List[Float64]()
 
 
-struct GbdtMemberStore(Defaultable, Movable):
-    var synchronization: List[Int64]
-    var chunks: List[List[GbdtMemberSlot]]
-    var free: List[Int]
-    var count: Int
-
-    def __init__(out self):
-        self.synchronization = List[Int64](length=2, fill=0)
-        self.chunks = List[List[GbdtMemberSlot]]()
-        self.free = List[Int]()
-        self.count = 0
-
-
+# THE STORE (lane store-rollout, 2026-12-10): core/member_store.mojo, the process this file carried as
+# GbdtMemberStore / _slot_address / _lookup and the store half of _mint (same lock, same handle words, same refusals;
+# FREE's `_clear` still runs first, then the state's lists are freed after the store's unlock).
+comptime _STORE = MemberStore[GbdtMemberSlot, _STORE_NAME, 9, "Gbdt", _CHUNK, _INDEX_SPAN]
 comptime _SlotPtr = MutPointer[GbdtMemberSlot, MutUntrackedOrigin]
-
-
-def _slot_address(index: Int) raises -> Int:
-    # Under the store's lock; a chunk's buffer never grows.
-    var store = SharedSlot[GbdtMemberStore, _STORE_NAME, 8].get_or_create_ptr()
-    return Int(store[].chunks[index // _CHUNK].unsafe_ptr()) + (index % _CHUNK) * size_of[GbdtMemberSlot]()
 
 
 def _clear[I: GbdtMemberImage](slot: _SlotPtr):
@@ -705,7 +690,7 @@ def _host_model_import[I: GbdtMemberImage](call: _CallPtr, words: _F64P, first: 
         cat_map[k] = low | (high << 32)
     var scalars: List[Float64] = [words[at], words[at + 1], words[at + 2], words[at + 3], 0.0, 0.0, 0.0,
                                   Float64(nbytes), 0.0]
-    var slot = _SlotPtr(unsafe_from_address=_lookup(call[].state, False))
+    var slot = _SlotPtr(unsafe_from_address=_STORE.lookup(call[].state))
     var block = call[].block
     var flags = call[].flags
     var x = call[].x
@@ -799,70 +784,23 @@ def _mint(words: _F64P, count: Int) raises -> Int:
         raise Error("member ABI: a GradientBoostingClassifier member fits loss='Logloss'")
     if (kind == _KIND_REGRESSOR or kind == _KIND_FEATURE_FREQ or kind == _KIND_ORDERED) and config.loss != "RMSE":
         raise Error("member ABI: a " + _name(kind) + " member fits loss='RMSE'")
-    var store = SharedSlot[GbdtMemberStore, _STORE_NAME, 8].get_or_create_ptr()
-    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
-    shared_slot_lock(lock)
-    try:
-        var index = -1
-        if len(store[].free) > 0:
-            index = store[].free.pop()
-        else:
-            if store[].count >= _INDEX_SPAN - 1:
-                raise Error("RuntimeError: mojolearn: too many live Gbdt member states")
-            if store[].count == len(store[].chunks) * _CHUNK:
-                store[].chunks.append(List[GbdtMemberSlot](length=_CHUNK, fill=GbdtMemberSlot()))
-            index = store[].count
-            store[].count += 1
-        var slot = _SlotPtr(unsafe_from_address=_slot_address(index))
-        slot[].generation += 1
-        slot[].live = True
-        slot[].kind = kind
-        slot[].config = config^
-        slot[].cat_given = cat^
-        slot[].hot_given = hot^
-        slot[].ff_sources = sources^
-        slot[].ff_rate = ff_rate
-        slot[].ff_l2 = ff_l2
-        slot[].ff_seed = ff_seed
-        slot[].od_trees = od_trees
-        slot[].od_depth = od_depth
-        slot[].od_border = od_border
-        slot[].od_rate = od_rate
-        slot[].od_l2 = od_l2
-        slot[].fitted = False
-        slot[].resident = -1
-        slot[].resident_ready = 0
-        slot[].parse_ready = 0
-        slot[].host_parsed = None
-        return slot[].generation * _INDEX_SPAN + index + 1
-    finally:
-        shared_slot_unlock(lock)
-
-
-def _lookup(handle: Int, release: Bool) raises -> Int:
-    """The slot address of a live handle; a released, foreign or made-up
-    handle is refused. A released slot's fitted state is dropped by the
-    caller (`_clear`) before the release."""
-    var store = SharedSlot[GbdtMemberStore, _STORE_NAME, 8].get_or_create_ptr()
-    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
-    shared_slot_lock(lock)
-    try:
-        var index = handle % _INDEX_SPAN - 1
-        if handle <= 0 or index < 0 or index >= store[].count:
-            raise Error("NotFittedError: this member state was released or never created")
-        var address = _slot_address(index)
-        var slot = _SlotPtr(unsafe_from_address=address)
-        if not slot[].live or slot[].generation != handle // _INDEX_SPAN:
-            raise Error("NotFittedError: this member state was released or never created")
-        if release:
-            slot[].live = False
-            slot[].config = GbdtConfig()
-            slot[].cat_given = List[Int]()
-            slot[].hot_given = List[Int]()
-            store[].free.append(index)
-        return address
-    finally:
-        shared_slot_unlock(lock)
+    # the state is built here, outside the store's lock (a default state is unfitted, with no resident model and
+    # nothing parsed), then minted (core/member_store.mojo)
+    var state = GbdtMemberSlot()
+    state.kind = kind
+    state.config = config^
+    state.cat_given = cat^
+    state.hot_given = hot^
+    state.ff_sources = sources^
+    state.ff_rate = ff_rate
+    state.ff_l2 = ff_l2
+    state.ff_seed = ff_seed
+    state.od_trees = od_trees
+    state.od_depth = od_depth
+    state.od_border = od_border
+    state.od_rate = od_rate
+    state.od_l2 = od_l2
+    return _STORE.mint(state^)
 
 
 def _whole(call: _CallPtr) raises:
@@ -3315,7 +3253,7 @@ def _member[I: GbdtMemberImage](operation: Int, address: Int) raises -> Int:
             # The family's union: the booster's widest kind and the classifier.
             return (_capabilities(_KIND_BOOSTER, String("MultiClass")) | _capabilities(_KIND_CLASSIFIER, String("Logloss"))
                     | _fold_caps(_KIND_BOOSTER, call))
-        var asked = _SlotPtr(unsafe_from_address=_lookup(call[].state, False))
+        var asked = _SlotPtr(unsafe_from_address=_STORE.lookup(call[].state))
         return _capabilities(asked[].kind, asked[].config.loss) | _fold_caps(asked[].kind, call)
     if operation == MEMBER_OP_NEW:
         if not call[].params:
@@ -3330,16 +3268,16 @@ def _member[I: GbdtMemberImage](operation: Int, address: Int) raises -> Int:
                 try:
                     _host_model_import[I](call, words, model[0], model[1])
                 except error:
-                    var made = _SlotPtr(unsafe_from_address=_lookup(call[].state, False))
+                    var made = _SlotPtr(unsafe_from_address=_STORE.lookup(call[].state))
                     _clear[I](made)
-                    _ = _lookup(call[].state, True)
+                    _ = _STORE.release(call[].state)  # the state's lists are freed here, after the store's unlock
                     call[].state = 0
                     raise error^
         return 0
     if operation == MEMBER_OP_FREE:
-        var held = _SlotPtr(unsafe_from_address=_lookup(call[].state, False))
+        var held = _SlotPtr(unsafe_from_address=_STORE.lookup(call[].state))
         _clear[I](held)
-        _ = _lookup(call[].state, True)
+        _ = _STORE.release(call[].state)  # the state's lists are freed here, after the store's unlock
         call[].state = 0
         return 0
     if operation == MEMBER_OP_OUTPUTS:
@@ -3351,7 +3289,7 @@ def _member[I: GbdtMemberImage](operation: Int, address: Int) raises -> Int:
         var dim = 0
         var classes = 0
         if call[].state != 0:
-            var known = _SlotPtr(unsafe_from_address=_lookup(call[].state, False))
+            var known = _SlotPtr(unsafe_from_address=_STORE.lookup(call[].state))
             loss = known[].config.loss
             kind = known[].kind
             if known[].fitted:
@@ -3421,7 +3359,7 @@ def _member[I: GbdtMemberImage](operation: Int, address: Int) raises -> Int:
             member_unsupported(_ESTIMATOR, call[].flags)
         call[].classes = classes
         return 0
-    var slot = _SlotPtr(unsafe_from_address=_lookup(call[].state, False))
+    var slot = _SlotPtr(unsafe_from_address=_STORE.lookup(call[].state))
     # THE TABLE X (lane old-python-core r2 F8): its categorical columns' keys, once per call (`_table_keys`); one
     # compare for every other caller. `table_keys` holds a gathered block past the operation below.
     var table_keys = List[UInt64]()
@@ -3483,5 +3421,4 @@ def gbdt_member_publish_image[I: GbdtMemberImage](vendor: StaticString) raises:
     var word = gbdt_vendor_word(vendor)
     if word < 0:
         return
-    var store = SharedSlot[GbdtMemberStore, _STORE_NAME, 8].get_or_create_ptr()
-    member_publish[MEMBER_FAMILY_GBDT](Int(GLOBAL_NUMERIC_MODE), word, Int(store), gbdt_member_v2[I])
+    member_publish[MEMBER_FAMILY_GBDT](Int(GLOBAL_NUMERIC_MODE), word, _STORE.store_address(), gbdt_member_v2[I])

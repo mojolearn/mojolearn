@@ -36,7 +36,6 @@ OWNED here, in a process-wide store of fixed chunks (the core/manifold_member.mo
 file; the store is one process slot by name, so the copies share it. SERIAL BY NATURE here: the store's bookkeeping
 and the block copies of an import; the factor and the solve are the entries' own parallel work.
 """
-from std.sys.info import size_of
 from std.memory import unsafe_memcpy, bitcast
 from core.member_abi import (
     MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64,
@@ -49,7 +48,7 @@ from core.member_abi import (
 from core.member_families import MEMBER_FAMILY_CHOLESKY
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
-from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
+from core.member_store import MemberStore
 from gaussian_process.gp_native_api import GPDriver, GPCholFactorRequest, GPCholSolveRequest
 from core.neural_descriptor_run import neural_descriptor_record_call
 from x_decomp.linalg_ops_lowbit_run import LIN_OP_CHOL_FACTOR, LIN_OP_CHOL_SOLVE, LIN_OP_ON_LOADED, LIN_OP_CHOL_JITTER
@@ -84,8 +83,7 @@ comptime _EST = "Cholesky"
 
 
 struct CholeskyMemberSlot(Copyable, Movable, Defaultable):
-    var generation: Int
-    var live: Bool
+    # the store's words (generation, live) are the cell's (core/member_store.mojo, lane store-rollout 2026-12-10)
     var fitted: Bool
     var params: List[Float64]
     var scalars: List[Float64]      # CHOLESKY_SCALAR_COUNT words once fitted (or imported)
@@ -93,8 +91,6 @@ struct CholeskyMemberSlot(Copyable, Movable, Defaultable):
     var factor_rows: Int            # rows of an imported factor block (checked at DONE)
 
     def __init__(out self):
-        self.generation = 0
-        self.live = False
         self.fitted = False
         self.params = List[Float64]()
         self.scalars = List[Float64]()
@@ -102,87 +98,24 @@ struct CholeskyMemberSlot(Copyable, Movable, Defaultable):
         self.factor_rows = 0
 
 
-struct CholeskyMemberStore(Defaultable, Movable):
-    var synchronization: List[Int64]
-    var chunks: List[List[CholeskyMemberSlot]]
-    var free: List[Int]
-    var count: Int
-
-    def __init__(out self):
-        # Side-effect-free even when the process slot's initializers race.
-        self.synchronization = List[Int64](length=2, fill=0)
-        self.chunks = List[List[CholeskyMemberSlot]]()
-        self.free = List[Int]()
-        self.count = 0
-
-
-# Name V<n> and version made equal (lane fix-slots, 2026-12-06): the layout is unchanged; the lower of the two moved up.
-comptime _STORE = SharedSlot[CholeskyMemberStore, "MojolearnCholeskyMemberStoreV2", 2]
+# THE STORE (lane store-rollout, 2026-12-10): core/member_store.mojo, the process this file carried as
+# CholeskyMemberStore / _slot_address / _lookup and the store half of _mint (same lock, same handle words, same
+# refusals; FREE's cleared lists are freed after the unlock). V3: the store became
+# MemberStoreTable[CholeskyMemberSlot] (generation / live moved from the slot to the store's cell); name and version
+# moved together.
+comptime _STORE = MemberStore[CholeskyMemberSlot, "MojolearnCholeskyMemberStoreV3", 3, "Cholesky", _CHUNK, _INDEX_SPAN]
 comptime _SlotPtr = MutPointer[CholeskyMemberSlot, MutUntrackedOrigin]
 comptime _CallPtr = MutPointer[MemberCall, MutUntrackedOrigin]
 
 
-def _slot_address(index: Int) raises -> Int:
-    # Under the store's lock; a chunk's buffer never grows.
-    var store = _STORE.get_or_create_ptr()
-    return Int(store[].chunks[index // _CHUNK].unsafe_ptr()) + (index % _CHUNK) * size_of[CholeskyMemberSlot]()
-
-
 def _mint(words: _F64P, count: Int) raises -> Int:
-    var store = _STORE.get_or_create_ptr()
-    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
-    shared_slot_lock(lock)
-    try:
-        var index = -1
-        if len(store[].free) > 0:
-            index = store[].free.pop()
-        else:
-            if store[].count >= _INDEX_SPAN - 1:
-                raise Error("RuntimeError: mojolearn: too many live Cholesky member states")
-            if store[].count == len(store[].chunks) * _CHUNK:
-                store[].chunks.append(List[CholeskyMemberSlot](length=_CHUNK, fill=CholeskyMemberSlot()))
-            index = store[].count
-            store[].count += 1
-        var slot = _SlotPtr(unsafe_from_address=_slot_address(index))
-        slot[].generation += 1
-        slot[].live = True
-        slot[].fitted = False
-        var params = List[Float64](length=count, fill=0.0)
-        for i in range(count):  # small-loop(params: the four NEW words)
-            params[i] = words[i]
-        slot[].params = params^
-        slot[].scalars = List[Float64]()
-        slot[].factor = List[Float32]()
-        slot[].factor_rows = 0
-        return slot[].generation * _INDEX_SPAN + index + 1
-    finally:
-        shared_slot_unlock(lock)
-
-
-def _lookup(handle: Int, release: Bool) raises -> Int:
-    """The slot address of a live handle; a released, foreign or made-up
-    handle is refused (never a stale read)."""
-    var store = _STORE.get_or_create_ptr()
-    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
-    shared_slot_lock(lock)
-    try:
-        var index = handle % _INDEX_SPAN - 1
-        if handle <= 0 or index < 0 or index >= store[].count:
-            raise Error("NotFittedError: this member state was released or never created")
-        var address = _slot_address(index)
-        var slot = _SlotPtr(unsafe_from_address=address)
-        if not slot[].live or slot[].generation != handle // _INDEX_SPAN:
-            raise Error("NotFittedError: this member state was released or never created")
-        if release:
-            slot[].live = False
-            slot[].fitted = False
-            slot[].scalars = List[Float64]()
-            slot[].factor = List[Float32]()
-            slot[].params = List[Float64]()
-            store[].free.append(index)
-        return address
-    finally:
-        shared_slot_unlock(lock)
+    """A new state holding the NEW words (built here, outside the store's lock)."""
+    var state = CholeskyMemberSlot()
+    var params = List[Float64](length=count, fill=0.0)
+    for i in range(count):  # small-loop(params: the four NEW words)
+        params[i] = words[i]
+    state.params = params^
+    return _STORE.mint(state^)
 
 
 def _dense(view: MemberMatrix, what: String) raises:
@@ -385,7 +318,7 @@ def _cholesky_member(operation: Int, address: Int) raises -> Int:
         call[].state = _mint(words, CHOLESKY_PARAM_COUNT)
         return 0
     if operation == MEMBER_OP_FREE:
-        _ = _lookup(call[].state, True)
+        _ = _STORE.release(call[].state)  # the state's lists are freed here, after the store's unlock
         call[].state = 0
         return 0
     if operation == MEMBER_OP_OUTPUTS:
@@ -404,13 +337,13 @@ def _cholesky_member(operation: Int, address: Int) raises -> Int:
             # operation 8" because the sizing ran first. One compare more for a refused sizing only. Owed-core audit:
             # in `_solve`'s ORDER (not fitted, then B's rows, then its columns: `_solve_b_shape`); it refused the column
             # first, so a 5 x 0 B on a 3 x 3 factor, or an unfitted state, got the wrong words
-            var held = _SlotPtr(unsafe_from_address=_lookup(call[].state, False))
+            var held = _SlotPtr(unsafe_from_address=_STORE.lookup(call[].state))
             if not held[].fitted:
                 raise Error("ValueError: mojolearn Cholesky: call fit before solve")
             _solve_b_shape(Int(held[].scalars[0]), call[].x.rows, call[].x.cols)
             raise Error("ValueError: mojolearn Cholesky: B must have at least one column")  # (unreached: cols is 0)
         member_unsupported(_EST, operation)
-    var slot = _SlotPtr(unsafe_from_address=_lookup(call[].state, False))
+    var slot = _SlotPtr(unsafe_from_address=_STORE.lookup(call[].state))
     if operation == MEMBER_OP_FIT:
         _fit(slot, call)
     elif operation == MEMBER_OP_PREDICT and (call[].flags & MEMBER_FAMILY_QUERY) != 0:

@@ -39,7 +39,7 @@ from_nmtran, to_nmtran, the nm_* attributes and nmtran_spec_ are served (lane la
 NLME_BLOCK_NM_FIRST).
 
 SECOND BINARY: compiled into the C library only. Its state store is a process slot by name,
-`MojolearnNlmeMemberStoreV3` (a handle of another library's store is refused by the generation check of its own
+`MojolearnNlmeMemberStoreV4` (core/member_store.mojo; a handle of another library's store is refused by the generation check of its own
 store); the device column's DeviceContext is the family's one named slot (nlme/device_backend.mojo), shared safely
 with a Python image of the family in the same process, as every nlme GPU image shares it today. Nothing here
 publishes a member entry or a unit table (the unit tables are the Python images'; this library calls the columns'
@@ -50,7 +50,6 @@ over the model's parameters) and runs `nlme_request` once, as the door's `_parse
 split once (one parallel pass over the rows); the fitted blocks are the door's PACK arrays, built once per fit.
 Nothing per record in a serial loop; nothing per subject on the host but what the columns do.
 """
-from std.sys.info import size_of
 from std.memory import unsafe_memcpy
 from core.member_abi import MEMBER_GIL_FREE
 from core.member_abi import (
@@ -63,7 +62,7 @@ from core.member_abi import (
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
-from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
+from core.member_store import MemberStore
 from nlme.fit import NlmeColumn
 from nlme.host_column import NlmeHostColumn
 from nlme.device_column import NlmeDeviceColumn
@@ -139,8 +138,7 @@ comptime _NOT_FITTED = "NotFittedError: This NonlinearMixedEffects instance is n
 
 
 struct NlmeMemberSlot(Copyable, Movable, Defaultable):
-    var generation: Int
-    var live: Bool
+    # the store's words (generation, live) are the cell's (core/member_store.mojo, lane store-rollout 2026-12-10)
     var words: List[Float64]
     var fitted: Bool
     var imported: List[Bool]       # a restore's blocks seen (NLME_BLOCK_COUNT)
@@ -167,8 +165,6 @@ struct NlmeMemberSlot(Copyable, Movable, Defaultable):
     var nm_walk_words: List[Float64]  # leftovers3: the save walk's FAMILY + 40 (built at its export)
 
     def __init__(out self):
-        self.generation = 0
-        self.live = False
         self.words = List[Float64]()
         self.fitted = False
         self.imported = List[Bool]()
@@ -194,77 +190,21 @@ struct NlmeMemberSlot(Copyable, Movable, Defaultable):
         self.nm_walk_words = List[Float64]()
 
 
-struct NlmeMemberStore(Defaultable, Movable):
-    var synchronization: List[Int64]
-    var chunks: List[List[NlmeMemberSlot]]
-    var free: List[Int]
-    var count: Int
-
-    def __init__(out self):
-        # Side-effect-free even when the process slot's initializers race.
-        self.synchronization = List[Int64](length=2, fill=0)
-        self.chunks = List[List[NlmeMemberSlot]]()
-        self.free = List[Int]()
-        self.count = 0
-
-
+# THE STORE (lane store-rollout, 2026-12-10): core/member_store.mojo, the process this file carried as
+# NlmeMemberStore / _slot_address / _lookup and the store half of _mint (same lock, same handle words, same refusals;
+# FREE's state is freed after the unlock; chunk 64 kept). V4: the store became MemberStoreTable[NlmeMemberSlot]
+# (generation / live moved from the slot to the store's cell); name and version moved together.
 # V3 / version 3 (hand-numbers, 2026-12-08): NlmeMemberSlot gained the NONMEM words `nm_text` .. `nm_walk_words`,
 # which moved neither name nor version (core/shared_slot.mojo THE RULE; the name now carries the version).
-comptime _STORE = SharedSlot[NlmeMemberStore, "MojolearnNlmeMemberStoreV3", 3]
+comptime _STORE = MemberStore[NlmeMemberSlot, "MojolearnNlmeMemberStoreV4", 4, "NLME", _CHUNK, _INDEX_SPAN]
 comptime _SlotPtr = MutPointer[NlmeMemberSlot, MutUntrackedOrigin]
 
 
-def _slot_address(index: Int) raises -> Int:
-    # Under the store's lock; a chunk's buffer never grows.
-    var store = _STORE.get_or_create_ptr()
-    return Int(store[].chunks[index // _CHUNK].unsafe_ptr()) + (index % _CHUNK) * size_of[NlmeMemberSlot]()
-
-
 def _mint(var words: List[Float64]) raises -> Int:
-    var store = _STORE.get_or_create_ptr()
-    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
-    shared_slot_lock(lock)
-    try:
-        var index = -1
-        if len(store[].free) > 0:
-            index = store[].free.pop()
-        else:
-            if store[].count >= _INDEX_SPAN - 1:
-                raise Error("RuntimeError: mojolearn: too many live NLME member states")
-            if store[].count == len(store[].chunks) * _CHUNK:
-                store[].chunks.append(List[NlmeMemberSlot](length=_CHUNK, fill=NlmeMemberSlot()))
-            index = store[].count
-            store[].count += 1
-        var slot = _SlotPtr(unsafe_from_address=_slot_address(index))
-        slot[].generation += 1
-        slot[].live = True
-        slot[].words = words^
-        return slot[].generation * _INDEX_SPAN + index + 1
-    finally:
-        shared_slot_unlock(lock)
-
-
-def _lookup(handle: Int, release: Bool) raises -> Int:
-    """The slot address of a live handle; a released, foreign or made-up handle is refused (never a stale read)."""
-    var store = _STORE.get_or_create_ptr()
-    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
-    shared_slot_lock(lock)
-    try:
-        var index = handle % _INDEX_SPAN - 1
-        if handle <= 0 or index < 0 or index >= store[].count:
-            raise Error("NotFittedError: this member state was released or never created")
-        var address = _slot_address(index)
-        var slot = _SlotPtr(unsafe_from_address=address)
-        if not slot[].live or slot[].generation != handle // _INDEX_SPAN:
-            raise Error("NotFittedError: this member state was released or never created")
-        if release:
-            var empty = NlmeMemberSlot()
-            empty.generation = slot[].generation
-            slot[] = empty^
-            store[].free.append(index)
-        return address
-    finally:
-        shared_slot_unlock(lock)
+    """A new state holding the NEW words (built here, outside the store's lock)."""
+    var state = NlmeMemberSlot()
+    state.words = words^
+    return _STORE.mint(state^)
 
 
 # ---------------------------------------------------------------- the operations
@@ -833,13 +773,13 @@ def _nlme_member(operation: Int, address: Int) raises -> Int:
             _nul_ended(spec, nmtran_words_text(words, 4))
         call[].state = _mint(words^)
         if text.byte_length() > 0:
-            var slot = _SlotPtr(unsafe_from_address=_lookup(call[].state, False))
+            var slot = _SlotPtr(unsafe_from_address=_STORE.lookup(call[].state))
             slot[].nm_text = text^
             slot[].nm_base = base^
             swap(slot[].nm_spec, spec)
         return 0
     if operation == MEMBER_OP_FREE:
-        _ = _lookup(call[].state, True)
+        _ = _STORE.release(call[].state)  # the state's lists are freed here, after the store's unlock
         call[].state = 0
         return 0
     if operation == MEMBER_OP_OUTPUTS:
@@ -860,7 +800,7 @@ def _nlme_member(operation: Int, address: Int) raises -> Int:
         call[].classes = 0
         call[].out_dtype = MEMBER_F32
         return 0
-    var slot = _SlotPtr(unsafe_from_address=_lookup(call[].state, False))
+    var slot = _SlotPtr(unsafe_from_address=_STORE.lookup(call[].state))
     if operation == MEMBER_OP_FIT:
         _column_fit(slot, call)
     elif operation == MEMBER_OP_PREDICT and (call[].flags & MEMBER_FAMILY_QUERY) == 0:

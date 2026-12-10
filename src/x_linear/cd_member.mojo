@@ -57,7 +57,6 @@ The fitted state is OWNED here, in a process-wide store of fixed chunks (the
 linear member's form); the lock covers only mint, free and the handle lookup.
 Serial by nature here: the store's bookkeeping.
 """
-from std.sys.info import size_of
 from std.memory import unsafe_memcpy
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
@@ -80,7 +79,7 @@ from core.member_fold_x import (
 )
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
-from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
+from core.member_store import MemberStore
 from x_linear.door_run import XlCdFitRequest, XlCdPredictRequest, xl_cd_fit_run, xl_cd_predict_run
 from glm.linear_score_run import member_r2_score, member_r2_score_slot
 
@@ -94,8 +93,7 @@ comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
 
 
 struct CdMemberSlot(Copyable, Movable, Defaultable):
-    var generation: Int
-    var live: Bool
+    # the store's words (generation, live) are the cell's (core/member_store.mojo, lane store-rollout 2026-12-10)
     var params: List[Float64]
     var fitted: Bool
     var features: Int
@@ -104,8 +102,6 @@ struct CdMemberSlot(Copyable, Movable, Defaultable):
     var scalars: List[Float64]
 
     def __init__(out self):
-        self.generation = 0
-        self.live = False
         self.params = List[Float64]()
         self.fitted = False
         self.features = 0
@@ -119,76 +115,20 @@ struct CdMemberSlot(Copyable, Movable, Defaultable):
         self.scalars = List[Float64]()
 
 
-struct CdMemberStore(Defaultable, Movable):
-    var synchronization: List[Int64]
-    var chunks: List[List[CdMemberSlot]]
-    var free: List[Int]
-    var count: Int
-
-    def __init__(out self):
-        # Side-effect-free even when the process slot's initializers race.
-        self.synchronization = List[Int64](length=2, fill=0)
-        self.chunks = List[List[CdMemberSlot]]()
-        self.free = List[Int]()
-        self.count = 0
-
-
-comptime _STORE = SharedSlot[CdMemberStore, "MojolearnCdMemberStoreV2", 2]
+# THE STORE (lane store-rollout, 2026-12-10): core/member_store.mojo, the process this file carried as CdMemberStore /
+# _slot_address / _lookup and the store half of _mint (same lock, same handle words, same refusals; FREE's state is
+# freed after the unlock). V3: the store became MemberStoreTable[CdMemberSlot] (generation / live moved from the slot
+# to the store's cell); name and version moved together.
+comptime _STORE = MemberStore[CdMemberSlot, "MojolearnCdMemberStoreV3", 3, "coordinate-descent", _CHUNK, _INDEX_SPAN]
 comptime _SlotP = MutPointer[CdMemberSlot, MutUntrackedOrigin]
 comptime _CallP = MutPointer[MemberCall, MutUntrackedOrigin]
 
 
-def _slot_address(index: Int) raises -> Int:
-    # Under the store's lock; a chunk never grows, so the address stays valid.
-    var store = _STORE.get_or_create_ptr()
-    return Int(store[].chunks[index // _CHUNK].unsafe_ptr()) + (index % _CHUNK) * size_of[CdMemberSlot]()
-
-
 def _mint(var params: List[Float64]) raises -> Int:
-    var store = _STORE.get_or_create_ptr()
-    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
-    shared_slot_lock(lock)
-    try:
-        var index = -1
-        if len(store[].free) > 0:
-            index = store[].free.pop()
-        else:
-            if store[].count >= _INDEX_SPAN - 1:
-                raise Error("RuntimeError: mojolearn: too many live coordinate-descent member states")
-            if store[].count == len(store[].chunks) * _CHUNK:
-                store[].chunks.append(List[CdMemberSlot](length=_CHUNK, fill=CdMemberSlot()))
-            index = store[].count
-            store[].count += 1
-        var slot = _SlotP(unsafe_from_address=_slot_address(index))
-        slot[].generation += 1
-        slot[].live = True
-        slot[].params = params^
-        slot[].forget()
-        return slot[].generation * _INDEX_SPAN + index + 1
-    finally:
-        shared_slot_unlock(lock)
-
-
-def _lookup(handle: Int, release: Bool) raises -> Int:
-    """The slot address of a live handle; a stale or foreign handle is refused."""
-    var store = _STORE.get_or_create_ptr()
-    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
-    shared_slot_lock(lock)
-    try:
-        var index = handle % _INDEX_SPAN - 1
-        if handle <= 0 or index < 0 or index >= store[].count:
-            raise Error("NotFittedError: this member state was released or never created")
-        var address = _slot_address(index)
-        var slot = _SlotP(unsafe_from_address=address)
-        if not slot[].live or slot[].generation != handle // _INDEX_SPAN:
-            raise Error("NotFittedError: this member state was released or never created")
-        if release:
-            slot[].live = False
-            slot[].forget()
-            store[].free.append(index)
-        return address
-    finally:
-        shared_slot_unlock(lock)
+    """A new state holding the parameter words (built here, outside the store's lock; a default state is forgotten)."""
+    var state = CdMemberSlot()
+    state.params = params^
+    return _STORE.mint(state^)
 
 
 def _name(slot: _SlotP) -> String:
@@ -379,7 +319,7 @@ def _cd_member(operation: Int, address: Int) raises -> Int:
     var call = _CallP(unsafe_from_address=address)
     if operation == MEMBER_OP_CAPABILITIES:
         if call[].state != 0:
-            _ = _lookup(call[].state, False)
+            _ = _STORE.lookup(call[].state)
             if not call[].route.has_fifth:
                 # score is the metrics image's R^2 entry: refused at RUN
                 # without it on the route, so not advertised.
@@ -399,20 +339,20 @@ def _cd_member(operation: Int, address: Int) raises -> Int:
         call[].state = _mint(params^)
         return 0
     if operation == MEMBER_OP_FREE:
-        _ = _lookup(call[].state, True)
+        _ = _STORE.release(call[].state)  # the state's lists are freed here, after the store's unlock
         call[].state = 0
         return 0
     if operation == MEMBER_OP_OUTPUTS:
         # One target column for every kind, with or without a state.
         if call[].state != 0:
-            _ = _lookup(call[].state, False)
+            _ = _STORE.lookup(call[].state)
         if call[].flags != MEMBER_OP_PREDICT:
             member_unsupported("Lasso / ElasticNet", call[].flags)
         call[].out_cols = 1
         call[].out_dtype = MEMBER_F32
         call[].classes = 0
         return 0
-    var slot = _SlotP(unsafe_from_address=_lookup(call[].state, False))
+    var slot = _SlotP(unsafe_from_address=_STORE.lookup(call[].state))
     if (call[].row_index.rows > 0 and call[].column_index.rows == 0 and call[].route.device == DEVICE_GPU
             and (operation == MEMBER_OP_FIT or operation == MEMBER_OP_PREDICT or operation == MEMBER_OP_SCORE)):
         _fold_op(slot, call, operation)
