@@ -168,7 +168,8 @@ for e in _RECORDS["E"]  # driver-loop: over the estimator records (once, at load
     push!(CASES, (estimator = name, fixture = get(e, "fixture", "shared"),
                   param = r === nothing ? nothing : r["param"], value = value,
                   stage = r === nothing ? nothing : get(r, "stage", ""), text = r === nothing ? nothing : get(r, "text", ""),
-                  construct = construct, fit_keywords = keywords, before_fit = get(e, "before_fit", nothing),
+                  construct = construct, fit_keywords = keywords,
+                  before_fit = get(e, "before_fit", nothing) === nothing ? nothing : e["before_fit_method"],
                   unknown_keyword = get(e, "unknown_keyword", ""), labels = get(e, "labels", false) === true,
                   targets = Int(get(e, "targets", 0)), digest = get(e, "digest", false) === true,
                   fit_form = get(e, "fit_form", "xy"), gpu_only = get(e, "gpu_only", false) === true,
@@ -350,14 +351,15 @@ end
 fit_case!(m, X, y; kw...) = y === nothing ? fit!(m, X; kw...) : fit!(m, X, y; kw...)
 
 # THE CASE'S CONFORMANCE FIT (lane SFIX-CORE / W2-GEN feature 15, as capi/tests/capi_smoke.c `case_fit_call` runs it):
-# every fit of the case first runs its X-less, keyword-free PARTIAL_FIT when the case names one (`before_fit`:
-# AutoARIMA's search), and passes the case's fit keywords (`fit_keywords`: OrderedRMSE's permutation, NLME's AMT) before
-# the test's own
+# every fit of the case first runs its X-less, keyword-free PARTIAL_FIT when the case names one (`before_fit`: the
+# entry's `before_fit_method`, AutoARIMA's "search", called by its name; lane last-g2: was a scan of the estimator's
+# methods for the PARTIAL_FIT op), and passes the case's fit keywords (`fit_keywords`: OrderedRMSE's permutation, NLME's
+# AMT) before the test's own
 case_keywords(case) = get(case, :fit_keywords, Pair{Symbol,Any}[])
 function before_fit!(case, m)
     get(case, :before_fit, nothing) === nothing && return m
-    i = findfirst(s -> s.estimator == case.estimator && s.op == Mojolearn._OP_PARTIAL_FIT, Mojolearn._METHODS)
-    i === nothing && error("$(case.estimator): its case runs a PARTIAL_FIT first, which the package does not offer")
+    i = findfirst(s -> s.estimator == case.estimator && s.name == case.before_fit, Mojolearn._METHODS)
+    i === nothing && error("$(case.estimator): its case runs $(case.before_fit) first, which the package does not offer")
     Mojolearn._fit!(m, Mojolearn._METHODS[i], nothing, nothing, nothing, NamedTuple())
     return m
 end

@@ -215,7 +215,8 @@ mlc_build_cases <- function(file) {
     cases[[length(cases) + 1L]] <- list(
       estimator = name, fixture = if (is.null(e$fixture)) "shared" else e$fixture,
       param = r$param, value = value, stage = r$stage, text = r$text,
-      construct = construct$value, fit_keywords = keywords$value, before_fit = e$before_fit,
+      construct = construct$value, fit_keywords = keywords$value,
+      before_fit = if (is.null(e$before_fit)) NULL else e$before_fit_method,
       unknown_keyword = if (is.null(e$unknown_keyword)) "" else e$unknown_keyword, labels = isTRUE(e$labels),
       targets = as.integer(if (is.null(e$targets)) 0L else e$targets), digest = isTRUE(e$digest),
       fit_form = if (is.null(e$fit_form)) "xy" else e$fit_form, gpu_only = isTRUE(e$gpu_only),

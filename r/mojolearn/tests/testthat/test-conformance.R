@@ -57,17 +57,15 @@ case_xy <- function(case, fx) {
   list(X = X, y = y)
 }
 
-# The X-less PARTIAL_FIT method a case's fit needs first (the case's before_fit: AutoARIMA's search), by the core's
-# answer for each offered method (op MOJOLEARN_OP_PARTIAL_FIT, input no X); NULL when the case names none.
+# The X-less PARTIAL_FIT method a case's fit needs first (the case's before_fit: the entry's `before_fit_method`,
+# AutoARIMA's "search"), by its name; NULL when the case names none. (Lane last-g2: was a scan of the offered methods
+# for the core's op MOJOLEARN_OP_PARTIAL_FIT and the no-X input bit.)
 case_before_method <- function(case) {
   if (is.null(case$before_fit)) return(NULL)
-  for (name in names(mojolearn:::.ml_estimators[[case$estimator]]$methods)) {
-    m <- .Call(mojolearn:::C_ml_method, case$estimator, name)
-    if (m[[1L]] == mojolearn:::.ml_op_partial_fit && mojolearn:::.ml_bit(m[[3L]], mojolearn:::.ml_inputs[["no_x"]])) {
-      return(name)
-    }
+  if (!(case$before_fit %in% names(mojolearn:::.ml_estimators[[case$estimator]]$methods))) {
+    stop(sprintf("%s: its case runs %s first, and R does not offer it", case$estimator, case$before_fit))
   }
-  stop(sprintf("%s: its case runs an X-less partial fit first, and R offers none", case$estimator))
+  case$before_fit
 }
 
 # EVERY FIT OF A CASE (capi/tests/capi_smoke.c case_fit_call; lane audit-w2-gen: the replay passed neither): first the
