@@ -861,8 +861,16 @@ def _out_ref(case, ref, what, call):
 PAIRS = "<pairs>"
 
 
+#: a field of a NESTED answer: a tuple's or list's item by its number, then its own fields ("0", "1.seed", "2.0"):
+#: the core nests a method's tuple / list answer (core10 K1-K5; the first run's RESULT of Generator.dropout held the
+#: fields 0, 1.seed, 1.stream, ...), which the manifest's flat output names do not spell. The runner finds the field
+#: at run time or fails the case; the validator cannot know the nesting, so it takes the path's form.
+NESTED_RE = re.compile(r"^[0-9]+(\.[A-Za-z0-9_]+)*$")
+
+
 def _has_output(names, name):
-    return names is None or name in names or (PAIRS in names and PAIRS_RE.match(name) is not None)
+    return names is None or name in names or (PAIRS in names and PAIRS_RE.match(name) is not None) \
+        or NESTED_RE.match(name) is not None
 
 
 def _selection(case, x, prefix, call):
