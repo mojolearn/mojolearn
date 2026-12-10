@@ -11281,7 +11281,7 @@ const _T_ParameterGrid = Dict{String,String}("param_grid" => "dict|list")
 _param_types(::Type{Estimator{:ParameterGrid}}) = _T_ParameterGrid
 _readings(::Type{Estimator{:ParameterGrid}}) = Dict{String,String}("param_grid" => "param_grid")
 _tree_params(::Type{Estimator{:ParameterGrid}}) = ("param_grid",)
-const _M_ParameterGrid___len__ = _Method("ParameterGrid", "__len__", :none, _NO_TYPES)
+const _M_ParameterGrid___len__ = _Method("ParameterGrid", "__len__", :none, _NO_TYPES; call = :result)
 Base.length(model::ParameterGrid) = _protocol_length(model, _M_ParameterGrid___len__)
 const _M_ParameterGrid___iter__ = _Method("ParameterGrid", "__iter__", :none, _NO_TYPES; call = :result)
 Base.iterate(model::ParameterGrid, st = nothing) = _protocol_iterate(model, _M_ParameterGrid___iter__, st)
@@ -11294,7 +11294,7 @@ const _T_ParameterSampler = Dict{String,String}("param_distributions" => "dict|l
 _param_types(::Type{Estimator{:ParameterSampler}}) = _T_ParameterSampler
 _readings(::Type{Estimator{:ParameterSampler}}) = Dict{String,String}("param_distributions" => "param_grid")
 _tree_params(::Type{Estimator{:ParameterSampler}}) = ("param_distributions",)
-const _M_ParameterSampler___len__ = _Method("ParameterSampler", "__len__", :none, _NO_TYPES)
+const _M_ParameterSampler___len__ = _Method("ParameterSampler", "__len__", :none, _NO_TYPES; call = :result)
 Base.length(model::ParameterSampler) = _protocol_length(model, _M_ParameterSampler___len__)
 const _M_ParameterSampler___iter__ = _Method("ParameterSampler", "__iter__", :none, _NO_TYPES; call = :result)
 Base.iterate(model::ParameterSampler, st = nothing) = _protocol_iterate(model, _M_ParameterSampler___iter__, st)

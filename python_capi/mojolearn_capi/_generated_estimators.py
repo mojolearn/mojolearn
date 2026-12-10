@@ -31985,7 +31985,7 @@ _set_docs(RepeatedStratifiedKFold, (('split', (6819, 1, 50, 51, 52, 53, 468, 469
 
 # ---- ParameterGrid
 
-_M_ParameterGrid___len__ = _Method('ParameterGrid', '__len__', 0, protocol='len')
+_M_ParameterGrid___len__ = _Method('ParameterGrid', '__len__', 0, outputs=('len',), protocol='len')
 _M_ParameterGrid___iter__ = _Method('ParameterGrid', '__iter__', 0, outputs=('dict', 'choices', 'order'), protocol='iter')
 _M_ParameterGrid___getitem__ = _Method('ParameterGrid', '__getitem__', 0, outputs=('dict', 'choices', 'order'), protocol='getitem')
 _D_M_ParameterGrid___getitem__ = (_REQUIRED,)
@@ -32025,7 +32025,7 @@ class ParameterGrid(_Estimator):
 
 # ---- ParameterSampler
 
-_M_ParameterSampler___len__ = _Method('ParameterSampler', '__len__', 0, protocol='len')
+_M_ParameterSampler___len__ = _Method('ParameterSampler', '__len__', 0, outputs=('len',), protocol='len')
 _M_ParameterSampler___iter__ = _Method('ParameterSampler', '__iter__', 0, outputs=('dict', 'choices', 'order'), protocol='iter')
 
 

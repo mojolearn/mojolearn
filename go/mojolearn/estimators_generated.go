@@ -530,7 +530,7 @@ package mojolearn
 // built from others.
 const abiVersion = 15
 
-const schemaHash int64 = 224877590511638042
+const schemaHash int64 = 552292862289069239
 
 // PackageVersion is the Mojolearn version these wrappers were generated with (CoreVersion answers the loaded library's).
 const PackageVersion = "0.9.1"
@@ -29632,7 +29632,7 @@ var RestoreParameterGrid = restoreOf[ParameterGrid](parameterGridInfo)
 
 var ParameterGridParams = ParamTable{{"param_grid", ParamGrid, "", "Each dict's keys and their candidate values, given entry by entry through mojolearn_estimator_grid (dict index, key, values). Required. Entry by entry: one Grid per (dict, key), in order."}}
 
-var parameterGridLenMethod = &methodInfo{name: "__len__", op: opScore, fitOutput: 0, query: -1, takesY: false, noX: true, result: false}
+var parameterGridLenMethod = &methodInfo{name: "__len__", op: opScore, fitOutput: 0, query: -1, takesY: false, noX: true, result: true}
 
 // Len is the Python method __len__: the number of items (Go's len idiom).
 func (e *ParameterGrid) Len(opts ...CallOption) (int, error) {
@@ -29679,7 +29679,7 @@ var RestoreParameterSampler = restoreOf[ParameterSampler](parameterSamplerInfo)
 
 var ParameterSamplerParams = ParamTable{{"param_distributions", ParamGrid, "", "Each dict's keys and their candidate values, given entry by entry through mojolearn_estimator_grid. Required. Entry by entry: one Grid per (dict, key), in order."}, {"random_state", ParamInt, "None", "Seed for the sampling; None draws a new seed at each call, so pass an int for a reproducible sample."}}
 
-var parameterSamplerLenMethod = &methodInfo{name: "__len__", op: opScore, fitOutput: 0, query: -1, takesY: false, noX: true, result: false}
+var parameterSamplerLenMethod = &methodInfo{name: "__len__", op: opScore, fitOutput: 0, query: -1, takesY: false, noX: true, result: true}
 
 // Len is the Python method __len__: the number of items (Go's len idiom).
 func (e *ParameterSampler) Len(opts ...CallOption) (int, error) {

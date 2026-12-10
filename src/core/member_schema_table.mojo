@@ -48,7 +48,7 @@ from core.member_schema_hooks import schema_hooks_dispatch
 
 comptime SCHEMA_ESTIMATOR_COUNT = 435
 # The schema hash (tools/ops/gen_member_schema.py `schema_hash`; capi mojolearn_core_schema_hash).
-comptime SCHEMA_HASH = 224877590511638042
+comptime SCHEMA_HASH = 552292862289069239
 # The package version (capi/VERSION.txt; lane P3-F9).
 comptime SCHEMA_PACKAGE_VERSION: StaticString = "0.9.1"
 # The fit flags an estimator or a union form ORs into a staged fit's call.flags (C19), read from the
@@ -147020,7 +147020,12 @@ def _estimator_357() -> SchemaEstimator:
     p0.stage = SCHEMA_STAGE_CONSTRUCT
     p0.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p0^)
-    var m0 = SchemaMethod("__len__", 7, 0, 256, 2, 1, 0)
+    var m0 = SchemaMethod("__len__", 7, 0, 256, 3, 3, 0)
+    m0.out_names.append("len")
+    m0.out_dtypes.append(3)
+    m0.out_ranks.append(0)
+    m0.out_blocks.append(70)
+    m0.out_roles.append(0)
     e.methods.append(m0^)
     var m1 = SchemaMethod("__iter__", 9, 0, 256, 3, 3, 0)
     m1.out_names.append("dict")
@@ -147035,6 +147040,7 @@ def _estimator_357() -> SchemaEstimator:
     m1.out_dtypes.append(3)
     m1.out_ranks.append(1)
     m1.out_blocks.append(71)
+    m1.out_positions = 7
     m1.out_roles.append(0)
     m1.out_roles.append(0)
     m1.out_roles.append(0)
@@ -147070,6 +147076,7 @@ def _estimator_357() -> SchemaEstimator:
     m2.out_dtypes.append(3)
     m2.out_ranks.append(1)
     m2.out_blocks.append(71)
+    m2.out_positions = 7
     m2.out_roles.append(0)
     m2.out_roles.append(0)
     m2.out_roles.append(0)
@@ -147166,7 +147173,12 @@ def _estimator_358() -> SchemaEstimator:
     p2_f4.word_const.append(1.0)
     p2.forms.append(p2_f4^)
     e.params.append(p2^)
-    var m0 = SchemaMethod("__len__", 7, 0, 256, 2, 1, 0)
+    var m0 = SchemaMethod("__len__", 7, 0, 256, 3, 3, 0)
+    m0.out_names.append("len")
+    m0.out_dtypes.append(3)
+    m0.out_ranks.append(0)
+    m0.out_blocks.append(70)
+    m0.out_roles.append(0)
     e.methods.append(m0^)
     var m1 = SchemaMethod("__iter__", 9, 0, 256, 3, 3, 0)
     m1.out_names.append("dict")
@@ -147181,6 +147193,7 @@ def _estimator_358() -> SchemaEstimator:
     m1.out_dtypes.append(3)
     m1.out_ranks.append(1)
     m1.out_blocks.append(71)
+    m1.out_positions = 7
     m1.out_roles.append(0)
     m1.out_roles.append(0)
     m1.out_roles.append(0)

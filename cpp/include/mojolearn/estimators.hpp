@@ -213,7 +213,7 @@ namespace mojolearn {
 
 namespace generated {
 /// The estimator schema and C API version these wrappers were generated from (capi/mojolearn_api.json).
-inline constexpr std::int64_t schema_hash = 224877590511638042LL;
+inline constexpr std::int64_t schema_hash = 552292862289069239LL;
 inline constexpr std::int64_t abi_version = 15;
 /// The Mojolearn package version these wrappers were generated with (the manifest's "package_version").
 inline constexpr std::string_view package_version = "0.9.1";
@@ -15041,7 +15041,7 @@ public:
     void save(const std::string &path) = delete;
     SavedModel save() { return Model::save(); }
     explicit ParameterGrid(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
-    std::int64_t size(const Keywords &keywords = Keywords()) { return static_cast<std::int64_t>(call_scalar(detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_SCALAR, -1, MOJOLEARN_ROLE_VALUES, 0}, Input(), Input(), Input(), keywords)); }  ///< __len__(): one number.
+    Outputs size(const Keywords &keywords = Keywords()) { return call_result(detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_SCALAR, -1, MOJOLEARN_ROLE_VALUES, 1}, Input(), Input(), Input(), keywords); }  ///< __len__(): answers, every output by name, in the outputs' order (Outputs: len I64).
     Outputs items(const Keywords &keywords = Keywords()) { return call_result(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, -1, MOJOLEARN_ROLE_VALUES, 1}, Input(), Input(), Input(), keywords); }  ///< __iter__(): answers, every output by name, in the outputs' order (Outputs: dict I64, choices I64, order I64).
     Outputs at(std::int64_t ind, const Keywords &keywords = Keywords()) { const Value index(ind); return call_result(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 0, MOJOLEARN_ROLE_VALUES, 1}, Input(), Input(), Input(), keywords, {{"ind", &index}}); }  ///< __getitem__(): answers, every output by name, in the outputs' order (Outputs: dict I64, choices I64, order I64). Keywords (by name): ind (int, required): The candidate's index; a negative index counts from the end..
 };
@@ -15063,7 +15063,7 @@ public:
     void save(const std::string &path) = delete;
     SavedModel save() { return Model::save(); }
     explicit ParameterSampler(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
-    std::int64_t size(const Keywords &keywords = Keywords()) { return static_cast<std::int64_t>(call_scalar(detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_SCALAR, -1, MOJOLEARN_ROLE_VALUES, 0}, Input(), Input(), Input(), keywords)); }  ///< __len__(): one number.
+    Outputs size(const Keywords &keywords = Keywords()) { return call_result(detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_SCALAR, -1, MOJOLEARN_ROLE_VALUES, 1}, Input(), Input(), Input(), keywords); }  ///< __len__(): answers, every output by name, in the outputs' order (Outputs: len I64).
     Outputs items(const Keywords &keywords = Keywords()) { return call_result(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, -1, MOJOLEARN_ROLE_VALUES, 1}, Input(), Input(), Input(), keywords); }  ///< __iter__(): answers, every output by name, in the outputs' order (Outputs: dict I64, choices I64, order I64).
 };
 

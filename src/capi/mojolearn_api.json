@@ -1,7 +1,7 @@
 {
   "generated": "tools/ops/gen_member_schema.py from core/schema/*.json; do not edit",
   "abi_version": 15,
-  "schema_hash": 224877590511638042,
+  "schema_hash": 552292862289069239,
   "package_version": "0.9.1",
   "value_kinds": {
     "int": 0,
@@ -149153,11 +149153,22 @@
           "inputs": [],
           "output": {
             "form": "scalar",
-            "dtype": "F64",
+            "dtype": "I64",
             "shape": null,
+            "field": "len",
             "role": "values"
           },
           "positional": [],
+          "outputs": [
+            {
+              "name": "len",
+              "kind": "data",
+              "dtype": "I64",
+              "shape": null,
+              "role": "values",
+              "rank": 0
+            }
+          ],
           "protocol": "len"
         },
         {
@@ -149178,21 +149189,24 @@
               "kind": "data",
               "dtype": "I64",
               "shape": null,
-              "role": "values"
+              "role": "values",
+              "positions": true
             },
             {
               "name": "choices",
               "kind": "data",
               "dtype": "I64",
               "shape": "[c,e]",
-              "role": "values"
+              "role": "values",
+              "positions": true
             },
             {
               "name": "order",
               "kind": "data",
               "dtype": "I64",
               "shape": "[e]",
-              "role": "values"
+              "role": "values",
+              "positions": true
             }
           ],
           "protocol": "iter"
@@ -149228,21 +149242,24 @@
               "kind": "data",
               "dtype": "I64",
               "shape": null,
-              "role": "values"
+              "role": "values",
+              "positions": true
             },
             {
               "name": "choices",
               "kind": "data",
               "dtype": "I64",
               "shape": "[c,e]",
-              "role": "values"
+              "role": "values",
+              "positions": true
             },
             {
               "name": "order",
               "kind": "data",
               "dtype": "I64",
               "shape": "[e]",
-              "role": "values"
+              "role": "values",
+              "positions": true
             }
           ],
           "protocol": "getitem"
@@ -149309,11 +149326,22 @@
           "inputs": [],
           "output": {
             "form": "scalar",
-            "dtype": "F64",
+            "dtype": "I64",
             "shape": null,
+            "field": "len",
             "role": "values"
           },
           "positional": [],
+          "outputs": [
+            {
+              "name": "len",
+              "kind": "data",
+              "dtype": "I64",
+              "shape": null,
+              "role": "values",
+              "rank": 0
+            }
+          ],
           "protocol": "len"
         },
         {
@@ -149334,21 +149362,24 @@
               "kind": "data",
               "dtype": "I64",
               "shape": null,
-              "role": "values"
+              "role": "values",
+              "positions": true
             },
             {
               "name": "choices",
               "kind": "data",
               "dtype": "I64",
               "shape": "[c,e]",
-              "role": "values"
+              "role": "values",
+              "positions": true
             },
             {
               "name": "order",
               "kind": "data",
               "dtype": "I64",
               "shape": "[e]",
-              "role": "values"
+              "role": "values",
+              "positions": true
             }
           ],
           "protocol": "iter"

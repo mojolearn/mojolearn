@@ -1104,7 +1104,7 @@ pub const MOJOLEARN_VERIFY_OUTCOME_UNSTABLE: i64 = 5;
 /// `#define MOJOLEARN_ESTIMATOR_COUNT` of the header.
 pub const MOJOLEARN_ESTIMATOR_COUNT: i64 = 435;
 /// the schema hash (mojolearn_core_schema_hash() of a library built from the same schema)
-pub const MOJOLEARN_SCHEMA_HASH: i64 = 224877590511638042;
+pub const MOJOLEARN_SCHEMA_HASH: i64 = 552292862289069239;
 /// the fit notices of a state (core/member_notices.mojo): the codes of MOJOLEARN_BLOCK_NOTICES' triples
 /// [code, a, b]; mojolearn_estimator_notice gives each warning's category and text (core/member_notice_text
 /// .mojo, the Python door's words)
@@ -7025,6 +7025,9 @@ extern "C" {
     /// (ParameterGrid.__getitem__'s ind) is taken in the state's base likewise.
     /// Lane core12: mojolearn_member_call_named takes the reserved INT keyword "__classes__" on a fit: its class count (y
     /// int32 codes 0 .. count-1, as mojolearn_member_fit's `classes`), so a fit with handles or a RESULT form passes it.
+    /// Lane core-audit3: mojolearn_member_fit takes the same keyword (it then overrides `classes`), so a language passes a
+    /// class count the same way on either entry. A value given MOJOLEARN_VALUE_BASE1 is shifted once, never again by the
+    /// state's base.
     pub fn mojolearn_estimator_index_base(state: i64, base: i64) -> i64;
     /// `mojolearn_estimator_result` of the header.
     pub fn mojolearn_estimator_result(state: i64, name: *const c_char, result: *mut i64) -> i64;
@@ -7165,6 +7168,10 @@ extern "C" {
     /// field "@present" (uint8, one byte per visible output in mojolearn_function_output's order, 1 exists / 0 absent for
     /// these values; read by name, never enumerated) when any visible output is absent; a scalar absent keeps its place in
     /// `values` as NaN. A call whose outputs all exist has no such field.
+    /// Lane core-audit3: a dst is described by ITS OWN rank and extents (a language's out= buffer as the caller holds it):
+    /// one of another element count than the output is refused in the core's words ("<fn>() out= for '<output>' holds m
+    /// elements; this output has n"), and a row-major one of the same count in another shape takes the output's
+    /// row-major words, so no adapter checks an out= count of its own.
     pub fn mojolearn_function_call(function: i64, n: i64, keys: *const *const c_char, kinds: *const i64, numbers: *const f64, integers: *const i64, texts: *const *const c_char, tuples: *const *const f64, handles: *const *const i64, n_arrays: i64, array_keys: *const *const c_char, arrays: *const *const c_void, ranks: *const i64, shapes: *const *const i64, dtypes: *const i64, n_dst: i64, dsts: *const *mut c_void, dst_ranks: *const i64, dst_shapes: *const *const i64, dst_dtypes: *const i64, values: *mut f64, n_values: i64, result: *mut i64) -> i64;
     /// Field `name` of a result: *rows, *cols (0: a vector), *dtype; copied into dst (dst_bytes long; dst_dtype -1 as
     /// stored, else the dtype wanted, or-ed with MOJOLEARN_LAYOUT_COLUMN_MAJOR) when dst != NULL; a buffer too short is
