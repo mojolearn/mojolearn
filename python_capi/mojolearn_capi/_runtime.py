@@ -356,7 +356,8 @@ def _declare(lib, abi):
 
 _C = _declare(_LIB, _library_abi(_LIB))
 # (lane py-thin: the entries nothing here calls are not bound: core_abi_version (read by `_library_abi`), model_load,
-# estimator_attribute_info, estimator_model_format, estimator_new_framework; `_C` keeps them declared)
+# estimator_attribute_info, estimator_model_format; `_C` keeps them declared; estimator_new_framework is bound beside
+# `from_framework`, lane final-adapt)
 _schema_hash = _C["mojolearn_core_schema_hash"]
 _core_version = _C["mojolearn_core_version"]
 _member_used = _C["mojolearn_member_used"]
@@ -390,6 +391,7 @@ _attribute_item_shaped = _C["mojolearn_estimator_attribute_item_shaped"]  # lane
 _new_with_handles = _C["mojolearn_estimator_new_with_handles"]
 _set_params = _C["mojolearn_estimator_set_params"]
 _get_param = _C["mojolearn_estimator_get_param"]
+_get_param_tree = _C["mojolearn_estimator_get_param_tree"]
 _notice = _C["mojolearn_estimator_notice"]
 _function_find = _C["mojolearn_function_find"]
 _function_describe = _C["mojolearn_function_describe"]
@@ -924,8 +926,10 @@ def _strided_in(obj, arg):
             if getattr(getattr(obj, "dtype", None), "name", None) != "bfloat16":
                 raise TypeError("%s holds elements of type %s, which the core does not read (numbers, bools or "
                                 "datetimes)" % (arg, typestr))
-        elif type(obj) is Array and typestr == _TYPESTR[DTYPE_BF16]:
-            typestr = "|V2"  # this package's own Array of bfloat16 words ("<u2": no Array holds uint16)
+        elif type(obj) is Array and obj._bf16:
+            # this package's own Array of bfloat16 words; an Array made as uint16 ("<u2" too: a uint16 answer, or
+            # Array.from_buffer of an "H" buffer) is described as uint16 (lane final-adapt: was every "<u2" Array BF16)
+            typestr = "|V2"
         return _describe(obj, data[0] + ai.get("offset", 0), typestr, tuple(ai["shape"]), ai.get("strides"), arg)
     if _has_buffer(obj):
         mv = memoryview(obj)
@@ -1467,9 +1471,13 @@ class Array:
     ((2, 2), 10.0)
     """
 
-    __slots__ = ("_buf", "_c", "_view", "shape", "typestr", "__weakref__")
+    __slots__ = ("_buf", "_c", "_view", "shape", "typestr", "_bf16", "__weakref__")
 
-    def __init__(self, buf, typestr="<f4", shape=None):
+    def __init__(self, buf, typestr="<f4", shape=None, _bf16=False):
+        # lane final-adapt (del-py doubt): `_bf16` True only for an Array of the core's bfloat16 words (`_empty` of a
+        # BF16 answer, and the copies / views / pickles of one); its typestr "<u2" is uint16's too, so the flag, not
+        # the typestr, decides how `_strided_in` describes it: BF16 when set, uint16 (U16) otherwise
+        self._bf16 = bool(_bf16)
         # buf: a bytearray of at least the array's bytes (one byte for an empty array), or (from_buffer / reshape) any
         # writable C-contiguous buffer it views; _c: a ctypes view of the same memory, whose address the core writes to
         if shape is None:
@@ -1565,7 +1573,7 @@ class Array:
     def copy(self):
         """A new Array with the same dtype, shape and values."""
         data = self._view.tobytes()
-        return type(self)(bytearray(data) if data else bytearray(1), self.typestr, self.shape)
+        return type(self)(bytearray(data) if data else bytearray(1), self.typestr, self.shape, self._bf16)
 
     def astype(self, dtype):
         """A converted copy (always a copy, even for the same dtype).
@@ -1622,7 +1630,7 @@ class Array:
             shape = shape[:free[0]] + (size // known,) + shape[free[0] + 1:]
         elif known != size:
             raise ValueError("reshape: cannot reshape an array of size %d into shape %r" % (size, shape))
-        return type(self)(self._buf, self.typestr, shape)
+        return type(self)(self._buf, self.typestr, shape, self._bf16)
 
     def ravel(self):
         """A 1-D view, same as ``reshape(-1)``."""
@@ -1737,13 +1745,14 @@ class Array:
 
     def __eq__(self, other):
         if isinstance(other, Array):
-            return self.typestr == other.typestr and self.shape == other.shape and self.tobytes() == other.tobytes()
+            return (self.typestr == other.typestr and self._bf16 == other._bf16 and self.shape == other.shape
+                    and self.tobytes() == other.tobytes())
         return NotImplemented
 
     __hash__ = None
 
     def __reduce__(self):
-        return (_array_from_bytes, (self.tobytes(), self.typestr, self.shape))
+        return (_array_from_bytes, (self.tobytes(), self.typestr, self.shape, self._bf16))
 
     def __repr__(self):
         return "Array(%r, dtype=%r, shape=%r)" % (self.tolist(), self.typestr, self.shape)
@@ -1857,8 +1866,8 @@ def _pack_values(flat, typestr):
     return bytearray(data) if data else bytearray(1)
 
 
-def _array_from_bytes(data, typestr, shape):
-    return Array(bytearray(data) if data else bytearray(1), typestr, shape)
+def _array_from_bytes(data, typestr, shape, bf16=False):
+    return Array(bytearray(data) if data else bytearray(1), typestr, shape, bf16)
 
 
 def _rows_part(a, at, count):
@@ -1867,7 +1876,7 @@ def _rows_part(a, at, count):
         return a[at:at + count]
     row = a._view.nbytes // a.shape[0] if a.shape and a.shape[0] else 0
     part = memoryview(a._buf).cast("B")[at * row:(at + count) * row]
-    return Array(part if part.nbytes else bytearray(1), a.typestr, (count,) + a.shape[1:])
+    return Array(part if part.nbytes else bytearray(1), a.typestr, (count,) + a.shape[1:], a._bf16)
 
 
 def _steps_answer(chunk, start, count, depth, index_at, values_at):
@@ -1909,6 +1918,7 @@ def _empty(code, shape):
     bytearray (zero-filled by Python)."""
     if code == DTYPE_DATETIME_NS:
         code = DTYPE_I64  # nanoseconds as int64 words (numpy: viewed as datetime64[ns] by the caller of _empty)
+    bf16 = code == DTYPE_BF16  # (the Array's own dtype word: bfloat16 words, never a uint16 answer)
     if code == _W["DTYPE_U16"]:
         code = DTYPE_BF16  # uint16 labels (lane doors-data D1): the same "<u2" words
     if code == DTYPE_TEXT or code not in _TYPESTR:
@@ -1921,7 +1931,7 @@ def _empty(code, shape):
         # no complex memoryview format: the (re, im) parts as a last axis of 2 (the same bytes)
         out = Array(bytearray(max(n, 1)), _TYPESTR[DTYPE_F32 if code == DTYPE_C64 else DTYPE_F64], tuple(shape) + (2,))
         return out, out.address
-    out = Array(bytearray(max(n, 1)), _TYPESTR[code], shape)
+    out = Array(bytearray(max(n, 1)), _TYPESTR[code], shape, bf16)
     return out, out.address
 
 
@@ -1982,10 +1992,10 @@ class _Named:
 _INT64_MIN, _INT64_MAX = -(2 ** 63), 2 ** 63 - 1
 _STR_KIND = _VALUE["str"]
 # the value kinds get_param answers by their elements (mojolearn_estimator_get_param_items), and those whose elements
-# are doubles
-_ITEM_KINDS = frozenset((_VALUE["tuple"], _VALUE["array"], _VALUE["dict"], _VALUE["estimator_list"],
-                         _VALUE["integers"], _VALUE["texts"]))
-_NUMBER_ITEM_KINDS = frozenset((_VALUE["tuple"], _VALUE["array"], _VALUE["dict"]))
+# are doubles (lane final-adapt: a DICT is read whole through mojolearn_estimator_get_param_tree, `_core_param_tree`)
+_ITEM_KINDS = frozenset((_VALUE["tuple"], _VALUE["array"], _VALUE["estimator_list"], _VALUE["integers"],
+                         _VALUE["texts"]))
+_NUMBER_ITEM_KINDS = frozenset((_VALUE["tuple"], _VALUE["array"]))
 
 
 def _lent_now(est):
@@ -2135,7 +2145,10 @@ def _pack(named, key, x, vtype):
         named.keep.append((x, _lent_now(x)))
         named.push(key, _VALUE["estimator"], integer=x._live())  # the core clones its settings at once
     elif isinstance(x, dict):
-        _pack_dict(named, key, x)
+        # every dict is ONE TREE value (class_weight={0: 1.0, 1: 2.0}, text keys, mixed settings, nested values): the
+        # core decodes a flat dict root of numbers as the DICT value and refuses what the parameter does not take, in
+        # its words (core-audit3 C3; lane final-adapt deleted `_pack_dict`'s DICT-or-TREE choice here)
+        _pack_tree(named, key, x)
     elif vtype and "bools_mask" in str(vtype).split("|") and _bools_mask_value(named, key, x):
         pass  # lane wiring-rows: a mask (INTEGERS | BOOLS) or indices (INTEGERS), sent above
     else:
@@ -2205,31 +2218,10 @@ def _pack(named, key, x, vtype):
     return named
 
 
-def _pack_dict(named, key, x):
-    """A DICT (class_weight={0: 1.0, 1: 2.0}, or text keys): text keys joined by the unit separator with their values;
-    numeric keys: the keys, then the values."""
-    ks = list(x.keys())
-    vals = list(x.values())
-    numbers = all(_is_real(v) or _is_int(v) for v in vals)
-    if numbers and all(isinstance(k, str) for k in ks):
-        _check_joined(key, ks, "a key of the dict")
-        named.push(key, _VALUE["dict"], integer=len(ks), text="\x1f".join(ks).encode("utf-8"),
-                   tuple_addr=_doubles(named, [float(v) for v in vals]))
-    elif numbers and all(_is_real(k) or _is_int(k) for k in ks):
-        named.push(key, _VALUE["dict"], integer=len(ks),
-                   tuple_addr=_doubles(named, [float(k) for k in ks] + [float(v) for v in vals]))
-    else:
-        # ABI 14 (core-params W9): any other dict (settings of mixed values, {index: name}, nested values, mixed keys)
-        # is ONE TREE value; the core reads it and refuses what the parameter does not take, in its words (lane
-        # py-thin: a dict of mixed keys was refused here)
-        _pack_tree(named, key, x)
-
-
 def _check_joined(key, names, what):
-    """The names the core takes joined by the unit separator in one NUL-ended text (a DICT's text keys, an
-    ESTIMATOR_LIST's names): a name holding a NUL (the core would stop there) or a unit separator (it would split
-    there) cannot be carried, refused here in words, the one check the core cannot make (capi/mojolearn_core.h
-    MOJOLEARN_VALUE_DICT / _ESTIMATOR_LIST)."""
+    """The names the core takes joined by the unit separator in one NUL-ended text (an ESTIMATOR_LIST's names): a
+    name holding a NUL (the core would stop there) or a unit separator (it would split there) cannot be carried,
+    refused here in words, the one check the core cannot make (capi/mojolearn_core.h MOJOLEARN_VALUE_ESTIMATOR_LIST)."""
     for n in names:
         if "\0" in n or "\x1f" in n:
             raise ValueError("%s: %s %r holds a NUL or unit-separator character, which the core's named values cannot "
@@ -4730,6 +4722,11 @@ class _Estimator:
                 if rc:
                     _raise("estimator_get_param", rc)
                 return buf.raw[:length.value].decode("utf-8")
+            if k == _TREE_KIND or k == _VALUE["dict"]:
+                # lane final-adapt (the common form of the other eight adapters): a nested value and a DICT read whole
+                # through mojolearn_estimator_get_param_tree, a dict's text values as texts (was: a DICT's items, a
+                # text value a NaN; a TREE value its integer word)
+                return self._core_param_tree(h, kb)
             if k in _ITEM_KINDS:
                 return self._core_param_items(h, kb, k, number.value, integer.value)
         if k == _VALUE["int"]:
@@ -4745,16 +4742,73 @@ class _Estimator:
             return (self.__dict__.get("_nested") or {}).get(handle.value, handle.value)
         return integer.value
 
+    def _core_param_tree(self, h, kb):
+        """get_params()[key] of a nested or DICT value (mojolearn_estimator_get_param_tree: sized by a first call, then
+        decoded node by node in the core's order): a dict (its keys as the core keeps them: text, a whole number an
+        int), a list, a tuple, and the leaves Python's int / float / bool / str / None; an estimator the one this
+        estimator passed for its handle (`_nested`), else the handle. Called under the estimator's lock."""
+        n, tl = c_int64(0), c_int64(0)
+        rc = _get_param_tree(h, kb, byref(n), None, None, None, 0, byref(tl))
+        if rc:
+            _raise("estimator_get_param_tree", rc)
+        size = max(n.value, 1)
+        words = (c_int64 * (2 * size))()
+        doubles = (c_double * size)()
+        texts = ctypes.create_string_buffer(tl.value + 1)
+        rc = _get_param_tree(h, kb, byref(n), words, doubles, ctypes.addressof(texts), tl.value + 1, byref(tl))
+        if rc:
+            _raise("estimator_get_param_tree", rc)
+        raw = texts.raw[:tl.value]
+        nested = self.__dict__.get("_nested") or {}
+        at = [0, 0]  # (the next node, the next text's offset)
+
+        def node():  # driver-loop: over the value's nodes (its structure)
+            j = at[0]
+            at[0] += 1
+            w0, w1, d = words[2 * j], words[2 * j + 1], doubles[j]
+            kind, count = w0 & 255, w0 >> 8
+            stop = raw.find(b"\0", at[1])
+            stop = len(raw) if stop < 0 else stop
+            length = w1 - 1 if kind == _STR_KIND and w1 > 0 else stop - at[1]
+            text = raw[at[1]:at[1] + length]
+            at[1] += length + 1
+            if kind == _VALUE["None"]:
+                return None
+            if kind == _VALUE["bool"]:
+                return d != 0
+            if kind == _VALUE["int"]:
+                return w1 if w1 != 0 else int(d)  # (an untyped FLOAT the core resolved to INT: word 0, its number)
+            if kind == _VALUE["float"]:
+                return d
+            if kind == _STR_KIND:
+                return text.decode("utf-8")
+            if kind == _VALUE["estimator"]:
+                return nested.get(w1, w1)
+            if kind == _W["TREE_DICT"]:
+                out = {}
+                for _ in range(count):  # driver-loop: over the dict's entries
+                    key = node()
+                    out[key] = node()
+                return out
+            if kind == _W["TREE_TUPLE"]:
+                return tuple(node() for _ in range(count))
+            if kind == _W["TREE_LIST"]:
+                return [node() for _ in range(count)]
+            raise NotImplementedError("get_params: %s holds a nested node of kind %d, which Python does not read back"
+                                      % (kb.decode(), kind))
+
+        return node()
+
     def _core_param_items(self, h, kb, kind, number, count):
-        """The elements of a list / array / dict value (mojolearn_estimator_get_param_items: the counts first, then
-        one call with buffers of those sizes). Called under the estimator's lock."""
+        """The elements of a list / array value (mojolearn_estimator_get_param_items: the counts first, then one call
+        with buffers of those sizes). Called under the estimator's lock. (Lane final-adapt: a DICT is read by
+        `_core_param_tree`; its two forms here deleted.)"""
         n, tl = c_int64(0), c_int64(0)
         rc = _get_param_items(h, kb, None, 0, None, 0, None, 0, byref(n), byref(tl))
         if rc:
             _raise("estimator_get_param_items", rc)
         count = n.value
-        dict_numeric = kind == _VALUE["dict"] and tl.value == 0
-        n_numbers = 2 * count if dict_numeric else (count if kind in _NUMBER_ITEM_KINDS else 0)
+        n_numbers = count if kind in _NUMBER_ITEM_KINDS else 0
         n_ints = count if kind in (_VALUE["estimator_list"], _VALUE["integers"]) else 0
         numbers = (c_double * max(n_numbers, 1))()
         ints = (c_int64 * max(n_ints, 1))()
@@ -4770,10 +4824,6 @@ class _Estimator:
             cols = int(number)
             flat = list(numbers[:count])
             return flat if cols <= 0 else [flat[i:i + cols] for i in range(0, count, cols)]
-        if kind == _VALUE["dict"]:
-            if dict_numeric:
-                return dict(zip(numbers[:count], numbers[count:2 * count]))
-            return dict(zip(words, numbers[:count]))
         if kind == _VALUE["integers"]:
             return tuple(ints[:count])
         if kind == _VALUE["texts"]:
@@ -6034,6 +6084,50 @@ def load_model(source, *, device=None):
         with open(_fs_path(source, "source"), "rb") as f:  # (lane thin6-core, item 3: no caller hook invoked)
             data = f.read()
     return _Estimator.load_bytes(data, device=device)
+
+
+# lane final-adapt (mrun2-py's `framework` SKIP; the common form of the other eight adapters: C++ / Rust
+# Estimator::from_framework, Go NewFramework, Julia from_framework, MATLAB Model.from_framework, Lean
+# Estimator.makeFramework, Mojo Member.framework, R's parsnip door): ONE call of mojolearn_estimator_new_framework
+_new_framework = _C["mojolearn_estimator_new_framework"]
+
+
+def from_framework(framework, model, mode, **params):
+    """Make an estimator from another framework's model description: the estimator the core chooses for it, with
+    the arguments converted by the core.
+
+    Parameters
+    ----------
+    framework : str
+        The framework whose description is given (``"parsnip"``: tidymodels).
+    model : str
+        The framework's model name (``"logistic_reg"``).
+    mode : str
+        The framework's mode (``"classification"``, ``"regression"``).
+    **params
+        The framework's arguments by its own names, and the engine's by the estimator's.
+
+    Returns
+    -------
+    estimator
+        A new, unfitted estimator of the class the core chose.
+
+    Examples
+    --------
+    >>> import mojolearn_capi as ml
+    >>> m = ml.from_framework("parsnip", "logistic_reg", "classification", penalty=0.1)
+    """
+    named = _Named()
+    for key, v in params.items():
+        _pack_value(named, key.encode("utf-8"), v, None)
+    family, state = c_int64(-1), c_int64(0)
+    n, keys, kinds, numbers, integers, texts, tuples, handles, keep = named.c()
+    rc = _new_framework(str(framework).encode("utf-8"), str(model).encode("utf-8"), str(mode).encode("utf-8"), n,
+                        keys, kinds, numbers, integers, texts, tuples, handles, byref(family), byref(state))
+    del keep
+    if rc:
+        _raise("estimator_new_framework", rc)
+    return _wrap_state(family.value, state.value, None, fitted=False)
 
 
 def model_format(source):

@@ -526,6 +526,16 @@ def test_get_param_items():
     assert m._core_param("feature_range") == (-1.0, 2.0)
 
 
+def test_a_dict_param_is_sent_and_read_as_one_tree():
+    # lane final-adapt: every dict goes as ONE TREE (the core decodes a flat dict of numbers as its DICT) and a DICT or
+    # nested value is read back whole through mojolearn_estimator_get_param_tree, a whole numeric key as an int
+    named = rt._pack(rt._Named(), b"class_weight", {0: 1.0, 1: 2.0}, "dict")
+    assert named.kinds[0] == rt._TREE_KIND
+    m = need("LogisticRegression")(class_weight={0: 1.0, 1: 2.0})
+    got = m._core_param("class_weight")
+    assert got == {0: 1.0, 1: 2.0} and all(type(k) is int for k in got)
+
+
 def test_texts_and_integers_value_kinds():
     named = rt._pack(rt._Named(), b"k", ["a", "bc"], "list")
     assert named.kinds == [rt._VALUE["texts"]] and named.integers == [2]
@@ -556,6 +566,19 @@ def test_arrays_the_core_converts_are_described_never_copied():
     assert block.dtype & rt.LAYOUT_STRIDED and not block.copied
     d = rt._strided_in(np.asarray(["2020-01-01"], "datetime64[s]"), "t").keep[0]
     assert d.dtype == rt._W["DTYPE_DATETIME"] and d.unit == 7 and d.rank == 1
+
+
+def test_an_array_is_described_in_the_dtype_it_was_made():
+    # lane final-adapt (del-py doubt): "<u2" is uint16's and the core's bfloat16 words' typestr alike; an Array made as
+    # uint16 is described U16, only an Array of the core's bfloat16 words BF16, through its copies, views and pickles
+    u16 = rt.Array.from_buffer(array.array("H", [1, 2, 3, 4]))
+    assert rt._descriptor(rt._strided_in(u16, "a")).dtype == rt._W["DTYPE_U16"]
+    bf16 = rt.Array(bytearray(8), "<u2", (2, 2), True)
+    for a in (bf16, bf16.copy(), bf16.reshape(4), pickle.loads(pickle.dumps(bf16)), rt._rows_part(bf16, 1, 1)):
+        assert rt._descriptor(rt._strided_in(a, "a")).dtype == rt.DTYPE_BF16
+    assert u16.reshape(2, 2) != bf16
+    labels = rt.Array(bytearray(6), "<u2", (3,))  # (`_empty`'s Array of a uint16 answer: no flag)
+    assert rt._descriptor(rt._strided_in(labels, "a")).dtype == rt._W["DTYPE_U16"]
 
 
 def test_an_attribute_shaped_by_a_setting():

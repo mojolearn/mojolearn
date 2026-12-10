@@ -32,7 +32,10 @@ from ._runtime import (Array, LibraryError, MojolearnError, NotFittedError, Unde
                        # lane old-python-core's ask (via verify-in-core): the old package's public ROCm refusal
                        RocmRuntimeConflict,
                        # lane doors-device (P1): the resident scope as a context manager over resident_open / _close
-                       resident)
+                       resident,
+                       # lane final-adapt: another framework's model description (mojolearn_estimator_new_framework),
+                       # as every other adapter offers it
+                       from_framework)
 
 __version__ = _constants.__version__
 
@@ -41,7 +44,7 @@ _runtime._resolve_all(_estimators._METHODS, _functions._FUNCTIONS)
 
 _public = ["Array", "LibraryError", "MojolearnError", "NotFittedError", "UndefinedMetricWarning", "column",
            "core_text", "core_version", "estimator_names", "load_model", "model_format", "RocmRuntimeConflict",
-           "resident",
+           "resident", "from_framework",
            "__version__"]
 
 # the estimators, and the maker functions of those made by a module-level function (the manifest's python_def:

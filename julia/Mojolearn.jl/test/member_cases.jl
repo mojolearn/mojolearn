@@ -26,9 +26,9 @@
 #
 # What Julia cannot run is SKIPPED with the case's name and the reason (never passed): an estimator or a method the
 # package does not offer (no constructor / no function of that name: a call by an unknown name cannot be written), a
-# public function the package does not offer, an array of dtype BF16 (no BFloat16 element type in Base), a fit's
-# `classes` word other than "none" / "labels" (Julia's fit! takes the caller's labels and sends the class word
-# itself). (Lane thin9-g2: a framework make is run, through `from_framework`; MC_WORDS_CANNOT is empty.)
+# public function the package does not offer, an array of dtype BF16 on a Julia before 1.11 (no Core.BFloat16; lane
+# final-adapt: on 1.11 and later it is passed as a BFloat16 array). (Lane thin9-g2: a framework make is run, through
+# `from_framework`; MC_WORDS_CANNOT is empty. Lane del-g2: a classes count goes as the "__classes__" keyword.)
 #
 # Positions: a Julia state counts from 1 (mojolearn_estimator_index_base 1). A value of a keyword the method, the
 # function or the constructor marks a position is sent from 1 (+1 to each value >= 0; -1, the core's none, as it is),
@@ -462,7 +462,21 @@ function mc_array(c::McCase, a)
     dtype, d = a["dtype"], a["data"]
     shape = Int[e for e in a["shape"]]
     dtype == "TEXT" && return String[x for x in d]   # (a vector of texts, shape [n]; no {case_dir} in data, as C)
-    dtype == "BF16" && throw(McSkip("array $(a["key"]) is BF16: Julia's Base has no BFloat16 element type to pass"))
+    if dtype == "BF16"
+        # lane final-adapt: the adapter passes a BFloat16 eltype as BF16 (runtime.jl `_is_bf16`); Julia 1.11 and later
+        # name one in Core. Its words as the C runner writes them (data, bits and fill as integer words, mc_store's
+        # BF16), then reinterpreted once. SKIPPED only on a Julia with no Core.BFloat16 (Base names none before 1.11).
+        isdefined(Core, :BFloat16) ||
+            throw(McSkip("array $(a["key"]) is BF16: this Julia (before 1.11) has no BFloat16 element type to pass"))
+        words = if haskey(a, "bits")
+            mc_from_bits(UInt16, a["bits"], a["key"])
+        elseif haskey(a, "fill")
+            mc_fill(UInt16, a["fill"], prod(shape; init = 1), a["key"])
+        else
+            UInt16[x for x in d]
+        end
+        return mc_shaped(collect(reinterpret(getfield(Core, :BFloat16), words)), shape)
+    end
     T = get(MC_ARRAY_TYPES, dtype, nothing)
     T === nothing && throw(McBroken("array $(a["key"]): a dtype this runner does not know ($dtype)"))
     data = if haskey(a, "bits")

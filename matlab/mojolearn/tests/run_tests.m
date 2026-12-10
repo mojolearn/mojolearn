@@ -1314,7 +1314,7 @@ end
 end
 
 function d = mc_dict(v)
-% version 2 `dict` [mc_value_dict]: a dict as the gateway takes one where the type takes a dict: {key, number} rows
+% version 2 `dict` [mc_value_dict]: a dict as the gateway takes one where the type takes a dict: {key, number} rows (one TREE dict)
 % (a numeric key as its number); a dict holding a text value as a containers.Map (the gateway's dict node by node)
 keys_ = g(v, 'dict_keys', {});
 numbers = g(v, 'dict_numbers', {});
@@ -1645,8 +1645,8 @@ if isfield(mi, 'param_names'), pnames = mi.param_names; end
 if isfield(mi, 'param_types'), ptypes = mi.param_types; end
 args = mc_values(c, g(call, 'values', {}), pnames, ptypes);
 if classes > 0
-    % lane del-g2 (core12): a class COUNT goes as the reserved '__classes__' keyword of the named call (was SKIPPED: the
-    % adapter sends the class word itself); 0, -1 (labels) and -2 (given) are the words the fit sends by itself
+    % lane del-g2 (core12): a class COUNT goes as the reserved '__classes__' keyword (lane final-adapt: of the plain fit,
+    % mojolearn_member_fit, core-audit3 C1); 0, -1 (labels) and -2 (given) are the words the fit sends by itself
     args = [args, {'__classes__', int64(classes)}];
 end
 arrays = g(call, 'arrays', {});
