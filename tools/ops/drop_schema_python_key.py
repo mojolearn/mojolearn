@@ -16,7 +16,8 @@ What it does, over every src/core/schema/**/*.json, as TEXT edits (the files kee
    old-python-core r3 G (2026-12-08) dropped the ast comparison with that package.
 3. In every "note" string, a citation of a deleted file is reworded to name the module, not the file:
    `bindings/mojolearn/<a>/<b>.py[:<lines>]` -> `old mojolearn.<a>.<b>` (`__init__.py` -> its package), and
-   `bindings/<door>.mojo[:<lines>]` -> `old door <door>`. Other keys' text is left alone (refusal texts are compared
+   `bindings/<door>.mojo[:<lines>]` -> `old door <door>`; a citation qualified by a commit (`<sha>^ bindings/...`)
+   still resolves at that commit and is kept as written. Other keys' text is left alone (refusal texts are compared
    by the conformance cases).
 
 SELF-CHECK per file: json.loads(new text) must equal the same three edits applied to json.loads(old text) as data
@@ -46,23 +47,35 @@ OWN_LINE = re.compile(r'^[ \t]*"python"\s*:\s*' + STR + r'\s*,[ \t]*\r?\n', re.M
 LINE_END = re.compile(r',[ \t]*"python"[ \t]*:[ \t]*' + STR + r'[ \t]*,[ \t]*(?=\r?\n)')
 WITH_COMMA_AFTER = re.compile(r'"python"\s*:\s*' + STR + r'\s*,[ \t]*')
 WITH_COMMA_BEFORE = re.compile(r',\s*"python"\s*:\s*' + STR)
-# 3. citations of deleted files inside note strings
-OLD_PY = re.compile(r'bindings/mojolearn/((?:[A-Za-z0-9_]+/)*[A-Za-z0-9_]+)\.py(?::\d+(?:-\d+)?(?:,\d+(?:-\d+)?)*)?')
-OLD_DOOR = re.compile(r'bindings/([A-Za-z0-9_]+)\.mojo(?::\d+(?:-\d+)?(?:,\d+(?:-\d+)?)*)?')
+# 3. citations of deleted files inside note strings. A citation qualified by a commit (`e8b04101e1^ bindings/x.mojo:71`,
+# 49 of them) is a valid, recoverable reference and is kept byte for byte (the optional `sha` group; leftmost match
+# wins, so the sha is taken when present). The look-behind keeps a longer path that merely ends in `bindings/`
+# (none today) from being rewritten.
+_SHA = r'(?P<sha>(?<![0-9A-Za-z])[0-9a-f]{7,40}\^?:?[ ]?)?'
+_LEFT = r'(?<![A-Za-z0-9_./-])'
+OLD_PY = re.compile(_SHA + _LEFT + r'bindings/mojolearn/(?P<path>(?:[A-Za-z0-9_]+/)*[A-Za-z0-9_]+)\.py'
+                    r'(?::\d+(?:-\d+)?(?:,\d+(?:-\d+)?)*)?')
+OLD_DOOR = re.compile(_SHA + _LEFT + r'bindings/(?P<door>[A-Za-z0-9_]+)\.mojo(?::\d+(?:-\d+)?(?:,\d+(?:-\d+)?)*)?')
 NOTE_PAIR = re.compile(r'("note"\s*:\s*)(' + STR + r')')
 
 
 def _module(match):
-    parts = match.group(1).split("/")
+    if match.group("sha"):
+        return match.group(0)
+    parts = match.group("path").split("/")
     if parts[-1] == "__init__":
         parts = parts[:-1]
     return "old " + ".".join(["mojolearn"] + parts)
 
 
+def _door(match):
+    return match.group(0) if match.group("sha") else "old door " + match.group("door")
+
+
 def reword(text):
     """A note's citations of deleted files, reworded (works on decoded text and on JSON-escaped text alike: the
     patterns hold no character JSON escapes)."""
-    return OLD_DOOR.sub(lambda m: "old door " + m.group(1), OLD_PY.sub(_module, text))
+    return OLD_DOOR.sub(_door, OLD_PY.sub(_module, text))
 
 
 def edit_text(text):
@@ -91,7 +104,9 @@ def edit_data(value):
 
 def one(path_text):
     path = Path(path_text)
-    old = path.read_text()
+    # newline="": the bytes' line endings are kept as they are (read_text / write_text would translate them)
+    with open(path, encoding="utf-8", newline="") as fh:
+        old = fh.read()
     new = edit_text(old)
     rel = str(path.relative_to(REPO))
     if new == old:
@@ -120,9 +135,10 @@ def main():
             elif new is not None:
                 changed += 1
                 if args.write:
-                    (REPO / rel).write_text(new)
+                    with open(REPO / rel, "w", encoding="utf-8", newline="") as fh:
+                        fh.write(new)
     print("%d files, %d changed%s, %d failed" % (len(files), changed, " and written" if args.write else "", bad))
-    left = sum(Path(f).read_text().count('"python"') for f in files) if args.write else None
+    left = sum(Path(f).read_text(encoding="utf-8").count('"python"') for f in files) if args.write else None
     if left:
         print("%d \"python\" keys remain (a form the text edits do not reach): edit them by hand" % left)
     return 1 if bad or left else 0
