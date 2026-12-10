@@ -1361,6 +1361,20 @@
      "calls": [
        {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "shape": [8, 2], "data": [-1, 0, 1, 0, -1, 0, 1, 0, -1, 0, 1, 0, -1, 0, 1, 0]}, {"key": "y", "dtype": "F32", "shape": [1], "data": [1]}], "refusal": {"contains": ["ValueError", "inconsistent numbers of samples: [8, 1]"]}},
        {"attribute": "coef_", "refusal": {"any": true}}
+     ]},
+    {"name": "py213_cholesky_fit_attributes", "fixture": "test_parity_cholesky_surface.py:30-39 (archive) test_cholesky_fit_attributes at n = 24: Cholesky(jitter=0.0).fit(an SPD matrix): info_ 0, L_ (24, 24), jitter_ 0, nb_ >= 1, n_ 24; Cholesky().fit(it): jitter_ equals profile_jitter() and is > 0. The old _spd(24) was a numpy draw: here 25 on the diagonal and 1 elsewhere (tile of period 25: symmetric, diagonally dominant). The strict upper triangle of L_ being +0 needs a triangle selection: FORM NEEDED in the lane RESULT (checks-a missing-python 213)",
+     "estimator": "Cholesky", "construct": [{"param": "jitter", "kind": "float", "value": 0.0}],
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "shape": [24, 24], "fill": {"rule": "tile", "values": [25, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]}}]},
+       {"attribute": "info_", "expect": [{"values": [0]}]},
+       {"attribute": "L_", "expect": [{"shape": [24, 24]}]},
+       {"attribute": "jitter_", "expect": [{"values": [0.0]}]},
+       {"attribute": "nb_", "expect": [{"range": [1, "inf"]}]},
+       {"attribute": "n_", "expect": [{"values": [24]}]},
+       {"make": {"estimator": "Cholesky"}, "as": "$d"},
+       {"method": "fit", "on": "$d", "arrays": [{"key": "X", "dtype": "F32", "shape": [24, 24], "fill": {"rule": "tile", "values": [25, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]}}]},
+       {"method": "profile_jitter", "on": "$d", "as": "$pj"},
+       {"attribute": "jitter_", "on": "$d", "expect": [{"same_as": "$pj"}, {"range": [5e-324, "inf"]}]}
      ]}
   ]
 }
