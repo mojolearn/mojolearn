@@ -27,6 +27,7 @@ from core.member_abi import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64
 from core.member_abi import MEMBER_C64, MEMBER_C128
 from core.member_abi import MEMBER_U8, MEMBER_I8, MEMBER_U32, MEMBER_BF16
 from core.member_abi import MEMBER_ESTIMATOR
+from core.member_abi import MEMBER_DATETIME_NS  # (lane arrow-y)
 from core.member_schema_types import SchemaValue, SCHEMA_VALUE_ESTIMATOR
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
 from std.memory import ArcPointer
@@ -129,6 +130,15 @@ struct FunctionArray(Copyable, Movable):
         return a^
 
     @staticmethod
+    def datetime_ns(var values: List[Int64], rows: Int, cols: Int) raises -> FunctionArray:
+        """Datetimes as int64 nanoseconds since 1970-01-01 (MOJOLEARN_DTYPE_DATETIME_NS, 8 bytes each: resample's
+        datetime array), moved in. An int64 array is never read as nanoseconds: only this form passes datetimes."""
+        FunctionArray._check(len(values), rows, cols)
+        var a = FunctionArray(rows, cols, MEMBER_DATETIME_NS)
+        a.i64s = values^
+        return a^
+
+    @staticmethod
     def u8(var values: List[UInt8], rows: Int, cols: Int) raises -> FunctionArray:
         """uint8 elements (a mask, a fingerprint: MOJOLEARN_DTYPE_U8), moved in."""
         FunctionArray._check(len(values), rows, cols)
@@ -206,7 +216,7 @@ struct FunctionArray(Copyable, Movable):
             return Int(self.f64s.unsafe_ptr()) if len(self.f64s) > 0 else 0
         if self.dtype == MEMBER_I32:
             return Int(self.i32s.unsafe_ptr()) if len(self.i32s) > 0 else 0
-        if self.dtype == MEMBER_I64:
+        if self.dtype == MEMBER_I64 or self.dtype == MEMBER_DATETIME_NS:  # (lane arrow-y: datetimes held in i64s)
             return Int(self.i64s.unsafe_ptr()) if len(self.i64s) > 0 else 0
         if self.dtype == CAPI_DTYPE_TEXT:
             return Int(self.texts.unsafe_ptr()) if len(self.texts) > 0 else 0
@@ -681,7 +691,9 @@ def function_call_by_key(id: Int, keys: List[String], values: List[SchemaValue],
                 out.cols.append(0)
                 continue
             var elements = result_f64(handle, name)  # (a complex field as its (re, im) parts)
-            if (size[2] == MEMBER_I64 or size[2] == MEMBER_ESTIMATOR) and len(elements) > 0:
+            # (lane arrow-y: a DATETIME_NS output's nanoseconds exact too)
+            var words = size[2] == MEMBER_I64 or size[2] == MEMBER_ESTIMATOR or size[2] == MEMBER_DATETIME_NS
+            if words and len(elements) > 0:
                 # the int64 words exact, once ("state_family" / "handle_family" outputs)
                 out.exact[len(out.exact) - 1] = result_i64(handle, name)
             out.present.append(True)
