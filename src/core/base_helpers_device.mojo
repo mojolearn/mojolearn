@@ -24,7 +24,10 @@ from core.base_entry_table import (
     BH_ALL_FINITE_F32, BH_GATHER_I32,
 )
 from core.labels_native_device import LabelsDeviceKernels
-from model_selection.msel_helpers_device import msel_gather_device_run
+from core.labels_native_api import LabelsGatherRequest
+# audit fix-verify: was `from model_selection.msel_helpers_device import msel_gather_device_run`, a floor module
+# importing a family module (tools/ops/layering.json rule a); unreached until glm/member_route_rows_fam2a.mojo routed
+# this table (lane fix-verify ed5f9a72fc). Its kind 0 body is the core call below, statement for statement.
 from core.base_helpers_host import base_helpers_host_dispatch, base_stat_store, gather_rows_bytes_check
 from core.rows_bytes_device import device_gather_rows_bytes
 from core.hotpath_device import (
@@ -105,10 +108,12 @@ def base_helpers_device_dispatch(op: Int, aa: Int, pp: Int) raises -> Int:
         return LabelsDeviceKernels.finite(base_word(aa, 0), base_word(pp, 0), False)
     if op == BH_GATHER_I32:
         # `gather_i32` as the GPU binding's export runs it (bindings/hotpath_device_door.mojo `gather_i32_binding`,
-        # unpacked; audit lane ATB, wave 6): the device gather `msel_gather_device_run` kind 0, its words;
+        # unpacked; audit lane ATB, wave 6): the device gather (model_selection/msel_helpers_device.mojo
+        # `msel_gather_device_run` kind 0's one statement, called here so the floor imports no family), its words;
         # a [table, codes, dst], p [n_table, n].
-        return msel_gather_device_run(0, base_word(aa, 0), base_word(pp, 0), base_word(aa, 1), base_word(pp, 1),
-                                      base_word(aa, 2))
+        LabelsDeviceKernels.gather(0, LabelsGatherRequest(base_word(aa, 0), base_word(aa, 1), base_word(aa, 2),
+                                                          base_word(pp, 0), base_word(pp, 1)))
+        return 0
     # Row means, fold assignment, fold hits and split roles: the host runs,
     # as the GPU binding's Python exports always were.
     return base_helpers_host_dispatch(op, aa, pp)
