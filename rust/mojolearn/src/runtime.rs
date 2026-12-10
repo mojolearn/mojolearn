@@ -6974,7 +6974,7 @@ impl<'a> FunctionCall<'a> {
                 })
                 .collect::<Result<Vec<i64>>>()?
         };
-        let answered =meta.outputs.iter().zip(&out_ranks).zip(out_shapes.chunks_exact(rank_max)).zip(&out_dtypes);
+        let answered = meta.outputs.iter().zip(&out_ranks).zip(out_shapes.chunks_exact(rank_max)).zip(&out_dtypes);
         for ((((name, kind), &rank), extents), &dtype) in answered {
             dst_shapes.push(extents.as_ptr());
             let extents = extents.get(..usize::try_from(rank).unwrap_or(0).min(rank_max)).unwrap_or_default();
