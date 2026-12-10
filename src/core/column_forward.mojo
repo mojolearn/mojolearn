@@ -485,6 +485,93 @@ def column_forward_free(library: Int, family: Int, state: Int):
         last_error_store(kept^)  # (already classed when it was first stored)
 
 
+# ---- THE NESTED META OF THE OTHER LIBRARY, SAVED AND LOADED BY ITS LIBRARY (lane meta-rest, wave 6; the design of lane
+# meta-cross's "FOR orchestrator 2"): a meta-estimator of THIS library whose nested meta-estimator the other library
+# made is cloned, pickled, saved and loaded with that nested estimator's bytes written and read BY THAT LIBRARY
+# (core/member_meta_archive.mojo THE FOREIGN CHILD): its model file (mojolearn_model_save / _load) for a fitted nested
+# state, its state blob (mojolearn_state_save / _load) for the nested estimator's settings. The entry numbers are the C
+# root's (capi/mojolearn_core_capi.mojo `_FW_MODEL_SAVE` .. `_FW_STATE_LOAD` are these names), so the address cache
+# keeps one number per name. What crosses: handles, int64 words and a byte buffer the caller owns.
+
+#: The C root's forwarded entry numbers of mojolearn_model_save, mojolearn_model_load, mojolearn_state_save and
+#: mojolearn_state_load.
+comptime COLUMN_FORWARD_MODEL_SAVE_ENTRY = 17
+comptime COLUMN_FORWARD_MODEL_LOAD_ENTRY = 18
+comptime COLUMN_FORWARD_STATE_SAVE_ENTRY = 19
+comptime COLUMN_FORWARD_STATE_LOAD_ENTRY = 20
+#: MOJOLEARN_DEVICE_DEFAULT (core/device_route.mojo's words; restated so this module stays a leaf): a forwarded load
+#: makes the state on the device its own saved `device` setting names.
+comptime _DEVICE_DEFAULT = 2
+
+
+def column_forward_bytes(library: Int, which: Int, family: Int, state: Int) raises -> List[UInt8]:
+    """The bytes of C state `state` (member `family`) written BY THE LIBRARY THAT MADE IT (`library`: a word
+    `column_forward_owned` answers True for): `which` COLUMN_FORWARD_MODEL_SAVE_ENTRY (its model file, a fitted state)
+    or COLUMN_FORWARD_STATE_SAVE_ENTRY (its state blob: settings, and the fit when it holds one), by that entry's
+    two-call protocol (the sizing call keeps the bytes on the state's record, the copy call writes them). Refused in
+    the forwarded call's words. Once per nested foreign META per save or clone."""
+    if not column_forward_owned(library):
+        raise Error("RuntimeError: mojolearn core: state " + String(state) + " was made by a library this "
+            + member_route_column_name() + " library does not forward to (library word " + String(library) + ")")
+    var name = StaticString("mojolearn_model_save")
+    if which == COLUMN_FORWARD_STATE_SAVE_ENTRY:
+        name = StaticString("mojolearn_state_save")
+    elif which != COLUMN_FORWARD_MODEL_SAVE_ENTRY:
+        raise Error("RuntimeError: mojolearn core: no forwarded save entry " + String(which))
+    var address = column_forward_entry(which, name, COLUMN_FORWARD_ABI_VERSION, column_forward_target(library))
+    var length = List[Int64](length=1, fill=Int64(0))
+    var rc = column_call5(address, family, state, 0, 0, Int(length.unsafe_ptr()))
+    if rc != COLUMN_FORWARD_OK:
+        raise Error(_last_refusal())
+    var n = Int(length[0])
+    var bytes = List[UInt8](length=n if n > 0 else 0, fill=UInt8(0))
+    rc = column_call5(address, family, state, Int(bytes.unsafe_ptr()), len(bytes), Int(length.unsafe_ptr()))
+    _ = len(length)  # written through its address above
+    if rc != COLUMN_FORWARD_OK:
+        raise Error(_last_refusal())
+    return bytes^
+
+
+def column_forward_load(library: Int, which: Int, bytes: Int, length: Int) raises -> Int:
+    """A C state made BY LIBRARY `library` (a word `column_forward_owned` answers True for) from `length` bytes at
+    `bytes` (borrowed for the call): `which` COLUMN_FORWARD_MODEL_LOAD_ENTRY (a model file) or
+    COLUMN_FORWARD_STATE_LOAD_ENTRY (a state blob, any class), on the device its own saved setting names. Answers the
+    handle, a state of that library: free it with `column_forward_free`. Refused in the forwarded call's words. Once
+    per nested foreign META per load or clone."""
+    if not column_forward_owned(library):
+        raise Error("RuntimeError: mojolearn core: the bytes name library word " + String(library) + ", which this "
+            + member_route_column_name() + " library does not forward to")
+    var words = List[Int64](length=2, fill=Int64(0))  # *family, *state
+    var rc = 0
+    if which == COLUMN_FORWARD_STATE_LOAD_ENTRY:
+        var address = column_forward_entry(which, "mojolearn_state_load", COLUMN_FORWARD_ABI_VERSION,
+                                           column_forward_target(library))
+        rc = column_call6(address, bytes, length, _DEVICE_DEFAULT, 0, Int(words.unsafe_ptr()),
+                          Int(words.unsafe_ptr()) + 8)
+    elif which == COLUMN_FORWARD_MODEL_LOAD_ENTRY:
+        var address = column_forward_entry(which, "mojolearn_model_load", COLUMN_FORWARD_ABI_VERSION,
+                                           column_forward_target(library))
+        rc = column_call5(address, bytes, length, _DEVICE_DEFAULT, Int(words.unsafe_ptr()),
+                          Int(words.unsafe_ptr()) + 8)
+    else:
+        raise Error("RuntimeError: mojolearn core: no forwarded load entry " + String(which))
+    var made = Int(words[1])
+    _ = len(words)  # written through its address above
+    if rc != COLUMN_FORWARD_OK:
+        raise Error(_last_refusal())
+    return made
+
+
+def column_forward_library_words(library: Int) -> String:
+    """What library word `library` names, for a refusal's words (a saved file's nested estimator of a library this one
+    cannot reach): the CPU column's, this column's identical one, or the word itself. Refusal path only."""
+    if library == COLUMN_FORWARD_CPU_LIBRARY:
+        return String("the CPU column's library (") + _cpu_file_name() + ")"
+    if library == COLUMN_FORWARD_IDENTICAL_LIBRARY:
+        return String("this column's identical library")
+    return String("the Mojolearn library of word ") + String(library)
+
+
 # ---- the calls through a forwarded entry's address, one per arity of the C entries forwarded (every word an int64)
 
 
