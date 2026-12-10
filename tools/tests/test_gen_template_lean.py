@@ -504,3 +504,36 @@ def test_iterated_split_is_a_lazy_windows_stream():
     assert "  return { window := window_, total := total_, chunk := 4096 }" in text
     # (lane thin3-g3: each item of the walk is one (train, test) split of the core's)
     assert "`for (train, test) in ← m.split X do`" in text
+
+
+def test_label_sets_go_as_the_block_entries_named_y():
+    # lane thin8-g3 (core8: MultiLabelBinarizer): the samples' label sets as `Array NDArray`, one block entry named "y"
+    # each; no X counts and no flattened y are binders or arguments, the answer read whole (callRich with #[])
+    ragged = {"y": {"counts": "X", "values": "y"}}
+    ins = [{"name": "X", "shape": "[n,1]"}, {"name": "y", "shape": "[m]", "labels": True}]
+    fit_m = fit(inputs=ins, python_ragged=ragged)
+    tr = method("transform", op="TRANSFORM", inputs=ins, python_ragged=ragged)
+    text, left = offered_text(estimator([fit_m, tr], role="transformer"))
+    assert not left
+    assert ("def fit (m : Toy) (y : Array NDArray) (kwargs : Kwargs := #[]) : IO Unit := do\n"
+            '  let _ ← Runtime.callRich m.model 0 "fit" Option.none Option.none Option.none 0 #[] kwargs '
+            '(Runtime.blockMany "y" y) #[]') in text
+    assert ("def transform (m : Toy) (y : Array NDArray) (kwargs : Kwargs := #[]) : IO Value :=\n"
+            '  Runtime.callRich m.model 1 "transform" Option.none Option.none Option.none 0 #[] kwargs '
+            '(Runtime.blockMany "y" y) #[]') in text
+    assert "(X : NDArray)" not in text
+    assert ln.method_binders(ln.plan.build_plans(manifest([estimator([tr])]))["estimators"][0]["methods"][0]) == ["y"]
+
+
+def test_check_method_offered_and_y_passed_whenever_stated():
+    # lane thin8-g3 (core8 / capi-root2): an estimator's `check` is offered as its method (the core answers it for the
+    # method's own query); a method that states y gets it whatever its operation (the core ignores a y it does not
+    # read)
+    check = method("check", op="TRANSFORM", query=127, call="admit", inputs=[], form="result",
+                   arrays=[{"name": "X", "dtypes": ["F32"], "rank": [1, 8]}],
+                   outputs=[{"name": "value", "kind": "data", "dtype": "U8", "text": "json"}])
+    pred = method("predict", inputs=[{"name": "X", "shape": "[n,d]"}, {"name": "y", "shape": "[n]"}])
+    text, left = offered_text(estimator([fit(), check, pred]))
+    assert [m for _, m, _ in left] == []
+    assert "def check (m : Toy)" in text and 'Runtime.callRich m.model 1 "check"' in text
+    assert 'Runtime.call m.model 2 "predict" (Option.some X) (Option.some y) Option.none kwargs' in text

@@ -99,8 +99,9 @@ ESTIMATOR_RESERVED = {
 METHOD_BINDERS = {"m", "X", "y", "kwargs", "sampleWeight", "p", "data", "bytes"}
 #: the inputs the Lean runtime passes: X, y, sample_weight, and plan.KEYWORD_INPUTS as values of the call by name
 LEAN_INPUTS = {"X", "y", "sample_weight"} | plan.KEYWORD_INPUTS
-#: the operations a call passes a y to (capi/mojolearn_core.h: SCORE's y; TRANSFORM's y, a label transformer's)
-Y_CALL_OPS = ("SCORE", "TRANSFORM")
+# (Deleted, lane thin8-g3: Y_CALL_OPS, the operations this template passed a y to (SCORE, TRANSFORM). A method's y is
+# passed whenever the method states one; the core ignores a y the method does not read, as Python does: capi
+# `_y_unread`, lane capi-root2.)
 #: a rich output's kind word (lean/c/mojolearn_lean.c RK_*, Runtime.callRich): + 16 when the output may be absent.
 #: (Deleted, lane thin4-g3: TEXT_FORMS, + 32 for a utf8 / json output the C file joined; the core answers a text output
 #: as ONE TEXT value: thin3-core NEEDS 2, `member_result_text_join`.)
@@ -117,18 +118,18 @@ PROTOCOL_NAMES = {"len": "size", "iter": "items", "getitem": "get", "contains": 
 #: THE LEAN RULE DATA (docs/plans/ADAPTER_GENERATOR.md, per-language tables): what the Lean runtime offers differently
 #: from plan.OFFER_RULES, read by `lean_method_reason` / `lean_estimator_reason` over the plans.
 #:   inputs     the inputs a call carries (others: not offered); scalar inputs travel as keywords by name too
-#:   y_ops      the operations besides FIT / PARTIAL_FIT a call passes a y to (SCORE's y; TRANSFORM's, a label
-#:              transformer's)
 #:   protocols  Python's protocol methods and their Lean names
 #:   forms      the output forms a plain (not rich) call answers
 #:   fitless    a class offered without a fit: predict-only, a named constructor's, a family of rich methods ("rich")
 LEAN_RULES = {
     "inputs": LEAN_INPUTS,
-    "y_ops": Y_CALL_OPS,
     "protocols": PROTOCOL_NAMES,
     "forms": ("self", "rows", "scalar", "result"),
     "fitless": "rich",
 }
+#: lane thin8-g3: the shared offer rule as Lean reads it for an admit method: an estimator's `check` method is offered
+#: (the core answers it through the method's own query, capi `_causal_check_call`), not left to the top-level function
+LEAN_OFFER_RULES = dict(plan.OFFER_RULES, check_is_function=False)
 METHOD_DOCS = {
     "fit": "Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets "
            "or class labels `y`. Keywords are the Python fit method's, checked by the core.",
@@ -404,8 +405,9 @@ def lean_method_reason(m, rules=LEAN_RULES):
     """Why the Lean runtime has no form for a method, or None (offered): a reading of the method plan with LEAN_RULES."""
     if m["c_pending"]:
         return "C path: %s" % m["c_pending"]
-    if m["public"] == "check":
-        return plan.method_left_reason(m)
+    # (Deleted, lane thin8-g3 (core8 / capi-root2: Sequential.check and CausalLM.check are the core check of the state,
+    # answered by mojolearn_member_call_named for the method's own query): this template's leaving out of an estimator's
+    # `check` method in favour of the top-level check function. The method is offered as any admit method.)
     if m["hidden"]:
         # the adapter's own call: the one-call construction hands the kept / delivered arrays over itself
         return "the adapter's own call (a hidden method of the construction): no public method"
@@ -413,7 +415,7 @@ def lean_method_reason(m, rules=LEAN_RULES):
         return "Python's %s protocol has no Lean form" % m["protocol"]
     if m["rich"]:
         if m["call"] == "admit":
-            return plan.method_left_reason(m)
+            return plan.method_left_reason(m, LEAN_OFFER_RULES)
         other = [n for n in input_names(m) if n not in rules["inputs"] and n not in scalar_inputs(m)]
         if other:
             return "takes %s: no argument of the C library carries it" % ", ".join(other)
@@ -425,8 +427,6 @@ def lean_method_reason(m, rules=LEAN_RULES):
     if y is not None and y["class_codes"] and not y["labels"]:
         return "its y is class codes the core does not take as labels here: encoding labels is the core's"
     op = m["op"]
-    if op not in ("FIT", "PARTIAL_FIT") + rules["y_ops"] and y is not None and not y["optional"]:
-        return "takes y outside fit, score and transform: the C library reads a call's y for SCORE and TRANSFORM only"
     form = m["output_form"]
     if form == "self" and op not in ("FIT", "PARTIAL_FIT"):
         return "returns the model from an operation that is not a fit: the runtime has no such call"
@@ -594,7 +594,10 @@ def method_binders(m):
     sampleWeight, the keyword and scalar inputs), its arrays (a rich method's, not the held ones) and its keywords."""
     binders = []
     seen = {"m", "kwargs"}   # the wrapper's own binders (its locals end in "_")
-    names = [camel(n) if n not in ("X", "y") else n for n in input_names(m)]
+    sets = label_sets(m)
+    gone = {n for _, v, c in sets for n in (v, c)}
+    names = [camel(p) if p not in ("X", "y") else p for p, _, _ in sets]
+    names += [camel(n) if n not in ("X", "y") else n for n in input_names(m) if n not in gone]
     names += [camel(a["name"]) for a in m["arrays"] if not a["held"] and not a["held_by"]]
     names += [camel(q["name"]) for q in m["params"]]
     for c in names:
@@ -693,7 +696,19 @@ def method_forms_doc(m):
         extra += " `X` may be images: an NDArray of shape #[n, c, h, w]."
     if m.get("fit_keywords_of"):
         extra += " Other `kwargs` are the fit keywords of the estimator given as `%s`." % m["fit_keywords_of"]
+    for p, _, _ in label_sets(m):
+        extra += " `%s` is one NDArray of labels (numbers or texts) per sample." % ident(camel(p))
     return extra
+
+
+def label_sets(m):
+    """Lane thin8-g3 (core8: MultiLabelBinarizer's fit / transform / fit_transform): the Python arguments given as LABEL
+    SETS (the manifest's "python_ragged" {P: {"counts": C, "values": V}}), as [(P, V, C)]. Lean takes P as
+    `Array NDArray`, one array per sample, sent as the array block's entries named V; the core joins the items and counts
+    them (core/member_call_forms.mojo RAGGED_LABEL_SETS), so C and V are no binders and nothing is flattened or counted
+    here."""
+    return [(p, s["values"], s["counts"]) for p, s in (m.get("python_ragged") or {}).items()
+            if isinstance(s, dict) and s.get("values") and s.get("counts")]
 
 
 def method_text(e, m, slot):
@@ -704,6 +719,12 @@ def method_text(e, m, slot):
     fit = op in ("FIT", "PARTIAL_FIT")
     args = ["(m : %s)" % e["name"]]
     x_arg = y_arg = w_arg = "Option.none"
+    sets = label_sets(m)
+    for _, v, c in sets:
+        names.pop(v, None)
+        names.pop(c, None)
+    for p, _, _ in sets:
+        args.append("(%s : Array NDArray)" % ident(camel(p)))
     if "X" in names:
         if names["X"].get("optional"):
             args.append("(X : Option NDArray := Option.none)")
@@ -711,7 +732,7 @@ def method_text(e, m, slot):
         else:
             args.append("(X : NDArray)")
             x_arg = "(Option.some X)"
-    if "y" in names and (fit or op in Y_CALL_OPS):
+    if "y" in names:
         if names["y"].get("optional"):
             args.append("(y : Option NDArray := Option.none)")
             y_arg = "y"
@@ -753,6 +774,14 @@ def method_text(e, m, slot):
         rich = "Runtime.callRich m.model %d %s %s %s %s 0 #[] %s blk_ %s" % (
             slot, lean_string(m["name"]), x_arg, y_arg, w_arg, kw, rich_outputs_literal(m))
         call = "(let blk_ := %s; if blk_.isEmpty then %s else %s)" % (blk, call, rich)
+    if sets:
+        # (lane thin8-g3) THE LABEL SETS: one rich call, the samples' arrays as the block's V entries (with any keyword
+        # arrays after them), no outputs named: the answer read whole as Runtime.call reads it (callRich with #[])
+        blk = " ++ ".join("Runtime.blockMany %s %s" % (lean_string(v), ident(camel(p))) for p, v, _ in sets)
+        blk += "".join(" ++ Runtime.blockMany %s %s" % (lean_string(q["name"]), ident(camel(q["name"])))
+                       for q in arrays_kw)
+        call = "Runtime.callRich m.model %d %s %s %s %s 0 #[] %s (%s) #[]" % (
+            slot, lean_string(m["name"]), x_arg, y_arg, w_arg, kw, blk)
     form = m["output_form"]
     pre = []
     if m["protocol"] == "len":
