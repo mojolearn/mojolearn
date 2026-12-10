@@ -698,10 +698,6 @@ function _pack!(v::_Named, key::String, x, vtype::AbstractString)
         # marked MOJOLEARN_VALUE_BOOLS (never 1-based: the core shifts no mask); the core reads it as a mask
         _push!(v, key, _VALUE.integers | _VALUE_BOOLS; number = 0.0, integer = Int64(length(x)),
                tuple = Int64[b ? 1 : 0 for b in x])
-    elseif x isa AbstractVector && !isempty(x) && all(e -> e isa Tuple && !any(f -> f isa AbstractArray, e), x)
-        # lane adapt2 (nn1b W4, offer.tuple_texts): a list of tuples of scalars, each one text of its fields joined by
-        # "\x1f" (a tuple holding arrays, explicit folds' (train, test), is a nested value: ONE TREE below)
-        _pack!(v, key, tuple_texts(x), vtype)
     elseif x isa Bool
         _push!(v, key, _VALUE.bool; number = x ? 1.0 : 0.0, integer = Int64(x))
     elseif x isa Integer && !(typemin(Int64) <= x <= typemax(Int64))
@@ -1228,9 +1224,8 @@ _input_block(name::String, data) = Pair{String,Any}[name => a for a in
                                                     (data isa AbstractVector && !(eltype(data) <: Number) ? data :
                                                      Any[data])]
 
-# lane adapt2 (nn1b W4, offer.tuple_texts): a list of tuples as ONE TEXTS value, each tuple's fields joined by "\x1f"
-# (an Integer in decimal).
-tuple_texts(tuples) = String[join((string(f) for f in t), '\x1f') for t in tuples]
+# (lane thin8-g2, core8 g2 #5: `tuple_texts`, a list of tuples as "\x1f"-joined TEXTS, is deleted: a list of tuples is
+# a nested value, ONE TREE (`_pack!`'s last branch), which the core decodes.)
 
 # lane adapt2 (lack-b3 W-DICT, attribute "dict_keys"): the float64 values read, by the manifest's keys in order.
 function _dict_attribute(values, keys::Vector{String})
@@ -3603,15 +3598,21 @@ function _function_call(f::_Function, arrays::NamedTuple, values::NamedTuple, ex
             # (thin-g2 audit: the dotted fields only, the nested outputs' items: every other output is read once below,
             # not copied a second time here)
             tree = r == 0 || isempty(f.nested) ? nothing : _result_by_name(r, filter(n -> occursin('.', n), fields))
+            present = _result_present(r)
             scalar = 0
             for k in 1:no
                 name = f.out_names[k]
                 if f.out_kinds[k] == _OUTPUT_KIND_SCALAR
                     scalar += 1
+                    # lane thin8-g2 (core8 "@present"): an output absent for these values is `nothing`, as the core
+                    # says (its scalar's NaN and an absent dst's bytes are not read)
+                    present !== nothing && present[k] == 0 && continue
                     # (thin6-core M3: a scalar flag output is answered as MOJOLEARN_DTYPE_BOOL; its value word 0 / 1 is a
                     # Bool by that dtype word, no manifest list: thin6-g2 deleted `f.bools`)
                     sdtypes[k] >= 0 && (outputs[k] = sdtypes[k] == _DTYPE_BOOL ? values_out[scalar] != 0 :
                                                      values_out[scalar])
+                elseif present !== nothing && present[k] == 0
+                    # (an absent array output: `nothing`)
                 elseif dsts[k] !== nothing
                     given = get(given_dst, name, nothing)
                     outputs[k] = given !== nothing ? given : _function_value(dsts[k], sranks[k])
@@ -3808,6 +3809,18 @@ function _result_names(r::Int64)
         push!(names, String(resize!(buf, len[])))
     end
     return names
+end
+
+# lane thin8-g2 (core8; capi/mojolearn_core.h mojolearn_function_call "@present"): which visible outputs exist for a
+# call's values: the RESULT's uint8 "@present" field, one byte per output in mojolearn_function_output's order, kept by
+# the core only when one is absent (then a RESULT is always minted). Read by name: a RESULT without the field (its shape
+# refused) has every output; `nothing` then. Once per call that kept a RESULT; no value is guessed from a NaN.
+function _result_present(r::Int64)
+    r == 0 && return nothing
+    rank, shape = Ref{Int64}(0), zeros(Int64, _RANK_MAX)
+    ccall(_fp_result_shape[], Int64, (Int64, Cstring, Ptr{Int64}, Ptr{Int64}), r, "@present", rank, shape) == 0 ||
+        return nothing
+    return _items_of(_result_field(r, "@present"))
 end
 
 # Values the core packs back to back, each NUL-ended (a TEXT field, attribute or item), as Strings (`buf` is taken).

@@ -1110,7 +1110,10 @@ same_bits(a::Float64, b::Float64) = reinterpret(UInt64, a) == reinterpret(UInt64
 
 # lane adapt2: one light case per second-wave form
 @testset "the second wave's forms: tuple texts, lent, digest, held arrays, class constant" begin
-    @test tuple_texts([("w", 1), ("b", 2)]) == ["w\x1f1", "b\x1f2"]
+    # (lane thin8-g2: a list of tuples is ONE TREE value; tuple_texts is deleted)
+    t = Mojolearn._Named()
+    Mojolearn._pack!(t, "named", [("w", 1), ("b", 2)], "")
+    @test t.kinds[1] & 255 == Mojolearn._VALUE_TREE
     v = Mojolearn._Named()
     Mojolearn._pack!(v, "a", [1.0, 2.0], "")
     Mojolearn._pack!(v, "b", [1.0, 2.0], "")

@@ -134,8 +134,8 @@ def base_refusal(name, what):
 # to one is not offered.
 RUNTIME_NAMES = {
     "Mojolearn", "Estimator", "AbstractEstimator", "MojolearnError", "attribute",
-    # lane adapt2: a list of tuples' texts, digest's record value
-    "tuple_texts", "DigestRecord", "check_result",
+    # lane adapt2: digest's record value (lane thin8-g2: tuple_texts deleted, a list of tuples is one TREE)
+    "DigestRecord", "check_result",
     "fitted_digest", "mojolearn_column", "set_params!", "get_params", "save_state", "restore_state", "SavedState",
     "SCHEMA_HASH", "Libdl",
     # pass 3 wave 1 (W1C-GEN reserved them; lane A3-JULIA's runtime defines them, src/runtime.jl): the functions the
