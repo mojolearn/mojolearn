@@ -478,6 +478,11 @@ mc_function <- function(cls, method) {
   if (is.null(spec) || !(method %in% names(spec$methods))) return(NULL)
   pub <- spec$public
   rname <- if (!is.null(pub) && method %in% pub) names(pub)[[match(method, pub)]] else method
+  # lane fix-julia-r: the R generic of that public name where the generic rule renamed it (R_BASE_NAMES: Session's
+  # abs is abs_model, a layer's eval is eval_model; sample_model, search_index). Before, get0 of the public name found
+  # BASE R's function of that name (base::sample, base::eval) through the namespace's parents and called it
+  renamed <- mojolearn:::.ml_generic_names
+  if (rname %in% names(renamed)) rname <- renamed[[rname]]
   get0(rname, envir = asNamespace("mojolearn"), mode = "function")
 }
 

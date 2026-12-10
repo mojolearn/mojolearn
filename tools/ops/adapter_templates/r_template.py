@@ -169,9 +169,13 @@ def r_method(name):
     return name + "_model" if name in R_BASE_NAMES and name not in RUNTIME_METHODS else r_ident(name, "method")
 
 
-def r_function_name(name):
-    """The R name of a public function (top-level or in its module environment): r_ident's "function"."""
-    return r_ident(name, "function")
+def r_function_name(name, module=None):
+    """The R name of a public function (top-level or in its module environment): r_ident's "function"; a TOP-LEVEL
+    one whose name is a function of R's attached packages (R_BASE_NAMES: linalg's `solve`, `cite`) + "_" (the names
+    rule's R suffix), so that attaching the package masks nothing (lane fix-julia-r). A module's function lives in its
+    environment (`metrics$...`) and masks nothing."""
+    s = r_ident(name, "function")
+    return s + "_" if not module and s in R_BASE_NAMES else s
 
 
 def r_constant_name(name):
@@ -196,7 +200,27 @@ R_BASE_NAMES = {"arima", "ar", "density", "factanal", "kmeans", "lm", "glm", "nl
                 "print", "transform", "predict", "residuals", "fitted", "coef", "cov", "cor", "var", "mad", "median",
                 "quantile", "rank", "sort", "order", "embed", "binomial", "poisson", "gaussian", "decompose", "stl",
                 # pass 3: the module environments of the functions (stats::fft, graphics::image, stats::optimize)
-                "fft", "image", "optimize"}
+                "fft", "image", "optimize",
+                # lane fix-julia-r (2026-12-10, round5 R log: "Error in UseMethod("eval"): no applicable method for
+                # 'eval' applied to an object of class "{"" from base::local): every name the generated package
+                # defined that is also a function of base, stats, utils, graphics, grDevices or methods. Each was a
+                # package-level generic `name <- function(model, ...) UseMethod(name)` (or the Sum kernel's
+                # constructor `sum`, the functions `solve` and `cite`) that MASKED R's function once the package was
+                # attached: base::local's `eval(quote(expr), envir)`, a user's names(list) / sum(x) / max(x) and the
+                # package's own R/model.R `sum(bad)` and `names(...)` reached the generic and failed. Renamed by this
+                # idiom (Session.abs -> abs_model, BatchNorm2d.eval -> eval_model, Sum -> sum_model, solve -> solve_),
+                # the doc naming the core name. The full list of those packages' names was intersected with the
+                # package's exports (R 4.x help/AnIndex and NAMESPACE files); tests/testthat/test-names.R fails on
+                # any new one. (Not an S3 method of R's function instead: most are not generics, `abs` / `log` / ...
+                # are 1-argument primitives that refuse Session's (session, tensor) call, and a fall-through generic
+                # changes `save`'s / `detach`'s NSE and `eval`'s / `get`'s caller frame.)
+                "abs", "all", "any", "close", "cos", "cummax", "cummin", "cumprod", "cumsum", "detach", "digamma",
+                "eval", "exp", "floor", "gamma", "get", "lgamma", "log", "match", "max", "mean", "min", "names",
+                "outer", "round", "save", "scan", "sign", "sin", "sqrt", "sum", "tanh", "profile", "reshape",
+                "simulate", "step", "clip", "pdf", "stack", "cite",
+                # the rest of R's Math and Summary groups (a tensor op of these names would meet them; none today)
+                "ceiling", "trunc", "signif", "expm1", "log1p", "tan", "acos", "asin", "atan", "cosh", "sinh",
+                "acosh", "asinh", "atanh", "trigamma", "cospi", "sinpi", "tanpi", "prod", "range"}
 
 
 def r_name(name):
@@ -1003,13 +1027,13 @@ def signature_arrays(f):
 def function_target(f):
     """Where a function is bound: `env$name` in its module's environment, else its top-level name (r_function_name:
     lane adapter-names, a reserved word renamed "_", never a back-quoted definition)."""
-    name = r_function_name(f["name"])
+    name = r_function_name(f["name"], f["module"])
     return "%s$%s" % (module_env(f["module"]), name) if f["module"] else name
 
 
 def function_doc(f):
     """A function's doc line, with its core name where the name rule renamed it."""
-    return doc_line(f["doc"]) + renamed_note(f["name"], r_function_name(f["name"]))
+    return doc_line(f["doc"]) + renamed_note(f["name"], r_function_name(f["name"], f["module"]))
 
 
 def constant_doc(c):
@@ -1187,7 +1211,7 @@ def function_exports(plans):
     plans = _plans_of(plans)
     functions, _ = r_functions(plans)
     return ([module_env(m) for m in module_names(plans, functions)]
-            + [r_function_name(f["name"]) for f in functions if not f["module"]]
+            + [r_function_name(f["name"], f["module"]) for f in functions if not f["module"]]
             + [r_constant_name(c["name"]) for c in plans["constants"] if not c["module"]])
 
 
@@ -1199,7 +1223,7 @@ def function_pages(plans):
     pages = {}
     for m in module_names(plans, functions):
         env = module_env(m)
-        items = ["%s(%s): %s" % (r_function_name(f["name"]), function_formals(f), function_doc(f))
+        items = ["%s(%s): %s" % (r_function_name(f["name"], f["module"]), function_formals(f), function_doc(f))
                  for f in functions if f["module"] == m]
         items += ["%s: %s" % (r_constant_name(c["name"]), constant_doc(c)) for c in plans["constants"]
                   if c["module"] == m]
@@ -1222,7 +1246,7 @@ def function_pages(plans):
         args += [(p["name"], "%s (%s)." % (doc_line(p["doc"]).rstrip("."), default_doc(p))) for p in f["params"]]
         args.append(("...", "nothing positional: the parameters after it are given by name."))
         # (lane adapter-names: the page of a renamed function says its core name)
-        rname = r_function_name(f["name"])
+        rname = r_function_name(f["name"], f["module"])
         pages[rname] = rd_page(rname, f["doc"].rstrip("."), f["doc"] + renamed_note(f["name"], rname),
                                [(rname, None, function_formals(f))], args, "its outputs, by name.")
     return pages
@@ -1270,6 +1294,13 @@ def generated_r(plans):
     out.append("")
     mapped = mapped_names(estimators)
     generics = generic_names(plans)
+    # lane fix-julia-r: {public method name: its R generic} where the generic rule renamed it (sample -> sample_model,
+    # eval -> eval_model, search -> search_index): data, read by the member-case runner to call a method by its R name
+    # (tests/testthat/helper-member_cases.R `mc_function`), never at a call of the package
+    renamed = [(name, r) for name, r in generics.items() if r != name]
+    out.append(".ml_generic_names <- %s" % ("c(%s)" % ", ".join("%s = %s" % (json.dumps(n), json.dumps(r))
+                                                                for n, r in renamed) if renamed else "character(0)"))
+    out.append("")
     for name, m in extra_methods(estimators).items():
         out += generic_text(name, m, name in mapped, generics[name])
     protocols = [line for e in estimators for line in protocol_text(e)]
@@ -1771,7 +1802,7 @@ def identifiers(plans):
         out.append(("package", "module", module, env))
         pages.append((env, module))
     for f in functions:
-        name = r_function_name(f["name"])
+        name = r_function_name(f["name"], f["module"])
         out.append(("env:%s" % f["module"] if f["module"] else "package", "function", f["name"], name))
         if not f["module"]:
             pages.append((name, f["name"]))

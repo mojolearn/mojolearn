@@ -186,7 +186,12 @@ mlc_fn <- function(name) {
   spec <- mojolearn:::.ml_estimators[[name]]
   if (is.null(spec) || is.null(spec$r_class)) return(NULL)
   fn <- sub("^mojolearn_", "", spec$r_class)
-  if (exists(fn, envir = asNamespace("mojolearn"), inherits = FALSE)) fn else NULL
+  # lane fix-julia-r: an estimator whose snake name is a function of R's attached packages is constructed by name +
+  # "_model" (r_template.py r_name: ARIMA's arima_model, the Sum kernel's sum_model); it was skipped as "not offered"
+  for (name in c(fn, paste0(fn, "_model"))) {
+    if (exists(name, envir = asNamespace("mojolearn"), inherits = FALSE)) return(name)
+  }
+  NULL
 }
 
 mlc_build_cases <- function(file) {
