@@ -6708,7 +6708,7 @@ def estimator_modules(e, layout):
 
 #: lane old-python-core r3 G (2026-12-08): the public layout and the admit keywords' docs that the generator read from
 #: the old Python package (bindings/mojolearn, with ast: `old_layout`, `docstring_param_doc`) until that package was
-#: deleted, moved into the schema once (tools/ops/bake_moved_layout_docs.py); read once a run
+#: deleted, moved into the schema once (by a one-shot script, deleted after its run by lane legacy-py); read once a run
 LAYOUT_DIR = SCHEMA_DIR / "layout"
 PUBLIC_MODULES_FILE = LAYOUT_DIR / "public_modules.json"
 ADMIT_DOCS_FILE = LAYOUT_DIR / "admit_param_docs.json"
