@@ -8,8 +8,8 @@ it with the lane's ONE recorded reference (in `identical` mode the same digest o
 everything the core needs for that, compiled into the core as core/member_schema_table.mojo is:
 
   lanes       from capi/tests/conformance.cases' member records (E, V, F; tools/ops/gen_member_schema.py: each
-              estimator's conformance case, its fixture, construct values, fit form, fit keywords; lane VERIFY-COVER: an estimator the generic case
-              cannot run has its own lane in the entry's "verify", from its schema's `conformance_verify`: earlier
+              estimator's conformance case, its fixture, construct values, fit form, fit keywords; lane VERIFY-COVER:
+              an estimator the generic case cannot run has its own lane in the entry's "verify", from its schema's `conformance_verify`: earlier
               makes and references, the estimator that reads a specification, a grid, a fit or none, one call, or in
               "verify_none" the one sentence why it has no lane) and its function records (X; tools/ops/
               gen_function_schema.py: each function's first succeeding case, its values and arrays as data)
