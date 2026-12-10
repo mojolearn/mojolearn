@@ -338,7 +338,13 @@ OUTPUT_KEYS = {"name", "kind", "dtype", "shape", "pack", "result", "capacity", "
                # lane wiring-core (G18 W4): the member family (a MEMBER_FAMILY_ suffix) of the state handle a scalar I64
                # output answers (check_cv's splitter, get_scorer's specification): the adapter answers its object (0:
                # None); with given_param, the caller's own object when the handle is the one it gave
-               "handle_of"} | STATE_OUTPUT_KEYS
+               "handle_of",
+               # lane owed-py (audit fix-py-conf: zf, pts_rest, lu_factor's a): true on an entry output of an
+               # entry_result function that the ENTRY writes for some calls only (whether it does is known only after
+               # the entry ran: zi given, pts against 'rest', a refinement pair). The core marks it absent in the
+               # RESULT's "@present" when the entry's RESULT holds no such field (FunctionOutputSpec.entry_may_omit);
+               # any other output the RESULT lacks is a core omission the adapters refuse, never read as absent
+               "entry_omits"} | STATE_OUTPUT_KEYS
 #: lane thin2-core (row 32; core/function_call.mojo FUNCTION_TEXT_*): a U8 output's "text" form the core answers itself:
 #: one TEXT value (its trailing NULs dropped) or the bytes as BOOL; "uint8" stays the bytes
 TEXT_FORM_CODES = {"utf8": 1, "json": 1, "json_tuple": 1, "bool": 2}
@@ -1310,6 +1316,11 @@ def check_output(gen, f, o, w, req, outs):
                     "count_axis"):
             if key in o:
                 gen.problem(w, "an entry output has no %s (the entry sizes and mints the field)" % key)
+    if "entry_omits" in o and (o["entry_omits"] is not True or entry is not True or f.get("entry_result") is not True
+                               or o.get("list") or o.get("sparse") or "per_item" in o):
+        # lane owed-py: the presence of a field of the entry's own RESULT (FunctionOutputSpec.entry_may_omit)
+        gen.problem(w, "entry_omits takes true, on a plain entry output of an entry_result function (a field the entry "
+                       "writes for some calls only)")
     for key in ("list", "sparse", "positions"):
         if key in o and o[key] is not True:
             gen.problem(w, "%s takes true" % key)
@@ -2100,7 +2111,10 @@ def manifest_output(gen, f, o):
     """An output's manifest entry (W2-GEN: the entry / list / per-item / sparse / count-axis / shape-of / positions
     marks the adapters read; rank "any" when the call decides it)."""
     out = {"name": o["name"], "kind": o["kind"], "dtype": o["dtype"], "shape": o.get("shape"),
-           "rank": output_rank(o), "conditional": "when" in o}
+           "rank": output_rank(o), "conditional": "when" in o or o.get("entry_omits") is True}
+    if o.get("entry_omits") is True:
+        # lane owed-py: an adapter reads "@present" for it (the entry decides it; the sizing cannot)
+        out["entry_omits"] = True
     if "text" in o:
         out["text"] = o["text"]  # lane P3-F9 SN 5: how an adapter decodes a U8 output's bytes ("json")
     for key in ("entry", "list", "sparse", "positions"):
@@ -2491,6 +2505,9 @@ def layout_lines(gen, i, f, abi, texts):
             # this value: absent ("@present" 0, NaN in values), as a `when_slot` output is
             out.append("    %s.none_when_word = True" % v)
             out.append("    %s.none_value = %d" % (v, int(o["none_when_result"])))
+        if o.get("entry_omits") is True:
+            # lane owed-py: absent ("@present" 0) when the entry's RESULT holds no field of this name
+            out.append("    %s.entry_may_omit = True" % v)
         if "digest" in o:
             # lane core11 (api-fix FOR core10 2): the core writes this TEXT output after the call, the digest of these
             # outputs' values (FunctionOutputSpec.digest_of; core/function_digest.mojo)
@@ -2621,6 +2638,8 @@ def layout_lines(gen, i, f, abi, texts):
         out.append("    lay.entry_result = True")
     if any(isinstance(o, dict) and "none_when_result" in o for o in f.get("outputs", [])):
         out.append("    lay.has_none_word = True")  # lane core10 (mechanism 12): the presence scan after the entry
+    if any(isinstance(o, dict) and o.get("entry_omits") is True for o in f.get("outputs", [])):
+        out.append("    lay.has_entry_omit = True")  # lane owed-py: the entry RESULT's fields scanned for presence
     if any(isinstance(o, dict) and "digest" in o for o in f.get("outputs", [])):
         out.append("    lay.has_digest = True")  # lane core11: the digest outputs written after the call
     if f.get("process_state"):
