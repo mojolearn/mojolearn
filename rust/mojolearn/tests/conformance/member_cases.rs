@@ -6,9 +6,11 @@
 // module of tests/conformance.rs (its Node, case_value, stated_float, repository_text, each). Each M record is ONE CASE
 // replayed through the crate's PUBLIC API: the case's estimator made by name (Estimator::new), then each call in order:
 // a method by its Python name (Estimator::call_member: X, y, Options' keywords, sample weight and Options::array for the
-// arrays its block takes), an attribute (attribute_stored, attribute_shape), a save (save, Estimator::model_format), a
-// load (Estimator::load_any), a make, a clone (clone_unfitted), set_params, a digest (digest); version 2: a public
-// function (call_function), a handle attribute's models (attribute_estimators: the `result` call), the training digest
+// arrays its block takes), an attribute (attribute_stored, attribute_shape), a save (save_bytes,
+// Estimator::model_format), a load (Estimator::load_any), a make, a clone (clone_unfitted), set_params, a digest
+// (digest); version 2: a public function (call_function), a RESULT attribute (attribute_result: the `result` call, its
+// states or its value's fields by the RESULT's names; lane rust-offered, was attribute_estimators, states only), the
+// training digest
 // (training_digest), get_params()[key] (get_param), state outputs taken as estimators (Outputs::take_estimators). After
 // each call the refusal that applies on this library's column, else every expectation that applies. NO per-case code.
 //
@@ -20,7 +22,7 @@
 // TEXT X is View::from(&PackedText). Lane del-g1 (core12; was SKIPPED): a fit stating a classes COUNT above 0 (class
 // codes, the C form) passes its int32 y as Target::codes (member_fit's `classes`, a named fit's "__classes__"). What
 // Rust reads differently: the
-// `result` call answers the models of attribute_estimators: its field `<name>` holds one element per model (a state
+// `result` call answers the models of attribute_result's states: its field `<name>` holds one element per model (a state
 // handle is not public: the elements read NaN; `count` and the states are exact) and "family" their families; a
 // get_param answers its kind and its number / integer / text by the ParamValue's form (handle 0).
 //
@@ -33,7 +35,7 @@
 // core's process lock serializes the calls of a kind that is not free-threaded. Each case's files have unique names.
 
 use super::*;
-use mojolearn::{Bf16, Described, Dict, DictValue, NdArray, Nested, ParamValue, View};
+use mojolearn::{AttributeResult, Bf16, Described, Dict, DictValue, NdArray, Nested, ParamValue, View};
 use mojolearn_sys as sys;
 use std::collections::HashMap;
 
@@ -306,6 +308,32 @@ fn output_field(o: &FunctionOutput) -> Field {
     };
     f.source = Some(o.clone());
     f
+}
+
+/// A RESULT attribute's VALUE as this slot's fields (lane rust-offered; the `result` call): by the RESULT's own names,
+/// as the C reference reads them flat: a mapping's fields by key, a list's or tuple's items by index ("0", "1": the
+/// core's names of a listed root), each nested one "<a>.<b>" (the container itself listed too); a single value under
+/// the attribute's name.
+fn result_fields(name: &str, path: &str, v: &FunctionOutput, out: &mut Vec<(String, Field)>) {
+    let at = |k: &str| if path.is_empty() { k.to_owned() } else { format!("{path}.{k}") };
+    match v {
+        FunctionOutput::Map(m) => {
+            for (k, o) in m.iter() {
+                let p = at(k);
+                out.push((p.clone(), output_field(o)));
+                result_fields(name, &p, o, out);
+            }
+        }
+        FunctionOutput::List(items) | FunctionOutput::Tuple(items) => {
+            for (i, o) in items.iter().enumerate() {
+                let p = at(&i.to_string());
+                out.push((p.clone(), output_field(o)));
+                result_fields(name, &p, o, out);
+            }
+        }
+        _ if path.is_empty() => out.push((name.to_owned(), output_field(v))),
+        _ => {}
+    }
 }
 
 /// Output `name` of a method's answer: a dotted name walks the nested value (a mapping by key, a list by index).
@@ -1352,10 +1380,17 @@ fn do_call(c: &mut Case<'_>, call: &Node, op: &str, name: &str, on: &str) -> Opt
             }
         }
         "result" => {
-            // version 2: a handle-valued attribute's models (attribute_estimators); field `name` one element per model
-            // (NaN: a handle is not public), "family" their families
-            match c.model(on)?.attribute_estimators(name) {
-                Ok(models) => {
+            // version 2: a RESULT attribute through the crate's one RESULT reader (lane rust-offered; was
+            // attribute_estimators, which refused every attribute that is not handle-valued: MultiOutputClassifier's
+            // classes_, a layer's padding). States: field `name` one element per model (NaN: a handle is not public),
+            // "family" their families; a value: its fields by the RESULT's names ("<a>.<b>" through a nested one)
+            match c.model(on)?.attribute_result(name) {
+                Ok(AttributeResult::Value(v)) => {
+                    result_fields(name, "", &v, &mut s.fields);
+                    Ok(())
+                }
+                Ok(r) => {
+                    let models = r.into_estimators();
                     let families: Vec<i64> = models.iter().map(Estimator::family).collect();
                     s.fields.push((
                         name.to_owned(),
