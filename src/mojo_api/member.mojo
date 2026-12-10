@@ -1854,7 +1854,7 @@ struct Member(Movable):
     def used(self) -> List[Int]:
         """[device, vendor, mode] this state runs on (mojolearn_member_used: a state made with device='cpu' on a GPU
         build answers the CPU column's): Python's numeric_mode_used() is mode 1 'identical' / 0 'fast', vendor_used()
-        0 cpu / 1 metal / 2 cuda / 3 hip. Never raises (the generated numeric_mode_used() does not): the entry reads the
+        0 cpu / 1 metal / 2 cuda / 3 hip. Never raises (the generated runtime_numeric_mode() does not): the entry reads the
         state's route words and refuses only a handle that is not live, which a Member never holds; that answers
         [-1, -1, -1]."""
         var words = Array[Int64, 3](fill=Int64(-1))

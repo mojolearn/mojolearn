@@ -182,7 +182,7 @@ def _ivf() raises:
     var i = _shape_of(res, String("indices"))
     require(d[0] == 8 and d[1] == 5 and i[0] == 8 and i[1] == 5, "search at k=5 is not (8, 5)")
     require(len(index.n_candidates_()) == 8, "n_candidates_ is not one per query")
-    require(index.numeric_mode_used() == member_used_mode_name(MEMBER_ROUTE_MODE), "numeric_mode_used is not the mode")
+    require(index.runtime_numeric_mode() == member_used_mode_name(MEMBER_ROUTE_MODE), "numeric_mode_used is not the mode")
     var named = IVFIndex(Optional[Value](Value.integer(4)), Optional[Value](Value.integer(2)), 5,
                          metric=Optional[Value](Value.text(String("euclidean"))))
     named.fit(_rows(40), 40, 4)

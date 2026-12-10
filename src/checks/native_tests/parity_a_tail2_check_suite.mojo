@@ -176,9 +176,9 @@ def _provenance() raises:
     var word = member_used_mode_name(MEMBER_ROUTE_MODE)
     var gm = GaussianMixture(2)
     gm.fit(blobs_x(), 12, 2)
-    require(gm.numeric_mode_used() == word, "GaussianMixture numeric_mode_used is " + gm.numeric_mode_used())
+    require(gm.runtime_numeric_mode() == word, "GaussianMixture numeric_mode_used is " + gm.runtime_numeric_mode())
     var ch = Cholesky()
-    require(ch.numeric_mode_used() == word, "Cholesky numeric_mode_used is " + ch.numeric_mode_used())
+    require(ch.runtime_numeric_mode() == word, "Cholesky numeric_mode_used is " + ch.runtime_numeric_mode())
 
 
 def tail2_case(unit: Int) raises:

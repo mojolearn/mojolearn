@@ -121,8 +121,8 @@ def _explicit_gpu() raises:
     else:
         var forest = RandomForestClassifier(10, random_state=0, device=Optional[String](name))
         forest.fit(blobs_x(), blobs_codes(), 12, 2, 2)
-        require(forest.vendor_used() == _column_vendor() and forest.vendor_used() != "cpu",
-                "RandomForestClassifier(device='gpu') on a GPU column ran on " + forest.vendor_used())
+        require(forest.runtime_vendor() == _column_vendor() and forest.runtime_vendor() != "cpu",
+                "RandomForestClassifier(device='gpu') on a GPU column ran on " + forest.runtime_vendor())
         require(is_text(forest.member.get_param("device"), name), "device='gpu' is not kept")
 
 
@@ -139,7 +139,7 @@ def _column_device_runs() raises:
         require(abs(total - 1.0) < 1e-6, "LogisticRegression binary proba row " + String(i) + " does not sum to 1")
     var s = binary.score(x, blobs_codes(), 12, 2, 2)
     require(s >= 0.0 and s <= 1.0, "LogisticRegression score is not in [0, 1]")
-    require(binary.vendor_used() == vendor, "LogisticRegression ran on " + binary.vendor_used())
+    require(binary.runtime_vendor() == vendor, "LogisticRegression ran on " + binary.runtime_vendor())
     var three = LogisticRegression(device=device)
     three.fit(x, blobs_codes3(), 12, 2, 3)
     require(len(three.predict_proba(x, 12, 2)) == 36, "LogisticRegression three-class proba is not (12, 3)")
@@ -150,39 +150,39 @@ def _column_device_runs() raises:
     linear.fit(lx, ly, 8, 2)
     require(len(linear.predict(lx, 8, 2)) == 8, "LinearRegression predict is not 8 long")
     require(linear.score(lx, ly, 8, 2) > 0.999, "LinearRegression does not fit an exact line")
-    require(linear.vendor_used() == vendor, "LinearRegression ran on " + linear.vendor_used())
+    require(linear.runtime_vendor() == vendor, "LinearRegression ran on " + linear.runtime_vendor())
     var ridge = Ridge(1.0, device=device)
     ridge.fit(lx, ly, 8, 2)
     require(len(ridge.predict(lx, 8, 2)) == 8, "Ridge predict is not 8 long")
-    require(ridge.vendor_used() == vendor, "Ridge ran on " + ridge.vendor_used())
+    require(ridge.runtime_vendor() == vendor, "Ridge ran on " + ridge.runtime_vendor())
     var forest = RandomForestClassifier(10, random_state=0, device=device)
     forest.fit(x, blobs_codes(), 12, 2, 2)
     require(same_i32(forest.predict(x, 12, 2), blobs_codes()), "RandomForestClassifier misses separated blobs")
     var gp = GaussianProcessRegressor(device=device)
     gp.fit(lx, ly, 8, 2)
     require(len(gp.predict(lx, 8, 2)) == 8, "GaussianProcessRegressor predict is not 8 long")
-    require(gp.vendor_used() == vendor, "GaussianProcessRegressor ran on " + gp.vendor_used())
+    require(gp.runtime_vendor() == vendor, "GaussianProcessRegressor ran on " + gp.runtime_vendor())
 
 
 def _default_device() raises:
     var vendor = _column_vendor()
     var model = LogisticRegression()
-    require(model.vendor_used() == vendor, "LogisticRegression before fit answers " + model.vendor_used())
-    require(model.numeric_mode_used() == member_used_mode_name(MEMBER_ROUTE_MODE),
-            "LogisticRegression before fit answers mode " + model.numeric_mode_used())
+    require(model.runtime_vendor() == vendor, "LogisticRegression before fit answers " + model.runtime_vendor())
+    require(model.runtime_numeric_mode() == member_used_mode_name(MEMBER_ROUTE_MODE),
+            "LogisticRegression before fit answers mode " + model.runtime_numeric_mode())
     model.fit(blobs_x(), blobs_codes3(), 12, 2, 3)
-    require(model.vendor_used() == vendor, "LogisticRegression after fit answers " + model.vendor_used())
+    require(model.runtime_vendor() == vendor, "LogisticRegression after fit answers " + model.runtime_vendor())
     var gp = GaussianProcessRegressor()
     gp.fit(line_x(), line_y(), 8, 2)
-    require(gp.vendor_used() == vendor, "GaussianProcessRegressor answers " + gp.vendor_used())
+    require(gp.runtime_vendor() == vendor, "GaussianProcessRegressor answers " + gp.runtime_vendor())
     # test_kernel_methods_device_boundary `test_default_device_is_this_installations_device`: KernelRidge fits and
     # predicts finite values on this installation's device
     var kr = KernelRidge(1.0, String("rbf"))
-    require(kr.vendor_used() == vendor, "KernelRidge before fit answers " + kr.vendor_used())
+    require(kr.runtime_vendor() == vendor, "KernelRidge before fit answers " + kr.runtime_vendor())
     kr.fit(line_x(), line_y(), 8, 2)
     var pred = kr.predict(line_x(), 8, 2)
     require(len(pred) == 8 and _finite(pred), "KernelRidge predict is not 8 finite values")
-    require(kr.vendor_used() == vendor, "KernelRidge after fit answers " + kr.vendor_used())
+    require(kr.runtime_vendor() == vendor, "KernelRidge after fit answers " + kr.runtime_vendor())
 
 
 def _cpu_fast() raises:
@@ -190,7 +190,7 @@ def _cpu_fast() raises:
         var forest = RandomForestClassifier(10, random_state=0, numeric_mode=Optional[String](String("fast")),
                                             device=Optional[String](String("cpu")))
         forest.fit(blobs_x(), blobs_codes(), 12, 2, 2)
-        require(forest.vendor_used() == "cpu", "device='cpu' numeric_mode='fast' ran on " + forest.vendor_used())
+        require(forest.runtime_vendor() == "cpu", "device='cpu' numeric_mode='fast' ran on " + forest.runtime_vendor())
 
 
 def _numeric_mode() raises:
@@ -199,17 +199,17 @@ def _numeric_mode() raises:
     comptime if MEMBER_ROUTE_MODE == 1:
         var linear = LinearRegression()
         linear.fit(line_x(), line_y(), 8, 2)
-        var vendor = linear.vendor_used()
+        var vendor = linear.runtime_vendor()
         linear.member.set_params(one_key("numeric_mode"), one_value(named_text("identical")))
-        require(linear.numeric_mode_used() == "identical", "set_params(numeric_mode='identical') answers "
-                + linear.numeric_mode_used())
-        require(linear.vendor_used() == vendor, "set_params(numeric_mode) moved the vendor")
+        require(linear.runtime_numeric_mode() == "identical", "set_params(numeric_mode='identical') answers "
+                + linear.runtime_numeric_mode())
+        require(linear.runtime_vendor() == vendor, "set_params(numeric_mode) moved the vendor")
         require(len(linear.predict(line_x(), 8, 2)) == 8, "predict after set_params(numeric_mode) does not run")
         # test_gp_device_boundary `test_a_changed_numeric_mode_resolves_the_route_again`
         var gp = GaussianProcessRegressor()
         gp.fit(line_x(), line_y(), 8, 2)
         gp.member.set_params(one_key("numeric_mode"), one_value(named_text("identical")))
-        require(gp.numeric_mode_used() == "identical", "GP set_params(numeric_mode) answers " + gp.numeric_mode_used())
+        require(gp.runtime_numeric_mode() == "identical", "GP set_params(numeric_mode) answers " + gp.runtime_numeric_mode())
         require(len(gp.predict(line_x(), 8, 2)) == 8, "GP predict after set_params(numeric_mode) does not run")
 
 
@@ -336,11 +336,11 @@ def _pca_route() raises:
         var fast = PCA(Optional[Value](Value.integer(1)), numeric_mode=Optional[String](String("fast")),
                        device=Optional[String](String("cpu")))
         fast.fit(x, 8, 2)
-        require(fast.vendor_used() == "cpu", "PCA(device='cpu', numeric_mode='fast') ran on " + fast.vendor_used())
+        require(fast.runtime_vendor() == "cpu", "PCA(device='cpu', numeric_mode='fast') ran on " + fast.runtime_vendor())
     var pca = PCA(Optional[Value](Value.integer(1)))
     pca.fit(x, 8, 2)
     require(is_none(pca.member.get_param("device")), "PCA: device is not None after fit")
-    require(pca.vendor_used() == _column_vendor(), "PCA default device ran on " + pca.vendor_used())
+    require(pca.runtime_vendor() == _column_vendor(), "PCA default device ran on " + pca.runtime_vendor())
     var back = PCA.load(pca.save())
     require(is_none(back.member.get_param("device")), "a loaded PCA carries a device")
     require(same_f32(back.transform(x, 8, 2), pca.transform(x, 8, 2)), "a loaded PCA transforms to other bits")
