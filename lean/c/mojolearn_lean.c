@@ -19,9 +19,9 @@
  *   3. arrays: an `NDArray` is a ByteArray (or, for float64, a FloatArray: both unboxed Lean scalar arrays) with a dtype
  *      and a shape. X, y and sample weights go to the core as a `mojolearn_strided` descriptor POINTING INTO the Lean
  *      array (no copy: the core takes an accepted dtype in C order by pointer and converts anything else once); a TEXT y
- *      is the NUL-separated bytes themselves. A float64 ARRAY value of rank 1 or 2 is passed by pointer (and LENT to a
- *      construction from 64 elements: the estimator object keeps the Lean array alive); any other array value goes as a
- *      strided descriptor. Every output the core sizes before the call is allocated HERE as the Lean array it becomes
+ *      is the NUL-separated bytes themselves. Every array VALUE of any rank and dtype goes as a strided descriptor
+ *      pointing into it (lane thin9-g3; LENT to a construction: the estimator object keeps the Lean array alive).
+ *      Every output the core sizes before the call is allocated HERE as the Lean array it becomes
  *      (a ByteArray, or a FloatArray for float64) and written by the core in place: no copy after the call. What is
  *      copied, once per call and never per element of the model's work: an `Array Int64` value into one int64 buffer
  *      (Lean boxes each element), an `Array String` into one NUL-separated buffer (the header's TEXTS form), a nested
@@ -1525,33 +1525,14 @@ static const char *ml_pack_values(ml_pack *pk, b_lean_obj_arg pairs, int constru
                     pk->kinds[i] = MOJOLEARN_VALUE_TEXTS;   /* the NUL-ended values themselves */
                     pk->integers[i] = a.count;
                     pk->texts[i] = (const char *)a.data;
-                } else if ((a.dtype == MOJOLEARN_DTYPE_F64 || a.dtype == MOJOLEARN_DTYPE_I64) &&
-                           (a.rank == 1 || a.rank == 2)) {
-                    /* the ARRAY / INTEGERS encoding exactly: the Lean buffer by pointer */
-                    pk->kinds[i] = a.dtype == MOJOLEARN_DTYPE_F64 ? MOJOLEARN_VALUE_ARRAY : MOJOLEARN_VALUE_INTEGERS;
-                    pk->integers[i] = a.count;
-                    pk->numbers[i] = a.rank == 2 ? (double)a.ext[1] : 0.0;
-                    pk->tuples[i] = (const double *)a.data;
-                    if (construction) {  /* (row 9: every construction ARRAY; the core decides view or copy) */
-                        pk->kinds[i] |= MOJOLEARN_VALUE_LENT;
-                        pk->lent[pk->nlent++] = a.store;
-                    }
-                } else if (a.dtype == MOJOLEARN_DTYPE_BOOL && a.rank == 1) {
-                    /* lane wiring-rows (ABI 15): a boolean NDArray is a mask, INTEGERS marked MOJOLEARN_VALUE_BOOLS (a
-                     * parameter that takes a mask or indices, TotalCountNormalizer's columns, reads a mask). Lane
-                     * thin6-g3 (thin6-core item 7, as Python's `_bools_mask_value`): the Lean buffer goes as it is,
-                     * DESCRIBED (MOJOLEARN_VALUE_STRIDED, dtype BOOL); the core converts it to its int64 0 / 1 once.
-                     * (Deleted: this file's int64 copy and its loop over the mask's elements.) */
-                    mojolearn_strided *s = (mojolearn_strided *)ml_salloc(sc, sizeof *s);
-                    if (s == NULL) return ml_fail("out of memory");
-                    ml_strided_of(&a, s);
-                    /* (not LENT, as before and as Python: the mask was this file's scratch copy, read during the call) */
-                    pk->kinds[i] = MOJOLEARN_VALUE_INTEGERS | MOJOLEARN_VALUE_BOOLS | MOJOLEARN_VALUE_STRIDED;
-                    pk->integers[i] = a.count;
-                    pk->numbers[i] = 0.0;
-                    pk->tuples[i] = (const double *)(const void *)s;
-                } else if (a.rank == 1 || a.rank == 2) {
-                    /* any other dtype: a strided descriptor, admitted and converted once by the core */
+                } else {
+                    /* THE ONE ARRAY VALUE (lane thin9-g3, py-thin's `_array_value`, core10 M3 / M4: was three branches,
+                     * a float64 / int64 rank 1-2 by bare pointer, a bool mask and the rest described): every array value
+                     * of any rank is its strided descriptor (MOJOLEARN_VALUE_STRIDED) pointing into the Lean buffer,
+                     * its kind by its dtype (an integer dtype INTEGERS, a boolean one INTEGERS | MOJOLEARN_VALUE_BOOLS,
+                     * date-times DATETIMES, any other ARRAY); the core admits it in the param's kind, takes a dense
+                     * accepted dtype by pointer and converts anything else once. (Deleted: this file's "an array value
+                     * has rank 1 or 2" refusal: the core refuses a rank its param does not take, in its words.) */
                     mojolearn_strided *s = (mojolearn_strided *)ml_salloc(sc, sizeof *s);
                     if (s == NULL) return ml_fail("out of memory");
                     int lend_f32 = construction && a.dtype == MOJOLEARN_DTYPE_F32;
@@ -1569,23 +1550,26 @@ static const char *ml_pack_values(ml_pack *pk, b_lean_obj_arg pairs, int constru
                         a.data = lean_sarray_cptr(copy);
                     }
                     ml_strided_of(&a, s);
-                    pk->kinds[i] = ((a.dtype == MOJOLEARN_DTYPE_I32 || a.dtype == MOJOLEARN_DTYPE_U32 ||
-                                     a.dtype == MOJOLEARN_DTYPE_I16 || a.dtype == MOJOLEARN_DTYPE_U16 ||
-                                     a.dtype == MOJOLEARN_DTYPE_I8 || a.dtype == MOJOLEARN_DTYPE_U8 ||
-                                     a.dtype == MOJOLEARN_DTYPE_U64)
+                    int mask = a.dtype == MOJOLEARN_DTYPE_BOOL;
+                    pk->kinds[i] = (mask ? (MOJOLEARN_VALUE_INTEGERS | MOJOLEARN_VALUE_BOOLS)
+                                    : (a.dtype == MOJOLEARN_DTYPE_I64 || a.dtype == MOJOLEARN_DTYPE_I32 ||
+                                       a.dtype == MOJOLEARN_DTYPE_U32 || a.dtype == MOJOLEARN_DTYPE_I16 ||
+                                       a.dtype == MOJOLEARN_DTYPE_U16 || a.dtype == MOJOLEARN_DTYPE_I8 ||
+                                       a.dtype == MOJOLEARN_DTYPE_U8 || a.dtype == MOJOLEARN_DTYPE_U64)
                                         ? MOJOLEARN_VALUE_INTEGERS
                                         : a.dtype == MOJOLEARN_DTYPE_DATETIME_NS ? MOJOLEARN_VALUE_DATETIMES
                                                                                  : MOJOLEARN_VALUE_ARRAY) |
                                     MOJOLEARN_VALUE_STRIDED;
-                    if (construction) {  /* (row 9: every construction ARRAY; the float32 one is the pack's copy) */
+                    /* (row 9: every construction array LENT, the float32 one the pack's copy; a boolean mask is read
+                     * during the call only, not LENT, as before and as Python) */
+                    if (construction && !mask) {
                         pk->kinds[i] |= MOJOLEARN_VALUE_LENT;
                         if (!lend_f32) pk->lent[pk->nlent++] = a.store;
                     }
                     pk->integers[i] = a.count;
-                    pk->numbers[i] = a.rank == 2 ? (double)a.ext[1] : 0.0;
+                    pk->numbers[i] = a.rank == 2 ? (double)a.ext[1]
+                                     : (a.rank > 2 && a.ext[0] > 0) ? (double)(a.count / a.ext[0]) : 0.0;
                     pk->tuples[i] = (const double *)(const void *)s;
-                } else {
-                    return ml_fail("%s: an array value has rank 1 or 2 (it has %d)", key, a.rank);
                 }
                 break;
             }
