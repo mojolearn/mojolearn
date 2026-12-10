@@ -15,9 +15,10 @@ section 1 (one name per capability, C1 .. C37); this file is its implementation.
                                       methods and attributes as a comment table (included by mojolearn_core.h)
     capi/mojolearn_api.json           THE MANIFEST: the adapter-facing view every language's wrappers are generated
                                       from (tools/ops/gen_adapters.py). No door-internal text and no word number.
-    capi/tests/conformance.json       THE CONFORMANCE CASES (language-neutral), two fixtures (C29), a "skip" for an
-                                      estimator the C path does not serve yet (c_pending, unrouted); every runner,
-                                      C included, reads them as capi/tests/conformance.cases (gen_function_schema.py)
+    (THE CONFORMANCE CASES (language-neutral), two fixtures (C29), a "skip" for an estimator the C path does not
+    serve yet (c_pending, unrouted): `conformance_text`, built in memory by tools/ops/gen_function_schema.py, which
+    writes them into capi/tests/conformance.cases, the one case file every runner and tool reads. Lane cases-one,
+    2026-12-10: capi/tests/conformance.json, their JSON copy, is no file any more.)
     (and CHECKS, also in --check, the schema's own cross references: `made_by_problems`. Until lane old-python-core
     r3 G (2026-12-08) it also compared every estimator's signature, the constants' values and the layout with the
     old Python package (bindings/mojolearn, read with ast); that package is deleted, the schema is the one source,
@@ -53,7 +54,6 @@ SCHEMA_DIR = SRC / "core" / "schema"
 MOJO_OUT = SRC / "core" / "member_schema_table.mojo"
 C_OUT = SRC / "capi" / "mojolearn_estimators.h"
 API_OUT = SRC / "capi" / "mojolearn_api.json"
-CONFORMANCE_OUT = SRC / "capi" / "tests" / "conformance.json"
 CAPI_ABI = SRC / "capi" / "capi_abi.mojo"
 ROUTE_RESOLVE = SRC / "core" / "member_route_resolve.mojo"
 ROUTE_RULE = SRC / "core" / "member_route_rule.mojo"
@@ -9053,8 +9053,9 @@ def main():
         outputs = {MOJO_OUT: mojo_text(estimators, digest), HOOKS_OUT: hooks_text(estimators),
                    HASH_OUT: hash_text(digest),
                    C_OUT: c_text(estimators, digest),
-                   API_OUT: manifest_text(estimators, digest, functions, constants),
-                   CONFORMANCE_OUT: conformance_text(estimators, digest)}
+                   API_OUT: manifest_text(estimators, digest, functions, constants)}
+        # (lane cases-one, 2026-12-10: capi/tests/conformance.json is no output; gen_function_schema.py builds the
+        # member conformance document in memory with `conformance_text` and writes capi/tests/conformance.cases)
     except (SchemaError, ValueError, KeyError, StopIteration) as e:
         print("gen_member_schema: %s" % e)
         return 1
