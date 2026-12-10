@@ -8988,7 +8988,7 @@
   },
   {
    "name": "fn933_pretokenize_bad_words_before_the_data",
-   "fixture": "test_parity_device_words.py:110-113 (archive) test_pretokenize_refuses_a_bad_word_before_reading_the_data: models.tokenizer.pretokenize(<not bytes>, 'gpt2', device 'tpu' / 0 / 'GPU') refused in the shared words before the data is read (the old object() data: no data array here) (checks-fn 925, 933)",
+   "fixture": "test_parity_device_words.py:110-113 (archive) test_pretokenize_refuses_a_bad_word_before_reading_the_data: models.tokenizer.pretokenize(<not bytes>, 'gpt2', device 'tpu' / 0 / 'GPU') refused in the shared words before the data is read (the old object() data: here a float64 array, which the data's own check refuses as not bytes, so the device words prove the device is read first; lane fix-convc: the case had no data at all and was refused as a missing argument, which Python's own binding of object() never was) (checks-fn 925, 933)",
    "calls": [
     {
      "function": "models.tokenizer.pretokenize",
@@ -9002,6 +9002,18 @@
        "key": "device",
        "kind": "str",
        "text": "tpu"
+      }
+     ],
+     "arrays": [
+      {
+       "key": "data",
+       "dtype": "F64",
+       "shape": [
+        1
+       ],
+       "data": [
+        0.5
+       ]
       }
      ],
      "refusal": {
@@ -9022,6 +9034,18 @@
        "integer": 0
       }
      ],
+     "arrays": [
+      {
+       "key": "data",
+       "dtype": "F64",
+       "shape": [
+        1
+       ],
+       "data": [
+        0.5
+       ]
+      }
+     ],
      "refusal": {
       "contains": "device must be 'gpu', 'cpu' or None"
      }
@@ -9038,6 +9062,18 @@
        "key": "device",
        "kind": "str",
        "text": "GPU"
+      }
+     ],
+     "arrays": [
+      {
+       "key": "data",
+       "dtype": "F64",
+       "shape": [
+        1
+       ],
+       "data": [
+        0.5
+       ]
       }
      ],
      "refusal": {
@@ -11452,6 +11488,10 @@
       "estimator": "LeavePOut",
       "construct": [
        {
+        "param": "p",
+        "kind": "None"
+       },
+       {
         "param": "device",
         "kind": "str",
         "value": "tpu"
@@ -11604,6 +11644,10 @@
      "make": {
       "estimator": "LeavePGroupsOut",
       "construct": [
+       {
+        "param": "n_groups",
+        "kind": "None"
+       },
        {
         "param": "device",
         "kind": "str",
@@ -12116,6 +12160,10 @@
      "make": {
       "estimator": "PredefinedSplit",
       "construct": [
+       {
+        "param": "test_fold",
+        "kind": "None"
+       },
        {
         "param": "device",
         "kind": "str",
