@@ -1996,6 +1996,122 @@
      "fixture": "capi/tests/smoke_p3nn2b2.h:84-90 n2b2_sgd: SGD(lr=0.5, nesterov=True) (momentum 0) refused at construction",
      "estimator": "SGD",
      "construct": [{"param": "lr", "kind": "float", "value": 0.5}, {"param": "nesterov", "kind": "bool", "value": true}],
-     "refusal": {"text": "ValueError: mojolearn.SGD: nesterov=True needs momentum > 0 and dampening == 0"}}
+     "refusal": {"text": "ValueError: mojolearn.SGD: nesterov=True needs momentum > 0 and dampening == 0"}},
+
+    {"name": "p3nncnn_refusal_case_groups",
+     "fixture": "capi/tests/smoke_p3nncnn.h:683-692 nncnn_refusal_case: Conv2d(in_channels=3, out_channels=4, kernel_size=3, groups=2) refused at construction (x_cnn/conv_run.mojo:47)",
+     "estimator": "Conv2d",
+     "construct": [{"param": "in_channels", "kind": "int", "value": 3}, {"param": "out_channels", "kind": "int", "value": 4}, {"param": "kernel_size", "kind": "int", "value": 3}, {"param": "groups", "kind": "int", "value": 2}],
+     "refusal": {"text": "ValueError: mojolearn: positive in_channels and out_channels must be divisible by groups"}},
+
+    {"name": "p3nncnn_refusal_case_inputs",
+     "fixture": "capi/tests/smoke_p3nncnn.h:693-718 nncnn_refusal_case: Conv2d(3, 4, 3).forward of a 2-channel input (2 x 2 x 5 x 5 zeros) refused (:149), and of a float64 input (2 x 3 x 5 x 5 zeros) refused (bindings/xcnn_common_door.mojo:1307)",
+     "estimator": "Conv2d",
+     "construct": [{"param": "in_channels", "kind": "int", "value": 3}, {"param": "out_channels", "kind": "int", "value": 4}, {"param": "kernel_size", "kind": "int", "value": 3}],
+     "calls": [
+       {"method": "forward", "arrays": [{"key": "x", "dtype": "F32", "shape": [2, 2, 5, 5], "data": [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]}],
+        "refusal": {"text": "ValueError: mojolearn: input has 2 channels, the layer 3"}},
+       {"method": "forward", "arrays": [{"key": "x", "dtype": "F64", "shape": [2, 3, 5, 5], "data": [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]}],
+        "refusal": {"text": "TypeError: mojolearn: x must be native float32; convert it yourself so the bits that ran are bits you made"}}
+     ]},
+
+    {"name": "p3nncnn_refusal_case_pool_backward",
+     "fixture": "capi/tests/smoke_p3nncnn.h:719-726 nncnn_refusal_case: MaxPool2d(kernel_size=2).backward (grad_out 1 x 2 x 2 x 2 zeros) before a forward refused (bindings/xcnn_pool_native_door.mojo:507)",
+     "estimator": "MaxPool2d",
+     "construct": [{"param": "kernel_size", "kind": "int", "value": 2}],
+     "calls": [
+       {"method": "backward", "arrays": [{"key": "grad_out", "dtype": "F32", "shape": [1, 2, 2, 2], "data": [0, 0, 0, 0, 0, 0, 0, 0]}],
+        "refusal": {"text": "RuntimeError: pool backward requires forward first"}}
+     ]},
+
+    {"name": "p3nncnn_care_case_conv2d",
+     "fixture": "capi/tests/smoke_p3nncnn.h:742-786 nncnn_care_case: Conv2d(in_channels=2, out_channels=3, kernel_size=3, padding=1) on x[i] = ((29 i mod 13) - 6) / 3 (2 x 2 x 4 x 4): a forward after pin_weights equals the one before; digest_ is the same across a forward and backward (grad_out 0.25 (1 + i mod 4)); after unpin, pin and set_weights(zeros, zeros) the next forward is all zeros and digest_ moved (identical libraries: a fast one refuses the digest)",
+     "estimator": "Conv2d",
+     "construct": [{"param": "in_channels", "kind": "int", "value": 2}, {"param": "out_channels", "kind": "int", "value": 3}, {"param": "kernel_size", "kind": "int", "value": 3}, {"param": "padding", "kind": "int", "value": 1}],
+     "calls": [
+       {"digest": true, "as": "$d0", "refusal": {"contains": "digest_ exists in identical mode only", "column": "fast"}},
+       {"method": "forward", "as": "$y1", "arrays": [{"key": "x", "dtype": "F32", "shape": [2, 2, 4, 4], "data": [-2, -1, 0, 1, 2, -1.3333333333333333, -0.3333333333333333, 0.6666666666666666, 1.6666666666666667, -1.6666666666666667, -0.6666666666666666, 0.3333333333333333, 1.3333333333333333, -2, -1, 0, 1, 2, -1.3333333333333333, -0.3333333333333333, 0.6666666666666666, 1.6666666666666667, -1.6666666666666667, -0.6666666666666666, 0.3333333333333333, 1.3333333333333333, -2, -1, 0, 1, 2, -1.3333333333333333, -0.3333333333333333, 0.6666666666666666, 1.6666666666666667, -1.6666666666666667, -0.6666666666666666, 0.3333333333333333, 1.3333333333333333, -2, -1, 0, 1, 2, -1.3333333333333333, -0.3333333333333333, 0.6666666666666666, 1.6666666666666667, -1.6666666666666667, -0.6666666666666666, 0.3333333333333333, 1.3333333333333333, -2, -1, 0, 1, 2, -1.3333333333333333, -0.3333333333333333, 0.6666666666666666, 1.6666666666666667, -1.6666666666666667, -0.6666666666666666, 0.3333333333333333]}]},
+       {"method": "pin_weights"},
+       {"method": "forward", "arrays": [{"key": "x", "dtype": "F32", "shape": [2, 2, 4, 4], "data": [-2, -1, 0, 1, 2, -1.3333333333333333, -0.3333333333333333, 0.6666666666666666, 1.6666666666666667, -1.6666666666666667, -0.6666666666666666, 0.3333333333333333, 1.3333333333333333, -2, -1, 0, 1, 2, -1.3333333333333333, -0.3333333333333333, 0.6666666666666666, 1.6666666666666667, -1.6666666666666667, -0.6666666666666666, 0.3333333333333333, 1.3333333333333333, -2, -1, 0, 1, 2, -1.3333333333333333, -0.3333333333333333, 0.6666666666666666, 1.6666666666666667, -1.6666666666666667, -0.6666666666666666, 0.3333333333333333, 1.3333333333333333, -2, -1, 0, 1, 2, -1.3333333333333333, -0.3333333333333333, 0.6666666666666666, 1.6666666666666667, -1.6666666666666667, -0.6666666666666666, 0.3333333333333333, 1.3333333333333333, -2, -1, 0, 1, 2, -1.3333333333333333, -0.3333333333333333, 0.6666666666666666, 1.6666666666666667, -1.6666666666666667, -0.6666666666666666, 0.3333333333333333]}],
+        "expect": [{"of": "y", "same_as": "$y1.y"}]},
+       {"method": "backward", "arrays": [{"key": "grad_out", "dtype": "F32", "shape": [2, 3, 4, 4], "data": [0.25, 0.5, 0.75, 1.0, 0.25, 0.5, 0.75, 1.0, 0.25, 0.5, 0.75, 1.0, 0.25, 0.5, 0.75, 1.0, 0.25, 0.5, 0.75, 1.0, 0.25, 0.5, 0.75, 1.0, 0.25, 0.5, 0.75, 1.0, 0.25, 0.5, 0.75, 1.0, 0.25, 0.5, 0.75, 1.0, 0.25, 0.5, 0.75, 1.0, 0.25, 0.5, 0.75, 1.0, 0.25, 0.5, 0.75, 1.0, 0.25, 0.5, 0.75, 1.0, 0.25, 0.5, 0.75, 1.0, 0.25, 0.5, 0.75, 1.0, 0.25, 0.5, 0.75, 1.0, 0.25, 0.5, 0.75, 1.0, 0.25, 0.5, 0.75, 1.0, 0.25, 0.5, 0.75, 1.0, 0.25, 0.5, 0.75, 1.0, 0.25, 0.5, 0.75, 1.0, 0.25, 0.5, 0.75, 1.0, 0.25, 0.5, 0.75, 1.0, 0.25, 0.5, 0.75, 1.0]}]},
+       {"digest": true, "refusal": {"contains": "digest_ exists in identical mode only", "column": "fast"}, "expect": [{"of": "digest", "same_as": "$d0.digest"}]},
+       {"method": "unpin_weights"},
+       {"method": "pin_weights"},
+       {"method": "set_weights", "arrays": [{"key": "weight", "dtype": "F32", "shape": [3, 2, 3, 3], "data": [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]},
+                                           {"key": "bias", "dtype": "F32", "shape": [3], "data": [0, 0, 0]}]},
+       {"method": "forward", "arrays": [{"key": "x", "dtype": "F32", "shape": [2, 2, 4, 4], "data": [-2, -1, 0, 1, 2, -1.3333333333333333, -0.3333333333333333, 0.6666666666666666, 1.6666666666666667, -1.6666666666666667, -0.6666666666666666, 0.3333333333333333, 1.3333333333333333, -2, -1, 0, 1, 2, -1.3333333333333333, -0.3333333333333333, 0.6666666666666666, 1.6666666666666667, -1.6666666666666667, -0.6666666666666666, 0.3333333333333333, 1.3333333333333333, -2, -1, 0, 1, 2, -1.3333333333333333, -0.3333333333333333, 0.6666666666666666, 1.6666666666666667, -1.6666666666666667, -0.6666666666666666, 0.3333333333333333, 1.3333333333333333, -2, -1, 0, 1, 2, -1.3333333333333333, -0.3333333333333333, 0.6666666666666666, 1.6666666666666667, -1.6666666666666667, -0.6666666666666666, 0.3333333333333333, 1.3333333333333333, -2, -1, 0, 1, 2, -1.3333333333333333, -0.3333333333333333, 0.6666666666666666, 1.6666666666666667, -1.6666666666666667, -0.6666666666666666, 0.3333333333333333]}],
+        "expect": [{"of": "y", "in_set": [0]}]},
+       {"digest": true, "refusal": {"contains": "digest_ exists in identical mode only", "column": "fast"}, "expect": [{"of": "digest", "differs_from": "$d0.digest"}]}
+     ]},
+
+    {"name": "p3nncnn_care_case_maxpool_digest",
+     "fixture": "capi/tests/smoke_p3nncnn.h:787-802 nncnn_care_case: MaxPool2d(kernel_size=2): digest_ is the same across a forward of the care case's x (the winners are a run record, not hashed; identical libraries)",
+     "estimator": "MaxPool2d",
+     "construct": [{"param": "kernel_size", "kind": "int", "value": 2}],
+     "calls": [
+       {"digest": true, "as": "$d0", "refusal": {"contains": "digest_ exists in identical mode only", "column": "fast"}},
+       {"method": "forward", "arrays": [{"key": "x", "dtype": "F32", "shape": [2, 2, 4, 4], "data": [-2, -1, 0, 1, 2, -1.3333333333333333, -0.3333333333333333, 0.6666666666666666, 1.6666666666666667, -1.6666666666666667, -0.6666666666666666, 0.3333333333333333, 1.3333333333333333, -2, -1, 0, 1, 2, -1.3333333333333333, -0.3333333333333333, 0.6666666666666666, 1.6666666666666667, -1.6666666666666667, -0.6666666666666666, 0.3333333333333333, 1.3333333333333333, -2, -1, 0, 1, 2, -1.3333333333333333, -0.3333333333333333, 0.6666666666666666, 1.6666666666666667, -1.6666666666666667, -0.6666666666666666, 0.3333333333333333, 1.3333333333333333, -2, -1, 0, 1, 2, -1.3333333333333333, -0.3333333333333333, 0.6666666666666666, 1.6666666666666667, -1.6666666666666667, -0.6666666666666666, 0.3333333333333333, 1.3333333333333333, -2, -1, 0, 1, 2, -1.3333333333333333, -0.3333333333333333, 0.6666666666666666, 1.6666666666666667, -1.6666666666666667, -0.6666666666666666, 0.3333333333333333]}]},
+       {"digest": true, "refusal": {"contains": "digest_ exists in identical mode only", "column": "fast"}, "expect": [{"of": "digest", "same_as": "$d0.digest"}]}
+     ]},
+
+    {"name": "p3nncnn_care_case_dropout_digest",
+     "fixture": "capi/tests/smoke_p3nncnn.h:803-817 nncnn_care_case: Dropout2d(p=0.5, random_state=7): two training forwards move calls_ and the mask, never digest_ (identical libraries)",
+     "estimator": "Dropout2d",
+     "construct": [{"param": "p", "kind": "float", "value": 0.5}, {"param": "random_state", "kind": "int", "value": 7}],
+     "calls": [
+       {"digest": true, "as": "$d0", "refusal": {"contains": "digest_ exists in identical mode only", "column": "fast"}},
+       {"method": "forward", "arrays": [{"key": "x", "dtype": "F32", "shape": [2, 2, 4, 4], "data": [-2, -1, 0, 1, 2, -1.3333333333333333, -0.3333333333333333, 0.6666666666666666, 1.6666666666666667, -1.6666666666666667, -0.6666666666666666, 0.3333333333333333, 1.3333333333333333, -2, -1, 0, 1, 2, -1.3333333333333333, -0.3333333333333333, 0.6666666666666666, 1.6666666666666667, -1.6666666666666667, -0.6666666666666666, 0.3333333333333333, 1.3333333333333333, -2, -1, 0, 1, 2, -1.3333333333333333, -0.3333333333333333, 0.6666666666666666, 1.6666666666666667, -1.6666666666666667, -0.6666666666666666, 0.3333333333333333, 1.3333333333333333, -2, -1, 0, 1, 2, -1.3333333333333333, -0.3333333333333333, 0.6666666666666666, 1.6666666666666667, -1.6666666666666667, -0.6666666666666666, 0.3333333333333333, 1.3333333333333333, -2, -1, 0, 1, 2, -1.3333333333333333, -0.3333333333333333, 0.6666666666666666, 1.6666666666666667, -1.6666666666666667, -0.6666666666666666, 0.3333333333333333]}]},
+       {"method": "forward", "arrays": [{"key": "x", "dtype": "F32", "shape": [2, 2, 4, 4], "data": [-2, -1, 0, 1, 2, -1.3333333333333333, -0.3333333333333333, 0.6666666666666666, 1.6666666666666667, -1.6666666666666667, -0.6666666666666666, 0.3333333333333333, 1.3333333333333333, -2, -1, 0, 1, 2, -1.3333333333333333, -0.3333333333333333, 0.6666666666666666, 1.6666666666666667, -1.6666666666666667, -0.6666666666666666, 0.3333333333333333, 1.3333333333333333, -2, -1, 0, 1, 2, -1.3333333333333333, -0.3333333333333333, 0.6666666666666666, 1.6666666666666667, -1.6666666666666667, -0.6666666666666666, 0.3333333333333333, 1.3333333333333333, -2, -1, 0, 1, 2, -1.3333333333333333, -0.3333333333333333, 0.6666666666666666, 1.6666666666666667, -1.6666666666666667, -0.6666666666666666, 0.3333333333333333, 1.3333333333333333, -2, -1, 0, 1, 2, -1.3333333333333333, -0.3333333333333333, 0.6666666666666666, 1.6666666666666667, -1.6666666666666667, -0.6666666666666666, 0.3333333333333333]}]},
+       {"digest": true, "refusal": {"contains": "digest_ exists in identical mode only", "column": "fast"}, "expect": [{"of": "digest", "same_as": "$d0.digest"}]}
+     ]},
+
+    {"name": "p3nncnn_care_case_basic_block_seeds",
+     "fixture": "capi/tests/smoke_p3nncnn.h:818-836 nncnn_care_case: BasicBlock(inplanes=2, planes=2, random_state=1) and random_state=2 have other digests (the sublayers' weights are hashed; identical libraries)",
+     "estimator": "BasicBlock",
+     "construct": [{"param": "inplanes", "kind": "int", "value": 2}, {"param": "planes", "kind": "int", "value": 2}, {"param": "random_state", "kind": "int", "value": 1}],
+     "calls": [
+       {"digest": true, "as": "$d1", "refusal": {"contains": "digest_ exists in identical mode only", "column": "fast"}},
+       {"make": {"estimator": "BasicBlock", "construct": [{"param": "inplanes", "kind": "int", "value": 2}, {"param": "planes", "kind": "int", "value": 2}, {"param": "random_state", "kind": "int", "value": 2}]}, "as": "$other"},
+       {"digest": true, "on": "$other", "refusal": {"contains": "digest_ exists in identical mode only", "column": "fast"}, "expect": [{"of": "digest", "differs_from": "$d1.digest"}]}
+     ]},
+
+    {"name": "p3nncnn_care_case_input_shape_conv",
+     "fixture": "capi/tests/smoke_p3nncnn.h:837-851 nncnn_care_case: Conv2d(in_channels=2, out_channels=3, kernel_size=3, input_shape=5).transform of rows (2 x 32 zeros) refused at the row input's read (conv door `_rows`)",
+     "estimator": "Conv2d",
+     "construct": [{"param": "in_channels", "kind": "int", "value": 2}, {"param": "out_channels", "kind": "int", "value": 3}, {"param": "kernel_size", "kind": "int", "value": 3}, {"param": "input_shape", "kind": "int", "value": 5}],
+     "calls": [
+       {"method": "transform", "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 32, "data": [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]}],
+        "refusal": {"text": "TypeError: object of type 'int' has no len()"}}
+     ]},
+
+    {"name": "p3nncnn_care_case_input_shape_batch_norm",
+     "fixture": "capi/tests/smoke_p3nncnn.h:852-863 nncnn_care_case: BatchNorm2d(num_features=2, input_shape=5).transform of rows (2 x 32 zeros) refused (bn door `_bn_rows`)",
+     "estimator": "BatchNorm2d",
+     "construct": [{"param": "num_features", "kind": "int", "value": 2}, {"param": "input_shape", "kind": "int", "value": 5}],
+     "calls": [
+       {"method": "transform", "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 32, "data": [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]}],
+        "refusal": {"text": "TypeError: 'int' object is not iterable"}}
+     ]},
+
+    {"name": "p3nncnn_care_case_device_first_cpu",
+     "fixture": "capi/tests/smoke_p3nncnn.h:864-879 nncnn_care_case on the CPU column: Conv2d(3, 4, 3, groups=2, device='gpu') is refused as a device (words naming the device, not the groups rule: the door checks the device first)",
+     "column": "cpu",
+     "calls": [
+       {"make": {"estimator": "Conv2d", "construct": [{"param": "in_channels", "kind": "int", "value": 3}, {"param": "out_channels", "kind": "int", "value": 4}, {"param": "kernel_size", "kind": "int", "value": 3}, {"param": "groups", "kind": "int", "value": 2}, {"param": "device", "kind": "str", "value": "gpu"}]}, "as": "$a",
+        "refusal": {"contains": "device"}},
+       {"make": {"estimator": "Conv2d", "construct": [{"param": "in_channels", "kind": "int", "value": 3}, {"param": "out_channels", "kind": "int", "value": 4}, {"param": "kernel_size", "kind": "int", "value": 3}, {"param": "groups", "kind": "int", "value": 2}, {"param": "device", "kind": "str", "value": "gpu"}]}, "as": "$b",
+        "refusal": {"not_contains": "divisible by groups"}}
+     ]},
+
+    {"name": "p3nncnn_care_case_device_first_gpu",
+     "fixture": "capi/tests/smoke_p3nncnn.h:864-879 nncnn_care_case on a GPU column: Conv2d(3, 4, 3, groups=2, device='cpu') is refused as a device (words naming the device, not the groups rule)",
+     "column": "gpu",
+     "calls": [
+       {"make": {"estimator": "Conv2d", "construct": [{"param": "in_channels", "kind": "int", "value": 3}, {"param": "out_channels", "kind": "int", "value": 4}, {"param": "kernel_size", "kind": "int", "value": 3}, {"param": "groups", "kind": "int", "value": 2}, {"param": "device", "kind": "str", "value": "cpu"}]}, "as": "$a",
+        "refusal": {"contains": "device"}},
+       {"make": {"estimator": "Conv2d", "construct": [{"param": "in_channels", "kind": "int", "value": 3}, {"param": "out_channels", "kind": "int", "value": 4}, {"param": "kernel_size", "kind": "int", "value": 3}, {"param": "groups", "kind": "int", "value": 2}, {"param": "device", "kind": "str", "value": "cpu"}]}, "as": "$b",
+        "refusal": {"not_contains": "divisible by groups"}}
+     ]}
   ]
 }
