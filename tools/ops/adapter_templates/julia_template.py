@@ -484,7 +484,10 @@ def rich_literal(m, keyword_arrays=False):
     else:
         # (adapters4, difference 2 closed: the shared rich slots, plan "rich_positional_order"; before
         # block_positional_order, which left unused names out and shifted the later slots)
-        order = m["rich_positional_order"]
+        # (lane mlb-fix: THE LABEL SETS, plan `label_sets`: the one variadic array "y" is ONE positional argument, the
+        # vector of the samples' label sets (`fit!(model, [[1, 2], [3]])`), the plan's `positional`; each set goes as a
+        # block entry "y" (runtime.jl `_call_rich`: a declared array's value before the call's y))
+        order = m["positional"] if m["label_sets"] else m["rich_positional_order"]
         block = [(a, a["block_dtypes"]) for a in m["arrays"]]
         listed = m["outputs"] or m["form_outputs"]
     held = [a["name"] for a, _ in block if a["held"]]
