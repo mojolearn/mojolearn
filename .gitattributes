@@ -12,3 +12,83 @@
 # src-no-python, 2026-12-09; tools/ is archived whole)
 # 2026-10-08: measurement records are not release sources; the release legs archive the tree with a 24 MiB cap
 /experiments/six_lane_integration/build_coverage.json export-ignore
+
+# GENERATED FILES (lane json-compact, 2026-12-10): never edited by hand; change the schema or the template and rerun
+# the generator named in the file's header. linguist-generated folds them in GitHub's diffs and language counts;
+# -diff makes `git diff` / `git log -p` print "Binary files differ" for them (`git diff --text` shows the text; text
+# merges are unchanged). The list is derived from the generators' outputs: tools/ops/gen_member_schema.py,
+# gen_function_schema.py, gen_verify_table.py, gen_import_formats.py, gen_idna_tables.py, gen_numpy_ziggurat.py,
+# embed_model_catalog.py, gen_xlang_identity.py and gen_adapters.py's templates (tools/ops/adapter_templates/).
+# Hand-written files beside them are named after their directory's pattern with linguist-generated=false diff.
+# -- gen_member_schema.py
+/src/capi/mojolearn_api.json linguist-generated=true -diff
+/src/capi/tests/conformance.json linguist-generated=true -diff
+/src/capi/mojolearn_estimators.h linguist-generated=true -diff
+/src/core/member_schema_table.mojo linguist-generated=true -diff
+/src/core/member_schema_hooks.mojo linguist-generated=true -diff
+/src/core/member_schema_hash.mojo linguist-generated=true -diff
+# -- gen_function_schema.py (conformance.cases through tools/ops/conformance_cases.py)
+/src/capi/tests/function_conformance.json linguist-generated=true -diff
+/src/capi/tests/conformance.cases linguist-generated=true -diff
+/src/capi/mojolearn_functions.h linguist-generated=true -diff
+/src/core/function_schema_table.mojo linguist-generated=true -diff
+# -- gen_verify_table.py (the merged view of the references; the per-unit src/core/verify_references/*.json are
+#    recorded by --record and keep their diffs)
+/src/core/verify_table.mojo linguist-generated=true -diff
+/src/core/verify_table_*.mojo linguist-generated=true -diff
+/src/core/verify_fixtures.mojo linguist-generated=true -diff
+/src/core/verify_lanes.mojo linguist-generated=true -diff
+/src/capi/split/front/core/verify_lanes.mojo linguist-generated=true -diff
+/src/core/verify_references.json linguist-generated=true -diff
+# -- gen_import_formats.py
+/src/capi/mojolearn_import_formats.json linguist-generated=true -diff
+/src/core/import_formats_table.mojo linguist-generated=true -diff
+/docs-site/user_guide/import_formats.md linguist-generated=true -diff
+# -- gen_idna_tables.py, gen_numpy_ziggurat.py, embed_model_catalog.py
+/src/core/idna_tables_generated.mojo linguist-generated=true -diff
+/src/randstreams/numpy_ziggurat_tables.mojo linguist-generated=true -diff
+/src/checks/native_tests/recipe_data_expected.mojo linguist-generated=true -diff
+/src/checks/native_tests/recipe_data_numpy.mojo linguist-generated=true -diff
+/src/transformer/model_catalog_data.mojo linguist-generated=true -diff
+# -- gen_xlang_identity.py
+/tests/xlang_identity/**/cases_generated.* linguist-generated=true -diff
+# -- gen_adapters.py: Mojo API (mojo_template.py)
+/src/mojo_api/estimators_generated.mojo linguist-generated=true -diff
+/src/mojo_api/functions_generated.mojo linguist-generated=true -diff
+/src/mojo_api/verify_generated.mojo linguist-generated=true -diff
+# -- gen_adapters.py: C++ (cpp_template.py)
+/cpp/include/mojolearn/estimators.hpp linguist-generated=true -diff
+/cpp/include/mojolearn/functions.hpp linguist-generated=true -diff
+/cpp/include/mojolearn/constants.hpp linguist-generated=true -diff
+/cpp/tests/registry_generated.hpp linguist-generated=true -diff
+# -- gen_adapters.py: Rust (rust_template.py; rust/mojolearn/src/lib.rs and runtime.rs are hand-written)
+/rust/mojolearn-sys/src/lib.rs linguist-generated=true -diff
+/rust/mojolearn/src/estimators.rs linguist-generated=true -diff
+/rust/mojolearn/src/functions.rs linguist-generated=true -diff
+/rust/mojolearn/src/constants.rs linguist-generated=true -diff
+# -- gen_adapters.py: Go (go_template.py)
+/go/mojolearn/*_generated.go linguist-generated=true -diff
+# -- gen_adapters.py: Julia (julia_template.py; samples/ are hand-written)
+/julia/Mojolearn.jl/src/*_generated.jl linguist-generated=true -diff
+# -- gen_adapters.py: Python (python_template.py; python_capi/samples/ are hand-written)
+/python_capi/mojolearn_capi/_generated_*.py linguist-generated=true -diff
+/python_capi/mojolearn_capi/__main__.py linguist-generated=true -diff
+# -- gen_adapters.py: R (r_template.py): the wrappers, NAMESPACE and every man page but the two hand-written ones
+/r/mojolearn/R/estimators_generated.R linguist-generated=true -diff
+/r/mojolearn/NAMESPACE linguist-generated=true -diff
+/r/mojolearn/man/*.Rd linguist-generated=true -diff
+/r/mojolearn/man/mojolearn-single-cell.Rd linguist-generated=false diff
+/r/mojolearn/man/sce_run.Rd linguist-generated=false diff
+# -- gen_adapters.py: Lean (lean_template.py)
+/lean/Mojolearn/Generated.lean linguist-generated=true -diff
+/lean/Mojolearn/Generated/** linguist-generated=true -diff
+# -- gen_adapters.py: MATLAB (matlab_template.py): every file of the package but the four hand-written classes
+/matlab/mojolearn/+mojolearn/** linguist-generated=true -diff
+/matlab/mojolearn/+mojolearn/Error.m linguist-generated=false diff
+/matlab/mojolearn/+mojolearn/Model.m linguist-generated=false diff
+/matlab/mojolearn/+mojolearn/Tensor.m linguist-generated=false diff
+/matlab/mojolearn/+mojolearn/Windows.m linguist-generated=false diff
+# -- gen_adapters.py --lang citation (citation_template.py; the README blocks it marks are inside hand-written files)
+/src/core/citation_words.mojo linguist-generated=true -diff
+/r/mojolearn/inst/CITATION linguist-generated=true -diff
+/julia/Mojolearn.jl/CITATION.bib linguist-generated=true -diff
