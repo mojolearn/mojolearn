@@ -33,11 +33,11 @@
        {"attribute": "padding", "expect": [{"text": "same"}]}
      ]},
     {"name": "tokenizer_decode_ids_any_dtype",
-     "fixture": "core10-RESULT.md item 4 (core/member_call_forms.mojo member_call_ids_x): BpeTokenizer.from_ranks_file(the committed rank file).decode of the ids [257, 32, 99] as int64, then as float64 and int32: the same text bytes; float64 [257, 2.5] refused (element 1 is not a whole number)",
+     "fixture": "core10-RESULT.md item 4 (core/member_call_forms.mojo member_call_ids_x): BpeTokenizer.from_ranks_file(the committed rank file).decode of the ids [257, 32, 99] as int64, then as float64 and int32: the same text (\"the c\": one TEXT value, the schema's \"text\": \"utf8\" output form, core/member_host_door.mojo `_method_text_forms`, lane thin2-core row 32; lane fix-csmoke: the case counted the 5 bytes of the U8 form); float64 [257, 2.5] refused (element 1 is not a whole number)",
      "calls": [
        {"make": {"estimator": "BpeTokenizer.from_ranks_file", "construct": [{"param": "path", "kind": "str", "value": "src/checks/oracle_fixtures/tokenizer_lm1/ranks.tsv"}]}, "as": "$tok"},
        {"method": "decode", "on": "$tok", "as": "$i64", "arrays": [{"key": "X", "dtype": "I64", "rows": 3, "cols": 0, "data": [257, 32, 99]}],
-        "expect": [{"of": "text", "count": 5}]},
+        "expect": [{"of": "text", "text": "the c"}]},
        {"method": "decode", "on": "$tok", "arrays": [{"key": "X", "dtype": "F64", "rows": 3, "cols": 0, "data": [257, 32, 99]}],
         "expect": [{"of": "text", "same_as": "$i64.text"}]},
        {"method": "decode", "on": "$tok", "arrays": [{"key": "X", "dtype": "I32", "rows": 3, "cols": 0, "data": [257, 32, 99]}],

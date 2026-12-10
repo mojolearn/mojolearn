@@ -1257,7 +1257,7 @@
      ]},
 
     {"name": "p3lm1_tokenizer_encode_decode",
-     "fixture": "capi/tests/smoke_p3lm1.h:189-281 lm1_tokenizer: BpeTokenizer(ranks_file=src/checks/oracle_fixtures/tokenizer_lm1/ranks.tsv) (a repository file the core reads; the runner runs from the repository root as the C does): encode('the cat sat on the mat') (X the text's bytes, U8 1 x 22, allow_endoftext False) gives the BPE rule's 12 ids; encode('the<|endoftext|>', allow_endoftext=True) is [257, 262]; decode and decode_bytes of the 12 ids give the text's bytes (U8); decode([262]) is '<|endoftext|>'; decode([255]) under errors 'replace' is U+FFFD (EF BF BD), 'ignore' empty, 'backslashreplace' '\\xff', 'strict' and 'bogus' refused in the door's words; decode([257, 263]) refused; decode_batch([[257], [258]]) (X I64 1 x 2, y the lengths (1, 1)) gives lengths (3, 4) and 'the the'",
+     "fixture": "capi/tests/smoke_p3lm1.h:189-281 lm1_tokenizer (lane fix-csmoke: decode's and decode_batch's text is ONE TEXT value, core/schema/lm_tokenizer.json \"text\": \"utf8\", read by `_method_text_forms`, lane thin2-core row 32; the case read the U8 bytes the C hand test read):BpeTokenizer(ranks_file=src/checks/oracle_fixtures/tokenizer_lm1/ranks.tsv) (a repository file the core reads; the runner runs from the repository root as the C does): encode('the cat sat on the mat') (X the text's bytes, U8 1 x 22, allow_endoftext False) gives the BPE rule's 12 ids; encode('the<|endoftext|>', allow_endoftext=True) is [257, 262]; decode and decode_bytes of the 12 ids give the text's bytes (U8); decode([262]) is '<|endoftext|>'; decode([255]) under errors 'replace' is U+FFFD (EF BF BD), 'ignore' empty, 'backslashreplace' '\\xff', 'strict' and 'bogus' refused in the door's words; decode([257, 263]) refused; decode_batch([[257], [258]]) (X I64 1 x 2, y the lengths (1, 1)) gives lengths (3, 4) and 'the the'",
      "estimator": "BpeTokenizer",
      "construct": [{"param": "ranks_file", "kind": "str", "value": "src/checks/oracle_fixtures/tokenizer_lm1/ranks.tsv"}],
      "calls": [
@@ -1268,20 +1268,20 @@
         "arrays": [{"key": "X", "dtype": "U8", "rows": 1, "cols": 16, "data": [116, 104, 101, 60, 124, 101, 110, 100, 111, 102, 116, 101, 120, 116, 124, 62]}],
         "expect": [{"of": "ids", "values": [257, 262]}]},
        {"method": "decode", "arrays": [{"key": "X", "dtype": "I64", "rows": 1, "cols": 12, "data": [257, 32, 99, 259, 261, 32, 111, 110, 258, 32, 109, 259]}],
-        "expect": [{"of": "text", "dtype": "U8", "values": [116, 104, 101, 32, 99, 97, 116, 32, 115, 97, 116, 32, 111, 110, 32, 116, 104, 101, 32, 109, 97, 116]}]},
+        "expect": [{"of": "text", "text": "the cat sat on the mat"}]},
        {"method": "decode_bytes", "arrays": [{"key": "X", "dtype": "I64", "rows": 1, "cols": 12, "data": [257, 32, 99, 259, 261, 32, 111, 110, 258, 32, 109, 259]}],
         "expect": [{"of": "bytes", "dtype": "U8", "values": [116, 104, 101, 32, 99, 97, 116, 32, 115, 97, 116, 32, 111, 110, 32, 116, 104, 101, 32, 109, 97, 116]}]},
        {"method": "decode", "arrays": [{"key": "X", "dtype": "I64", "rows": 1, "cols": 1, "data": [262]}],
-        "expect": [{"of": "text", "dtype": "U8", "values": [60, 124, 101, 110, 100, 111, 102, 116, 101, 120, 116, 124, 62]}]},
+        "expect": [{"of": "text", "text": "<|endoftext|>"}]},
        {"method": "decode", "values": [{"key": "errors", "kind": "str", "text": "replace"}],
         "arrays": [{"key": "X", "dtype": "I64", "rows": 1, "cols": 1, "data": [255]}],
-        "expect": [{"of": "text", "dtype": "U8", "values": [239, 191, 189]}]},
+        "expect": [{"of": "text", "text": "�"}]},
        {"method": "decode", "values": [{"key": "errors", "kind": "str", "text": "ignore"}],
         "arrays": [{"key": "X", "dtype": "I64", "rows": 1, "cols": 1, "data": [255]}],
         "expect": [{"of": "text", "values": []}]},
        {"method": "decode", "values": [{"key": "errors", "kind": "str", "text": "backslashreplace"}],
         "arrays": [{"key": "X", "dtype": "I64", "rows": 1, "cols": 1, "data": [255]}],
-        "expect": [{"of": "text", "dtype": "U8", "values": [92, 120, 102, 102]}]},
+        "expect": [{"of": "text", "text": "\\xff"}]},
        {"method": "decode", "values": [{"key": "errors", "kind": "str", "text": "strict"}],
         "arrays": [{"key": "X", "dtype": "I64", "rows": 1, "cols": 1, "data": [255]}],
         "refusal": {"text": "UnicodeDecodeError: 'utf-8' codec can't decode byte 0xff in position 0: invalid start byte"}},
@@ -1292,7 +1292,7 @@
         "refusal": {"text": "ValueError: id 263 at position 1 is outside [0, 263)"}},
        {"method": "decode_batch", "arrays": [{"key": "X", "dtype": "I64", "rows": 1, "cols": 2, "data": [257, 258]},
                                              {"key": "y", "dtype": "I64", "rows": 2, "cols": 1, "data": [1, 1]}],
-        "expect": [{"of": "lengths", "values": [3, 4]}, {"of": "text", "dtype": "U8", "values": [116, 104, 101, 32, 116, 104, 101]}]}
+        "expect": [{"of": "lengths", "values": [3, 4]}, {"of": "text", "text": "the the"}]}
      ]},
 
     {"name": "p3lm1_tokenizer_no_vocabulary",
