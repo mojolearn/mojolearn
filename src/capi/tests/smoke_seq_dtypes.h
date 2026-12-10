@@ -255,36 +255,13 @@ static void sdt_fit_case(void) {
     mojolearn_member_free(f, s);
 }
 
-static void sdt_refusals_case(void) {
-    /* (to(dtype='bfloat16') refused, the silu float16 fit, and the rms_norm refusal: member cases
-       csmoke_c.seq_dtypes_refusals_case_*; here the eps refusal, whose words are checked as three phrases) */
-    /* rt4 round 2 (smoke 3347bc5613: NaN loss at the defaults): a float16 model whose Adam eps rounds to 0 in float16
-       (torch.optim.Adam's default 1e-8) is refused at fit in words naming the alternatives, never trained to NaN */
-    {
-        int64_t fe = -1, se = 0;
-        OK(mojolearn_estimator_new_named("Sequential", 0, NULL, NULL, NULL, NULL, NULL, NULL, &fe, &se));
-        OK(sdt_linear(fe, se, 4));
-        OK(sdt_method(fe, se, SDT_Q_RELU, 0, NULL, NULL, NULL, NULL, NULL));
-        OK(sdt_linear(fe, se, 1));
-        OK(sdt_compile(fe, se, "mse", "adam"));
-        if (sdt_to(fe, se, "float16") == 0) {
-            REFUSED(sdt_fit(fe, se, MOJOLEARN_CONFORMANCE_Y, MOJOLEARN_DTYPE_F32),
-                    "a float16 model with Adam's default eps 1e-8 (0 in float16)");
-            CHECK(strstr(last_error(), "ValueError: Sequential(dtype='float16').fit: eps=") != NULL
-                      && strstr(last_error(), "rounds to 0 in float16") != NULL
-                      && strstr(last_error(), "call .to(dtype='float32') first") != NULL,
-                  "float16 eps refusal words: %s", last_error());
-        } else {
-            CHECK(0, "to(dtype='float16'): %s", last_error());
-        }
-        mojolearn_member_free(fe, se);
-    }
-}
+/* (sdt_refusals_case: to(dtype='bfloat16'), the silu float16 fit and the rms_norm refusal are member cases
+   csmoke_c.seq_dtypes_refusals_case_* (lane csmoke2-c); the float16 Adam eps refusal's three phrases are
+   cases2_seq_dtypes_float16_adam_eps (lane cases2); C recoverable at 7346f9a9e9) */
 
 static void smoke_seq_dtypes(void) {
     sdt_convert_case();
     sdt_fit_case();
-    sdt_refusals_case();
     printf("capi_smoke: seq_dtypes ok\n");
 }
 
