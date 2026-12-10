@@ -3044,6 +3044,20 @@
         "values": [{"key": "treatment", "kind": "numbers", "tuple": [0, 1, 0, 1, 0, 1, 0, 1]}]},
        {"attribute": "effect_", "on": "$ipw", "expect": [{"finite": true}]},
        {"attribute": "n_iter_", "on": "$ipw", "expect": [{"range": [1, "inf"]}]}
+     ]},
+    {"name": "cases2_lacka_gbc_fit_loop", "fixture": "capi/tests/smoke_lacka.h:36-60 (7346f9a9e9) smoke_lacka: GradientBoostingClassifier(n_estimators 4, random_state 3) fitted on the conformance fixture with the codes as float64 labels: fit_loop_ holds two finite values, iterations >= 1 and milliseconds >= 0 (lane cases2, version 2 at)",
+     "estimator": "GradientBoostingClassifier", "construct": [{"param": "n_estimators", "kind": "int", "value": 4}, {"param": "random_state", "kind": "int", "value": 3}],
+     "calls": [
+       {"method": "fit", "classes": -1, "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}, {"key": "y", "dtype": "F64", "rows": 12, "cols": 0, "data": [0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1]}]},
+       {"attribute": "fit_loop_", "expect": [{"count": 2, "finite": true}, {"at": [0], "range": [1, "inf"]}, {"at": [1], "range": [0, "inf"]}]}
+     ]},
+    {"name": "cases2_lacka_gpc_estimators", "fixture": "capi/tests/smoke_lacka.h:124-159 (7346f9a9e9) smoke_lacka2: GaussianProcessClassifier() fitted on the conformance fixture (codes as float64 labels): estimators_ (mojolearn_estimator_result) is ONE new state, and its y_train_ is the parent's word for word (lane cases2, version 2 result + states)",
+     "estimator": "GaussianProcessClassifier",
+     "calls": [
+       {"method": "fit", "classes": -1, "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}, {"key": "y", "dtype": "F64", "rows": 12, "cols": 0, "data": [0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1]}]},
+       {"result": "estimators_", "expect": [{"of": "estimators_", "count": 1}], "states": [{"of": "estimators_", "at": 0, "as": "$child"}]},
+       {"attribute": "y_train_", "as": "$yp"},
+       {"attribute": "y_train_", "on": "$child", "expect": [{"same_as": "$yp.y_train_"}]}
      ]}
   ]
 }
