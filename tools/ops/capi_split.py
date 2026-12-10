@@ -42,7 +42,9 @@ and never pulls another unit's rows.
 
 PARALLEL PLAN (AGENTS.md hard rules, "One compiler thread per unit, units side by side"): the units are independent
 compiles; workers = the cores this process may use, and a unit starts only while the sum of the running units'
-peaks (measured, else estimated) stays within the memory available less --reserve-gib. On the laptop pass --slot
+peaks (measured, else estimated) stays within the memory available less --reserve-gib, re-read each time a slot
+frees (a launch beside other compilers is not held to its launch reading). `--units u` rebuilds chosen units into an
+existing out directory: its peaks.tsv plans them, and the other units' rows of units.json and peaks.tsv stay. On the laptop pass --slot
 and --workers 1: one unit at a time through the slot semaphore. Staging and the export checks are serial by nature
 (file copies and one nm per library, seconds).
 """
@@ -406,7 +408,9 @@ def plan(m, tree, roots, peaks):
     for name, root in roots:
         order, _missing = closure(tree, root)
         rel[name] = {p.relative_to(tree).as_posix() for p in order}
-    front = rel["front"]
+    # a build of chosen units (`build --units u`) may leave the front out: a unit's own figures do not need it (lane
+    # fix-round2b: `--units <one unit>` stopped here with KeyError 'front')
+    front = rel.get("front", set())
     rows = []
     for name, _root in roots:
         mods = rel[name]
@@ -552,14 +556,25 @@ def build(m, args):
     try:
         roots = stage(m, tree)
         if args.units:
-            wanted = set(args.units.split(","))
+            wanted = {u for u in args.units.split(",") if u}
+            unknown = sorted(wanted - {r[0] for r in roots})
+            if unknown:
+                print("capi_split: REFUSING: --units names no staged root: %s (roots: %s)"
+                      % (" ".join(unknown), " ".join(sorted(r[0] for r in roots))))
+                return 2
             roots = [r for r in roots if r[0] in wanted]
-        peaks = read_peaks(args.peaks)
+        # the measured peaks: --peaks, else this out directory's own (a one-unit rebuild beside an existing build plans
+        # from that build's measurement), else the newest in the checkout
+        own_peaks = out_dir / "peaks.tsv"
+        peaks = read_peaks(args.peaks or (str(own_peaks) if own_peaks.is_file() else ""))
         rows, _seams = plan(m, tree, roots, peaks)
         need = {r["unit"]: (peaks.get(r["unit"]) or r["est_gib"]) for r in rows}
         roots.sort(key=lambda r: -need[r[0]])  # largest first: the long compiles start at once
         jobs = int(os.environ.get("MOJOLEARN_COMPILE_JOBS", "1"))
         cores = max(1, fanout.cores_allowed() - args.reserve_cores)
+        # the memory for compiles, read at launch and RE-READ each time a worker slot frees (and every 30 s while a
+        # unit waits): a launch beside other compilers read "-1 GiB" once and then built one unit at a time on an idle
+        # 32-core box after they had finished (lane fix-round2b)
         budget = fanout.mem_available_gib() - args.reserve_gib
         workers = args.workers or max(1, min(cores, len(roots)))
         pixi = shutil.which("mojo") is None
@@ -615,14 +630,25 @@ def build(m, args):
             else:
                 hm_py = sys.executable  # the switch off: the audit alone, which needs no LIEF
         lock = threading.Condition()
-        running = {"n": 0, "gib": 0.0}
+        running = {"n": 0, "gib": 0.0, "base": budget}
+
+        def fits(name):
+            """Memory admission (under the lock): a unit alone always starts. Else it starts while the running units'
+            peaks plus its own fit the memory for compiles: `base`, read afresh whenever none of ours runs (exact
+            then), or a fresh read now. The fresh read already excludes what our running units hold, and the running
+            peaks are counted again on top of it, so it never overcommits unless other jobs grow (which the launch
+            read cannot see either). One /proc read per admission decision: per slot freed, never per unit of work."""
+            if running["n"] == 0:
+                running["base"] = fanout.mem_available_gib() - args.reserve_gib
+                return True
+            fresh = fanout.mem_available_gib() - args.reserve_gib
+            return running["gib"] + need[name] <= max(running["base"], fresh)
 
         def run(name, root):
             out = out_dir / (("libmojolearn_core" if name == "front" else "libmojolearn_unit_" + name) + suffix)
             with lock:
-                # memory admission: start while the running peaks fit (a unit alone always starts)
-                while running["n"] >= workers or (running["n"] and running["gib"] + need[name] > budget):
-                    lock.wait()
+                while running["n"] >= workers or not fits(name):
+                    lock.wait(timeout=30.0)  # woken when a slot frees; the timeout re-reads memory other jobs freed
                 running["n"] += 1
                 running["gib"] += need[name]
             try:
@@ -735,8 +761,16 @@ def build(m, args):
             shutil.rmtree(tree, ignore_errors=True)
     # the record and the checks (serial: one nm per library)
     status = 0
+    # a build of chosen units into an existing out directory keeps the other units' rows of its peaks.tsv (their
+    # measured peaks plan the next build); a whole build writes the table afresh
+    kept_peaks = []
+    if args.units and (out_dir / "peaks.tsv").is_file():
+        kept_peaks = [line for line in (out_dir / "peaks.tsv").read_text().splitlines()[1:]
+                      if line.strip() and line.split("\t")[0] not in results]
     with open(out_dir / "peaks.tsv", "w") as table:
         table.write("unit\tseconds\tpeak_gib\test_gib\trc\n")
+        for line in kept_peaks:
+            table.write(line + "\n")
         for name, (out, rc, secs, peak) in sorted(results.items()):
             table.write("%s\t%d\t%.2f\t%.1f\t%d\n" % (name, secs, peak, need[name], rc))
             if rc != 0:
@@ -786,11 +820,14 @@ def build(m, args):
             status = 1
     manifest = out_dir / "units.json"
     # every column built into this directory keeps its rows (one front's rows are replaced); one unit per line, as
-    # columns.json (tools/ops/capi_wheel.py pack ships it with the digests of the shipped bytes)
+    # columns.json (tools/ops/capi_wheel.py pack ships it with the digests of the shipped bytes). A build of chosen
+    # units (--units) replaces only the rows of the units it built: this column's other units stay, as their
+    # libraries do (lane fix-round2b: a one-unit rebuild beside an existing build)
     if manifest.is_file():
         try:
             kept = [json.dumps(r, sort_keys=True) for r in json.loads(manifest.read_text()).get("units", [])
-                    if r.get("front") != "libmojolearn_core" + suffix]
+                    if r.get("front") != "libmojolearn_core" + suffix
+                    or (args.units and r.get("unit") not in results and (out_dir / r.get("file", "")).is_file())]
         except ValueError:
             kept = []
         lines = kept + lines
