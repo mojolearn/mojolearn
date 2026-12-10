@@ -563,10 +563,11 @@ def replayCase (t : IO.Ref Tally) (c : J) (fixtures : Array (String × Fixture))
     return
   if why == "spec" then
     -- a SPEC estimator's case is its construction by name with its construct values
-    match caseKwargs (c.get "construct") with
-    | some kw => runOne t s!"{name}: constructs (a SPEC value)" do
+    if let some kw := caseKwargs (c.get "construct") then
+      runOne t s!"{name}: constructs (a SPEC value)" do
         let _ ← Estimator.make name kw
-    | Option.none => skip t name "LEFT: a construct value Lean cannot pass"
+    else
+      skip t name "LEFT: a construct value Lean cannot pass"
     return
   if wholeSkips.contains why then
     skip t name why
