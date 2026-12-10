@@ -8,15 +8,14 @@
  * The fixture is the conformance one (12 rows x 3: two groups of six around 0 and 10; y codes 0 x 6, 1 x 6).
  * Expectations are PROPERTIES of the fixture (the two groups split, a count, a shape) or the exact refusal texts of
  * the Python doors (file:line beside each); no number is invented.
- *   1. MiniBatchKMeans.partial_fit: the state keeps the stream (n_steps_ counts the steps, a fit then a step adds
- *      one; two equal step sequences give the same centres; a step of another width is refused in the door's words).
- *   2. The array parameters as data words: MiniBatchKMeans init=<array>, MeanShift seeds, AffinityPropagation
- *      preference=<array>, BayesianGaussianMixture mean_prior / covariance_prior and warm_start; each with its
- *      refusal at fit in the door's words.
- *   3. Harmony, SelfOrganizingMap, FlowSOM as x_cluster kinds 6, 7, 8: fit / fit_transform / fit_predict / predict,
- *      every attribute, one refusal each.
- *   4. The parity attributes of KMeans, DBSCAN, AgglomerativeClustering, SpectralClustering, SpectralEmbedding,
- *      BisectingKMeans, MeanShift, AffinityPropagation, BayesianGaussianMixture: read, with their properties.
+ *
+ * Lane conv-b (2026-12-09) moved the partial_fit, array-parameter, new-kind and parity checks to member cases
+ * conv_b.p3xcl_* of capi/tests/member_cases_conv_b.json (recoverable at 5962180d95). What stays here:
+ *   - every attribute walk by index (mojolearn_estimator_attribute_info: the C interface itself) of Harmony,
+ *     SelfOrganizingMap, FlowSOM and BayesianGaussianMixture;
+ *   - BayesianGaussianMixture's covariance_type-shaped attributes as rows x cols the attribute entry answers (a 1-D
+ *     (k,) attribute read as 1 x k: no case form names that view), with its warm_start fits;
+ *   - Harmony over two TEXT covariates (a TEXT y of two columns: no case form).
  */
 #ifndef MOJOLEARN_SMOKE_P3XCL_H
 #define MOJOLEARN_SMOKE_P3XCL_H
@@ -112,72 +111,6 @@ static void p3xcl_attributes(const char *est, int64_t state) {
     }
 }
 
-/* the one refusal of a case: NEW by name, then the fit on the fixture (y codes when `codes`); the text is `want` */
-static void p3xcl_refusal(const char *est, const p3xcl_params *p, const float *fx, int codes, const char *want) {
-    int64_t family = -1, state = 0;
-    char got[2048];
-    int64_t rc = p3xcl_new(est, p, &family, &state);
-    if (rc == 0)
-        rc = p3xcl_fit(family, state, fx, P3XCL_ROWS, P3XCL_COLS, 0, codes ? (const void *)MOJOLEARN_CONFORMANCE_Y_CODES : NULL,
-                       codes ? P3XCL_ROWS : 0, codes ? 1 : 0, MOJOLEARN_DTYPE_I32, codes ? MOJOLEARN_CONFORMANCE_CLASSES : 0,
-                       0, NULL, 0, 0);
-    snprintf(got, sizeof got, "%s", last_error());
-    if (state != 0) OK(mojolearn_member_free(family, state));
-    CHECK(rc != 0, "%s: not refused (want: %s)", est, want);
-    if (rc != 0) {
-        CHECK(strcmp(got, want) == 0, "%s refusal text\n  got:  %s\n  want: %s", est, got, want);
-        printf("capi_smoke: refused as expected (%s): %s\n", est, got);
-    }
-}
-
-/* rows 0-5 one label, rows 6-11 another */
-static void p3xcl_two_groups(const char *est, const int32_t *labels) {
-    int same0 = 1, same1 = 1;
-    for (int i = 1; i < 6; i++) same0 = same0 && labels[i] == labels[0];
-    for (int i = 7; i < 12; i++) same1 = same1 && labels[i] == labels[6];
-    CHECK(same0 && same1 && labels[0] != labels[6], "%s: the two groups did not split (labels %d .. %d, %d .. %d)",
-          est, labels[0], labels[5], labels[6], labels[11]);
-}
-
-static void p3xcl_predict(int64_t family, int64_t state, const float *fx, int32_t *labels) {
-    OK(mojolearn_member_call(family, state, MOJOLEARN_OP_PREDICT, fx, P3XCL_ROWS, P3XCL_COLS, MOJOLEARN_DTYPE_F32,
-                             NULL, 0, 0, 0, NULL, 0, 0, labels, P3XCL_ROWS, 1, MOJOLEARN_DTYPE_I32, 0, NULL));
-}
-
-/* ---- 1. MiniBatchKMeans.partial_fit (x_cluster/xcluster_member.mojo `_minibatch_partial_kept`) */
-static void p3xcl_partial(const float *fx) {
-    int64_t f1 = -1, s1 = 0, f2 = -1, s2 = 0;
-    p3xcl_params p = {3, {"n_clusters", "random_state", "batch_size"}, {P3XCL_I, P3XCL_I, P3XCL_I}, {0, 0, 0},
-                      {2, 0, 6}, {NULL, NULL, NULL}, {NULL, NULL, NULL}};
-    OK(p3xcl_new("MiniBatchKMeans", &p, &f1, &s1));
-    OK(p3xcl_new("MiniBatchKMeans", &p, &f2, &s2));
-    if (s1 == 0 || s2 == 0) return;
-    for (int step = 0; step < 2; step++) {
-        OK(p3xcl_fit(f1, s1, fx, P3XCL_ROWS, P3XCL_COLS, MOJOLEARN_OP_PARTIAL_FIT, NULL, 0, 0, 0, 0, 0, NULL, 0, 0));
-        OK(p3xcl_fit(f2, s2, fx, P3XCL_ROWS, P3XCL_COLS, MOJOLEARN_OP_PARTIAL_FIT, NULL, 0, 0, 0, 0, 0, NULL, 0, 0));
-    }
-    /* (n_steps_ 2, cluster_centers_ 2 x 3 and equal in both, a step of 2 features refused: member case
-       csmoke_c.p3xcl_partial; here the arrays read by size and n_steps_ after a fit plus one) */
-    int64_t cr = 0, cc = 0;
-    p3xcl_shape("MiniBatchKMeans", s1, "counts_", &cr, &cc);
-    p3xcl_shape("MiniBatchKMeans", s1, "labels_", &cr, &cc);
-    CHECK(cr * cc == P3XCL_ROWS, "MiniBatchKMeans.labels_ after a step holds %lld labels", (long long)(cr * cc));
-    /* a fit, then a step: n_steps_ is the fit's plus one (the door continues from the fit's centres and counts) */
-    OK(p3xcl_fit(f2, s2, fx, P3XCL_ROWS, P3XCL_COLS, 0, NULL, 0, 0, 0, 0, 0, NULL, 0, 0));
-    double fitted = p3xcl_scalar("MiniBatchKMeans", s2, "n_steps_");
-    int64_t lr = 0, lc = 0;
-    p3xcl_shape("MiniBatchKMeans", s2, "fit_loop_", &lr, &lc);
-    CHECK(lr * lc == 2, "MiniBatchKMeans.fit_loop_ holds %lld values", (long long)(lr * lc));
-    OK(p3xcl_fit(f2, s2, fx, P3XCL_ROWS, P3XCL_COLS, MOJOLEARN_OP_PARTIAL_FIT, NULL, 0, 0, 0, 0, 0, NULL, 0, 0));
-    double after = p3xcl_scalar("MiniBatchKMeans", s2, "n_steps_");
-    CHECK(after == fitted + 1.0, "MiniBatchKMeans: n_steps_ %g after a fit of %g steps and one partial_fit", after,
-          fitted);
-    p3xcl_shape("MiniBatchKMeans", s2, "fit_loop_", &lr, &lc);
-    CHECK(lr * lc == 2, "MiniBatchKMeans.fit_loop_ was not kept across a partial_fit step");
-    OK(mojolearn_member_free(f1, s1));
-    OK(mojolearn_member_free(f2, s2));
-}
-
 /* audit M-XCL: rows x cols of BayesianGaussianMixture's covariance_type-shaped attributes, as the door's PACK shapes
  * them (bindings/member_xcluster_public_door.mojo:1283-1310, mixture/mixture_door_run.mojo `mixture_by_type_shape`):
  * covariances_ and precisions_cholesky_ (cov_r x cov_c), covariance_prior_, degrees_of_freedom_,
@@ -203,57 +136,9 @@ static void p3xcl_bgmm_shapes(int64_t state, int64_t cov_r, int64_t cov_c, int64
           (long long)c, (long long)wc_r, (long long)wc_c);
 }
 
-/* ---- 2. the array parameters as the member's data words (core/xcluster_schema.mojo hooks) */
-static const double p3xcl_starts[6] = {0.0, 0.0, 0.0, 10.0, 10.0, 10.0};
-
-static void p3xcl_arrays(const float *fx) {
+/* ---- BayesianGaussianMixture (the array parameters as the member's data words: core/xcluster_schema.mojo hooks) */
+static void p3xcl_bgmm(const float *fx) {
     int64_t family = -1, state = 0;
-    int32_t labels[P3XCL_ROWS];
-    /* MiniBatchKMeans(n_clusters=2, init=<the two group centres>, random_state=0): the groups split */
-    p3xcl_params mb = {3, {"n_clusters", "init", "random_state"}, {P3XCL_I, P3XCL_A, P3XCL_I}, {0, 3, 0}, {2, 6, 0},
-                       {NULL, NULL, NULL}, {NULL, p3xcl_starts, NULL}};
-    OK(p3xcl_new("MiniBatchKMeans", &mb, &family, &state));
-    if (state) {
-        OK(p3xcl_fit(family, state, fx, P3XCL_ROWS, P3XCL_COLS, 0, NULL, 0, 0, 0, 0, MOJOLEARN_OP_PREDICT, labels, 1,
-                     MOJOLEARN_DTYPE_I32));
-        p3xcl_two_groups("MiniBatchKMeans(init=array)", labels);
-        OK(mojolearn_member_free(family, state));
-    }
-    /* init of the wrong width: the member's words at fit (x_cluster/xcluster_member.mojo `_minibatch_fit`, the door's
-     * `_init_array` shape refusal) */
-    /* (an init of 2 x 2 refused: member case csmoke_c.p3xcl_arrays_minibatch_init_width) */
-    /* a 1-D init: the admission's rank refusal (bindings/admitted_family_door.mojo:167-172) */
-    p3xcl_params mbv = {2, {"n_clusters", "init"}, {P3XCL_I, P3XCL_A}, {0, 0}, {2, 3}, {NULL, NULL}, {NULL, p3xcl_starts}};
-    p3xcl_refusal("MiniBatchKMeans", &mbv, fx, 0,
-                  "mojolearn: init must be 2-D, got 1-D shape (3,). Reshape your data either using array.reshape(-1, 1) "
-                  "if your data has a single feature or array.reshape(1, -1) if it contains a single sample.");
-    /* MeanShift(bandwidth=2.0, seeds=<the two group centres>): the groups split */
-    p3xcl_params ms = {2, {"bandwidth", "seeds"}, {P3XCL_F, P3XCL_A}, {2.0, 3}, {0, 6}, {NULL, NULL}, {NULL, p3xcl_starts}};
-    OK(p3xcl_new("MeanShift", &ms, &family, &state));
-    if (state) {
-        OK(p3xcl_fit(family, state, fx, P3XCL_ROWS, P3XCL_COLS, 0, NULL, 0, 0, 0, 0, MOJOLEARN_OP_PREDICT, labels, 1,
-                     MOJOLEARN_DTYPE_I32));
-        p3xcl_two_groups("MeanShift(seeds)", labels);
-        double bw = p3xcl_scalar("MeanShift", state, "bandwidth_");
-        CHECK(bw == 2.0, "MeanShift.bandwidth_ is %g, given 2.0", bw);
-        OK(mojolearn_member_free(family, state));
-    }
-    /* (seeds of 2 features and a NaN seed refused: member cases csmoke_c.p3xcl_arrays_meanshift_seeds_*) */
-    /* AffinityPropagation(preference=<one per row>, random_state=0): fits; one value per row or refused */
-    double pref[P3XCL_ROWS];
-    for (int i = 0; i < P3XCL_ROWS; i++) pref[i] = -50.0;
-    p3xcl_params ap = {2, {"preference", "random_state"}, {P3XCL_A, P3XCL_I}, {0, 0}, {P3XCL_ROWS, 0}, {NULL, NULL},
-                       {pref, NULL}};
-    OK(p3xcl_new("AffinityPropagation", &ap, &family, &state));
-    if (state) {
-        OK(p3xcl_fit(family, state, fx, P3XCL_ROWS, P3XCL_COLS, 0, NULL, 0, 0, 0, 0, 0, NULL, 0, 0));
-        int64_t r = 0, c = 0;
-        p3xcl_shape("AffinityPropagation", state, "message_diag_", &r, &c);
-        CHECK(r * c == 2 * P3XCL_ROWS, "AffinityPropagation.message_diag_ holds %lld values, not 2 n", (long long)(r * c));
-        OK(mojolearn_member_free(family, state));
-    }
-    p3xcl_params apw = {1, {"preference"}, {P3XCL_A}, {0}, {5}, {NULL}, {pref}};
-    p3xcl_refusal("AffinityPropagation", &apw, fx, 0, "preference must be a scalar or have one value per sample");
     /* BayesianGaussianMixture(n_components=2, mean_prior=[5,5,5], covariance_prior=I, warm_start=True): two fits of
      * one state (the second resumes from the first), every attribute */
     static const double mean[3] = {5.0, 5.0, 5.0};
@@ -296,18 +181,13 @@ static void p3xcl_arrays(const float *fx) {
         p3xcl_bgmm_shapes(state, 1, 2, 1, 1, 1, 2, 1, 2);
         OK(mojolearn_member_free(family, state));
     }
-    /* a mean prior of another size: mixture/mixture_door_run.mojo `mixture_mean_prior_size` */
-    p3xcl_params bgw = {2, {"n_components", "mean_prior"}, {P3XCL_I, P3XCL_A}, {0, 0}, {2, 2}, {NULL, NULL}, {NULL, mean}};
-    p3xcl_refusal("BayesianGaussianMixture", &bgw, fx, 0, "The parameter 'means' should have the shape of (3,)");
-    /* (a full covariance prior that is not finite refused: member case
-       csmoke_c.p3xcl_arrays_bgmm_covariance_prior_inf) */
 }
 
-/* ---- 3. Harmony, SelfOrganizingMap, FlowSOM (x_cluster kinds 6, 7, 8) */
+/* ---- Harmony, SelfOrganizingMap, FlowSOM (x_cluster kinds 6, 7, 8): the attribute walks; Harmony's two TEXT
+ * covariates */
 static void p3xcl_new_kinds(const float *fx) {
     int64_t family = -1, state = 0;
-    int32_t labels[P3XCL_ROWS], again[P3XCL_ROWS];
-    /* Harmony(n_clusters=2, random_state=0).fit_transform(X, batch codes): the corrected embedding, n x d, finite */
+    int32_t labels[P3XCL_ROWS];
     p3xcl_params hm = {2, {"n_clusters", "random_state"}, {P3XCL_I, P3XCL_I}, {0, 0}, {2, 0}, {NULL, NULL}, {NULL, NULL}};
     OK(p3xcl_new("Harmony", &hm, &family, &state));
     if (state) {
@@ -315,84 +195,21 @@ static void p3xcl_new_kinds(const float *fx) {
         OK(p3xcl_fit(family, state, fx, P3XCL_ROWS, P3XCL_COLS, 0, MOJOLEARN_CONFORMANCE_Y_CODES, P3XCL_ROWS, 1,
                      MOJOLEARN_DTYPE_I32, MOJOLEARN_CONFORMANCE_CLASSES, MOJOLEARN_OP_TRANSFORM, z, P3XCL_COLS,
                      MOJOLEARN_DTYPE_F32));
-        for (int i = 0; i < P3XCL_ROWS * P3XCL_COLS; i++) CHECK(isfinite(z[i]), "Harmony embedding cell %d is %g", i, z[i]);
-        double k = p3xcl_scalar("Harmony", state, "n_clusters_");
-        CHECK(k == 2.0, "Harmony.n_clusters_ is %g, given 2", k);
         p3xcl_attributes("Harmony", state);
         OK(mojolearn_member_free(family, state));
     }
-    /* two covariates as an n x 2 matrix of numbers (classes 0), theta one per covariate */
-    float batches[P3XCL_ROWS * 2];
-    for (int i = 0; i < P3XCL_ROWS; i++) {
-        batches[2 * i] = (float)MOJOLEARN_CONFORMANCE_Y_CODES[i];
-        batches[2 * i + 1] = (float)(i % 2);
-    }
-    static const double thetas[2] = {2.0, 1.0};
-    p3xcl_params h2 = {3, {"n_clusters", "theta", "random_state"}, {P3XCL_I, P3XCL_A, P3XCL_I}, {0, 0, 0}, {2, 2, 0},
-                       {NULL, NULL, NULL}, {NULL, thetas, NULL}};
-    OK(p3xcl_new("Harmony", &h2, &family, &state));
-    if (state) {
-        OK(p3xcl_fit(family, state, fx, P3XCL_ROWS, P3XCL_COLS, 0, batches, P3XCL_ROWS, 2, MOJOLEARN_DTYPE_F32, 0, 0,
-                     NULL, 0, 0));
-        int64_t r = 0, c = 0;
-        p3xcl_shape("Harmony", state, "embedding_", &r, &c);
-        CHECK(r == P3XCL_ROWS && c == P3XCL_COLS, "Harmony.embedding_ is %lld x %lld", (long long)r, (long long)c);
-        /* theta of three values for two covariates (bindings/harmony_native_door.mojo:57-58) */
-        static const double three[3] = {2.0, 1.0, 1.0};
-        p3xcl_params h3 = {1, {"theta"}, {P3XCL_A}, {0}, {3}, {NULL}, {three}};
-        int64_t f3 = -1, s3 = 0;
-        OK(p3xcl_new("Harmony", &h3, &f3, &s3));
-        if (s3) {
-            int64_t rc = p3xcl_fit(f3, s3, fx, P3XCL_ROWS, P3XCL_COLS, 0, batches, P3XCL_ROWS, 2, MOJOLEARN_DTYPE_F32,
-                                   0, 0, NULL, 0, 0);
-            CHECK(rc != 0, "Harmony: theta of 3 values for 2 covariates was not refused");
-            if (rc != 0) EXPECT_TEXT("ValueError: Harmony: theta must be a number or one number per batch covariate");
-            OK(mojolearn_member_free(f3, s3));
-        }
-        OK(mojolearn_member_free(family, state));
-    }
-    /* (reference_values=5.0 matching no label refused: member case csmoke_c.p3xcl_new_kinds_harmony_reference_values) */
-    /* audit M-XCL: TEXT batches (W1b's form: NUL-ended values packed in one buffer, row-major), classes 0: one text
-     * covariate with a TEXT reference_values label (the door's py_contains of a str, bindings/harmony_native_door.mojo
-     * :100-129), the same reference absent from the labels, and two text covariates (refused before) */
+    /* audit M-XCL: TEXT batches (W1b's form: NUL-ended values packed in one buffer, row-major), classes 0: two text
+     * covariates (refused before) */
     {
-        static char one_text[P3XCL_ROWS * 3];
         static char two_text[P3XCL_ROWS * 2 * 3];
-        int at = 0, at2 = 0;
+        int at2 = 0;
         for (int i = 0; i < P3XCL_ROWS; i++) {
-            one_text[at++] = 'g';
-            one_text[at++] = (char)('0' + MOJOLEARN_CONFORMANCE_Y_CODES[i]);
-            one_text[at++] = '\0';
             two_text[at2++] = 'g';
             two_text[at2++] = (char)('0' + MOJOLEARN_CONFORMANCE_Y_CODES[i]);
             two_text[at2++] = '\0';
             two_text[at2++] = 't';
             two_text[at2++] = (char)('0' + (i % 2));
             two_text[at2++] = '\0';
-        }
-        /* a TEXT y is given with classes = MOJOLEARN_CLASSES_LABELS (capi/mojolearn_core.h, mojolearn_member_fit); for
-         * Harmony's batch (SCHEMA_INPUT_Y_RAW) the core's door then hands the labels to the member as given, classes 0
-         * (core/member_host_door.mojo `_fit_steps`: record.y_raw), and the member encodes each covariate itself */
-        p3xcl_params ht = {3, {"n_clusters", "reference_values", "random_state"}, {P3XCL_I, P3XCL_T, P3XCL_I},
-                           {0, 0, 0}, {2, 0, 0}, {NULL, "g0", NULL}, {NULL, NULL, NULL}};
-        OK(p3xcl_new("Harmony", &ht, &family, &state));
-        if (state) {
-            OK(p3xcl_fit(family, state, fx, P3XCL_ROWS, P3XCL_COLS, 0, one_text, P3XCL_ROWS, 1, MOJOLEARN_DTYPE_TEXT,
-                         MOJOLEARN_CLASSES_LABELS, 0, NULL, 0, 0));
-            int64_t r = 0, c = 0;
-            p3xcl_shape("Harmony", state, "embedding_", &r, &c);
-            CHECK(r == P3XCL_ROWS && c == P3XCL_COLS, "Harmony(text batch).embedding_ is %lld x %lld", (long long)r,
-                  (long long)c);
-            OK(mojolearn_member_free(family, state));
-        }
-        p3xcl_params hx = {1, {"reference_values"}, {P3XCL_T}, {0}, {0}, {"zz"}, {NULL}};
-        OK(p3xcl_new("Harmony", &hx, &family, &state));
-        if (state) {
-            int64_t rc = p3xcl_fit(family, state, fx, P3XCL_ROWS, P3XCL_COLS, 0, one_text, P3XCL_ROWS, 1,
-                                   MOJOLEARN_DTYPE_TEXT, MOJOLEARN_CLASSES_LABELS, 0, NULL, 0, 0);
-            CHECK(rc != 0, "Harmony: reference_values='zz' matching no text label was not refused");
-            if (rc != 0) EXPECT_TEXT("ValueError: Harmony: reference_values matches no batch label");
-            OK(mojolearn_member_free(family, state));
         }
         p3xcl_params h2t = {2, {"n_clusters", "random_state"}, {P3XCL_I, P3XCL_I}, {0, 0}, {2, 0}, {NULL, NULL},
                             {NULL, NULL}};
@@ -407,127 +224,30 @@ static void p3xcl_new_kinds(const float *fx) {
             OK(mojolearn_member_free(family, state));
         }
     }
-    /* SelfOrganizingMap(xdim=2, ydim=2, seed=1): four codes, predict maps the training rows as fit_predict did */
     p3xcl_params so = {3, {"xdim", "ydim", "seed"}, {P3XCL_I, P3XCL_I, P3XCL_I}, {0, 0, 0}, {2, 2, 1},
                        {NULL, NULL, NULL}, {NULL, NULL, NULL}};
     OK(p3xcl_new("SelfOrganizingMap", &so, &family, &state));
     if (state) {
         OK(p3xcl_fit(family, state, fx, P3XCL_ROWS, P3XCL_COLS, 0, NULL, 0, 0, 0, 0, MOJOLEARN_OP_PREDICT, labels, 1,
                      MOJOLEARN_DTYPE_I32));
-        p3xcl_predict(family, state, fx, again);
-        for (int i = 0; i < P3XCL_ROWS; i++) {
-            CHECK(labels[i] >= 0 && labels[i] < 4, "SelfOrganizingMap code %d for row %d", labels[i], i);
-            CHECK(again[i] == labels[i], "SelfOrganizingMap.predict %d, fit_predict %d for row %d", again[i], labels[i], i);
-        }
-        int64_t r = 0, c = 0;
-        p3xcl_shape("SelfOrganizingMap", state, "codes_", &r, &c);
-        CHECK(r == 4 && c == P3XCL_COLS, "SelfOrganizingMap.codes_ is %lld x %lld", (long long)r, (long long)c);
         p3xcl_attributes("SelfOrganizingMap", state);
         OK(mojolearn_member_free(family, state));
     }
-    /* (seed and random_state both refused: member case csmoke_c.p3xcl_new_kinds_som_seed_and_random_state) */
-    /* FlowSOM(n_clusters=2, xdim=2, ydim=2, seed=1): metaclusters in [0, 2); predict maps as fit_predict did */
     p3xcl_params fs = {4, {"n_clusters", "xdim", "ydim", "seed"}, {P3XCL_I, P3XCL_I, P3XCL_I, P3XCL_I}, {0, 0, 0, 0},
                        {2, 2, 2, 1}, {NULL, NULL, NULL, NULL}, {NULL, NULL, NULL, NULL}};
     OK(p3xcl_new("FlowSOM", &fs, &family, &state));
     if (state) {
         OK(p3xcl_fit(family, state, fx, P3XCL_ROWS, P3XCL_COLS, 0, NULL, 0, 0, 0, 0, MOJOLEARN_OP_PREDICT, labels, 1,
                      MOJOLEARN_DTYPE_I32));
-        p3xcl_predict(family, state, fx, again);
-        for (int i = 0; i < P3XCL_ROWS; i++) {
-            CHECK(labels[i] >= 0 && labels[i] < 2, "FlowSOM metacluster %d for row %d", labels[i], i);
-            CHECK(again[i] == labels[i], "FlowSOM.predict %d, fit_predict %d for row %d", again[i], labels[i], i);
-        }
-        printf("capi_smoke: p3xcl FlowSOM metaclusters of rows 0, 6: %d, %d\n", labels[0], labels[6]);
-        int64_t r = 0, c = 0;
-        p3xcl_shape("FlowSOM", state, "mst_edges_", &r, &c);
-        CHECK(r == 3 && c == 2, "FlowSOM.mst_edges_ is %lld x %lld (m - 1 edges)", (long long)r, (long long)c);
-        p3xcl_shape("FlowSOM", state, "consensus_matrix_", &r, &c);
-        CHECK(r == 4 && c == 4, "FlowSOM.consensus_matrix_ is %lld x %lld", (long long)r, (long long)c);
         p3xcl_attributes("FlowSOM", state);
-        OK(mojolearn_member_free(family, state));
-    }
-    /* (n_clusters above xdim * ydim refused: member case csmoke_c.p3xcl_new_kinds_flowsom_n_clusters) */
-}
-
-/* ---- 4. the parity attributes of the families' estimators */
-static void p3xcl_parity(const float *fx) {
-    int64_t family = -1, state = 0, r = 0, c = 0;
-    /* KMeans(n_clusters=2, random_state=0): fit_loop_ (two values), sum_scale_ and weight_scale_ (finite) */
-    p3xcl_params km = {2, {"n_clusters", "random_state"}, {P3XCL_I, P3XCL_I}, {0, 0}, {2, 0}, {NULL, NULL}, {NULL, NULL}};
-    OK(p3xcl_new("KMeans", &km, &family, &state));
-    if (state) {
-        OK(p3xcl_fit(family, state, fx, P3XCL_ROWS, P3XCL_COLS, 0, NULL, 0, 0, 0, 0, 0, NULL, 0, 0));
-        p3xcl_shape("KMeans", state, "fit_loop_", &r, &c);
-        CHECK(r * c == 2, "KMeans.fit_loop_ holds %lld values", (long long)(r * c));
-        CHECK(isfinite(p3xcl_scalar("KMeans", state, "sum_scale_")), "KMeans.sum_scale_ is not finite");
-        CHECK(isfinite(p3xcl_scalar("KMeans", state, "weight_scale_")), "KMeans.weight_scale_ is not finite");
-        OK(mojolearn_member_free(family, state));
-    }
-    /* DBSCAN(eps=1.0, min_samples=2): n_samples_fit_ is the rows, n_iter_ at least one pass */
-    p3xcl_params db = {2, {"eps", "min_samples"}, {P3XCL_F, P3XCL_I}, {1.0, 0}, {0, 2}, {NULL, NULL}, {NULL, NULL}};
-    OK(p3xcl_new("DBSCAN", &db, &family, &state));
-    if (state) {
-        OK(p3xcl_fit(family, state, fx, P3XCL_ROWS, P3XCL_COLS, 0, NULL, 0, 0, 0, 0, 0, NULL, 0, 0));
-        double n = p3xcl_scalar("DBSCAN", state, "n_samples_fit_");
-        CHECK(n == P3XCL_ROWS, "DBSCAN.n_samples_fit_ is %g", n);
-        CHECK(p3xcl_scalar("DBSCAN", state, "n_iter_") >= 1.0, "DBSCAN.n_iter_ is below one pass");
-        OK(mojolearn_member_free(family, state));
-    }
-    /* AgglomerativeClustering(n_clusters=2): n_leaves_ is the rows */
-    p3xcl_params ag = {1, {"n_clusters"}, {P3XCL_I}, {0}, {2}, {NULL}, {NULL}};
-    OK(p3xcl_new("AgglomerativeClustering", &ag, &family, &state));
-    if (state) {
-        OK(p3xcl_fit(family, state, fx, P3XCL_ROWS, P3XCL_COLS, 0, NULL, 0, 0, 0, 0, 0, NULL, 0, 0));
-        double leaves = p3xcl_scalar("AgglomerativeClustering", state, "n_leaves_");
-        CHECK(leaves == P3XCL_ROWS, "AgglomerativeClustering.n_leaves_ is %g", leaves);
-        OK(mojolearn_member_free(family, state));
-    }
-    /* SpectralClustering(n_clusters=2, affinity='rbf', gamma=0.1, random_state=0): the built n x n affinity,
-     * n_components_ (n_clusters when None) */
-    p3xcl_params sc = {4, {"n_clusters", "affinity", "gamma", "random_state"}, {P3XCL_I, P3XCL_T, P3XCL_F, P3XCL_I},
-                       {0, 0, 0.1, 0}, {2, 0, 0, 0}, {NULL, "rbf", NULL, NULL}, {NULL, NULL, NULL, NULL}};
-    OK(p3xcl_new("SpectralClustering", &sc, &family, &state));
-    if (state) {
-        OK(p3xcl_fit(family, state, fx, P3XCL_ROWS, P3XCL_COLS, 0, NULL, 0, 0, 0, 0, 0, NULL, 0, 0));
-        p3xcl_shape("SpectralClustering", state, "affinity_matrix_", &r, &c);
-        CHECK(r == P3XCL_ROWS && c == P3XCL_ROWS, "SpectralClustering.affinity_matrix_ is %lld x %lld", (long long)r,
-              (long long)c);
-        CHECK(p3xcl_scalar("SpectralClustering", state, "n_components_") == 2.0, "SpectralClustering.n_components_");
-        OK(mojolearn_member_free(family, state));
-    }
-    /* SpectralEmbedding(n_components=2, affinity='rbf', random_state=0): gamma_ is 1 / n_features (None's rule) */
-    p3xcl_params se = {3, {"n_components", "affinity", "random_state"}, {P3XCL_I, P3XCL_T, P3XCL_I}, {0, 0, 0},
-                       {2, 0, 0}, {NULL, "rbf", NULL}, {NULL, NULL, NULL}};
-    OK(p3xcl_new("SpectralEmbedding", &se, &family, &state));
-    if (state) {
-        OK(p3xcl_fit(family, state, fx, P3XCL_ROWS, P3XCL_COLS, 0, NULL, 0, 0, 0, 0, 0, NULL, 0, 0));
-        double gamma = p3xcl_scalar("SpectralEmbedding", state, "gamma_");
-        CHECK(fabs(gamma - 1.0 / 3.0) < 1e-12, "SpectralEmbedding.gamma_ is %g, not 1 / n_features", gamma);
-        p3xcl_shape("SpectralEmbedding", state, "affinity_matrix_", &r, &c);
-        CHECK(r == P3XCL_ROWS && c == P3XCL_ROWS, "SpectralEmbedding.affinity_matrix_ is %lld x %lld", (long long)r,
-              (long long)c);
-        OK(mojolearn_member_free(family, state));
-    }
-    /* BisectingKMeans(n_clusters=2, random_state=0): three tree nodes (a root and two leaves), three columns */
-    p3xcl_params bk = {2, {"n_clusters", "random_state"}, {P3XCL_I, P3XCL_I}, {0, 0}, {2, 0}, {NULL, NULL}, {NULL, NULL}};
-    OK(p3xcl_new("BisectingKMeans", &bk, &family, &state));
-    if (state) {
-        OK(p3xcl_fit(family, state, fx, P3XCL_ROWS, P3XCL_COLS, 0, NULL, 0, 0, 0, 0, 0, NULL, 0, 0));
-        int64_t t = -1;
-        int32_t nodes[9] = {0};
-        OK(mojolearn_estimator_attribute("BisectingKMeans", state, "tree_nodes_", nodes, sizeof nodes, -1, &r, &c, &t));
-        CHECK(r == 3 && c == 3, "BisectingKMeans.tree_nodes_ is %lld x %lld", (long long)r, (long long)c);
         OK(mojolearn_member_free(family, state));
     }
 }
 
 static void smoke_p3xcl(void) {
     const float *fx = MOJOLEARN_CONFORMANCE_X;
-    p3xcl_partial(fx);
-    p3xcl_arrays(fx);
+    p3xcl_bgmm(fx);
     p3xcl_new_kinds(fx);
-    p3xcl_parity(fx);
 }
 
-#endif /* MOJOLEARN_SMOKE_P3XCL_H */
+#endif
