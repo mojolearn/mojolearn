@@ -46,7 +46,8 @@ families' entries the same way and answers with the same `MemberPlan`; `member_r
   core/member_route_rows_fam2d.mojo   Neighbors, XNeighbors, XCluster, Mixture, Density, Hdbscan, Hierarchy, Spectral
   core/member_route_rows_fam2e.mojo   Pls, Decomposition, XDecomp, Manifold, Cholesky, Tsne
   core/member_route_rows_fam2f.mojo   Prep, Select
-  core/member_route_rows_fam2g.mojo   Mlp, Sequence, Cnn, Forecast, ForecastSeq
+  core/member_route_rows_fam2g.mojo   Mlp, Sequence, Cnn, ForecastSeq
+  tsa/member_route_rows_forecast.mojo Forecast (ARIMA; moved out of fam2g unchanged, lane layer-seq)
 
 THE KIND (~/mojolearn-evidence/briefs-20261205/afam2-d-RESULT.md section 2): the route of Density (its entry),
 XCluster (its third slot), XNeighbors (KernelPCA's eigensolver, OneClassSVM's resident solve), Decomposition and
@@ -101,6 +102,7 @@ from decomposition.member_route_rows_fam2e import (
 )
 from metricsfn.member_route_rows_fam2f import fam2f_route_serves, fam2f_route, fam2f_route_words
 from sequence.member_route_rows_fam2g import fam2g_route_serves, fam2g_route
+from tsa.member_route_rows_forecast import forecast_route_serves, forecast_route
 # The META family ENSEMBLE (lane E0's route row, wired by lane P3-W1: E0 W-1): its plan's six NEW words come only from
 # a kind's admission (core/meta_admit.mojo `meta_admit_plan`), so a construction from raw words names no plan store
 # entry and is refused by the member in its words
@@ -305,7 +307,8 @@ def member_route_serves(family: Int) -> Bool:
     META family's and the pass 3 lanes')."""
     return (_own_serves(family) or fam2a_route_serves(family) or fam2b_route_serves(family)
             or fam2bp_route_serves(family) or fam2c_route_serves(family) or fam2d_route_serves(family) or fam2e_route_serves(family)
-            or fam2f_route_serves(family) or fam2g_route_serves(family) or meta_route_serves(family)
+            or fam2f_route_serves(family) or fam2g_route_serves(family) or forecast_route_serves(family)
+            or meta_route_serves(family)
             or p3gbdt_route_serves(family) or split_route_serves(family) or _second_batch_serves(family)
             or _wave1_serves(family) or nn2a_route_serves(family) or nnscvi_route_serves(family))
 
@@ -406,6 +409,8 @@ def _member_route_rows(family: Int, kind: Int, device: Int, mode: Int, vendor: I
         return _with_kind(fam2f_route(family, device, mode, vendor), kind)
     if fam2g_route_serves(family):
         return _with_kind(fam2g_route(family, device, mode, vendor), kind)
+    if forecast_route_serves(family):
+        return _with_kind(forecast_route(family, device, mode, vendor), kind)
     if meta_route_serves(family):
         return _with_kind(meta_route(family, device, mode, vendor), kind)
     if split_route_serves(family):

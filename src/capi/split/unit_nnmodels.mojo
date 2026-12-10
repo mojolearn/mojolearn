@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
 """THE NEURAL ESTIMATORS UNIT of the split C library (lane split-build round 3, 2026-12-08: the neural unit, over
-16 GiB before code generation, split by rows file; core/split_unit.mojo): Mlp, Sequence, Cnn, Forecast, ForecastSeq
-(core/member_route_rows_fam2g.mojo) and their schema hooks, with core/member_route_resolve.mojo's statements for them.
+16 GiB before code generation, split by rows file; core/split_unit.mojo): Mlp, Sequence, Cnn, ForecastSeq
+(sequence/member_route_rows_fam2g.mojo), Forecast (tsa/member_route_rows_forecast.mojo, its rows beside the series
+code it names: lane layer-seq) and their schema hooks, with core/member_route_resolve.mojo's statements for them.
 Exports `mjunit_nnmodels_v1` only."""
 from core.native_descriptor_abi import NativeDescriptorError
 from core.member_families import member_family_name
@@ -15,6 +16,7 @@ from core.split_unit import SPLIT_OP_VERIFY
 from core.verify_table_nnmodels import verify_nnmodels_answer
 from core.split_hooks_nnmodels import split_hooks_answer  # generated into the split stage by tools/ops/capi_split.py
 from sequence.member_route_rows_fam2g import fam2g_route_serves, fam2g_route
+from tsa.member_route_rows_forecast import forecast_route_serves, forecast_route
 # the host door's Sequence state_dict seams (seams-a ids 37, 38), answered directly
 from core.member_abi import MemberPlan
 from core.member_schema_state import MemberSchemaRecord
@@ -22,7 +24,7 @@ from core.member_schema_types import SchemaValue
 from core.result_store import ResultArray
 from core.seam_ids_a import SEAM_SEQUENCE_STATE_DICT, SEAM_SEQUENCE_LOAD_STATE_DICT
 from sequence.sequence_state_dict import sequence_state_dict, sequence_load_state_dict
-from tsa.archive_unit_series import archive_unit_arima_answer
+from tsa.archive_unit_arima import archive_unit_arima_answer
 from sequence.member_admit_nnmodels import member_admit_nnmodels_answer
 from sequence.sequence_steps_run import sequence_steps_run_answer
 
@@ -61,13 +63,17 @@ def _answer(operation: Int, aa: Int, na: Int, pp: Int, np: Int, result: Int) rai
     if operation == SPLIT_OP_HELLO:
         split_unit_hello(SPLIT_UNIT_NNMODELS, aa, na)
     elif operation == SPLIT_OP_REFUSAL:
-        split_put_text(split_int(aa, na, 0), String(""))  # fam2g has no rule of its own in the resolver
+        split_put_text(split_int(aa, na, 0), String(""))  # fam2g / forecast have no rule of their own in the resolver
     elif operation == SPLIT_OP_ROUTE:
         var family = split_int(pp, np, 0)
-        if not fam2g_route_serves(family):
+        if fam2g_route_serves(family):
+            split_put_plan(split_int(aa, na, 0), split_with_kind(fam2g_route(family, split_int(pp, np, 2),
+                split_int(pp, np, 3), split_int(pp, np, 4)), split_int(pp, np, 1)))
+        elif forecast_route_serves(family):
+            split_put_plan(split_int(aa, na, 0), split_with_kind(forecast_route(family, split_int(pp, np, 2),
+                split_int(pp, np, 3), split_int(pp, np, 4)), split_int(pp, np, 1)))
+        else:
             raise split_not_here("nnmodels", "the " + member_family_name(family) + " member family")
-        split_put_plan(split_int(aa, na, 0), split_with_kind(fam2g_route(family, split_int(pp, np, 2),
-            split_int(pp, np, 3), split_int(pp, np, 4)), split_int(pp, np, 1)))
     elif operation == SPLIT_OP_NEW_KIND:
         split_put_result(result, -1)
     elif operation == SPLIT_OP_WORDS:
