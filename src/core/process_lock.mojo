@@ -56,7 +56,10 @@ the exact lines):
     NEW / CAPABILITIES / FREE, a Stacking's LogisticRegression) takes it
     (`process_lock_if`), once per such construction. Any other
     construction given ESTIMATOR handles only copies their settings words
-    (the header: "its settings cloned"), so it takes nothing. (Before:
+    (the header: "its settings cloned"), so it takes nothing, EXCEPT that a
+    construction naming a state of a MEMBER_STATE_LOCKED kind takes the process
+    lock and those states' own locks before it reads them (lane core-audit2).
+    (Before:
     Python, Go, C++ and Rust took nothing there,
     which the header's SHARED NEED G already called a race; Lean took it for
     every construction.)
@@ -76,7 +79,9 @@ the exact lines):
     otherwise.
   * set_params: as a call that names its state, and always for a
     meta-estimator's state (it is made again: its admission runs the nested
-    kinds' NEW, whatever its mask said before).
+    kinds' NEW, whatever its mask said before) and for a MEMBER_STATE_LOCKED
+    state (process lock first, then its own lock and every named one's); taken
+    BEFORE the values are decoded (lane core-audit2), as a grid entry's.
   * construct-and-fit (mojolearn_estimator_new_with_block): the construction
     as above, then the delivered methods and the constructing fit under the
     new state's rule (a call that names it).
@@ -117,8 +122,13 @@ What leaves the adapters is only the process-wide lock and its per-call
 choice.
 
 LOCK ORDER (no deadlock): adapter per-state lock (outermost, before the C
-call) -> this process lock (at the core entry) -> the device-work lock
-(core/device_work_lock.mojo, inside member_call / function_call_body). The
+call) -> this process lock (at the core entry) -> the states' own locks of a
+MEMBER_STATE_LOCKED kind ("TWO-STATE CALLS" below: one alone, or several in
+ascending handle order after the process lock; a set_params of such a state
+takes the process lock first, since a move to another library loads there
+under it; lane core-audit2) -> the device-work lock
+(core/device_work_lock.mojo, inside member_call / function_call_body) -> a
+family registry lock (core/registry_lock.mojo, a leaf). The
 core never takes this lock below a device-work take, and never on a host
 split's task: the take sites are only the public entries, which no member
 code and no split task calls. A holder never changes its GIL state (the core
