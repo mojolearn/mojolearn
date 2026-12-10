@@ -2642,10 +2642,16 @@ SEXP ml_attribute_states(SEXP state, SEXP name) {
         if (rc != 0) ml_raise_core_freeing("result_get", rc, result);
     }
     (void)mojolearn_result_free(result);
-    static const char *names[] = {"states", "families"};
-    SEXP out = PROTECT(ml_named_list(2, names));
+    /* (lane thin9-g2, mrun2-g2: "handles", the core's handle words as doubles, read by the member cases' `result`
+     * beside the families; R holds no handle number otherwise) */
+    static const char *names[] = {"states", "families", "handles"};
+    SEXP out = PROTECT(ml_named_list(3, names));
     SEXP states = PROTECT(Rf_allocVector(VECSXP, (R_xlen_t)n));
     SEXP fams = PROTECT(Rf_allocVector(INTSXP, (R_xlen_t)n));
+    SEXP hs = PROTECT(Rf_allocVector(REALSXP, (R_xlen_t)n));
+    for (int64_t i = 0; i < n; i++) REAL(hs)[i] = (double)handles[i];
+    SET_VECTOR_ELT(out, 2, hs);
+    UNPROTECT(1);
     for (int64_t i = 0; i < n; i++) {  /* each handle adopted at once (its finalizer frees it) */
         SEXP one = ml_adopt(families[i], handles[i], "");
         /* ABI 11 (the header's LENT rule; AUDIT-W2-GEN R1): a handed-out fitted estimator may borrow its parent's LENT
