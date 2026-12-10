@@ -84,6 +84,7 @@ from core.function_call import (
     function_output_tail, function_per_key_given,
     # the call's lists and TEXT labels for the sizes too (lane AUDIT-W2-CAPI; W2-CORE's names)
     function_admit_lists, function_bind_lists, function_text_labels, FUNCTION_DTYPE_LABELS,
+    function_list_none_items,  # lane core11 (py-thin R7)
     # interface version 14 (lane wire5-core): a strided descriptor's shape for the sizing question
     function_has_strided, function_strided_shapes,
     # lane thin6-core (item 1): a scalar flag output answered as MOJOLEARN_DTYPE_BOOL
@@ -318,6 +319,7 @@ def _function_sizes_of(plan: FunctionPlanPtr, keys: List[String], values: List[S
     var view_of = function_admit_keys(plan[], keys, array_keys, given_at)
     # THE ARRAY LISTs' items (empty lists for a function without one: one pass over its arrays), as the call
     var items = function_admit_lists(plan[], array_keys)
+    function_list_none_items(plan[], items, arrays)  # lane core11 (py-thin R7): a None item, as the call refuses it
     var dims = function_bind_dims(plan[], view_of, arrays)
     function_bind_lists(plan[], items, arrays, dims)
     var packed = schema_words_staged_on(plan[].params, keys, values)

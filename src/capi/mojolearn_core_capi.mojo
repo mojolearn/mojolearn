@@ -236,6 +236,7 @@ from core.member_schema_types import (
     SchemaMethod, SchemaArray, SCHEMA_VALUE_BYTES, SCHEMA_OUT_STATE, SCHEMA_HOLDS_SELF, SCHEMA_ARRAY_INOUT,
     SCHEMA_ARRAY_SPARSE_BIT, SCHEMA_VALUE_FLOAT,
 )
+from core.member_schema_types import SchemaParam  # lane core11: a method's keyword params (positions from a base)
 from core.member_state_ops import member_state_outputs, member_state_hold_callers
 from core.member_fit_arrays import member_fit_arrays, FitArraysHeld
 from core.member_csr_input import MEMBER_LAYOUT_SPARSE
@@ -284,7 +285,8 @@ from core.member_array_block import MemberArrayBlock, member_array_block, member
 from core.member_array_block import member_array_device_method
 # lane core-admission (rows 2, 3, 14, 22, 32): the strided descriptor, the tensor form, the device word, feature names
 from core.admission_array import (
-    admission_array, ADMIT_LAYOUT_STRIDED, ADMIT_LAYOUT_COLUMN_MAJOR, ADMIT_ACCEPT_GIVEN, ADMIT_ACCEPT_CORE_REALS,
+    admission_array, admission_rank_text, admission_x_ranks, ADMIT_LAYOUT_STRIDED, ADMIT_LAYOUT_COLUMN_MAJOR, ADMIT_ACCEPT_GIVEN,
+    ADMIT_ACCEPT_CORE_REALS,
     ADMIT_ACCEPT_FLOATS, ADMIT_RANK_1, ADMIT_RANK_2, ADMIT_RANK_1_OR_2,
     admission_ns_per_tick, admission_ns_ticks, admission_epoch_shift_ticks, ADMIT_DTYPE_DATETIME,
     ADMIT_STRIDED_EPOCH_RATA_DIE, ADMIT_DTYPE_F16,
@@ -768,6 +770,11 @@ def _x_answer_extents(x: Int, x_vector: Int, count: Int, mut rank: Int, extents:
             extents[a] = 0
 
 
+def _x_admit_ranks(x_vector: Int, given: Bool) -> Int:
+    """core/admission_array.mojo `admission_x_ranks` (lane core11): one rule for the call and its sizing."""
+    return admission_x_ranks(x_vector, given)
+
+
 def _strided_in(mut call: MemberCall, mask: Int, family: Int, mut held: _StridedHeld, x_vector: Int = 0) raises:
     """THE STRIDED X, y AND WEIGHTS of a call (interface version 14, lane core-admission W-ADM2, applied by lane
     wire5-core at the C boundary so no core cast changes its signature): each view whose dtype word carries
@@ -791,22 +798,7 @@ def _strided_in(mut call: MemberCall, mask: Int, family: Int, mut held: _Strided
             # lane doors-data D5: fingerprint words (uint8 / int8 / bool / int16 / uint16 / uint32 / uint64) by pointer,
             # their bytes read as packed bits by the k-NN member; one AND for every other state
             accept |= _ACCEPT_FP_WORDS
-        # lane thin2-core (row 23): a rank-1 X is admitted for a method that states its form (`x_vector`), else refused
-        # in the admission's words as before
-        # (lane thin4-core, D1 a: a number for a column method, ranks 2 .. 8 for x_lead_rows, 0 .. 8 for x_any_rank)
-        var x_ranks = ADMIT_RANK_2 | 8
-        if x_vector == METHOD_X_VECTOR_ROW:
-            x_ranks |= ADMIT_RANK_1
-        elif x_vector == METHOD_X_VECTOR_COLUMN:
-            x_ranks |= ADMIT_RANK_1 | 1
-        elif x_vector == METHOD_X_LEAD_ROWS:
-            x_ranks = 508  # ranks 2 .. 8 (bits 2 .. 8)
-        elif x_vector == METHOD_X_ANY_RANK:
-            x_ranks = 511  # ranks 0 .. 8
-        elif x_vector == METHOD_X_IMAGES:
-            # lane thin7-core (X4; wired by lane capi-root2): a CNN's (n, c, h, w) images, admitted as n rows of
-            # c * h * w C-order columns (the admission's flat view; converted once when not C order). Rank 2 as before
-            x_ranks |= 16
+        var x_ranks = _x_admit_ranks(x_vector, given)
         var desc = call.x.data
         var a = admission_array(desc, accept, x_ranks, "X", False, not given, held.x)
         var steps = 0
@@ -1464,6 +1456,8 @@ def _member_call_locked(family: Int, state: Int, op: Int, x: Int, rows: Int, col
         # (lane thin2-core, row 23: a rank-1 X in the method's stated form; one bit test without a strided X)
         _strided_in(call, entry[].record.mask, family, strided,
                     _x_vector(entry, op, query - 1 if query > 0 else -1, x, x_dtype & ~CAPI_ARRAY_INOUT))
+        if len(strided.x) > 0:
+            x_inout = False  # lane core11: a converted X is a copy, nothing is written back (as `_call_named_body`)
         var ids_held = List[Int64]()
         if len(entry[].record.ids_ops) > 0 and entry[].record.takes_ids(op, query - 1 if query > 0 else -1):
             # lane core10 (item 4): int64 ids given as float64 / float32 / int32, cast once by the core (one length
@@ -1639,10 +1633,12 @@ def _array_word(at: Int, i: Int) -> Int64:
 
 
 def _fit_arrays_views(n: Int, keys: Int, arrays: Int, ranks: Int, shapes: Int, dtypes: Int,
-                      mut names: List[String]) raises -> List[MemberMatrix]:
+                      mut names: List[String], mut admitted: List[List[UInt64]]) raises -> List[MemberMatrix]:
     """A FIT's keyword arrays by name (contract A3.1 (b); GradientBoosting's eval_set, group_id, pairs, pairs_weight):
-    each as a host view (rank 1: n x 1; rank 2: rows x cols; a TEXT vector: n values), in the caller's order. Once per
-    fit given arrays."""
+    each as a host view (rank 1: n x 1; rank 2: rows x cols; a TEXT vector: n values), in the caller's order. Lane
+    core11 (py-thin R3): a DESCRIBED entry (MOJOLEARN_LAYOUT_STRIDED) is admitted first by the one admission (rank 1 or
+    2 in its words, the core's reals by pointer, anything else converted once into `admitted`, which the caller keeps
+    alive past the fit). Once per fit given arrays."""
     if keys == 0:
         raise Error("TypeError: mojolearn_member_call_named: a fit's keyword arrays are named: array_keys must not be "
             + "NULL")
@@ -1654,6 +1650,13 @@ def _fit_arrays_views(n: Int, keys: Int, arrays: Int, ranks: Int, shapes: Int, d
         names.append(_c_text(key_words[i]))
         var rank = Int(_array_word(ranks, i))
         var word = Int(_array_word(dtypes, i))
+        if data_words[i] != 0 and (word & ADMIT_LAYOUT_STRIDED) != 0:
+            var held = List[UInt64]()
+            var a = admission_array(data_words[i], ADMIT_ACCEPT_CORE_REALS, ADMIT_RANK_1_OR_2, names[i], True, False,
+                                    held)
+            admitted.append(held^)
+            views.append(_view(a.address, a.rows, a.cols, a.dtype))  # a vector rows x 1, as below
+            continue
         if rank < 1 or rank > 2:
             raise Error("ValueError: mojolearn_member_call_named: the fit's keyword array '" + names[i] + "' has rank "
                 + String(rank) + "; a fit's keyword arrays are vectors or matrices")
@@ -2178,6 +2181,18 @@ def _call_named_body(family: Int, state: Int, var op: Int, x: Int, rows: Int, co
         var names_mode = FEATURE_NAMES_EXACT
         if n_keywords > 0:
             feature_names = _take_feature_names(named, names_mode)
+        if n_keywords > 0 and entry[].index_base != 0 and entry[].record.named():
+            # lane core11 (thin9-g2 FOR core11 1): a 1-based state's METHOD keywords that hold positions taken from its
+            # base, as its construction and set_params take theirs (`_positions_from_base`), so no adapter marks a
+            # value MOJOLEARN_VALUE_BASE1. One compare for every 0-based state; the scan only for a 1-based one
+            var pm = -1
+            try:
+                pm = _method_index(entry[].record, op, method_query)
+            except:
+                pm = -1  # (no such method: the call's own refusal below stands)
+            if pm >= 0:
+                _positions_from_base_of(schema_estimator_ref(entry[].record.index)[].methods[pm].params, named,
+                                        entry[].index_base)
         # lane wire6 (the per-call notice channel): a non-fit call's two feature-name warnings (two length tests for a
         # call and a state without names)
         var noticed = False
@@ -2209,6 +2224,11 @@ def _call_named_body(family: Int, state: Int, var op: Int, x: Int, rows: Int, co
         # (lane thin4-core, D1 a: a fit too, every x form; kept for the RESULT answer in X's terms below)
         var x_form = _x_vector(entry, op, method_query, x, x_dtype & ~CAPI_ARRAY_INOUT)
         _strided_in(call, entry[].record.mask, family, strided, x_form)
+        if len(strided.x) > 0:
+            # lane core11 (py-thin FOR core 3): an X the core CONVERTED (a copy in `strided.x`) is never the caller's
+            # words, so copy=False writes nothing back (numpy keeps a converted array a copy; the old dense path marked
+            # only a float32 X taken by pointer); an X admitted by pointer keeps the write-back. One length test
+            x_inout = False
         var ids_held = List[Int64]()
         if len(entry[].record.ids_ops) > 0 and entry[].record.takes_ids(op, method_query):
             # lane core10 (item 4): int64 ids given as float64 / float32 / int32, cast once by the core
@@ -2330,6 +2350,7 @@ def _call_named_body(family: Int, state: Int, var op: Int, x: Int, rows: Int, co
             _ = len(ragged_x_held)
             _ = len(ragged_y_held)
             _ = len(block.held)
+            _ = len(block.admitted)  # lane core11: described block entries' copies
             if notices_word != 0 and len(entry[].record.call_notice_texts) > 0:
                 noticed = True
             return CAPI_NOTICED if noticed else CAPI_OK
@@ -2340,7 +2361,8 @@ def _call_named_body(family: Int, state: Int, var op: Int, x: Int, rows: Int, co
             # words for a class that takes none. A classifier's y is its labels (MOJOLEARN_CLASSES_LABELS): the
             # generated adapters hand labels as given. What the fit changed is kept as mojolearn_member_fit keeps it
             if not declares and not label_sets:
-                fit_views = _fit_arrays_views(n_arrays, array_keys, arrays, ranks, shapes, array_dtypes, fit_keys)
+                fit_views = _fit_arrays_views(n_arrays, array_keys, arrays, ranks, shapes, array_dtypes, fit_keys,
+                                              block.admitted)
                 _array_one_refusal(entry, fit_keys)  # lane core10 (mechanism 6): eval_set's one pair, counted here
                 member_fit_arrays(entry[].record, fit_keys, fit_views, call, fit_held)
             if call.y.given():
@@ -2368,6 +2390,7 @@ def _call_named_body(family: Int, state: Int, var op: Int, x: Int, rows: Int, co
             _ = len(fit_held.pairs_weight)
             _ = len(block.ptrs)
             _ = len(block.held)
+            _ = len(block.admitted)  # lane core11: described block / fit keyword arrays' copies
             _ = len(label_x_held)  # lane core8: the label sets' counts and labels, read through call.x / call.y
             _ = len(label_y_held)
             _ = len(ids_held)  # lane core-audit2: named on this return path too (AGENTS.md part 6)
@@ -2401,6 +2424,7 @@ def _call_named_body(family: Int, state: Int, var op: Int, x: Int, rows: Int, co
             _ = len(strided.y)
             _ = len(block.ptrs)
             _ = len(block.held)
+            _ = len(block.admitted)  # lane core11: described block entries' copies
             _ = len(label_x_held)  # lane core8 (as above)
             _ = len(label_y_held)
             _ = len(ids_held)  # lane core-audit2: named on this return path too (AGENTS.md part 6)
@@ -2484,6 +2508,7 @@ def _call_named_body(family: Int, state: Int, var op: Int, x: Int, rows: Int, co
                 member_host_call(plan, entry[].record, op, call, named.keys, named.values, second, kept, x_inout)
         _ = len(block.ptrs)  # the block's own words (a cast, a reordered list) are read through call's words
         _ = len(block.held)
+        _ = len(block.admitted)  # lane core11: described block entries' copies
         _ = len(label_x_held)  # lane core8: the label sets, read through call.x / call.y by the member call above
         _ = len(label_y_held)
         _ = len(strided.x)  # interface version 14: the strided copies and the reordered X, read through call's views
@@ -2714,9 +2739,19 @@ def _member_output_form_x_locked(family: Int, state: Int, op: Int, flags: Int, x
             cols *= Int(w[6 + a])
         if xr == 3 and x_vector == 0:
             fields |= Int(w[7]) << CAPI_X_STEPS_SHIFT  # a rank-3 X of a steps method: its t (MOJOLEARN_X_STEPS)
-        elif xr == 4 and x_vector == METHOD_X_IMAGES:
-            pass  # lane thin8-g3 (via core9): a CNN's (n, c, h, w) images, sized as `_strided_in` admits them: rows n, cols c * h * w (above)
+        elif (xr == 4 or xr == 3) and x_vector == METHOD_X_IMAGES:
+            # lane thin8-g3 (via core9): a CNN's (n, c, h, w) images, sized as `_strided_in` admits them: rows n, cols
+            # c * h * w (above); lane core11: rank 3 too, which `_x_admit_ranks` admits for images (was refused here only)
+            pass
+        elif xr == 1 and x_vector == 0 and (entry[].record.mask & MEMBER_X_AS_GIVEN) != 0:
+            pass  # lane core11 (py-thin R2): an X taken as given of rank 1 is one column, rows n, cols 1 (above)
         elif xr != 2 and not _x_form_rows(x, x_vector, rows, cols):
+            # lane core11 (py-thin's sizing item): every adapter call given X sizes here FIRST, so a refused rank answers
+            # the ADMISSION's words (a 1-D X to predict: scikit-learn's reshape hint), the same text `_strided_in` would
+            # raise for the call, never a C-interface message. One call, refusal path only
+            var ranks = _x_admit_ranks(x_vector, (entry[].record.mask & MEMBER_X_AS_GIVEN) != 0)
+            if ((ranks >> xr) & 1) == 0:
+                return _refused(admission_rank_text("X", xr, ranks))
             return _arguments("mojolearn_member_output_form_x: this method takes no X of rank " + String(xr))
         var rc = mojolearn_member_output_form(family, state, op, fields + (CAPI_SIZE_FIT_OUTPUT if fit_ask else 0),
                                               rows, cols, targets, y_dtype, form)
@@ -4760,10 +4795,17 @@ def _positions_from_base(e: SchemaEstimator, mut named: _Named, base: Int) raise
     """Lane capi-root2 (J3): the construction's values of the params the schema marks "positions" taken from index
     base `base` to the core's 0 (each element less `base`; -1, no position in every base, kept). Once per construction
     given a base: a scan of the values against the estimator's params."""
+    _positions_from_base_of(e.params, named, base)
+
+
+def _positions_from_base_of(params: List[SchemaParam], mut named: _Named, base: Int) raises:
+    """`_positions_from_base`'s body over a param list: an estimator's, a function's, or (lane core11, thin9-g2 FOR
+    core11 1) a METHOD's keyword params, so a 1-based state's method positions are shifted by the core and no adapter
+    marks a value MOJOLEARN_VALUE_BASE1. Once per call given a base."""
     for i in range(len(named.keys)):  # small-loop(the construction's named values)
         var positions = False
-        for j in range(len(e.params)):  # small-loop(the estimator's params)
-            if e.params[j].name == named.keys[i] and e.params[j].positions:
+        for j in range(len(params)):  # small-loop(the params)
+            if params[j].name == named.keys[i] and params[j].positions:
                 positions = True
         if not positions:
             continue

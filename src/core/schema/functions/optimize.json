@@ -8,7 +8,7 @@
       "signature": ["P", "q", "A", "l", "u", "*", "rho", "sigma", "alpha", "eps_abs", "eps_rel", "eps_prim_inf", "eps_dual_inf", "max_iter", "scaling", "adaptive_rho", "adaptive_rho_interval", "adaptive_rho_tolerance", "check_termination", "polish", "verbose", "numeric_mode", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.optimize.functions.v1", "operation": 1, "host": "optimize/optimize_fn_entry.mojo optimize_fn_entry_v1", "layout": "descriptor", "addresses": 12, "ints": 86, "floats": 8},
       "entry_result": true,
-      "result_class": {"name": "QPResult", "python": "bindings/mojolearn/optimize.py", "doc": "The result of solve_qp, as osqp's results object.", "fields": ["x", "y"], "parts": [{"attribute": "info", "class": "QPInfo", "doc": "Solver information of solve_qp, as osqp's results.info.", "fields": {"status": "status", "status_val": "status_val", "iter": "iter", "obj_val": "obj_val", "pri_res": "pri_res", "dua_res": "dua_res", "rho_estimate": "rho_estimate"}}], "note": "lane misc-a (2026-12-07): the RESULT the entry mints IS QPResult's content (x, y) and QPInfo's (its info fields by these names): the adapter lays both classes out in the module (optimize.QPResult, optimize.QPInfo) and builds result.info from the named fields, as bindings/optimize_door.mojo's PACK does. Needs the generator key (RESULT WIRING W-OPT-1)."},
+      "result_class": {"name": "QPResult", "python": "bindings/mojolearn/optimize.py", "doc": "The result of solve_qp, as osqp's results object.", "fields": ["x", "y", "digest_", "training_digest_"], "parts": [{"attribute": "info", "class": "QPInfo", "doc": "Solver information of solve_qp, as osqp's results.info.", "fields": {"status": "status", "status_val": "status_val", "iter": "iter", "obj_val": "obj_val", "pri_res": "pri_res", "dua_res": "dua_res", "rho_estimate": "rho_estimate", "digest_": "info_digest_", "training_digest_": "info_training_digest_"}}], "note": "lane misc-a (2026-12-07): the RESULT the entry mints IS QPResult's content (x, y) and QPInfo's (its info fields by these names): the adapter lays both classes out in the module (optimize.QPResult, optimize.QPInfo) and builds result.info from the named fields, as bindings/optimize_door.mojo's PACK does. Needs the generator key (RESULT WIRING W-OPT-1)."},
       "arrays": [
         {"name": "P", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 8}},
         {"name": "q", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 1}, "extents_pack": {"int": 16}},
@@ -44,7 +44,11 @@
         {"name": "obj_val", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The objective: a scalar or (B,)."},
         {"name": "pri_res", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The primal residual: a scalar or (B,)."},
         {"name": "dua_res", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The dual residual: a scalar or (B,)."},
-        {"name": "rho_estimate", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The final rho: a scalar or (B,)."}
+        {"name": "rho_estimate", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The final rho: a scalar or (B,)."},
+        {"name": "digest_", "kind": "data", "dtype": "TEXT", "entry": true, "digest": ["x", "y", "status_val", "obj_val"], "doc": "The digest of the answer (x, y, the status code and the objective): 64 hex digits, as mojolearn.digest hashes a value."},
+        {"name": "training_digest_", "kind": "data", "dtype": "TEXT", "entry": true, "digest": ["iter", "pri_res", "dua_res", "rho_estimate"], "doc": "The digest of how the solve ran (iterations, the last residuals, the final rho): 64 hex digits."},
+        {"name": "info_digest_", "kind": "data", "dtype": "TEXT", "entry": true, "digest": ["status_val", "obj_val"], "doc": "QPInfo's digest_: the status code and the objective."},
+        {"name": "info_training_digest_", "kind": "data", "dtype": "TEXT", "entry": true, "digest": ["iter", "pri_res", "dua_res", "rho_estimate"], "doc": "QPInfo's training_digest_: iterations, the last residuals, the final rho."}
       ],
       "conformance": {"refusal": {"param": "rho", "kind": "str", "value": "0.1", "text": "TypeError: mojolearn.optimize.solve_qp: rho must be a real number, got str"}}
     },
@@ -53,7 +57,7 @@
       "signature": ["c", "A_ub", "b_ub", "A_eq", "b_eq", "bounds", "method", "callback", "options", "x0", "integrality", "*", "numeric_mode", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.optimize.functions.v1", "operation": 2, "host": "optimize/optimize_fn_entry.mojo optimize_fn_entry_v1", "layout": "descriptor", "addresses": 12, "ints": 86, "floats": 8},
       "entry_result": true,
-      "result_class": {"name": "OptimizeResult", "python": "bindings/mojolearn/optimize.py", "doc": "The result of linprog and minimize, as scipy.optimize.OptimizeResult: a mapping whose keys are also attributes.", "fields": ["x", "fun", "slack", "con", "success", "status", "message", "nit"], "parts": [{"attribute": "ineqlin", "class": "OptimizeResult", "fields": {"residual": "slack", "marginals": "ineqlin_marginals"}}, {"attribute": "eqlin", "class": "OptimizeResult", "fields": {"residual": "con", "marginals": "eqlin_marginals"}}], "note": "lane misc-a (2026-12-07): the RESULT the entry mints IS the class's content (its fields by these names); the adapter lays the class out in the module (optimize.OptimizeResult) and returns it, its ineqlin / eqlin the nested OptimizeResult of the two named fields each (bindings/optimize_door.mojo's PACK). Needs the generator key (RESULT WIRING W-OPT-1)."},
+      "result_class": {"name": "OptimizeResult", "python": "bindings/mojolearn/optimize.py", "doc": "The result of linprog and minimize, as scipy.optimize.OptimizeResult: a mapping whose keys are also attributes.", "fields": ["x", "fun", "slack", "con", "success", "status", "message", "nit", "digest_", "training_digest_"], "parts": [{"attribute": "ineqlin", "class": "OptimizeResult", "fields": {"residual": "slack", "marginals": "ineqlin_marginals"}}, {"attribute": "eqlin", "class": "OptimizeResult", "fields": {"residual": "con", "marginals": "eqlin_marginals"}}], "note": "lane misc-a (2026-12-07): the RESULT the entry mints IS the class's content (its fields by these names); the adapter lays the class out in the module (optimize.OptimizeResult) and returns it, its ineqlin / eqlin the nested OptimizeResult of the two named fields each (bindings/optimize_door.mojo's PACK). Needs the generator key (RESULT WIRING W-OPT-1)."},
       "aux_counts": [{"address": 8, "count": {"int": 82}}],
       "aux_keys": [{"address": 8, "keys": {"address": 9}, "length": {"int": 83}}],
       "arrays": [
@@ -83,7 +87,9 @@
         {"name": "slack", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "b_ub - A_ub x (ineqlin's residual), (m_ub,) or (B, m_ub); the method's dtype."},
         {"name": "con", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "b_eq - A_eq x (eqlin's residual), (m_eq,) or (B, m_eq); the method's dtype."},
         {"name": "ineqlin_marginals", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "ineqlin's marginals (d fun / d b_ub); the method's dtype."},
-        {"name": "eqlin_marginals", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "eqlin's marginals (d fun / d b_eq); the method's dtype."}
+        {"name": "eqlin_marginals", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "eqlin's marginals (d fun / d b_eq); the method's dtype."},
+        {"name": "digest_", "kind": "data", "dtype": "TEXT", "entry": true, "digest": ["x", "fun", "slack", "con", "status", "success", "ineqlin_marginals", "eqlin_marginals"], "doc": "The digest of the answer (x, fun, the residuals, status, success, the marginals): 64 hex digits, as mojolearn.digest hashes a value."},
+        {"name": "training_digest_", "kind": "data", "dtype": "TEXT", "entry": true, "digest": ["nit", "message"], "doc": "The digest of how the solve ran (iterations and the message): 64 hex digits."}
       ],
       "conformance": {"refusal": {"param": "method", "kind": "str", "value": "highs", "text": "ValueError: mojolearn.optimize.linprog: method 'highs' is not available: use 'simplex' (Bland's rule, exact vertices, batched on the GPU) or 'pdlp' (first-order, batched on the GPU)"}}
     },
@@ -94,7 +100,7 @@
       "entry": {"table": "mojolearn.optimize.functions.v1", "operation": 3, "host": "optimize/optimize_fn_entry.mojo optimize_fn_entry_v1", "layout": "descriptor", "addresses": 12, "ints": 86, "floats": 8},
       "takes_estimator": true,
       "entry_result": true,
-      "result_class": {"name": "OptimizeResult", "python": "bindings/mojolearn/optimize.py", "fields": ["x", "jac", "fun", "status", "success", "message", "nit", "nfev"], "note": "lane misc-a (2026-12-07): minimize answers the same class as linprog (scipy's OptimizeResult), with its own keys; the class is declared once with linprog's doc (RESULT WIRING W-OPT-1)."},
+      "result_class": {"name": "OptimizeResult", "python": "bindings/mojolearn/optimize.py", "fields": ["x", "jac", "fun", "status", "success", "message", "nit", "nfev", "digest_", "training_digest_"], "note": "lane misc-a (2026-12-07): minimize answers the same class as linprog (scipy's OptimizeResult), with its own keys; the class is declared once with linprog's doc (RESULT WIRING W-OPT-1)."},
       "aux_counts": [{"address": 8, "count": {"int": 82}}],
       "aux_keys": [{"address": 8, "keys": {"address": 9}, "length": {"int": 83}}],
       "arrays": [
@@ -126,7 +132,9 @@
         {"name": "success", "kind": "data", "dtype": "U8", "shape": "[...]", "entry": true, "text": "bool", "doc": "Whether it converged (status 0), as a byte 0 / 1; a scalar or (B,)."},
         {"name": "message", "kind": "data", "dtype": "TEXT", "shape": "[...]", "entry": true, "doc": "scipy's message of the status (one str, or a list of B)."},
         {"name": "nit", "kind": "data", "dtype": "I32", "shape": "[...]", "entry": true, "doc": "Iterations: a scalar or (B,)."},
-        {"name": "nfev", "kind": "data", "dtype": "I32", "shape": "[...]", "entry": true, "doc": "Objective evaluations: a scalar or (B,)."}
+        {"name": "nfev", "kind": "data", "dtype": "I32", "shape": "[...]", "entry": true, "doc": "Objective evaluations: a scalar or (B,)."},
+        {"name": "digest_", "kind": "data", "dtype": "TEXT", "entry": true, "digest": ["x", "fun", "status", "success", "jac"], "doc": "The digest of the answer (x, fun, status, success, the gradient where answered): 64 hex digits, as mojolearn.digest hashes a value."},
+        {"name": "training_digest_", "kind": "data", "dtype": "TEXT", "entry": true, "digest": ["nit", "nfev", "message"], "doc": "The digest of how the solve ran (iterations, evaluations, the message): 64 hex digits."}
       ],
       "conformance": {"refusal": {"param": "fun", "kind": "int", "value": 1, "text": "TypeError: mojolearn.optimize.minimize: fun must name a built-in objective ('rosenbrock', 'quadratic', 'least_squares', 'logistic') or be a mojolearn.optimize.UserObjective over a saved mojolearn.ops program, got int: a Python function is never called during the solve"}}
     }

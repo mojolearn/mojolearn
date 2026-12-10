@@ -7581,6 +7581,9 @@ def conformance_entry(e):
         entry["fit_keywords"] = fit_keywords
     if "conformance_before_fit" in e:
         entry["before_fit"] = "PARTIAL_FIT"
+        # lane core11 (thin9-g3 FOR cases / orchestrator 1): the stage's method by name (AutoARIMA: "search"), so a
+        # language that calls methods by name runs it (the C smoke keeps running the op)
+        entry["before_fit_method"] = e["conformance_before_fit"]
     try:
         refusal = refusal_case(e)
     except SchemaError:

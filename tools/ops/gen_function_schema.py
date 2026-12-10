@@ -313,6 +313,14 @@ OUTPUT_KEYS = {"name", "kind", "dtype", "shape", "pack", "result", "capacity", "
                # (check_cv / get_scorer, G18 W4)
                "split_ends", "state_family", "python_in", "python_fields", "none_when_result", "result_word",
                "optional", "given_param", "python_nested",
+               # lane core11 (api-fix FOR core10 2; was the old package's digest rows): a TEXT output the CORE writes
+               # after the call, the digest of the listed visible outputs (`mojolearn.digest` of their values, in name
+               # order): digest_ / training_digest_ of an optimize result (FunctionOutputSpec.digest_of)
+               "digest",
+               # lane core11 (api-fix FOR core10 3): on a per_item output, ONE list item given unnamed is answered as
+               # itself (the field "<output>"), not a LIST of one: resample(X), as scikit-learn's
+               # (FunctionOutputSpec.one_item_itself)
+               "one_item_itself",
                # lane old-python-core: {"name": <class>, "fields": [names]}: a fixed-length output as Python's named
                # tuple of floats (resample.bootstrap's confidence_interval: scipy's ConfidenceInterval(low, high), as
                # the old bindings/mojolearn/resample.py:65)
@@ -781,6 +789,15 @@ def check_function(gen, f):
                 gen.problem(w, "none_when_result (an int) goes with result_word (another output: the word)")
             if "optional" in o and o["optional"] is not True:
                 gen.problem(w, "optional takes true")
+            if "digest" in o and (o.get("dtype") != "TEXT" or not isinstance(o["digest"], list) or not o["digest"]
+                                  or not all(isinstance(x, str) and x in outs and x != o.get("name")
+                                             for x in o["digest"])
+                                  or any("digest" in x for x in f["outputs"]
+                                         if isinstance(x, dict) and x.get("name") in o["digest"])):
+                # lane core11 (api-fix FOR core10 2): the core's digest of other outputs, written after the call
+                gen.problem(w, "digest lists other visible outputs (no digest output) on a TEXT output")
+            if "one_item_itself" in o and (o["one_item_itself"] is not True or "per_item" not in o):
+                gen.problem(w, "one_item_itself takes true, on a per_item output")
             if "given_param" in o and ("handle_of" not in o or o["given_param"] not in
                                        {p.get("name") for p in f["params"] if isinstance(p, dict)}):
                 gen.problem(w, "given_param names a param of the function, on a handle_of output")
@@ -1148,7 +1165,7 @@ def check_array(gen, f, a, w, req):
         # p3-f3a N9 as W2-CORE fixed it: a plain any-rank array keeps its declared shape (its symbols bind when the given
         # rank equals it) and hands the entry its rank and extents (FunctionArraySpec.any_rank, rank_slot, extents_slot)
         gen.problem(w, "a plain any_rank array gives rank_pack and extents_pack (the entry reads its rank and extents)")
-    list_keys = [k for k in ("named", "same_rows", "min_items", "max_items", "min_text") if k in a]
+    list_keys = [k for k in ("named", "same_rows", "min_items", "max_items", "min_text", "none_item_text") if k in a]
     if "list" in a or list_keys:
         # THE ARRAY LIST (audit-p3-f3a L1, audit-p3-f6a N6', audit-p3-f8 R2-F8e'; W2-GEN)
         if a.get("list") is not True:
@@ -1163,6 +1180,8 @@ def check_array(gen, f, a, w, req):
             gen.problem(w, "max_items is a count at least min_items")
         if "min_text" in a:
             gen.check_text(a["min_text"], w + " min_text", as_estimator(f), SURFACE_PLACEHOLDERS)
+        if "none_item_text" in a:
+            gen.check_text(a["none_item_text"], w + " none_item_text", as_estimator(f), SURFACE_PLACEHOLDERS)
         if "rank_pack" in a or "extents_pack" in a:
             gen.problem(w, "a list's items carry their own rank in the table (no rank_pack / extents_pack)")
         # (nn2b W7, lane wire-gen: a list whose items are never cast may be written in place, item by item: the entry
@@ -2098,7 +2117,9 @@ def manifest_output(gen, f, o):
     for key in ("container", "item_types", "container_rows", "split_by", "split_minus",
                 # lane wiring-core (manifest only)
                 "split_ends", "state_family", "python_in", "python_fields", "none_when_result", "result_word",
-                "optional", "given_param", "python_nested", "python_namedtuple"):
+                "optional", "given_param", "python_nested", "python_namedtuple",
+                # lane core11: how the core answers it (no adapter decides it; documentation for the templates)
+                "one_item_itself", "digest"):
         if key in o:
             out[key] = list(o[key]) if isinstance(o[key], list) else o[key]
     if nested_container(o):
@@ -2383,6 +2404,11 @@ def layout_lines(gen, i, f, abi, texts):
             if "min_text" in a:
                 out.append("    %s.min_text = %s" % (v, texts.add("%s_%s_MIN" % (tname, gen._what(a["name"])),
                                                                   a["min_text"])))
+            if "none_item_text" in a:
+                # lane core11 (py-thin R7; was python_capi `_no_none_items`): an item given as no array (NULL data)
+                # refused by the core in these words, before any param is read (FunctionArraySpec.none_item_text)
+                out.append("    %s.none_item_text = %s" % (v, texts.add("%s_%s_NONE" % (tname, gen._what(a["name"])),
+                                                                        a["none_item_text"])))
         if "mismatch_text" in a:
             # lane P3-F1 S3 (FunctionArraySpec.mismatch_text / mismatch_dims / mismatch_texts)
             mt = a["mismatch_text"]
@@ -2456,6 +2482,13 @@ def layout_lines(gen, i, f, abi, texts):
             # this value: absent ("@present" 0, NaN in values), as a `when_slot` output is
             out.append("    %s.none_when_word = True" % v)
             out.append("    %s.none_value = %d" % (v, int(o["none_when_result"])))
+        if "digest" in o:
+            # lane core11 (api-fix FOR core10 2): the core writes this TEXT output after the call, the digest of these
+            # outputs' values (FunctionOutputSpec.digest_of; core/function_digest.mojo)
+            for name in o["digest"]:
+                out.append("    %s.digest_of.append(String(%s))" % (v, gen.mojo_str(name)))
+        if o.get("one_item_itself"):
+            out.append("    %s.one_item_itself = True" % v)  # lane core11: one unnamed item answered as itself
         if "per_item" in o and not per_item_of_output(f, o):
             # THE ARRAY LIST (FunctionOutputSpec.per_item: the list array's index; dtype -1 "as_item"); genfix4: a
             # per_item naming a keys output writes nothing here (an entry output: the entry mints its fields)
@@ -2579,6 +2612,8 @@ def layout_lines(gen, i, f, abi, texts):
         out.append("    lay.entry_result = True")
     if any(isinstance(o, dict) and "none_when_result" in o for o in f.get("outputs", [])):
         out.append("    lay.has_none_word = True")  # lane core10 (mechanism 12): the presence scan after the entry
+    if any(isinstance(o, dict) and "digest" in o for o in f.get("outputs", [])):
+        out.append("    lay.has_digest = True")  # lane core11: the digest outputs written after the call
     if f.get("process_state"):
         out.append("    lay.process_state = True")  # lane fnfix: FUNCTION_PROCESS_STATE in describe's *flags
     if "sizes" in f:

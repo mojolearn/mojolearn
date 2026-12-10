@@ -132,6 +132,7 @@ from core.result_store import (
     RESULT_NOTICES, RESULT_NOTICE_CATEGORIES,
 )
 from core.member_result import member_result_list_by
+from core.function_digest import function_digest_text, function_digest_field  # lane core11: digest_ outputs
 from core.member_result import member_result_reshape  # lane thin5-core (D3): a tail_of output's layout
 # lane thin2-core (THE RESULT CONTAINERS, rows 16-17, 32): the (family, handle) rows and the text forms (`_nest_outputs`)
 from core.member_abi import MEMBER_BOOL
@@ -362,6 +363,9 @@ struct FunctionArraySpec(Copyable, Movable):
     var min_items: Int
     var max_items: Int
     var min_text: String
+    # lane core11 (py-thin R7; was python_capi `_no_none_items`), "none_item_text": an ARRAY LIST item given as no
+    # array (NULL data: Python's None) refused in these words before any param is read; "" takes no such test
+    var none_item_text: String
     # lane thin5-core (D3; was python_capi `_chains`), "fold_tail": a FUNCTION_RANK_2_OR_3 array taken at ANY rank 2 ..
     # FUNCTION_RANK_MAX: a, b its first two extents and c the product of the rest (1 for rank 2); the entry reads the
     # same row-major bytes as (a, b, c)
@@ -400,6 +404,7 @@ struct FunctionArraySpec(Copyable, Movable):
         self.min_items = 1
         self.max_items = -1
         self.min_text = String("")
+        self.none_item_text = String("")
         self.fold_tail = False
 
 
@@ -471,6 +476,13 @@ struct FunctionOutputSpec(Copyable, Movable):
     # byte 0, NaN in `values`): CatBoost's learning_rate when has_rate is 0. Was every adapter's sentinel map
     var none_when_word: Bool
     var none_value: Int
+    # lane core11 (api-fix FOR core10 2; schema "digest"): a TEXT output the CALL writes after the entry, the digest of
+    # these outputs' values (core/function_digest.mojo): an optimize result's digest_ / training_digest_. Empty for
+    # every other output
+    var digest_of: List[String]
+    # lane core11 (api-fix FOR core10 3; schema "one_item_itself" on a per_item output): ONE item of the list given
+    # unnamed is answered as itself (the field "<output>"), not a LIST of one: resample(X) as scikit-learn's
+    var one_item_itself: Bool
     # lane adapters-thin (rows 2, 20; capi/mojolearn_core.h "Lane adapters-thin"): THE NESTED FUNCTION OUTPUTS
     # (`_nest_outputs`): `list_items` an entry's list output whose "<name>_<i>" fields are answered "<name>.<i>" with
     # "<name>" a LIST in "@nesting"; `split_by` the index of the output whose sizes cut this flat output into
@@ -542,6 +554,8 @@ struct FunctionOutputSpec(Copyable, Movable):
         self.positions = False
         self.none_when_word = False
         self.none_value = 0
+        self.digest_of = List[String]()
+        self.one_item_itself = False
         self.list_items = False
         self.split_by = -1
         self.split_form = 0
@@ -625,6 +639,8 @@ struct FunctionLayout(Movable):
     var entry_result: Bool
     # lane core10 (mechanism 12): some output is absent by the entry's result word (FunctionOutputSpec.none_when_word)
     var has_none_word: Bool
+    # lane core11: some output is a digest the call writes after the entry (FunctionOutputSpec.digest_of)
+    var has_digest: Bool
     # audit-p3-f6b SN-SIZE, "sizes": {"address": k}: the entry's size call decides the dims it alone knows
     var sizes_slot: Int
     # audit-p3-f2b S-DICT, "aux_keys": a DICT value lent by address with its TEXT keys joined by "\x1f" at address
@@ -681,6 +697,7 @@ struct FunctionLayout(Movable):
         self.aux_count_slot = List[Int]()
         self.entry_result = False
         self.has_none_word = False
+        self.has_digest = False
         self.sizes_slot = -1
         self.aux_keys_index = List[Int]()
         self.aux_keys_slot = List[Int]()
@@ -1231,6 +1248,20 @@ def function_admit_lists(plan: FunctionPlan, array_keys: List[String]) raises ->
                 + String(spec.min_items) + " arrays, got " + String(n))
             raise Error(_fill(text, lay.name, spec.name))
     return items^
+
+
+def function_list_none_items(plan: FunctionPlan, items: List[List[Int]], arrays: List[FunctionView]) raises:
+    """Lane core11 (py-thin R7; was python_capi `_no_none_items`, before the call): an ARRAY LIST whose spec carries
+    `none_item_text` refuses an item given as no array (NULL data: an adapter's None) in those words. Right after
+    `function_admit_lists`, before any param is read, as Python raised it. One length test per list spec; the items of
+    such a list only (signal.waverec's coefficients)."""
+    ref lay = plan.layout
+    for i in range(len(items)):  # small-loop(the function's arrays)
+        if len(items[i]) == 0 or lay.arrays[i].none_item_text.byte_length() == 0:
+            continue
+        for j in range(len(items[i])):  # small-loop(the list's items)
+            if arrays[items[i][j]].data == 0:
+                raise Error(_fill(lay.arrays[i].none_item_text, lay.name, lay.arrays[i].name))
 
 
 def function_bind_lists(plan: FunctionPlan, items: List[List[Int]], arrays: List[FunctionView],
@@ -2420,6 +2451,7 @@ def _call_body(plan: FunctionPlan, keys: List[String], values: List[SchemaValue]
     var view_of = function_admit_keys(plan, keys, array_keys, given_at)
     # THE ARRAY LISTs' items (empty lists for a function without one: one pass over its arrays)
     var items = function_admit_lists(plan, array_keys)
+    function_list_none_items(plan, items, arrays)  # lane core11 (R7): a None item, in the list's words
     # 2. the device, then the params read before any array. A stage no param is checked at is skipped (audit
     # P3-F0-AUDIT, Care: every `schema_check_at` re-matches every key and copies every value; the lane ran all five)
     var device_refusal = member_route_device_refusal(_device_of(plan, given_at, values))
@@ -2953,6 +2985,8 @@ def _call_body(plan: FunctionPlan, keys: List[String], values: List[SchemaValue]
             # lane AUDIT-W2-CORE: the call's own fields MOVE into the entry's RESULT (W2-CORE copied each field's bytes:
             # a copy of every kept output array per call)
             minted[].arrays.extend(kept^)
+            if lay.has_digest:
+                _digest_outputs(lay, minted[].arrays)  # lane core11: digest_ / training_digest_ (one Bool otherwise)
             result_notices_append(minted[].arrays, notice_texts, notice_categories)
             if lay.nested_outputs:
                 _nest_outputs(plan, items, minted[].arrays)  # lane adapters-thin (rows 2, 20)
@@ -2960,10 +2994,30 @@ def _call_body(plan: FunctionPlan, keys: List[String], values: List[SchemaValue]
             return word
     if lay.nested_outputs:
         _nest_outputs(plan, items, kept)  # lane adapters-thin (rows 2, 20): one Bool test for every other function
+    if lay.has_digest:
+        _digest_outputs(lay, kept)  # lane core11: the digest outputs (one Bool test for every other function)
     result_notices_append(kept, notice_texts, notice_categories)
     if len(kept) == 0:
         return 0
     return result_mint(plan.id, kept^)
+
+
+def _digest_outputs(lay: FunctionLayout, mut fields: List[ResultArray]) raises:
+    """Lane core11 (api-fix FOR core10 2): each output declared "digest" (FunctionOutputSpec.digest_of) written into the
+    RESULT as one TEXT field, the digest of the listed fields' values (core/function_digest.mojo), after the entry and
+    the call's own fields, before the notices. Every digest reads the fields as they are, then all are appended (a
+    digest never hashes another digest: the generator refuses one listed). Once per call of such a function."""
+    var made = List[ResultArray]()
+    for i in range(len(lay.outputs)):  # small-loop(the function's outputs)
+        ref o = lay.outputs[i]
+        if len(o.digest_of) == 0:
+            continue
+        made.append(function_digest_field(o.name.copy(), function_digest_text(lay.name, fields, o.digest_of)))
+    for k in range(len(made)):  # small-loop(the digest fields: two to four)
+        var at = _field_at(fields, made[k].name)
+        if at >= 0:
+            _ = fields.pop(at)  # (an entry never writes a digest: kept for a field of that name all the same)
+    fields.extend(made^)
 
 
 def _field_at(fields: List[ResultArray], name: String) -> Int:
@@ -3026,9 +3080,21 @@ def _nest_outputs(plan: FunctionPlan, items: List[List[Int]], mut fields: List[R
                         count += 1
             if count > 0:
                 nesting.as_list(o.name, count)
-        elif o.per_item >= 0 and o.per_item < len(lay.arrays) and not lay.arrays[o.per_item].named:
+        elif o.per_item >= 0 and o.per_item < len(lay.arrays):
+            # lane core11 (api-fix FOR core10 3): a NAMED list given its items unnamed (each keyed by the list's own
+            # name: Python's resample(*arrays)) answers them as the unnamed list's: "<output>.<j>" in order, "<output>"
+            # a LIST; given by column name it stays the mapping "<output>.<column>". `one_item_itself` (resample, as
+            # scikit-learn's): ONE item given unnamed is answered as itself, the field "<output>". A handful of names
             var listed = len(items[o.per_item]) if o.per_item < len(items) else 0
-            if listed > 0 and _field_at(fields, o.name + ".0") >= 0:
+            var unnamed = listed > 0
+            if lay.arrays[o.per_item].named:
+                for j in range(listed):  # small-loop(the list's items)
+                    unnamed = unnamed and _field_at(fields, o.name + "." + String(j)) >= 0
+            elif listed > 0:
+                unnamed = _field_at(fields, o.name + ".0") >= 0
+            if unnamed and listed == 1 and o.one_item_itself:
+                fields[_field_at(fields, o.name + ".0")].name = o.name.copy()
+            elif unnamed:
                 nesting.as_list(o.name, listed)
         if o.text_form != 0:
             # lane thin2-core (row 32; was every adapter's decoding of a U8 output's bytes)
