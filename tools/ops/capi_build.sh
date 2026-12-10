@@ -166,6 +166,12 @@ if [ "$generate" = 1 ]; then
     python3 tools/ops/embed_model_catalog.py || { echo "capi_build: tools/ops/embed_model_catalog.py failed"; exit 1; }
     # lane extras-into-core: the AnnData / MuData tables the core plans from (formats/framework_tables_data.mojo)
     python3 tools/ops/embed_framework_tables.py || { echo "capi_build: tools/ops/embed_framework_tables.py failed"; exit 1; }
+    # the native archive reader's Unicode names (core/archive_unicode_names_generated.mojo, gitignored: the C root's
+    # closure reaches core/native_archive_unicode_names.mojo; first found missing at the 2026-12-10 compile check) and
+    # the IDNA tables (core/idna_tables_generated.mojo, committed: --check proves it current)
+    [ -f src/core/archive_unicode_names_generated.mojo ] || python3 tools/gen_archive_unicode.py \
+        || { echo "capi_build: tools/gen_archive_unicode.py failed"; exit 1; }
+    python3 tools/ops/gen_idna_tables.py --check || { echo "capi_build: core/idna_tables_generated.mojo is stale (tools/ops/gen_idna_tables.py)"; exit 1; }
 fi
 if [ "$split" = 1 ]; then
     [ "$check" = 0 ] || { echo "capi_build: --split builds the libraries; the -O0 check is the single library's (--compile-check)" >&2; exit 2; }
