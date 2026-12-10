@@ -3555,7 +3555,7 @@ class _Method:
         method answered in a RESULT, offer.call_form "result", whose manifest names no output fields); `nested` the
         separator of a nested result ("__": result[a][b] from field "a__b"); `result_object` (class name, ((attribute,
         rank, dtype wanted), ...)): the method answers an object holding those fitted attributes (STL's fit:
-        DecomposeResult); `xdtype` "given" or "C64" (the manifest's X dtype that is not a core real)."""
+        DecomposeResult); `xdtype` "given" (the manifest's X taken in the caller's dtype, `_x_given_in`)."""
         self.estimator = estimator.encode("utf-8")
         self.name = name.encode("utf-8")
         self.shape = shape

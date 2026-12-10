@@ -218,6 +218,17 @@ def test_given_and_complex_x():
     assert "_Method('C', 'fit', 0)" in text
 
 
+def test_core10_words_left_the_generated_estimators():
+    # lane py-thin (core10 M6 / M14): the core counts an "array_one" keyword's tuples, and a list_of RESULT is read by
+    # the one nested reader: no `array_one=` slot word, no `_list_of_items`, `_StateAttribute` or `_dict_given`
+    fit = method("fit", params=[param("eval_set", None, value="list|None", array_block=True,
+                                      list_one_text="ValueError: eval_set accepts one (X, y) pair")])
+    text = estimators_text(manifest(estimator("E", methods=[fit])))
+    for gone in ("array_one", "_list_of_items", "_StateAttribute", "_dict_given"):
+        assert gone not in text, gone
+    assert "_nest_flat" in text and "_kw_given" in text  # (the runtime names the generated file imports)
+
+
 def test_x_form_methods_emit_no_xform_word():
     # (lane py-thin, core10 M3: every X is a descriptor, so every sizing call with X takes the x form: no slot word)
     m = method("forward", op="PREDICT", inputs=("X",), form="rows", shape="[n,d]", x_lead_rows=True)
