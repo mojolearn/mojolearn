@@ -3256,6 +3256,21 @@ fn labels_of(outputs: Outputs) -> Result<Labels> {
     Err(Error::adapter("RuntimeError", "mojolearn core answered no labels field"))
 }
 
+/// The array a RESULT answers for a rows output the core presents in a RESULT (lane fix-round2b: a field-form method):
+/// its first output field, in the dtype and shape the core gave it. Layout only.
+fn array_of(outputs: Outputs) -> Result<NdArray> {
+    for (name, out) in outputs.iter() {
+        if name.starts_with('@') {
+            continue;
+        }
+        return match out {
+            FunctionOutput::Array(a) => Ok(a.clone()),
+            _ => Err(Error::adapter("RuntimeError", format!("mojolearn core answered {name} of another form"))),
+        };
+    }
+    Err(Error::adapter("RuntimeError", "mojolearn core answered no output field"))
+}
+
 /// An output buffer of one call.
 struct OutBuf {
     data: *mut c_void,
@@ -4151,7 +4166,15 @@ impl Estimator {
     /// dtype the core writes (an F16 one as its bytes, [`NdArray::dtype`] says which). Never a fixed float32.
     #[allow(dead_code)] // a target of the GENERATED wrappers: used when the manifest has such an output
     pub(crate) fn call_rows_any(&self, info: MethodInfo, x: View<'_>, options: Option<&Options<'_>>) -> Result<NdArray> {
-        let (rows, cols, dtype) = self.call_size(&info, &x)?;
+        let f = self.output_form(info.op, info.flags(), &x, 0, -1)?;
+        if f.via_result {
+            // lane fix-round2b: an output the core presents in a RESULT (a field-form method, the spherical transforms:
+            // its dtype follows the call's keywords, pairs=True, and its shape X's fields): the one named call with no
+            // dst, its first array field as the core shaped it
+            let outputs = self.named_raw(info.op, info.flags(), &x, &YArg::none(), options, ptr::null_mut())?;
+            return array_of(outputs);
+        }
+        let (rows, cols, dtype) = (f.rows, f.cols, f.dtype);
         let (data, p) = alloc_output(dtype, product(rows, cols)?)?;
         let out = OutBuf { data: p, rows: rows as i64, cols: cols as i64, dtype };
         self.call_raw(&info, &x, &YArg::none(), &out, options, ptr::null_mut())?;
@@ -4160,8 +4183,11 @@ impl Estimator {
 
     #[allow(dead_code)] // a target of the GENERATED wrappers: used when the manifest offers such a method or attribute
     pub(crate) fn call_into<T: Element>(&self, info: MethodInfo, x: View<'_>, dst: MatrixViewMut<'_, T>, options: Option<&Options<'_>>) -> Result<()> {
-        let (rows, cols, _) = self.call_size(&info, &x)?;
-        if dst.rows != rows || dst.cols != cols {
+        let f = self.output_form(info.op, info.flags(), &x, 0, -1)?;
+        let (rows, cols) = (f.rows, f.cols);
+        // lane fix-round2b: an output presented in a RESULT (a field-form method: pairs=True writes twice the columns
+        // the keyword-free form answers) is not sized here: the call checks the caller's dst in the core's words
+        if !f.via_result && (dst.rows != rows || dst.cols != cols) {
             return Err(Error::adapter(
                 "ValueError",
                 format!("{}: the output is {rows} x {cols}, and dst is {} x {}", self.name(), dst.rows, dst.cols),

@@ -28,6 +28,7 @@ from core.member_present import (
 from core.member_schema_state import MemberSchemaRecord
 from core.member_schema_types import SCHEMA_ROLE_CLASS_CODES, SCHEMA_DTYPE_TEXT, SCHEMA_SHAPE_FORM_UNSET
 from core.member_schema_types import SCHEMA_SHAPE_FORM_STAGES
+from core.member_schema_types import PRESENT_WORD_FIELD_SHIFT  # lane fix-round2b: a field-form method's RESULT form
 from core.member_schema_cache import schema_estimator_ref
 from core.member_host_params import member_host_param_value
 
@@ -182,6 +183,12 @@ def member_present_output_into(plan: MemberPlan, record: MemberSchemaRecord, sta
         # cuts it); one bit test for every other output
         if len(member_host_list_sizes(plan, record, state, ((word >> 48) & 4095) - 1)) > 0:
             form = PRESENT_CALL_LIST
+    if not fit_ask and word >= 0 and ((word >> PRESENT_WORD_FIELD_SHIFT) & 1) != 0:
+        # lane fix-round2b (fix-convc audit OWED): a FIELD-FORM method (the spherical transforms) is answered in a
+        # RESULT: this keyword-free sizing would present complex64 for a pairs=True call (float32 pairs) and rank 2 for
+        # an X of several fields; the RESULT call sizes with the call's keywords and gives the answer X's leading axes
+        # plus one field's extents (capi `_x_answer_result`). A caller sizing its own dst still passes it. One bit test
+        form = PRESENT_CALL_RESULT
     var out = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=dst)
     out[0] = Int64(sized[0])
     out[1] = Int64(sized[1])
