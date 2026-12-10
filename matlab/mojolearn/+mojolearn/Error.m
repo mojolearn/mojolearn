@@ -1,7 +1,9 @@
 classdef Error < MException
 %ERROR  A refusal of the Mojolearn core that carries named values besides its message.
 %   The identifier is 'mojolearn:' and the refusal's class word ('mojolearn:UnsupportedModel'), the message the core's
-%   words, and Fields a struct of the values the refusal carries (an import refusal's source: err.Fields.source).
+%   words, and Fields a struct of the values the refusal carries (an import refusal's source: err.Fields.source; an
+%   import refused construct by construct: err.Fields.problems, an n x 3 cell {name, op ([] for a value), why} in
+%   graph order).
 %   A refusal without such values is a plain MException with the same identifier and message.
 %
 %   try

@@ -291,6 +291,16 @@ classdef Model < handle
             end
         end
 
+        function obj = set_attribute(obj, name, value)
+            % m.set_attribute(name, value): assigns the fitted attribute of the Python estimator of that name
+            % (IncrementalPCA's 'components_', KernelPCA's 'eigenvectors_', ...); the next call uses it. value is a
+            % real numeric vector or matrix of the attribute's shape. Only an attribute the estimator allows to be
+            % assigned is taken; any other, a wrong shape or a wrong type is refused in the core's words.
+            % (lane thin9-g2, api-fix "FOR THE LANGUAGE LANES": one gateway call, the core decides)
+            name = mojolearn.Model.text_of(name, 'attribute');
+            mojolearn.internal.mojolearn_mex('set_attribute', obj.live(), obj.Estimator, name, value);
+        end
+
         function v = get_params(obj, key)
             % m.get_params(): every parameter as the core holds it (as given, else the core's default), a struct;
             % m.get_params(name): one of them.
@@ -752,6 +762,21 @@ classdef Model < handle
             [names, values] = mojolearn.Model.pairs(args, [entry '()']);
             [h, f] = mojolearn.Model.construct(entry, s, names, values);
             a = struct('ml_adopt', true, 'handle', h, 'family', f, 'params', {[names; values]}, 'fitted', false);
+        end
+
+        function m = from_framework(framework, model, mode, varargin)
+            % mojolearn.Model.from_framework(framework, model, mode, Name, Value, ...): a model made from another
+            % framework's model description: framework 'parsnip' (tidymodels' model, such as 'logistic_reg', and
+            % mode, such as 'classification'), its main arguments by that framework's names and its engine arguments
+            % by the estimator's. The core chooses the estimator and converts the arguments; the model is of the
+            % class the core names.
+            % (lane thin9-g2, mrun2-g2: one gateway call, mojolearn_estimator_new_framework)
+            mojolearn.Model.ready();
+            [names, values] = mojolearn.Model.pairs(varargin, 'from_framework()');
+            [h, f, cls] = mojolearn.internal.mojolearn_mex('new_framework', ...
+                mojolearn.Model.text_of(framework, 'framework'), mojolearn.Model.text_of(model, 'model'), ...
+                mojolearn.Model.text_of(mode, 'mode'), names, values, []);
+            m = mojolearn.Model.adopt(h, f, cls, false, [names; values]);
         end
 
         function s = empty_schema(estimator)
@@ -1903,7 +1928,9 @@ classdef Model < handle
             elseif strcmp(r.x_dtype, 'U8') && ~isempty(X) && (ischar(X) || mojolearn.Model.is_string(X))
                 X = unicode2native(char(X), 'UTF-8');
             elseif strcmp(r.x_dtype, 'I64') && ~isempty(X)
-                X = int64(X(:).');
+                % (lane thin9-g2, core10 item 4: ids as MATLAB holds them, a double / int32 / int64 row; the core casts
+                % them to int64 once and refuses a non-whole id in words. Deleted: the int64() copy here)
+                X = X(:).';
             elseif isa(X, 'table') && isfield(mi, 'x_table')
                 X = mojolearn.Model.table_in(X);  % (lane forms-c: a fit given eval_set keeps a table X)
             end

@@ -72,7 +72,6 @@
 #define MOJOLEARN_VALUE_BYTES 15
 #endif
 
-#define ML_ERROR_CAP 2048
 #define ML_NAME_CAP 128
 
 typedef struct {
@@ -83,33 +82,48 @@ typedef struct {
 
 /* ---- errors ------------------------------------------------------------------------------------ */
 
-static void ml_raise_core(const char *what, int64_t rc) {
-    char text[ML_ERROR_CAP];
-    text[0] = '\0';
-    int64_t len = mojolearn_core_last_error(text, (int64_t)sizeof text);
-    if (len <= 0) {
-        Rf_error("mojolearn core: %s failed (code %lld) with no error text", what, (long long)rc);
+/* A refusal of the core raised as R's error with the core's text. `result`: a RESULT handle held when it was met (0:
+ * none): the refusal's text is read FIRST (the header's THREADS: before this thread's next call that may refuse), then
+ * the result is freed, then the error raised. Lane thin9-g2 (py-thin's one length-first reader): the text is asked at
+ * its length (mojolearn_core_last_error(NULL, 0)) and read whole; it was cut at a 2048-byte stack buffer, which lost an
+ * import refusal's trailing field lines ("@problem", "@source"). */
+static void ml_raise_core_freeing(const char *what, int64_t rc, int64_t result) {
+    int64_t len = mojolearn_core_last_error(NULL, 0);
+    char *text = len > 0 ? (char *)R_alloc((size_t)len + 1, 1) : NULL;
+    if (text != NULL) {
+        text[0] = '\0';
+        (void)mojolearn_core_last_error(text, len + 1);
     }
+    if (result != 0) (void)mojolearn_result_free(result);
+    if (text == NULL) Rf_error("mojolearn core: %s failed (code %lld) with no error text", what, (long long)rc);
     Rf_error("%s", text);
 }
 
-/* As ml_raise_core, for a refusal met while a RESULT handle is held: the refusal's text is read FIRST (the header's
- * THREADS: before this thread's next call that may refuse), then the result is freed, then the error raised. */
-static void ml_raise_core_freeing(const char *what, int64_t rc, int64_t result) {
-    char text[ML_ERROR_CAP];
-    text[0] = '\0';
-    int64_t len = mojolearn_core_last_error(text, (int64_t)sizeof text);
-    (void)mojolearn_result_free(result);
-    if (len <= 0) {
-        Rf_error("mojolearn core: %s failed (code %lld) with no error text", what, (long long)rc);
-    }
-    Rf_error("%s", text);
-}
+static void ml_raise_core(const char *what, int64_t rc) { ml_raise_core_freeing(what, rc, 0); }
 
 #define ML_CHECK(what, call)                         \
     do {                                             \
         int64_t ml_rc_ = (call);                     \
         if (ml_rc_ != 0) ml_raise_core(what, ml_rc_); \
+    } while (0)
+
+/* THE TEXT BUFFER PROTOCOL ("length, then bytes"), written ONCE (lane thin9-g2, py-thin's one reader: it replaces the
+ * hand copies in the notices, a function's output names, a state's class, a RESULT's field names, get_param and
+ * model_format). `call` is the entry's call written with the buffer ML_TB and its capacity ML_TC. It is made with
+ * `first` bytes (0: a NULL buffer, which asks the length), and once more at *length + 1 bytes when the text did not
+ * fit (`first` 0: the sizing call succeeded; else *length >= `first`). The text (R_alloc'd: freed at the .Call's end)
+ * is left in `text`, the entry's return in `rc`, for the caller's own refusal path. */
+#define ML_TEXT_READ(rc, text, length, first, call)                                    \
+    do {                                                                               \
+        int64_t ML_TC = (first);                                                       \
+        char *ML_TB = ML_TC > 0 ? (char *)ml_alloc(ML_TC, 1) : NULL;                   \
+        (rc) = (call);                                                                 \
+        if (ML_TC == 0 ? (rc) == 0 : (length) >= ML_TC) {                              \
+            ML_TC = (length) + 1;                                                      \
+            ML_TB = (char *)ml_alloc(ML_TC, 1);                                        \
+            (rc) = (call);                                                             \
+        }                                                                              \
+        (text) = ML_TB;                                                                \
     } while (0)
 
 /* adapters3 (wire6 W6-2, THE PER-CALL NOTICE CHANNEL): a member call made with MOJOLEARN_CALL_NOTICES that answers
@@ -1112,16 +1126,10 @@ SEXP ml_notices(SEXP state) {
     SEXP texts = PROTECT(Rf_allocVector(STRSXP, (R_xlen_t)count));
     SEXP cats = PROTECT(Rf_allocVector(INTSXP, (R_xlen_t)count));
     for (int64_t i = 0; i < count; i++) {
-        char fixed[ML_ERROR_CAP];
-        char *text = fixed;
-        int64_t length = 0, category = 0;
-        int64_t rc = mojolearn_estimator_notice(h->family, h->state, i, text, (int64_t)sizeof fixed, &length,
-                                                &category, NULL);
-        if (rc != 0 && length >= (int64_t)sizeof fixed) {
-            /* the text buffer protocol: a notice longer than the stack buffer, asked again at its length */
-            text = (char *)ml_alloc(length + 1, 1);
-            rc = mojolearn_estimator_notice(h->family, h->state, i, text, length + 1, &length, &category, NULL);
-        }
+        char *text = NULL;
+        int64_t length = 0, category = 0, rc = 0;
+        ML_TEXT_READ(rc, text, length, 0,
+                     mojolearn_estimator_notice(h->family, h->state, i, ML_TB, ML_TC, &length, &category, NULL));
         if (rc != 0) ml_raise_core("estimator_notice", rc);
         SET_STRING_ELT(texts, (R_xlen_t)i, Rf_mkCharCE(text, CE_UTF8));
         INTEGER(cats)[i] = (int)category;
@@ -1158,10 +1166,9 @@ static void ml_result_notices(SEXP out, int64_t result) {
     SEXP texts = PROTECT(Rf_allocVector(STRSXP, (R_xlen_t)n));
     SEXP categories = PROTECT(Rf_allocVector(INTSXP, (R_xlen_t)n));
     for (int64_t i = 0; i < n; i++) {
-        int64_t rc = mojolearn_result_notice(result, i, &category, NULL, 0, &length);
-        if (rc != 0) ml_raise_core_freeing("result_notice", rc, result);
-        char *buf = (char *)ml_alloc(length + 1, 1);
-        rc = mojolearn_result_notice(result, i, &category, buf, length + 1, &length);
+        char *buf = NULL;
+        int64_t rc = 0;
+        ML_TEXT_READ(rc, buf, length, 0, mojolearn_result_notice(result, i, &category, ML_TB, ML_TC, &length));
         if (rc != 0) ml_raise_core_freeing("result_notice", rc, result);
         SET_STRING_ELT(texts, (R_xlen_t)i, Rf_mkCharLenCE(buf, (int)length, CE_UTF8));
         INTEGER(categories)[i] = (int)category;
@@ -1429,16 +1436,11 @@ static SEXP ml_function_call_body(int64_t id, ml_named *vp, ml_arrays *ab, SEXP 
     int64_t *sshapes = (int64_t *)ml_alloc((n_out > 0 ? n_out : 1) * MOJOLEARN_FUNCTION_RANK_MAX, sizeof(int64_t));
     int64_t *sdtypes = (int64_t *)ml_alloc(n_out > 0 ? n_out : 1, sizeof(int64_t));
     for (int64_t k = 0; k < n_out; k++) {
-        /* THE TEXT BUFFER PROTOCOL (ABI 9 amended): *length is always written; a name that does not fit ML_NAME_CAP
-         * is refused with nothing written, then asked again with *length + 1 bytes (one call for every name that
-         * fits, the common case) */
-        oname[k] = (char *)ml_alloc(ML_NAME_CAP, 1);
-        int64_t dtype = 0, rank = 0, length = 0;
-        int64_t rc = mojolearn_function_output(id, k, oname[k], ML_NAME_CAP, &length, &okind[k], &dtype, &rank);
-        if (rc != 0 && length >= ML_NAME_CAP) {
-            oname[k] = (char *)ml_alloc(length + 1, 1);
-            rc = mojolearn_function_output(id, k, oname[k], length + 1, &length, &okind[k], &dtype, &rank);
-        }
+        /* THE TEXT BUFFER PROTOCOL (ABI 9 amended; ML_TEXT_READ): a name that does not fit ML_NAME_CAP is asked again
+         * at its length (one call for every name that fits, the common case) */
+        int64_t dtype = 0, rank = 0, length = 0, rc = 0;
+        ML_TEXT_READ(rc, oname[k], length, ML_NAME_CAP,
+                     mojolearn_function_output(id, k, ML_TB, ML_TC, &length, &okind[k], &dtype, &rank));
         if (rc != 0) ml_raise_core("function_output", rc);
     }
     ML_CHECK("function_outputs", mojolearn_function_outputs(id, v.n, v.keys, v.kinds, v.numbers, v.integers, v.texts,
@@ -1858,10 +1860,9 @@ static SEXP ml_result_states(int64_t result, const char *name, int64_t n) {
     }
     SEXP out = PROTECT(Rf_allocVector(VECSXP, (R_xlen_t)n));
     for (int64_t i = 0; i < n; i++) {  /* each handle adopted at once (its finalizer frees it) */
-        int64_t length = 0, family = -1, kind = -1, params = 0;
-        int64_t rc = mojolearn_estimator_class(handles[i], NULL, 0, &length);
-        char *cls = (char *)ml_alloc(length + 1, 1);
-        if (rc == 0) rc = mojolearn_estimator_class(handles[i], cls, length + 1, &length);
+        int64_t length = 0, family = -1, kind = -1, params = 0, rc = 0;
+        char *cls = NULL;
+        ML_TEXT_READ(rc, cls, length, 0, mojolearn_estimator_class(handles[i], ML_TB, ML_TC, &length));
         if (rc == 0) rc = mojolearn_estimator_describe(cls, &family, &kind, &params);
         if (rc != 0) ml_raise_core_freeing("estimator_class", rc, result);
         SET_VECTOR_ELT(out, (R_xlen_t)i, ml_adopt(family, handles[i], cls));
@@ -1990,13 +1991,9 @@ static SEXP ml_result_field_as(int64_t result, const char *name, int ints) {
 /* The name of field `index` of a result (THE TEXT BUFFER PROTOCOL: asked into ML_NAME_CAP bytes, again at its length
  * when longer), R_alloc'd. */
 static const char *ml_result_name_at(int64_t result, int64_t index) {
-    char *name = (char *)ml_alloc(ML_NAME_CAP, 1);
-    int64_t length = 0;
-    int64_t rc = mojolearn_result_name(result, index, name, ML_NAME_CAP, &length);
-    if (rc == 0 && length >= ML_NAME_CAP) {
-        name = (char *)ml_alloc(length + 1, 1);
-        rc = mojolearn_result_name(result, index, name, length + 1, &length);
-    }
+    char *name = NULL;
+    int64_t length = 0, rc = 0;
+    ML_TEXT_READ(rc, name, length, ML_NAME_CAP, mojolearn_result_name(result, index, ML_TB, ML_TC, &length));
     if (rc != 0) ml_raise_core_freeing("result_name", rc, result);
     return name;
 }
@@ -2198,17 +2195,21 @@ static SEXP ml_result_raw(int64_t result, const char *name) {
     return rv;
 }
 
-/* An X the caller tagged with an exact integer dtype (R/model.R: attr "mojolearn_dtype" "I64": token ids): its values
- * as int64 words, R_alloc'd once. NULL when not tagged so. */
-static const int64_t *ml_int64_tagged(SEXP v) {
+/* An X the caller tagged as ids (R/model.R: attr "mojolearn_dtype" "I64": token ids of a method whose x_dtype is I64):
+ * the vector as R holds it, by pointer, with its own dtype (double: F64, integer: I32); NULL when not tagged so. Lane
+ * thin9-g2 (core10 item 4): the core casts float64 / int32 ids to int64 once (core/member_call_forms.mojo
+ * `member_call_ids_x`, refusing a non-whole id or R's NA in words). (Deleted: the int64 copy loop here, and R's
+ * as.double copy of an integer vector.) */
+static const void *ml_ids_tagged(SEXP v, int64_t *dtype) {
     SEXP tag = Rf_getAttrib(v, Rf_install("mojolearn_dtype"));
     if (!Rf_isString(tag) || XLENGTH(tag) != 1 || strcmp(CHAR(STRING_ELT(tag, 0)), "I64") != 0) return NULL;
-    R_xlen_t m = XLENGTH(v);
-    int64_t *words = (int64_t *)ml_alloc((int64_t)(m > 0 ? m : 1), sizeof(int64_t));
-    const double *rv = TYPEOF(v) == REALSXP ? REAL(v) : NULL;
-    const int *iv = rv == NULL ? INTEGER(v) : NULL;
-    for (R_xlen_t k = 0; k < m; k++) words[k] = rv != NULL ? (int64_t)rv[k] : (int64_t)iv[k];  /* one conversion */
-    return words;
+    if (TYPEOF(v) == REALSXP) {
+        *dtype = MOJOLEARN_DTYPE_F64;
+        return (const void *)REAL(v);
+    }
+    if (TYPEOF(v) != INTSXP) Rf_error("mojolearn: ids are a numeric vector");
+    *dtype = MOJOLEARN_DTYPE_I32;
+    return (const void *)INTEGER(v);
 }
 
 /* One method through mojolearn_member_call_named with every ABI 13 block (R/model.R `.ml_call_rich`):
@@ -2234,12 +2235,13 @@ SEXP ml_call_rich(SEXP state, SEXP op_, SEXP X, SEXP y, SEXP weights, SEXP keywo
     int64_t rows = 0, cols = 0, x_dtype = MOJOLEARN_DTYPE_F32, ny = 0, ycols = 0, y_dtype = MOJOLEARN_DTYPE_F32, nw = 0;
     ml_sparse_counted sp;
     const void *xv = NULL;
-    const int64_t *xi = Rf_isNull(X) ? NULL : ml_int64_tagged(X);
+    int64_t ids_dtype = 0;
+    const void *xi = Rf_isNull(X) ? NULL : ml_ids_tagged(X, &ids_dtype);
     if (xi != NULL) {
         xv = xi;
         rows = 1;
         cols = (int64_t)XLENGTH(X);
-        x_dtype = MOJOLEARN_DTYPE_I64;
+        x_dtype = ids_dtype;
     } else if (!Rf_isNull(X) && TYPEOF(X) == RAWSXP) {
         xv = (const void *)RAW(X);  /* R's raw bytes are uint8 as given: no copy */
         rows = 1;
@@ -2473,6 +2475,30 @@ static SEXP ml_attribute_value(ml_handle *h, const char *attribute, int64_t item
  * kind, rank, extents, dtype in one call; no schema rank, no state-shape ask, no manifest "list" in R): a LIST is an R
  * list of its items; an OPTIONAL one an R list whose None items (read as MOJOLEARN_DTYPE_NONE, by item) are NULL; NONE
  * is NULL; every other kind is read as before at the core's rank and extents. */
+/* ASSIGN A FITTED ATTRIBUTE (lane thin9-g2; api-fix "FOR THE LANGUAGE LANES": every attribute the core declares
+ * assignable): ONE mojolearn_estimator_set_attribute of `value` as R holds it, by pointer: a double or integer matrix
+ * column-major (MOJOLEARN_LAYOUT_COLUMN_MAJOR), a vector the core's 1 x n row. The core refuses an attribute it does not
+ * declare assignable, a shape or a dtype in Python's words, converts once and copies (`value` is not kept). R/model.R
+ * `attribute<-`. */
+SEXP ml_set_attribute(SEXP state, SEXP name, SEXP value) {
+    ml_handle *h = ml_live(state);
+    const char *attribute = ml_string(name, "attribute");
+    if (TYPEOF(value) != REALSXP && TYPEOF(value) != INTSXP) Rf_error("%s: the value is a numeric vector or matrix", attribute);
+    SEXP dim = Rf_getAttrib(value, R_DimSymbol);
+    int64_t dtype = TYPEOF(value) == REALSXP ? MOJOLEARN_DTYPE_F64 : MOJOLEARN_DTYPE_I32;
+    int64_t rows = 1, cols = (int64_t)XLENGTH(value);
+    if (!Rf_isNull(dim)) {
+        if (XLENGTH(dim) != 2) Rf_error("%s: the value is a vector or a matrix", attribute);
+        rows = (int64_t)INTEGER(dim)[0];
+        cols = (int64_t)INTEGER(dim)[1];
+        dtype |= MOJOLEARN_LAYOUT_COLUMN_MAJOR;
+    }
+    const void *src = TYPEOF(value) == REALSXP ? (const void *)REAL(value) : (const void *)INTEGER(value);
+    ML_CHECK("estimator_set_attribute",
+             mojolearn_estimator_set_attribute(h->estimator, h->state, attribute, src, rows, cols, dtype));
+    return R_NilValue;
+}
+
 SEXP ml_attribute(SEXP state, SEXP name) {
     ml_handle *h = ml_live(state);
     const char *attribute = ml_string(name, "attribute");
@@ -2612,20 +2638,20 @@ SEXP ml_attribute_states(SEXP state, SEXP name) {
         rc = mojolearn_result_get(result, "family", families, n * 8, MOJOLEARN_DTYPE_I64, &frows, &fcols, &fdtype);
         if (rc == 0) rc = mojolearn_result_get(result, attribute, handles, n * 8, MOJOLEARN_DTYPE_I64, &rows, &cols,
                                                &dtype);
-        if (rc != 0) {
-            /* no handle was read: nothing of the caller's can be named to free (a copy of int64 words into int64) */
-            char text[ML_ERROR_CAP];
-            text[0] = '\0';
-            (void)mojolearn_core_last_error(text, (int64_t)sizeof text);
-            (void)mojolearn_result_free(result);
-            Rf_error("%s", text[0] ? text : "mojolearn core: result_get failed");
-        }
+        /* no handle was read: nothing of the caller's can be named to free (a copy of int64 words into int64) */
+        if (rc != 0) ml_raise_core_freeing("result_get", rc, result);
     }
     (void)mojolearn_result_free(result);
-    static const char *names[] = {"states", "families"};
-    SEXP out = PROTECT(ml_named_list(2, names));
+    /* (lane thin9-g2, mrun2-g2: "handles", the core's handle words as doubles, read by the member cases' `result`
+     * beside the families; R holds no handle number otherwise) */
+    static const char *names[] = {"states", "families", "handles"};
+    SEXP out = PROTECT(ml_named_list(3, names));
     SEXP states = PROTECT(Rf_allocVector(VECSXP, (R_xlen_t)n));
     SEXP fams = PROTECT(Rf_allocVector(INTSXP, (R_xlen_t)n));
+    SEXP hs = PROTECT(Rf_allocVector(REALSXP, (R_xlen_t)n));
+    for (int64_t i = 0; i < n; i++) REAL(hs)[i] = (double)handles[i];
+    SET_VECTOR_ELT(out, 2, hs);
+    UNPROTECT(1);
     for (int64_t i = 0; i < n; i++) {  /* each handle adopted at once (its finalizer frees it) */
         SEXP one = ml_adopt(families[i], handles[i], "");
         /* ABI 11 (the header's LENT rule; AUDIT-W2-GEN R1): a handed-out fitted estimator may borrow its parent's LENT
@@ -2666,10 +2692,10 @@ SEXP ml_clone(SEXP state) {
  * called C_ml_estimator_class, which lane AUDIT-W2-GEN changed to C_ml_class: one name, this one). */
 SEXP ml_class(SEXP state) {
     ml_handle *h = ml_live(state);
-    int64_t length = 0;
-    ML_CHECK("estimator_class", mojolearn_estimator_class(h->state, NULL, 0, &length));
-    char *buf = (char *)ml_alloc(length + 1, 1);
-    ML_CHECK("estimator_class", mojolearn_estimator_class(h->state, buf, length + 1, &length));
+    int64_t length = 0, rc = 0;
+    char *buf = NULL;
+    ML_TEXT_READ(rc, buf, length, 0, mojolearn_estimator_class(h->state, ML_TB, ML_TC, &length));
+    if (rc != 0) ml_raise_core("estimator_class", rc);
     return Rf_ScalarString(Rf_mkCharLenCE(buf, (int)length, CE_UTF8));
 }
 
@@ -2701,15 +2727,11 @@ SEXP ml_get_param(SEXP state, SEXP key_) {
     const char *key = ml_string(key_, "key");
     int64_t kind = -1, integer = 0, length = 0, handle = 0;
     double number = 0.0;
-    char fixed[ML_NAME_CAP];
-    char *text = fixed;
-    int64_t rc = mojolearn_estimator_get_param(h->state, key, &kind, &number, &integer, text, ML_NAME_CAP, &length,
-                                               &handle);
-    if (rc != 0 && length >= ML_NAME_CAP) {
-        /* THE TEXT BUFFER PROTOCOL: asked again at its length */
-        text = (char *)ml_alloc(length + 1, 1);
-        rc = mojolearn_estimator_get_param(h->state, key, &kind, &number, &integer, text, length + 1, &length, &handle);
-    }
+    char *text = NULL;
+    int64_t rc = 0;
+    ML_TEXT_READ(rc, text, length, ML_NAME_CAP,
+                 mojolearn_estimator_get_param(h->state, key, &kind, &number, &integer, ML_TB, ML_TC, &length,
+                                               &handle));
     if (rc != 0) ml_raise_core("estimator_get_param", rc);
     static const char *names[] = {"kind", "number", "integer", "bits", "text", "handle", "numbers", "integers",
                                   "integer_bits", "texts"};
@@ -2866,10 +2888,10 @@ SEXP ml_model_load(SEXP bytes, SEXP estimator, SEXP device) {
 SEXP ml_model_format(SEXP bytes) {
     if (TYPEOF(bytes) != RAWSXP) Rf_error("mojolearn: the model file's bytes are a raw vector");
     const void *b = XLENGTH(bytes) > 0 ? (const void *)RAW(bytes) : NULL;
-    int64_t len = 0;
-    ML_CHECK("model_format", mojolearn_model_format(b, (int64_t)XLENGTH(bytes), NULL, 0, &len));
-    char *buf = (char *)ml_alloc(len + 1, 1);
-    ML_CHECK("model_format", mojolearn_model_format(b, (int64_t)XLENGTH(bytes), buf, len + 1, &len));
+    int64_t len = 0, rc = 0;
+    char *buf = NULL;
+    ML_TEXT_READ(rc, buf, len, 0, mojolearn_model_format(b, (int64_t)XLENGTH(bytes), ML_TB, ML_TC, &len));
+    if (rc != 0) ml_raise_core("model_format", rc);
     return Rf_ScalarString(Rf_mkCharLenCE(buf, (int)len, CE_UTF8));
 }
 

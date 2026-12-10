@@ -619,9 +619,8 @@ centers <- function(model, ...) UseMethod("centers")
 # raised as R warnings with the Python warning's words, in Python's order (mojolearn_estimator_notice).
 .ml_warn_notices <- function(state) {
   notes <- .Call(C_ml_notices, state)
-  # (each with its Python warning class: `.ml_warn`, R/frames.R)
-  for (i in seq_along(notes$text)) .ml_warn(notes$text[[i]], notes$category[[i]])
-  invisible(NULL)
+  # (each with its Python warning class: the one warning loop `.ml_warn_all`, R/frames.R)
+  .ml_warn_all(notes$text, notes$category)
 }
 
 # adapters3 (wire6 W6-2, the per-call notice channel): a method call's answer the glue marked "ml_noticed" (the call
@@ -861,7 +860,9 @@ held_params <- function(model) if (is.null(model$held)) NULL else model$held$par
   } else if (identical(rich$x_dtype, "U8") && !is.null(X)) {
     X <- if (is.raw(X)) X else charToRaw(enc2utf8(as.character(X)))
   } else if (identical(rich$x_dtype, "I64") && !is.null(X)) {
-    X <- structure(as.double(.ml_tensor_ids(X)), mojolearn_dtype = "I64")
+    # (lane thin9-g2, core10 item 4: ids as R holds them, a double or an integer vector; the core casts them to int64
+    # once. A tensor or a list of tensors gives its ids. Deleted: the as.double copy)
+    X <- structure(if (is.numeric(X) && !is.list(X)) as.vector(X) else .ml_tensor_ids(X), mojolearn_dtype = "I64")
   } else if (!is.null(X)) {
     x3 <- .ml_x3(.check_x(X, table = !identical(meth$x_table, FALSE)))
     X <- x3$X
@@ -1682,6 +1683,14 @@ attribute <- function(model, name) {
   if (!is.null(attr(value, "ml_form"))) .ml_result_value(value) else .ml_function_output(value)
 }
 
+# Lane thin9-g2 (api-fix "FOR THE LANGUAGE LANES": every attribute the core declares assignable, the 19 new ones
+# included): ONE mojolearn_estimator_set_attribute of the value as R holds it (the glue's `ml_set_attribute`); the core
+# decides which attribute is assignable and checks the shape and type in Python's words.
+set_attribute <- function(model, name, value) {
+  .ml_classed(.Call(C_ml_set_attribute, .state(model), name, value))
+  invisible(model)
+}
+
 # (thin3-g2: `.ml_rows_container`, a "container_rows" attribute's flat read made R lists, is deleted: the core's
 # container_rows RESULT, read by `.ml_result_read`, is the same R value: one unnamed list per row of its items in their
 # stated types, an int item an R integer by the glue's ints flag, as `as.integer` made it. Last at 5b26618883.)
@@ -2127,12 +2136,14 @@ print.mojolearn_model <- function(x, ...) {
       stop(sprintf("%s() takes its other arguments by name", sub(".*\\.", "", path)), call. = FALSE)
     }
   }
-  # (lane wiring-core: R counts from 1; the library adds the base to the function's position outputs)
+  # (lane wiring-core: R counts from 1; the library adds the base to the function's position outputs and takes its
+  # position params from 1. Lane thin9-g2, core10: those values go unmarked; a MOJOLEARN_VALUE_BASE1 mark shifted them
+  # twice)
   given <- c(values, extra, list(`__index_base__` = 1L))
   info <- .ml_fn_spec(path)
   types <- info$values
   v <- .ml_values(path, given, if (is.null(types)) character(0) else types, readings = NULL,
-                  pos_params = info$position_params)
+                  pos_params = character(0))
   # lane W2-GEN (feature 9): an ARRAY LIST argument is an R list of arrays: its key once per item, in order (a
   # "named" list: each item keyed "<list>.<name>" by the list's names); the case replay may give the repeated keys
   # itself (a list of arrays of one name each)

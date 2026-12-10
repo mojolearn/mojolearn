@@ -44,6 +44,7 @@ SEXP ml_training_digest(SEXP);
 SEXP ml_used(SEXP);
 SEXP ml_class(SEXP);
 SEXP ml_verify(SEXP, SEXP);
+SEXP ml_set_attribute(SEXP, SEXP, SEXP);
 
 static const R_CallMethodDef call_methods[] = {
     {"ml_abi_check", (DL_FUNC)&ml_abi_check, 1},
@@ -83,6 +84,7 @@ static const R_CallMethodDef call_methods[] = {
     {"ml_used", (DL_FUNC)&ml_used, 1},
     {"ml_class", (DL_FUNC)&ml_class, 1},
     {"ml_verify", (DL_FUNC)&ml_verify, 2},
+    {"ml_set_attribute", (DL_FUNC)&ml_set_attribute, 3},
     {NULL, NULL, 0}};
 
 void R_init_mojolearn(DllInfo *dll) {

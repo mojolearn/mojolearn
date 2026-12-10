@@ -948,9 +948,9 @@ end
 % [n] matches an n x 1 or 1 x n array, [] a 1 x 1, and a rank above 2 MATLAB's size with its trailing ones dropped.
 % SKIPPED (the case's name and the reason, never passed): an array of dtype BF16 (MATLAB has no 16-bit float), a
 % value MATLAB cannot pass as its kind (stated's reasons), a fit's `classes` word other than "none" / "labels" (the
-% adapter sends the class word itself), a public function MATLAB does not offer, a framework make
-% (mc_words_cannot), get_param's `kind` of a value the gateway answers alike for two kinds (a whole double: an int or
-% a float; an array: a tuple or an array: the gateway answers the value in MATLAB's form, not the core's kind word).
+% adapter sends the class word itself), a public function MATLAB does not offer. (Lane thin9-g2: a framework make
+% runs through mojolearn.Model.from_framework, and get_param's `kind` is the core's word, the gateway's second
+% output: neither is skipped any more.)
 % Positions: a MATLAB state counts from 1. A value whose parameter type is marked positions is given from 1 (+1 on each
 % value >= 0; -1, the core's none, as it is); an expectation the record marks "positions": true is compared from 1: its
 % values, in_set, not_in and partition.
@@ -965,16 +965,13 @@ w = {'ref', 'refs', 'dict', 'array_value', 'vector', 'construct_lists', 'from', 
      'function', 'result', 'states', 'training_digest', 'get_param', 'ctor', 'make_only', 'at', 'row', 'col', ...
      'apply', 'nan', 'absent', 'count', 'partition', 'distinct', 'not_in', 'less_than', 'at_most', 'ratio_to', ...
      'shape_any', 'ref_at', 'ref_row', 'ref_col', 'ref_apply', 'ref_scale', 'ref_shift', 'ref_plus', 'ref_minus', ...
-     'case_dir_expect', 'or_served', 'contains_all', 'hex'};
+     'case_dir_expect', 'or_served', 'contains_all', 'hex', 'framework'};
 end
 
-function why = mc_words_cannot(word)
-% the version-2 words MATLAB cannot run, each with its reason ('' for any other word)
+function why = mc_words_cannot(word) %#ok<INUSD>
+% the version-2 words MATLAB cannot run, each with its reason ('' for any other word). (Lane thin9-g2: 'framework'
+% left it: mojolearn.Model.from_framework makes it; none is left.)
 why = '';
-if strcmp(word, 'framework')
-    why = ['a framework make (mojolearn_estimator_new_framework: parsnip''s model and mode) has no MATLAB gateway ' ...
-           'command: the framework is R''s tidymodels'];
-end
 end
 
 function T = replay_members(T, shard, nshard, column)
@@ -1677,16 +1674,22 @@ outs = cell(1, n);
 out = struct('kind', 'answer', 'names', {names}, 'values', {outs});
 end
 
-function state = mc_make(c, cls, construct)
+function state = mc_make(c, cls, construct, framework)
 % [mc_make] a state struct of a model of `cls` by name (its generated class, else the base class: every estimator the
 % library serves); construct values as the E records' (a position parameter given from 1; version 2 [mc_construct]:
 % a state (ref), an estimator list (refs), a dict, a 1-D array, integers, texts). Version 2 `ctor`: a named
-% constructor ("SCVI.load", mojolearn.Model.construct_named) makes a model of the class the core answers.
-s = mojolearn.Model.schema_of(cls);
+% constructor ("SCVI.load", mojolearn.Model.construct_named) makes a model of the class the core answers. Version 2
+% `framework` (a containers.Map of framework, model, mode): mojolearn.Model.from_framework, of the class the core names.
+if nargin < 4
+    framework = [];
+end
 pnames = {};
 ptypes = {};
-if isfield(s, 'param_names'), pnames = s.param_names; end
-if isfield(s, 'param_types'), ptypes = s.param_types; end
+if ~isa(framework, 'containers.Map')
+    s = mojolearn.Model.schema_of(cls);
+    if isfield(s, 'param_names'), pnames = s.param_names; end
+    if isfield(s, 'param_types'), ptypes = s.param_types; end
+end
 pairs = cell(0, 2);
 for k = 1:numel(construct)
     item = construct{k};
@@ -1716,6 +1719,13 @@ for k = 1:numel(construct)
     pairs(end + 1, :) = {param, value}; %#ok<AGROW>
 end
 args = reshape(pairs.', 1, []);
+if isa(framework, 'containers.Map')
+    m = mojolearn.Model.from_framework(g(framework, 'framework', ''), g(framework, 'model', ''), ...
+                                       g(framework, 'mode', ''), args{:});
+    core = mojolearn.internal.mojolearn_mex('class', m.Handle);
+    state = struct('kind', 'state', 'model', m, 'cls', core);
+    return;
+end
 if any(cls == '.')
     a = mojolearn.Model.construct_named(cls, args);
     core = mojolearn.internal.mojolearn_mex('class', a.handle);
@@ -2295,10 +2305,8 @@ switch op
         [answer, err] = mc_try(@() struct('kind', 'state', 'model', mojolearn.Model.load_model(blob.bytes, blob.cls), ...
                                           'cls', blob.cls));
     case 'make'
-        if isKey(call, 'framework')
-            mc_skip('word framework: %s', mc_words_cannot('framework'));
-        end
-        [answer, err] = mc_try(@() mc_make(c, name, g(call, 'construct', {})));
+        % (lane thin9-g2: a framework make through mojolearn.Model.from_framework; was SKIPPED, no gateway command)
+        [answer, err] = mc_try(@() mc_make(c, name, g(call, 'construct', {}), g(call, 'framework', [])));
     case 'clone'
         [answer, err] = mc_try(@() struct('kind', 'state', 'model', on.model.clone(), 'cls', on.cls));
     case 'set_params'
@@ -2379,42 +2387,26 @@ end
 
 function out = mc_get_param(on, key)
 % version 2 `get_param`: get_params()[key] through the gateway's get_param: kind, number, integer, handle and text,
-% read back from the value MATLAB holds. The gateway answers an int and a float alike (a double), and a tuple and an
-% array alike: `kind` of such a value is SKIPPED with the reason (s.unknown), never guessed.
-v = mojolearn.internal.mojolearn_mex('get_param', on.model.Handle, key);
-kind = -1;
+% read back from the value MATLAB holds; `kind` is the core's word, the gateway's second output (lane thin9-g2: it was
+% SKIPPED for a whole double or an array value, which the gateway answers alike for two kinds).
+[v, kind] = mojolearn.internal.mojolearn_mex('get_param', on.model.Handle, key);
 number = 0;
 integer = 0;
 handle = 0;
 text = '';
 unknown = cell(0, 2);
-if isa(v, 'double') && isequal(size(v), [0 0])
-    kind = 4;  % MOJOLEARN_VALUE_NONE
-elseif islogical(v) && isscalar(v)
-    kind = 2;  % MOJOLEARN_VALUE_BOOL
+if islogical(v) && isscalar(v)
     number = double(v);
     integer = double(v);
 elseif ischar(v)
-    kind = 3;  % MOJOLEARN_VALUE_TEXT
     text = v;
 elseif isstruct(v) && isfield(v, 'ml_estimator')
-    kind = 8;  % MOJOLEARN_VALUE_ESTIMATOR
     handle = double(v.ml_estimator);
-elseif isa(v, 'int64') && isscalar(v)
-    kind = 0;  % MOJOLEARN_VALUE_INT (beyond 2^53: the gateway's int64)
+elseif (isa(v, 'int64') || isa(v, 'double')) && isscalar(v)
     number = double(v);
-    integer = double(v);
-elseif isa(v, 'double') && isscalar(v) && v ~= fix(v)
-    kind = 1;  % MOJOLEARN_VALUE_FLOAT
-    number = v;
-elseif isa(v, 'double') && isscalar(v)
-    number = v;
-    integer = v;
-    unknown(end + 1, :) = {'kind', sprintf(['get_param %s: kind of a whole number: the gateway answers an int and ' ...
-                                            'a float alike (a double)'], key)};
-else
-    unknown(end + 1, :) = {'kind', sprintf(['get_param %s: kind of a %s value: the gateway answers it in MATLAB''s ' ...
-                                            'form, not the core''s kind word'], key, class(v))};
+    if kind == 0  % MOJOLEARN_VALUE_INT
+        integer = double(v);
+    end
 end
 out = struct('kind', 'fields', 'names', {{'kind', 'number', 'integer', 'handle', 'text'}}, ...
              'values', {{kind, number, integer, handle, text}}, 'unknown', {unknown});
@@ -3056,6 +3048,10 @@ for i = 1:numel(R.X)  % driver-loop: over the function records (once per session
     end
     f.matlab_name = entry.name;
     f.spec = entry.spec;
+    pnames = {};
+    ptypes = {};
+    if isfield(entry.spec, 'param_names'), pnames = entry.spec.param_names; end
+    if isfield(entry.spec, 'param_types'), ptypes = entry.spec.param_types; end
     f.unknown_keyword = g(x, 'unknown_keyword', '');
     f.refusal = [];
     r = g(x, 'refusal', []);
@@ -3083,6 +3079,12 @@ for i = 1:numel(R.X)  % driver-loop: over the function records (once per session
             if ~isempty(why)
                 k.skip = ['MATLAB cannot pass ' why];
                 break;
+            end
+            % lane thin9-g2 (mrun2-g2's doubt): a value of a position parameter is given from 1, as a MATLAB caller
+            % gives it and as the member cases' `function` calls send it; the core takes it from 1 by the
+            % "__index_base__" Model.m sends (core10). It was sent as given, 0-based, and read one lower
+            if mc_is_positions(g(vals{q}, 'key', ''), pnames, ptypes)
+                v = mc_base1(v);
             end
             k.values(end + 1, :) = {g(vals{q}, 'key', ''), v};
         end

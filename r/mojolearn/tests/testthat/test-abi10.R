@@ -153,6 +153,14 @@ test_that("ABI 11: a core refusal is an R error of its Python class; a lent valu
   expect_identical(conditionMessage(f), "ValueError: no reader\n  line two")
   expect_identical(f$source, "/m/a.onnx")
   expect_s3_class(f, "ValueError")
+  # (lane thin9-g2, core10 M2) an import refused construct by construct: "@problem" lines into e$problems, in order;
+  # any class word is the condition's class (core9)
+  p <- mojolearn:::.ml_condition(paste0("UnsupportedModel: 2 nodes cannot be imported:\n  a (Foo): no lowering\n",
+                                        "@problem: a\tFoo\tno lowering\n@problem: w\t\ta dtype\n@source: m.onnx"))
+  expect_s3_class(p, "UnsupportedModel")
+  expect_identical(p$problems, list(list(name = "a", op = "Foo", why = "no lowering"),
+                                    list(name = "w", op = NULL, why = "a dtype")))
+  expect_identical(p$source, "m.onnx")
   # decision (q); ABI 15 (lane adapters-thin K7 row 9): EVERY ARRAY is offered lent (a matrix as its row-major copy),
   # whatever its size; the core decides view or copy. An integer list is not an ARRAY
   flag <- 256L  # MOJOLEARN_VALUE_LENT

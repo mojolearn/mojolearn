@@ -40,8 +40,8 @@
 #   apart; the family is checked: double, integer, complex, raw, logical, character).
 # Shapes: R holds a scalar as a vector of one, so an expected shape [] and [1] both match a vector of length one.
 # Refusals: R's condition does not tell the core's refusal from the adapter's stop(); any error's message is compared.
-# A handle attribute's RESULT (version 2 `result`): R holds each state as an external pointer, so the handles field
-# answers one element per state (NaN: no handle number) and "family" is not answered; count / at / states read it.
+# A handle attribute's RESULT (version 2 `result`): the handles field and "family" are the core's words, as the glue's
+# attribute_states answers them beside the states (lane thin9-g2).
 #
 # Positions: an R state counts from 1. A value of a keyword the method, the function or the constructor marks a
 # position is sent from 1 (mlc_stated's `positions`); an expectation the record marks `"positions": true` is compared
@@ -524,14 +524,20 @@ mc_public_function <- function(c, path, call) {
   mojolearn:::.ml_function_outputs(path, arrays, values, list())
 }
 
-# version 2 `result`: a handle attribute's RESULT (mojolearn_estimator_result) through `.ml_attribute_models`, the reader
-# attribute() uses for a state attribute: its states as models (the glue's finalizers free them), answered as the
-# attribute's field (one element per state: R holds no handle number) beside the models
+# version 2 `result`: a handle attribute's RESULT (mojolearn_estimator_result) through the glue's attribute_states, the
+# read attribute() uses for a state attribute: its states as models (the glue's finalizers free them), answered as the
+# RESULT's fields (the attribute's name: the handles; "family": their families) beside the models
 mc_result <- function(on, name) {
-  got <- mojolearn:::.ml_attribute_models(on$model, name)
-  models <- if (inherits(got, "mojolearn_model")) list(got) else got
-  value <- list(rep(NaN, length(models)))
-  names(value) <- name
+  # (lane thin9-g2, mrun2-g2's doubt: the glue's attribute_states answers the handles and families beside the states;
+  # each state wrapped as `.ml_attribute_models` wraps it. Was: one NaN per state and no family)
+  r <- mojolearn:::.ml_classed(.Call(mojolearn:::C_ml_attribute_states, mojolearn:::.state(on$model), name))
+  models <- lapply(r$states, function(state) {
+    cls <- mojolearn:::.ml_state_class(state)
+    .Call(mojolearn:::C_ml_name_state, state, cls)
+    mojolearn:::.ml_wrap_state(state, cls)
+  })
+  value <- list(r$handles, as.double(r$families))
+  names(value) <- c(name, "family")
   list(kind = "answer", value = value, models = models)
 }
 

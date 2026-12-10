@@ -72,7 +72,7 @@ RUNTIME_VERBS = {"fit", "partial_fit", "predict", "transform", "inverse_transfor
 RUNTIME_NAMES = {
     # Model.m
     "Model", "Estimator", "Params", "IsFitted", "Handle", "Family", "OP_FIT", "OP_SCORE",
-    "OP_PARTIAL_FIT", "OP_NAMES", "apply", "attribute", "get_params", "set_params", "clone", "save_model",
+    "OP_PARTIAL_FIT", "OP_NAMES", "apply", "attribute", "set_attribute", "from_framework", "get_params", "set_params", "clone", "save_model",
     "save_state", "fitted_digest", "training_digest", "numeric_mode_used", "vendor_used", "is_live", "disp", "use",
     "column", "version", "load_model", "model_format", "restore_state", "shaped", "as_float", "check_result_object",
     "call_function",
