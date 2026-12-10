@@ -949,6 +949,64 @@
        {"method": "fit", "on": "$r", "arrays": [{"key": "X", "dtype": "F64", "shape": [60], "fill": {"rule": "repeat", "values": [0.0, 5.0, -2.0], "times": 20}}], "refusal": {"contains": "model"}},
        {"make": {"estimator": "Pelt"}, "as": "$u"},
        {"method": "predict", "on": "$u", "values": [{"key": "pen", "kind": "float", "number": 1.0}], "refusal": {"contains": "call fit"}}
+     ]},
+    {"name": "fn243_linprog_options_dict_refusals", "fixture": "test_parity_optimizer.py:231, 266-285 (archive) test_linprog_refusals on the scipy doc problem (c [-1, 4], A_ub [[-3, 1], [1, 2]], b_ub [6, 4], bounds [(None, None), (-3, None)]): options {'bogus': 1} ValueError 'unknown key'; {'bland': False} / {'presolve': True} / {'disp': True} NotImplementedError naming the key; options=[1] TypeError 'options'; method='pdlp' with {'step_size_factor': 1.5} ValueError 'step_size_factor', with {'tol': 1e-3} ValueError 'unknown key' (checks-fn 243; the method / callback / x0 / integrality rows are function_conformance_parity_optimize.json's)",
+     "calls": [
+       {"function": "optimize.linprog", "values": [{"key": "options", "kind": "dict", "dict": {"bogus": 1}}],
+        "arrays": [{"key": "c", "dtype": "F64", "shape": [2], "data": [-1.0, 4.0]}, {"key": "A_ub", "dtype": "F64", "shape": [2, 2], "data": [-3.0, 1.0, 1.0, 2.0]}, {"key": "b_ub", "dtype": "F64", "shape": [2], "data": [6.0, 4.0]}, {"key": "bounds", "dtype": "F64", "shape": [2, 2], "data": ["-inf", "inf", -3.0, "inf"]}],
+        "refusal": {"contains": ["ValueError", "unknown key"]}},
+       {"function": "optimize.linprog", "values": [{"key": "options", "kind": "dict", "dict": {"bland": false}}],
+        "arrays": [{"key": "c", "dtype": "F64", "shape": [2], "data": [-1.0, 4.0]}, {"key": "A_ub", "dtype": "F64", "shape": [2, 2], "data": [-3.0, 1.0, 1.0, 2.0]}, {"key": "b_ub", "dtype": "F64", "shape": [2], "data": [6.0, 4.0]}, {"key": "bounds", "dtype": "F64", "shape": [2, 2], "data": ["-inf", "inf", -3.0, "inf"]}],
+        "refusal": {"contains": ["NotImplementedError", "bland"]}},
+       {"function": "optimize.linprog", "values": [{"key": "options", "kind": "dict", "dict": {"presolve": true}}],
+        "arrays": [{"key": "c", "dtype": "F64", "shape": [2], "data": [-1.0, 4.0]}, {"key": "A_ub", "dtype": "F64", "shape": [2, 2], "data": [-3.0, 1.0, 1.0, 2.0]}, {"key": "b_ub", "dtype": "F64", "shape": [2], "data": [6.0, 4.0]}, {"key": "bounds", "dtype": "F64", "shape": [2, 2], "data": ["-inf", "inf", -3.0, "inf"]}],
+        "refusal": {"contains": ["NotImplementedError", "presolve"]}},
+       {"function": "optimize.linprog", "values": [{"key": "options", "kind": "dict", "dict": {"disp": true}}],
+        "arrays": [{"key": "c", "dtype": "F64", "shape": [2], "data": [-1.0, 4.0]}, {"key": "A_ub", "dtype": "F64", "shape": [2, 2], "data": [-3.0, 1.0, 1.0, 2.0]}, {"key": "b_ub", "dtype": "F64", "shape": [2], "data": [6.0, 4.0]}, {"key": "bounds", "dtype": "F64", "shape": [2, 2], "data": ["-inf", "inf", -3.0, "inf"]}],
+        "refusal": {"contains": ["NotImplementedError", "disp"]}},
+       {"function": "optimize.linprog", "values": [{"key": "options", "kind": "numbers", "tuple": [1]}],
+        "arrays": [{"key": "c", "dtype": "F64", "shape": [2], "data": [-1.0, 4.0]}, {"key": "A_ub", "dtype": "F64", "shape": [2, 2], "data": [-3.0, 1.0, 1.0, 2.0]}, {"key": "b_ub", "dtype": "F64", "shape": [2], "data": [6.0, 4.0]}, {"key": "bounds", "dtype": "F64", "shape": [2, 2], "data": ["-inf", "inf", -3.0, "inf"]}],
+        "refusal": {"contains": ["TypeError", "options"]}},
+       {"function": "optimize.linprog", "values": [{"key": "method", "kind": "str", "text": "pdlp"}, {"key": "options", "kind": "dict", "dict": {"step_size_factor": 1.5}}],
+        "arrays": [{"key": "c", "dtype": "F64", "shape": [2], "data": [-1.0, 4.0]}, {"key": "A_ub", "dtype": "F64", "shape": [2, 2], "data": [-3.0, 1.0, 1.0, 2.0]}, {"key": "b_ub", "dtype": "F64", "shape": [2], "data": [6.0, 4.0]}, {"key": "bounds", "dtype": "F64", "shape": [2, 2], "data": ["-inf", "inf", -3.0, "inf"]}],
+        "refusal": {"contains": ["ValueError", "step_size_factor"]}},
+       {"function": "optimize.linprog", "values": [{"key": "method", "kind": "str", "text": "pdlp"}, {"key": "options", "kind": "dict", "dict": {"tol": 1e-3}}],
+        "arrays": [{"key": "c", "dtype": "F64", "shape": [2], "data": [-1.0, 4.0]}, {"key": "A_ub", "dtype": "F64", "shape": [2, 2], "data": [-3.0, 1.0, 1.0, 2.0]}, {"key": "b_ub", "dtype": "F64", "shape": [2], "data": [6.0, 4.0]}, {"key": "bounds", "dtype": "F64", "shape": [2, 2], "data": ["-inf", "inf", -3.0, "inf"]}],
+        "refusal": {"contains": ["ValueError", "unknown key"]}}
+     ]},
+    {"name": "fn245_linprog_maxiter_zero_status_1", "fixture": "test_parity_optimizer.py:254-257 (archive) test_linprog_status_words: linprog(doc problem, options={'maxiter': 0}).status == 1 (the status 2 / 3 rows are function_conformance_parity_optimize.json's) (checks-fn 245)",
+     "calls": [
+       {"function": "optimize.linprog", "values": [{"key": "options", "kind": "dict", "dict": {"maxiter": 0}}],
+        "arrays": [{"key": "c", "dtype": "F64", "shape": [2], "data": [-1.0, 4.0]}, {"key": "A_ub", "dtype": "F64", "shape": [2, 2], "data": [-3.0, 1.0, 1.0, 2.0]}, {"key": "b_ub", "dtype": "F64", "shape": [2], "data": [6.0, 4.0]}, {"key": "bounds", "dtype": "F64", "shape": [2, 2], "data": ["-inf", "inf", -3.0, "inf"]}],
+        "expect": [{"of": "status", "values": [1]}]}
+     ]},
+    {"name": "fn247_minimize_options_dict_refusals", "fixture": "test_parity_optimizer.py:335-354 (archive) test_minimize_refusals: minimize('rosenbrock', [-1.2, 1.0]) with options {'maxfun': 10} ValueError 'unknown key'; {'disp': True} NotImplementedError 'disp'; method='Nelder-Mead' with {'adaptive': True} NotImplementedError 'adaptive' (checks-fn 247; the other rows are function_conformance_parity_optimize.json's or the Python adapter's callables)",
+     "calls": [
+       {"function": "optimize.minimize", "values": [{"key": "fun", "kind": "str", "text": "rosenbrock"}, {"key": "options", "kind": "dict", "dict": {"maxfun": 10}}], "arrays": [{"key": "x0", "dtype": "F64", "shape": [2], "data": [-1.2, 1.0]}],
+        "refusal": {"contains": ["ValueError", "unknown key"]}},
+       {"function": "optimize.minimize", "values": [{"key": "fun", "kind": "str", "text": "rosenbrock"}, {"key": "options", "kind": "dict", "dict": {"disp": true}}], "arrays": [{"key": "x0", "dtype": "F64", "shape": [2], "data": [-1.2, 1.0]}],
+        "refusal": {"contains": ["NotImplementedError", "disp"]}},
+       {"function": "optimize.minimize", "values": [{"key": "fun", "kind": "str", "text": "rosenbrock"}, {"key": "method", "kind": "str", "text": "Nelder-Mead"}, {"key": "options", "kind": "dict", "dict": {"adaptive": true}}], "arrays": [{"key": "x0", "dtype": "F64", "shape": [2], "data": [-1.2, 1.0]}],
+        "refusal": {"contains": ["NotImplementedError", "adaptive"]}}
+     ]},
+    {"name": "fn248_minimize_nelder_mead_has_no_jac", "fixture": "test_parity_optimizer.py:312-321 (archive) test_minimize_rosenbrock_and_result_object: minimize('rosenbrock', [-1.2, 1.0], method='Nelder-Mead') answers no 'jac' (checks-fn 248; x is function_conformance_parity_optimize.json's)",
+     "calls": [
+       {"function": "optimize.minimize", "values": [{"key": "fun", "kind": "str", "text": "rosenbrock"}, {"key": "method", "kind": "str", "text": "Nelder-Mead"}], "arrays": [{"key": "x0", "dtype": "F64", "shape": [2], "data": [-1.2, 1.0]}],
+        "expect": [{"of": "jac", "absent": true}]}
+     ]},
+    {"name": "fn249_qp_batch_row_equals_the_single_call", "fixture": "test_parity_optimizer.py:134-138, 154-161 (archive) test_qp_batch_shapes_and_sharing: solve_qp(P0, qs (3, 2) [[1, 1], [-2, 0.5], [0.25, -1]], A0, L0, U0): x (3, 2), y (3, 3), status_val (3,) int32; row 1 of x has the words of solve_qp(P0, qs[1], A0, L0, U0).x (the ['solved'] x3 status list is the Python result's) (checks-fn 249)",
+     "calls": [
+       {"function": "optimize.solve_qp", "as": "$one",
+        "arrays": [{"key": "P", "dtype": "F64", "shape": [2, 2], "data": [4.0, 1.0, 1.0, 2.0]}, {"key": "q", "dtype": "F64", "shape": [2], "data": [-2.0, 0.5]}, {"key": "A", "dtype": "F64", "shape": [3, 2], "data": [1.0, 1.0, 1.0, 0.0, 0.0, 1.0]}, {"key": "l", "dtype": "F64", "shape": [3], "data": [1.0, 0.0, 0.0]}, {"key": "u", "dtype": "F64", "shape": [3], "data": [1.0, 0.7, 0.7]}]},
+       {"function": "optimize.solve_qp",
+        "arrays": [{"key": "P", "dtype": "F64", "shape": [2, 2], "data": [4.0, 1.0, 1.0, 2.0]}, {"key": "q", "dtype": "F64", "shape": [3, 2], "data": [1.0, 1.0, -2.0, 0.5, 0.25, -1.0]}, {"key": "A", "dtype": "F64", "shape": [3, 2], "data": [1.0, 1.0, 1.0, 0.0, 0.0, 1.0]}, {"key": "l", "dtype": "F64", "shape": [3], "data": [1.0, 0.0, 0.0]}, {"key": "u", "dtype": "F64", "shape": [3], "data": [1.0, 0.7, 0.7]}],
+        "expect": [{"of": "x", "shape": [3, 2]}, {"of": "y", "shape": [3, 3]}, {"of": "status_val", "shape": [3], "dtype": "I32"}, {"of": "x", "row": 1, "same_as": "$one.x"}]}
+     ]},
+    {"name": "fn256_qp_primal_infeasible_x_is_nan", "fixture": "test_parity_optimizer.py:173-177 (archive) test_qp_status_words: solve_qp(eye(2), q0 [1, 1], [[1, 1], [1, 1]], [2, -inf], [inf, 1]) is 'primal infeasible' with every x NaN (checks-fn 256; the status words are function_conformance_parity_optimize.json's)",
+     "calls": [
+       {"function": "optimize.solve_qp",
+        "arrays": [{"key": "P", "dtype": "F64", "shape": [2, 2], "data": [1.0, 0.0, 0.0, 1.0]}, {"key": "q", "dtype": "F64", "shape": [2], "data": [1.0, 1.0]}, {"key": "A", "dtype": "F64", "shape": [2, 2], "data": [1.0, 1.0, 1.0, 1.0]}, {"key": "l", "dtype": "F64", "shape": [2], "data": [2.0, "-inf"]}, {"key": "u", "dtype": "F64", "shape": [2], "data": ["inf", 1.0]}],
+        "expect": [{"of": "status", "text": "primal infeasible"}, {"of": "x", "nan": true}]}
      ]}
   ]
 }
