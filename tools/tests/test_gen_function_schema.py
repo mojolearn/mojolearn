@@ -798,6 +798,25 @@ def test_w2_array_list_and_per_item(repo):
     assert any("belong to an ARRAY LIST" in x for x in found) and any("per_item names an ARRAY LIST" in x for x in found)
 
 
+def test_caps2_core_datetime_and_text_items_of_an_array_list(repo):
+    # lane caps2-core (resample's datetime and text columns): DATETIME_NS is the core's 1 << 18 mask word, a case dtype
+    # (int64 words) and an import of the table; a TEXT item is admitted in an "[n,...]" ARRAY LIST only
+    assert fn.ARRAY_DTYPE_MASK["DATETIME_NS"] == 262144
+    assert fn.ARRAY_DTYPE_NAMES["DATETIME_NS"] == "FUNCTION_DTYPE_DATETIME_NS"
+    assert fn.CASE_C_TYPES["DATETIME_NS"] == ("int64_t", "%dLL")
+    f = list_fn()
+    f["arrays"] = [dict(f["arrays"][0], dtypes=["F64", "I64", "DATETIME_NS", "text"], shape="[n,...]")]
+    ok, found = checked(f)
+    assert ok and found == [], found
+    assert "FUNCTION_DTYPE_DATETIME_NS" in fn.function_imports([f])
+    assert fn.array_mask(["DATETIME_NS", "text"]) == "FUNCTION_DTYPE_DATETIME_NS | FUNCTION_DTYPE_TEXT"
+    bad = good()
+    bad["arrays"] = [dict(bad["arrays"][0], dtypes=["text"], shape="[n,...]"), bad["arrays"][1]]
+    bad["arrays"][0].pop("cast")
+    found = checked(bad)[1]
+    assert any("in an array list" in x for x in found), found
+
+
 def test_core11_none_item_text_and_one_item_itself(repo):
     # lane core-audit3 (core11's keys): a list's none_item_text is emitted once, a text checked as min_text is;
     # one_item_itself is true on a per_item output only

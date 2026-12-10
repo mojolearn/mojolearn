@@ -34,7 +34,9 @@ list only, lane doors-data P6) its name's address and bytes, the address and the
 output (resample: one, `resampled`; bootstrap: none), then its rows. bootstrap's
 items are cast to float32 by the call (its "cast"); resample's are taken AS GIVEN (float32, float64, int32, int64) and
 moved as bytes by table operation 8 (an int64 above 2**53 stays exact; the output keeps the item's dtype and rank, as
-Python's `resample` does). One item of data is the paired arm (Python's one ndarray); two with paired=False the
+Python's `resample` does; lane caps2-core: a DATETIME_NS item is 8-byte words like int64, and a TEXT item [values,
+bytes] is gathered here as values of their own widths, its output's capacity word written back with the bytes used).
+One item of data is the paired arm (Python's one ndarray); two with paired=False the
 unpaired two-sample arm (Python's data=(x, y), table operation 1).
 
 THE REQUEST (all words borrowed until return; the generic call keeps the buffers):
@@ -69,6 +71,8 @@ from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 from core.member_abi import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64
 from core.resident_scope import resident_scope_block  # lane doors-device (P1): inputs kept in the caller's scope
+# lane caps2-core: a TEXT array of resample's list, gathered as values of their own widths
+from core.text_values import text_value_starts, text_gather
 
 comptime RS_FN_ABI = "mojolearn.resample.functions.v1"
 comptime RS_FN_BOOTSTRAP = 0
@@ -137,6 +141,8 @@ comptime _RS_CAP = 6
 #: the device gather kernels index 4-byte words with int32 (bindings/resample_rows_pyapi_door.mojo `_INT32_MAX`): an
 #: array whose n or n_samples rows exceed it is gathered here instead, as the door gathers it
 comptime _INT32_MAX = 2147483647
+#: lane caps2-core: MOJOLEARN_DTYPE_TEXT (core/member_abi.mojo; a list item [values, bytes]: its cols word the bytes)
+comptime _RS_TEXT = 5
 
 
 def _table(a: WP, op: Int, addresses: List[Int], ints: List[Int], floats: List[Float64]) raises -> Int:
@@ -439,8 +445,23 @@ def _resample(a: WP, q: WP) raises:
     var ints: List[Int] = [n, count, replace, q[_I_SEED]]
     var fallback = False
     var blocks = List[List[Int]]()  # lane doors-device (P1): each array's scope words, alive through the table call
+    var starts = List[List[Int]]()  # lane caps2-core: each TEXT array's value starts (empty for every other array)
     for i in range(m):  # driver-loop: over the caller's arrays (a handful): their words, once per call
         var w = _item(a, i, RS_FN_ITEM_WORDS_RESAMPLE)
+        if (Int(w[2]) & 255) == _RS_TEXT:
+            # lane caps2-core (the old door's object / text column, e8b04101e1^ bindings/resample_pandas_pyapi_door.mojo):
+            # a TEXT array [values, bytes] (cols its bytes) is gathered here as values of their own widths
+            # (core/text_values.mojo, across the cores) after the table draws the rows: 0 words, the fallback's row
+            # numbers. Its values are split once now, so a malformed array is refused before any draw
+            starts.append(text_value_starts("resample's array " + String(i), Int(w[0]), Int(w[1]), n))
+            addresses.append(Int(w[0]))
+            addresses.append(Int(w[_RS_OUT]))
+            ints.append(0)
+            ints.append(-1)
+            blocks.append(List[Int]())
+            fallback = True
+            continue
+        starts.append(List[Int]())
         var cols = Int(w[1]) if Int(w[1]) > 0 else 1
         if Int(w[_RS_CAP]) < count * cols:
             raise Error("RuntimeError: resample function entry: output " + String(i) + " holds "
@@ -469,9 +490,17 @@ def _resample(a: WP, q: WP) raises:
         for i in range(m):  # driver-loop: over the caller's arrays whose words passed int32 (each gathered in parallel)
             if ints[4 + 2 * i] == 0:
                 var w = _item(a, i, RS_FN_ITEM_WORDS_RESAMPLE)
+                if (Int(w[2]) & 255) == _RS_TEXT:
+                    # the drawn rows' values in the drawn order; the bytes written go back into the output's capacity
+                    # word, which the call reads for the field (core/function_call.mojo `item_used`)
+                    var used = text_gather("resample's array " + String(i), Int(w[0]), starts[i], n,
+                                           Int(idx.unsafe_ptr()), count, Int(w[_RS_OUT]), Int(w[_RS_CAP]))
+                    w[_RS_CAP] = Int64(used)
+                    continue
                 var cols = Int(w[1]) if Int(w[1]) > 0 else 1
                 _gather_rows(Int(w[0]), cols * _element_bytes(Int(w[2])), idx, count, Int(w[_RS_OUT]))
     _ = len(idx)  # written through its address by the table above
+    _ = len(starts)
     drawn[] = Int64(count)
 
 

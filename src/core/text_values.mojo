@@ -1,0 +1,186 @@
+# SPDX-License-Identifier: Apache-2.0
+"""TEXT VALUES READ ACROSS THE CORES (lane caps2-core, 2026-12-10).
+
+A TEXT array (capi MOJOLEARN_DTYPE_TEXT, given [values, bytes]) is `count` NUL-ended UTF-8 values back to back in
+`nbytes` bytes. These three readers serve a variable-width gather (resample's text column: the old door's object
+column, e8b04101e1^ bindings/resample_pandas_pyapi_door.mojo, whose cells it moved by reference):
+
+  text_extent         the bytes of values given without their byte count (rank 1 [values]; serial by nature)
+  text_longest_value  the longest value's bytes with its NUL (a gather's output then holds its rows x this)
+  text_value_starts   each value's first byte (count + 1 offsets, the last the end of the last value)
+  text_gather         the values of rows idx[0 .. m) one after another, in that order (the resampled order)
+
+Each splits its bytes (or its drawn rows) into tasks across the host's cores (`host_parallelize`, the grain of
+`host_predict_task_count_work`): one pass per reader, then a prefix over the tasks' few words, then (starts, gather)
+a second pass that writes each task's own slots. Once per call that gives a TEXT array; nothing here runs for any
+other dtype. State: none.
+"""
+from std.memory import unsafe_memcpy
+from core.host_parallel import host_parallelize
+from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
+
+comptime _TV_U8P = MutPointer[UInt8, MutUntrackedOrigin]
+comptime _TV_IntP = MutPointer[Int, MutUntrackedOrigin]
+comptime _TV_I32P = MutPointer[Int32, MutUntrackedOrigin]
+
+
+def _tv_tasks(units: Int, work: Int) -> Int:
+    """The task count for `units` independent units of `work` scalar operations in all (at least one)."""
+    return max(host_predict_task_count_work(units, work), 1)
+
+
+def text_extent(address: Int, count: Int) -> Int:
+    """The bytes of `count` NUL-ended values at `address` given without their byte count (a TEXT array of rank 1,
+    [values]): up to and with its count-th NUL. Serial by nature: where the bytes end is what is being found, so no
+    task can be given a range before it is known (a TEXT array given [values, bytes] never comes here). Once per such
+    array per call."""
+    if address == 0 or count <= 0:
+        return 0
+    var source = _TV_U8P(unsafe_from_address=address)
+    var seen = 0
+    var b = 0
+    while seen < count:  # the bytes up to the count-th NUL (the extent being found)
+        if source[b] == 0:
+            seen += 1
+        b += 1
+    return b
+
+
+def text_longest_value(address: Int, nbytes: Int) -> Int:
+    """The longest value of the TEXT bytes at `address` (`nbytes` of them), in bytes with its NUL; trailing bytes
+    after the last NUL count as one more value (an upper bound, never short). 0 for no bytes. Each task finds its
+    bytes' run before its first NUL, its longest run between two NULs and its run after its last NUL; the tasks' runs
+    are then joined in order (a running carry over the tasks' four words)."""
+    if address == 0 or nbytes <= 0:
+        return 0
+    var tasks = _tv_tasks(nbytes, nbytes)
+    var chunk = host_predict_chunk(nbytes, tasks)
+    var parts = List[Int](length=4 * tasks, fill=0)  # per task: lead, inner, tail, a NUL seen (0 / 1)
+    var pp = _TV_IntP(unsafe_from_address=Int(parts.unsafe_ptr()))
+    var source = _TV_U8P(unsafe_from_address=address)
+
+    def runs(task: Int) {imm chunk, imm nbytes, imm source, imm pp}:
+        var lead = 0
+        var inner = 0
+        var run = 0
+        var seen = False
+        for b in range(task * chunk, min((task + 1) * chunk, nbytes)):  # this task's bytes: one compare a byte
+            run += 1
+            if source[b] == 0:
+                if seen:
+                    inner = max(inner, run)
+                else:
+                    lead = run
+                    seen = True
+                run = 0
+        pp[4 * task] = lead
+        pp[4 * task + 1] = inner
+        pp[4 * task + 2] = run
+        pp[4 * task + 3] = 1 if seen else 0
+
+    host_parallelize(runs, tasks)
+    var best = 0
+    var carry = 0
+    for t in range(tasks):  # small-loop(the tasks' four words: one per core at most)
+        if parts[4 * t + 3] != 0:
+            best = max(best, max(carry + parts[4 * t], parts[4 * t + 1]))
+            carry = parts[4 * t + 2]
+        else:
+            carry += parts[4 * t + 2]
+    return max(best, carry)
+
+
+def text_value_starts(name: String, address: Int, nbytes: Int, count: Int) raises -> List[Int]:
+    """The first byte of each of the `count` values of the TEXT bytes at `address` (`nbytes` of them), and at
+    [count] the byte after the last value's NUL. Refused in words when the bytes do not hold exactly `count` NULs (the
+    rule every TEXT reader keeps). Two passes across the cores: each task counts its NULs, a prefix over the tasks
+    gives each task its first value number, then each task writes the starts of the values its NULs end."""
+    var starts = List[Int](length=count + 1, fill=0)
+    if count <= 0:
+        return starts^
+    if address == 0 or nbytes <= 0:
+        raise Error("ValueError: mojolearn: " + name + " is a TEXT array of " + String(count) + " values given with "
+                    + String(nbytes) + " bytes; a TEXT array is given as [values, bytes]: its values NUL-ended back to "
+                    + "back and the byte count as its second extent")
+    var tasks = _tv_tasks(nbytes, nbytes)
+    var chunk = host_predict_chunk(nbytes, tasks)
+    var firsts = List[Int](length=tasks, fill=0)
+    var fp = _TV_IntP(unsafe_from_address=Int(firsts.unsafe_ptr()))
+    var source = _TV_U8P(unsafe_from_address=address)
+
+    def nuls(task: Int) {imm chunk, imm nbytes, imm source, imm fp}:
+        var c = 0
+        for b in range(task * chunk, min((task + 1) * chunk, nbytes)):  # this task's bytes: one compare a byte
+            if source[b] == 0:
+                c += 1
+        fp[task] = c
+
+    host_parallelize(nuls, tasks)
+    var total = 0
+    for t in range(tasks):  # small-loop(the tasks' counts: one per core at most)
+        var c = firsts[t]
+        firsts[t] = total
+        total += c
+    if total != count:
+        raise Error("ValueError: mojolearn: " + name + " is a TEXT array of " + String(count) + " values, but its "
+                    + String(nbytes) + " bytes hold " + String(total) + " NUL-ended values")
+    var sp = _TV_IntP(unsafe_from_address=Int(starts.unsafe_ptr()))
+
+    def marks(task: Int) {imm chunk, imm nbytes, imm source, imm fp, imm sp}:
+        var k = fp[task]  # the values ended before this task's bytes
+        for b in range(task * chunk, min((task + 1) * chunk, nbytes)):  # this task's bytes: one compare a byte
+            if source[b] == 0:
+                k += 1
+                sp[k] = b + 1
+
+    host_parallelize(marks, tasks)
+    _ = len(firsts)  # read through `fp` above
+    return starts^
+
+
+def text_gather(name: String, address: Int, starts: List[Int], rows: Int, idx: Int, m: Int, dst: Int,
+                capacity: Int) raises -> Int:
+    """The values of rows idx[0 .. m) (int32 row numbers below `rows`) of the TEXT bytes at `address` whose value
+    starts are `starts` (`text_value_starts`), written one after another into `dst` (`capacity` bytes): the bytes
+    written. Two passes across the cores over the drawn rows: each task sums its values' bytes, a prefix over the
+    tasks gives each task its first byte, then each task copies its values (one copy a value). Refused in words when
+    the values need more than `capacity` bytes (the caller sized it from the longest value)."""
+    if m <= 0:
+        return 0
+    var tasks = _tv_tasks(m, m + starts[rows])
+    var chunk = host_predict_chunk(m, tasks)
+    var firsts = List[Int](length=tasks, fill=0)
+    var fp = _TV_IntP(unsafe_from_address=Int(firsts.unsafe_ptr()))
+    var sp = _TV_IntP(unsafe_from_address=Int(starts.unsafe_ptr()))
+    var ip = _TV_I32P(unsafe_from_address=idx)
+
+    def lengths(task: Int) {imm chunk, imm m, imm ip, imm sp, imm fp}:
+        var s = 0
+        for i in range(task * chunk, min((task + 1) * chunk, m)):  # this task's drawn rows: one subtraction a row
+            var r = Int(ip[i])
+            s += sp[r + 1] - sp[r]
+        fp[task] = s
+
+    host_parallelize(lengths, tasks)
+    var total = 0
+    for t in range(tasks):  # small-loop(the tasks' byte counts: one per core at most)
+        var s = firsts[t]
+        firsts[t] = total
+        total += s
+    if total > capacity:
+        raise Error("RuntimeError: mojolearn core: " + name + ": the gathered TEXT values need " + String(total)
+                    + " bytes, the output holds " + String(capacity))
+
+    def copies(task: Int) {imm chunk, imm m, imm ip, imm sp, imm fp, imm address, imm dst}:
+        var at = fp[task]
+        for i in range(task * chunk, min((task + 1) * chunk, m)):  # this task's drawn rows: one copy a value
+            var r = Int(ip[i])
+            var n = sp[r + 1] - sp[r]
+            unsafe_memcpy(dest=_TV_U8P(unsafe_from_address=dst + at),
+                          src=_TV_U8P(unsafe_from_address=address + sp[r]), count=n)
+            at += n
+
+    host_parallelize(copies, tasks)
+    _ = len(firsts)  # read through `fp` above
+    _ = len(starts)
+    return total

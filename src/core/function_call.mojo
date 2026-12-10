@@ -101,6 +101,7 @@ from core.member_labels import member_labels_encode_text
 from core.admitted_input import admitted_cast_f32_words, admitted_cast_f64, admitted_f64_overflow_refuse, ADMITTED_ALL_FINITE
 from core.cast_in import CAST_KIND_SIGNED, CAST_KIND_FLOAT, CAST_KIND_UNSIGNED
 from core.host_finite_scan import host_all_finite_f32_strided, host_all_finite_f64
+from core.text_values import text_longest_value, text_extent  # lane caps2-core: a TEXT list item, sized once
 from core.device_route import DEVICE_GPU, DEVICE_CPU, DEVICE_INSTALL
 from core.member_route_rule import member_route_device_refusal, MEMBER_ROUTE_MODE
 from core.member_schema import (
@@ -194,6 +195,11 @@ comptime FUNCTION_DTYPE_U64 = 65536
 #: audit doors-data I (P6): bool (MOJOLEARN_DTYPE_BOOL 16, one byte 0 / 1) taken AS GIVEN by an array whose "dtypes"
 #: lists it (resample's frame columns: a bool column comes back bool); 1 << 17, past the three above
 comptime FUNCTION_DTYPE_BOOL = 131072
+#: lane caps2-core (caps-behind-c item 5 gap): int64 nanoseconds since 1970 (MOJOLEARN_DTYPE_DATETIME_NS 15; a
+#: `mojolearn_strided` datetime of any unit is converted to it once by `_strided_views`) taken AS GIVEN by an array whose
+#: "dtypes" lists "DATETIME_NS" (resample's frame columns: a datetime column's rows come back datetime); 1 << 18
+comptime FUNCTION_DTYPE_DATETIME_NS = 262144
+comptime _FUNCTION_DTYPE_DATETIME_NS_CODE = 15
 comptime _FUNCTION_DTYPE_BOOL_CODE = 16
 comptime _FUNCTION_DTYPE_F16_CODE = 6
 comptime _FUNCTION_DTYPE_I16_CODE = 17
@@ -231,6 +237,8 @@ def _mask_of(code: Int) -> Int:
         return FUNCTION_DTYPE_U64
     if code == _FUNCTION_DTYPE_BOOL_CODE:
         return FUNCTION_DTYPE_BOOL  # (audit doors-data I)
+    if code == _FUNCTION_DTYPE_DATETIME_NS_CODE:
+        return FUNCTION_DTYPE_DATETIME_NS  # (lane caps2-core)
     if code < 0 or code > 12 or code == 8:
         return 0
     return 1 << code
@@ -283,6 +291,8 @@ def _dtype_name(code: Int) -> String:
         return String("uint64")
     if code == _FUNCTION_DTYPE_BOOL_CODE:
         return String("bool")
+    if code == _FUNCTION_DTYPE_DATETIME_NS_CODE:
+        return String("datetime64[ns]")
     return "dtype code " + String(code)
 #: ABI 9's array words carry a RANK and a SHAPE (lane RECONCILE; decided for fftn / image volumes and the neural
 #: surface, docs/plans/C_LIBRARY_NN_SURFACE.md 6.2 D2): an array's or an output's rank is 0 .. FUNCTION_RANK_MAX.
@@ -2458,7 +2468,10 @@ def _strided_views(plan: FunctionPlan, array_keys: List[String], arrays: List[Fu
         var accept = _STRIDED_ACCEPT
         for s in range(len(plan.layout.arrays)):  # small-loop(the function's array specs)
             ref spec = plan.layout.arrays[s]
-            if spec.name != key:
+            # lane caps2-core: a NAMED list's item is keyed "<list>.<column>" (resample's frame columns); its spec is
+            # the list's (it took the descriptor's default accept and ranks: a bool column was converted, never kept
+            # bool). One prefix test for a key that is not the spec's name
+            if spec.name != key and not (spec.list and spec.named and key.startswith(spec.name + ".")):
                 continue
             # lane doors-data D5 / P10: an array whose spec takes int16 / uint16 / uint64 AS GIVEN (the fingerprint
             # functions' words: their bits, never a value) is taken by pointer, not converted to int64 (where a uint64
@@ -2841,6 +2854,10 @@ def _call_body(plan: FunctionPlan, keys: List[String], values: List[SchemaValue]
     var blocks = List[List[Int64]]()
     var item_buffers = List[List[UInt8]]()
     var item_buffer_of = List[List[Int]](length=len(lay.outputs), fill=List[Int]())
+    # lane caps2-core: per item buffer, where its capacity word sits (table, word) when it is a TEXT item's "as_item"
+    # output (the entry writes back the bytes it used there); -1 for every other buffer
+    var item_used_table = List[Int]()
+    var item_used_word = List[Int]()
     for i in range(len(lay.arrays)):  # small-loop(the function's arrays)
         ref spec = lay.arrays[i]
         if not spec.list:
@@ -2869,6 +2886,16 @@ def _call_body(plan: FunctionPlan, keys: List[String], values: List[SchemaValue]
             var key = items[i][j]
             var v = arrays[key]
             var cols = v.cols if v.rank >= 2 else 0
+            # lane caps2-core: a TEXT item (MOJOLEARN_DTYPE_TEXT) answers an "as_item" output as TEXT values gathered in
+            # the entry's order (resample's text column). Its cols word is its BYTES: the second extent of [values,
+            # bytes], or, given rank 1 [values], the bytes up to its rows-th NUL (`text_extent`, found once). Its
+            # output holds the bound's rows of its LONGEST value (core/text_values.mojo, one pass over its bytes across
+            # the cores), never bound x all its bytes; the entry writes back the bytes it used into the output's
+            # capacity word (read after the call: `item_used`). One compare for every other item
+            var text_item = held.item_dtype[i][j] == _FUNCTION_DTYPE_TEXT
+            if text_item and cols == 0 and v.rows > 0:
+                cols = text_extent(held.item_address[i][j], v.rows)
+            var longest = text_longest_value(held.item_address[i][j], cols) if text_item and cols > 0 else 0
             table.append(Int64(held.item_address[i][j]))
             table.append(Int64(cols))
             table.append(Int64(held.item_dtype[i][j]))
@@ -2888,16 +2915,27 @@ def _call_body(plan: FunctionPlan, keys: List[String], values: List[SchemaValue]
                     block[1 + axis] = Int64(v.extent(axis))
                 table.append(Int64(Int(block.unsafe_ptr())))
                 blocks.append(block^)
+            # (lane caps2-core: a TEXT item's "as_item" output is sized by its longest value, above)
             var capacities = List[Int](capacity=len(outs))
+            var text_out = List[Bool](capacity=len(outs))
             for q in range(len(outs)):  # small-loop(the list's per-item outputs: one or two)
                 ref o = lay.outputs[outs[q]]
                 var dtype = o.dtype if o.dtype >= 0 else held.item_dtype[i][j]
                 var capacity = function_output_bound(plan, outs[q], dims) * (cols if cols > 0 else 1)
+                if text_item and o.dtype < 0:
+                    capacity = function_output_bound(plan, outs[q], dims) * max(longest, 1)
                 item_buffer_of[outs[q]].append(len(item_buffers))
                 item_buffers.append(List[UInt8](unsafe_uninit_length=max(capacity * max(result_item_bytes(dtype), 1), 8)))
+                item_used_table.append(-1)
+                item_used_word.append(-1)
                 table.append(Int64(Int(item_buffers[len(item_buffers) - 1].unsafe_ptr())))
                 capacities.append(capacity)
+                text_out.append(text_item and o.dtype < 0)
+            var first_buffer = len(item_buffers) - len(capacities)
             for q in range(len(capacities)):  # small-loop(the per-item outputs' capacities)
+                if text_out[q]:
+                    item_used_table[first_buffer + q] = len(tables)
+                    item_used_word[first_buffer + q] = len(table)
                 table.append(Int64(capacities[q]))
             if not spec.any_rank:
                 table.append(Int64(v.rows))
@@ -2922,6 +2960,12 @@ def _call_body(plan: FunctionPlan, keys: List[String], values: List[SchemaValue]
                               Int(request.unsafe_ptr()) + 8, 1, 0, 0)
         _ = request
     hold.give()
+    # lane caps2-core: a TEXT item's output bytes, as the entry wrote them back into its capacity word (one read per
+    # such buffer; -1 for every other)
+    var item_used = List[Int](length=len(item_buffers), fill=-1)
+    for b in range(len(item_buffers)):  # small-loop(the lists' per-item buffers, once per call)
+        if item_used_table[b] >= 0:
+            item_used[b] = Int(tables[item_used_table[b]][item_used_word[b]])
     # every address above is a word, not an owner: the buffers are named again past the call
     _ = addresses
     _ = len(held.buffers)
@@ -2957,7 +3001,7 @@ def _call_body(plan: FunctionPlan, keys: List[String], values: List[SchemaValue]
         if o.per_item >= 0:
             if active:
                 _per_item_fields(plan, i, items[o.per_item], array_keys, arrays, held, item_buffer_of[i], item_buffers,
-                                 frame, dims, kept)
+                                 item_used, frame, dims, kept)
             continue
         if o.kind == FUNCTION_OUTPUT_SCALAR:
             # lane fnfix2: a RESULT OBJECT's scalars go into `values` TOO (capi/mojolearn_core.h: "`values` receives the
@@ -3369,7 +3413,7 @@ def _contain_outputs(plan: FunctionPlan, mut fields: List[ResultArray], mut nest
 
 def _per_item_fields(plan: FunctionPlan, which: Int, item_views: List[Int], array_keys: List[String],
                      arrays: List[FunctionView], held: _Held, buffer_at: List[Int], mut item_buffers: List[List[UInt8]],
-                     frame: Array[UInt64, FUNCTION_SCRATCH_WORDS], dims: List[Int],
+                     item_used: List[Int], frame: Array[UInt64, FUNCTION_SCRATCH_WORDS], dims: List[Int],
                      mut kept: List[ResultArray]) raises:
     """A list's PER-ITEM output `which` (audit-p3-f8 R2-F8e', audit-p3-f6a N6'): one RESULT field per item, named
     "<list>_<output>_<i>" (a named list: "<output>.<item name>"), in the item's dtype ("as_item") or the output's, the
@@ -3396,6 +3440,16 @@ def _per_item_fields(plan: FunctionPlan, which: Int, item_views: List[Int], arra
             name = o.name + "." + String(array_keys[item_views[j]][byte=spec.name.byte_length() + 1:])
         var moved = List[UInt8]()
         swap(moved, item_buffers[buffer_at[j]])
+        if item_used[buffer_at[j]] >= 0:
+            # lane caps2-core: a TEXT item's values (resample's text column), NUL-ended back to back in the bytes the
+            # entry reported: the TEXT field form (rank 1, rows the values, cols 0), as every TEXT data output
+            var used = item_used[buffer_at[j]] if rows > 0 else 0  # no rows drawn: the entry wrote nothing back
+            if used > len(moved):
+                raise Error("RuntimeError: mojolearn core: " + lay.path + " output '" + o.name + "' reports " + String(used)
+                    + " bytes, its buffer holds " + String(len(moved)))
+            moved.resize(used, UInt8(0))
+            kept.append(ResultArray(name^, _FUNCTION_DTYPE_TEXT, 1, rows, 0, moved^))
+            continue
         if v.rank > 2 and spec.rank == FUNCTION_RANK_LEAD:
             # audit doors-data I ("[n,...]" items, P6's ResampleRows of any rank): the field keeps the item's rank, its
             # first axis the drawn rows and every later extent the item's (its row-major flat view: cols the product)

@@ -229,7 +229,10 @@ ARRAY_DTYPE_MASK = {"F32": 1, "F64": 2, "I32": 4, "I64": 8, "U8": 16, "text": 32
                     # (1 << 14 .. 1 << 16: codes 17 .. 19 lie past the word's low bits), cast sources only
                     "I16": 16384, "U16": 32768, "U64": 65536,
                     # audit doors-data I: core/function_call.mojo FUNCTION_DTYPE_BOOL (1 << 17): bool taken as given
-                    "BOOL": 131072}
+                    "BOOL": 131072,
+                    # lane caps2-core: core/function_call.mojo FUNCTION_DTYPE_DATETIME_NS (1 << 18): int64 nanoseconds
+                    # (MOJOLEARN_DTYPE_DATETIME_NS 15) taken as given (resample's datetime column)
+                    "DATETIME_NS": 262144}
 #: the MEMBER dtype codes (core/member_abi.mojo) of a cast target and of an output
 MEMBER_DTYPES = ("F32", "F64", "I32", "I64")
 #: W2-GEN: a cast target may also be complex64 (a C128 array cast once to it: audit-p3-f3b SN4); a cast SOURCE may also
@@ -439,7 +442,9 @@ CASE_C_TYPES = {"F32": ("float", "%rf"), "F64": ("double", "%r"), "I32": ("int32
                 "U8": ("uint8_t", "%d"), "BF16": ("uint16_t", "%d"), "U32": ("uint32_t", "%d"), "I8": ("int8_t", "%d"),
                 "C64": ("float", "%rf"), "C128": ("double", "%r"), "TEXT": ("uint8_t", "%d"),
                 # audit doors-data I / J: a bool array (MOJOLEARN_DTYPE_BOOL), one byte 0 / 1 an element
-                "BOOL": ("uint8_t", "%d")}
+                "BOOL": ("uint8_t", "%d"),
+                # lane caps2-core: int64 nanoseconds since 1970 (MOJOLEARN_DTYPE_DATETIME_NS)
+                "DATETIME_NS": ("int64_t", "%dLL")}
 #: the MOJOLEARN_DTYPE_ code of a case dtype (the generated header writes the name; capi/mojolearn_core.h defines it)
 CASE_DTYPE_PARTS = {"C64": 2, "C128": 2}
 
@@ -1116,10 +1121,13 @@ def check_array(gen, f, a, w, req):
         for sym in dims[1]:
             if sym not in (f.get("dims") or {}):
                 gen.problem(w, "shape names %r, not a symbol of dims" % sym)
-        if "text" in dtypes and not (dims[0] == 2 or (dims[0] == RANK_1_OR_2 and "labels" in dtypes)):
+        if "text" in dtypes and not (dims[0] == 2 or (dims[0] == RANK_1_OR_2 and "labels" in dtypes)
+                                     or (dims[0] == RANK_LEAD and a.get("list"))):
             # audit-p3-f6b SN-TEXT: a TEXT array is rows values x cols bytes; a labels array may take TEXT too, its shape
-            # then "[m] or [m,t]" (audit-p3-f2a, audit-p3-f7 SN-TEXT)
-            gen.problem(w, "a text array's shape is \"[m,t]\" (values, bytes), or \"[m] or [m,t]\" beside labels")
+            # then "[m] or [m,t]" (audit-p3-f2a, audit-p3-f7 SN-TEXT); lane caps2-core: an "[n,...]" ARRAY LIST's
+            # item may be TEXT, given [values, bytes] (resample's text column)
+            gen.problem(w, "a text array's shape is \"[m,t]\" (values, bytes), or \"[m] or [m,t]\" beside labels, or "
+                           "\"[n,...]\" in an array list")
     if "text" in dtypes and "cast" in a:
         gen.problem(w, "a text array is never cast (borrowed as given)")
     if "optional" in a and not isinstance(a["optional"], bool):
@@ -2232,7 +2240,8 @@ ARRAY_DTYPE_NAMES = {"F32": "FUNCTION_DTYPE_F32", "F64": "FUNCTION_DTYPE_F64", "
                      "F16": "FUNCTION_DTYPE_F16",  # (genfix: core/function_call.mojo declares it, 8192)
                      # lane wiring-rows (parity-main G08 W8): cast sources only (core/function_call.mojo declares them)
                      "I16": "FUNCTION_DTYPE_I16", "U16": "FUNCTION_DTYPE_U16", "U64": "FUNCTION_DTYPE_U64",
-                     "BOOL": "FUNCTION_DTYPE_BOOL"}  # (audit doors-data I)
+                     "BOOL": "FUNCTION_DTYPE_BOOL",  # (audit doors-data I)
+                     "DATETIME_NS": "FUNCTION_DTYPE_DATETIME_NS"}  # (lane caps2-core)
 
 
 def function_imports(functions):
@@ -3166,7 +3175,8 @@ def check_case_arrays(gen, arrays, w):
         elif not all(gen._is_number_word(x) for x in a["data"]):
             gen.problem(w, "array %s's data are numbers (\"inf\" / \"-inf\" / \"nan\" for those)" % a["key"])
             ok = False
-        elif a["dtype"] in ("I32", "I64", "U8", "U32", "I8", "BF16", "BOOL") and not all(gen._is_int(x) for x in a["data"]):
+        elif a["dtype"] in ("I32", "I64", "U8", "U32", "I8", "BF16", "BOOL", "DATETIME_NS") and not all(
+                gen._is_int(x) for x in a["data"]):
             gen.problem(w, "array %s's data are integers (dtype %s)" % (a["key"], a["dtype"]))
             ok = False
     return ok
