@@ -41,6 +41,7 @@ from core.member_schema_run import (
     schema_attribute_read, schema_attribute_copy, schema_attribute_item, schema_attribute_items, schema_attribute_rank,
     SchemaAttributeRead,
 )
+from core.member_schema_run import schema_attribute_given_text  # lane core10 (mechanism 9)
 from core.result_store import ResultArray, ResultNesting
 from core.member_result import RESULT_FORM_CSR
 
@@ -154,6 +155,12 @@ def member_container_result(plan: MemberPlan, record: MemberSchemaRecord, state:
         # lane thin4-core (D1 e): a LIST read's items as one mapping, read item by item (no whole read)
         for j in range(len(a.item_keys)):  # small-loop(the mapping's keys: a handful)
             out.append(_list_item_bytes(plan, record, state, e, which, j, a.item_keys[j].copy()))
+        return out^
+    var given = schema_attribute_given_text(record, e, which)
+    if given.byte_length() > 0:
+        # lane core10 (mechanism 9): a container attribute the state holds only for some forms of its parameter answers
+        # the parameter as given (Conv padding='same'): one rank-0 text field named as the attribute, as None is
+        out.append(_text_scalar(a.name.copy(), given))
         return out^
     var attr = schema_attribute_read(plan, record, state, e, which)
     if attr.none or attr.dtype == MEMBER_NONE:

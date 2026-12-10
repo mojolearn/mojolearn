@@ -266,6 +266,7 @@ from core.member_families import MEMBER_FAMILY_LM_CAUSAL, MEMBER_FAMILY_NN_BLOCK
 from core.member_families import MEMBER_FAMILY_NN_SEQUENTIAL  # lane core8: Sequential.check (nn-gaps)
 # lane core8 (core-audit FOR capi-root2 5): the thin7 / capi-root2 sections' imports, moved here from mid-file
 from core.member_schema_run import schema_attribute_assign  # lane thin7-core (item 2)
+from core.member_schema_run import schema_attribute_given_text  # lane core10 (mechanism 9)
 from core.member_schema_run import schema_attribute_item_shape  # lane thin7-core (item 1 (d), shapes_from)
 from core.function_route_rows import function_rows_route as _check_route_of
 from core.entry_table import entry_ref_call as _check_entry_call
@@ -4826,7 +4827,14 @@ def _estimator_attribute_form_locked(estimator: Int, state: Int, attribute: Int,
         else:
             if which < 0:
                 _ = schema_attribute_index(e, wanted)  # raises: the core's one refusal (thin6-g3 T11)
-            answer = member_present_attribute(entry[].plan, entry[].record, entry[].state, e, which)
+            if e.attributes[which].container != 0 and schema_attribute_given_text(
+                    entry[].record, e, which).byte_length() > 0:
+                # lane core10 (mechanism 9): a container attribute held only for some forms of its parameter answers
+                # the parameter as given (Conv padding='same'), a RESULT of one text field (member_container_result);
+                # was python_capi `_Contained`'s AttributeError -> get_params fallback. Only a when_word attribute scans
+                answer = [PRESENT_RESULT, 0, 1, 0, 0, SCHEMA_DTYPE_TEXT]
+            else:
+                answer = member_present_attribute(entry[].plan, entry[].record, entry[].state, e, which)
             if e.attributes[which].container != 0 and answer[0] != PRESENT_NONE:
                 # lane adapters-thin (rows 3-5): a container attribute is read with mojolearn_estimator_result (the
                 # core's nested RESULT); its None stays PRESENT_NONE. One compare for every other attribute

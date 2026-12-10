@@ -716,6 +716,30 @@ def _shape_of_block(plan: MemberPlan, state: Int, e: SchemaEstimator, which: Int
     return answer^
 
 
+def schema_attribute_given_text(record: MemberSchemaRecord, e: SchemaEstimator, which: Int) -> String:
+    """Lane core10 (core-audit mechanism 9; was python_capi `_Contained`'s AttributeError -> get_params fallback): an
+    attribute named like a constructor parameter that the state holds only for some of the parameter's forms
+    ("when_word": Conv padding as sizes) answers the parameter AS GIVEN when it was given as a text and the condition
+    is unmet ('same' / 'valid'), as origin/main kept the str; "" otherwise (the read goes on: the value, None, or the
+    AttributeError). Only an attribute with a when_word pays the scan of the state's few named values."""
+    ref a = e.attributes[which]
+    if a.when_at < 0 or a.when_at >= len(record.words):
+        return String("")
+    var word = Int(record.words[a.when_at])
+    for k in range(len(a.when_in)):  # small-loop(the values of one attribute's condition, once per read)
+        if a.when_in[k] == word:
+            return String("")
+    if a.when2_at >= 0 and a.when2_at < len(record.words):
+        var word2 = Int(record.words[a.when2_at])
+        for k in range(len(a.when2_in)):  # small-loop(the values of the second condition)
+            if a.when2_in[k] == word2:
+                return String("")
+    for k in range(len(record.keys)):  # small-loop(the state's named values)
+        if record.keys[k] == a.name and record.values[k].kind == SCHEMA_VALUE_TEXT:
+            return record.values[k].text.copy()
+    return String("")
+
+
 def _given_spelling(record: MemberSchemaRecord, a: SchemaAttribute, view: MemberMatrix, first: Int) -> String:
     """Lane leftovers-b (parity-main G07 W2; was the Python adapter's `_SpellingOf`): the text the caller gave the
     parameter `a.spelling_of` when it names the one code of this read up to ASCII case (metric='L2' -> 'L2', as
