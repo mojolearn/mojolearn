@@ -16,7 +16,9 @@ the C library's fields are int64 (the contract's form), widened here ONCE per ca
 (the result outlives the member's arena), split across the host's cores. Python-free; no state.
 
 COST: once per call that asks for such a result: one pass over nnz values, nnz + rows + 1 index words; nothing for
-any other call (the member tests `call.result_sink` once)."""
+any other call (the member tests `call.result_sink` once).
+
+`dense_f32_result` (fix-csmoke audit): a dense fit output a member holds (MEMBER_FIT_OUTPUT_HELD) as one field."""
 from std.memory import unsafe_memcpy
 from std.sys.info import num_physical_cores
 from core.member_abi import MEMBER_F32, MEMBER_I64
@@ -82,3 +84,23 @@ def sparse_csr_result(sink: Int, rows: Int, cols: Int, indptr: Int, indices: Int
     result[].append(ResultArray(String("indices"), MEMBER_I64, 1, nnz, 0, _widen(indices, nnz)))
     result[].append(ResultArray(String("indptr"), MEMBER_I64, 1, rows + 1, 0, _widen(indptr, rows + 1)))
     result[].append(ResultArray(String("shape"), MEMBER_I64, 1, 2, 0, shape^))
+
+
+def dense_f32_result(sink: Int, rows: Int, cols: Int, src: Int) raises:
+    """A FIT OUTPUT THE MEMBER HOLDS (fix-csmoke audit; core/member_abi.mojo MEMBER_FIT_OUTPUT_HELD): the `rows` x
+    `cols` float32 row-major words at `src` (the member's own fit output, computed before it knew a dst) appended as ONE
+    rank-2 field "fit_output" to the result list at `sink`; the caller names it as the method's output. One copy of the
+    words, the copy the member made into a caller's dst before: once per such fit, nothing for any other call."""
+    if sink == 0:
+        raise Error("RuntimeError: mojolearn core: a held fit output has no result list (the caller passes a result)")
+    var count = rows * cols
+    var values = List[UInt8](unsafe_uninit_length=max(count, 0) * 4)  # every byte copied below
+    if count > 0:
+        unsafe_memcpy(dest=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=Int(values.unsafe_ptr())),
+                      src=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=src), count=count * 4)
+    var result = MutPointer[List[ResultArray], MutUntrackedOrigin](unsafe_from_address=sink)
+    var field = ResultArray(String("fit_output"), MEMBER_F32, 2, rows, cols, values^)
+    # rows x 0 (a forecast at h 0, scikit-learn's (n, 0)) is a ZERO-WIDTH field (core/result_store.mojo `zero_width`):
+    # `cols` 0 alone reads as a vector of `rows` values it does not hold
+    field.zero_width = cols == 0
+    result[].append(field^)

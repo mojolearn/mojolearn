@@ -2,7 +2,7 @@ function varargout = spline_filter1d(varargin)
 %SPLINE_FILTER1D  The B-spline prefilter along one axis (scipy.ndimage.spline_filter1d).
 %   [out] = mojolearn.image.spline_filter1d(input, order, axis, output, mode, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
-%     input: an array (labels).
+%     input: an array (labels/U8/U32).
 %     order: Spline order 0 to 5 (int, default 3).
 %     axis: The axis to filter along (int, default -1).
 %     output: Only None (None|array, default null).

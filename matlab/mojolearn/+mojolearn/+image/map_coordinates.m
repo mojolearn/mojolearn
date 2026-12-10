@@ -2,7 +2,7 @@ function varargout = map_coordinates(varargin)
 %MAP_COORDINATES  Interpolate an array at given coordinates (scipy.ndimage.map_coordinates).
 %   [out] = mojolearn.image.map_coordinates(input, coordinates, output, order, mode, cval, prefilter, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
-%     input: an array (labels).
+%     input: an array (labels/U8/U32).
 %     coordinates: an array (labels).
 %     output: Only None (None|array, default null).
 %     order: Spline order 0 to 5 (int, default 3).

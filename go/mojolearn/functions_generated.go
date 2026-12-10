@@ -3878,7 +3878,7 @@ func HostPredictProbaPath(v string) Option { return With("path", Str(v)) }
 var fnImageResize = &function{path: "image.resize"}
 
 // ImageResize is image.resize: Resize an image or a volume to output_shape (skimage.transform.resize; convention 'pil' Pillow's Image.resize, 'area' window means).
-// Its arrays: image (labels).
+// Its arrays: image (labels/U8/U32).
 // Its options: ImageResizeOutputShape, ImageResizeOrder, ImageResizeMode, ImageResizeCval, ImageResizeClip, ImageResizePreserveRange, ImageResizeAntiAliasing, ImageResizeAntiAliasingSigma, ImageResizeConvention, ImageResizeResample, ImageResizeBox, ImageResizeReducingGap, ImageResizeNumericMode, ImageResizeDevice.
 // It returns the function's outputs by name: out (data).
 func ImageResize(image Array, opts ...Option) (Outputs, error) {
@@ -3942,7 +3942,7 @@ func ImageResizeDeviceNone() Option { return With("device", None()) }
 var fnImageRescale = &function{path: "image.rescale"}
 
 // ImageRescale is image.rescale: Scale an image or a volume by scale (skimage.transform.rescale).
-// Its arrays: image (labels).
+// Its arrays: image (labels/U8/U32).
 // Its options: ImageRescaleScale, ImageRescaleOrder, ImageRescaleMode, ImageRescaleCval, ImageRescaleClip, ImageRescalePreserveRange, ImageRescaleAntiAliasing, ImageRescaleAntiAliasingSigma, ImageRescaleChannelAxis, ImageRescaleNumericMode, ImageRescaleDevice.
 // It returns the function's outputs by name: out (data).
 func ImageRescale(image Array, opts ...Option) (Outputs, error) {
@@ -4000,7 +4000,7 @@ func ImageRescaleDeviceNone() Option { return With("device", None()) }
 var fnImageZoom = &function{path: "image.zoom"}
 
 // ImageZoom is image.zoom: Zoom an array with spline interpolation (scipy.ndimage.zoom).
-// Its arrays: input (labels).
+// Its arrays: input (labels/U8/U32).
 // Its options: ImageZoomZoom, ImageZoomOutput, ImageZoomOrder, ImageZoomMode, ImageZoomCval, ImageZoomPrefilter, ImageZoomGridMode, ImageZoomNumericMode, ImageZoomDevice.
 // It returns the function's outputs by name: out (data).
 func ImageZoom(input Array, opts ...Option) (Outputs, error) {
@@ -4046,7 +4046,7 @@ func ImageZoomDeviceNone() Option { return With("device", None()) }
 var fnImageMapCoordinates = &function{path: "image.map_coordinates"}
 
 // ImageMapCoordinates is image.map_coordinates: Interpolate an array at given coordinates (scipy.ndimage.map_coordinates).
-// Its arrays: input (labels); coordinates (labels).
+// Its arrays: input (labels/U8/U32); coordinates (labels).
 // Its options: ImageMapCoordinatesOutput, ImageMapCoordinatesOrder, ImageMapCoordinatesMode, ImageMapCoordinatesCval, ImageMapCoordinatesPrefilter, ImageMapCoordinatesNumericMode, ImageMapCoordinatesDevice.
 // It returns the function's outputs by name: out (data).
 func ImageMapCoordinates(input Array, coordinates Array, opts ...Option) (Outputs, error) {
@@ -4086,7 +4086,7 @@ func ImageMapCoordinatesDeviceNone() Option { return With("device", None()) }
 var fnImageSplineFilter = &function{path: "image.spline_filter"}
 
 // ImageSplineFilter is image.spline_filter: The multidimensional B-spline prefilter (scipy.ndimage.spline_filter).
-// Its arrays: input (labels).
+// Its arrays: input (labels/U8/U32).
 // Its options: ImageSplineFilterOrder, ImageSplineFilterOutput, ImageSplineFilterMode, ImageSplineFilterNumericMode, ImageSplineFilterDevice.
 // It returns the function's outputs by name: out (data).
 func ImageSplineFilter(input Array, opts ...Option) (Outputs, error) {
@@ -4120,7 +4120,7 @@ func ImageSplineFilterDeviceNone() Option { return With("device", None()) }
 var fnImageSplineFilter1d = &function{path: "image.spline_filter1d"}
 
 // ImageSplineFilter1d is image.spline_filter1d: The B-spline prefilter along one axis (scipy.ndimage.spline_filter1d).
-// Its arrays: input (labels).
+// Its arrays: input (labels/U8/U32).
 // Its options: ImageSplineFilter1dOrder, ImageSplineFilter1dAxis, ImageSplineFilter1dOutput, ImageSplineFilter1dMode, ImageSplineFilter1dNumericMode, ImageSplineFilter1dDevice.
 // It returns the function's outputs by name: out (data).
 func ImageSplineFilter1d(input Array, opts ...Option) (Outputs, error) {
@@ -4157,7 +4157,7 @@ func ImageSplineFilter1dDeviceNone() Option { return With("device", None()) }
 var fnImageResampleToSpacing = &function{path: "image.resample_to_spacing"}
 
 // ImageResampleToSpacing is image.resample_to_spacing: Resample a volume from current_spacing to new_spacing as nnU-Net does (separate out-of-plane axis, label mode).
-// Its arrays: data (labels).
+// Its arrays: data (labels/U8/U32).
 // Its options: ImageResampleToSpacingCurrentSpacing, ImageResampleToSpacingNewSpacing, ImageResampleToSpacingIsSeg, ImageResampleToSpacingOrder, ImageResampleToSpacingOrderZ, ImageResampleToSpacingForceSeparateZ, ImageResampleToSpacingSeparateZAnisotropyThreshold, ImageResampleToSpacingChannelAxis, ImageResampleToSpacingNumericMode, ImageResampleToSpacingDevice.
 // It returns the function's outputs by name: out (data).
 func ImageResampleToSpacing(data Array, opts ...Option) (Outputs, error) {

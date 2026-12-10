@@ -593,12 +593,12 @@
      ]},
 
     {"name": "p3seqss_nonlinear_case_ekf",
-     "fixture": "capi/tests/smoke_p3seqss.h:229-251 ssq_nonlinear_case: ExtendedKalmanFilter(observation_model='range_bearing', sensor_position=(-10.0, 0.0)) (statespace.py:307-309) filter of the docstring's three steps [[10, 0], [10.5, 0.05], [11.1, 0.1]]: means 3 x 4, covariances 3 x 16, all finite",
+     "fixture": "capi/tests/smoke_p3seqss.h:229-251 ssq_nonlinear_case: ExtendedKalmanFilter(observation_model='range_bearing', sensor_position=(-10.0, 0.0)) (statespace.py:307-309) filter of the docstring's three steps [[10, 0], [10.5, 0.05], [11.1, 0.1]]: means 3 x 4, covariances 3 x 4 x 4 (Python's (T, n, n); the core answers the member-ranked field at rank 3; lane fix-csmoke: the case kept the C hand test's flat 3 x 16), all finite",
      "estimator": "ExtendedKalmanFilter",
      "construct": [{"param": "observation_model", "kind": "str", "value": "range_bearing"}, {"param": "sensor_position", "kind": "numbers", "value": [-10.0, 0.0]}],
      "calls": [
        {"method": "filter", "arrays": [{"key": "X", "dtype": "F32", "rows": 3, "cols": 2, "data": [10.0, 0.0, 10.5, 0.05, 11.1, 0.1]}],
-        "expect": [{"of": "filtered_state_means", "shape": [3, 4], "finite": true}, {"of": "filtered_state_covariances", "shape": [3, 16], "finite": true}]}
+        "expect": [{"of": "filtered_state_means", "shape": [3, 4], "finite": true}, {"of": "filtered_state_covariances", "shape": [3, 4, 4], "finite": true}]}
      ]},
 
     {"name": "p3seqss_nonlinear_case_ukf",

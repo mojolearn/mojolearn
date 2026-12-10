@@ -861,8 +861,16 @@ def _out_ref(case, ref, what, call):
 PAIRS = "<pairs>"
 
 
+#: a field of a NESTED answer: a tuple's or list's item by its number, then its own fields ("0", "1.seed", "2.0"):
+#: the core nests a method's tuple / list answer (core10 K1-K5; the first run's RESULT of Generator.dropout held the
+#: fields 0, 1.seed, 1.stream, ...), which the manifest's flat output names do not spell. The runner finds the field
+#: at run time or fails the case; the validator cannot know the nesting, so it takes the path's form.
+NESTED_RE = re.compile(r"^[0-9]+(\.[A-Za-z0-9_]+)*$")
+
+
 def _has_output(names, name):
-    return names is None or name in names or (PAIRS in names and PAIRS_RE.match(name) is not None)
+    return names is None or name in names or (PAIRS in names and PAIRS_RE.match(name) is not None) \
+        or NESTED_RE.match(name) is not None
 
 
 def _selection(case, x, prefix, call):
@@ -1220,6 +1228,11 @@ def _call(case, c, index, man):
             positions = _positions_of(m["outputs"])
             if {"train", "test"} <= outputs:
                 outputs |= {PAIRS}  # a split's pairs fields "<j>.0" / "<j>.1"
+            if m.get("python_ragged_output"):
+                # (fix wave 2026-12-10: a ragged output is answered CUT by its counts, one field per row named by the
+                # row's number, "0", "1", ... (core/member_result.mojo `member_result_cut_by`; the first run's RESULT
+                # of MultiLabelBinarizer.inverse_transform held the fields 0, 1): an expectation names a row)
+                outputs = None
     elif op == "attribute":
         name = c["attribute"]
         if not isinstance(name, str) or not name:

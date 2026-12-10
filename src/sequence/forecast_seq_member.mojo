@@ -132,8 +132,9 @@ from core.member_abi import (
     MEMBER_CAN_FORECAST, MEMBER_GIL_FREE, MEMBER_SERIES_MAJOR, MEMBER_FIT_CHECKED, MEMBER_HOME_HOST,
     MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE,
     MEMBER_BORROWS_FIT, MEMBER_EXPORT_OWN, MEMBER_FIT_OPTIONS, MEMBER_I32,
-    member_publish, member_call_from_spans, member_unsupported,
+    member_publish, member_call_from_spans, member_unsupported, MEMBER_FIT_OUTPUT_HELD,
 )
+from core.sparse_result import dense_f32_result  # fix-csmoke audit: forecast(y, h)'s held output (a leaf module)
 from core.member_families import MEMBER_FAMILY_FORECAST_SEQ
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
@@ -504,7 +505,22 @@ def _fit(slot: _SlotP, call: _CallP) raises:
         # the predict of forecast(y, h) on the state just fitted: `y` was the series (read in place by the state, the
         # caller's views stay alive through this call), not an info rows buffer for the predict
         call[].y = MemberMatrix()
+        # fix-csmoke audit (MEMBER_FIT_OUTPUT_HELD; was refused in every adapter: "the output of <forecaster>.predict is
+        # not sized before the call"): forecast(y, h) asked with NO dst writes its series x h forecast into words held
+        # here (the size `_predict_named` checks: the fitted series, h) and appends them to the caller's result list.
+        # One allocation and one copy, once per such call; a call given a dst pays one Bool
+        var held = List[Float32]()
+        var sink = 0
+        if not call[].dst.given() and call[].result_sink != 0:
+            var h_held = max(Int(_F64P(unsafe_from_address=call[].params)[0]), 0)
+            held = List[Float32](length=max(slot[].batch * h_held, 1), fill=0.0)
+            call[].dst = MemberMatrix(Int(held.unsafe_ptr()), slot[].batch, h_held, MEMBER_F32)
+            sink = call[].result_sink
         _predict_named(slot, call, String("forecast"))
+        if sink != 0:
+            dense_f32_result(sink, call[].dst.rows, call[].dst.cols, Int(held.unsafe_ptr()))
+            call[].dst = MemberMatrix()  # the held words are this frame's: never left named past the call
+        _ = len(held)  # written through call.dst above
 
 
 def _theta_run(slot: _SlotP, call: _CallP, h: Int) raises:
@@ -899,7 +915,8 @@ def _forecast_seq_member(operation: Int, address: Int) raises -> Int:
         # store has its own lock; the sequence image's registries have theirs
         # and its contexts are used only under the device-work lock. So its C
         # calls take no process lock.
-        return _capabilities() | MEMBER_GIL_FREE | borrows
+        # fix-csmoke audit: forecast(y, h) holds its output when asked with no dst (`_fit`, MEMBER_FIT_OUTPUT_HELD)
+        return _capabilities() | MEMBER_GIL_FREE | borrows | MEMBER_FIT_OUTPUT_HELD
     if operation == MEMBER_OP_NEW:
         _new(call)
         return 0

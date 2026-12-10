@@ -1112,7 +1112,7 @@ pub const MOJOLEARN_VERIFY_OUTCOME_UNSTABLE: i64 = 5;
 /// `#define MOJOLEARN_ESTIMATOR_COUNT` of the header.
 pub const MOJOLEARN_ESTIMATOR_COUNT: i64 = 435;
 /// the schema hash (mojolearn_core_schema_hash() of a library built from the same schema)
-pub const MOJOLEARN_SCHEMA_HASH: i64 = 109855799802656860;
+pub const MOJOLEARN_SCHEMA_HASH: i64 = 968229814308663088;
 /// the fit notices of a state (core/member_notices.mojo): the codes of MOJOLEARN_BLOCK_NOTICES' triples
 /// [code, a, b]; mojolearn_estimator_notice gives each warning's category and text (core/member_notice_text
 /// .mojo, the Python door's words)
@@ -6979,7 +6979,13 @@ extern "C" {
     /// known only after the fit): the flags' query field is the method's *fit_output (mojolearn_estimator_method), no dst,
     /// result may NOT be NULL; every other fit is mojolearn_member_fit's, except a plain fit (query 0) given KEYWORDS
     /// (n_keywords > 0, ESTIMATOR values through handles: mojolearn_member_fit has no handles) or its keyword arrays
-    /// (n_arrays > 0), taken here with result NULL. A TEXT y (MOJOLEARN_DTYPE_TEXT, y_rows x 1) is
+    /// (n_arrays > 0), taken here with result NULL. ANY fit_output (fit_transform, fit_predict) asked here with n_dst 0
+    /// and result not NULL is sized, allocated and kept by the core as the RESULT field named as the method's output (ABI
+    /// 11's rule for a fit); mojolearn_member_output_form answers a fit output whose width only its fit decides
+    /// (OneHotEncoder's categories, a binarizer's classes; a forecaster's forecast(y, h), sized by h and the fitted series)
+    /// as MOJOLEARN_CALL_FORM_RESULT, rank 0, cols 0, dtype -1; the core fits ONCE (the fit holds its own output, or its
+    /// operation runs on the fitted state): ask it
+    /// this way. A TEXT y (MOJOLEARN_DTYPE_TEXT, y_rows x 1) is
     /// SCORE's or TRANSFORM's (a label transformer, a splitter). The keywords:
     /// n_keywords values (kinds, numbers, integers, texts, tuples, handles as mojolearn_estimator_new_with_handles) named by
     /// keywords[i], or, with keywords NULL, the method's parameters in their documented order (the first n_keywords of

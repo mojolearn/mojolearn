@@ -95,8 +95,9 @@ from core.member_abi import (
     MEMBER_CAN_IMPORT, MEMBER_IMPORT_DONE,
     MEMBER_GIL_FREE, MEMBER_HOME_HOST, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX,
     MEMBER_EXPORT_OWN, MEMBER_FIT_OPTIONS, MEMBER_FAMILY_QUERY, MEMBER_SEEDS_LENT,
-    member_call_from_spans, member_unsupported,
+    member_call_from_spans, member_unsupported, MEMBER_FIT_OUTPUT_HELD,
 )
+from core.sparse_result import dense_f32_result  # fix-csmoke audit: forecast(y, h)'s held output (a leaf module)
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
@@ -1052,9 +1053,25 @@ def _fit(slot: _SlotP, call: _CallP) raises:
             raise Error("TypeError: _Croston.forecast() missing 1 required positional argument: 'h'")
         if forecast:
             call[].x = MemberMatrix()
+        # fix-csmoke audit (MEMBER_FIT_OUTPUT_HELD; was refused in every adapter: "the output of CrostonClassic.predict
+        # is not sized before the call"): forecast(y, h) asked with NO dst writes its series x h forecast into words
+        # held here (the size its own checks name: y's series, h) and appends them to the caller's result list; a
+        # refused h still refuses before the fit is committed (`_croston_fit`). One allocation and one copy, once per
+        # such call; a call given a dst pays one Bool
+        var held = List[Float32]()
+        var sink = 0
+        if forecast and not call[].dst.given() and call[].result_sink != 0:
+            var h_held = max(Int(_option(call, 0)), 0)
+            held = List[Float32](length=max(call[].y.rows * h_held, 1), fill=0.0)
+            call[].dst = MemberMatrix(Int(held.unsafe_ptr()), call[].y.rows, h_held, MEMBER_F32)
+            sink = call[].result_sink
         _croston_fit(slot, call, forecast)
         if forecast:
             _croston_predict(slot, call, String("forecast"))
+        if sink != 0:
+            dense_f32_result(sink, call[].dst.rows, call[].dst.cols, Int(held.unsafe_ptr()))
+            call[].dst = MemberMatrix()  # the held words are this frame's: never left named past the call
+        _ = len(held)  # written through call.dst above
         return
     if call[].fit_output != 0:
         member_unsupported(_class(kind), call[].fit_output)
@@ -1682,7 +1699,12 @@ def _forecast_x_member(operation: Int, address: Int) raises -> Int:
         # registries locked, its contexts under the device-work lock), the Holt-Winters resident registry
         # (holtwinters/resident_state.mojo) has its lock word and hands out views, the resident mint is one
         # compare-exchange (below), the store has its lock. So its C calls take no process lock.
-        return _capabilities() | MEMBER_GIL_FREE
+        var mask = _capabilities() | MEMBER_GIL_FREE
+        if call[].state != 0 and _croston(_SlotP(unsafe_from_address=_lookup(call[].state))[].kind):
+            # fix-csmoke audit: Croston's forecast(y, h) holds its output when asked with no dst (`_fit`); kind-exact,
+            # read once per construction
+            mask |= MEMBER_FIT_OUTPUT_HELD
+        return mask
     if operation == MEMBER_OP_NEW:
         _new(call)
         return 0

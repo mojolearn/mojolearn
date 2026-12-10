@@ -300,6 +300,14 @@ comptime MEMBER_X_FP_WORDS = 68719476736  # 2^36
 #: "TWO-STATE CALLS", mirrored there as PROCESS_LOCK_STATE_LOCKED). Carried by a kind no other state keeps a handle
 #: of and that keeps none of another's (Generator, Sequential: the design in core10-RESULT.md "Item 5")
 comptime MEMBER_STATE_LOCKED = 137438953472  # 2^37
+#: fix-csmoke audit (a CAPABILITY bit, never a call flag; the call word's 2^38 is MEMBER_SEEDS_LENT, another word): THE FIT
+#: HOLDS ITS OWN OUTPUT. A kind whose fit output is not its fitted state's operation over the training rows
+#: (TargetEncoder's cross-fitted encoding, IterativeImputer's last imputation round) and whose width only its fit
+#: decides: given a FIT with `fit_output` and NO dst (`dst` not given) and `result_sink` set, it appends that output as
+#: ONE rank-2 field (core/sparse_result.mojo `dense_f32_result`) to the caller's result list instead of writing a dst.
+#: The C root's fit output asked with no dst (capi/mojolearn_core_capi.mojo `_fit_output_result`) then fits ONCE. A
+#: kind without it whose width its fit decides is fitted once and its operation run on the fitted state
+comptime MEMBER_FIT_OUTPUT_HELD = 274877906944  # 2^38 (capability)
 
 #: `call.out_dtype` after MEMBER_OP_OUTPUTS: the member did not say.
 comptime MEMBER_DTYPE_UNSAID = -1

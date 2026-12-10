@@ -237,7 +237,7 @@ static void p3g_louvain(void) {
     p3g_descriptor(longer, g.n, g.nnz + 1, g.data, MOJOLEARN_DTYPE_F32, g.indices, MOJOLEARN_DTYPE_I32, g.indptr,
                    MOJOLEARN_DTYPE_I64, 0);
     REFUSED(p3g_fit_sparse(family, state, longer, g.n, 0, NULL), "Louvain CSR with nnz != indptr[n]");
-    EXPECT_TEXT("the CSR adjacency's indices must hold indptr[n] entries");
+    EXPECT_TEXT("ValueError: the CSR adjacency's indices must hold indptr[n] entries");
     /* a refused fit keeps the last one: the pattern fit's labels */
     CHECK(p3g_cliques_labels_ok(b, p3g_labels(est, state, b, P3G_N)), "Louvain: a refused fit changed labels_");
     OK(mojolearn_member_free(family, state));

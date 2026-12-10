@@ -2,7 +2,7 @@ function varargout = spline_filter(varargin)
 %SPLINE_FILTER  The multidimensional B-spline prefilter (scipy.ndimage.spline_filter).
 %   [out] = mojolearn.image.spline_filter(input, order, output, mode, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
-%     input: an array (labels).
+%     input: an array (labels/U8/U32).
 %     order: Spline order 0 to 5; orders 0 and 1 return the input's values (int, default 3).
 %     output: Only None (None|array, default null).
 %     mode: The boundary the coefficients assume (str, default "mirror").

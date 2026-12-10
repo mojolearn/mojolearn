@@ -4524,7 +4524,7 @@ end # @eval AdaptersH5ad
 
 Resize an image or a volume to output_shape (skimage.transform.resize; convention 'pil' Pillow's Image.resize, 'area' window means).
 
-- `image`: an array (labels).
+- `image`: an array (labels/U8/U32).
 - `output_shape` (required): The output's lengths; one fewer than the image's axes keeps the last (channel) axis.
 - `order` (default `nothing`): Spline order 0 to 5 (None: 1; checked by the entry in skimage's words).
 - `mode` (default `"reflect"`): How the input is extended beyond its edges (skimage only): 'constant', 'edge', 'symmetric', 'reflect' or 'wrap', read by the entry (skimage's words for another name; under 'pil' / 'area' any name but 'reflect' is a skimage option).
@@ -4549,7 +4549,7 @@ resize(image; output_shape, order = Mojolearn._UNSET, mode = Mojolearn._UNSET, c
 
 Scale an image or a volume by scale (skimage.transform.rescale).
 
-- `image`: an array (labels).
+- `image`: an array (labels/U8/U32).
 - `scale` (required): One factor for every spatial axis, or one per spatial axis (a one-item sequence is one factor, as Python reads it).
 - `order` (default `nothing`): Spline order 0 to 5 (None: 1).
 - `mode` (default `"reflect"`): How the input is extended beyond its edges: 'constant', 'edge', 'symmetric', 'reflect' or 'wrap' (read by the entry with skimage's words).
@@ -4571,7 +4571,7 @@ rescale(image; scale, order = Mojolearn._UNSET, mode = Mojolearn._UNSET, cval = 
 
 Zoom an array with spline interpolation (scipy.ndimage.zoom).
 
-- `input`: an array (labels).
+- `input`: an array (labels/U8/U32).
 - `zoom` (required): The factor along each axis: a number for all, or a sequence of one per axis (a one-item sequence for a rank above 1 is refused, as scipy refuses it).
 - `output` (default `nothing`): Only None: the result is a new float32 array.
 - `order` (default `3`): Spline order 0 to 5 (checked by the entry in scipy's words).
@@ -4591,7 +4591,7 @@ zoom(input; zoom, output = Mojolearn._UNSET, order = Mojolearn._UNSET, mode = Mo
 
 Interpolate an array at given coordinates (scipy.ndimage.map_coordinates).
 
-- `input`: an array (labels).
+- `input`: an array (labels/U8/U32).
 - `coordinates`: an array (labels).
 - `output` (default `nothing`): Only None.
 - `order` (default `3`): Spline order 0 to 5.
@@ -4610,7 +4610,7 @@ map_coordinates(input, coordinates; output = Mojolearn._UNSET, order = Mojolearn
 
 The multidimensional B-spline prefilter (scipy.ndimage.spline_filter).
 
-- `input`: an array (labels).
+- `input`: an array (labels/U8/U32).
 - `order` (default `3`): Spline order 0 to 5; orders 0 and 1 return the input's values.
 - `output` (default `nothing`): Only None.
 - `mode` (default `"mirror"`): The boundary the coefficients assume.
@@ -4626,7 +4626,7 @@ spline_filter(input; order = Mojolearn._UNSET, output = Mojolearn._UNSET, mode =
 
 The B-spline prefilter along one axis (scipy.ndimage.spline_filter1d).
 
-- `input`: an array (labels).
+- `input`: an array (labels/U8/U32).
 - `order` (default `3`): Spline order 0 to 5.
 - `axis` (default `-1`): The axis to filter along.
 - `output` (default `nothing`): Only None.
@@ -4643,7 +4643,7 @@ spline_filter1d(input; order = Mojolearn._UNSET, axis = Mojolearn._UNSET, output
 
 Resample a volume from current_spacing to new_spacing as nnU-Net does (separate out-of-plane axis, label mode).
 
-- `data`: an array (labels).
+- `data`: an array (labels/U8/U32).
 - `current_spacing` (required): The voxel size along each spatial axis: a number for all, or a sequence of one per spatial axis.
 - `new_spacing` (required): The target voxel size along each spatial axis: a number for all, or a sequence of one per spatial axis.
 - `is_seg` (default `false`): The values are segmentation labels.

@@ -48,7 +48,7 @@ from core.member_schema_hooks import schema_hooks_dispatch
 
 comptime SCHEMA_ESTIMATOR_COUNT = 435
 # The schema hash (tools/ops/gen_member_schema.py `schema_hash`; capi mojolearn_core_schema_hash).
-comptime SCHEMA_HASH = 109855799802656860
+comptime SCHEMA_HASH = 968229814308663088
 # The package version (capi/VERSION.txt; lane P3-F9).
 comptime SCHEMA_PACKAGE_VERSION: StaticString = "0.9.1"
 # The fit flags an estimator or a union form ORs into a staged fit's call.flags (C19), read from the
@@ -50011,6 +50011,7 @@ def _estimator_76() -> SchemaEstimator:
     m1.sparse_rule = 0
     e.methods.append(m1^)
     var m2 = SchemaMethod("predict_proba", 5, 0, 1, 1, 1, 0)
+    m2.list_attribute = 10
     m2.shape_form = 2
     m2.sparse_rule = 0
     e.methods.append(m2^)
@@ -50074,11 +50075,14 @@ def _estimator_76() -> SchemaEstimator:
     a7.texts.append("sequential")
     a7.texts.append("parallel_groves")
     e.attributes.append(a7^)
-    var a8 = SchemaAttribute("n_classes_", 3, 0, 2, 0, 3)
+    var a8 = SchemaAttribute("n_classes_", 0, 88, 0, 1, 3)
+    a8.present_bits = 1
     e.attributes.append(a8^)
     var a9 = SchemaAttribute("classes_", 5, 0, 0, 1, -1)
     a9.container = 2
     e.attributes.append(a9^)
+    var a10 = SchemaAttribute("n_classes_per_output_", 0, 87, 0, 1, 3)
+    e.attributes.append(a10^)
     return e^
 
 

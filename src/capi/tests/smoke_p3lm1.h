@@ -68,7 +68,10 @@ static int64_t lm1_field(int64_t result, const char *name, void *buf, int64_t ca
     *dtype = -1;
     if (mojolearn_result_get(result, name, NULL, 0, -1, &rows, &cols, dtype) != 0) return -1;
     int64_t count = rows * (cols > 0 ? cols : 1);
-    int64_t width = (*dtype == MOJOLEARN_DTYPE_U8) ? 1 : (*dtype == MOJOLEARN_DTYPE_I32 ? 4 : 8);
+    /* (a TEXT field: rows values, cols its BYTE count: mojolearn_core.h mojolearn_result_get) */
+    int64_t width = (*dtype == MOJOLEARN_DTYPE_U8 || *dtype == MOJOLEARN_DTYPE_TEXT) ? 1
+                  : (*dtype == MOJOLEARN_DTYPE_I32 ? 4 : 8);
+    if (*dtype == MOJOLEARN_DTYPE_TEXT) count = cols > 0 ? cols : 0;
     CHECK(count >= 0 && count * width <= cap, "RESULT field %s: %lld elements do not fit", name, (long long)count);
     if (count < 0 || count * width > cap) return -1;
     if (count > 0 && mojolearn_result_get(result, name, buf, count * width, -1, &rows, &cols, dtype) != 0) return -1;
@@ -93,11 +96,13 @@ static int64_t lm1_ints(int64_t result, const char *name, int64_t *out, int64_t 
     return count;
 }
 
-/* a U8 RESULT field as a NUL-ended string in buf (cap bytes); its byte count, -1 when refused */
+/* a text RESULT field as a NUL-ended string in buf (cap bytes); its byte count, -1 when refused. lane fix-hand: the
+   core answers a "utf8" / "json" U8 output as ONE TEXT value (lane thin2-core row 32, core/function_call.mojo and
+   core/member_host_door.mojo `_method_text_forms`: was every adapter's decoding), so TEXT is the form asked */
 static int64_t lm1_bytes(int64_t result, const char *name, char *buf, int64_t cap) {
     int64_t dtype = -1;
     int64_t count = lm1_field(result, name, buf, cap - 1, &dtype);
-    CHECK(count < 0 || dtype == MOJOLEARN_DTYPE_U8, "RESULT field %s has dtype %lld (expected U8)", name,
+    CHECK(count < 0 || dtype == MOJOLEARN_DTYPE_TEXT, "RESULT field %s has dtype %lld (expected TEXT)", name,
           (long long)dtype);
     buf[count >= 0 ? count : 0] = 0;
     return count;

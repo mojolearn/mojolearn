@@ -15,6 +15,7 @@ route from the entries its loaded images published (cited per row), here from th
              (glm/host/logistic_native_host.mojo,                   (x_metrics: the program QNRegressor's
              glm/logistic_native_device.mojo)                       own score runs)
   XLINEAR    x_linear_ops_host_v1 / x_linear_ops_device_v1          metrics_r2_host_v1 / _device_v1         0
+             fourth: base_helpers_host_v1 / base_helpers_device_v1 (the base helper table the split path reads)
   SGD        the same as XLINEAR                                    the same as XLINEAR                     0
   CD         solver_ops_host_v1 / solver_ops_device_v1              metrics_program_host_v1 / _device_v1    0
   LINEARSVM  linear_svc_host_v1 / linear_svc_device_v1              metrics_program_host_v1 / _device_v1    rows | multiclass
@@ -94,6 +95,9 @@ from x_linear.sgd_member import sgd_member_v2
 from x_linear.linear_entry_table_ext import XL_OPERATION_COUNT
 from x_linear.ops_entry_host import x_linear_ops_host_v1
 from x_linear.ops_entry_device import x_linear_ops_device_v1
+from core.base_entry_table import BH_OP_COUNT  # lane fix-verify: the XLinear route's base helper table (`fourth`)
+from core.base_helpers_host import base_helpers_host_v1
+from core.base_helpers_device import base_helpers_device_v1
 # Cd: ElasticNet, Lasso (the coordinate-descent solver entry)
 from x_linear.cd_member import cd_member_v2
 from solver.solver_entry_table import SV_OPERATION_COUNT
@@ -135,12 +139,20 @@ def logistic_route_row(mode: Int, vendor: Int, entry: NativeDescriptorCall, mult
 
 
 @always_inline
-def xlinear_route_row(mode: Int, vendor: Int, entry: NativeDescriptorCall, r2: NativeDescriptorCall) -> DeviceRoute:
-    """The XLinear and Sgd members: the x_linear operations entry (`entry`) and the metrics R^2 entry (`fifth`)."""
+def xlinear_route_row(mode: Int, vendor: Int, entry: NativeDescriptorCall, r2: NativeDescriptorCall,
+                      helpers: NativeDescriptorCall) -> DeviceRoute:
+    """The XLinear and Sgd members: the x_linear operations entry (`entry`), the metrics R^2 entry (`fifth`) and the
+    base helper table (`fourth`: the split path's fold ids and row gathers, x_linear/door_run.mojo XlRidgeCvRequest
+    `helpers`). Lane fix-verify (round 1: identity.doors.ridgecv-splitter refused "MEMBER_SPLITS_GIVEN needs ... the
+    route's helper table (fourth)", identity.doors.ridgecv-int-weighted "RidgeCV's split path needs the route's helper
+    table (fourth)"): the deleted Python door handed the table it resolved from its base binding; no row here did, so
+    RidgeCV with a splitter, a weighted integer cv and the CV classifiers' given splits were refused on every column."""
     var route = DeviceRoute(member_route_row_device(vendor))
     route.mode = mode
     route.vendor = vendor
     route.entry = EntryRef(entry, entry_ref_word(mode, vendor, XL_OPERATION_COUNT))
+    route.fourth = EntryRef(helpers, entry_ref_word(mode, vendor, BH_OP_COUNT))
+    route.has_fourth = True
     _score_slot(route, r2, MR_OP_COUNT)
     return route^
 
@@ -210,7 +222,7 @@ def fam2a_route(family: Int, device: Int, mode: Int, vendor: Int) raises -> Memb
             route = logistic_route_row(m, v, qn_host_native_v1, QnHostKernels.multiclass(),
                 seam_metrics_program_host())
         elif family == MEMBER_FAMILY_XLINEAR or family == MEMBER_FAMILY_SGD:
-            route = xlinear_route_row(m, v, x_linear_ops_host_v1, seam_metrics_r2_host())
+            route = xlinear_route_row(m, v, x_linear_ops_host_v1, seam_metrics_r2_host(), base_helpers_host_v1)
         elif family == MEMBER_FAMILY_CD:
             route = cd_route_row(m, v, solver_ops_host_v1, seam_metrics_program_host())
         else:
@@ -221,7 +233,7 @@ def fam2a_route(family: Int, device: Int, mode: Int, vendor: Int) raises -> Memb
             route = logistic_route_row(m, v, qn_device_native_v1, QnDeviceKernels.multiclass(),
                 seam_metrics_program_device())
         elif family == MEMBER_FAMILY_XLINEAR or family == MEMBER_FAMILY_SGD:
-            route = xlinear_route_row(m, v, x_linear_ops_device_v1, seam_metrics_r2_device())
+            route = xlinear_route_row(m, v, x_linear_ops_device_v1, seam_metrics_r2_device(), base_helpers_device_v1)
         elif family == MEMBER_FAMILY_CD:
             route = cd_route_row(m, v, solver_ops_device_v1, seam_metrics_program_device())
         else:

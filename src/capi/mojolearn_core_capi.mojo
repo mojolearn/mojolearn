@@ -332,6 +332,11 @@ from core.member_present import PRESENT_NONE, PRESENT_RESULT  # lane adapters-th
 from core.member_container_result import member_container_result  # lane adapters-thin (rows 3-5)
 from core.member_present import member_present_keeps_label_dtype  # lane doors-data D1
 from core.member_present_entry import member_present_output, member_present_output_into, PRESENT_CALL_RESULT
+from core.member_present_entry import member_present_width_after_fit  # lane fix-csmoke: `_fit_output_result`
+from core.member_host_door import member_host_pending_fit_refuse  # lane fix-csmoke: `_fit_output_result`
+from core.member_abi import member_dtype_bytes  # lane fix-csmoke: `_fit_output_result`'s held dst
+from core.member_abi import MEMBER_FIT_OUTPUT_HELD  # fix-csmoke audit: `_fit_output_after_fit`, one fit
+from core.result_store import result_zero_width  # lane fix-csmoke: a zero-width fit output's field
 from core.member_result import member_result_form, member_result_text_labels
 from core.member_result import member_result_reshape  # lane thin4-core (D1 a): a RESULT answer in X's terms
 from core.member_result import member_result_cut_by  # lane thin4-core (D1 d): a RESULT attribute's split_fields
@@ -1991,7 +1996,10 @@ def _array_one_refusal(entry: MemberStatePtr, keys: List[String]) raises:
         return
     var m = -1
     try:
-        m = _method_index(entry[].record, MEMBER_OP_FIT, -1)
+        # lane fix-csmoke (round 1: core10.eval_set_two_pairs answered the member's "eval_set must be (X_eval, y_eval) or
+        # a one-pair list"): the plain fit is the FIT method of fit_output 0 (`_method_index` matches a FIT by its
+        # fit_output); asked with -1 it found none and this refusal never ran
+        m = _method_index(entry[].record, MEMBER_OP_FIT, 0)
     except:
         return  # (no fit method in the schema: the block's own refusal stands)
     if m < 0:
@@ -2187,35 +2195,135 @@ def _lifts_groups(m: SchemaMethod) -> Bool:
     return False
 
 
-def _fit_text_labels(entry: MemberStatePtr, mut call: MemberCall, query: Int, rows: Int, cols: Int, steps: Int,
-                     named: _Named, mut kept: List[ResultArray]) raises -> Bool:
-    """A FIT OUTPUT OF CLASS CODES on TEXT labels (lane core-labels-out W5, row 5: fit_predict of a fit on TEXT labels):
-    when its presented form (core/member_present_entry.mojo `member_present_output`, the fit ask) is a RESULT, the fit
-    runs into a held int32 dst and the codes are answered as a TEXT field of the labels themselves
-    (core/member_result.mojo `member_result_text_labels`); False (nothing run) for any other fit output. Once per such
-    fit."""
+def _fit_output_after_fit(entry: MemberStatePtr, mut call: MemberCall, query: Int, rows: Int, cols: Int,
+                          named: _Named, var name: String, mut kept: List[ResultArray]) raises:
+    """A FIT OUTPUT WHOSE WIDTH ONLY THE FIT DECIDES, asked with no dst (`_fit_output_result`), in ONE fit (fix-csmoke
+    audit: the lane fitted twice). A kind with MEMBER_FIT_OUTPUT_HELD (its fit output is not its operation over the
+    training rows: TargetEncoder's cross-fitted encoding, IterativeImputer's last imputation round) is fitted once with
+    `query`, no dst and `call.result_sink`, and appends its output as one field, kept under `name`. Any other kind (its
+    member's fit_output body is its operation run after its fit: OneHotEncoder, SimpleImputer, a one-hot
+    KBinsDiscretizer, VarianceThreshold, HighlyVariableGenes, LabelBinarizer, MultiLabelBinarizer, PCA with
+    n_components None / a fraction / 'mle', TruncatedSVD, a random projection's 'auto') is fitted once with no output,
+    then its operation runs on the fitted state over the views the C root admitted, sized and allocated from that state
+    (`member_host_call_result`, the ABI 11 body), its field kept under `name`. Once per such fit."""
+    if (entry[].record.mask & MEMBER_FIT_OUTPUT_HELD) != 0:
+        var held = List[ResultArray]()
+        call.fit_output = query
+        call.dst = MemberMatrix()
+        call.result_sink = Int(MutPointer(to=held))
+        try:
+            member_state_fit(entry, call, MEMBER_OP_FIT, rows, cols, named.keys, named.values)
+        finally:
+            call.result_sink = 0  # the list is this frame's: never left named past the fit
+        if len(held) != 1:
+            raise Error("RuntimeError: mojolearn core: " + entry[].record.name + "'s fit kept no output for its fit "
+                + "output " + String(query))
+        var field = held.pop()
+        field.name = name^
+        kept.append(field^)
+        return
+    # the views the C root admitted, read before the fit (the fit door replaces call.x / call.y by its casts, which live
+    # in its own frame); y's matrix mark is the fit's word (member_state_fit takes it off its own view)
+    var x_view = call.x
+    var y_view = call.y
+    y_view.dtype = y_view.dtype & ~MEMBER_Y_MATRIX
+    call.fit_output = 0
+    call.dst = MemberMatrix()
+    member_state_fit(entry, call, MEMBER_OP_FIT, rows, cols, named.keys, named.values)
+    # the operation on the state as the fit left it (a waiting set_params may have replaced it: the entry's words)
+    var op = MemberCall(entry[].plan.route, entry[].state)
+    op.x = x_view
+    op.y = y_view
+    op.scope = call.scope
+    op.devices = call.devices
+    op.device_count = call.device_count
+    var first = len(kept)
+    member_host_call_result(entry[].plan, entry[].record, query, op, List[String](), List[SchemaValue](), kept)
+    if len(kept) > first:
+        kept[first].name = name^  # the fit method's output name (fit_transform's), not the operation's
+
+
+def _fit_output_result(entry: MemberStatePtr, mut call: MemberCall, query: Int, rows: Int, cols: Int, steps: Int,
+                       named: _Named, mut kept: List[ResultArray]) raises:
+    """A FIT OUTPUT (fit_transform, fit_predict: fit_output `query`) ASKED WITH NO DST AND A RESULT, of a fit method
+    whose outputs are not a RESULT (lane fix-csmoke, round 1: 52 member cases refused "<Estimator> has no fit method
+    with fit_output N whose outputs are a RESULT", and every adapter's fit_transform of a width its fit decides refused
+    "... output width is known after its fit"). The ABI 11 rule (no output buffers and a RESULT asked: the core sizes,
+    allocates and keeps every output) applied to a fit, the two-call protocol every adapter runs, run once in the core:
+    - its presented form (core/member_present_entry.mojo `member_present_output`, the fit ask: the settings and THIS
+      input) gives the size: the fit runs into a held dst of that size and dtype, kept as the RESULT field named as
+      the method's output, at the form's rank and extents;
+    - TEXT labels (lane core-labels-out W5, row 5: fit_predict of a fit on TEXT labels): the fit runs into a held int32
+      dst and the codes are answered as a TEXT field of the labels themselves (`member_result_text_labels`);
+    - a width only the fit decides (`member_present_width_after_fit`: OneHotEncoder's categories, VarianceThreshold's
+      kept columns, a binarizer's classes, TargetEncoder's target outputs): ONE FIT (fix-csmoke audit: the lane ran a
+      plain fit to size and then the fit of the output, two fits of one public call; Care). A kind whose fit output is
+      its own (MEMBER_FIT_OUTPUT_HELD: TargetEncoder's cross-fitting, IterativeImputer's last round) is fitted once
+      with `query`, no dst and the result list as `result_sink`, and appends that output itself (core/sparse_result.mojo
+      `dense_f32_result`); every other such kind, whose fit output is its operation over the training rows (the
+      member's own fit_output body runs that operation after its fit), is fitted once with no output and its
+      operation run on the fitted state into a dst the core sizes from that state (`member_host_call_result`, the
+      ABI 11 body). Paid only by such a fit output asked without a dst (its size is unknown to every caller before
+      the fit).
+    Once per such fit; no other call pays anything (the C root's branch is taken only for n_dst 0 and a fit_output
+    whose outputs are not a RESULT)."""
+    # a fit method the C path does not serve, or not under these settings, refused in its words before any sizing
+    member_host_pending_fit_refuse(entry[].record, query)
     var features = cols // steps if steps > 0 else cols
     var targets = call.y.cols if call.y.given() else 0
     var y_word = call.y.dtype if call.y.supplied() else -1
-    var form = member_present_output(entry[].plan, entry[].record, entry[].state, query, -1, True, steps, rows,
+    # a label transformer's fit (LabelEncoder / LabelBinarizer: y only, no X) sizes its rows by y's
+    var out_rows_of = rows if (call.x.given() or rows > 0) else (call.y.rows if call.y.given() else 0)
+    var form = member_present_output(entry[].plan, entry[].record, entry[].state, query, -1, True, steps, out_rows_of,
                                      features, targets, y_word)
-    if form[7] != PRESENT_CALL_RESULT:
-        return False
-    var out_rows = form[0]
-    var out_cols = form[1]
-    var codes = List[Int32](length=max(1, out_rows * out_cols), fill=Int32(0))
-    call.fit_output = query
-    call.dst = MemberMatrix(Int(codes.unsafe_ptr()), out_rows, out_cols, MEMBER_I32)
-    if call.y.given():
-        call.classes = MEMBER_CLASSES_GIVEN
-    member_state_fit(entry, call, MEMBER_OP_FIT, rows, cols, named.keys, named.values)
     ref e = schema_estimator_ref(entry[].record.index)[]
     ref m = e.methods[_method_index(entry[].record, MEMBER_OP_FIT, query)]
     var name = m.out_names[0].copy() if len(m.out_names) > 0 else m.name.copy()
-    kept.append(member_result_text_labels(name^, entry[].record.labels, Int(codes.unsafe_ptr()), MEMBER_I32, out_rows,
-                                          out_cols))
-    _ = len(codes)  # read through its address above
-    return True
+    if member_present_width_after_fit(form):
+        _fit_output_after_fit(entry, call, query, rows, cols, named, name^, kept)
+        return
+    var out_rows = form[0]
+    var out_cols = form[1]
+    call.fit_output = query
+    if form[7] == PRESENT_CALL_RESULT and form[2] == SCHEMA_DTYPE_TEXT:
+        var codes = List[Int32](length=max(1, out_rows * out_cols), fill=Int32(0))
+        call.dst = MemberMatrix(Int(codes.unsafe_ptr()), out_rows, out_cols, MEMBER_I32)
+        if call.y.given():
+            call.classes = MEMBER_CLASSES_GIVEN
+        member_state_fit(entry, call, MEMBER_OP_FIT, rows, cols, named.keys, named.values)
+        kept.append(member_result_text_labels(name^, entry[].record.labels, Int(codes.unsafe_ptr()), MEMBER_I32,
+                                              out_rows, out_cols))
+        _ = len(codes)  # read through its address above
+        return
+    var dtype = form[2] if form[2] >= 0 else (m.out_dtypes[0] if len(m.out_dtypes) > 0 and m.out_dtypes[0] >= 0 else (
+        m.output_dtype if m.output_dtype >= 0 else MEMBER_F32))
+    if form[7] == PRESENT_CALL_RESULT:
+        # a ZERO-WIDTH fit output (rows x 0, ABI 15): the fit still runs and checks its input on a dst it writes nothing
+        # into (a vector's bytes, so no reader of cols 0 passes its end); kept as the zero-width field
+        var room = List[UInt8](length=max(out_rows * member_dtype_bytes(dtype), 8), fill=UInt8(0))
+        call.dst = MemberMatrix(Int(room.unsafe_ptr()), out_rows, 0, dtype)
+        member_state_fit(entry, call, MEMBER_OP_FIT, rows, cols, named.keys, named.values)
+        _ = len(room)  # lent as call.dst above
+        kept.append(result_zero_width(name^, dtype, out_rows))
+        return
+    if out_rows <= 0 or out_cols <= 0:
+        raise Error("NotImplementedError: mojolearn core C API: " + e.name + "." + m.name + "'s output is not sized "
+            + "by the core for this input (" + String(out_rows) + " x " + String(out_cols) + "): pass its dst")
+    var bytes = List[UInt8](length=max(out_rows * out_cols * member_dtype_bytes(dtype), 8), fill=UInt8(0))
+    call.dst = MemberMatrix(Int(bytes.unsafe_ptr()), out_rows, out_cols, dtype)
+    member_state_fit(entry, call, MEMBER_OP_FIT, rows, cols, named.keys, named.values)
+    var rank = form[3]
+    if rank == 3:
+        var three = ResultArray(name^, dtype, 3, out_rows, out_cols, bytes^)
+        var extents: List[Int] = [form[4], form[5], form[6]]
+        three.shape = extents^
+        kept.append(three^)
+    elif rank == 2:
+        kept.append(ResultArray(name^, dtype, 2, out_rows, out_cols, bytes^))
+    elif rank == 0:
+        kept.append(ResultArray(name^, dtype, 0, 1, 0, bytes^))
+    else:
+        kept.append(ResultArray(name^, dtype, 1, out_rows * out_cols, 0, bytes^))
 
 
 def _call_named_body(family: Int, state: Int, var op: Int, x: Int, rows: Int, cols: Int, x_dtype: Int,
@@ -2674,17 +2782,24 @@ def _call_named_body(family: Int, state: Int, var op: Int, x: Int, rows: Int, co
                 if sparse_y_column and notices_word != 0:  # the caller asked (MOJOLEARN_CALL_NOTICES): MOJOLEARN_NOTICED
                     noticed = True
                 _feature_names_after_fit(entry, feature_names, names_mode)
-            elif n_dst == 0 and not entry[].record.returns_result(MEMBER_OP_FIT, query) and _fit_text_labels(
-                    entry, call, query, _x_rows(call, x_dtype, rows), _x_cols(call, x_dtype, cols), call.x.steps,
-                    named, kept):
+            elif n_dst == 0 and not entry[].record.returns_result(MEMBER_OP_FIT, query):
+                # lane fix-csmoke (round 1, 52 member cases: "<Estimator> has no fit method with fit_output N whose
+                # outputs are a RESULT"; the width-after-fit refusals of OneHotEncoder, SimpleImputer, ...): a fit
+                # output asked with NO dst and a RESULT is sized, allocated and kept by the core (ABI 11's rule for a
+                # fit: `_fit_output_result`), TEXT labels as before (lane core-labels-out W5, row 5); it was refused.
                 # (lane core10, mechanism 3: X's steps as admitted, `call.x.steps`: the flags' word for a dense X, the
                 # descriptor's extents[1] for a strided rank-3 X (`_strided_in`), so a caller sends X described only)
-                # interface version 14 (lane core-labels-out W5, row 5): a class-coded fit output of a fit on TEXT
-                # labels (fit_predict) answered as a RESULT field of the labels themselves; the fit ran inside
+                if call.y.given():
+                    call.classes = _classes_word(classes_given)  # as every other fit branch; lane core12
+                var x_made_r = len(exog_held) > 0 or len(x_cols_held) > 0 or label_sets  # (as the plain fit above)
+                _fit_output_result(entry, call, query, call.x.rows if x_made_r else _x_rows(call, x_dtype, rows),
+                                   call.x.cols if x_made_r else _x_cols(call, x_dtype, cols), call.x.steps, named, kept)
+                _keep_label_source(entry, strided)  # lane doors-data D1: as every other fit branch
+                if notices_word != 0 and len(entry[].record.call_notice_texts) > 0:
+                    noticed = True  # the caller asked (MOJOLEARN_CALL_NOTICES): a column-vector y's warning
                 _feature_names_after_fit(entry, feature_names, names_mode)
             else:
-                # (a fit_output whose outputs are not a RESULT: refused by `member_state_fit_result`, the one core rule;
-                # lane capi-root2, thin6-g3 T13)
+                # (a FIT method whose outputs are a RESULT: `member_state_fit_result`, the one core body)
                 # lane old-python-core r3 MY: y's rank and the column-vector y (ravel + DataConversionWarning), the
                 # steps `member_state_fit` takes for every other fit; lane thin3-core: the one core body
                 # (core/member_state_ops.mojo `member_state_fit_result`, which the Mojo API's Member calls too)

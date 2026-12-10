@@ -9,8 +9,8 @@
  * The fixture is the conformance one (12 rows x 3: two groups of six around 0 and 10). Two OPTICS(min_samples=3)
  * states fit the same fixture (the same values in both: OPTICS has no seed); state B is set to base 1. Its
  * "positions" attributes (core/schema/xcluster.json OPTICS ordering_ and predecessor_, I32 [n]) are read from both,
- * as stored (I32) and converted to I64 (dst_dtype), and every element of B must be A's plus one: the core's "none"
- * word -1 in A (predecessor_ of the first row of the ordering) is 0 in B. A non-positions attribute (labels_) is the
+ * as stored (I32) and converted to I64 (dst_dtype), and every element of B must be A's plus one, except the core's
+ * "none" word -1 (predecessor_ of the first row of the ordering), which is -1 in every base (DECIDED 4, 2026-12-09). A non-positions attribute (labels_) is the
  * same in both. Base 0 restores the core's values; a base other than 0 or 1 is refused.
  * Fault arm: capi/sabotage/c_index_base_not_applied.patch (the I32 and I64 branches of `_add_base` add 0) fails
  * every "B is A plus one" check here.
@@ -64,7 +64,10 @@ static int ib_read(int64_t state, const char *name, int as_i64, int64_t *values)
     return 0;
 }
 
-/* B's read of a positions attribute is A's plus one, element by element (A's -1 "none" is B's 0) */
+/* B's read of a positions attribute is A's plus one, element by element; A's -1 "none" stays -1 in B (Andrew,
+ * 2026-12-09, wave6_common DECIDED 4: "no position" is answered by the core as -1 in every language and every index
+ * base, never a valid index in either base; lane fix-hand: this check still wanted the old 0, which the core no longer
+ * answers) */
 static void ib_plus_one(int64_t sa, int64_t sb, const char *name, int as_i64) {
     int64_t a[IB_ROWS], b[IB_ROWS];
     if (ib_read(sa, name, as_i64, a) || ib_read(sb, name, as_i64, b)) return;
@@ -73,15 +76,16 @@ static void ib_plus_one(int64_t sa, int64_t sb, const char *name, int as_i64) {
         none += a[i] == -1;
         CHECK(a[i] >= -1 && a[i] < IB_ROWS, "OPTICS.%s[%d] = %lld at base 0 is no row position", name, i,
               (long long)a[i]);
-        if (b[i] != a[i] + 1) {
+        int64_t want = a[i] == -1 ? -1 : a[i] + 1;
+        if (b[i] != want) {
             if (bad++ < 3)
                 CHECK(0, "OPTICS.%s (%s) at base 1: [%d] is %lld, base 0 gave %lld (want %lld)", name,
-                      as_i64 ? "I64" : "as stored", i, (long long)b[i], (long long)a[i], (long long)(a[i] + 1));
+                      as_i64 ? "I64" : "as stored", i, (long long)b[i], (long long)a[i], (long long)want);
         }
     }
     CHECK(bad == 0, "OPTICS.%s (%s): %d of %d positions not moved to base 1", name, as_i64 ? "I64" : "as stored", bad,
           IB_ROWS);
-    printf("capi_smoke: index_base OPTICS.%s (%s): %d positions plus one at base 1 (%d none -1 -> 0)\n", name,
+    printf("capi_smoke: index_base OPTICS.%s (%s): %d positions plus one at base 1 (%d none kept -1)\n", name,
            as_i64 ? "I64" : "as stored", IB_ROWS - bad, none);
 }
 

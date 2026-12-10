@@ -151,7 +151,7 @@ static void smoke_p3lm3c(void) {
                 int64_t refused[2] = {-1, 0};
                 REFUSED(p3lm3c_named(family, model, 8, 1, tk, tkinds, tint, P3LM3C_FIELDS, p3lm3c_keys, fa, fr, fs,
                                      fd, refused, &result), "a moved checkpoint count");
-                EXPECT_TEXT("generation: checkpoint checksum differs");
+                EXPECT_TEXT("ValueError: generation: checkpoint checksum differs");
             }
             OK(mojolearn_member_free(made[0], made[1]));
         }

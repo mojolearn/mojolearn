@@ -347,6 +347,12 @@ def member_result_shaped_by(mut field: ResultArray, extents: MemberMatrix) raise
         raise Error("RuntimeError: mojolearn core: the extents of " + field.name + " were exported as device words")
     var code = extents.dtype & 255
     var rows = extents.rows if extents.rows > 0 and extents.data != 0 else 0
+    if extents.rows <= 1 and extents.cols == 0:
+        # lane fix-verify (round 1: identity.fn-randstreams-draws.scalar refused "the extents of values cover
+        # 134500121281176 values, the field holds 1"): a member's export of NO extents is a 1 x 0 row (RandomStream's
+        # shape of size=None: `1, len(shape)` over an empty list whose storage pointer is not null), EMPTY as the
+        # 0 x 0 block is; it was read as one extent from the word past the list. One compare per such RESULT call
+        rows = 0
     var cols = extents.cols if extents.cols > 0 else 1
     if rows > 0 and code != MEMBER_I64 and code != MEMBER_I32:
         raise Error("RuntimeError: mojolearn core: the extents of " + field.name + " are not an integer block")

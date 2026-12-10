@@ -8450,6 +8450,9 @@ def check_conformance_verify(estimators, functions=(), classes=None):
                 construct = _construct_of(by_name, mk["construct_of"], w) or {}
             else:
                 construct = mk["construct"] if "construct" in mk else (t.get("conformance_construct") or {})
+            if isinstance(mk.get("refs"), dict) and any(r in construct for r in mk["refs"]):
+                # lane fix-verify: a make's param given by reference is never also its construct value (as the lane's)
+                construct = {p: v for p, v in construct.items() if p not in mk["refs"]}
             item = {"estimator": name, "construct": _verify_values(name, construct, w + " construct", t["params"]),
                     "refs": _verify_refs(t, mk.get("refs", {}), k, w + " refs")}
             if "arrays" in mk:
@@ -8483,6 +8486,13 @@ def check_conformance_verify(estimators, functions=(), classes=None):
             problem(where + " construct", "is {param: value}")
         else:
             construct.update(cv.get("construct", {}))
+        if isinstance(cv.get("refs"), dict):
+            # lane fix-verify (round 1: identity.doors.lassocv-splitter / logisticcv-splitter refused "LassoCV.__init__()
+            # got multiple values for keyword argument 'cv'"): a param the lane hands BY REFERENCE (a make: the
+            # splitter) is that make, never also the conformance_construct value of the same name (fixtures-fast's
+            # cv 3), which the lane's construct would otherwise pass beside the reference
+            for ref_param in cv["refs"]:
+                construct.pop(ref_param, None)
         grid = []
         for k, g in enumerate(cv.get("grid", [])):
             w = "%s grid %d" % (where, k)

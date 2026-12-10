@@ -2731,7 +2731,7 @@ end ImportedTreeModel
 
 /-- Extra-trees classifier with scikit-learn's defaults.
 
-Make it with `ExtraTreesClassifier.new`. Methods: `fit`, `predict`, `predictProba`, `score`, `apply`, `stagedPredict`, `predictWithLeaves`. Fitted attributes: `_offsets`, `_colid`, `_quesval`, `_leftChild`, `_leaves`, `nFeaturesIn_`, `fitLoop_`, `inferenceEngine_`, `nClasses_`, `classes_`. -/
+Make it with `ExtraTreesClassifier.new`. Methods: `fit`, `predict`, `predictProba`, `score`, `apply`, `stagedPredict`, `predictWithLeaves`. Fitted attributes: `_offsets`, `_colid`, `_quesval`, `_leftChild`, `_leaves`, `nFeaturesIn_`, `fitLoop_`, `inferenceEngine_`, `nClasses_`, `classes_`, `nClassesPerOutput_`. -/
 mojolearn_model ExtraTreesClassifier
 
 namespace ExtraTreesClassifier
@@ -2797,7 +2797,7 @@ def fit (m : ExtraTreesClassifier) (X : NDArray) (y : NDArray) (sampleWeight : O
 def predict (m : ExtraTreesClassifier) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.call m.model 279 "predict" (Option.some X) Option.none Option.none kwargs
 
-/-- The probability of each class (columns in the order of `classes_`) for each row of `X`. -/
+/-- The probability of each class (columns in the order of `classes_`) for each row of `X`. When the fitted `n_classes_per_output_` is not None (a fit on several outputs) the answer is a list of one array per output, output j's having `n_classes_per_output_[j]` columns; otherwise one array. -/
 def predictProba (m : ExtraTreesClassifier) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.call m.model 280 "predict_proba" (Option.some X) Option.none Option.none kwargs
 
@@ -2841,11 +2841,14 @@ def fitLoop_ (m : ExtraTreesClassifier) : IO Value := Runtime.attr m.model "fit_
 /-- The engine predict runs: 'sequential' or 'parallel_groves'. (Python's `inference_engine_`, shape scalar.) -/
 def inferenceEngine_ (m : ExtraTreesClassifier) : IO Value := Runtime.attr m.model "inference_engine_" 0
 
-/-- Number of classes. (Python's `n_classes_`, shape scalar.) -/
+/-- Number of classes (a list, one count per output, for a fit on a 2-D `y`). (Python's `n_classes_`, shape [o].) -/
 def nClasses_ (m : ExtraTreesClassifier) : IO Value := Runtime.attr m.model "n_classes_" 0
 
 /-- Class labels in sorted order (numbers by value, strings by code point). (Python's `classes_`, shape [c].) -/
 def classes_ (m : ExtraTreesClassifier) : IO Value := Runtime.attr m.model "classes_" 0
+
+/-- The number of classes of each output column of a fit on a 2-D `y` (None for a 1-D `y`). (Python's `n_classes_per_output_`, shape [o].) -/
+def nClassesPerOutput_ (m : ExtraTreesClassifier) : IO Value := Runtime.attr m.model "n_classes_per_output_" 0
 
 mojolearn_common ExtraTreesClassifier "ExtraTreesClassifier"
 

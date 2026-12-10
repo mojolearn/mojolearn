@@ -433,10 +433,11 @@ def _window_text_spec(text: String, fname: String) raises -> WinSpec:
     if code == -1:
         raise Error("ValueError: Unknown window type.")
     if code == WIN_NOT_BUILT:
+        # (lane fix-hand: the served list names dpss, served since lane new-signal, signal/windows.mojo WIN_DPSS)
         raise Error("ValueError: mojolearn.signal." + fname + ": the '" + name + "' window is not available; the "
                     + "windows are boxcar, triang, parzen, bohman, blackman, nuttall, blackmanharris, flattop, "
                     + "bartlett, hann, barthann, hamming, general_hamming, cosine, kaiser, gaussian, "
-                    + "general_gaussian, tukey, exponential and lanczos")
+                    + "general_gaussian, tukey, exponential, lanczos and dpss")
     var count = len(parts) - 1
     var need = window_params_required(code)
     if count < need:

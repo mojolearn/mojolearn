@@ -343,6 +343,7 @@ from x_prep.prep_scprep_run import (
 )
 from x_prep.sc_prep import SP_PRE_NONE, SP_PRE_EXPM1, SP_SEURAT, SP_SEURAT_V3
 from core.sparse_result import sparse_csr_result  # lane sparse2: HighlyVariableGenes' CSR RESULT (a leaf module)
+from core.sparse_result import dense_f32_result  # fix-csmoke audit: TargetEncoder's held fit output
 from x_prep.prep_encode_ordinal_run import (
     OrdinalApply, OrdinalInverse, ordinal_transform_stage, ordinal_inverse_stage, ordinal_cards_clash,
     ordinal_auto_refusal, ord_number_text,
@@ -4516,7 +4517,11 @@ def _fit_target_c(slot: _Slot, call: _Call) raises:
         kept[c] = class_words[c]
     slot[].groups_words = List[Float32](length=1, fill=Float32(0))
     MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=Int(slot[].groups_words.unsafe_ptr()))[0] = Int32(kind)
-    if project:
+    if project and not saved_dst.given() and call[].result_sink != 0:
+        # fix-csmoke audit (MEMBER_FIT_OUTPUT_HELD): a fit_transform asked with no dst (its width d * T is this fit's)
+        # appends the cross-fitted output to the caller's result list, the one copy the dst took below; ONE fit
+        dense_f32_result(call[].result_sink, n, d * T, Int(storage.unsafe_ptr()) + 4 * applied)
+    elif project:
         var cols = d * T
         var dst = saved_dst
         if not dst.dense_host(MEMBER_F32) or dst.rows != n or dst.cols != cols:
@@ -6083,6 +6088,9 @@ comptime PREP_Y_AS_GIVEN = 8589934592
 #: audit-p3-m-prep: the door had gated that on `record.y_labels`, which SelectKBest's f_classif fit also sets, so its
 #: inverse_transform (X, not codes) would have been decoded as labels.
 comptime PREP_LABEL_TRANSFORMER = 17179869184
+#: fix-csmoke audit: the capability bit of a kind whose fit HOLDS its own fit output when asked with no dst
+#: (TargetEncoder: `_fit_target_c`). 2^38 of the capability mask; its MEMBER_FIT_OUTPUT_HELD mirrors it.
+comptime PREP_FIT_OUTPUT_HELD = 274877906944
 
 
 def _label_c(slot: _Slot) -> Bool:
@@ -7410,7 +7418,9 @@ def _outputs(call: _Call) raises:
             # its codes are int32 and its inverse 64-bit class words, left in the caller's arena (kind 18's note);
             # the C form's binarizers are as wide as the fitted classes
             raise Error("member ABI: a LabelEncoder member's outputs are the words its caller's arena receives")
-        if call[].flags != MEMBER_OP_TRANSFORM and not (call[].flags == MEMBER_OP_INVERSE_TRANSFORM and _invertible(kind)):
+        if call[].flags != MEMBER_OP_TRANSFORM and not (call[].flags == MEMBER_OP_INVERSE_TRANSFORM and (
+                _invertible(kind) or (kind == PREP_KIND_SC_POINTWISE and source[1] == Float64(PREP_SC_ASINH)))):
+            # (lane fix-csmoke: ArcsinhTransformer's inverse is sized as its transform, as the fitted state's below)
             member_unsupported(_kind_name(kind), call[].flags)
         if kind == PREP_KIND_POLYNOMIAL:
             if call[].param_count != PREP_POLY_PARAM_COUNT:
@@ -7478,8 +7488,13 @@ def _outputs(call: _Call) raises:
         return
     if slot[].kind() == PREP_KIND_LABEL:
         raise Error("member ABI: a LabelEncoder member's outputs are the words its caller's arena receives")
+    # lane fix-csmoke (round 1: csmoke_a.fam2f_arcsinh's inverse_transform refused "a ArcsinhTransformer member has no
+    # inverse_transform" by this sizing; the member inverts it, its capabilities say MEMBER_CAN_INVERSE_TRANSFORM):
+    # ArcsinhTransformer's inverse is sized as its transform (X's width)
     if call[].flags != MEMBER_OP_TRANSFORM and not (call[].flags == MEMBER_OP_INVERSE_TRANSFORM
-                                                    and _invertible(slot[].kind())):
+                                                    and (_invertible(slot[].kind()) or (
+                                                        slot[].kind() == PREP_KIND_SC_POINTWISE
+                                                        and slot[].words[1] == Float64(PREP_SC_ASINH)))):
         member_unsupported(_name(slot), call[].flags)
     if not slot[].fitted:
         raise Error("NotFittedError: this " + _name(slot) + " member's output width is known after its fit")
@@ -7679,6 +7694,9 @@ def _prep_member(operation: Int, address: Int) raises -> Int:
         if held[].kind() == PREP_KIND_TARGET:
             # TargetEncoder: its fit reads y as given (PREP_Y_AS_GIVEN; read by the C door only, audit-p3-m-prep)
             mask |= PREP_Y_AS_GIVEN
+            # fix-csmoke audit: its cross-fitted fit_transform (never its transform of the training rows) is held by
+            # the one fit when asked with no dst (core/member_abi.mojo MEMBER_FIT_OUTPUT_HELD, `_fit_target_c`)
+            mask |= PREP_FIT_OUTPUT_HELD
         if held[].kind() == PREP_KIND_SC_HVG:
             # HighlyVariableGenes (lane pyout-w6-L6d; its public door runs this member): the same three facts (the
             # typed dispersion / seurat_v3 / keep / select builders over local words, `_enc_run`, the transport the

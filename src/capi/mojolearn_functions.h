@@ -7,7 +7,7 @@
 #define MOJOLEARN_FUNCTIONS_H
 
 #define MOJOLEARN_FUNCTION_COUNT 562
-#define MOJOLEARN_FUNCTION_SCHEMA_HASH 109855799802656860LL
+#define MOJOLEARN_FUNCTION_SCHEMA_HASH 968229814308663088LL
 
 #define MOJOLEARN_FN_REFINE "refine"
 /* refine: Re-rank candidate neighbors by exact distance (cuVS refine): the k nearest of each query's candidates, ties by row id.
@@ -1933,7 +1933,7 @@
 #define MOJOLEARN_FN_IMAGE_RESIZE "image.resize"
 /* image.resize: Resize an image or a volume to output_shape (skimage.transform.resize; convention 'pil' Pillow's Image.resize, 'area' window means).
  *   devices cpu, gpu, modes identical, fast
- *   array  image                image      labels [...]
+ *   array  image                image      labels/U8/U32 [...]
  *   value  output_shape         int_list               fit_x     default null
  *   value  order                union                  fit_data  default null
  *   value  mode                 union                  fit_data  default "reflect"
@@ -1954,7 +1954,7 @@
 #define MOJOLEARN_FN_IMAGE_RESCALE "image.rescale"
 /* image.rescale: Scale an image or a volume by scale (skimage.transform.rescale).
  *   devices cpu, gpu, modes identical, fast
- *   array  image                image      labels [...]
+ *   array  image                image      labels/U8/U32 [...]
  *   value  scale                union                  fit_x     default null
  *   value  order                union                  fit_data  default null
  *   value  mode                 union                  fit_data  default "reflect"
@@ -1972,7 +1972,7 @@
 #define MOJOLEARN_FN_IMAGE_ZOOM "image.zoom"
 /* image.zoom: Zoom an array with spline interpolation (scipy.ndimage.zoom).
  *   devices cpu, gpu, modes identical, fast
- *   array  input                image      labels [...]
+ *   array  input                image      labels/U8/U32 [...]
  *   value  zoom                 union                  fit_x     default null
  *   value  output               ignored                fit_x     default null
  *   value  order                number                 construct default 3
@@ -1988,7 +1988,7 @@
 #define MOJOLEARN_FN_IMAGE_MAP_COORDINATES "image.map_coordinates"
 /* image.map_coordinates: Interpolate an array at given coordinates (scipy.ndimage.map_coordinates).
  *   devices cpu, gpu, modes identical, fast
- *   array  input                image      labels [...]
+ *   array  input                image      labels/U8/U32 [...]
  *   array  coordinates          coordinates labels [...]
  *   value  output               ignored                fit_x     default null
  *   value  order                number                 construct default 3
@@ -2003,7 +2003,7 @@
 #define MOJOLEARN_FN_IMAGE_SPLINE_FILTER "image.spline_filter"
 /* image.spline_filter: The multidimensional B-spline prefilter (scipy.ndimage.spline_filter).
  *   devices cpu, gpu, modes identical, fast
- *   array  input                image      labels [...]
+ *   array  input                image      labels/U8/U32 [...]
  *   value  order                number                 construct default 3
  *   value  output               ignored                fit_x     default null
  *   value  mode                 enum                   fit_x     default "mirror"
@@ -2015,7 +2015,7 @@
 #define MOJOLEARN_FN_IMAGE_SPLINE_FILTER1D "image.spline_filter1d"
 /* image.spline_filter1d: The B-spline prefilter along one axis (scipy.ndimage.spline_filter1d).
  *   devices cpu, gpu, modes identical, fast
- *   array  input                image      labels [...]
+ *   array  input                image      labels/U8/U32 [...]
  *   value  order                number                 construct default 3
  *   value  axis                 number                 fit_x     default -1
  *   value  output               ignored                fit_x     default null
@@ -2028,7 +2028,7 @@
 #define MOJOLEARN_FN_IMAGE_RESAMPLE_TO_SPACING "image.resample_to_spacing"
 /* image.resample_to_spacing: Resample a volume from current_spacing to new_spacing as nnU-Net does (separate out-of-plane axis, label mode).
  *   devices cpu, gpu, modes identical, fast
- *   array  data                 image      labels [...]
+ *   array  data                 image      labels/U8/U32 [...]
  *   value  current_spacing      union                  fit_x     default null
  *   value  new_spacing          union                  fit_x     default null
  *   value  is_seg               truthy                 fit_x     default false
