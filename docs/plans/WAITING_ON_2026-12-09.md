@@ -16,7 +16,7 @@ Nothing here is a build of the library: these are the checks the laptop can make
 
 | What | How | Result |
 |---|---|---|
-| Mojo front end of the C library | `fe.sh` (guarded `capi_build.sh --compile-check`, one worker) | eleven errors fixed over seven runs; the eighth ran 646 s with no error and was stopped by the guard for a quiet log. Whether that is code generation or a compiler stall is being measured (`frontend-<sha>.log.samples`: CPU and memory every 20 s) |
+| Mojo front end of the C library | `fe.sh` (guarded `capi_build.sh --compile-check`, one worker) | eleven errors fixed over seven runs. The ninth run (head 0669f796b8) reported no error in 30 minutes: 100% of one core for 17 minutes, then code generation, which swapped (35 GB of swap at 2 GB resident, CPU near 10%) and was stopped by hand. This is as far as the laptop goes; errors the compiler reports only while generating code are still unseen. The guard now stops on swap in use |
 | C smoke runners | `cc -fsyntax-only` | pass (two helpers restored in `smoke_p3nn2a.h`) |
 | Go | `go build`, `go test -c` | package compiles, tests compile to the link step. Three name collisions fixed; `Bools` type against `Bools(...)` predates this wave, so the Go package had not compiled for some time |
 | Rust | `cargo check --all-targets`, also `--features conformance` | pass (one generated macro row, one test match) |
