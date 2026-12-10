@@ -889,7 +889,8 @@ def method_kind(m):
     x = x_input(m)
     # (lane rust-offered: a rank-1 X, ProphetForecaster's fit(ds [o]) / predict(ds [m]), is a View of one column (a
     # slice, DateTimes: rows x 1, what the core takes for a vector X); it was refused "the header passes a matrix")
-    if x is not None and x["shape"] and x["shape"] != "[]" and x["shape"].count(",") not in (0, 1, 2):
+    # (audit of lane rust-offered: a rank-0 X "[]" counts no comma either; it stays refused, no View is one value)
+    if x is not None and x["shape"] and (x["shape"] == "[]" or x["shape"].count(",") not in (0, 1, 2)):
         return None, None, "takes X of shape %s: the header passes a vector, a matrix or a rank-3 batch" % x["shape"]
     call = m["call_form"]
     if call == "names":
