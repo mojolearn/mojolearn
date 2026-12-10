@@ -5565,6 +5565,11 @@ def method_pass3_lines(e, m, k, texts):
         # lane thin7-core (item 1 X4; was python_capi `_x_in`'s reshape): the images (n, c, h, w) as n rows of c * h * w,
         # laid out by the core (METHOD_X_IMAGES)
         out.append("    m%d.x_vector = 5" % k)
+    elif m.get("x_dtype") in ("U8", "I64") and not m.get("ragged"):
+        # lane core12 (last-g3 FOR core 3; was lean.c's rich-call xform 1 / 2 and lean_template X_FORMS U8 / I64): a
+        # bytes / ids X ("X:given[1,n]") given as a rank-1 array is its ONE ROW (1 x n), laid out by the core
+        # (METHOD_X_VECTOR_ROW), so no adapter lays it out or chooses a form by the method's dtype
+        out.append("    m%d.x_vector = 1" % k)
     # lane thin3-core (row 31, THE RAGGED X): a "ragged" {"X": "y"} method of "x_dtype" U8 / I64 takes X as an ARRAY
     # LIST (the array block's entries named "X", one per item, each its own length); the core joins them once into X
     # (1 x total) and makes y their lengths (SchemaMethod.ragged_x: the item dtype's MEMBER_* code, 0 none)
