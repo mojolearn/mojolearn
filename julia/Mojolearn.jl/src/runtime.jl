@@ -1151,7 +1151,7 @@ function _construct(::Type{Estimator{N}}, given::NamedTuple, extra; entry::Union
     trees = _tree_params(Estimator{N})
     v = _Named()
     params = Pair{Symbol,Any}[]
-    arrays = Pair{String,Any}[block === nothing ? () : block...]
+    arrays = Pair{String,Any}[(block === nothing ? () : block)...]  # (the splat is of the whole choice: `a ? b : c...` splats only c, outside a call)
     keep = Any[]
     if !(held isa _Unset)
         # the kept arrays: a list of group dicts is ONE TREE value (its arrays the block's), else the arrays as given

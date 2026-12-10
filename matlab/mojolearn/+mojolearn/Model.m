@@ -1435,7 +1435,7 @@ classdef Model < handle
                     root = mojolearn.Model.tree_list(root, mojolearn.Model.path_parts(paths{k}), counts(k));
                 end
             end
-            v = mojolearn.Model.tree_value(root);
+            v = mojolearn.Model.tree_read(root);
             if kind == 5 && isstruct(v) && all(isfield(v, {'data', 'indices', 'indptr', 'shape'}))
                 % MOJOLEARN_RESULT_FORM_CSR: the logical matrix's 0-based CSR as MATLAB's sparse matrix
                 indptr = double(v.indptr(:));
@@ -1510,14 +1510,14 @@ classdef Model < handle
             node.vals{j} = mojolearn.Model.tree_list(node.vals{j}, parts(2:end), n);
         end
 
-        function v = tree_value(node)
-            % the tree as MATLAB's values: a mapping a struct (names made valid field names), a list a cell row
+        function v = tree_read(node)
+            % the tree as MATLAB's values: a mapping a struct (names made valid field names), a list a cell row (named tree_read: tree_value, above, is the value SENT; two methods of one name refused the class)
             if isstruct(node) && isfield(node, 'ml_list') && numel(fieldnames(node)) == 1
-                v = cellfun(@(x) mojolearn.Model.tree_value(x), node.ml_list, 'UniformOutput', false);
+                v = cellfun(@(x) mojolearn.Model.tree_read(x), node.ml_list, 'UniformOutput', false);
             elseif isstruct(node) && isfield(node, 'keys') && isfield(node, 'vals') && numel(fieldnames(node)) == 2
                 v = struct();
                 for k = 1:numel(node.keys)
-                    v.(mojolearn.Model.field_name(node.keys{k})) = mojolearn.Model.tree_value(node.vals{k});
+                    v.(mojolearn.Model.field_name(node.keys{k})) = mojolearn.Model.tree_read(node.vals{k});
                 end
             else
                 v = node;

@@ -77,7 +77,7 @@ RUNTIME_NAMES = {
     "column", "version", "load_model", "model_format", "restore_state", "shaped", "as_float", "check_result_object",
     "call_function",
     "call_function_all", "gateway", "adopt", "ready", "consts", "schema_of", "empty_schema", "method_schema",
-    "core_method", "core_outputs", "construct", "tree_value", "make", "types_of", "core_value", "is_model_list", "list_word",
+    "core_method", "core_outputs", "construct", "tree_value", "tree_read", "make", "types_of", "core_value", "is_model_list", "list_word",
     "nanoseconds", "is_string", "text_of", "pairs", "split_args", "method_args", "labels", "array_value", "warn",
     "keywords", "result_value", "adopt_field", "fields_struct", "field_name", "file_bytes", "show", "schema", "live",
     "warn_notices", "fit_method", "call_method", "call_named", "attribute_models", "compose",
