@@ -299,11 +299,13 @@ def _mint(words: IFRunRequest) raises -> Int:
     return _STORE.mint(state^)
 
 
-def _release_slot(handle: Int) raises:
-    """FREE: the state comes back from the store (`release`); its resident forest (when resident), its fold slot and
-    its compact forest are freed after the store's unlock, as the old `_lookup(handle, True, ...)` handed them out to
-    be freed after its unlock. Once per free."""
-    var gone = _STORE.release(handle)
+def _release_slot(mut state: Int) raises:
+    """FREE: the state comes back from the store (`release`, refused as before with `state` left as it was); `state`
+    (the call's word) is zeroed at once, before the frees, as the old FREE zeroed it right after its release; its
+    resident forest (when resident), its fold slot and its compact forest are freed after the store's unlock, as the
+    old `_lookup(handle, True, ...)` handed them out to be freed after its unlock. Once per free."""
+    var gone = _STORE.release(state)
+    state = 0  # (audit store-rollout) a raising resident release leaves the call's word 0, as before
     if gone.resident and gone.token != 0:
         if_entry_release(gone.entry, gone.token)
     if gone.fold_slot >= 0:
@@ -984,8 +986,7 @@ def _isolation_forest_member(operation: Int, address: Int) raises -> Int:
             call[].out_dtype = MEMBER_F64
         return 0
     if operation == MEMBER_OP_FREE:
-        _release_slot(call[].state)  # the resident forest, the fold slot and the compact forest, after the unlock
-        call[].state = 0
+        _release_slot(call[].state)  # zeroes the word, then the resident forest, fold slot, compact forest go
         return 0
     # one lookup per member call (was: also four out-parameter words and an empty forest built per call for it)
     var slot = MutPointer[IsolationForestMemberSlot, MutUntrackedOrigin](unsafe_from_address=_STORE.lookup(call[].state))
