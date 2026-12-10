@@ -246,15 +246,18 @@ def unused(m):
     return m["unused_names"]
 
 
-def python_ragged(m):
-    """lane parity: {Python argument: {"counts": input, "values": input}} (the manifest's "python_ragged":
-    MultiLabelBinarizer's y, one collection of labels per row, is the C form's X (each row's count) and y (the labels
-    back to back)); only X / y as the counts and values inputs are taken here."""
-    out = {}
-    for arg, spec in (m.get("python_ragged") or {}).items():
-        if isinstance(spec, dict) and spec.get("counts") in ("X", "y") and spec.get("values") in ("X", "y"):
-            out[arg] = spec
-    return out
+def label_sets_lines(e, m):
+    """THE LABEL SETS (plan `label_sets`: MultiLabelBinarizer fit / transform / fit_transform; lane api-fix from
+    mlb-fix's FOR api-fix): Python's ONE argument y, an iterable of label collections (numbers or texts), sent by
+    `_label_sets` as the array list of entries named "y", one per sample; the core joins and counts them
+    (core/member_call_forms.mojo `member_call_label_sets`). Replaces the "python_ragged" counts / values layout."""
+    slot = slot_name(e, m)
+    public = def_name(m)
+    doc = wrap(METHOD_DOCS.get(public, GENERIC_DOC % public), "        ")
+    doc += ["", "        Parameters", "        ----------", "        y : iterable of iterables",
+            "            The samples' label sets: one collection of labels (numbers or texts) per sample."]
+    return (["    def %s(self, y):" % public] + doc_head(doc, 8, public)
+            + ["        return self._label_sets(%s, y)" % slot])
 
 
 def aliases(m):
@@ -1396,6 +1399,8 @@ def star_args(args, m):
 def method_lines(e, m):
     """The method of one offered method: its signature in the manifest's positional order, its keyword parameters
     keyword-only with their defaults (a required one without), its docstring, the runtime call with its slot."""
+    if m.get("label_sets"):
+        return label_sets_lines(e, m)
     if m.get("protocol") in ("len", "iter", "getitem"):
         return protocol_lines(e, m)
     if method_form(m) in ("admit", "arrays", "fit_arrays"):
@@ -1410,17 +1415,10 @@ def method_lines(e, m):
     ragged = dict(m["ragged_items"])
     # (lm1 G4: the ragged form's lengths input is laid out from the X items, never Python's argument)
     order = [n for n in positional_order(m) if n not in ragged.values()]
-    # lane parity (manifest "python_ragged": {P: {"counts": C, "values": V}}, MultiLabelBinarizer.fit(y)): Python takes
-    # ONE argument P, an iterable of collections, laid out by `_ragged_labels` as the inputs C (counts) and V (values);
-    # P takes the place of the first of them in the positional order
-    py_ragged = python_ragged(m)
-    ragged_inputs = {spec[k]: (arg, k) for arg, spec in py_ragged.items() for k in ("counts", "values")}
-    regrouped = []
-    for n in order:
-        n = ragged_inputs[n][0] if n in ragged_inputs else n
-        if n not in regrouped:
-            regrouped.append(n)
-    order = regrouped
+    # (Deleted, lane api-fix (mlb-fix's FOR api-fix): the "python_ragged" layout here, `python_ragged` / `_ragged_labels`
+    # (MultiLabelBinarizer's y as the counts X and the values y); the plan's `label_sets` methods are
+    # `label_sets_lines` above and the core joins and counts the sets, core/member_call_forms.mojo
+    # `member_call_label_sets`)
     # genfix (round 8): Python's ONE tuple argument holding several C keywords ("python_tuple_keyword" {P: [k1, ...]}:
     # the recurrent step's state = h, or (h, c)), and Python's ONE dict argument whose entries ARE the call's keywords
     # ("dict_keywords" with "python_dict_keyword" P: the recurrent load_state_dict(state)); P stands in the order
@@ -1428,9 +1426,6 @@ def method_lines(e, m):
     tuple_items = {k for ks in tuple_kw.values() for k in ks}
     dict_kw = m.get("python_dict_keyword") if m.get("dict_keywords") else None
     for n in order:
-        if n in py_ragged:
-            args.append(n)  # required: the collections themselves
-            continue
         if n == dict_kw:
             args.append(n)  # required: the dict itself
             continue
@@ -1460,7 +1455,7 @@ def method_lines(e, m):
     # lane wire-gen (causal D3): a python_positional naming an input is the whole positional order; a data input it
     # leaves out is keyword-only in Python (DRLearner.fit(Y, T, *, X=None, sample_weight=None))
     late_inputs += [n for n in ("X", "y", "sample_weight") if n in names and n not in order
-                    and n not in ragged.values() and n not in ragged_inputs]
+                    and n not in ragged.values()]
     kwonly = [(k, p) for k, p in enumerate(kw) if p["name"] not in order and p["name"] not in tuple_items]
     # (parity-nn W-NN22: a fit keyword array the positional order lists, the recurrent fit(X, y, lengths, ...), was
     # rendered `name=None` in its place above; the others are keyword-only)
@@ -1549,14 +1544,6 @@ def method_lines(e, m):
         defaults = ", ".join(("_D%s[%d]" % (slot, index[k])) if k in index else "None" for k in items)
         pre.append("        %s = _tuple_items(%s, (%s,))" % (", ".join(items) + ("," if len(items) == 1 else ""),
                                                           p_arg, defaults))
-    for arg, spec in py_ragged.items():
-        # lane parity: the collections laid out once as the C form's counts and values (layout only)
-        pre.append("        _%s_counts, _%s_values = _ragged_labels(%s)" % (arg, arg, arg))
-        for key in ("counts", "values"):
-            if spec[key] == "X":
-                x_arg = "_%s_%s" % (arg, key)
-            elif spec[key] == "y":
-                y_arg = "_%s_%s" % (arg, key)
     for alias, target in aliases(m).items():
         # lane parity (manifest "python_input_alias") / ABI 14 (lane wire5-gen, core-params row 26): the alias is sent
         # as the call's keyword of its name; the core takes it as the input (its own name wins when both are given)
@@ -2657,7 +2644,7 @@ def _estimators_lines(plans):
             "from ._runtime import (_REQUIRED, _Attribute, _Compose, _Estimator, _Method, _NoneAttribute,  # noqa: F401",
             "                       _ResultAttribute, _StateAttribute, _Unavailable, _columns, _given,",
             "                       _SelfAttribute, _MethodAttribute, _TextAttribute, _RaggedAttribute, _exception,",
-            "                       _x_items, _ragged_items, _ragged_labels, _record_class,",
+            "                       _x_items, _ragged_items, _record_class,",
             "                       _PropertySetter,",  # (lane thin7-core: `_DictAttribute` is the core's mapping)
             # lane adapt2: the second wave's Python idioms (python_capi/mojolearn_capi/_runtime.py)
             "                       _ParamAttribute, _held_block, _delivered_block, _flatten_dict, _is_tensor_id,",

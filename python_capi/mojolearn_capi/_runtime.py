@@ -3500,20 +3500,57 @@ def _ragged_items(items, form):
     return made
 
 
-def _ragged_labels(items):
-    """lane parity (manifest "python_ragged": {"y": {"counts": "X", "values": "y"}}, MultiLabelBinarizer.fit(y)):
-    Python's iterable of label collections laid out as the C form's two arrays: each collection's label count (float32,
-    n x 1) and every label one row after the other (a list, admitted as labels by the runtime). Layout only: no
-    arithmetic on the labels, no encoding (the core encodes them). One pass over the collections."""
-    counts, values = [], []
-    for it in items:
-        row = list(it)
-        counts.append(len(row))
-        values.extend(row)
-    if _np is not None:
-        return _np.asarray(counts, dtype=_np.float32).reshape(len(counts), 1), values
-    import array
-    return _array_from_bytes(array.array("f", counts).tobytes(), "<f4", (len(counts), 1)), values
+def _label_set_block(y):
+    """THE LABEL SETS' array block (lane api-fix, from mlb-fix's FOR api-fix; MultiLabelBinarizer fit / transform /
+    fit_transform): Python's iterable of label collections as the call's ARRAY LIST, one entry keyed "y" per sample,
+    rank 1, its extent the sample's label count: numbers by pointer in their dtype (`_function_array`), texts packed
+    once as NUL-ended UTF-8 (`_text_buffer`, DTYPE_TEXT), an empty collection an entry of extent 0 with no data. The
+    core joins, encodes and counts them and refuses mixed dtypes or a rank above 1 in its words
+    (core/member_call_forms.mojo `member_call_label_sets`). Layout only: the labels are not read here. Returns
+    `_block_arrays`' (n, keys, addrs, ranks, shapes, dtypes, keep). (Replaces `_ragged_labels`, the counts / values
+    layout of the "python_ragged" form, deleted with it.)"""
+    entries = []
+    for items in y:  # driver-loop: over the samples (one entry each; the labels are not touched)
+        entries.append(items if hasattr(items, "dtype") or hasattr(items, "__array_interface__") else list(items))
+    n = len(entries)
+    if n == 0:
+        return 0, None, None, None, None, None, ()
+    addrs = (c_void_p * n)()
+    ranks = (c_int64 * n)(*([1] * n))
+    dtypes = (c_int64 * n)()
+    shapes = (c_void_p * n)()
+    keys = (c_char_p * n)(*([b"y"] * n))
+    keep = [addrs, ranks, dtypes, shapes, keys]
+    empty, first_dtype = [], None
+    for k, entry in enumerate(entries):  # driver-loop: over the samples
+        if len(entry) == 0:
+            empty.append(k)
+            ext = (c_int64 * 1)(0)
+            keep.append(ext)
+            shapes[k] = ctypes.addressof(ext)
+            continue
+        if _is_text_labels(entry):
+            values = entry if not hasattr(entry, "tolist") else [
+                v.decode("utf-8") if isinstance(v, bytes) else v for v in entry.tolist()]
+            buf, count = _text_buffer(values)
+            ext = (c_int64 * 1)(count)
+            keep.append((buf, ext))
+            addrs[k] = ctypes.cast(c_char_p(buf), c_void_p).value
+            dtypes[k] = DTYPE_TEXT
+        else:
+            found, rank, shape = _function_array(entry, "y", _CORE_REALS)
+            # (its rank and shape as given: the core refuses a rank above 1 in its words)
+            ext = (c_int64 * max(len(shape), 1))(*shape) if shape else (c_int64 * 1)(1)
+            keep.append((found, ext))
+            addrs[k] = found.addr
+            ranks[k] = rank
+            dtypes[k] = found.dtype
+        shapes[k] = ctypes.addressof(ext)
+        if first_dtype is None:
+            first_dtype = dtypes[k]
+    for k in empty:  # (an empty set takes the others' dtype: the core skips it, a dtype of its own is no refusal)
+        dtypes[k] = DTYPE_I64 if first_dtype is None else first_dtype
+    return n, keys, ctypes.addressof(addrs), ranks, ctypes.addressof(shapes), dtypes, keep
 
 
 #: a C54 array's role words (wire-core contract A4): input 0, output 1, inout 2
@@ -5477,7 +5514,20 @@ class _Estimator:
                 return out.item() if hasattr(out, "item") else out[()]
         return out
 
-    def _named(self, slot, X, y, w, kw, inputs=None):
+    def _label_sets(self, slot, y):
+        """THE LABEL SETS (lane api-fix, from mlb-fix's FOR api-fix; plan `label_sets`: MultiLabelBinarizer fit /
+        transform / fit_transform): y's collections as the call's array list of entries "y" (`_label_set_block`), no
+        X, no y, no weights; ONE mojolearn_member_call_named as `_named` makes it. A fit without a fit output answers
+        the estimator; any other answers the RESULT's field (the n x k indicator), several fields a tuple."""
+        fields = self._named(slot, None, None, None, None, block=_label_set_block(y))
+        if slot.op == OP_FIT and not slot.fit_output:
+            return self
+        values = tuple(fields.values())
+        if not values:
+            return None
+        return values[0] if len(values) == 1 else values
+
+    def _named(self, slot, X, y, w, kw, inputs=None, block=None):
         """A method whose outputs are a RESULT (capi/mojolearn_core.h OUTPUT_RESULT: get_feature_names_out, split,
         get_n_splits, radius_neighbors, a grid's iteration, a fit method whose width is known only after it; ABI 11:
         offer.call_form "result", every rows method with several outputs, a data-sized output or no X: kneighbors,
@@ -5491,13 +5541,17 @@ class _Estimator:
         # audit runtime-decisions: X or y given as its columns (`_Columns`) goes as named arrays the core stacks
         X, y, cols_x, cols_y = _columns_apart(X, y)
         # lane thin3-core (row 31): a ragged X's items go as the call's ARRAY LIST (the core joins them, y their
-        # lengths: core/member_call_forms.mojo `member_call_ragged`); one isinstance test for every other call
-        block = (0, None, None, None, None, None, ())
+        # lengths: core/member_call_forms.mojo `member_call_ragged`); one isinstance test for every other call.
+        # (lane api-fix: `block` given, the label sets' entries, `_label_sets`: the call has no X and answers its
+        # RESULT's fields as they are)
+        raw = block is not None
+        if block is None:
+            block = (0, None, None, None, None, None, ())
         ragged = isinstance(X, _Ragged)
         if ragged:
             block = _block_arrays((("X", 0, (X.form,), False, True),), (X,))
             X = None
-        x = _NO_IN if (cols_x is not None or ragged) else self._call_x(slot, X)
+        x = _NO_IN if (cols_x is not None or ragged or raw) else self._call_x(slot, X)
         ya = _NO_IN if y is None or not slot.takes_y else _y_in(y)  # as the caller holds it (the core routes it)
         wa = _NO_IN if w is None else _weights_in(w)
         named = _call_values(kw, inputs, cols_x, cols_y, X)  # (adapters3, wire6 W6-1)
@@ -5523,7 +5577,7 @@ class _Estimator:
                     notes = _result_warnings(result.value)
                 if not result.value:
                     fields = {}
-                elif slot.read_all or slot.nested or slot.flat:
+                elif slot.read_all or slot.nested or slot.flat or raw:
                     # the names the RESULT gives (mojolearn_result_count / _name), in its order, with the core's
                     # nesting words when it is nested (lane adapters-thin: `_result_fields`)
                     fields = _result_fields(result.value)
@@ -5547,6 +5601,9 @@ class _Estimator:
         if found:
             for message, category in found:
                 warnings.warn(message, category, stacklevel=3)
+        del block  # (the label sets' / ragged items' buffers, alive through the call above)
+        if raw:
+            return fields
         if slot.flat:
             # adapters3 (wire6 W6-3): the core's dotted fields and declared nesting (Sequential.layers: a list of tuples);
             # lane thin3-core: a splitter's (train, test) pairs as Python's generator (flat "iter")
