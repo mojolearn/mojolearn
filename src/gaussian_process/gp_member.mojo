@@ -126,6 +126,7 @@ from core.member_abi import (
 )
 from core.member_abi import MEMBER_BORROWS_FIT, MEMBER_EXPORT_OWN, MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE
 from core.member_abi import MEMBER_REFS_LENT
+from core.member_abi import MEMBER_GIL_FREE
 # lane doors-data P7: fingerprint words under a Tanimoto-only kernel
 from core.member_abi import (
     MEMBER_U8, MEMBER_I8, MEMBER_BOOL, MEMBER_U16, MEMBER_I16, MEMBER_U32, MEMBER_U64, MEMBER_X_FP_WORDS,
@@ -2159,6 +2160,15 @@ def _gp_member(operation: Int, address: Int) raises -> Int:
         var bits = _gp_member_whole(operation, address)
         if bits != 0 and _route_fold(call, _asked_kind(call)):  # a kernel specification (bits 0) reads no fold
             bits |= MEMBER_CAN_ROW_INDEX | MEMBER_CAN_SCOPE
+        # MEMBER_GIL_FREE (THE GIL RULE, core/member_abi.mojo; lane lock-device, 2026-12-09; was none): every
+        # process-wide state the GP kinds reach has its own lock: the store (lock word), the resident fits
+        # (gaussian_process/gp_resident_store.mojo: core FittedResidentStore, lock word + leases), the arena cache
+        # (lock), the Cholesky stage (cholesky/estimator.mojo CHOL_STAGE, lock word), the API tables and the image's
+        # context (published once; used under the device-work lock). The old door's "GIL held" phases copied the
+        # caller's own arrays (GP_CHOL_LOAD into a heap owner of the call), never a shared store. A kernel
+        # specification (bits 0) keeps no bit: it is made and read, never fitted.
+        if bits != 0:
+            bits |= MEMBER_GIL_FREE
         return bits
     # (A DeviceRows fold of the public door, `_fold_query`, is the resident
     # query's own: never `_fold_op`.)

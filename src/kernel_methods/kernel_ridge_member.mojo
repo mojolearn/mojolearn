@@ -87,6 +87,7 @@ from core.member_abi import (
     member_publish, member_call_from_spans, member_unsupported,
 )
 from core.member_abi import MEMBER_BORROWS_FIT, MEMBER_EXPORT_OWN
+from core.member_abi import MEMBER_GIL_FREE
 from core.member_abi import MEMBER_X_TESTED, MEMBER_ENTRY_TESTS, MEMBER_NO_RESIDENT, MEMBER_HOME_DEVICE
 from core.admitted_refusals import admitted_finite_refuse, door_rows_refuse
 from core.member_families import MEMBER_FAMILY_KERNEL_RIDGE
@@ -649,7 +650,12 @@ def _kernel_ridge_member(operation: Int, address: Int) raises -> Int:
         # is a kernel matrix, whose fold is a row AND column take.
         if _route_fold(call) and not (call[].state != 0 and _precomputed_state(call[].state)):
             bits |= MEMBER_CAN_ROW_INDEX | MEMBER_CAN_SCOPE
-        return bits
+        # MEMBER_GIL_FREE (THE GIL RULE, core/member_abi.mojo; lane lock-device, 2026-12-09; was none): the store
+        # (lock word), the resident registry (kernel_methods/krr_resident.mojo KRR_RESIDENT_REGISTRY: its lock word;
+        # two first resident predicts of ONE state were already designed for, `_resident` below), the arena cache
+        # (lock), the API tables and the family context (published once; used under the device-work lock). So its
+        # C calls take no process lock.
+        return bits | MEMBER_GIL_FREE
     if operation == MEMBER_OP_NEW:
         if call[].param_count != _PARAMS or not call[].params:
             raise Error("member ABI: a KernelRidge member takes " + String(_PARAMS) + " parameters")

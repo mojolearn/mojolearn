@@ -73,6 +73,7 @@ from core.member_abi import (
     MEMBER_CAN_NOTICES, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_BLOCK_NOTICES,
     MEMBER_IMPORT_DONE, MEMBER_X_TESTED, member_publish, member_call_from_spans, member_unsupported,
 )
+from core.member_abi import MEMBER_GIL_FREE
 from core.member_families import MEMBER_FAMILY_KERNEL_APPROX
 from core.device_route import DEVICE_GPU
 from core.member_fold_x import (
@@ -622,7 +623,12 @@ def _kernel_approx_member(operation: Int, address: Int) raises -> Int:
         # fit by address too, flags bit 2).
         if _route_fold(call):
             bits |= MEMBER_CAN_ROW_INDEX | MEMBER_CAN_SCOPE
-        return bits
+        # MEMBER_GIL_FREE (THE GIL RULE, core/member_abi.mojo; lane lock-device, 2026-12-09; was none): the store
+        # (lock word), the arena cache (lock), the device pools and download stages (core/device_pool.mojo,
+        # core/staged_download.mojo: per context, locked), the API tables; RBFSampler's resident scan stage
+        # (kernel_methods/rbf_resident.mojo `_RBF_STAGE`) lives on the family's one context and is used only under
+        # that device's device-work lock. So its C calls take no process lock.
+        return bits | MEMBER_GIL_FREE
     if operation == MEMBER_OP_NEW:
         if call[].param_count != _PARAMS or not call[].params:
             raise Error("member ABI: a kernel approximation member takes " + String(_PARAMS) + " parameters")
