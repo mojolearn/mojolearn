@@ -2948,7 +2948,7 @@ end
 % a function case's array (row-major data, its stated shape) as the MATLAB value the gateway takes, or a reason
 function [a, why] = case_array(m)
 types = struct('F32', 'single', 'F64', 'double', 'I32', 'int32', 'I64', 'int64', 'U8', 'uint8', 'I8', 'int8', ...
-               'U32', 'uint32', 'C64', 'single', 'C128', 'double');
+               'U32', 'uint32', 'C64', 'single', 'C128', 'double', 'DATETIME_NS', 'int64');
 a = [];
 why = '';
 dtype = g(m, 'dtype', '');
@@ -2985,12 +2985,18 @@ if prod(shape) ~= numel(x)
     return;
 end
 if numel(shape) <= 1
-    a = mojolearn.Model.shaped(reshape(x, [], 1), shape);
+    x = reshape(x, [], 1);
 elseif numel(shape) == 2
-    a = mojolearn.Model.shaped(reshape(x, shape(2), shape(1)).', shape);
+    x = reshape(x, shape(2), shape(1)).';
 else
-    a = mojolearn.Model.shaped(permute(reshape(x, fliplr(shape)), numel(shape):-1:1), shape);
+    x = permute(reshape(x, fliplr(shape)), numel(shape):-1:1);
 end
+if strcmp(dtype, 'DATETIME_NS')
+    % lane arrow-y: int64 nanoseconds since 1970 as the datetimes Model.m hands the gateway (array_value's form,
+    % MOJOLEARN_DTYPE_DATETIME_NS, 8 bytes each)
+    x = struct('ml_datetime_ns', x);
+end
+a = mojolearn.Model.shaped(x, shape);
 end
 
 function [v, why] = case_value(m)
