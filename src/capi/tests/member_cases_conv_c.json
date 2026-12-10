@@ -9680,7 +9680,7 @@
   },
   {
    "name": "fn316_nca_explicit_cpu_matches_default",
-   "fixture": "test_parity_pharmadev_c6.py:22-57 (archive) test_nca_explicit_device_matches_default on a CPU library: pharmadev.nca(c, t, subject=ids, dose=10.0) and the same with device='cpu' (the library's own column) give the same words for every one of the 24 _NCA_KEYS; t (0 1 2 4 8 12) x2, c (0 5 4 2.5 1 0.4) (0 3 3.5 2 0.8 0.3), ids 7 x6, 9 x6 (checks-fn 316; the scalar dose as a one-element array)",
+   "fixture": "test_parity_pharmadev_c6.py:22-57 (archive) test_nca_explicit_device_matches_default on a CPU library: pharmadev.nca(c, t, subject=ids, dose=10.0) and the same with device='cpu' (the library's own column) give the same words for every one of the 24 _NCA_KEYS; t (0 1 2 4 8 12) x2, c (0 5 4 2.5 1 0.4) (0 3 3.5 2 0.8 0.3), ids 7 x6, 9 x6 (checks-fn 316; the scalar dose as a rank-0 array, Python's number: a (1,) array for two subjects is refused by the per-subject rule, pharmadev/pharmadev_fn_entry.mojo `_fill`; lane fix-convc)",
    "column": "cpu",
    "calls": [
     {
@@ -9753,9 +9753,7 @@
       {
        "key": "dose",
        "dtype": "F32",
-       "shape": [
-        1
-       ],
+       "shape": [],
        "data": [
         10.0
        ]
@@ -9838,9 +9836,7 @@
       {
        "key": "dose",
        "dtype": "F32",
-       "shape": [
-        1
-       ],
+       "shape": [],
        "data": [
         10.0
        ]
@@ -10022,9 +10018,7 @@
       {
        "key": "dose",
        "dtype": "F32",
-       "shape": [
-        1
-       ],
+       "shape": [],
        "data": [
         10.0
        ]
@@ -10107,9 +10101,7 @@
       {
        "key": "dose",
        "dtype": "F32",
-       "shape": [
-        1
-       ],
+       "shape": [],
        "data": [
         10.0
        ]
@@ -27131,7 +27123,7 @@
   },
   {
    "name": "fn319_pbpk_simulate_forms_and_invalid_parameter",
-   "fixture": "test_parity_pharmadev_c6.py:139-171 (archive) test_pbpk_simulate_returns_and_refusals: two subjects (IDs 1, 2; doses 100 into cmt 2 and 200 into cmt 1), hepatic_clint=20, fraction_unbound=0.3: amounts (8, 15) float32, concentrations (8, 16), nfev / njev / nlu / nsteps int32 (2,), subject [1, 2], the dose record's amounts all zero (the state before its own dose); method='expm' (the old test passed the column's own device: the default) amounts (8, 15); fraction_unbound=1.5 ValueError 'invalid parameter' (checks-fn 319; method, vmax / km, saturable, volumes and cmt refusals are function_conformance_parity_pharmadev.json's). The scalar parameters are one-element arrays (the per-subject rule's shared width 1)",
+   "fixture": "test_parity_pharmadev_c6.py:139-171 (archive) test_pbpk_simulate_returns_and_refusals: two subjects (IDs 1, 2; doses 100 into cmt 2 and 200 into cmt 1), hepatic_clint=20, fraction_unbound=0.3: amounts (8, 15) float32, concentrations (8, 16), nfev / njev / nlu / nsteps int32 (2,), subject [1, 2], the dose record's amounts all zero (the state before its own dose); method='expm' (the old test passed the column's own device: the default) amounts (8, 15); fraction_unbound=1.5 ValueError 'invalid parameter' (checks-fn 319; method, vmax / km, saturable, volumes and cmt refusals are function_conformance_parity_pharmadev.json's). The scalar parameters are rank-0 arrays, Python's numbers (lane fix-convc: a (1,) array for two subjects is refused by the per-subject rule, pharmadev/pharmadev_fn_entry.mojo `_fill`, as the old door refused it)",
    "calls": [
     {
      "function": "pharmadev.pbpk_simulate",
@@ -27207,9 +27199,7 @@
       {
        "key": "hepatic_clint",
        "dtype": "F32",
-       "shape": [
-        1
-       ],
+       "shape": [],
        "data": [
         20.0
        ]
@@ -27217,9 +27207,7 @@
       {
        "key": "fraction_unbound",
        "dtype": "F32",
-       "shape": [
-        1
-       ],
+       "shape": [],
        "data": [
         0.3
        ]
@@ -27462,9 +27450,7 @@
       {
        "key": "fraction_unbound",
        "dtype": "F32",
-       "shape": [
-        1
-       ],
+       "shape": [],
        "data": [
         1.5
        ]
