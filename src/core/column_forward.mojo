@@ -513,12 +513,15 @@ def column_forward_bytes(library: Int, which: Int, family: Int, state: Int) rais
     if not column_forward_owned(library):
         raise Error("RuntimeError: mojolearn core: state " + String(state) + " was made by a library this "
             + member_route_column_name() + " library does not forward to (library word " + String(library) + ")")
-    var name = StaticString("mojolearn_model_save")
-    if which == COLUMN_FORWARD_STATE_SAVE_ENTRY:
-        name = StaticString("mojolearn_state_save")
-    elif which != COLUMN_FORWARD_MODEL_SAVE_ENTRY:
+    if which != COLUMN_FORWARD_STATE_SAVE_ENTRY and which != COLUMN_FORWARD_MODEL_SAVE_ENTRY:
         raise Error("RuntimeError: mojolearn core: no forwarded save entry " + String(which))
-    var address = column_forward_entry(which, name, COLUMN_FORWARD_ABI_VERSION, column_forward_target(library))
+    var address = 0
+    if which == COLUMN_FORWARD_STATE_SAVE_ENTRY:
+        address = column_forward_entry(which, "mojolearn_state_save", COLUMN_FORWARD_ABI_VERSION,
+                                       column_forward_target(library))
+    else:
+        address = column_forward_entry(which, "mojolearn_model_save", COLUMN_FORWARD_ABI_VERSION,
+                                       column_forward_target(library))
     var length = List[Int64](length=1, fill=Int64(0))
     var rc = column_call5(address, family, state, 0, 0, Int(length.unsafe_ptr()))
     if rc != COLUMN_FORWARD_OK:
