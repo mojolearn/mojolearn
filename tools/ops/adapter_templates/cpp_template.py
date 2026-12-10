@@ -139,7 +139,7 @@ RUNTIME_NAMES = {
     "Input", "Output", "Nested", "Value", "GridDict", "Grid", "Warning", "WarningHandler", "set_warning_handler",
     "Estimator", "Column", "column", "AnyArray", "Outputs", "TextLabels", "SavedModel", "detail", "generated",
     # lane A3-CPP (ABI 10): the sparse X, the model files
-    "SparseMatrix", "load", "load_bytes", "model_format",
+    "SparseMatrix", "load_bytes", "model_format",  # ("load" left: the generated code names only mojolearn::load<C>, qualified; CausalLM / SCVI / Sequential.load are offered)
     # lane forms-a: a function container output's item (contract K3 (c), kept this wave), the CSR record type
     "Item", "SparseResult",
     # lane adapters-thin (THE CORE FORMS): the one nested reader's value; an answer read a window at a time

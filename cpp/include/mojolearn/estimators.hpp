@@ -5645,7 +5645,8 @@ public:
     std::vector<unsigned char> save_bytes() = delete;  ///< No model file for this class: save_blob() gives the block form only.
     void save_model(const std::string &path) = delete;
     explicit CausalLM(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
-    // LEFT: CausalLM.load: cpp_template: constructor CausalLM.load 'load' meets the name load, which the generated code uses of the same C++ name in class CausalLM
+
+    static CausalLM load(const Keywords &keywords = Keywords()) { return CausalLM(detail::made_by_name("CausalLM.load", keywords)); }  ///< Python's CausalLM.load(...): Load a CausalLM from a checkpoint directory (config.json plus model.safetensors, or model.safetensors.index.json and its shards). Its keywords (Python's names; the core checks them): path, weight_format, max_positions, device, numeric_profile.
 
     CausalLM(const Params &params, const std::vector<std::pair<std::string, Input>> &weights) : Model("CausalLM", params.pack(), weights, Input()) {}  ///< Makes it with weights (Python's dict of arrays by name, delivered to load_state_dict in the same call); the core checks both, in Python's words.
     /// forward: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: logits (data).
@@ -5770,7 +5771,8 @@ public:
     std::vector<unsigned char> save_bytes() = delete;  ///< No model file for this class: save_blob() gives the block form only.
     void save_model(const std::string &path) = delete;
     explicit ParallelCausalLM(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
-    // LEFT: ParallelCausalLM.load: cpp_template: constructor ParallelCausalLM.load 'load' meets the name load, which the generated code uses of the same C++ name in class ParallelCausalLM
+
+    static ParallelCausalLM load(const Keywords &keywords = Keywords()) { return ParallelCausalLM(detail::made_by_name("ParallelCausalLM.load", keywords)); }  ///< Python's ParallelCausalLM.load(...): Load a checkpoint directory with one device index per layer. Its keywords (Python's names; the core checks them): path, layer_devices, weight_format, max_positions, numeric_profile.
 
     ParallelCausalLM(const Params &params, const std::vector<std::pair<std::string, Input>> &weights) : Model("ParallelCausalLM", params.pack(), weights, Input()) {}  ///< Makes it with weights (Python's dict of arrays by name, delivered to load_state_dict in the same call); the core checks both, in Python's words.
     /// forward: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: logits (data).
@@ -10963,7 +10965,8 @@ public:
     std::vector<unsigned char> save_bytes() = delete;  ///< No model file for this class: save_blob() gives the block form only.
     void save_model(const std::string &path) = delete;
     explicit SCVI(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
-    // LEFT: SCVI.load: cpp_template: constructor SCVI.load 'load' meets the name load, which the generated code uses of the same C++ name in class SCVI
+
+    static SCVI load(const Keywords &keywords = Keywords()) { return SCVI(detail::made_by_name("SCVI.load", keywords)); }  ///< Python's SCVI.load(...): Load a model written by SCVI.save, as scvi-tools' SCVI.load. Its keywords (Python's names; the core checks them): dir_path, adata, prefix, device.
     SCVI &fit(const Input &X, const Value &batch = Value(), const Value &labels = Value(), const Keywords &keywords = Keywords()) { fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, Input(), Input(), keywords, 0, {{"batch", &batch}, {"labels", &labels}}); return *this; }  ///< fit(X, batch, labels): fits the model in place and returns it.
     template <class T = float> Matrix<T> fit_transform(const Input &X, const Value &batch = Value(), const Value &labels = Value(), const Keywords &keywords = Keywords()) { return fit_output<T>(detail::Method{MOJOLEARN_OP_FIT, MOJOLEARN_OP_TRANSFORM, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, Input(), Input(), keywords, {{"batch", &batch}, {"labels", &labels}}); }  ///< fit_transform(X, batch, labels): fits the model in place and returns the training rows' transform (F32 [n,k], sized by the core before the fit; T: the element type wanted).
     /// get_latent_representation: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: latent (data), mean (data), variance (data).
@@ -11067,7 +11070,8 @@ public:
     explicit Sequential(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
     static Sequential from_checkpoint(const Keywords &keywords = Keywords()) { return Sequential(detail::made_by_name("Sequential.from_checkpoint", keywords)); }  ///< Python's Sequential.from_checkpoint(...): Load a model saved with save_checkpoint or export. Its keywords (Python's names; the core checks them): path, numeric_mode, device.
-    // LEFT: Sequential.load: cpp_template: constructor Sequential.load 'load' meets the name load, which the generated code uses of the same C++ name in class Sequential
+
+    static Sequential load(const Keywords &keywords = Keywords()) { return Sequential(detail::made_by_name("Sequential.load", keywords)); }  ///< Python's Sequential.load(...): Load a model saved with export (or save_checkpoint); the same as from_checkpoint. Its keywords (Python's names; the core checks them): path, numeric_mode, device.
 
     static Sequential UNet(const Keywords &keywords = Keywords()) { return Sequential(detail::made_by_name("UNet", keywords)); }  ///< Python's Sequential.UNet(...): Build a U-Net segmentation model (Ronneberger, Fischer and Brox, 2015) as a Sequential. Its keywords (Python's names; the core checks them): in_channels, out_channels, size, depth, base_channels, upsampling, norm, num_groups, numeric_mode, device.
 

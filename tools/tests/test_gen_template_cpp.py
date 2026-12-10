@@ -565,7 +565,7 @@ def test_a_core_name_meeting_a_runtime_model_member_fails_generation():
         with pytest.raises(cpp.NameClash, match="runtime Model's member %s" % clash["name"]):
             header(estimator([fit(), clash]))
     attrs = [{"name": "member_family", "doc": "F.", "dtype": "F64", "rank": 1, "shape": "[k]"}]
-    with pytest.raises(cpp.NameClash, match="attribute 'member_family' in class Toy meets the runtime Model's member member_family"):
+    with pytest.raises(cpp.NameClash, match="attribute member_family 'member_family' in class Toy meets the runtime Model's member member_family"):
         header(estimator([fit()], attrs))
     assert not issubclass(cpp.NameClash, cpp.Refused)
 
