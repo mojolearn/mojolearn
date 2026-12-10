@@ -3122,9 +3122,19 @@ def _keyword_array_block(slot, kw):
     pairs, rest = [], []
     for key_b, v, vtype in kw:
         key = key_b.decode("utf-8") if isinstance(key_b, bytes) else key_b
-        if key not in slot.array_kw:
+        items = slot.array_kw.get(key, -1)
+        if items == -1:
             rest.append((key_b, v, vtype))
-        elif v is not None:
+        elif v is None:
+            continue
+        elif items:
+            # lane wire-gen2 (lack-a2 W10): a fit's tuple keyword (its item count `items`), or a list of such tuples
+            # (Python's eval_set), its items in order under the repeated key. (lane py-thin, core10 M6: the core counts
+            # the tuples of an "array_one" keyword and refuses in the schema's words, capi `_array_one_refusal`)
+            for t in (v if isinstance(v, list) and v and isinstance(v[0], (tuple, list)) else [v]):
+                for a in t:
+                    pairs.append((key, a))
+        else:
             pairs.append((key, v))
     specs = tuple((key, 0, (), False, False) for key, _ in pairs)
     na, _k, aaddr, aranks, ashapes, adtypes, akeep = _block_arrays(specs, tuple(a for _, a in pairs))
@@ -5458,29 +5468,8 @@ class _Estimator:
         repeated key: eval_set=[(X_val, y_val)] or (X_val, y_val, w_val)); the other keywords as named values; no
         RESULT (the plain fit). The arrays are passed by pointer in their own dtype (the core casts once)."""
         d = self.__dict__
-        # (lane parity29: kw is `_given`'s list of (key bytes, value, vtype); the keywords that are not arrays go on as
-        # that list, `_keywords`' form)
-        pairs, rest = [], []
-        for key_b, v, vtype in kw:
-            key = key_b.decode("utf-8") if isinstance(key_b, bytes) else key_b
-            items = slot.array_kw.get(key, -1)
-            if items == -1:
-                rest.append((key_b, v, vtype))
-            elif v is None:
-                continue
-            elif items:
-                # a tuple keyword (its item count `items`), or a list of such tuples (Python's eval_set)
-                # (lane py-thin, core10 M6: the core counts the tuples of an "array_one" keyword and refuses in the
-                # schema's words, capi `_array_one_refusal`; the refusal here and the slot's `array_one` deleted)
-                seq = v if isinstance(v, list) and v and isinstance(v[0], (tuple, list)) else [v]
-                for t in seq:
-                    for a in t:
-                        pairs.append((key, a))
-            else:
-                pairs.append((key, v))
-        specs = tuple((key, 0, (), False, False) for key, _ in pairs)
-        na, _k, aaddr, aranks, ashapes, adtypes, akeep = _block_arrays(specs, tuple(a for _, a in pairs))
-        akeys = (c_char_p * na)(*[key.encode("utf-8") for key, _ in pairs]) if na else None
+        # (lane py-thin: the block is `_keyword_array_block`'s, the one keyword-array reader; this copy deleted)
+        rest, (na, akeys, aaddr, aranks, ashapes, adtypes, akeep) = _keyword_array_block(slot, kw)
         x = _NO_IN if (X is None and not slot.inputs & _IN["X"]) else _x_in(X, xdtype=slot.xdtype)
         ya = self._call_y(slot, y)  # ABI 14: as the caller holds it
         wa = _w_in(w)
