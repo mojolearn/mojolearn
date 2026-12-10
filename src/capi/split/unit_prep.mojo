@@ -58,6 +58,10 @@ from core.seam_ids_verify import SEAM_META_ITERIMP_STEPS
 from core.meta_iterimp_words import IterImpHeldStep, MetaIterImpSteps
 from x_prep.meta_iterimp_owner import meta_iterimp_owner_v1, meta_iterimp_steps
 from x_prep.meta_iterimp_run import MetaIterImpFitBox, MetaIterImpApplyBox, meta_iterimp_fit, meta_iterimp_transform
+# lane seams (642): the META member's RFE fit (x_prep/seam_select_run.mojo's single form)
+from core.seam_ids_w3 import SEAM_PREP_RFE_FIT
+from x_prep.rfe_fit_words import RfeFitPlan, RfeFitResult
+from x_prep.prep_select_run import rfe_fit_run
 
 
 def _host_entry(which: Int) raises -> NativeDescriptorCall:
@@ -143,6 +147,11 @@ def _seam(aa: Int, na: Int, pp: Int, np: Int, result: Int) raises:
             var apply = MutPointer[MetaIterImpApplyBox, MutUntrackedOrigin](unsafe_from_address=call_at[].params)
             var held = MutPointer[List[IterImpHeldStep], MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 1))
             meta_iterimp_transform(call_at, apply, held[], split_int(pp, np, 2) != 0)
+    elif seam == SEAM_PREP_RFE_FIT:
+        # lane seams (642): one RFE fit, x_prep/seam_select_run.mojo's single form over the caller's plan and result
+        var plan_at = MutPointer[RfeFitPlan, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 0))
+        MutPointer[RfeFitResult, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 1))[] = rfe_fit_run(
+            plan_at[])
     elif seam == SEAM_PREP_ENTRY:
         split_put_result(result, prep_entry_address(_entry(split_int(pp, np, 1))))
     elif seam == SEAM_PREP_ITERIMP_OWNER:

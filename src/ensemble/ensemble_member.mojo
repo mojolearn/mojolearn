@@ -231,9 +231,11 @@ from ensemble.forest_calls import (
 from ensemble.forest_fit_request import XF_CAP_SESSION, XF_CAP_ADA
 from core.arena_prog_run import MetricRoute
 from x_prep.prep_classify_prog_run import ClsRunPlan
-from x_prep.prep_select_run import (
-    RfeFitPlan, RfeFitResult, rfe_fit_run, rfe_select_count, rfe_step_count, rfe_final_plan,
-)
+# lane seams (2026-12-10): RFE's types from the prep leaf, its counts and final plan from core, its RUN through the
+# prep stack's seam (rule b: was x_prep/prep_select_run.mojo)
+from x_prep.rfe_fit_words import RfeFitPlan, RfeFitResult
+from core.rfe_source import rfe_select_count, rfe_step_count, rfe_final_plan
+from x_prep.seam_select_run import seam_rfe_fit_run
 from model_selection.msel_search_run import MselSearchPlan, MselSearchResult, msel_search_run, MselOtherTier, msel_search_run_targets
 from model_selection.msel_search_run import SEARCH_SCORE_MEMBER  # lane parity-large-c (G17): `_search_scored`
 from model_selection.msel_scorer_run import MselScorerOptions, msel_scorer_group_read, msel_multi_output_type
@@ -6211,7 +6213,11 @@ def _fit_rfe(slot: _SlotPtr, call: _CallPtr) raises:
         plan.scope = call[].scope
         plan.pin = call[].pin
         plan.kept_at = Int(UnsafePointer(to=call[].pin_kept))
-    var res = rfe_fit_run(plan)
+    # lane seams (2026-12-10): the RUN through the prep stack's seam (x_prep/seam_select_run.mojo: the direct call in
+    # the single library, one prep-unit call in a split build), once per RFE fit; the plan and the result by address
+    var res = RfeFitResult()
+    seam_rfe_fit_run(Int(UnsafePointer(to=plan)), Int(UnsafePointer(to=res)))
+    _ = plan.n  # read by the run through its address: alive past it
     _ = len(merged)  # lent to every round's fit by address (lane nested-meta): alive past the run
     slot[].plans = [res.final_plan.copy()]
     slot[].masks = [slot[].base_masks[0]]

@@ -77,7 +77,8 @@ from core.env_switches import xprep_r3  # audit layer-ens: moved from x_prep/x_p
 from core.prep_kinds import PREP_KIND_IMPUTER  # lane layer-ens: the kind word's home, not the Prep member
 from x_prep.prep_route_words import PREP_ROUTE_OUT  # lane layer-ens: the words leaf, not the prep record's run
 from core.prep_kinds import IMP_MEAN, IMP_MEDIAN, IMP_MOST_FREQUENT, IMP_CONSTANT  # audit layer-ens: moved there
-from x_prep.prep_select_run import (
+# lane seams (2026-12-10): RFE's source rule and words moved unchanged to core (rule b: was x_prep/prep_select_run.mojo)
+from core.rfe_source import (
     rfe_member_source_named, RfeSource, rfe_block_of, RFE_COMPUTED_BAYES_SIGMA, RFE_SELECT_HALF, RFE_SELECT_FRACTION,
     RFE_SELECT_COUNT, RFE_NO_IMPORTANCES,
 )
