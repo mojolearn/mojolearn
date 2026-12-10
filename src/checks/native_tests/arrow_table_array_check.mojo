@@ -1,0 +1,227 @@
+# SPDX-License-Identifier: Apache-2.0
+# native-check: cpu
+"""THE ARROW ARRAY NATIVE CHECK (lane caps-behind-c, 2026-12-10): core/arrow_table_plan.mojo `table_numeric_array`,
+a y, a function's array or a method's declared array given as a `mojolearn_table` of Arrow number columns
+(MOJOLEARN_X_TABLE in its dtype word): the old door's pyarrow / Polars array read, behind the C interface.
+
+  one column     an int32 column is a vector, written int64 (source int32, the label dtype a classifier keeps)
+  two columns    float32 and int64 promote to float64 (`sequence_promote`), row-major rows x cols
+  chunks         two pieces of one column fill its rows in order; an Arrow offset is honoured
+  nulls          a null of a floating column is NaN; a null of an integer column is refused (pandas' nullable rule)
+  dictionary     a dictionary column is refused by its format
+  accept         a reader that takes float32 only gets float32 (no second cast)
+
+Expected values from the definitions. Hand-built Arrow C data interface words (no library), no fit, no device: a few
+words in memory. Independent units, run by TestSuite.
+"""
+from std.testing import TestSuite
+from std.math import isnan
+from checks.native_tests.testsuite_cases import require
+from core.arrow_table_plan import table_numeric_array, TableArray, ARROW_TABLE_COLUMN_ARROW
+from core.member_abi import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64
+
+comptime _I32P = MutPointer[Int32, MutUntrackedOrigin]
+comptime _I64P = MutPointer[Int64, MutUntrackedOrigin]
+comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
+comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
+
+
+struct _Column(Movable):
+    """One hand-built Arrow column: its format bytes, ArrowSchema words (9), ArrowArray words (10), its two buffer
+    pointers and their storage (validity bitmap, values)."""
+    var format: List[UInt8]
+    var schema: List[Int64]
+    var array: List[Int64]
+    var buffers: List[Int64]
+    var values: List[UInt64]
+    var validity: List[UInt8]
+
+    def __init__(out self, letter: Int, length: Int, offset: Int, var values: List[UInt64], var validity: List[UInt8],
+                 dictionary: Bool):
+        self.format = List[UInt8](length=2, fill=UInt8(0))
+        self.format[0] = UInt8(letter)
+        self.values = values^
+        self.validity = validity^
+        self.buffers = List[Int64](length=2, fill=Int64(0))
+        if len(self.validity) > 0:
+            self.buffers[0] = Int64(Int(self.validity.unsafe_ptr()))
+        self.buffers[1] = Int64(Int(self.values.unsafe_ptr()))
+        self.schema = List[Int64](length=9, fill=Int64(0))
+        self.schema[0] = Int64(Int(self.format.unsafe_ptr()))
+        if dictionary:
+            self.schema[6] = Int64(1)  # a dictionary's address (never read: refused first)
+        self.schema[7] = Int64(1)  # a release callback's address (the core never calls it)
+        self.array = List[Int64](length=10, fill=Int64(0))
+        self.array[0] = Int64(length)
+        self.array[2] = Int64(offset)
+        self.array[3] = Int64(2)
+        self.array[5] = Int64(Int(self.buffers.unsafe_ptr()))
+        self.array[8] = Int64(1)
+
+    def schema_at(self) -> Int:
+        return Int(self.schema.unsafe_ptr())
+
+    def array_at(self) -> Int:
+        return Int(self.array.unsafe_ptr())
+
+
+def _words(count: Int, width: Int) -> List[UInt64]:
+    return List[UInt64](length=max((count * width + 7) // 8, 1), fill=UInt64(0))
+
+
+def _i32(values: List[Int]) -> List[UInt64]:
+    var words = _words(len(values), 4)
+    var p = _I32P(unsafe_from_address=Int(words.unsafe_ptr()))
+    for i in range(len(values)):  # small-loop(a fixture's values)
+        p[i] = Int32(values[i])
+    return words^
+
+
+def _i64(values: List[Int]) -> List[UInt64]:
+    var words = _words(len(values), 8)
+    var p = _I64P(unsafe_from_address=Int(words.unsafe_ptr()))
+    for i in range(len(values)):  # small-loop(a fixture's values)
+        p[i] = Int64(values[i])
+    return words^
+
+
+def _f32(values: List[Float64]) -> List[UInt64]:
+    var words = _words(len(values), 4)
+    var p = _F32P(unsafe_from_address=Int(words.unsafe_ptr()))
+    for i in range(len(values)):  # small-loop(a fixture's values)
+        p[i] = Float32(values[i])
+    return words^
+
+
+def _admit(rows: Int, cols: Int, columns: List[Int], schemas: List[Int], arrays: List[Int], piece_rows: List[Int],
+           accept: Int, mut held: List[UInt64]) raises -> TableArray:
+    """A mojolearn_table of ARROW pieces (piece p fills column `columns[p]` with `piece_rows[p]` rows) admitted."""
+    var n = len(columns)
+    var pieces = List[Int64](length=max(n * 12, 1), fill=Int64(0))
+    for p in range(n):  # small-loop(a fixture's pieces)
+        pieces[p * 12 + 0] = Int64(ARROW_TABLE_COLUMN_ARROW)
+        pieces[p * 12 + 1] = Int64(columns[p])
+        pieces[p * 12 + 2] = Int64(piece_rows[p])
+        pieces[p * 12 + 4] = Int64(arrays[p])
+        pieces[p * 12 + 5] = Int64(schemas[p])
+    var table = List[Int64](length=6, fill=Int64(0))
+    table[0] = Int64(rows)
+    table[1] = Int64(cols)
+    table[2] = Int64(n)
+    table[3] = Int64(Int(pieces.unsafe_ptr()))
+    var t = table_numeric_array("y", Int(table.unsafe_ptr()), accept, held)
+    _ = len(pieces)  # read through the table's words up to here
+    _ = len(table)
+    return t^
+
+
+def _one(column: _Column, rows: Int, accept: Int, mut held: List[UInt64]) raises -> TableArray:
+    var columns: List[Int] = [0]
+    var schemas: List[Int] = [column.schema_at()]
+    var arrays: List[Int] = [column.array_at()]
+    var piece_rows: List[Int] = [rows]
+    return _admit(rows, 1, columns, schemas, arrays, piece_rows, accept, held)
+
+
+def test_one_int32_column_is_an_int64_vector() raises:
+    var values: List[Int] = [5, -2, 7]
+    var column = _Column(105, 3, 0, _i32(values), List[UInt8](), False)  # 'i': int32
+    var held = List[UInt64]()
+    var t = _one(column, 3, 0, held)
+    require(t.rank == 1 and t.rows == 3 and t.cols == 1, "one column is a vector of 3")
+    require(t.dtype == MEMBER_I64 and t.source == MEMBER_I32, "int32 is written int64, its source int32")
+    var p = _I64P(unsafe_from_address=t.address)
+    require(p[0] == 5 and p[1] == -2 and p[2] == 7, "the int32 values")
+    _ = len(held)
+    _ = column.array_at()
+
+
+def test_float32_and_int64_columns_promote_to_float64() raises:
+    var a_values: List[Float64] = [1.5, 2.5]
+    var b_values: List[Int] = [3, 4]
+    var a = _Column(102, 2, 0, _f32(a_values), List[UInt8](), False)  # 'f': float32
+    var b = _Column(108, 2, 0, _i64(b_values), List[UInt8](), False)  # 'l': int64
+    var columns: List[Int] = [0, 1]
+    var schemas: List[Int] = [a.schema_at(), b.schema_at()]
+    var arrays: List[Int] = [a.array_at(), b.array_at()]
+    var piece_rows: List[Int] = [2, 2]
+    var held = List[UInt64]()
+    var t = _admit(2, 2, columns, schemas, arrays, piece_rows, 0, held)
+    require(t.rank == 2 and t.rows == 2 and t.cols == 2 and t.dtype == MEMBER_F64, "a 2 x 2 float64 matrix")
+    var p = _F64P(unsafe_from_address=t.address)
+    require(p[0] == 1.5 and p[1] == 3.0 and p[2] == 2.5 and p[3] == 4.0, "row-major rows of the two columns")
+    _ = len(held)
+    _ = a.array_at()
+    _ = b.array_at()
+
+
+def test_two_chunks_fill_one_column_in_order_with_an_offset() raises:
+    var first: List[Int] = [9, 1, 2]
+    var second: List[Int] = [3]
+    var a = _Column(108, 2, 1, _i64(first), List[UInt8](), False)  # rows 1 .. 2 of its buffer (offset 1)
+    var b = _Column(108, 1, 0, _i64(second), List[UInt8](), False)
+    var columns: List[Int] = [0, 0]
+    var schemas: List[Int] = [a.schema_at(), b.schema_at()]
+    var arrays: List[Int] = [a.array_at(), b.array_at()]
+    var piece_rows: List[Int] = [2, 1]
+    var held = List[UInt64]()
+    var t = _admit(3, 1, columns, schemas, arrays, piece_rows, 0, held)
+    var p = _I64P(unsafe_from_address=t.address)
+    require(t.rows == 3 and p[0] == 1 and p[1] == 2 and p[2] == 3, "the chunks in row order, the offset honoured")
+    _ = len(held)
+    _ = a.array_at()
+    _ = b.array_at()
+
+
+def test_a_null_of_a_floating_column_is_nan() raises:
+    var values: List[Float64] = [1.0, 2.0, 3.0]
+    var validity: List[UInt8] = [UInt8(0b101)]  # row 1 is null
+    var column = _Column(102, 3, 0, _f32(values), validity^, False)
+    var held = List[UInt64]()
+    var t = _one(column, 3, 0, held)
+    var p = _F32P(unsafe_from_address=t.address)
+    require(t.dtype == MEMBER_F32 and p[0] == 1.0 and isnan(p[1]) and p[2] == 3.0, "the null is NaN, float32 kept")
+    _ = len(held)
+    _ = column.array_at()
+
+
+def test_a_null_of_an_integer_column_is_refused() raises:
+    var values: List[Int] = [1, 2]
+    var validity: List[UInt8] = [UInt8(0b01)]  # row 1 is null
+    var column = _Column(108, 2, 0, _i64(values), validity^, False)
+    var held = List[UInt64]()
+    var refused = False
+    try:
+        _ = _one(column, 2, 0, held)
+    except e:
+        refused = String(e).find("missing value in Arrow integer or boolean storage") >= 0
+    require(refused, "a null in an integer column is refused in words")
+    _ = column.array_at()
+
+
+def test_a_dictionary_column_is_refused() raises:
+    var values: List[Int] = [0, 1]
+    var column = _Column(105, 2, 0, _i32(values), List[UInt8](), True)
+    var held = List[UInt64]()
+    var refused = False
+    try:
+        _ = _one(column, 2, 0, held)
+    except e:
+        refused = String(e).find("(a dictionary)") >= 0
+    require(refused, "a dictionary column is refused by its format")
+    _ = column.array_at()
+
+
+def test_a_float32_only_reader_gets_float32() raises:
+    var values: List[Int] = [1, 2]
+    var column = _Column(108, 2, 0, _i64(values), List[UInt8](), False)
+    var held = List[UInt64]()
+    var t = _one(column, 2, 1 << MEMBER_F32, held)
+    var p = _F32P(unsafe_from_address=t.address)
+    require(t.dtype == MEMBER_F32 and p[0] == 1.0 and p[1] == 2.0, "int64 written float32 for a float32-only reader")
+    _ = len(held)
+    _ = column.array_at()
+
+
+def main() raises:
+    TestSuite.discover_tests[__functions_in_module()]().run()
