@@ -614,10 +614,18 @@ static const void *ml_y(SEXP y, int64_t *n, int64_t *cols, int64_t *dtype) {
 }
 
 static size_t ml_elem(int64_t dtype) {
-    /* (thin5-g2: BOOL one byte, as the header states; BOOL32 4) */
-    return (dtype == MOJOLEARN_DTYPE_F64 || dtype == MOJOLEARN_DTYPE_I64)
-               ? 8
-               : ((dtype == MOJOLEARN_DTYPE_U8 || dtype == MOJOLEARN_DTYPE_BOOL) ? 1 : 4);
+    /* (thin5-g2: BOOL one byte, as the header states; BOOL32 4. Lane arrow-y: the header's whole width table, so a
+     * field read as stored (ml_result_raw, ml_raw_item) of DATETIME_NS (resample's datetime array), U64, C64 / C128,
+     * the 2-byte and the 1-byte dtypes holds all its bytes; it read 4 for each of them) */
+    switch (dtype) {
+        case MOJOLEARN_DTYPE_C128: return 16;
+        case MOJOLEARN_DTYPE_F64: case MOJOLEARN_DTYPE_I64: case MOJOLEARN_DTYPE_C64: case MOJOLEARN_DTYPE_U64:
+        case MOJOLEARN_DTYPE_DATETIME_NS: case MOJOLEARN_DTYPE_ESTIMATOR: return 8;
+        case MOJOLEARN_DTYPE_F16: case MOJOLEARN_DTYPE_BF16: case MOJOLEARN_DTYPE_I16: case MOJOLEARN_DTYPE_U16:
+            return 2;
+        case MOJOLEARN_DTYPE_U8: case MOJOLEARN_DTYPE_BOOL: case MOJOLEARN_DTYPE_I8: return 1;
+        default: return 4;  /* F32, I32, U32, BOOL32 */
+    }
 }
 
 /* The R result of an output of `dtype` (the member's or the labels'): an integer matrix for int32 (cluster

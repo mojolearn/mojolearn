@@ -30,6 +30,7 @@ from core.member_abi import (
     MEMBER_F32, MEMBER_I32, MEMBER_I64, MEMBER_U8, MEMBER_BF16, MEMBER_U32, MEMBER_I8, MEMBER_C64, MEMBER_C128,
     MEMBER_F16, MEMBER_BOOL, MEMBER_I16, MEMBER_U16, MEMBER_U64, MEMBER_OP_FIT, MEMBER_OP_PARTIAL_FIT, member_dtype_bytes,
 )
+from core.member_abi import MEMBER_DATETIME_NS  # (lane arrow-y)
 from core.member_labels import MEMBER_CLASSES_GIVEN
 from core.result_store import RESULT_DTYPE_TEXT
 from core.verify_scratch import verify_scratch_dir, verify_scratch_write
@@ -477,6 +478,12 @@ def _call_of(r: CaseRecord, which: Int, skip_key: String, root: String) raises -
             for k in range(n):  # small-loop(the array's elements)
                 xs.append(UInt32(Int(r.number(r.at(data, k)))))
             made = FunctionArray.u32(xs^, rows, cols)
+        elif dtype == "DATETIME_NS":
+            # lane arrow-y: int64 nanoseconds since 1970, passed as datetimes (FunctionArray.datetime_ns)
+            var xs = List[Int64](capacity=n)
+            for k in range(n):  # small-loop(the array's elements)
+                xs.append(Int64(Int(r.number(r.at(data, k)))))
+            made = FunctionArray.datetime_ns(xs^, rows, cols)
         else:
             raise Error("array of dtype " + dtype + ": FunctionArray has no such element type")
         if len(extents) > 0:
@@ -616,7 +623,7 @@ def replay_function(r: CaseRecord, root: String) raises -> Int:
                 var x = r.at(expects, j)
                 var dt = r.text(r.get(x, "dtype"))
                 if dt.byte_length() > 0 and dt != "F32" and dt != "F64" and dt != "I32" and dt != "I64" and dt != "U8" \
-                        and dt != "U32" and dt != "I8" and dt != "TEXT":
+                        and dt != "U32" and dt != "I8" and dt != "TEXT" and dt != "DATETIME_NS":
                     print("function conformance: LEFT: " + path + ": case " + String(k)
                         + ": expectation of dtype " + dt + ": FunctionOutputs holds float64 values")
                     ok = False
@@ -1449,6 +1456,8 @@ def _mc_dtype_code(word: String) -> Int:
         return RESULT_DTYPE_TEXT
     if word == "BOOL":
         return MEMBER_BOOL
+    if word == "DATETIME_NS":  # (lane arrow-y: int64 nanoseconds, 8 bytes)
+        return MEMBER_DATETIME_NS
     return -1
 
 
@@ -1463,7 +1472,7 @@ def _mc_element(data: List[UInt8], dtype: Int, i: Int) -> Float64:
         return p.bitcast[Int32]()[i].cast[DType.float64]()
     if dtype == MEMBER_U32:
         return p.bitcast[UInt32]()[i].cast[DType.float64]()
-    if dtype == MEMBER_I64 or dtype == MEMBER_ESTIMATOR:  # (version 2: a state handle field, int64 words)
+    if dtype == MEMBER_I64 or dtype == MEMBER_ESTIMATOR or dtype == MEMBER_DATETIME_NS:  # (version 2: a state handle field, int64 words)
         return p.bitcast[Int64]()[i].cast[DType.float64]()
     if dtype == MEMBER_U64:
         return p.bitcast[UInt64]()[i].cast[DType.float64]()
@@ -1597,7 +1606,7 @@ def _mc_store(mut buf: List[UInt8], dtype: Int, i: Int, d: Float64, w: Int):
         p.bitcast[Int32]()[i] = Int32(w)
     elif dtype == MEMBER_U32:
         p.bitcast[UInt32]()[i] = UInt32(w)
-    elif dtype == MEMBER_I64:
+    elif dtype == MEMBER_I64 or dtype == MEMBER_DATETIME_NS:
         p.bitcast[Int64]()[i] = Int64(w)
     elif dtype == MEMBER_BF16:
         p.bitcast[UInt16]()[i] = UInt16(w)

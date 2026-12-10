@@ -969,7 +969,8 @@ std::int64_t dtype_word(const std::string &name) {
         {"F32", MOJOLEARN_DTYPE_F32}, {"F64", MOJOLEARN_DTYPE_F64}, {"I32", MOJOLEARN_DTYPE_I32},
         {"I64", MOJOLEARN_DTYPE_I64}, {"U8", MOJOLEARN_DTYPE_U8},   {"U32", MOJOLEARN_DTYPE_U32},
         {"I8", MOJOLEARN_DTYPE_I8},   {"C64", MOJOLEARN_DTYPE_C64}, {"C128", MOJOLEARN_DTYPE_C128},
-        {"TEXT", MOJOLEARN_DTYPE_TEXT}, {"text", MOJOLEARN_DTYPE_TEXT}, {"BF16", MOJOLEARN_DTYPE_BF16}};
+        {"TEXT", MOJOLEARN_DTYPE_TEXT}, {"text", MOJOLEARN_DTYPE_TEXT}, {"BF16", MOJOLEARN_DTYPE_BF16},
+        {"DATETIME_NS", MOJOLEARN_DTYPE_DATETIME_NS}};  // (lane arrow-y: resample's datetime array, 8 bytes)
     for (const auto &w : words) {
         if (name == w.first) return w.second;
     }
@@ -986,6 +987,7 @@ struct CaseArray {
                  std::vector<std::uint8_t>, std::vector<std::uint32_t>, std::vector<std::int8_t>,
                  std::vector<std::complex<float>>, std::vector<std::complex<double>>, std::string>
         data;
+    bool datetime = false;  // lane arrow-y: a DATETIME_NS array, its int64 nanoseconds in `data`
 
     template <class T>
     Input view(const std::vector<T> &d) const {
@@ -1000,6 +1002,17 @@ struct CaseArray {
                 if constexpr (std::is_same_v<D, std::string>) {
                     return Input::texts(d.data(), rows);
                 } else {
+                    if constexpr (std::is_same_v<D, std::vector<std::int64_t>>) {
+                        if (datetime) {
+                            // lane arrow-y: datetimes pass only as Input::datetimes (MOJOLEARN_DTYPE_DATETIME_NS); a
+                            // vector (cols 0) or a row-major rows x cols matrix
+                            std::vector<std::chrono::time_point<std::chrono::system_clock, std::chrono::nanoseconds>>
+                                t;
+                            t.reserve(d.size());
+                            for (const std::int64_t ns : d) t.emplace_back(std::chrono::nanoseconds(ns));
+                            return Input::datetimes(t, cols);
+                        }
+                    }
                     return view(d);
                 }
             },
@@ -1087,6 +1100,12 @@ bool case_array(const Node &a, CaseArray &out, std::string &why) {
         std::vector<std::int8_t> d;
         ok = elements(data, d, inner);
         out.data = std::move(d);
+    } else if (dtype == "DATETIME_NS") {
+        // lane arrow-y: int64 nanoseconds since the epoch, passed as datetimes (CaseArray::input)
+        std::vector<std::int64_t> d;
+        ok = elements(data, d, inner);
+        out.data = std::move(d);
+        out.datetime = true;
     } else if (dtype == "C64") {
         std::vector<std::complex<float>> d;
         ok = complex_elements(data, d, inner);
@@ -1290,6 +1309,7 @@ double element(const mojolearn::AnyArray &a, std::int64_t k) {
     case MOJOLEARN_DTYPE_I32:
         return static_cast<double>(a.data<std::int32_t>()[k]);
     case MOJOLEARN_DTYPE_I64:
+    case MOJOLEARN_DTYPE_DATETIME_NS:  // lane arrow-y: its int64 nanoseconds (AnyArray::data<std::int64_t>)
         return static_cast<double>(a.data<std::int64_t>()[k]);
     case MOJOLEARN_DTYPE_U8:
         return static_cast<double>(a.data<std::uint8_t>()[k]);

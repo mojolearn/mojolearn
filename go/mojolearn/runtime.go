@@ -2545,6 +2545,21 @@ func (m *Model) presentedForm(op int64, flags C.int64_t, xv, yv arrayView) ([8]C
 		if yv.dtype&C.MOJOLEARN_LAYOUT_STRIDED != 0 && yv.ptr != nil {
 			// adapters3 (wire6 W6-7): a described y's element dtype in the low byte BESIDE MOJOLEARN_LAYOUT_STRIDED
 			yword = (C.int64_t((*C.mojolearn_strided)(yv.ptr).dtype) & 255) | C.MOJOLEARN_LAYOUT_STRIDED
+		} else if yv.dtype == C.MOJOLEARN_X_TABLE && yv.ptr != nil {
+			// lane arrow-y: a *Table given as y holds no dtype in its word, and the sizing entries refuse that word:
+			// the core answers the y word the fit keeps (mojolearn_member_y_word; it refuses in words a table that is
+			// not of Arrow number columns). Once per sizing, a table y only; its buffers pinned for this ask
+			var pin runtime.Pinner
+			yv.pinTo(&pin)
+			var word C.int64_t
+			err := m.do("member_y_word", func() C.int64_t {
+				return C.mojolearn_member_y_word(yv.ptr, C.int64_t(yv.dtype), &word)
+			})
+			pin.Unpin()
+			if err != nil {
+				return [8]C.int64_t{}, err
+			}
+			yword = word
 		}
 		// (lane adapters-thin, row 21: the fit's one y rule, yFitWord's; deleted: this ask's own "cols > 1" rule)
 		if yv.matrix {

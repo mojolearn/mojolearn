@@ -4575,7 +4575,13 @@ private:
                 ? ((static_cast<const mojolearn_strided *>(y.data())->dtype & 255) | MOJOLEARN_LAYOUT_STRIDED)
                 : (y.dtype() & (MOJOLEARN_LAYOUT_COLUMN_MAJOR - 1));
         // (lane adapters-thin, row 21: the fit's y rule, y_matrix; deleted: this ask's own "cols > 1" rule)
-        const std::int64_t y_word = y.present() ? y_element | (y_matrix(y) ? MOJOLEARN_LAYOUT_Y_MATRIX : 0) : -1;
+        std::int64_t y_word = y.present() ? y_element | (y_matrix(y) ? MOJOLEARN_LAYOUT_Y_MATRIX : 0) : -1;
+        if (y.present() && y.dtype() == MOJOLEARN_X_TABLE && y.data() != nullptr) {
+            // lane arrow-y: a Table given as y holds no dtype in its word, and the sizing entries refuse that word:
+            // the core answers the y word the fit keeps (mojolearn_member_y_word; it refuses in words a table that is
+            // not of Arrow number columns). Once per sizing, a table y only
+            detail::check(mojolearn_member_y_word(y.data(), y.dtype(), &y_word), "member_y_word");
+        }
         ask_form(op, flags, X, asked, targets, y_word, form);
         if (form[7] == MOJOLEARN_CALL_FORM_RESULT && form[3] == 2 && form[1] == 0 && form[0] > 0 &&
             form[2] != MOJOLEARN_DTYPE_TEXT) {

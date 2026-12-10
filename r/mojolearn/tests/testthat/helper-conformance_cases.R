@@ -241,7 +241,9 @@ mlc_build_cases <- function(file) {
 }
 
 # ---- the function cases (r_template.function_conformance_r's rules) ----------------------------------------------
-mlc_case_dtypes <- c("F32", "F64", "I32", "I64", "TEXT", "C64", "C128", "U8", "I8", "U32")  # r_template.R_CASE_DTYPES
+# (lane arrow-y: DATETIME_NS, int64 nanoseconds since the epoch, passed as R's POSIXct seconds: the glue describes them
+# as DATETIME_F64 and the core makes the nanoseconds)
+mlc_case_dtypes <- c("F32", "F64", "I32", "I64", "TEXT", "C64", "C128", "U8", "I8", "U32", "DATETIME_NS")
 mlc_elem <- function(x) if (is.character(x)) switch(x, inf = Inf, "-inf" = -Inf, nan = NaN, NA_real_) else as.double(x)
 
 # a case array (row-major data) as the R value `.ml_function_array` takes (r_template.case_array_r), or a reason
@@ -254,6 +256,8 @@ mlc_array <- function(a) {
   if (dtype %in% c("C64", "C128")) {
     if (length(nums) %% 2L) return(list(why = sprintf("R cannot pass the array %s: a complex array gives (re, im) pairs", a$key)))
     v <- complex(real = nums[c(TRUE, FALSE)], imaginary = nums[c(FALSE, TRUE)])
+  } else if (dtype == "DATETIME_NS") {
+    v <- as.POSIXct(nums / 1e9, origin = "1970-01-01", tz = "UTC")
   } else if (dtype == "U8") {
     v <- as.raw(as.integer(nums))
   } else if (dtype %in% c("I32", "I64", "I8", "U32") && all(is.finite(nums) & nums == round(nums) &

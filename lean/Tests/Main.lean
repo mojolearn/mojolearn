@@ -826,6 +826,7 @@ def mcDType? : String → Option DType
   | "F32" => some .f32 | "F64" => some .f64 | "I32" => some .i32 | "I64" => some .i64 | "U8" => some .u8
   | "BF16" => some .bf16 | "U32" => some .u32 | "I8" => some .i8 | "C64" => some .c64 | "C128" => some .c128
   | "TEXT" => some .text | "BOOL" => some .bool
+  | "DATETIME_NS" => some .datetimeNs  -- (lane arrow-y: resample's datetime array, int64 nanoseconds)
   | _ => Option.none
 
 /-- `v` as `n` little-endian bytes (two's complement). -/
@@ -907,7 +908,7 @@ def mcStore (dt : DType) (d : Float) (w : Int) : ByteArray :=
   | .f32 | .c64 => mcLE (Int.ofNat d.toFloat32.toBits.toNat) 4
   | .f64 | .c128 => mcLE (Int.ofNat d.toBits.toNat) 8
   | .i32 | .u32 => mcLE w 4
-  | .i64 => mcLE w 8
+  | .i64 | .datetimeNs => mcLE w 8  -- (lane arrow-y: DATETIME_NS, its int64 nanoseconds)
   | .bf16 => mcLE w 2
   | _ => mcLE w 1
 
