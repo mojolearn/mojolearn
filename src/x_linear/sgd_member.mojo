@@ -86,7 +86,6 @@ The fitted state is OWNED here, in a process-wide store of fixed chunks (the
 linear member's form); the lock covers only mint, free and the handle lookup.
 Serial by nature here: the store's bookkeeping.
 """
-from std.sys.info import size_of
 from std.memory import unsafe_memcpy
 from core.entry_table import entry_ref_unresolved
 from core.host_parallel import host_parallelize
@@ -111,7 +110,7 @@ from core.member_fold_x import MemberFoldX, member_fold_x_open, member_fold_x_cl
 from core.member_class_weight import MEMBER_CW_HEAD, member_cw_table_f32
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
-from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
+from core.member_store import MemberStore
 from x_linear.door_run import (
     ALGO_SGD, LINK_IDENTITY, LINK_SIGMOID, ROWS_SGD_PROBA, XlClassPrepRequest, xl_class_fit_run, xl_run_block,
     XlFitRequest, XlDecisionRequest, xl_fit_run, xl_decision_run, xl_r2_run, xl_slot_x_held, xl_run_status_refuse,
@@ -153,8 +152,7 @@ comptime _I32P = MutPointer[Int32, MutUntrackedOrigin]
 
 
 struct SgdMemberSlot(Copyable, Movable, Defaultable):
-    var generation: Int
-    var live: Bool
+    # the store's words (generation, live) are the cell's (core/member_store.mojo, lane store-rollout 2026-12-10)
     var params: List[Float64]
     var fitted: Bool
     var features: Int
@@ -179,8 +177,6 @@ struct SgdMemberSlot(Copyable, Movable, Defaultable):
     var loop: List[Float64]
 
     def __init__(out self):
-        self.generation = 0
-        self.live = False
         self.params = List[Float64]()
         self.fitted = False
         self.features = 0
@@ -206,77 +202,21 @@ struct SgdMemberSlot(Copyable, Movable, Defaultable):
         self.loop = List[Float64]()
 
 
-struct SgdMemberStore(Defaultable, Movable):
-    var synchronization: List[Int64]
-    var chunks: List[List[SgdMemberSlot]]
-    var free: List[Int]
-    var count: Int
-
-    def __init__(out self):
-        # Side-effect-free even when the process slot's initializers race.
-        self.synchronization = List[Int64](length=2, fill=0)
-        self.chunks = List[List[SgdMemberSlot]]()
-        self.free = List[Int]()
-        self.count = 0
-
-
+# THE STORE (lane store-rollout, 2026-12-10): core/member_store.mojo, the process this file carried as
+# SgdMemberStore / _slot_address / _lookup and the store half of _mint (same lock, same handle words, same refusals;
+# FREE's state is freed after the unlock). V6: the store became MemberStoreTable[SgdMemberSlot] (generation / live
+# moved from the slot to the store's cell); name and version moved together.
 # V3 (audit XC, wave 6): SgdMemberSlot gained `loop` this wave (THE RULE, core/shared_slot.mojo).
-comptime _STORE = SharedSlot[SgdMemberStore, "MojolearnSgdMemberStoreV5", 5]
+comptime _STORE = MemberStore[SgdMemberSlot, "MojolearnSgdMemberStoreV6", 6, "SGD", _CHUNK, _INDEX_SPAN]
 comptime _SlotP = MutPointer[SgdMemberSlot, MutUntrackedOrigin]
 comptime _CallP = MutPointer[MemberCall, MutUntrackedOrigin]
 
 
-def _slot_address(index: Int) raises -> Int:
-    # Under the store's lock; a chunk never grows, so the address stays valid.
-    var store = _STORE.get_or_create_ptr()
-    return Int(store[].chunks[index // _CHUNK].unsafe_ptr()) + (index % _CHUNK) * size_of[SgdMemberSlot]()
-
-
 def _mint(var params: List[Float64]) raises -> Int:
-    var store = _STORE.get_or_create_ptr()
-    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
-    shared_slot_lock(lock)
-    try:
-        var index = -1
-        if len(store[].free) > 0:
-            index = store[].free.pop()
-        else:
-            if store[].count >= _INDEX_SPAN - 1:
-                raise Error("RuntimeError: mojolearn: too many live SGD member states")
-            if store[].count == len(store[].chunks) * _CHUNK:
-                store[].chunks.append(List[SgdMemberSlot](length=_CHUNK, fill=SgdMemberSlot()))
-            index = store[].count
-            store[].count += 1
-        var slot = _SlotP(unsafe_from_address=_slot_address(index))
-        slot[].generation += 1
-        slot[].live = True
-        slot[].params = params^
-        slot[].forget()
-        return slot[].generation * _INDEX_SPAN + index + 1
-    finally:
-        shared_slot_unlock(lock)
-
-
-def _lookup(handle: Int, release: Bool) raises -> Int:
-    """The slot address of a live handle; a stale or foreign handle is refused."""
-    var store = _STORE.get_or_create_ptr()
-    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
-    shared_slot_lock(lock)
-    try:
-        var index = handle % _INDEX_SPAN - 1
-        if handle <= 0 or index < 0 or index >= store[].count:
-            raise Error("NotFittedError: this member state was released or never created")
-        var address = _slot_address(index)
-        var slot = _SlotP(unsafe_from_address=address)
-        if not slot[].live or slot[].generation != handle // _INDEX_SPAN:
-            raise Error("NotFittedError: this member state was released or never created")
-        if release:
-            slot[].live = False
-            slot[].forget()
-            store[].free.append(index)
-        return address
-    finally:
-        shared_slot_unlock(lock)
+    """A new state holding the parameter words (built here, outside the store's lock; a default state is forgotten)."""
+    var state = SgdMemberSlot()
+    state.params = params^
+    return _STORE.mint(state^)
 
 
 def _kind(slot: _SlotP) -> Int:
@@ -791,7 +731,7 @@ def _sgd_member(operation: Int, address: Int) raises -> Int:
             bits = _capabilities(Int(words[0]), words[19] != 0.0)
             regressor = not _classifier(Int(words[0])) and Int(words[0]) != SGD_MEMBER_ONE_CLASS
         else:
-            var asked = _SlotP(unsafe_from_address=_lookup(call[].state, False))
+            var asked = _SlotP(unsafe_from_address=_STORE.lookup(call[].state))
             bits = _capabilities(_kind(asked), asked[].params[19] != 0.0)
             regressor = not _classifier(_kind(asked)) and _kind(asked) != SGD_MEMBER_ONE_CLASS
         if regressor and not call[].route.has_fifth:
@@ -822,7 +762,7 @@ def _sgd_member(operation: Int, address: Int) raises -> Int:
         call[].state = _mint(params^)
         return 0
     if operation == MEMBER_OP_FREE:
-        _ = _lookup(call[].state, True)
+        _ = _STORE.release(call[].state)  # the state's lists are freed here, after the store's unlock
         call[].state = 0
         return 0
     if operation == MEMBER_OP_OUTPUTS:
@@ -831,7 +771,7 @@ def _sgd_member(operation: Int, address: Int) raises -> Int:
         var asked_kind = -1
         var classes = 0
         if call[].state != 0:
-            var held = _SlotP(unsafe_from_address=_lookup(call[].state, False))
+            var held = _SlotP(unsafe_from_address=_STORE.lookup(call[].state))
             asked_kind = _kind(held)
             classes = held[].classes
         elif call[].params and call[].param_count >= 1:
@@ -843,7 +783,7 @@ def _sgd_member(operation: Int, address: Int) raises -> Int:
             # needs loss='log_loss': word 19).
             var probability = True
             if call[].state != 0:
-                probability = _SlotP(unsafe_from_address=_lookup(call[].state, False))[].params[19] != 0.0
+                probability = _SlotP(unsafe_from_address=_STORE.lookup(call[].state))[].params[19] != 0.0
             elif call[].param_count >= SGD_MEMBER_PARAMS:
                 probability = _F64P(unsafe_from_address=call[].params)[19] != 0.0
             var can = _capabilities(asked_kind, probability)
@@ -870,7 +810,7 @@ def _sgd_member(operation: Int, address: Int) raises -> Int:
             elif op == MEMBER_OP_PREDICT_PROBA:
                 call[].out_cols = max(1, classes)
         return 0
-    var slot = _SlotP(unsafe_from_address=_lookup(call[].state, False))
+    var slot = _SlotP(unsafe_from_address=_STORE.lookup(call[].state))
     if (call[].row_index.rows > 0 and call[].column_index.rows == 0 and call[].route.device == DEVICE_GPU
             and operation != MEMBER_OP_EXPORT and operation != MEMBER_OP_IMPORT):
         _fold_op(slot, call, operation)
