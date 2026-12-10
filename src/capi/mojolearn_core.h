@@ -148,10 +148,15 @@
  *     does not make a kind without MOJOLEARN_GIL_FREE safe to call concurrently (its host registries are not traced),
  *     so the core's process-wide lock stays for such a kind. A kind earns MOJOLEARN_GIL_FREE when every process-wide
  *     registry its calls reach has its own lock (core/registry_lock.mojo or a store's lock word, held for one registry
- *     step); the core's lock order is process lock -> device-work lock -> registry lock, never upward. A kind whose
- *     calls read or write ANOTHER state (an optimizer stepping a Session's tensors, a container reading a nested
- *     Sequential, a wrapper running clones of an arbitrary estimator) keeps the process lock: the one-state-one-thread
- *     rule covers one state only. A meta-estimator's operation is ONE device-work holder on a GPU column:
+ *     step); the core's lock order is process lock -> a state's own lock -> device-work lock -> registry lock, never
+ *     upward. A kind whose calls read or write ANOTHER state it keeps (an optimizer stepping a Session's tensors, a
+ *     layer reading its session, a wrapper running clones of an arbitrary estimator) keeps the process lock: the
+ *     one-state-one-thread rule covers one state only. A kind whose calls read another state only when the call NAMES
+ *     it (Sequential: its container methods, fit(source=); Generator) runs off the process lock under its state's own
+ *     core lock: a call naming no other state takes that state's lock only; a call, construction, set_params or
+ *     function call whose values name such a state (ESTIMATOR, ESTIMATOR_LIST, a TREE's estimator nodes), and every
+ *     set_params of one, take the process lock first, then the own lock of each such state in ascending handle order,
+ *     before any value is read. A meta-estimator's operation is ONE device-work holder on a GPU column:
  *     its nested calls re-enter the lock it holds (core/meta_admit.mojo `meta_admit_plan` sets the address). A
  *     meta-estimator's CONSTRUCTION runs NEW / CAPABILITIES / FREE of its nested and default estimators' kinds (a
  *     Stacking's LogisticRegression) on the calling thread: the core holds the process lock for it. A LENT array (MOJOLEARN_VALUE_LENT) is read by the state's
