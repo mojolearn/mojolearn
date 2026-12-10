@@ -1421,6 +1421,28 @@ static void mc_expect(mc_case *c, const mc_slot *s, int64_t x) {
         if (!same) mc_fail(c, "%s: rank %lld shape [%lld, %lld, ...] differs from the expected shape", what,
                            (long long)f.rank, (long long)f.shape[0], (long long)f.shape[1]);
     }
+    if (f.text != NULL && cr_get(r, x, "at") >= 0) {
+        /* lane fix-convc: `at` on a TEXT output selects its values (each NUL-ended), never a numeric view, which a
+           TEXT field does not have (get_level's paths read "element 0 is outside its 0"); its `text` / `count` checks
+           are the only ones a TEXT value takes */
+        int64_t at = cr_get(r, x, "at"), want_text = cr_get(r, x, "text");
+        for (int64_t p = cr_first(r, at); p >= 0; p = cr_after(r, at, p)) {
+            int64_t k = cr_integer(r, p), start = 0, index = 0;
+            while (index < k && start < f.text_bytes) {
+                if (f.text[start] == 0) index++;
+                start++;
+            }
+            if (index < k || start >= f.text_bytes) {
+                mc_fail(c, "%s: value %lld is outside its text", what, (long long)k);
+                continue;
+            }
+            if (want_text >= 0 && strcmp(f.text + start, mc_text(c, cr_str(r, want_text))) != 0)
+                mc_fail(c, "%s[%lld]: text\n  got:  %s\n  want: %s", what, (long long)k, f.text + start,
+                        mc_text(c, cr_str(r, want_text)));
+        }
+        mc_field_free(&f);
+        return;
+    }
     if ((e = cr_get(r, x, "text")) >= 0 && (f.text == NULL || strcmp(f.text, mc_text(c, cr_str(r, e))) != 0))
         mc_fail(c, "%s: text\n  got:  %s\n  want: %s", what, f.text ? f.text : "(no text)", mc_text(c, cr_str(r, e)));
     for (int neg = 0; neg < 2; neg++) {
