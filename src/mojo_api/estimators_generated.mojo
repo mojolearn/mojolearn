@@ -911,7 +911,7 @@ from core.member_schema_types import SchemaValue, SCHEMA_OP_NAMES
 from core.member_used import member_used_mode_name, member_used_vendor_name
 from core.member_labels import MEMBER_CLASSES_LABELS, MEMBER_CLASSES_GIVEN
 from mojo_api.member import (
-    Member, Value, f32_matrix, i32_matrix, labels_matrix, weights_matrix, out_matrix, apply_float32,
+    Member, MemberWords, Value, f32_matrix, i32_matrix, labels_matrix, weights_matrix, out_matrix, apply_float32,
     text_values,
     apply_int32, apply_float64, query_float32, query_float64, query_int32,
     list_float32, list_float64,
@@ -927,6 +927,53 @@ from std.memory import ArcPointer
 
 #: The schema these structs were generated from (mojolearn_core_schema_hash of the core built with them).
 comptime MOJO_API_SCHEMA_HASH = 627429629696485615
+
+
+trait MojolearnModel:
+    """What every generated estimator struct answers through its Member, written once (each struct answers `core_words`: its Member's state words, mojo_api/member.mojo MemberWords, a borrow for the call)."""
+
+    def __init__(out self, *, var wrapped: Member):
+        ...
+
+    def core_words(self) -> MemberWords:
+        ...
+
+    def clone(self) raises -> Self:
+        """scikit-learn's clone: a new unfitted model of this class with the same parameters."""
+        return Self(wrapped=self.core_words().clone())
+
+    def digest(self) raises -> String:
+        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
+        return self.core_words().digest()
+
+    def training_digest(self) raises -> String:
+        """The training digest (64 lowercase hex digits over the training records)."""
+        return self.core_words().training_digest()
+
+    def runtime_numeric_mode(self) -> String:
+        """Python's numeric_mode_used(): "identical" or "fast"."""
+        return member_used_mode_name(self.core_words().used()[2])
+
+    def runtime_vendor(self) raises -> String:
+        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
+        return member_used_vendor_name(self.core_words().used()[1])
+
+
+trait MojolearnModelFile(MojolearnModel):
+    """A generated estimator whose class the model file serves: `load` and `save`, written once."""
+
+    @staticmethod
+    def class_name() -> String:
+        ...
+
+    @staticmethod
+    def load(bytes: List[UInt8]) raises -> Self:
+        """A fitted model of this class from a model file's bytes (`save`, or the Python package's save); a file of another class is refused in the core's words."""
+        return Self(wrapped=Member.load_as(bytes, Self.class_name()))
+
+    def save(self) raises -> List[UInt8]:
+        """The model file's bytes (the Python package's format); `load` reads them back."""
+        return self.core_words().save()
 
 #: The Mojolearn version these structs were generated with (the manifest's package_version).
 comptime MOJO_API_PACKAGE_VERSION = "0.9.1"
@@ -951,7 +998,7 @@ struct ConvergenceMonitor(Movable):
         self.verbose = verbose^
 
 
-struct IVFPQIndex(Movable):
+struct IVFPQIndex(MojolearnModelFile, Movable):
     """Approximate nearest-neighbor index with inverted lists and product-quantized rows (IVF-PQ)"""
 
     var member: Member
@@ -976,6 +1023,13 @@ struct IVFPQIndex(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named IVFPQIndex (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("IVFPQIndex")
 
     def fit(mut self, x: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X -> self."""
@@ -1036,35 +1090,6 @@ struct IVFPQIndex(Movable):
         return self.member.attribute_int(String("pq_len_"))
 
     @staticmethod
-    def load(bytes: List[UInt8]) raises -> Self:
-        """A fitted IVFPQIndex from a model file's bytes (format mojolearn-ivf-pq-1) (`save`, or the Python package's save); a file of another class is refused in the core's words."""
-        return Self(wrapped=Member.load_as(bytes, String("IVFPQIndex")))
-
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted IVFPQIndex of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
-    def save(self) raises -> List[UInt8]:
-        """The model file's bytes (the Python package's format); `load` reads them back."""
-        return self.member.save()
-
-    @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
@@ -1077,7 +1102,7 @@ struct IVFPQIndex(Movable):
         return names^
 
 
-struct IVFSQIndex(Movable):
+struct IVFSQIndex(MojolearnModelFile, Movable):
     """Approximate nearest-neighbor index with inverted lists and scalar-quantized rows (IVF-SQ)"""
 
     var member: Member
@@ -1100,6 +1125,13 @@ struct IVFSQIndex(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named IVFSQIndex (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("IVFSQIndex")
 
     def fit(mut self, x: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X -> self."""
@@ -1152,35 +1184,6 @@ struct IVFSQIndex(Movable):
         return self.member.attribute_int(String("n_lists_"))
 
     @staticmethod
-    def load(bytes: List[UInt8]) raises -> Self:
-        """A fitted IVFSQIndex from a model file's bytes (format mojolearn-ivf-sq-1) (`save`, or the Python package's save); a file of another class is refused in the core's words."""
-        return Self(wrapped=Member.load_as(bytes, String("IVFSQIndex")))
-
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted IVFSQIndex of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
-    def save(self) raises -> List[UInt8]:
-        """The model file's bytes (the Python package's format); `load` reads them back."""
-        return self.member.save()
-
-    @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
@@ -1193,7 +1196,7 @@ struct IVFSQIndex(Movable):
         return names^
 
 
-struct IVFRaBitQIndex(Movable):
+struct IVFRaBitQIndex(MojolearnModelFile, Movable):
     """Approximate nearest-neighbor index with inverted lists and one-bit RaBitQ codes (IVF-RaBitQ)"""
 
     var member: Member
@@ -1215,6 +1218,13 @@ struct IVFRaBitQIndex(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named IVFRaBitQIndex (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("IVFRaBitQIndex")
 
     def fit(mut self, x: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X -> self."""
@@ -1271,35 +1281,6 @@ struct IVFRaBitQIndex(Movable):
         return self.member.attribute_int(String("seed_"))
 
     @staticmethod
-    def load(bytes: List[UInt8]) raises -> Self:
-        """A fitted IVFRaBitQIndex from a model file's bytes (format mojolearn-ivf-rabitq-1) (`save`, or the Python package's save); a file of another class is refused in the core's words."""
-        return Self(wrapped=Member.load_as(bytes, String("IVFRaBitQIndex")))
-
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted IVFRaBitQIndex of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
-    def save(self) raises -> List[UInt8]:
-        """The model file's bytes (the Python package's format); `load` reads them back."""
-        return self.member.save()
-
-    @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
@@ -1312,7 +1293,7 @@ struct IVFRaBitQIndex(Movable):
         return names^
 
 
-struct CagraIndex(Movable):
+struct CagraIndex(MojolearnModelFile, Movable):
     """Approximate nearest-neighbor index over a k-nearest-neighbor graph (CAGRA)"""
 
     var member: Member
@@ -1335,6 +1316,13 @@ struct CagraIndex(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named CagraIndex (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("CagraIndex")
 
     def fit(mut self, x: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X -> self."""
@@ -1367,35 +1355,6 @@ struct CagraIndex(Movable):
         return self.member.attribute_int(String("graph_degree_"))
 
     @staticmethod
-    def load(bytes: List[UInt8]) raises -> Self:
-        """A fitted CagraIndex from a model file's bytes (format mojolearn-cagra-2) (`save`, or the Python package's save); a file of another class is refused in the core's words."""
-        return Self(wrapped=Member.load_as(bytes, String("CagraIndex")))
-
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted CagraIndex of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
-    def save(self) raises -> List[UInt8]:
-        """The model file's bytes (the Python package's format); `load` reads them back."""
-        return self.member.save()
-
-    @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
@@ -1408,7 +1367,7 @@ struct CagraIndex(Movable):
         return names^
 
 
-struct MCMC(Movable):
+struct MCMC(MojolearnModel, Movable):
     """Run a sampler: warmup, then the kept draws of every chain (NumPyro's MCMC)"""
 
     var member: Member
@@ -1434,6 +1393,9 @@ struct MCMC(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named MCMC (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     def get_samples(mut self, *, group_by_chain: Optional[Bool] = None) raises -> NamedOutputs:
         """`get_samples` (the Python method get_samples) through the core's call_named: its RESULT's fields by name."""
@@ -1466,26 +1428,6 @@ struct MCMC(Movable):
         """After run: the chains' last unconstrained positions (num_chains, n_params), the tuned step sizes (num_chains,) and the tuned mass diagonals (num_chains, n_params) (Python's dict over the keys z, step_size, inverse_mass_matrix: each key's values by `.f64(key)`)."""
         return self.member.attribute_result(String("last_state"))
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted MCMC of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -1499,7 +1441,7 @@ struct MCMC(Movable):
         return names^
 
 
-struct MultivariateNormalModel(Movable):
+struct MultivariateNormalModel(MojolearnModel, Movable):
     """A multivariate normal target: x ~ MultivariateNormal(loc, covariance_matrix) (a specification: pass it as a sampler's model)"""
 
     var member: Member
@@ -1518,25 +1460,8 @@ struct MultivariateNormalModel(Movable):
         """This estimator over a state the core made and named MultivariateNormalModel (`load`, `clone`)."""
         self.member = wrapped^
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted MultivariateNormalModel of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     @staticmethod
     def kernel_devices() -> List[String]:
@@ -1551,7 +1476,7 @@ struct MultivariateNormalModel(Movable):
         return names^
 
 
-struct LinearRegressionModel(Movable):
+struct LinearRegressionModel(MojolearnModel, Movable):
     """Bayesian linear regression with a normal likelihood (a specification)"""
 
     var member: Member
@@ -1574,25 +1499,8 @@ struct LinearRegressionModel(Movable):
         """This estimator over a state the core made and named LinearRegressionModel (`load`, `clone`)."""
         self.member = wrapped^
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted LinearRegressionModel of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     @staticmethod
     def kernel_devices() -> List[String]:
@@ -1607,7 +1515,7 @@ struct LinearRegressionModel(Movable):
         return names^
 
 
-struct LogisticRegressionModel(Movable):
+struct LogisticRegressionModel(MojolearnModel, Movable):
     """Bayesian logistic regression (a specification)"""
 
     var member: Member
@@ -1629,25 +1537,8 @@ struct LogisticRegressionModel(Movable):
         """This estimator over a state the core made and named LogisticRegressionModel (`load`, `clone`)."""
         self.member = wrapped^
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted LogisticRegressionModel of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     @staticmethod
     def kernel_devices() -> List[String]:
@@ -1662,7 +1553,7 @@ struct LogisticRegressionModel(Movable):
         return names^
 
 
-struct HierarchicalNormalModel(Movable):
+struct HierarchicalNormalModel(MojolearnModel, Movable):
     """The hierarchical normal model of the eight-schools example, in its non-centred form (a specification)"""
 
     var member: Member
@@ -1683,25 +1574,8 @@ struct HierarchicalNormalModel(Movable):
         """This estimator over a state the core made and named HierarchicalNormalModel (`load`, `clone`)."""
         self.member = wrapped^
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted HierarchicalNormalModel of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     @staticmethod
     def kernel_devices() -> List[String]:
@@ -1716,7 +1590,7 @@ struct HierarchicalNormalModel(Movable):
         return names^
 
 
-struct UserModel(Movable):
+struct UserModel(MojolearnModel, Movable):
     """A target density you write yourself, as a captured mojolearn.ops program (a specification)"""
 
     var member: Member
@@ -1735,25 +1609,8 @@ struct UserModel(Movable):
         """This estimator over a state the core made and named UserModel (`load`, `clone`)."""
         self.member = wrapped^
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted UserModel of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     @staticmethod
     def kernel_devices() -> List[String]:
@@ -1768,7 +1625,7 @@ struct UserModel(Movable):
         return names^
 
 
-struct RandomWalkMetropolis(Movable):
+struct RandomWalkMetropolis(MojolearnModel, Movable):
     """Random-walk Metropolis (a specification: pass it as MCMC's sampler)"""
 
     var member: Member
@@ -1784,25 +1641,8 @@ struct RandomWalkMetropolis(Movable):
         """This estimator over a state the core made and named RandomWalkMetropolis (`load`, `clone`)."""
         self.member = wrapped^
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted RandomWalkMetropolis of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     @staticmethod
     def kernel_devices() -> List[String]:
@@ -1817,7 +1657,7 @@ struct RandomWalkMetropolis(Movable):
         return names^
 
 
-struct HMC(Movable):
+struct HMC(MojolearnModel, Movable):
     """Hamiltonian Monte Carlo with a fixed number of leapfrog steps per iteration (a specification)"""
 
     var member: Member
@@ -1839,25 +1679,8 @@ struct HMC(Movable):
         """This estimator over a state the core made and named HMC (`load`, `clone`)."""
         self.member = wrapped^
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted HMC of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     @staticmethod
     def kernel_devices() -> List[String]:
@@ -1872,7 +1695,7 @@ struct HMC(Movable):
         return names^
 
 
-struct NUTS(Movable):
+struct NUTS(MojolearnModel, Movable):
     """The No-U-Turn sampler with multinomial sampling of the trajectory (a specification)"""
 
     var member: Member
@@ -1893,25 +1716,8 @@ struct NUTS(Movable):
         """This estimator over a state the core made and named NUTS (`load`, `clone`)."""
         self.member = wrapped^
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted NUTS of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     @staticmethod
     def kernel_devices() -> List[String]:
@@ -1926,7 +1732,7 @@ struct NUTS(Movable):
         return names^
 
 
-struct CoxTimeVaryingFitter(Movable):
+struct CoxTimeVaryingFitter(MojolearnModel, Movable):
     """Cox proportional hazards regression with time-varying covariates on (start, stop] intervals (lifelines' CoxTimeVaryingFitter)"""
 
     var member: Member
@@ -1947,6 +1753,9 @@ struct CoxTimeVaryingFitter(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named CoxTimeVaryingFitter (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     def fit(mut self, x: List[Float32], rows: Int, cols: Int, *, event_col: Optional[Int] = None, start_col: Optional[Int] = None, stop_col: Optional[Int] = None, id_col: Optional[Int] = None, weights_col: Optional[Int] = None, show_progress: Optional[Bool] = None, robust: Optional[Bool] = None, strata: Optional[Int] = None, initial_point: Optional[List[Float64]] = None, formula: Optional[String] = None, step_size: Optional[Float64] = None, precision: Optional[Float64] = None, r_precision: Optional[Float64] = None, max_steps: Optional[Int] = None) raises:
         """`fit`: X -> self."""
@@ -2128,26 +1937,6 @@ struct CoxTimeVaryingFitter(Movable):
         """The stratum labels, in the column order of the baseline (shape [k], F64)."""
         return self.member.attribute_f64(String("strata_"))
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted CoxTimeVaryingFitter of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -2161,7 +1950,7 @@ struct CoxTimeVaryingFitter(Movable):
         return names^
 
 
-struct ComBat(Movable):
+struct ComBat(MojolearnModel, Movable):
     """ComBat harmonization of multisite feature matrices: removes site (batch) location and scale effects while keeping the effects of the covariates given (neuroCombat), fitted on training subjects and applied to held-out ones"""
 
     var member: Member
@@ -2188,6 +1977,9 @@ struct ComBat(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named ComBat (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     def fit(mut self, x: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X -> self."""
@@ -2289,26 +2081,6 @@ struct ComBat(Movable):
         """The covariates' part of each training subject's fitted mean (estimates['mod.mean'], samples as rows) (shape [n,d], F64)."""
         return self.member.attribute_f64(String("mod_mean_"))
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted ComBat of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -2322,7 +2094,7 @@ struct ComBat(Movable):
         return names^
 
 
-struct LogisticRegressionPropensityModel(Movable):
+struct LogisticRegressionPropensityModel(MojolearnModel, Movable):
     """Propensity model: the probability of treatment given covariates, from a logistic regression whose predicted probabilities are clipped to clip_bounds (causalml's LogisticRegressionPropensityModel with C fixed)"""
 
     var member: Member
@@ -2344,6 +2116,9 @@ struct LogisticRegressionPropensityModel(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named LogisticRegressionPropensityModel (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X, y -> self."""
@@ -2371,26 +2146,6 @@ struct LogisticRegressionPropensityModel(Movable):
         """Number of features seen in fit (shape scalar, I64)."""
         return self.member.attribute_int(String("n_features_in_"))
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted LogisticRegressionPropensityModel of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -2404,7 +2159,7 @@ struct LogisticRegressionPropensityModel(Movable):
         return names^
 
 
-struct IPWEstimator(Movable):
+struct IPWEstimator(MojolearnModel, Movable):
     """Inverse probability weighting estimate of an average treatment effect (ATE or ATT), with its influence-function standard error"""
 
     var member: Member
@@ -2427,6 +2182,9 @@ struct IPWEstimator(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named IPWEstimator (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, treatment: Optional[List[Float64]] = None, p: Optional[List[Float64]] = None) raises:
         """`fit`: X, y -> self."""
@@ -2507,26 +2265,6 @@ struct IPWEstimator(Movable):
             out.append(r.f64_at(String(k)))
         return out^
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted IPWEstimator of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -2540,7 +2278,7 @@ struct IPWEstimator(Movable):
         return names^
 
 
-struct DRLearner(Movable):
+struct DRLearner(MojolearnModel, Movable):
     """Doubly robust (AIPW) learner with cross-fitting for a binary treatment; its final CATE model is the least-squares regression of the pseudo-outcome on X (econml's DRLearner)"""
 
     var member: Member
@@ -2561,6 +2299,9 @@ struct DRLearner(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named DRLearner (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, T: Optional[List[Float64]] = None, *, W: Optional[List[Float64]] = None, inference: Optional[String] = None) raises:
         """`fit`: X, y -> self."""
@@ -2696,26 +2437,6 @@ struct DRLearner(Movable):
         """Coefficients of the final CATE model (empty when fitted without X) (shape [d], F32)."""
         return self.member.attribute_f32(String("coef_"))
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted DRLearner of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -2729,7 +2450,7 @@ struct DRLearner(Movable):
         return names^
 
 
-struct NearestNeighborMatch(Movable):
+struct NearestNeighborMatch(MojolearnModel, Movable):
     """Nearest-neighbour matching of treated rows to control rows on one score, with a caliper in standard deviations of the score (causalml's NearestNeighborMatch)"""
 
     var member: Member
@@ -2750,6 +2471,9 @@ struct NearestNeighborMatch(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named NearestNeighborMatch (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     def att_interval(mut self, *, alpha: Optional[Float64] = None) raises -> NamedOutputs:
         """`att_interval` (the Python method att_interval) through the core's call_named: its RESULT's fields by name."""
@@ -2788,26 +2512,6 @@ struct NearestNeighborMatch(Movable):
         """Its two-sided p-value (shape scalar, F64)."""
         return self.member.attribute_float(String("att_pvalue_"))
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted NearestNeighborMatch of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -2821,7 +2525,7 @@ struct NearestNeighborMatch(Movable):
         return names^
 
 
-struct SLearner(Movable):
+struct SLearner(MojolearnModel, Movable):
     """S-learner: one outcome model with the treatment as a feature; the effect is f(x, 1) - f(x, 0) (econml's SLearner)"""
 
     var member: Member
@@ -2839,6 +2543,9 @@ struct SLearner(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named SLearner (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, T: Optional[List[Float64]] = None) raises:
         """`fit`: X, y -> self."""
@@ -2887,26 +2594,6 @@ struct SLearner(Movable):
         """Number of features seen in fit (shape scalar, I64)."""
         return self.member.attribute_int(String("n_features_in_"))
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted SLearner of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -2920,7 +2607,7 @@ struct SLearner(Movable):
         return names^
 
 
-struct TLearner(Movable):
+struct TLearner(MojolearnModel, Movable):
     """T-learner: one outcome model per arm; the effect is mu1(x) - mu0(x) (econml's TLearner)"""
 
     var member: Member
@@ -2938,6 +2625,9 @@ struct TLearner(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named TLearner (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, T: Optional[List[Float64]] = None) raises:
         """`fit`: X, y -> self."""
@@ -2986,26 +2676,6 @@ struct TLearner(Movable):
         """Number of features seen in fit (shape scalar, I64)."""
         return self.member.attribute_int(String("n_features_in_"))
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted TLearner of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -3019,7 +2689,7 @@ struct TLearner(Movable):
         return names^
 
 
-struct XLearner(Movable):
+struct XLearner(MojolearnModel, Movable):
     """X-learner of Kunzel, Sekhon, Bickel and Yu (2019): T-learner outcome models, imputed effects fitted per arm, blended by a propensity model (econml's XLearner)"""
 
     var member: Member
@@ -3039,6 +2709,9 @@ struct XLearner(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named XLearner (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, T: Optional[List[Float64]] = None) raises:
         """`fit`: X, y -> self."""
@@ -3087,26 +2760,6 @@ struct XLearner(Movable):
         """Number of features seen in fit (shape scalar, I64)."""
         return self.member.attribute_int(String("n_features_in_"))
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted XLearner of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -3120,7 +2773,7 @@ struct XLearner(Movable):
         return names^
 
 
-struct ElasticNet(Movable):
+struct ElasticNet(MojolearnModelFile, Movable):
     """Linear regression with a combined l1 and l2 penalty, fitted by coordinate descent"""
 
     var member: Member
@@ -3147,6 +2800,13 @@ struct ElasticNet(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named ElasticNet (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("ElasticNet")
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X, y -> self."""
@@ -3189,35 +2849,6 @@ struct ElasticNet(Movable):
         return self.member.attribute_as_f64(String("fortran_copied_"))[0]
 
     @staticmethod
-    def load(bytes: List[UInt8]) raises -> Self:
-        """A fitted ElasticNet from a model file's bytes (format mojolearn-cd-1) (`save`, or the Python package's save); a file of another class is refused in the core's words."""
-        return Self(wrapped=Member.load_as(bytes, String("ElasticNet")))
-
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted ElasticNet of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
-    def save(self) raises -> List[UInt8]:
-        """The model file's bytes (the Python package's format); `load` reads them back."""
-        return self.member.save()
-
-    @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
@@ -3230,7 +2861,7 @@ struct ElasticNet(Movable):
         return names^
 
 
-struct Lasso(Movable):
+struct Lasso(MojolearnModelFile, Movable):
     """Linear regression with an l1 penalty, fitted by coordinate descent"""
 
     var member: Member
@@ -3256,6 +2887,13 @@ struct Lasso(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named Lasso (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("Lasso")
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X, y -> self."""
@@ -3298,35 +2936,6 @@ struct Lasso(Movable):
         return self.member.attribute_as_f64(String("fortran_copied_"))[0]
 
     @staticmethod
-    def load(bytes: List[UInt8]) raises -> Self:
-        """A fitted Lasso from a model file's bytes (format mojolearn-cd-1) (`save`, or the Python package's save); a file of another class is refused in the core's words."""
-        return Self(wrapped=Member.load_as(bytes, String("Lasso")))
-
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted Lasso of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
-    def save(self) raises -> List[UInt8]:
-        """The model file's bytes (the Python package's format); `load` reads them back."""
-        return self.member.save()
-
-    @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
@@ -3339,7 +2948,7 @@ struct Lasso(Movable):
         return names^
 
 
-struct Cholesky(Movable):
+struct Cholesky(MojolearnModelFile, Movable):
     """Cholesky factorization ``A + jitter * I = L @ L.T`` of a symmetric positive-definite matrix, then solves"""
 
     var member: Member
@@ -3356,6 +2965,13 @@ struct Cholesky(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named Cholesky (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("Cholesky")
 
     def fit(mut self, x: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X -> self."""
@@ -3396,35 +3012,6 @@ struct Cholesky(Movable):
         return self.member.attribute_float(String("jitter_"))
 
     @staticmethod
-    def load(bytes: List[UInt8]) raises -> Self:
-        """A fitted Cholesky from a model file's bytes (format mojolearn-cholesky-1) (`save`, or the Python package's save); a file of another class is refused in the core's words."""
-        return Self(wrapped=Member.load_as(bytes, String("Cholesky")))
-
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted Cholesky of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
-    def save(self) raises -> List[UInt8]:
-        """The model file's bytes (the Python package's format); `load` reads them back."""
-        return self.member.save()
-
-    @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
@@ -3437,7 +3024,7 @@ struct Cholesky(Movable):
         return names^
 
 
-struct CNNClassifier(Movable):
+struct CNNClassifier(MojolearnModel, Movable):
     """A small convolutional image classifier with the scikit-learn interface"""
 
     var member: Member
@@ -3474,6 +3061,9 @@ struct CNNClassifier(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named CNNClassifier (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     def fit(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int) raises:
         """`fit`: X, y -> self."""
@@ -3550,29 +3140,9 @@ struct CNNClassifier(Movable):
         """Number of input features (C * H * W) (shape scalar, I64)."""
         return self.member.attribute_int(String("n_features_in_"))
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted CNNClassifier of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
     def classes_text(self) raises -> List[String]:
         """classes_ of a fit on TEXT labels: the labels sorted by code point, as Python sorts str."""
         return text_values(self.member.attribute("classes_"))
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
     def kernel_devices() -> List[String]:
@@ -3587,7 +3157,7 @@ struct CNNClassifier(Movable):
         return names^
 
 
-struct SplitConformalRegressor(Movable):
+struct SplitConformalRegressor(MojolearnModelFile, Movable):
     """Prediction intervals from a regressor and a held-out conformalization set (MAPIE's class)"""
 
     var member: Member
@@ -3608,6 +3178,13 @@ struct SplitConformalRegressor(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named SplitConformalRegressor (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("SplitConformalRegressor")
 
     def fit(mut self, X_train: MemberMatrix, y_train: MemberMatrix, fit_params_arrays: List[MemberMatrix], fit_params_arrays_keys: List[String], *, fit_params_keys: Optional[List[String]] = None, fit_params_values: Optional[List[Float64]] = None) raises -> NamedOutputs:
         """`fit` (the Python method fit): a typed core admission. Outputs: self (self)."""
@@ -3699,35 +3276,6 @@ struct SplitConformalRegressor(Movable):
         return self.member.attribute_f64(String("conformity_scores_"))
 
     @staticmethod
-    def load(bytes: List[UInt8]) raises -> Self:
-        """A fitted SplitConformalRegressor from a model file's bytes (format mojolearn-meta-1) (`save`, or the Python package's save); a file of another class is refused in the core's words."""
-        return Self(wrapped=Member.load_as(bytes, String("SplitConformalRegressor")))
-
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted SplitConformalRegressor of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
-    def save(self) raises -> List[UInt8]:
-        """The model file's bytes (the Python package's format); `load` reads them back."""
-        return self.member.save()
-
-    @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
@@ -3740,7 +3288,7 @@ struct SplitConformalRegressor(Movable):
         return names^
 
 
-struct SplitConformalClassifier(Movable):
+struct SplitConformalClassifier(MojolearnModelFile, Movable):
     """Prediction sets from a classifier and a held-out conformalization set (MAPIE's class)"""
 
     var member: Member
@@ -3763,6 +3311,13 @@ struct SplitConformalClassifier(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named SplitConformalClassifier (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("SplitConformalClassifier")
 
     def fit(mut self, X_train: MemberMatrix, y_train: MemberMatrix, fit_params_arrays: List[MemberMatrix], fit_params_arrays_keys: List[String], *, fit_params_keys: Optional[List[String]] = None, fit_params_values: Optional[List[Float64]] = None) raises -> NamedOutputs:
         """`fit` (the Python method fit): a typed core admission. Outputs: self (self)."""
@@ -3864,35 +3419,6 @@ struct SplitConformalClassifier(Movable):
         return self.member.attribute_f64(String("k_reg_"))
 
     @staticmethod
-    def load(bytes: List[UInt8]) raises -> Self:
-        """A fitted SplitConformalClassifier from a model file's bytes (format mojolearn-meta-1) (`save`, or the Python package's save); a file of another class is refused in the core's words."""
-        return Self(wrapped=Member.load_as(bytes, String("SplitConformalClassifier")))
-
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted SplitConformalClassifier of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
-    def save(self) raises -> List[UInt8]:
-        """The model file's bytes (the Python package's format); `load` reads them back."""
-        return self.member.save()
-
-    @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
@@ -3905,7 +3431,7 @@ struct SplitConformalClassifier(Movable):
         return names^
 
 
-struct CrossConformalRegressor(Movable):
+struct CrossConformalRegressor(MojolearnModelFile, Movable):
     """Cross-conformal prediction intervals (CV+, jackknife+, minmax, base) over a regressor (MAPIE's class)"""
 
     var member: Member
@@ -3927,6 +3453,13 @@ struct CrossConformalRegressor(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named CrossConformalRegressor (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("CrossConformalRegressor")
 
     def fit_conformalize(mut self, X: MemberMatrix, y: MemberMatrix, params_arrays: List[MemberMatrix], params_arrays_keys: List[String], *, fit_params_keys: Optional[List[String]] = None, fit_params_values: Optional[List[Float64]] = None, predict_params_keys: Optional[List[String]] = None, predict_params_values: Optional[List[Float64]] = None) raises -> NamedOutputs:
         """`fit_conformalize` (the Python method fit_conformalize): a typed core admission. Outputs: self (self)."""
@@ -4002,35 +3535,6 @@ struct CrossConformalRegressor(Movable):
         return self.member.attribute_as_f64(String("folds_"))
 
     @staticmethod
-    def load(bytes: List[UInt8]) raises -> Self:
-        """A fitted CrossConformalRegressor from a model file's bytes (format mojolearn-meta-1) (`save`, or the Python package's save); a file of another class is refused in the core's words."""
-        return Self(wrapped=Member.load_as(bytes, String("CrossConformalRegressor")))
-
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted CrossConformalRegressor of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
-    def save(self) raises -> List[UInt8]:
-        """The model file's bytes (the Python package's format); `load` reads them back."""
-        return self.member.save()
-
-    @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
@@ -4043,7 +3547,7 @@ struct CrossConformalRegressor(Movable):
         return names^
 
 
-struct ConformalizedQuantileRegressor(Movable):
+struct ConformalizedQuantileRegressor(MojolearnModelFile, Movable):
     """Conformalized quantile regression (CQR) over quantile regressors (MAPIE's class)"""
 
     var member: Member
@@ -4060,6 +3564,13 @@ struct ConformalizedQuantileRegressor(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named ConformalizedQuantileRegressor (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("ConformalizedQuantileRegressor")
 
     def fit(mut self, X_train: MemberMatrix, y_train: MemberMatrix, fit_params_arrays: List[MemberMatrix], fit_params_arrays_keys: List[String], *, fit_params_keys: Optional[List[String]] = None, fit_params_values: Optional[List[Float64]] = None) raises -> NamedOutputs:
         """`fit` (the Python method fit): a typed core admission. Outputs: self (self)."""
@@ -4154,35 +3665,6 @@ struct ConformalizedQuantileRegressor(Movable):
         return self.member.attribute_f64(String("conformity_scores_"))
 
     @staticmethod
-    def load(bytes: List[UInt8]) raises -> Self:
-        """A fitted ConformalizedQuantileRegressor from a model file's bytes (format mojolearn-meta-1) (`save`, or the Python package's save); a file of another class is refused in the core's words."""
-        return Self(wrapped=Member.load_as(bytes, String("ConformalizedQuantileRegressor")))
-
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted ConformalizedQuantileRegressor of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
-    def save(self) raises -> List[UInt8]:
-        """The model file's bytes (the Python package's format); `load` reads them back."""
-        return self.member.save()
-
-    @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
@@ -4195,7 +3677,7 @@ struct ConformalizedQuantileRegressor(Movable):
         return names^
 
 
-struct GaussianCopula(Movable):
+struct GaussianCopula(MojolearnModel, Movable):
     """The Gaussian copula, after statsmodels.distributions.copula.api.GaussianCopula"""
 
     var member: Member
@@ -4213,6 +3695,9 @@ struct GaussianCopula(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named GaussianCopula (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     def logpdf(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
         """`logpdf`: X -> F32[n]."""
@@ -4251,26 +3736,6 @@ struct GaussianCopula(Movable):
         """None (Python's attribute of every copula): always Python's None."""
         return None
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted GaussianCopula of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -4284,7 +3749,7 @@ struct GaussianCopula(Movable):
         return names^
 
 
-struct StudentTCopula(Movable):
+struct StudentTCopula(MojolearnModel, Movable):
     """The Student t copula, after statsmodels.distributions.copula.api.StudentTCopula"""
 
     var member: Member
@@ -4304,6 +3769,9 @@ struct StudentTCopula(Movable):
         """This estimator over a state the core made and named StudentTCopula (`load`, `clone`)."""
         self.member = wrapped^
 
+    def core_words(self) -> MemberWords:
+        return self.member.words()
+
     def logpdf(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
         """`logpdf`: X -> F32[n]."""
         return apply_float32(self.member, MEMBER_OP_SCORE_SAMPLES, x, rows, cols)
@@ -4337,26 +3805,6 @@ struct StudentTCopula(Movable):
         """None (Python's attribute of every copula): always Python's None."""
         return None
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted StudentTCopula of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -4370,7 +3818,7 @@ struct StudentTCopula(Movable):
         return names^
 
 
-struct ClaytonCopula(Movable):
+struct ClaytonCopula(MojolearnModel, Movable):
     """The Clayton copula, C(u) = (sum u_i^-theta - k_dim + 1)^(-1/theta), after statsmodels' ClaytonCopula for theta > 0"""
 
     var member: Member
@@ -4389,6 +3837,9 @@ struct ClaytonCopula(Movable):
         """This estimator over a state the core made and named ClaytonCopula (`load`, `clone`)."""
         self.member = wrapped^
 
+    def core_words(self) -> MemberWords:
+        return self.member.words()
+
     def logpdf(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
         """`logpdf`: X -> F32[n]."""
         return apply_float32(self.member, MEMBER_OP_SCORE_SAMPLES, x, rows, cols)
@@ -4430,26 +3881,6 @@ struct ClaytonCopula(Movable):
         """None (Python's attribute of every copula): always Python's None."""
         return None
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted ClaytonCopula of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -4463,7 +3894,7 @@ struct ClaytonCopula(Movable):
         return names^
 
 
-struct GumbelCopula(Movable):
+struct GumbelCopula(MojolearnModel, Movable):
     """The Gumbel copula, C(u) = exp(-(sum (-log u_i)^theta)^(1/theta)), after statsmodels' GumbelCopula (theta >= 1)"""
 
     var member: Member
@@ -4482,6 +3913,9 @@ struct GumbelCopula(Movable):
         """This estimator over a state the core made and named GumbelCopula (`load`, `clone`)."""
         self.member = wrapped^
 
+    def core_words(self) -> MemberWords:
+        return self.member.words()
+
     def logpdf(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
         """`logpdf`: X -> F32[n]."""
         return apply_float32(self.member, MEMBER_OP_SCORE_SAMPLES, x, rows, cols)
@@ -4523,26 +3957,6 @@ struct GumbelCopula(Movable):
         """None (Python's attribute of every copula): always Python's None."""
         return None
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted GumbelCopula of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -4556,7 +3970,7 @@ struct GumbelCopula(Movable):
         return names^
 
 
-struct FrankCopula(Movable):
+struct FrankCopula(MojolearnModel, Movable):
     """The Frank copula, after statsmodels' FrankCopula (any nonzero theta; positive for sampling)"""
 
     var member: Member
@@ -4575,6 +3989,9 @@ struct FrankCopula(Movable):
         """This estimator over a state the core made and named FrankCopula (`load`, `clone`)."""
         self.member = wrapped^
 
+    def core_words(self) -> MemberWords:
+        return self.member.words()
+
     def logpdf(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
         """`logpdf`: X -> F32[n]."""
         return apply_float32(self.member, MEMBER_OP_SCORE_SAMPLES, x, rows, cols)
@@ -4616,26 +4033,6 @@ struct FrankCopula(Movable):
         """None (Python's attribute of every copula): always Python's None."""
         return None
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted FrankCopula of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -4649,7 +4046,7 @@ struct FrankCopula(Movable):
         return names^
 
 
-struct EmpiricalCovariance(Movable):
+struct EmpiricalCovariance(MojolearnModel, Movable):
     """Maximum likelihood covariance estimator"""
 
     var member: Member
@@ -4667,6 +4064,9 @@ struct EmpiricalCovariance(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named EmpiricalCovariance (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     def fit(mut self, x: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X -> self."""
@@ -4710,26 +4110,6 @@ struct EmpiricalCovariance(Movable):
         """Number of features seen during `fit` (shape scalar, I64)."""
         return self.member.attribute_int(String("n_features_in_"))
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted EmpiricalCovariance of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -4743,7 +4123,7 @@ struct EmpiricalCovariance(Movable):
         return names^
 
 
-struct ShrunkCovariance(Movable):
+struct ShrunkCovariance(MojolearnModel, Movable):
     """Covariance estimator with shrinkage towards a scaled identity"""
 
     var member: Member
@@ -4762,6 +4142,9 @@ struct ShrunkCovariance(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named ShrunkCovariance (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     def fit(mut self, x: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X -> self."""
@@ -4805,26 +4188,6 @@ struct ShrunkCovariance(Movable):
         """Number of features seen during `fit` (shape scalar, I64)."""
         return self.member.attribute_int(String("n_features_in_"))
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted ShrunkCovariance of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -4838,7 +4201,7 @@ struct ShrunkCovariance(Movable):
         return names^
 
 
-struct LedoitWolf(Movable):
+struct LedoitWolf(MojolearnModel, Movable):
     """Ledoit-Wolf shrinkage covariance estimator"""
 
     var member: Member
@@ -4857,6 +4220,9 @@ struct LedoitWolf(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named LedoitWolf (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     def fit(mut self, x: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X -> self."""
@@ -4904,26 +4270,6 @@ struct LedoitWolf(Movable):
         """Number of features seen during `fit` (shape scalar, I64)."""
         return self.member.attribute_int(String("n_features_in_"))
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted LedoitWolf of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -4937,7 +4283,7 @@ struct LedoitWolf(Movable):
         return names^
 
 
-struct OAS(Movable):
+struct OAS(MojolearnModel, Movable):
     """Oracle Approximating Shrinkage covariance estimator"""
 
     var member: Member
@@ -4955,6 +4301,9 @@ struct OAS(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named OAS (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     def fit(mut self, x: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X -> self."""
@@ -5002,26 +4351,6 @@ struct OAS(Movable):
         """Number of features seen during `fit` (shape scalar, I64)."""
         return self.member.attribute_int(String("n_features_in_"))
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted OAS of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -5035,7 +4364,7 @@ struct OAS(Movable):
         return names^
 
 
-struct BatchFeed(Movable):
+struct BatchFeed(MojolearnModel, Movable):
     """Own int32 batches arranged as (steps, shards, batch, length + 1); calling the feed returns an owned batch for one absolute step and shard"""
 
     var member: Member
@@ -5051,6 +4380,9 @@ struct BatchFeed(Movable):
         """This estimator over a state the core made and named BatchFeed (`load`, `clone`)."""
         self.member = wrapped^
 
+    def core_words(self) -> MemberWords:
+        return self.member.words()
+
     def __call__(mut self, *, step: Optional[Int] = None, shard: Optional[Int] = None) raises -> NamedOutputs:
         """`__call__` (the Python method call) through the core's call_named: its RESULT's fields by name."""
         var keys = List[String]()
@@ -5062,26 +4394,6 @@ struct BatchFeed(Movable):
             keys.append(String("shard"))
             values.append(named_int(shard.value()))
         return self.member.call_named(MEMBER_OP_TRANSFORM, 0, MemberMatrix(), MemberMatrix(), MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix())
-
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted BatchFeed of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
     def kernel_devices() -> List[String]:
@@ -5096,7 +4408,7 @@ struct BatchFeed(Movable):
         return names^
 
 
-struct LearningRateTable(Movable):
+struct LearningRateTable(MojolearnModel, Movable):
     """Own positive float32 learning rates indexed by absolute training step"""
 
     var member: Member
@@ -5113,6 +4425,9 @@ struct LearningRateTable(Movable):
         """This estimator over a state the core made and named LearningRateTable (`load`, `clone`)."""
         self.member = wrapped^
 
+    def core_words(self) -> MemberWords:
+        return self.member.words()
+
     def __call__(mut self, *, step: Optional[Int] = None) raises -> NamedOutputs:
         """`__call__` (the Python method call) through the core's call_named: its RESULT's fields by name."""
         var keys = List[String]()
@@ -5121,26 +4436,6 @@ struct LearningRateTable(Movable):
             keys.append(String("step"))
             values.append(named_int(step.value()))
         return self.member.call_named(MEMBER_OP_TRANSFORM, 0, MemberMatrix(), MemberMatrix(), MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix())
-
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted LearningRateTable of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
     def kernel_devices() -> List[String]:
@@ -5155,7 +4450,7 @@ struct LearningRateTable(Movable):
         return names^
 
 
-struct Coordinator(Movable):
+struct Coordinator(MojolearnModel, Movable):
     """Accepts `workers` connections, then drives `steps` lockstep steps; run() returns one row per step: the step number, every shard's loss, the agreed state hash and each worker's hash. Refuses, naming what differs, on a bad split, a different starting state or a disagreement after any step"""
 
     var member: Member
@@ -5186,6 +4481,9 @@ struct Coordinator(Movable):
         """This estimator over a state the core made and named Coordinator (`load`, `clone`)."""
         self.member = wrapped^
 
+    def core_words(self) -> MemberWords:
+        return self.member.words()
+
     def run(mut self) raises -> NamedOutputs:
         """`run` (the Python method run) through the core's call_named: its RESULT's fields by name."""
         var keys = List[String]()
@@ -5202,26 +4500,6 @@ struct Coordinator(Movable):
         """The port run listened on (-1 before run) (shape scalar, I64)."""
         return self.member.attribute_int(String("bound_port"))
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted Coordinator of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -5235,7 +4513,7 @@ struct Coordinator(Movable):
         return names^
 
 
-struct ParallelByteLanguageModelTrainer(Movable):
+struct ParallelByteLanguageModelTrainer(MojolearnModel, Movable):
     """Byte LM training over several GPUs, or in less GPU memory than one model: every schedule runs the same identical model kernels and sums the logical shards' gradients in a fixed left fold, so the logical shard count and order, not the number of physical devices, decide the result. 'replica' (default) keeps a resident replica on every device; 'model_pool' gives each device decoder layers to own; 'offload' keeps one decoder layer resident at a time on one device. No GPU is opened until the first step or export"""
 
     var member: Member
@@ -5255,6 +4533,9 @@ struct ParallelByteLanguageModelTrainer(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named ParallelByteLanguageModelTrainer (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     @staticmethod
     def from_checkpoint(var keys: List[String], var values: List[SchemaValue]) raises -> ParallelByteLanguageModelTrainer:
@@ -5498,26 +4779,6 @@ struct ParallelByteLanguageModelTrainer(Movable):
         """The float32 learning rate the next step uses (after set_lr) (shape scalar, F64)."""
         return self.member.attribute_float(String("_lr"))
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted ParallelByteLanguageModelTrainer of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -5531,7 +4792,7 @@ struct ParallelByteLanguageModelTrainer(Movable):
         return names^
 
 
-struct Worker(Movable):
+struct Worker(MojolearnModel, Movable):
     """One device's part of every step: connects to a Coordinator, computes its shards' gradients on its trainer and commits each agreed step; drain_events returns the committed metadata (losses and state hashes)"""
 
     var member: Member
@@ -5563,6 +4824,9 @@ struct Worker(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named Worker (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     def run(mut self) raises -> NamedOutputs:
         """`run` (the Python method run): a typed core admission. Outputs: committed (data)."""
@@ -5635,26 +4899,6 @@ struct Worker(Movable):
         """The float32 learning rate the worker's trainer uses next (shape scalar, F64)."""
         return self.member.attribute_float(String("_lr"))
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted Worker of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -5668,7 +4912,7 @@ struct Worker(Movable):
         return names^
 
 
-struct CSP(Movable):
+struct CSP(MojolearnModel, Movable):
     """Common spatial patterns: spatial filters (combinations of EEG / MEG channels) whose signals' power best separates the classes of the epochs"""
 
     var member: Member
@@ -5697,6 +4941,9 @@ struct CSP(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named CSP (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     def inverse_transform(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
         """`inverse_transform`: X -> F32[n,q]."""
@@ -5730,26 +4977,6 @@ struct CSP(Movable):
         """The class labels, sorted (shape [m], the labels' dtype; as float64)."""
         return self.member.attribute_as_f64(String("classes_"))
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted CSP of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -5763,7 +4990,7 @@ struct CSP(Movable):
         return names^
 
 
-struct SPoC(Movable):
+struct SPoC(MojolearnModel, Movable):
     """Source power comodulation: spatial filters whose signals' power co-varies most with a continuous target"""
 
     var member: Member
@@ -5790,6 +5017,9 @@ struct SPoC(Movable):
         """This estimator over a state the core made and named SPoC (`load`, `clone`)."""
         self.member = wrapped^
 
+    def core_words(self) -> MemberWords:
+        return self.member.words()
+
     def inverse_transform(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
         """`inverse_transform`: X -> F32[n,q]."""
         return apply_float32(self.member, MEMBER_OP_INVERSE_TRANSFORM, x, rows, cols)
@@ -5814,26 +5044,6 @@ struct SPoC(Movable):
         """The generalized eigenvalues of the filters (the covariance of each filter's power with the target), in their order. A Mojolearn addition (shape [r], F32)."""
         return self.member.attribute_f32(String("eigenvalues_"))
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted SPoC of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -5847,7 +5057,7 @@ struct SPoC(Movable):
         return names^
 
 
-struct Xdawn(Movable):
+struct Xdawn(MojolearnModel, Movable):
     """xDAWN spatial filters (Rivet et al. 2009), as pyriemann.spatialfilters.Xdawn: for each class, the filters that maximize the signal-to-signal-plus-noise ratio of the class's average evoked response (the generalized eigenvectors of the evoked response's covariance against the data's covariance, largest first, each of unit norm). transform projects every epoch on every class's nfilter filters: (epochs, classes x nfilter, times), returned flattened through C. Example: Xdawn(nfilter=2).fit(epochs, y).transform(epochs)"""
 
     var member: Member
@@ -5870,6 +5080,9 @@ struct Xdawn(Movable):
         """This estimator over a state the core made and named Xdawn (`load`, `clone`)."""
         self.member = wrapped^
 
+    def core_words(self) -> MemberWords:
+        return self.member.words()
+
     def filters_(self) raises -> List[Float32]:
         """The spatial filters, one per row: every class's nfilter filters, classes in label order (shape [k,c], F32)."""
         return self.member.attribute_f32(String("filters_"))
@@ -5886,26 +5099,6 @@ struct Xdawn(Movable):
         """The class labels, sorted (shape [m], the labels' dtype; as float64)."""
         return self.member.attribute_as_f64(String("classes_"))
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted Xdawn of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -5919,7 +5112,7 @@ struct Xdawn(Movable):
         return names^
 
 
-struct DARTRegressor(Movable):
+struct DARTRegressor(MojolearnModel, Movable):
     """Gradient boosting with DART dropout, squared-error loss"""
 
     var member: Member
@@ -5956,6 +5149,9 @@ struct DARTRegressor(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named DARTRegressor (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X, y -> self."""
@@ -6022,26 +5218,6 @@ struct DARTRegressor(Movable):
             out.append(r.f64_at(String(k)))
         return out^
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted DARTRegressor of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -6055,7 +5231,7 @@ struct DARTRegressor(Movable):
         return names^
 
 
-struct DARTClassifier(Movable):
+struct DARTClassifier(MojolearnModel, Movable):
     """Gradient boosting with DART dropout, classification"""
 
     var member: Member
@@ -6092,6 +5268,9 @@ struct DARTClassifier(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named DARTClassifier (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     def fit(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int) raises:
         """`fit`: X, y -> self."""
@@ -6206,29 +5385,9 @@ struct DARTClassifier(Movable):
             out.append(r.f64_at(String(k)))
         return out^
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted DARTClassifier of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
     def classes_text(self) raises -> List[String]:
         """classes_ of a fit on TEXT labels: the labels sorted by code point, as Python sorts str."""
         return text_values(self.member.attribute("classes_"))
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
     def kernel_devices() -> List[String]:
@@ -6243,7 +5402,7 @@ struct DARTClassifier(Movable):
         return names^
 
 
-struct PCA(Movable):
+struct PCA(MojolearnModelFile, Movable):
     """Principal component analysis"""
 
     var member: Member
@@ -6270,6 +5429,13 @@ struct PCA(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named PCA (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("PCA")
 
     def fit(mut self, x: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X -> self."""
@@ -6337,35 +5503,6 @@ struct PCA(Movable):
         return self.member.attribute_int(String("n_features_in_"))
 
     @staticmethod
-    def load(bytes: List[UInt8]) raises -> Self:
-        """A fitted PCA from a model file's bytes (format mojolearn-pca-1) (`save`, or the Python package's save); a file of another class is refused in the core's words."""
-        return Self(wrapped=Member.load_as(bytes, String("PCA")))
-
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted PCA of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
-    def save(self) raises -> List[UInt8]:
-        """The model file's bytes (the Python package's format); `load` reads them back."""
-        return self.member.save()
-
-    @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
@@ -6378,7 +5515,7 @@ struct PCA(Movable):
         return names^
 
 
-struct TruncatedSVD(Movable):
+struct TruncatedSVD(MojolearnModelFile, Movable):
     """Dimensionality reduction by truncated singular value decomposition"""
 
     var member: Member
@@ -6402,6 +5539,13 @@ struct TruncatedSVD(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named TruncatedSVD (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("TruncatedSVD")
 
     def fit(mut self, x: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X -> self."""
@@ -6457,35 +5601,6 @@ struct TruncatedSVD(Movable):
         return self.member.attribute_int(String("n_features_in_"))
 
     @staticmethod
-    def load(bytes: List[UInt8]) raises -> Self:
-        """A fitted TruncatedSVD from a model file's bytes (format mojolearn-tsvd-1) (`save`, or the Python package's save); a file of another class is refused in the core's words."""
-        return Self(wrapped=Member.load_as(bytes, String("TruncatedSVD")))
-
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted TruncatedSVD of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
-    def save(self) raises -> List[UInt8]:
-        """The model file's bytes (the Python package's format); `load` reads them back."""
-        return self.member.save()
-
-    @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
@@ -6498,7 +5613,7 @@ struct TruncatedSVD(Movable):
         return names^
 
 
-struct KernelDensity(Movable):
+struct KernelDensity(MojolearnModelFile, Movable):
     """Kernel density estimation"""
 
     var member: Member
@@ -6524,6 +5639,13 @@ struct KernelDensity(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named KernelDensity (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("KernelDensity")
 
     def fit(mut self, x: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X -> self."""
@@ -6570,35 +5692,6 @@ struct KernelDensity(Movable):
         return self.member.attribute_int(String("n_features_in_"))
 
     @staticmethod
-    def load(bytes: List[UInt8]) raises -> Self:
-        """A fitted KernelDensity from a model file's bytes (format mojolearn-kde-1) (`save`, or the Python package's save); a file of another class is refused in the core's words."""
-        return Self(wrapped=Member.load_as(bytes, String("KernelDensity")))
-
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted KernelDensity of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
-    def save(self) raises -> List[UInt8]:
-        """The model file's bytes (the Python package's format); `load` reads them back."""
-        return self.member.save()
-
-    @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
@@ -6611,7 +5704,7 @@ struct KernelDensity(Movable):
         return names^
 
 
-struct DBSCAN(Movable):
+struct DBSCAN(MojolearnModelFile, Movable):
     """Density-based clustering (DBSCAN)"""
 
     var member: Member
@@ -6634,6 +5727,13 @@ struct DBSCAN(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named DBSCAN (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("DBSCAN")
 
     def fit(mut self, x: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X -> self."""
@@ -6680,35 +5780,6 @@ struct DBSCAN(Movable):
         return self.member.attribute_int(String("n_features_in_"))
 
     @staticmethod
-    def load(bytes: List[UInt8]) raises -> Self:
-        """A fitted DBSCAN from a model file's bytes (format mojolearn-dbscan-1) (`save`, or the Python package's save); a file of another class is refused in the core's words."""
-        return Self(wrapped=Member.load_as(bytes, String("DBSCAN")))
-
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted DBSCAN of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
-    def save(self) raises -> List[UInt8]:
-        """The model file's bytes (the Python package's format); `load` reads them back."""
-        return self.member.save()
-
-    @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
@@ -6721,7 +5792,7 @@ struct DBSCAN(Movable):
         return names^
 
 
-struct LinearDiscriminantAnalysis(Movable):
+struct LinearDiscriminantAnalysis(MojolearnModel, Movable):
     """Linear discriminant analysis classifier and supervised dimensionality reduction"""
 
     var member: Member
@@ -6744,6 +5815,9 @@ struct LinearDiscriminantAnalysis(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named LinearDiscriminantAnalysis (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     def fit(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int) raises:
         """`fit`: X, y -> self."""
@@ -6874,29 +5948,9 @@ struct LinearDiscriminantAnalysis(Movable):
         """The per-class decision intercepts predict uses (shape [k], F32)."""
         return self.member.attribute_f32(String("_inter"))
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted LinearDiscriminantAnalysis of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
     def classes_text(self) raises -> List[String]:
         """classes_ of a fit on TEXT labels: the labels sorted by code point, as Python sorts str."""
         return text_values(self.member.attribute("classes_"))
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
     def kernel_devices() -> List[String]:
@@ -6911,7 +5965,7 @@ struct LinearDiscriminantAnalysis(Movable):
         return names^
 
 
-struct QuadraticDiscriminantAnalysis(Movable):
+struct QuadraticDiscriminantAnalysis(MojolearnModel, Movable):
     """Quadratic discriminant analysis classifier"""
 
     var member: Member
@@ -6934,6 +5988,9 @@ struct QuadraticDiscriminantAnalysis(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named QuadraticDiscriminantAnalysis (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     def fit(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int) raises:
         """`fit`: X, y -> self."""
@@ -7039,29 +6096,9 @@ struct QuadraticDiscriminantAnalysis(Movable):
         """The per-class log normalising constants predict uses (shape [k], F32)."""
         return self.member.attribute_f32(String("_logc"))
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted QuadraticDiscriminantAnalysis of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
     def classes_text(self) raises -> List[String]:
         """classes_ of a fit on TEXT labels: the labels sorted by code point, as Python sorts str."""
         return text_values(self.member.attribute("classes_"))
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
     def kernel_devices() -> List[String]:
@@ -7076,7 +6113,7 @@ struct QuadraticDiscriminantAnalysis(Movable):
         return names^
 
 
-struct BaggingClassifier(Movable):
+struct BaggingClassifier(MojolearnModelFile, Movable):
     """A bagging ensemble of classifiers"""
 
     var member: Member
@@ -7104,6 +6141,13 @@ struct BaggingClassifier(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named BaggingClassifier (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("BaggingClassifier")
 
     def fit(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int) raises:
         """`fit`: X, y -> self."""
@@ -7212,38 +6256,9 @@ struct BaggingClassifier(Movable):
         var r = self.member.attribute_result(String("fit_loop_"))
         return (r.int_at("0"), r.f64_at("1"))
 
-    @staticmethod
-    def load(bytes: List[UInt8]) raises -> Self:
-        """A fitted BaggingClassifier from a model file's bytes (format mojolearn-meta-1) (`save`, or the Python package's save); a file of another class is refused in the core's words."""
-        return Self(wrapped=Member.load_as(bytes, String("BaggingClassifier")))
-
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted BaggingClassifier of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
     def classes_text(self) raises -> List[String]:
         """classes_ of a fit on TEXT labels: the labels sorted by code point, as Python sorts str."""
         return text_values(self.member.attribute("classes_"))
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
-    def save(self) raises -> List[UInt8]:
-        """The model file's bytes (the Python package's format); `load` reads them back."""
-        return self.member.save()
 
     @staticmethod
     def kernel_devices() -> List[String]:
@@ -7258,7 +6273,7 @@ struct BaggingClassifier(Movable):
         return names^
 
 
-struct BaggingRegressor(Movable):
+struct BaggingRegressor(MojolearnModelFile, Movable):
     """A bagging ensemble of regressors"""
 
     var member: Member
@@ -7286,6 +6301,13 @@ struct BaggingRegressor(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named BaggingRegressor (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("BaggingRegressor")
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X, y -> self."""
@@ -7343,35 +6365,6 @@ struct BaggingRegressor(Movable):
         return (r.int_at("0"), r.f64_at("1"))
 
     @staticmethod
-    def load(bytes: List[UInt8]) raises -> Self:
-        """A fitted BaggingRegressor from a model file's bytes (format mojolearn-meta-1) (`save`, or the Python package's save); a file of another class is refused in the core's words."""
-        return Self(wrapped=Member.load_as(bytes, String("BaggingRegressor")))
-
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted BaggingRegressor of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
-    def save(self) raises -> List[UInt8]:
-        """The model file's bytes (the Python package's format); `load` reads them back."""
-        return self.member.save()
-
-    @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
@@ -7384,7 +6377,7 @@ struct BaggingRegressor(Movable):
         return names^
 
 
-struct AdaBoostClassifier(Movable):
+struct AdaBoostClassifier(MojolearnModelFile, Movable):
     """An AdaBoost classifier (SAMME)"""
 
     var member: Member
@@ -7404,6 +6397,13 @@ struct AdaBoostClassifier(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named AdaBoostClassifier (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("AdaBoostClassifier")
 
     def fit(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int) raises:
         """`fit`: X, y -> self."""
@@ -7508,38 +6508,9 @@ struct AdaBoostClassifier(Movable):
         var r = self.member.attribute_result(String("fit_loop_"))
         return (r.int_at("0"), r.f64_at("1"))
 
-    @staticmethod
-    def load(bytes: List[UInt8]) raises -> Self:
-        """A fitted AdaBoostClassifier from a model file's bytes (format mojolearn-meta-1) (`save`, or the Python package's save); a file of another class is refused in the core's words."""
-        return Self(wrapped=Member.load_as(bytes, String("AdaBoostClassifier")))
-
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted AdaBoostClassifier of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
     def classes_text(self) raises -> List[String]:
         """classes_ of a fit on TEXT labels: the labels sorted by code point, as Python sorts str."""
         return text_values(self.member.attribute("classes_"))
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
-    def save(self) raises -> List[UInt8]:
-        """The model file's bytes (the Python package's format); `load` reads them back."""
-        return self.member.save()
 
     @staticmethod
     def kernel_devices() -> List[String]:
@@ -7554,7 +6525,7 @@ struct AdaBoostClassifier(Movable):
         return names^
 
 
-struct AdaBoostRegressor(Movable):
+struct AdaBoostRegressor(MojolearnModelFile, Movable):
     """An AdaBoost regressor (AdaBoost.R2)"""
 
     var member: Member
@@ -7574,6 +6545,13 @@ struct AdaBoostRegressor(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named AdaBoostRegressor (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("AdaBoostRegressor")
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X, y -> self."""
@@ -7623,35 +6601,6 @@ struct AdaBoostRegressor(Movable):
         return (r.int_at("0"), r.f64_at("1"))
 
     @staticmethod
-    def load(bytes: List[UInt8]) raises -> Self:
-        """A fitted AdaBoostRegressor from a model file's bytes (format mojolearn-meta-1) (`save`, or the Python package's save); a file of another class is refused in the core's words."""
-        return Self(wrapped=Member.load_as(bytes, String("AdaBoostRegressor")))
-
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted AdaBoostRegressor of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
-    def save(self) raises -> List[UInt8]:
-        """The model file's bytes (the Python package's format); `load` reads them back."""
-        return self.member.save()
-
-    @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
@@ -7664,7 +6613,7 @@ struct AdaBoostRegressor(Movable):
         return names^
 
 
-struct GridSearchCV(Movable):
+struct GridSearchCV(MojolearnModelFile, Movable):
     """Exhaustive search over a parameter grid by cross-validation"""
 
     var member: Member
@@ -7690,6 +6639,13 @@ struct GridSearchCV(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named GridSearchCV (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("GridSearchCV")
 
     def fit(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int, *, groups: Optional[List[Float64]] = None) raises:
         """`fit`: X, y -> self."""
@@ -7750,38 +6706,9 @@ struct GridSearchCV(Movable):
         """The class labels of best_estimator_ (a fit on labels) (shape [c], the labels' dtype; as float64)."""
         return self.member.attribute_as_f64(String("classes_"))
 
-    @staticmethod
-    def load(bytes: List[UInt8]) raises -> Self:
-        """A fitted GridSearchCV from a model file's bytes (format mojolearn-meta-1) (`save`, or the Python package's save); a file of another class is refused in the core's words."""
-        return Self(wrapped=Member.load_as(bytes, String("GridSearchCV")))
-
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted GridSearchCV of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
     def classes_text(self) raises -> List[String]:
         """classes_ of a fit on TEXT labels: the labels sorted by code point, as Python sorts str."""
         return text_values(self.member.attribute("classes_"))
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
-    def save(self) raises -> List[UInt8]:
-        """The model file's bytes (the Python package's format); `load` reads them back."""
-        return self.member.save()
 
     @staticmethod
     def kernel_devices() -> List[String]:
@@ -7796,7 +6723,7 @@ struct GridSearchCV(Movable):
         return names^
 
 
-struct RandomizedSearchCV(Movable):
+struct RandomizedSearchCV(MojolearnModelFile, Movable):
     """Randomized search over parameter lists by cross-validation"""
 
     var member: Member
@@ -7825,6 +6752,13 @@ struct RandomizedSearchCV(Movable):
         """This estimator over a state the core made and named RandomizedSearchCV (`load`, `clone`)."""
         self.member = wrapped^
 
+    def core_words(self) -> MemberWords:
+        return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("RandomizedSearchCV")
+
     def fit(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int, *, groups: Optional[List[Float64]] = None) raises:
         """`fit`: X, y -> self."""
         var fit_keys = List[String]()
@@ -7884,38 +6818,9 @@ struct RandomizedSearchCV(Movable):
         """The class labels of best_estimator_ (a fit on labels) (shape [c], the labels' dtype; as float64)."""
         return self.member.attribute_as_f64(String("classes_"))
 
-    @staticmethod
-    def load(bytes: List[UInt8]) raises -> Self:
-        """A fitted RandomizedSearchCV from a model file's bytes (format mojolearn-meta-1) (`save`, or the Python package's save); a file of another class is refused in the core's words."""
-        return Self(wrapped=Member.load_as(bytes, String("RandomizedSearchCV")))
-
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted RandomizedSearchCV of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
     def classes_text(self) raises -> List[String]:
         """classes_ of a fit on TEXT labels: the labels sorted by code point, as Python sorts str."""
         return text_values(self.member.attribute("classes_"))
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
-    def save(self) raises -> List[UInt8]:
-        """The model file's bytes (the Python package's format); `load` reads them back."""
-        return self.member.save()
 
     @staticmethod
     def kernel_devices() -> List[String]:
@@ -7930,7 +6835,7 @@ struct RandomizedSearchCV(Movable):
         return names^
 
 
-struct RFE(Movable):
+struct RFE(MojolearnModelFile, Movable):
     """Feature ranking with recursive feature elimination"""
 
     var member: Member
@@ -7951,6 +6856,13 @@ struct RFE(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named RFE (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("RFE")
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, *, feature_importances: Optional[Bool] = None, fit_params_keys: Optional[List[String]] = None, fit_params_values: Optional[List[SchemaValue]] = None) raises:
         """`fit`: X, y -> self. fit_params_keys / fit_params_values: the fit keywords of the estimator given as estimator."""
@@ -8052,35 +6964,6 @@ struct RFE(Movable):
         return self.member.attribute_text(String("numeric_mode_"))
 
     @staticmethod
-    def load(bytes: List[UInt8]) raises -> Self:
-        """A fitted RFE from a model file's bytes (format mojolearn-meta-1) (`save`, or the Python package's save); a file of another class is refused in the core's words."""
-        return Self(wrapped=Member.load_as(bytes, String("RFE")))
-
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted RFE of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
-    def save(self) raises -> List[UInt8]:
-        """The model file's bytes (the Python package's format); `load` reads them back."""
-        return self.member.save()
-
-    @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
@@ -8093,7 +6976,7 @@ struct RFE(Movable):
         return names^
 
 
-struct IterativeImputer(Movable):
+struct IterativeImputer(MojolearnModelFile, Movable):
     """Impute missing values by modeling each feature from the others, round by round"""
 
     var member: Member
@@ -8126,6 +7009,13 @@ struct IterativeImputer(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named IterativeImputer (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("IterativeImputer")
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X, y -> self."""
@@ -8177,35 +7067,6 @@ struct IterativeImputer(Movable):
         return self.member.attribute_text(String("numeric_mode_"))
 
     @staticmethod
-    def load(bytes: List[UInt8]) raises -> Self:
-        """A fitted IterativeImputer from a model file's bytes (format mojolearn-meta-1) (`save`, or the Python package's save); a file of another class is refused in the core's words."""
-        return Self(wrapped=Member.load_as(bytes, String("IterativeImputer")))
-
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted IterativeImputer of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
-    def save(self) raises -> List[UInt8]:
-        """The model file's bytes (the Python package's format); `load` reads them back."""
-        return self.member.save()
-
-    @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
@@ -8218,7 +7079,7 @@ struct IterativeImputer(Movable):
         return names^
 
 
-struct VotingClassifier(Movable):
+struct VotingClassifier(MojolearnModelFile, Movable):
     """Combine classifiers by a weighted majority vote or averaged probabilities"""
 
     var member: Member
@@ -8240,6 +7101,13 @@ struct VotingClassifier(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named VotingClassifier (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("VotingClassifier")
 
     def fit(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int) raises:
         """`fit`: X, y -> self."""
@@ -8350,38 +7218,9 @@ struct VotingClassifier(Movable):
         """The voting rule and the members' weights: 1 for soft voting (else 0), the weight count, then the weights (shape [w], F64)."""
         return self.member.attribute_f64(String("_vote_form"))
 
-    @staticmethod
-    def load(bytes: List[UInt8]) raises -> Self:
-        """A fitted VotingClassifier from a model file's bytes (format mojolearn-meta-1) (`save`, or the Python package's save); a file of another class is refused in the core's words."""
-        return Self(wrapped=Member.load_as(bytes, String("VotingClassifier")))
-
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted VotingClassifier of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
     def classes_text(self) raises -> List[String]:
         """classes_ of a fit on TEXT labels: the labels sorted by code point, as Python sorts str."""
         return text_values(self.member.attribute("classes_"))
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
-    def save(self) raises -> List[UInt8]:
-        """The model file's bytes (the Python package's format); `load` reads them back."""
-        return self.member.save()
 
     @staticmethod
     def kernel_devices() -> List[String]:
@@ -8396,7 +7235,7 @@ struct VotingClassifier(Movable):
         return names^
 
 
-struct VotingRegressor(Movable):
+struct VotingRegressor(MojolearnModelFile, Movable):
     """Average the predictions of several regressors"""
 
     var member: Member
@@ -8416,6 +7255,13 @@ struct VotingRegressor(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named VotingRegressor (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("VotingRegressor")
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X, y -> self."""
@@ -8467,35 +7313,6 @@ struct VotingRegressor(Movable):
         return self.member.attribute_f64(String("_vote_form"))
 
     @staticmethod
-    def load(bytes: List[UInt8]) raises -> Self:
-        """A fitted VotingRegressor from a model file's bytes (format mojolearn-meta-1) (`save`, or the Python package's save); a file of another class is refused in the core's words."""
-        return Self(wrapped=Member.load_as(bytes, String("VotingRegressor")))
-
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted VotingRegressor of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
-    def save(self) raises -> List[UInt8]:
-        """The model file's bytes (the Python package's format); `load` reads them back."""
-        return self.member.save()
-
-    @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
@@ -8508,7 +7325,7 @@ struct VotingRegressor(Movable):
         return names^
 
 
-struct StackingClassifier(Movable):
+struct StackingClassifier(MojolearnModelFile, Movable):
     """Stack classifiers and train a final classifier on their cross-validated outputs"""
 
     var member: Member
@@ -8529,6 +7346,13 @@ struct StackingClassifier(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named StackingClassifier (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("StackingClassifier")
 
     def fit(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int) raises:
         """`fit`: X, y -> self."""
@@ -8623,38 +7447,9 @@ struct StackingClassifier(Movable):
         """1 when passthrough is on (else 0), then the weight count and weights (none for a stack) (shape [w], F64)."""
         return self.member.attribute_f64(String("_vote_form"))
 
-    @staticmethod
-    def load(bytes: List[UInt8]) raises -> Self:
-        """A fitted StackingClassifier from a model file's bytes (format mojolearn-meta-1) (`save`, or the Python package's save); a file of another class is refused in the core's words."""
-        return Self(wrapped=Member.load_as(bytes, String("StackingClassifier")))
-
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted StackingClassifier of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
     def classes_text(self) raises -> List[String]:
         """classes_ of a fit on TEXT labels: the labels sorted by code point, as Python sorts str."""
         return text_values(self.member.attribute("classes_"))
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
-    def save(self) raises -> List[UInt8]:
-        """The model file's bytes (the Python package's format); `load` reads them back."""
-        return self.member.save()
 
     @staticmethod
     def kernel_devices() -> List[String]:
@@ -8669,7 +7464,7 @@ struct StackingClassifier(Movable):
         return names^
 
 
-struct StackingRegressor(Movable):
+struct StackingRegressor(MojolearnModelFile, Movable):
     """Stack regressors and train a final regressor on their cross-validated outputs"""
 
     var member: Member
@@ -8689,6 +7484,13 @@ struct StackingRegressor(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named StackingRegressor (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("StackingRegressor")
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X, y -> self."""
@@ -8740,35 +7542,6 @@ struct StackingRegressor(Movable):
         return self.member.attribute_f64(String("_vote_form"))
 
     @staticmethod
-    def load(bytes: List[UInt8]) raises -> Self:
-        """A fitted StackingRegressor from a model file's bytes (format mojolearn-meta-1) (`save`, or the Python package's save); a file of another class is refused in the core's words."""
-        return Self(wrapped=Member.load_as(bytes, String("StackingRegressor")))
-
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted StackingRegressor of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
-    def save(self) raises -> List[UInt8]:
-        """The model file's bytes (the Python package's format); `load` reads them back."""
-        return self.member.save()
-
-    @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
@@ -8781,7 +7554,7 @@ struct StackingRegressor(Movable):
         return names^
 
 
-struct OneVsRestClassifier(Movable):
+struct OneVsRestClassifier(MojolearnModelFile, Movable):
     """Multiclass classification with one binary classifier per class"""
 
     var member: Member
@@ -8799,6 +7572,13 @@ struct OneVsRestClassifier(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named OneVsRestClassifier (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("OneVsRestClassifier")
 
     def fit(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int) raises:
         """`fit`: X, y -> self."""
@@ -8860,38 +7640,9 @@ struct OneVsRestClassifier(Movable):
         """Number of features seen in fit (shape scalar, I64)."""
         return self.member.attribute_int(String("n_features_in_"))
 
-    @staticmethod
-    def load(bytes: List[UInt8]) raises -> Self:
-        """A fitted OneVsRestClassifier from a model file's bytes (format mojolearn-meta-1) (`save`, or the Python package's save); a file of another class is refused in the core's words."""
-        return Self(wrapped=Member.load_as(bytes, String("OneVsRestClassifier")))
-
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted OneVsRestClassifier of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
     def classes_text(self) raises -> List[String]:
         """classes_ of a fit on TEXT labels: the labels sorted by code point, as Python sorts str."""
         return text_values(self.member.attribute("classes_"))
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
-    def save(self) raises -> List[UInt8]:
-        """The model file's bytes (the Python package's format); `load` reads them back."""
-        return self.member.save()
 
     @staticmethod
     def kernel_devices() -> List[String]:
@@ -8906,7 +7657,7 @@ struct OneVsRestClassifier(Movable):
         return names^
 
 
-struct CalibratedClassifierCV(Movable):
+struct CalibratedClassifierCV(MojolearnModelFile, Movable):
     """Calibrate a classifier's probabilities with cross-validation"""
 
     var member: Member
@@ -8926,6 +7677,13 @@ struct CalibratedClassifierCV(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named CalibratedClassifierCV (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("CalibratedClassifierCV")
 
     def fit(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int) raises:
         """`fit`: X, y -> self."""
@@ -8991,38 +7749,9 @@ struct CalibratedClassifierCV(Movable):
         """Every kept pair's calibrator words, flat (shape [w], F64)."""
         return self.member.attribute_f64(String("calibrators_"))
 
-    @staticmethod
-    def load(bytes: List[UInt8]) raises -> Self:
-        """A fitted CalibratedClassifierCV from a model file's bytes (format mojolearn-meta-1) (`save`, or the Python package's save); a file of another class is refused in the core's words."""
-        return Self(wrapped=Member.load_as(bytes, String("CalibratedClassifierCV")))
-
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted CalibratedClassifierCV of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
     def classes_text(self) raises -> List[String]:
         """classes_ of a fit on TEXT labels: the labels sorted by code point, as Python sorts str."""
         return text_values(self.member.attribute("classes_"))
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
-    def save(self) raises -> List[UInt8]:
-        """The model file's bytes (the Python package's format); `load` reads them back."""
-        return self.member.save()
 
     @staticmethod
     def kernel_devices() -> List[String]:
@@ -9037,7 +7766,7 @@ struct CalibratedClassifierCV(Movable):
         return names^
 
 
-struct MultiOutputRegressor(Movable):
+struct MultiOutputRegressor(MojolearnModelFile, Movable):
     """Fit one regressor per target column"""
 
     var member: Member
@@ -9054,6 +7783,13 @@ struct MultiOutputRegressor(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named MultiOutputRegressor (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("MultiOutputRegressor")
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, targets: Int = 1) raises:
         """`fit`: X, y -> self."""
@@ -9080,35 +7816,6 @@ struct MultiOutputRegressor(Movable):
         return self.member.attribute_int(String("n_features_in_"))
 
     @staticmethod
-    def load(bytes: List[UInt8]) raises -> Self:
-        """A fitted MultiOutputRegressor from a model file's bytes (format mojolearn-meta-1) (`save`, or the Python package's save); a file of another class is refused in the core's words."""
-        return Self(wrapped=Member.load_as(bytes, String("MultiOutputRegressor")))
-
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted MultiOutputRegressor of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
-    def save(self) raises -> List[UInt8]:
-        """The model file's bytes (the Python package's format); `load` reads them back."""
-        return self.member.save()
-
-    @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
@@ -9121,7 +7828,7 @@ struct MultiOutputRegressor(Movable):
         return names^
 
 
-struct MultiOutputClassifier(Movable):
+struct MultiOutputClassifier(MojolearnModelFile, Movable):
     """Fit one classifier per label column"""
 
     var member: Member
@@ -9138,6 +7845,13 @@ struct MultiOutputClassifier(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named MultiOutputClassifier (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("MultiOutputClassifier")
 
     def fit(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int) raises:
         """`fit`: X, y -> self."""
@@ -9203,38 +7917,9 @@ struct MultiOutputClassifier(Movable):
         """The number of classes of each output column (shape [t], I64)."""
         return self.member.attribute_as_f64(String("n_classes_per_output_"))
 
-    @staticmethod
-    def load(bytes: List[UInt8]) raises -> Self:
-        """A fitted MultiOutputClassifier from a model file's bytes (format mojolearn-meta-1) (`save`, or the Python package's save); a file of another class is refused in the core's words."""
-        return Self(wrapped=Member.load_as(bytes, String("MultiOutputClassifier")))
-
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted MultiOutputClassifier of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
     def classes_text(self) raises -> List[String]:
         """classes_ of a fit on TEXT labels: the labels sorted by code point, as Python sorts str."""
         return text_values(self.member.attribute("classes_"))
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
-    def save(self) raises -> List[UInt8]:
-        """The model file's bytes (the Python package's format); `load` reads them back."""
-        return self.member.save()
 
     @staticmethod
     def kernel_devices() -> List[String]:
@@ -9249,7 +7934,7 @@ struct MultiOutputClassifier(Movable):
         return names^
 
 
-struct TreeExplainer(Movable):
+struct TreeExplainer(MojolearnModelFile, Movable):
     """Exact SHAP values for mojolearn tree models"""
 
     var member: Member
@@ -9276,6 +7961,13 @@ struct TreeExplainer(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named TreeExplainer (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("TreeExplainer")
 
     def shap_values(mut self, X: MemberMatrix, *, tree_limit: Optional[Int] = None, approximate: Optional[Bool] = None, check_additivity: Optional[Bool] = None) raises -> NamedOutputs:
         """`shap_values` (the Python method shap_values): a typed core admission. Outputs: shap_values (data)."""
@@ -9334,35 +8026,6 @@ struct TreeExplainer(Movable):
         return self.member.attribute_int(String("n_features_in_"))
 
     @staticmethod
-    def load(bytes: List[UInt8]) raises -> Self:
-        """A fitted TreeExplainer from a model file's bytes (format mojolearn-meta-1) (`save`, or the Python package's save); a file of another class is refused in the core's words."""
-        return Self(wrapped=Member.load_as(bytes, String("TreeExplainer")))
-
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted TreeExplainer of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
-    def save(self) raises -> List[UInt8]:
-        """The model file's bytes (the Python package's format); `load` reads them back."""
-        return self.member.save()
-
-    @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
@@ -9375,7 +8038,7 @@ struct TreeExplainer(Movable):
         return names^
 
 
-struct KernelExplainer(Movable):
+struct KernelExplainer(MojolearnModelFile, Movable):
     """Model-agnostic Kernel SHAP values"""
 
     var member: Member
@@ -9394,6 +8057,13 @@ struct KernelExplainer(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named KernelExplainer (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("KernelExplainer")
 
     def shap_values(mut self, X: MemberMatrix, *, nsamples: Optional[Value] = None, l1_reg: Optional[Value] = None) raises -> NamedOutputs:
         """`shap_values` (the Python method shap_values): a typed core admission. Outputs: shap_values (data)."""
@@ -9425,35 +8095,6 @@ struct KernelExplainer(Movable):
         return self.member.attribute_int(String("n_features_in_"))
 
     @staticmethod
-    def load(bytes: List[UInt8]) raises -> Self:
-        """A fitted KernelExplainer from a model file's bytes (format mojolearn-meta-1) (`save`, or the Python package's save); a file of another class is refused in the core's words."""
-        return Self(wrapped=Member.load_as(bytes, String("KernelExplainer")))
-
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted KernelExplainer of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
-    def save(self) raises -> List[UInt8]:
-        """The model file's bytes (the Python package's format); `load` reads them back."""
-        return self.member.save()
-
-    @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
@@ -9466,7 +8107,7 @@ struct KernelExplainer(Movable):
         return names^
 
 
-struct PermutationExplainer(Movable):
+struct PermutationExplainer(MojolearnModelFile, Movable):
     """Model-agnostic Permutation SHAP values"""
 
     var member: Member
@@ -9484,6 +8125,13 @@ struct PermutationExplainer(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named PermutationExplainer (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("PermutationExplainer")
 
     def shap_values(mut self, X: MemberMatrix, *, npermutations: Optional[Int] = None) raises -> NamedOutputs:
         """`shap_values` (the Python method shap_values): a typed core admission. Outputs: shap_values (data)."""
@@ -9512,35 +8160,6 @@ struct PermutationExplainer(Movable):
         return self.member.attribute_int(String("n_features_in_"))
 
     @staticmethod
-    def load(bytes: List[UInt8]) raises -> Self:
-        """A fitted PermutationExplainer from a model file's bytes (format mojolearn-meta-1) (`save`, or the Python package's save); a file of another class is refused in the core's words."""
-        return Self(wrapped=Member.load_as(bytes, String("PermutationExplainer")))
-
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted PermutationExplainer of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
-    def save(self) raises -> List[UInt8]:
-        """The model file's bytes (the Python package's format); `load` reads them back."""
-        return self.member.save()
-
-    @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
@@ -9553,7 +8172,7 @@ struct PermutationExplainer(Movable):
         return names^
 
 
-struct ImportedTreeModel(Movable):
+struct ImportedTreeModel(MojolearnModel, Movable):
     """A tree ensemble trained by XGBoost or LightGBM, predicted by mojolearn"""
 
     var member: Member
@@ -9572,6 +8191,9 @@ struct ImportedTreeModel(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named ImportedTreeModel (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     def predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
         """`predict`: X -> F32[n,k]."""
@@ -9609,26 +8231,6 @@ struct ImportedTreeModel(Movable):
         """The class labels 0 .. n_classes_ - 1, for a classifier objective only (shape [c], I64)."""
         return self.member.attribute_as_f64(String("classes_"))
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted ImportedTreeModel of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -9642,7 +8244,7 @@ struct ImportedTreeModel(Movable):
         return names^
 
 
-struct ExtraTreesClassifier(Movable):
+struct ExtraTreesClassifier(MojolearnModelFile, Movable):
     """Extra-trees classifier with scikit-learn's defaults"""
 
     var member: Member
@@ -9678,6 +8280,13 @@ struct ExtraTreesClassifier(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named ExtraTreesClassifier (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("ExtraTreesClassifier")
 
     def fit(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int) raises:
         """`fit`: X, y -> self."""
@@ -9811,38 +8420,9 @@ struct ExtraTreesClassifier(Movable):
         """The number of classes of each output column of a fit on a 2-D `y` (None for a 1-D `y`) (shape [o], I64)."""
         return self.member.attribute_as_f64(String("n_classes_per_output_"))
 
-    @staticmethod
-    def load(bytes: List[UInt8]) raises -> Self:
-        """A fitted ExtraTreesClassifier from a model file's bytes (format mojolearn-extratrees-1) (`save`, or the Python package's save); a file of another class is refused in the core's words."""
-        return Self(wrapped=Member.load_as(bytes, String("ExtraTreesClassifier")))
-
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted ExtraTreesClassifier of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
     def classes_text(self) raises -> List[String]:
         """classes_ of a fit on TEXT labels: the labels sorted by code point, as Python sorts str."""
         return text_values(self.member.attribute("classes_"))
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
-    def save(self) raises -> List[UInt8]:
-        """The model file's bytes (the Python package's format); `load` reads them back."""
-        return self.member.save()
 
     @staticmethod
     def kernel_devices() -> List[String]:
@@ -9857,7 +8437,7 @@ struct ExtraTreesClassifier(Movable):
         return names^
 
 
-struct ExtraTreesRegressor(Movable):
+struct ExtraTreesRegressor(MojolearnModelFile, Movable):
     """Extra-trees regressor with scikit-learn's defaults"""
 
     var member: Member
@@ -9892,6 +8472,13 @@ struct ExtraTreesRegressor(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named ExtraTreesRegressor (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("ExtraTreesRegressor")
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, targets: Int = 1) raises:
         """`fit`: X, y -> self."""
@@ -9961,35 +8548,6 @@ struct ExtraTreesRegressor(Movable):
         return self.member.attribute_text(String("inference_engine_"))
 
     @staticmethod
-    def load(bytes: List[UInt8]) raises -> Self:
-        """A fitted ExtraTreesRegressor from a model file's bytes (format mojolearn-extratrees-1) (`save`, or the Python package's save); a file of another class is refused in the core's words."""
-        return Self(wrapped=Member.load_as(bytes, String("ExtraTreesRegressor")))
-
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted ExtraTreesRegressor of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
-    def save(self) raises -> List[UInt8]:
-        """The model file's bytes (the Python package's format); `load` reads them back."""
-        return self.member.save()
-
-    @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
@@ -10002,7 +8560,7 @@ struct ExtraTreesRegressor(Movable):
         return names^
 
 
-struct RealSHT(Movable):
+struct RealSHT(MojolearnModel, Movable):
     """Forward scalar spherical harmonic transform of real fields, as torch-harmonics' RealSHT"""
 
     var member: Member
@@ -10027,6 +8585,9 @@ struct RealSHT(Movable):
         """This estimator over a state the core made and named RealSHT (`load`, `clone`)."""
         self.member = wrapped^
 
+    def core_words(self) -> MemberWords:
+        return self.member.words()
+
     def nlat(self) raises -> Int:
         """Number of latitudes (shape scalar, I64)."""
         return self.member.attribute_int(String("nlat"))
@@ -10055,26 +8616,6 @@ struct RealSHT(Movable):
         """The normalization (UTF-8 text)."""
         return self.member.attribute_text(String("norm"))
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted RealSHT of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -10088,7 +8629,7 @@ struct RealSHT(Movable):
         return names^
 
 
-struct InverseRealSHT(Movable):
+struct InverseRealSHT(MojolearnModel, Movable):
     """Inverse scalar spherical harmonic transform to real fields, as torch-harmonics' InverseRealSHT"""
 
     var member: Member
@@ -10113,6 +8654,9 @@ struct InverseRealSHT(Movable):
         """This estimator over a state the core made and named InverseRealSHT (`load`, `clone`)."""
         self.member = wrapped^
 
+    def core_words(self) -> MemberWords:
+        return self.member.words()
+
     def nlat(self) raises -> Int:
         """Number of latitudes (shape scalar, I64)."""
         return self.member.attribute_int(String("nlat"))
@@ -10141,26 +8685,6 @@ struct InverseRealSHT(Movable):
         """The normalization (UTF-8 text)."""
         return self.member.attribute_text(String("norm"))
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted InverseRealSHT of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -10174,7 +8698,7 @@ struct InverseRealSHT(Movable):
         return names^
 
 
-struct RealVectorSHT(Movable):
+struct RealVectorSHT(MojolearnModel, Movable):
     """Forward vector spherical harmonic transform of real tangent fields, as torch-harmonics' RealVectorSHT"""
 
     var member: Member
@@ -10199,6 +8723,9 @@ struct RealVectorSHT(Movable):
         """This estimator over a state the core made and named RealVectorSHT (`load`, `clone`)."""
         self.member = wrapped^
 
+    def core_words(self) -> MemberWords:
+        return self.member.words()
+
     def nlat(self) raises -> Int:
         """Number of latitudes (shape scalar, I64)."""
         return self.member.attribute_int(String("nlat"))
@@ -10227,26 +8754,6 @@ struct RealVectorSHT(Movable):
         """The normalization (UTF-8 text)."""
         return self.member.attribute_text(String("norm"))
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted RealVectorSHT of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -10260,7 +8767,7 @@ struct RealVectorSHT(Movable):
         return names^
 
 
-struct InverseRealVectorSHT(Movable):
+struct InverseRealVectorSHT(MojolearnModel, Movable):
     """Inverse vector spherical harmonic transform to real tangent fields, as torch-harmonics' InverseRealVectorSHT"""
 
     var member: Member
@@ -10285,6 +8792,9 @@ struct InverseRealVectorSHT(Movable):
         """This estimator over a state the core made and named InverseRealVectorSHT (`load`, `clone`)."""
         self.member = wrapped^
 
+    def core_words(self) -> MemberWords:
+        return self.member.words()
+
     def nlat(self) raises -> Int:
         """Number of latitudes (shape scalar, I64)."""
         return self.member.attribute_int(String("nlat"))
@@ -10313,26 +8823,6 @@ struct InverseRealVectorSHT(Movable):
         """The normalization (UTF-8 text)."""
         return self.member.attribute_text(String("norm"))
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted InverseRealVectorSHT of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -10346,7 +8836,7 @@ struct InverseRealVectorSHT(Movable):
         return names^
 
 
-struct ARIMA(Movable):
+struct ARIMA(MojolearnModelFile, Movable):
     """Batched ARIMA and seasonal ARIMA fitted by maximum likelihood"""
 
     var member: Member
@@ -10372,6 +8862,13 @@ struct ARIMA(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named ARIMA (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("ARIMA")
 
     def y_(self) raises -> List[Float32]:
         """The fitted series, one row per series (shape [s,o], F32)."""
@@ -10470,35 +8967,6 @@ struct ARIMA(Movable):
         return self.member.attribute_as_f64(String("input_copied_"))[0]
 
     @staticmethod
-    def load(bytes: List[UInt8]) raises -> Self:
-        """A fitted ARIMA from a model file's bytes (format mojolearn-arima-1) (`save`, or the Python package's save); a file of another class is refused in the core's words."""
-        return Self(wrapped=Member.load_as(bytes, String("ARIMA")))
-
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted ARIMA of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
-    def save(self) raises -> List[UInt8]:
-        """The model file's bytes (the Python package's format); `load` reads them back."""
-        return self.member.save()
-
-    @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
@@ -10511,7 +8979,7 @@ struct ARIMA(Movable):
         return names^
 
 
-struct AutoTheta(Movable):
+struct AutoTheta(MojolearnModel, Movable):
     """Automatic theta model selection"""
 
     var member: Member
@@ -10534,6 +9002,9 @@ struct AutoTheta(Movable):
         """This estimator over a state the core made and named AutoTheta (`load`, `clone`)."""
         self.member = wrapped^
 
+    def core_words(self) -> MemberWords:
+        return self.member.words()
+
     def predict(mut self, *, h: Optional[Int] = None) raises -> NamedOutputs:
         """`predict` (the Python method predict): its outputs (predict) by name, kept in the core's RESULT."""
         var keys = List[String]()
@@ -10551,26 +9022,6 @@ struct AutoTheta(Movable):
         """Per-series fit summary; column 4 is the index of the chosen model in ("STM", "OTM", "DSTM", "DOTM") (shape [s,8], F32)."""
         return self.member.attribute_f32(String("info_"))
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted AutoTheta of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -10584,7 +9035,7 @@ struct AutoTheta(Movable):
         return names^
 
 
-struct Theta(Movable):
+struct Theta(MojolearnModel, Movable):
     """The standard theta model (STM)"""
 
     var member: Member
@@ -10607,6 +9058,9 @@ struct Theta(Movable):
         """This estimator over a state the core made and named Theta (`load`, `clone`)."""
         self.member = wrapped^
 
+    def core_words(self) -> MemberWords:
+        return self.member.words()
+
     def predict(mut self, *, h: Optional[Int] = None) raises -> NamedOutputs:
         """`predict` (the Python method predict): its outputs (predict) by name, kept in the core's RESULT."""
         var keys = List[String]()
@@ -10624,26 +9078,6 @@ struct Theta(Movable):
         """Per-series fit summary; column 4 is the index of the chosen model in ("STM", "OTM", "DSTM", "DOTM") (shape [s,8], F32)."""
         return self.member.attribute_f32(String("info_"))
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted Theta of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -10657,7 +9091,7 @@ struct Theta(Movable):
         return names^
 
 
-struct OptimizedTheta(Movable):
+struct OptimizedTheta(MojolearnModel, Movable):
     """The optimized theta model (OTM)"""
 
     var member: Member
@@ -10680,6 +9114,9 @@ struct OptimizedTheta(Movable):
         """This estimator over a state the core made and named OptimizedTheta (`load`, `clone`)."""
         self.member = wrapped^
 
+    def core_words(self) -> MemberWords:
+        return self.member.words()
+
     def predict(mut self, *, h: Optional[Int] = None) raises -> NamedOutputs:
         """`predict` (the Python method predict): its outputs (predict) by name, kept in the core's RESULT."""
         var keys = List[String]()
@@ -10697,26 +9134,6 @@ struct OptimizedTheta(Movable):
         """Per-series fit summary; column 4 is the index of the chosen model in ("STM", "OTM", "DSTM", "DOTM") (shape [s,8], F32)."""
         return self.member.attribute_f32(String("info_"))
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted OptimizedTheta of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -10730,7 +9147,7 @@ struct OptimizedTheta(Movable):
         return names^
 
 
-struct DynamicTheta(Movable):
+struct DynamicTheta(MojolearnModel, Movable):
     """The dynamic standard theta model (DSTM)"""
 
     var member: Member
@@ -10753,6 +9170,9 @@ struct DynamicTheta(Movable):
         """This estimator over a state the core made and named DynamicTheta (`load`, `clone`)."""
         self.member = wrapped^
 
+    def core_words(self) -> MemberWords:
+        return self.member.words()
+
     def predict(mut self, *, h: Optional[Int] = None) raises -> NamedOutputs:
         """`predict` (the Python method predict): its outputs (predict) by name, kept in the core's RESULT."""
         var keys = List[String]()
@@ -10770,26 +9190,6 @@ struct DynamicTheta(Movable):
         """Per-series fit summary; column 4 is the index of the chosen model in ("STM", "OTM", "DSTM", "DOTM") (shape [s,8], F32)."""
         return self.member.attribute_f32(String("info_"))
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted DynamicTheta of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -10803,7 +9203,7 @@ struct DynamicTheta(Movable):
         return names^
 
 
-struct DynamicOptimizedTheta(Movable):
+struct DynamicOptimizedTheta(MojolearnModel, Movable):
     """The dynamic optimized theta model (DOTM)"""
 
     var member: Member
@@ -10826,6 +9226,9 @@ struct DynamicOptimizedTheta(Movable):
         """This estimator over a state the core made and named DynamicOptimizedTheta (`load`, `clone`)."""
         self.member = wrapped^
 
+    def core_words(self) -> MemberWords:
+        return self.member.words()
+
     def predict(mut self, *, h: Optional[Int] = None) raises -> NamedOutputs:
         """`predict` (the Python method predict): its outputs (predict) by name, kept in the core's RESULT."""
         var keys = List[String]()
@@ -10843,26 +9246,6 @@ struct DynamicOptimizedTheta(Movable):
         """Per-series fit summary; column 4 is the index of the chosen model in ("STM", "OTM", "DSTM", "DOTM") (shape [s,8], F32)."""
         return self.member.attribute_f32(String("info_"))
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted DynamicOptimizedTheta of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -10876,7 +9259,7 @@ struct DynamicOptimizedTheta(Movable):
         return names^
 
 
-struct ETS(Movable):
+struct ETS(MojolearnModel, Movable):
     """Exponential smoothing (ETS) with a fixed model"""
 
     var member: Member
@@ -10900,6 +9283,9 @@ struct ETS(Movable):
         """This estimator over a state the core made and named ETS (`load`, `clone`)."""
         self.member = wrapped^
 
+    def core_words(self) -> MemberWords:
+        return self.member.words()
+
     def predict(mut self, *, h: Optional[Int] = None) raises -> NamedOutputs:
         """`predict` (the Python method predict): its outputs (predict) by name, kept in the core's RESULT."""
         var keys = List[String]()
@@ -10921,26 +9307,6 @@ struct ETS(Movable):
         """Final seasonal states, for seasonal models only (shape [s,m], F32)."""
         return self.member.attribute_f32(String("seasonal_states_"))
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted ETS of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -10954,7 +9320,7 @@ struct ETS(Movable):
         return names^
 
 
-struct DampedETS(Movable):
+struct DampedETS(MojolearnModel, Movable):
     """Holt's damped additive trend model, ETS(A,Ad,N)"""
 
     var member: Member
@@ -10976,6 +9342,9 @@ struct DampedETS(Movable):
         """This estimator over a state the core made and named DampedETS (`load`, `clone`)."""
         self.member = wrapped^
 
+    def core_words(self) -> MemberWords:
+        return self.member.words()
+
     def predict(mut self, *, h: Optional[Int] = None) raises -> NamedOutputs:
         """`predict` (the Python method predict): its outputs (predict) by name, kept in the core's RESULT."""
         var keys = List[String]()
@@ -10997,26 +9366,6 @@ struct DampedETS(Movable):
         """Final seasonal states, for seasonal models only (shape [s,m], F32)."""
         return self.member.attribute_f32(String("seasonal_states_"))
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted DampedETS of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -11030,7 +9379,7 @@ struct DampedETS(Movable):
         return names^
 
 
-struct CrostonClassic(Movable):
+struct CrostonClassic(MojolearnModel, Movable):
     """Croston's method for intermittent demand"""
 
     var member: Member
@@ -11047,6 +9396,9 @@ struct CrostonClassic(Movable):
         """This estimator over a state the core made and named CrostonClassic (`load`, `clone`)."""
         self.member = wrapped^
 
+    def core_words(self) -> MemberWords:
+        return self.member.words()
+
     def predict(mut self, *, h: Optional[Int] = None) raises -> NamedOutputs:
         """`predict` (the Python method predict): its outputs (predict) by name, kept in the core's RESULT."""
         var keys = List[String]()
@@ -11059,26 +9411,6 @@ struct CrostonClassic(Movable):
     def mean_(self) raises -> List[Float32]:
         """The fitted demand rate of each series; the point forecast (shape [s], F32)."""
         return self.member.attribute_f32(String("mean_"))
-
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted CrostonClassic of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
     def kernel_devices() -> List[String]:
@@ -11093,7 +9425,7 @@ struct CrostonClassic(Movable):
         return names^
 
 
-struct CrostonOptimized(Movable):
+struct CrostonOptimized(MojolearnModel, Movable):
     """Croston's method with optimized smoothing parameters"""
 
     var member: Member
@@ -11110,6 +9442,9 @@ struct CrostonOptimized(Movable):
         """This estimator over a state the core made and named CrostonOptimized (`load`, `clone`)."""
         self.member = wrapped^
 
+    def core_words(self) -> MemberWords:
+        return self.member.words()
+
     def predict(mut self, *, h: Optional[Int] = None) raises -> NamedOutputs:
         """`predict` (the Python method predict): its outputs (predict) by name, kept in the core's RESULT."""
         var keys = List[String]()
@@ -11122,26 +9457,6 @@ struct CrostonOptimized(Movable):
     def mean_(self) raises -> List[Float32]:
         """The fitted demand rate of each series; the point forecast (shape [s], F32)."""
         return self.member.attribute_f32(String("mean_"))
-
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted CrostonOptimized of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
     def kernel_devices() -> List[String]:
@@ -11156,7 +9471,7 @@ struct CrostonOptimized(Movable):
         return names^
 
 
-struct CrostonSBA(Movable):
+struct CrostonSBA(MojolearnModel, Movable):
     """Syntetos-Boylan approximation (SBA) of Croston's method"""
 
     var member: Member
@@ -11173,6 +9488,9 @@ struct CrostonSBA(Movable):
         """This estimator over a state the core made and named CrostonSBA (`load`, `clone`)."""
         self.member = wrapped^
 
+    def core_words(self) -> MemberWords:
+        return self.member.words()
+
     def predict(mut self, *, h: Optional[Int] = None) raises -> NamedOutputs:
         """`predict` (the Python method predict): its outputs (predict) by name, kept in the core's RESULT."""
         var keys = List[String]()
@@ -11185,26 +9503,6 @@ struct CrostonSBA(Movable):
     def mean_(self) raises -> List[Float32]:
         """The fitted demand rate of each series; the point forecast (shape [s], F32)."""
         return self.member.attribute_f32(String("mean_"))
-
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted CrostonSBA of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
     def kernel_devices() -> List[String]:
@@ -11219,7 +9517,7 @@ struct CrostonSBA(Movable):
         return names^
 
 
-struct GARCH(Movable):
+struct GARCH(MojolearnModel, Movable):
     """GARCH(p, o, q) conditional volatility model with normal or Student's t errors"""
 
     var member: Member
@@ -11241,6 +9539,9 @@ struct GARCH(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named GARCH (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     def forecast(mut self, *, horizon: Optional[Int] = None, method: Optional[String] = None, simulations: Optional[Int] = None, seed: Optional[Int] = None) raises -> NamedOutputs:
         """`forecast` (the Python method forecast): its outputs (forecast) by name, kept in the core's RESULT."""
@@ -11302,26 +9603,6 @@ struct GARCH(Movable):
         """The variance forecast the fit stored, series by horizon (shape [s,h], F32)."""
         return self.member.attribute_f32(String("forecast_"))
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted GARCH of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -11335,7 +9616,7 @@ struct GARCH(Movable):
         return names^
 
 
-struct VAR(Movable):
+struct VAR(MojolearnModel, Movable):
     """Vector autoregression estimated by OLS"""
 
     var member: Member
@@ -11352,6 +9633,9 @@ struct VAR(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named VAR (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     def forecast(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
         """`forecast`: X -> F32[t,k]."""
@@ -11401,26 +9685,6 @@ struct VAR(Movable):
         """Residual degrees of freedom (shape scalar, I64)."""
         return self.member.attribute_int(String("df_resid"))
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted VAR of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -11434,7 +9698,7 @@ struct VAR(Movable):
         return names^
 
 
-struct STL(Movable):
+struct STL(MojolearnModel, Movable):
     """Season-Trend decomposition using Loess"""
 
     var member: Member
@@ -11463,6 +9727,9 @@ struct STL(Movable):
         """This estimator over a state the core made and named STL (`load`, `clone`)."""
         self.member = wrapped^
 
+    def core_words(self) -> MemberWords:
+        return self.member.words()
+
     def observed(self) raises -> List[Float32]:
         """The input series (DecomposeResult.observed) (shape [s,o], F32)."""
         return self.member.attribute_f32(String("observed"))
@@ -11487,26 +9754,6 @@ struct STL(Movable):
         """The decomposition settings, in this order: period, seasonal, seasonal_deg, seasonal_jump, trend, trend_deg, trend_jump, low_pass, low_pass_deg, low_pass_jump, robust (1 or 0). trend and low_pass are the lengths used (statsmodels' defaults when None was given) (shape [c], I64)."""
         return self.member.attribute_as_f64(String("config"))
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted STL of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -11520,7 +9767,7 @@ struct STL(Movable):
         return names^
 
 
-struct ExponentialSmoothing(Movable):
+struct ExponentialSmoothing(MojolearnModelFile, Movable):
     """Holt-Winters exponential smoothing for a batch of seasonal series"""
 
     var member: Member
@@ -11542,6 +9789,13 @@ struct ExponentialSmoothing(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named ExponentialSmoothing (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("ExponentialSmoothing")
 
     def predict(mut self, *, start: Optional[Int] = None, end: Optional[Int] = None, index: Optional[Int] = None) raises -> NamedOutputs:
         """`predict` (the Python method predict): its outputs (predict) by name, kept in the core's RESULT."""
@@ -11643,35 +9897,6 @@ struct ExponentialSmoothing(Movable):
         return self.member.attribute_as_f64(String("criterion_"))
 
     @staticmethod
-    def load(bytes: List[UInt8]) raises -> Self:
-        """A fitted ExponentialSmoothing from a model file's bytes (format mojolearn-holtwinters-1) (`save`, or the Python package's save); a file of another class is refused in the core's words."""
-        return Self(wrapped=Member.load_as(bytes, String("ExponentialSmoothing")))
-
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted ExponentialSmoothing of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
-    def save(self) raises -> List[UInt8]:
-        """The model file's bytes (the Python package's format); `load` reads them back."""
-        return self.member.save()
-
-    @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
@@ -11684,7 +9909,7 @@ struct ExponentialSmoothing(Movable):
         return names^
 
 
-struct AutoARIMA(Movable):
+struct AutoARIMA(MojolearnModel, Movable):
     """Automatic ARIMA order selection for a batch of series"""
 
     var member: Member
@@ -11700,6 +9925,9 @@ struct AutoARIMA(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named AutoARIMA (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     def predict(mut self, *, start: Optional[Int] = None, end: Optional[Int] = None) raises -> NamedOutputs:
         """`predict` (the Python method predict): its outputs (predict) by name, kept in the core's RESULT."""
@@ -11742,26 +9970,6 @@ struct AutoARIMA(Movable):
         """Distinct chosen models, one row (p, d, q, P, D, Q, s, k) each, in the order they were tried (shape [m,c], I64)."""
         return self.member.attribute_as_f64(String("models"))
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted AutoARIMA of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -11775,7 +9983,7 @@ struct AutoARIMA(Movable):
         return names^
 
 
-struct RandomForestClassifier(Movable):
+struct RandomForestClassifier(MojolearnModelFile, Movable):
     """Random forest classifier with cuML's defaults"""
 
     var member: Member
@@ -11813,6 +10021,13 @@ struct RandomForestClassifier(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named RandomForestClassifier (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("RandomForestClassifier")
 
     def fit(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int, *, feature_importances: Optional[Bool] = None) raises:
         """`fit`: X, y -> self."""
@@ -11983,38 +10198,9 @@ struct RandomForestClassifier(Movable):
         """Out-of-bag class probabilities, `(n_samples, n_classes)` float64 (for a fit on a 2-D `y` of binary outputs, `(n_samples, 2 * n_outputs)`: scikit-learn's `(n_samples, 2, n_outputs)` array in C order); present when `oob_score=True` (shape [n,c], F64)."""
         return self.member.attribute_f64(String("oob_decision_function_"))
 
-    @staticmethod
-    def load(bytes: List[UInt8]) raises -> Self:
-        """A fitted RandomForestClassifier from a model file's bytes (format mojolearn-randomforest-1) (`save`, or the Python package's save); a file of another class is refused in the core's words."""
-        return Self(wrapped=Member.load_as(bytes, String("RandomForestClassifier")))
-
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted RandomForestClassifier of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
     def classes_text(self) raises -> List[String]:
         """classes_ of a fit on TEXT labels: the labels sorted by code point, as Python sorts str."""
         return text_values(self.member.attribute("classes_"))
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
-    def save(self) raises -> List[UInt8]:
-        """The model file's bytes (the Python package's format); `load` reads them back."""
-        return self.member.save()
 
     @staticmethod
     def kernel_devices() -> List[String]:
@@ -12029,7 +10215,7 @@ struct RandomForestClassifier(Movable):
         return names^
 
 
-struct RandomForestRegressor(Movable):
+struct RandomForestRegressor(MojolearnModelFile, Movable):
     """Random forest regressor with cuML's defaults"""
 
     var member: Member
@@ -12066,6 +10252,13 @@ struct RandomForestRegressor(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named RandomForestRegressor (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("RandomForestRegressor")
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, targets: Int = 1, *, feature_importances: Optional[Bool] = None) raises:
         """`fit`: X, y -> self."""
@@ -12157,35 +10350,6 @@ struct RandomForestRegressor(Movable):
         return self.member.attribute_f64(String("oob_prediction_"))
 
     @staticmethod
-    def load(bytes: List[UInt8]) raises -> Self:
-        """A fitted RandomForestRegressor from a model file's bytes (format mojolearn-randomforest-1) (`save`, or the Python package's save); a file of another class is refused in the core's words."""
-        return Self(wrapped=Member.load_as(bytes, String("RandomForestRegressor")))
-
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted RandomForestRegressor of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
-    def save(self) raises -> List[UInt8]:
-        """The model file's bytes (the Python package's format); `load` reads them back."""
-        return self.member.save()
-
-    @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
@@ -12198,7 +10362,7 @@ struct RandomForestRegressor(Movable):
         return names^
 
 
-struct GradientBoosting(Movable):
+struct GradientBoosting(MojolearnModelFile, Movable):
     """Gradient-boosted decision trees with CatBoost's GPU defaults"""
 
     var member: Member
@@ -12271,6 +10435,13 @@ struct GradientBoosting(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named GradientBoosting (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("GradientBoosting")
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, eval_set: Optional[List[Float64]] = None, group_id: Optional[List[Float64]] = None, subgroup_id: Optional[List[Float64]] = None, pairs: Optional[List[Float64]] = None, pairs_weight: Optional[List[Float64]] = None, *, eval_at: Optional[Int] = None) raises:
         """`fit`: X, y -> self."""
@@ -12444,35 +10615,6 @@ struct GradientBoosting(Movable):
         return self.member.attribute_text(String("model_"))
 
     @staticmethod
-    def load(bytes: List[UInt8]) raises -> Self:
-        """A fitted GradientBoosting from a model file's bytes (format mojolearn-gbdt-1) (`save`, or the Python package's save); a file of another class is refused in the core's words."""
-        return Self(wrapped=Member.load_as(bytes, String("GradientBoosting")))
-
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted GradientBoosting of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
-    def save(self) raises -> List[UInt8]:
-        """The model file's bytes (the Python package's format); `load` reads them back."""
-        return self.member.save()
-
-    @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
@@ -12485,7 +10627,7 @@ struct GradientBoosting(Movable):
         return names^
 
 
-struct GradientBoostingClassifier(Movable):
+struct GradientBoostingClassifier(MojolearnModelFile, Movable):
     """Binary gradient-boosted tree classifier with a scikit-learn interface"""
 
     var member: Member
@@ -12545,6 +10687,13 @@ struct GradientBoostingClassifier(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named GradientBoostingClassifier (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("GradientBoostingClassifier")
 
     def fit(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int, eval_set: Optional[List[Float64]] = None) raises:
         """`fit`: X, y -> self."""
@@ -12801,38 +10950,9 @@ struct GradientBoostingClassifier(Movable):
         """As on GradientBoosting (UTF-8 text)."""
         return self.member.attribute_text(String("model_"))
 
-    @staticmethod
-    def load(bytes: List[UInt8]) raises -> Self:
-        """A fitted GradientBoostingClassifier from a model file's bytes (format mojolearn-gbdt-1) (`save`, or the Python package's save); a file of another class is refused in the core's words."""
-        return Self(wrapped=Member.load_as(bytes, String("GradientBoostingClassifier")))
-
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted GradientBoostingClassifier of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
     def classes_text(self) raises -> List[String]:
         """classes_ of a fit on TEXT labels: the labels sorted by code point, as Python sorts str."""
         return text_values(self.member.attribute("classes_"))
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
-    def save(self) raises -> List[UInt8]:
-        """The model file's bytes (the Python package's format); `load` reads them back."""
-        return self.member.save()
 
     @staticmethod
     def kernel_devices() -> List[String]:
@@ -12847,7 +10967,7 @@ struct GradientBoostingClassifier(Movable):
         return names^
 
 
-struct GradientBoostingRegressor(Movable):
+struct GradientBoostingRegressor(MojolearnModelFile, Movable):
     """Gradient-boosted tree regressor with a scikit-learn interface"""
 
     var member: Member
@@ -12907,6 +11027,13 @@ struct GradientBoostingRegressor(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named GradientBoostingRegressor (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("GradientBoostingRegressor")
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, eval_set: Optional[List[Float64]] = None) raises:
         """`fit`: X, y -> self."""
@@ -13014,35 +11141,6 @@ struct GradientBoostingRegressor(Movable):
         return self.member.attribute_text(String("model_"))
 
     @staticmethod
-    def load(bytes: List[UInt8]) raises -> Self:
-        """A fitted GradientBoostingRegressor from a model file's bytes (format mojolearn-gbdt-1) (`save`, or the Python package's save); a file of another class is refused in the core's words."""
-        return Self(wrapped=Member.load_as(bytes, String("GradientBoostingRegressor")))
-
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted GradientBoostingRegressor of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
-    def save(self) raises -> List[UInt8]:
-        """The model file's bytes (the Python package's format); `load` reads them back."""
-        return self.member.save()
-
-    @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
@@ -13055,7 +11153,7 @@ struct GradientBoostingRegressor(Movable):
         return names^
 
 
-struct OrderedRMSE(Movable):
+struct OrderedRMSE(MojolearnModelFile, Movable):
     """Ordered-boosting RMSE regressor with an explicit row permutation"""
 
     var member: Member
@@ -13076,6 +11174,13 @@ struct OrderedRMSE(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named OrderedRMSE (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("OrderedRMSE")
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, *, permutation: Optional[List[Float64]] = None) raises:
         """`fit`: X, y -> self."""
@@ -13188,35 +11293,6 @@ struct OrderedRMSE(Movable):
         return self.member.attribute_text(String("model_"))
 
     @staticmethod
-    def load(bytes: List[UInt8]) raises -> Self:
-        """A fitted OrderedRMSE from a model file's bytes (format mojolearn-gbdt-1) (`save`, or the Python package's save); a file of another class is refused in the core's words."""
-        return Self(wrapped=Member.load_as(bytes, String("OrderedRMSE")))
-
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted OrderedRMSE of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
-    def save(self) raises -> List[UInt8]:
-        """The model file's bytes (the Python package's format); `load` reads them back."""
-        return self.member.save()
-
-    @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
@@ -13229,7 +11305,7 @@ struct OrderedRMSE(Movable):
         return names^
 
 
-struct ExperimentalTwoLevelFeatureFreq(Movable):
+struct ExperimentalTwoLevelFeatureFreq(MojolearnModelFile, Movable):
     """One-tree, depth-two RMSE model over a combination of categorical source columns"""
 
     var member: Member
@@ -13250,6 +11326,13 @@ struct ExperimentalTwoLevelFeatureFreq(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named ExperimentalTwoLevelFeatureFreq (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("ExperimentalTwoLevelFeatureFreq")
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X, y -> self."""
@@ -13342,35 +11425,6 @@ struct ExperimentalTwoLevelFeatureFreq(Movable):
         return self.member.attribute_text(String("model_"))
 
     @staticmethod
-    def load(bytes: List[UInt8]) raises -> Self:
-        """A fitted ExperimentalTwoLevelFeatureFreq from a model file's bytes (format mojolearn-gbdt-1) (`save`, or the Python package's save); a file of another class is refused in the core's words."""
-        return Self(wrapped=Member.load_as(bytes, String("ExperimentalTwoLevelFeatureFreq")))
-
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted ExperimentalTwoLevelFeatureFreq of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
-    def save(self) raises -> List[UInt8]:
-        """The model file's bytes (the Python package's format); `load` reads them back."""
-        return self.member.save()
-
-    @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
@@ -13383,7 +11437,7 @@ struct ExperimentalTwoLevelFeatureFreq(Movable):
         return names^
 
 
-struct HostGBDT(Movable):
+struct HostGBDT(MojolearnModel, Movable):
     """CPU inference for a saved gradient-boosting model"""
 
     var member: Member
@@ -13411,6 +11465,9 @@ struct HostGBDT(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named HostGBDT (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     @staticmethod
     def from_file(var keys: List[String], var values: List[SchemaValue]) raises -> HostGBDT:
@@ -13469,26 +11526,6 @@ struct HostGBDT(Movable):
         """Name of the prediction engine, 'sequential' (UTF-8 text)."""
         return self.member.attribute_text(String("inference_engine"))
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted HostGBDT of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -13502,7 +11539,7 @@ struct HostGBDT(Movable):
         return names^
 
 
-struct VariogramModel(Movable):
+struct VariogramModel(MojolearnModel, Movable):
     """A variogram model, its least-squares fit to an empirical variogram and its evaluation"""
 
     var member: Member
@@ -13524,6 +11561,9 @@ struct VariogramModel(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named VariogramModel (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X, y -> self."""
@@ -13569,26 +11609,6 @@ struct VariogramModel(Movable):
         """[psill, range, nugget] as float32 (shape [p], F32)."""
         return self.member.attribute_f32(String("variogram_model_parameters_"))
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted VariogramModel of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -13602,7 +11622,7 @@ struct VariogramModel(Movable):
         return names^
 
 
-struct SimpleKriging(Movable):
+struct SimpleKriging(MojolearnModel, Movable):
     """Simple kriging in two dimensions: kriging with a known mean, with PyKrige's OrdinaryKriging interface"""
 
     var member: Member
@@ -13632,6 +11652,9 @@ struct SimpleKriging(Movable):
         """This estimator over a state the core made and named SimpleKriging (`load`, `clone`)."""
         self.member = wrapped^
 
+    def core_words(self) -> MemberWords:
+        return self.member.words()
+
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X, y -> self."""
         self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN)
@@ -13691,26 +11714,6 @@ struct SimpleKriging(Movable):
         """Whether the variogram fit's stopping test held (set only when variogram_parameters is None) (a scalar, BOOL, as float64)."""
         return self.member.attribute_as_f64(String("converged_"))[0]
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted SimpleKriging of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -13724,7 +11727,7 @@ struct SimpleKriging(Movable):
         return names^
 
 
-struct OrdinaryKriging(Movable):
+struct OrdinaryKriging(MojolearnModel, Movable):
     """Ordinary kriging in two dimensions, as PyKrige's OrdinaryKriging"""
 
     var member: Member
@@ -13753,6 +11756,9 @@ struct OrdinaryKriging(Movable):
         """This estimator over a state the core made and named OrdinaryKriging (`load`, `clone`)."""
         self.member = wrapped^
 
+    def core_words(self) -> MemberWords:
+        return self.member.words()
+
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X, y -> self."""
         self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN)
@@ -13812,26 +11818,6 @@ struct OrdinaryKriging(Movable):
         """Whether the variogram fit's stopping test held (set only when variogram_parameters is None) (a scalar, BOOL, as float64)."""
         return self.member.attribute_as_f64(String("converged_"))[0]
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted OrdinaryKriging of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -13845,7 +11831,7 @@ struct OrdinaryKriging(Movable):
         return names^
 
 
-struct UniversalKriging(Movable):
+struct UniversalKriging(MojolearnModel, Movable):
     """Universal kriging in two dimensions, as PyKrige's UniversalKriging: ordinary kriging with drift terms"""
 
     var member: Member
@@ -13882,6 +11868,9 @@ struct UniversalKriging(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named UniversalKriging (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X, y -> self."""
@@ -13939,26 +11928,6 @@ struct UniversalKriging(Movable):
         """Whether the variogram fit's stopping test held (set only when variogram_parameters is None) (a scalar, BOOL, as float64)."""
         return self.member.attribute_as_f64(String("converged_"))[0]
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted UniversalKriging of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -13972,7 +11941,7 @@ struct UniversalKriging(Movable):
         return names^
 
 
-struct OrdinaryKriging3D(Movable):
+struct OrdinaryKriging3D(MojolearnModel, Movable):
     """Ordinary kriging in three dimensions, as PyKrige's OrdinaryKriging3D"""
 
     var member: Member
@@ -14001,6 +11970,9 @@ struct OrdinaryKriging3D(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named OrdinaryKriging3D (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X, y -> self."""
@@ -14065,26 +12037,6 @@ struct OrdinaryKriging3D(Movable):
         """Whether the variogram fit's stopping test held (set only when variogram_parameters is None) (a scalar, BOOL, as float64)."""
         return self.member.attribute_as_f64(String("converged_"))[0]
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted OrdinaryKriging3D of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -14098,7 +12050,7 @@ struct OrdinaryKriging3D(Movable):
         return names^
 
 
-struct GaussianProcessRegressor(Movable):
+struct GaussianProcessRegressor(MojolearnModelFile, Movable):
     """Exact Gaussian process regression on the GPU"""
 
     var member: Member
@@ -14120,6 +12072,13 @@ struct GaussianProcessRegressor(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named GaussianProcessRegressor (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("GaussianProcessRegressor")
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X, y -> self."""
@@ -14235,35 +12194,6 @@ struct GaussianProcessRegressor(Movable):
         return self.member.attribute_as_f64(String("input_copied_"))[0]
 
     @staticmethod
-    def load(bytes: List[UInt8]) raises -> Self:
-        """A fitted GaussianProcessRegressor from a model file's bytes (format mojolearn-gp-1) (`save`, or the Python package's save); a file of another class is refused in the core's words."""
-        return Self(wrapped=Member.load_as(bytes, String("GaussianProcessRegressor")))
-
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted GaussianProcessRegressor of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
-    def save(self) raises -> List[UInt8]:
-        """The model file's bytes (the Python package's format); `load` reads them back."""
-        return self.member.save()
-
-    @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
@@ -14276,7 +12206,7 @@ struct GaussianProcessRegressor(Movable):
         return names^
 
 
-struct GaussianProcessClassifier(Movable):
+struct GaussianProcessClassifier(MojolearnModelFile, Movable):
     """Gaussian process classification by the Laplace approximation"""
 
     var member: Member
@@ -14299,6 +12229,13 @@ struct GaussianProcessClassifier(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named GaussianProcessClassifier (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("GaussianProcessClassifier")
 
     def fit(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int) raises:
         """`fit`: X, y -> self."""
@@ -14419,38 +12356,9 @@ struct GaussianProcessClassifier(Movable):
         """Whether fit had to copy X to reach float32 C order (a scalar, U8, as float64)."""
         return self.member.attribute_as_f64(String("input_copied_"))[0]
 
-    @staticmethod
-    def load(bytes: List[UInt8]) raises -> Self:
-        """A fitted GaussianProcessClassifier from a model file's bytes (format mojolearn.gpc.v1) (`save`, or the Python package's save); a file of another class is refused in the core's words."""
-        return Self(wrapped=Member.load_as(bytes, String("GaussianProcessClassifier")))
-
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted GaussianProcessClassifier of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
     def classes_text(self) raises -> List[String]:
         """classes_ of a fit on TEXT labels: the labels sorted by code point, as Python sorts str."""
         return text_values(self.member.attribute("classes_"))
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
-    def save(self) raises -> List[UInt8]:
-        """The model file's bytes (the Python package's format); `load` reads them back."""
-        return self.member.save()
 
     @staticmethod
     def kernel_devices() -> List[String]:
@@ -14465,7 +12373,7 @@ struct GaussianProcessClassifier(Movable):
         return names^
 
 
-struct ConstantKernel(Movable):
+struct ConstantKernel(MojolearnModel, Movable):
     """Constant kernel: k(x, y) = constant_value for every pair of points"""
 
     var member: Member
@@ -14483,6 +12391,9 @@ struct ConstantKernel(Movable):
         """This estimator over a state the core made and named ConstantKernel (`load`, `clone`)."""
         self.member = wrapped^
 
+    def core_words(self) -> MemberWords:
+        return self.member.words()
+
     def n_dims(self) raises -> Int:
         """Number of free hyperparameters (the length of theta) (shape scalar, I64)."""
         return self.member.attribute_int(String("n_dims"))
@@ -14494,26 +12405,6 @@ struct ConstantKernel(Movable):
     def bounds(self) raises -> List[Float64]:
         """Natural log of each free hyperparameter's (low, high) bounds (shape [t,2], F64)."""
         return self.member.attribute_f64(String("bounds"))
-
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted ConstantKernel of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
     def kernel_devices() -> List[String]:
@@ -14528,7 +12419,7 @@ struct ConstantKernel(Movable):
         return names^
 
 
-struct WhiteKernel(Movable):
+struct WhiteKernel(MojolearnModel, Movable):
     """White noise kernel: adds noise_level to the training diagonal"""
 
     var member: Member
@@ -14546,6 +12437,9 @@ struct WhiteKernel(Movable):
         """This estimator over a state the core made and named WhiteKernel (`load`, `clone`)."""
         self.member = wrapped^
 
+    def core_words(self) -> MemberWords:
+        return self.member.words()
+
     def n_dims(self) raises -> Int:
         """Number of free hyperparameters (the length of theta) (shape scalar, I64)."""
         return self.member.attribute_int(String("n_dims"))
@@ -14557,26 +12451,6 @@ struct WhiteKernel(Movable):
     def bounds(self) raises -> List[Float64]:
         """Natural log of each free hyperparameter's (low, high) bounds (shape [t,2], F64)."""
         return self.member.attribute_f64(String("bounds"))
-
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted WhiteKernel of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
     def kernel_devices() -> List[String]:
@@ -14591,7 +12465,7 @@ struct WhiteKernel(Movable):
         return names^
 
 
-struct RBF(Movable):
+struct RBF(MojolearnModel, Movable):
     """Radial basis function (squared exponential) kernel"""
 
     var member: Member
@@ -14609,6 +12483,9 @@ struct RBF(Movable):
         """This estimator over a state the core made and named RBF (`load`, `clone`)."""
         self.member = wrapped^
 
+    def core_words(self) -> MemberWords:
+        return self.member.words()
+
     def n_dims(self) raises -> Int:
         """Number of free hyperparameters (the length of theta) (shape scalar, I64)."""
         return self.member.attribute_int(String("n_dims"))
@@ -14620,26 +12497,6 @@ struct RBF(Movable):
     def bounds(self) raises -> List[Float64]:
         """Natural log of each free hyperparameter's (low, high) bounds (shape [t,2], F64)."""
         return self.member.attribute_f64(String("bounds"))
-
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted RBF of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
     def kernel_devices() -> List[String]:
@@ -14654,7 +12511,7 @@ struct RBF(Movable):
         return names^
 
 
-struct Matern(Movable):
+struct Matern(MojolearnModel, Movable):
     """Matern kernel with nu in {0.5, 1.5, 2.5}"""
 
     var member: Member
@@ -14673,6 +12530,9 @@ struct Matern(Movable):
         """This estimator over a state the core made and named Matern (`load`, `clone`)."""
         self.member = wrapped^
 
+    def core_words(self) -> MemberWords:
+        return self.member.words()
+
     def n_dims(self) raises -> Int:
         """Number of free hyperparameters (the length of theta) (shape scalar, I64)."""
         return self.member.attribute_int(String("n_dims"))
@@ -14684,26 +12544,6 @@ struct Matern(Movable):
     def bounds(self) raises -> List[Float64]:
         """Natural log of each free hyperparameter's (low, high) bounds (shape [t,2], F64)."""
         return self.member.attribute_f64(String("bounds"))
-
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted Matern of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
     def kernel_devices() -> List[String]:
@@ -14718,7 +12558,7 @@ struct Matern(Movable):
         return names^
 
 
-struct TanimotoKernel(Movable):
+struct TanimotoKernel(MojolearnModel, Movable):
     """Tanimoto (Jaccard) kernel for molecular fingerprints, scaled by variance"""
 
     var member: Member
@@ -14736,6 +12576,9 @@ struct TanimotoKernel(Movable):
         """This estimator over a state the core made and named TanimotoKernel (`load`, `clone`)."""
         self.member = wrapped^
 
+    def core_words(self) -> MemberWords:
+        return self.member.words()
+
     def n_dims(self) raises -> Int:
         """Number of free hyperparameters (the length of theta) (shape scalar, I64)."""
         return self.member.attribute_int(String("n_dims"))
@@ -14747,26 +12590,6 @@ struct TanimotoKernel(Movable):
     def bounds(self) raises -> List[Float64]:
         """Natural log of each free hyperparameter's (low, high) bounds (shape [t,2], F64)."""
         return self.member.attribute_f64(String("bounds"))
-
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted TanimotoKernel of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
     def kernel_devices() -> List[String]:
@@ -14781,7 +12604,7 @@ struct TanimotoKernel(Movable):
         return names^
 
 
-struct MinMaxKernel(Movable):
+struct MinMaxKernel(MojolearnModel, Movable):
     """MinMax kernel for count fingerprints, scaled by variance"""
 
     var member: Member
@@ -14799,6 +12622,9 @@ struct MinMaxKernel(Movable):
         """This estimator over a state the core made and named MinMaxKernel (`load`, `clone`)."""
         self.member = wrapped^
 
+    def core_words(self) -> MemberWords:
+        return self.member.words()
+
     def n_dims(self) raises -> Int:
         """Number of free hyperparameters (the length of theta) (shape scalar, I64)."""
         return self.member.attribute_int(String("n_dims"))
@@ -14810,26 +12636,6 @@ struct MinMaxKernel(Movable):
     def bounds(self) raises -> List[Float64]:
         """Natural log of each free hyperparameter's (low, high) bounds (shape [t,2], F64)."""
         return self.member.attribute_f64(String("bounds"))
-
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted MinMaxKernel of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
     def kernel_devices() -> List[String]:
@@ -14844,7 +12650,7 @@ struct MinMaxKernel(Movable):
         return names^
 
 
-struct Sum(Movable):
+struct Sum(MojolearnModel, Movable):
     """The sum k1 + k2 of two kernels (Python's `k1 + k2`)"""
 
     var member: Member
@@ -14859,6 +12665,9 @@ struct Sum(Movable):
         """This estimator over a state the core made and named Sum (`load`, `clone`)."""
         self.member = wrapped^
 
+    def core_words(self) -> MemberWords:
+        return self.member.words()
+
     def n_dims(self) raises -> Int:
         """Number of free hyperparameters (the length of theta) (shape scalar, I64)."""
         return self.member.attribute_int(String("n_dims"))
@@ -14870,26 +12679,6 @@ struct Sum(Movable):
     def bounds(self) raises -> List[Float64]:
         """Natural log of each free hyperparameter's (low, high) bounds (shape [t,2], F64)."""
         return self.member.attribute_f64(String("bounds"))
-
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted Sum of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
     def kernel_devices() -> List[String]:
@@ -14904,7 +12693,7 @@ struct Sum(Movable):
         return names^
 
 
-struct Product(Movable):
+struct Product(MojolearnModel, Movable):
     """The product k1 * k2 of two kernels (Python's `k1 * k2`)"""
 
     var member: Member
@@ -14919,6 +12708,9 @@ struct Product(Movable):
         """This estimator over a state the core made and named Product (`load`, `clone`)."""
         self.member = wrapped^
 
+    def core_words(self) -> MemberWords:
+        return self.member.words()
+
     def n_dims(self) raises -> Int:
         """Number of free hyperparameters (the length of theta) (shape scalar, I64)."""
         return self.member.attribute_int(String("n_dims"))
@@ -14930,26 +12722,6 @@ struct Product(Movable):
     def bounds(self) raises -> List[Float64]:
         """Natural log of each free hyperparameter's (low, high) bounds (shape [t,2], F64)."""
         return self.member.attribute_f64(String("bounds"))
-
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted Product of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
     def kernel_devices() -> List[String]:
@@ -14964,7 +12736,7 @@ struct Product(Movable):
         return names^
 
 
-struct PageRank(Movable):
+struct PageRank(MojolearnModel, Movable):
     """PageRank scores of a directed graph by power iteration"""
 
     var member: Member
@@ -14986,6 +12758,9 @@ struct PageRank(Movable):
         """This estimator over a state the core made and named PageRank (`load`, `clone`)."""
         self.member = wrapped^
 
+    def core_words(self) -> MemberWords:
+        return self.member.words()
+
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X, y -> self."""
         self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN)
@@ -14997,26 +12772,6 @@ struct PageRank(Movable):
     def n_iter_(self) raises -> Int:
         """Number of iterations run (shape scalar, I64)."""
         return self.member.attribute_int(String("n_iter_"))
-
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted PageRank of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
     def kernel_devices() -> List[String]:
@@ -15031,7 +12786,7 @@ struct PageRank(Movable):
         return names^
 
 
-struct Louvain(Movable):
+struct Louvain(MojolearnModel, Movable):
     """Louvain community detection on an undirected weighted graph"""
 
     var member: Member
@@ -15052,6 +12807,9 @@ struct Louvain(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named Louvain (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X, y -> self."""
@@ -15077,26 +12835,6 @@ struct Louvain(Movable):
         """Number of levels run (shape scalar, I64)."""
         return self.member.attribute_int(String("n_levels_"))
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted Louvain of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -15110,7 +12848,7 @@ struct Louvain(Movable):
         return names^
 
 
-struct Leiden(Movable):
+struct Leiden(MojolearnModel, Movable):
     """Leiden community detection on an undirected weighted graph"""
 
     var member: Member
@@ -15134,6 +12872,9 @@ struct Leiden(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named Leiden (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X, y -> self."""
@@ -15159,26 +12900,6 @@ struct Leiden(Movable):
         """Number of iterations run (shape scalar, I64)."""
         return self.member.attribute_int(String("n_iterations_"))
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted Leiden of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -15192,7 +12913,7 @@ struct Leiden(Movable):
         return names^
 
 
-struct PAGA(Movable):
+struct PAGA(MojolearnModel, Movable):
     """Partition-based graph abstraction of a neighbor graph and its groups"""
 
     var member: Member
@@ -15209,6 +12930,9 @@ struct PAGA(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named PAGA (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X, y -> self."""
@@ -15230,26 +12954,6 @@ struct PAGA(Movable):
         """Number of groups: the largest label plus one (shape scalar, I64)."""
         return self.member.attribute_int(String("n_groups_"))
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted PAGA of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -15263,7 +12967,7 @@ struct PAGA(Movable):
         return names^
 
 
-struct PhenoGraph(Movable):
+struct PhenoGraph(MojolearnModel, Movable):
     """PhenoGraph clustering of single-cell or cytometry data"""
 
     var member: Member
@@ -15297,6 +13001,9 @@ struct PhenoGraph(Movable):
         """This estimator over a state the core made and named PhenoGraph (`load`, `clone`)."""
         self.member = wrapped^
 
+    def core_words(self) -> MemberWords:
+        return self.member.words()
+
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X, y -> self."""
         self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN)
@@ -15325,26 +13032,6 @@ struct PhenoGraph(Movable):
         """The symmetric weighted graph that was clustered, as a CSR graph (indptr, indices, data), columns sorted within each row: Python's CSR matrix (data, indices, indptr and its shape, as the core writes them)."""
         return CSRAnswer(self.member.attribute_result(String("graph_")))
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted PhenoGraph of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -15358,7 +13045,7 @@ struct PhenoGraph(Movable):
         return names^
 
 
-struct HDBSCAN(Movable):
+struct HDBSCAN(MojolearnModelFile, Movable):
     """Hierarchical density-based clustering (HDBSCAN)"""
 
     var member: Member
@@ -15385,6 +13072,13 @@ struct HDBSCAN(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named HDBSCAN (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("HDBSCAN")
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X, y -> self."""
@@ -15484,35 +13178,6 @@ struct HDBSCAN(Movable):
         return self.member.attribute_as_f64(String("index_into_children_"))
 
     @staticmethod
-    def load(bytes: List[UInt8]) raises -> Self:
-        """A fitted HDBSCAN from a model file's bytes (format mojolearn-hdbscan-2) (`save`, or the Python package's save); a file of another class is refused in the core's words."""
-        return Self(wrapped=Member.load_as(bytes, String("HDBSCAN")))
-
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted HDBSCAN of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
-    def save(self) raises -> List[UInt8]:
-        """The model file's bytes (the Python package's format); `load` reads them back."""
-        return self.member.save()
-
-    @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
@@ -15525,7 +13190,7 @@ struct HDBSCAN(Movable):
         return names^
 
 
-struct AgglomerativeClustering(Movable):
+struct AgglomerativeClustering(MojolearnModelFile, Movable):
     """Hierarchical clustering by merging the closest pairs of clusters"""
 
     var member: Member
@@ -15550,6 +13215,13 @@ struct AgglomerativeClustering(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named AgglomerativeClustering (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("AgglomerativeClustering")
 
     def fit(mut self, x: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X -> self."""
@@ -15600,35 +13272,6 @@ struct AgglomerativeClustering(Movable):
         return self.member.attribute_int(String("n_features_in_"))
 
     @staticmethod
-    def load(bytes: List[UInt8]) raises -> Self:
-        """A fitted AgglomerativeClustering from a model file's bytes (format mojolearn-agglomerative-1) (`save`, or the Python package's save); a file of another class is refused in the core's words."""
-        return Self(wrapped=Member.load_as(bytes, String("AgglomerativeClustering")))
-
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted AgglomerativeClustering of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
-    def save(self) raises -> List[UInt8]:
-        """The model file's bytes (the Python package's format); `load` reads them back."""
-        return self.member.save()
-
-    @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
@@ -15641,7 +13284,7 @@ struct AgglomerativeClustering(Movable):
         return names^
 
 
-struct IsolationForest(Movable):
+struct IsolationForest(MojolearnModelFile, Movable):
     """Isolation Forest anomaly detector with scikit-learn's interface"""
 
     var member: Member
@@ -15669,6 +13312,13 @@ struct IsolationForest(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named IsolationForest (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("IsolationForest")
 
     def fit(mut self, x: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X -> self."""
@@ -15728,35 +13378,6 @@ struct IsolationForest(Movable):
         return (r.int_at("0"), r.f64_at("1"))
 
     @staticmethod
-    def load(bytes: List[UInt8]) raises -> Self:
-        """A fitted IsolationForest from a model file's bytes (format mojolearn-iforest-2) (`save`, or the Python package's save); a file of another class is refused in the core's words."""
-        return Self(wrapped=Member.load_as(bytes, String("IsolationForest")))
-
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted IsolationForest of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
-    def save(self) raises -> List[UInt8]:
-        """The model file's bytes (the Python package's format); `load` reads them back."""
-        return self.member.save()
-
-    @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
@@ -15769,7 +13390,7 @@ struct IsolationForest(Movable):
         return names^
 
 
-struct Nystroem(Movable):
+struct Nystroem(MojolearnModelFile, Movable):
     """Approximate a kernel map with the Nystroem method"""
 
     var member: Member
@@ -15792,6 +13413,13 @@ struct Nystroem(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named Nystroem (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("Nystroem")
 
     def fit(mut self, x: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X -> self."""
@@ -15843,35 +13471,6 @@ struct Nystroem(Movable):
         return self.member.attribute_int(String("n_features_in_"))
 
     @staticmethod
-    def load(bytes: List[UInt8]) raises -> Self:
-        """A fitted Nystroem from a model file's bytes (format mojolearn-nystroem-1) (`save`, or the Python package's save); a file of another class is refused in the core's words."""
-        return Self(wrapped=Member.load_as(bytes, String("Nystroem")))
-
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted Nystroem of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
-    def save(self) raises -> List[UInt8]:
-        """The model file's bytes (the Python package's format); `load` reads them back."""
-        return self.member.save()
-
-    @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
@@ -15884,7 +13483,7 @@ struct Nystroem(Movable):
         return names^
 
 
-struct RBFSampler(Movable):
+struct RBFSampler(MojolearnModelFile, Movable):
     """Approximate the RBF kernel with random Fourier features"""
 
     var member: Member
@@ -15904,6 +13503,13 @@ struct RBFSampler(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named RBFSampler (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("RBFSampler")
 
     def fit(mut self, x: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X -> self."""
@@ -15947,35 +13553,6 @@ struct RBFSampler(Movable):
         return self.member.attribute_int(String("n_features_in_"))
 
     @staticmethod
-    def load(bytes: List[UInt8]) raises -> Self:
-        """A fitted RBFSampler from a model file's bytes (format mojolearn-rbf-sampler-1) (`save`, or the Python package's save); a file of another class is refused in the core's words."""
-        return Self(wrapped=Member.load_as(bytes, String("RBFSampler")))
-
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted RBFSampler of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
-    def save(self) raises -> List[UInt8]:
-        """The model file's bytes (the Python package's format); `load` reads them back."""
-        return self.member.save()
-
-    @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
@@ -15988,7 +13565,7 @@ struct RBFSampler(Movable):
         return names^
 
 
-struct KernelRidge(Movable):
+struct KernelRidge(MojolearnModelFile, Movable):
     """Kernel ridge regression"""
 
     var member: Member
@@ -16009,6 +13586,13 @@ struct KernelRidge(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named KernelRidge (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("KernelRidge")
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, targets: Int = 1) raises:
         """`fit`: X, y -> self."""
@@ -16051,35 +13635,6 @@ struct KernelRidge(Movable):
         return self.member.attribute_int(String("n_targets_"))
 
     @staticmethod
-    def load(bytes: List[UInt8]) raises -> Self:
-        """A fitted KernelRidge from a model file's bytes (format mojolearn-kernel-ridge-1) (`save`, or the Python package's save); a file of another class is refused in the core's words."""
-        return Self(wrapped=Member.load_as(bytes, String("KernelRidge")))
-
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted KernelRidge of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
-    def save(self) raises -> List[UInt8]:
-        """The model file's bytes (the Python package's format); `load` reads them back."""
-        return self.member.save()
-
-    @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
@@ -16092,7 +13647,7 @@ struct KernelRidge(Movable):
         return names^
 
 
-struct SVC(Movable):
+struct SVC(MojolearnModelFile, Movable):
     """C-support vector classification"""
 
     var member: Member
@@ -16123,6 +13678,13 @@ struct SVC(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named SVC (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("SVC")
 
     def fit(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int) raises:
         """`fit`: X, y -> self."""
@@ -16232,38 +13794,9 @@ struct SVC(Movable):
         """Number of features seen during fit (shape scalar, I64)."""
         return self.member.attribute_int(String("n_features_in_"))
 
-    @staticmethod
-    def load(bytes: List[UInt8]) raises -> Self:
-        """A fitted SVC from a model file's bytes (format mojolearn-svc-1) (`save`, or the Python package's save); a file of another class is refused in the core's words."""
-        return Self(wrapped=Member.load_as(bytes, String("SVC")))
-
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted SVC of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
     def classes_text(self) raises -> List[String]:
         """classes_ of a fit on TEXT labels: the labels sorted by code point, as Python sorts str."""
         return text_values(self.member.attribute("classes_"))
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
-    def save(self) raises -> List[UInt8]:
-        """The model file's bytes (the Python package's format); `load` reads them back."""
-        return self.member.save()
 
     @staticmethod
     def kernel_devices() -> List[String]:
@@ -16278,7 +13811,7 @@ struct SVC(Movable):
         return names^
 
 
-struct SVR(Movable):
+struct SVR(MojolearnModelFile, Movable):
     """Epsilon-support vector regression"""
 
     var member: Member
@@ -16305,6 +13838,13 @@ struct SVR(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named SVR (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("SVR")
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X, y -> self."""
@@ -16359,35 +13899,6 @@ struct SVR(Movable):
         return self.member.attribute_int(String("n_features_in_"))
 
     @staticmethod
-    def load(bytes: List[UInt8]) raises -> Self:
-        """A fitted SVR from a model file's bytes (format mojolearn-svr-1) (`save`, or the Python package's save); a file of another class is refused in the core's words."""
-        return Self(wrapped=Member.load_as(bytes, String("SVR")))
-
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted SVR of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
-    def save(self) raises -> List[UInt8]:
-        """The model file's bytes (the Python package's format); `load` reads them back."""
-        return self.member.save()
-
-    @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
@@ -16400,7 +13911,7 @@ struct SVR(Movable):
         return names^
 
 
-struct KMeans(Movable):
+struct KMeans(MojolearnModelFile, Movable):
     """K-means clustering"""
 
     var member: Member
@@ -16428,6 +13939,13 @@ struct KMeans(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named KMeans (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("KMeans")
 
     def fit(mut self, x: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X -> self."""
@@ -16512,35 +14030,6 @@ struct KMeans(Movable):
         return self.member.attribute_int(String("n_features_in_"))
 
     @staticmethod
-    def load(bytes: List[UInt8]) raises -> Self:
-        """A fitted KMeans from a model file's bytes (format mojolearn-kmeans-1) (`save`, or the Python package's save); a file of another class is refused in the core's words."""
-        return Self(wrapped=Member.load_as(bytes, String("KMeans")))
-
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted KMeans of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
-    def save(self) raises -> List[UInt8]:
-        """The model file's bytes (the Python package's format); `load` reads them back."""
-        return self.member.save()
-
-    @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
@@ -16553,7 +14042,7 @@ struct KMeans(Movable):
         return names^
 
 
-struct LinearRegression(Movable):
+struct LinearRegression(MojolearnModelFile, Movable):
     """Ordinary least squares linear regression"""
 
     var member: Member
@@ -16570,6 +14059,13 @@ struct LinearRegression(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named LinearRegression (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("LinearRegression")
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X, y -> self."""
@@ -16604,35 +14100,6 @@ struct LinearRegression(Movable):
         return self.member.attribute_as_f64(String("input_copied_"))[0]
 
     @staticmethod
-    def load(bytes: List[UInt8]) raises -> Self:
-        """A fitted LinearRegression from a model file's bytes (format mojolearn-linear-2) (`save`, or the Python package's save); a file of another class is refused in the core's words."""
-        return Self(wrapped=Member.load_as(bytes, String("LinearRegression")))
-
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted LinearRegression of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
-    def save(self) raises -> List[UInt8]:
-        """The model file's bytes (the Python package's format); `load` reads them back."""
-        return self.member.save()
-
-    @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
@@ -16645,7 +14112,7 @@ struct LinearRegression(Movable):
         return names^
 
 
-struct Ridge(Movable):
+struct Ridge(MojolearnModelFile, Movable):
     """Linear least squares with l2 regularization"""
 
     var member: Member
@@ -16665,6 +14132,13 @@ struct Ridge(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named Ridge (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("Ridge")
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, targets: Int = 1) raises:
         """`fit`: X, y -> self."""
@@ -16703,35 +14177,6 @@ struct Ridge(Movable):
         return self.member.attribute_as_f64(String("input_copied_"))[0]
 
     @staticmethod
-    def load(bytes: List[UInt8]) raises -> Self:
-        """A fitted Ridge from a model file's bytes (format mojolearn-linear-2) (`save`, or the Python package's save); a file of another class is refused in the core's words."""
-        return Self(wrapped=Member.load_as(bytes, String("Ridge")))
-
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted Ridge of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
-    def save(self) raises -> List[UInt8]:
-        """The model file's bytes (the Python package's format); `load` reads them back."""
-        return self.member.save()
-
-    @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
@@ -16744,7 +14189,7 @@ struct Ridge(Movable):
         return names^
 
 
-struct LinearSVC(Movable):
+struct LinearSVC(MojolearnModel, Movable):
     """Linear support vector classification"""
 
     var member: Member
@@ -16772,6 +14217,9 @@ struct LinearSVC(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named LinearSVC (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     def fit(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int) raises:
         """`fit`: X, y -> self."""
@@ -16857,29 +14305,9 @@ struct LinearSVC(Movable):
         """Whether `fit` had to copy `X` to float32 C order (a scalar, U8, as float64)."""
         return self.member.attribute_as_f64(String("input_copied_"))[0]
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted LinearSVC of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
     def classes_text(self) raises -> List[String]:
         """classes_ of a fit on TEXT labels: the labels sorted by code point, as Python sorts str."""
         return text_values(self.member.attribute("classes_"))
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
     def kernel_devices() -> List[String]:
@@ -16894,7 +14322,7 @@ struct LinearSVC(Movable):
         return names^
 
 
-struct LinearSVR(Movable):
+struct LinearSVR(MojolearnModel, Movable):
     """Linear support vector regression"""
 
     var member: Member
@@ -16922,6 +14350,9 @@ struct LinearSVR(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named LinearSVR (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X, y -> self."""
@@ -16967,26 +14398,6 @@ struct LinearSVR(Movable):
         """Whether `fit` had to copy `X` to float32 C order (a scalar, U8, as float64)."""
         return self.member.attribute_as_f64(String("input_copied_"))[0]
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted LinearSVR of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -17000,7 +14411,7 @@ struct LinearSVR(Movable):
         return names^
 
 
-struct ByteLanguageModelConfig(Movable):
+struct ByteLanguageModelConfig(MojolearnModel, Movable):
     """Dimensions of the decoder language model: batch, sequence, layers, vocabulary"""
 
     var member: Member
@@ -17025,6 +14436,9 @@ struct ByteLanguageModelConfig(Movable):
         """This estimator over a state the core made and named ByteLanguageModelConfig (`load`, `clone`)."""
         self.member = wrapped^
 
+    def core_words(self) -> MemberWords:
+        return self.member.words()
+
     def to_dict(mut self) raises -> NamedOutputs:
         """`to_dict` (the Python method to_dict) through the core's call_named: its RESULT's fields by name."""
         var keys = List[String]()
@@ -17075,26 +14489,6 @@ struct ByteLanguageModelConfig(Movable):
         """Where each tensor's dimensions end in parameter_shapes (shape [p], I64)."""
         return self.member.attribute_as_f64(String("_parameter_shape_ends"))
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted ByteLanguageModelConfig of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -17108,7 +14502,7 @@ struct ByteLanguageModelConfig(Movable):
         return names^
 
 
-struct LanguageModelConfig(Movable):
+struct LanguageModelConfig(MojolearnModel, Movable):
     """Dimensions of the decoder language model (the same class as ByteLanguageModelConfig)"""
 
     var member: Member
@@ -17133,6 +14527,9 @@ struct LanguageModelConfig(Movable):
         """This estimator over a state the core made and named LanguageModelConfig (`load`, `clone`)."""
         self.member = wrapped^
 
+    def core_words(self) -> MemberWords:
+        return self.member.words()
+
     def to_dict(mut self) raises -> NamedOutputs:
         """`to_dict` (the Python method to_dict) through the core's call_named: its RESULT's fields by name."""
         var keys = List[String]()
@@ -17183,26 +14580,6 @@ struct LanguageModelConfig(Movable):
         """Where each tensor's dimensions end in parameter_shapes (shape [p], I64)."""
         return self.member.attribute_as_f64(String("_parameter_shape_ends"))
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted LanguageModelConfig of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -17216,7 +14593,7 @@ struct LanguageModelConfig(Movable):
         return names^
 
 
-struct SmallByteLanguageModelTrainer(Movable):
+struct SmallByteLanguageModelTrainer(MojolearnModel, Movable):
     """FP32 decoder language model trainer (AdamW, mean cross-entropy)"""
 
     var member: Member
@@ -17255,6 +14632,9 @@ struct SmallByteLanguageModelTrainer(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named SmallByteLanguageModelTrainer (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     @staticmethod
     def from_checkpoint(var keys: List[String], var values: List[SchemaValue]) raises -> SmallByteLanguageModelTrainer:
@@ -17382,26 +14762,6 @@ struct SmallByteLanguageModelTrainer(Movable):
         """A copy of the data_schedule descriptor (a dict), as checkpoints keep it (its JSON text)."""
         return self.member.attribute_text(String("data_schedule"))
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted SmallByteLanguageModelTrainer of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -17415,7 +14775,7 @@ struct SmallByteLanguageModelTrainer(Movable):
         return names^
 
 
-struct LanguageModelTrainer(Movable):
+struct LanguageModelTrainer(MojolearnModel, Movable):
     """FP32 decoder language model trainer (the same class as SmallByteLanguageModelTrainer)"""
 
     var member: Member
@@ -17454,6 +14814,9 @@ struct LanguageModelTrainer(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named LanguageModelTrainer (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     def export_gradients(mut self, *, named: Optional[Bool] = None) raises -> NamedOutputs:
         """`export_gradients` (the Python method export_gradients) through the core's call_named: its RESULT's fields by name."""
@@ -17566,26 +14929,6 @@ struct LanguageModelTrainer(Movable):
         """A copy of the data_schedule descriptor (a dict), as checkpoints keep it (its JSON text)."""
         return self.member.attribute_text(String("data_schedule"))
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted LanguageModelTrainer of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -17599,7 +14942,7 @@ struct LanguageModelTrainer(Movable):
         return names^
 
 
-struct LanguageModelInference(Movable):
+struct LanguageModelInference(MojolearnModel, Movable):
     """Run a trained decoder language model on the CPU, with no GPU"""
 
     var member: Member
@@ -17628,6 +14971,9 @@ struct LanguageModelInference(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named LanguageModelInference (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     @staticmethod
     def from_checkpoint(var keys: List[String], var values: List[SchemaValue]) raises -> LanguageModelInference:
@@ -17662,26 +15008,6 @@ struct LanguageModelInference(Movable):
         """The model dimensions, a ByteLanguageModelConfig (a new state the caller owns): a new fitted Member (item -1 the attribute itself, else item `item` of the list)."""
         return self.member.attribute_state(String("shape"), item)
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted LanguageModelInference of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -17695,7 +15021,7 @@ struct LanguageModelInference(Movable):
         return names^
 
 
-struct CausalLM(Movable):
+struct CausalLM(MojolearnModel, Movable):
     """A causal language model (transformer, Mamba-1 or Mamba-2 layers) built from a ModelPlan and its weights, or loaded from a Hugging Face checkpoint directory: forward, step, decode states, generate, streams"""
 
     var member: Member
@@ -17713,6 +15039,9 @@ struct CausalLM(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named CausalLM (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     @staticmethod
     def load(var keys: List[String], var values: List[SchemaValue]) raises -> CausalLM:
@@ -18049,26 +15378,6 @@ struct CausalLM(Movable):
         """The configuration (JSON) (its JSON text)."""
         return self.member.attribute_text(String("config"))
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted CausalLM of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -18082,7 +15391,7 @@ struct CausalLM(Movable):
         return names^
 
 
-struct ParallelCausalLM(Movable):
+struct ParallelCausalLM(MojolearnModel, Movable):
     """Explicit layer ownership: a CausalLM whose layers are each owned by a device (one index per layer; repeated indices allowed; Metal requires every index to be 0). Output and state mathematics are the ordinary CausalLM path; hidden activations cross owners through host memory (sequential model parallelism, not tensor parallelism or a throughput claim)"""
 
     var member: Member
@@ -18100,6 +15409,9 @@ struct ParallelCausalLM(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named ParallelCausalLM (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     @staticmethod
     def load(var keys: List[String], var values: List[SchemaValue]) raises -> ParallelCausalLM:
@@ -18436,26 +15748,6 @@ struct ParallelCausalLM(Movable):
         """The configuration (JSON) (its JSON text)."""
         return self.member.attribute_text(String("config"))
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted ParallelCausalLM of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -18469,7 +15761,7 @@ struct ParallelCausalLM(Movable):
         return names^
 
 
-struct CausalLMState(Movable):
+struct CausalLMState(MojolearnModel, Movable):
     """The decode state of a CausalLM: one block state per layer, the batch size, the capacity and the positions consumed. Made by CausalLM.allocate_state, or from the layers' arrays"""
 
     var member: Member
@@ -18487,6 +15779,9 @@ struct CausalLMState(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named CausalLMState (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     @staticmethod
     def with_arrays(var keys: List[String], var values: List[SchemaValue], array_keys: List[String], arrays: List[MemberMatrix]) raises -> CausalLMState:
@@ -18553,26 +15848,6 @@ struct CausalLMState(Movable):
         """len(layers) (shape scalar, I64)."""
         return self.member.attribute_int(String("n_layers"))
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted CausalLMState of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -18586,7 +15861,7 @@ struct CausalLMState(Movable):
         return names^
 
 
-struct GenerationStream(Movable):
+struct GenerationStream(MojolearnModel, Movable):
     """A bounded, resumable continuation of a CausalLM: read(max_tokens), info(), state_dict(). Made by CausalLM.stream, stream_text and resume_generation"""
 
     var member: Member
@@ -18600,6 +15875,9 @@ struct GenerationStream(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named GenerationStream (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     def read_value(mut self, *, max_tokens: Optional[Int] = None) raises -> NamedOutputs:
         """`read_value` (the Python method read): a typed core admission. Outputs: value (data). Its core name is `read`."""
@@ -18634,26 +15912,6 @@ struct GenerationStream(Movable):
         var words_ = List[Int64]()
         return self.member.call_admit(MEMBER_OP_PREDICT, 2, keys, values, arrays_, flags_, words_)
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted GenerationStream of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -18667,7 +15925,7 @@ struct GenerationStream(Movable):
         return names^
 
 
-struct Checkpoint(Movable):
+struct Checkpoint(MojolearnModel, Movable):
     """A safetensors checkpoint: a single file, or a directory with model.safetensors.index.json and its shards. Shards are opened on first use and closed by close()"""
 
     var member: Member
@@ -18687,6 +15945,9 @@ struct Checkpoint(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named Checkpoint (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     @staticmethod
     def open(var keys: List[String], var values: List[SchemaValue]) raises -> Checkpoint:
@@ -18759,26 +16020,6 @@ struct Checkpoint(Movable):
         """SHA-256 hex digest of the checkpoint's content: the SHA-256 of the concatenated hex SHA-256 of each shard file, in shard order (UTF-8 text)."""
         return self.member.attribute_text(String("_content_sha256"))
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted Checkpoint of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -18792,7 +16033,7 @@ struct Checkpoint(Movable):
         return names^
 
 
-struct SafetensorsFile(Movable):
+struct SafetensorsFile(MojolearnModel, Movable):
     """One .safetensors file: names(), info(name), read(name); its header is read and checked when it is opened"""
 
     var member: Member
@@ -18808,6 +16049,9 @@ struct SafetensorsFile(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named SafetensorsFile (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     def names(mut self) raises -> NamedOutputs:
         """`names` (the Python method names): a typed core admission. Outputs: names (data)."""
@@ -18875,26 +16119,6 @@ struct SafetensorsFile(Movable):
         """SHA-256 hex digest of the file's bytes (header and data) (UTF-8 text)."""
         return self.member.attribute_text(String("_content_sha256"))
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted SafetensorsFile of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -18908,7 +16132,7 @@ struct SafetensorsFile(Movable):
         return names^
 
 
-struct Tokenizer(Movable):
+struct Tokenizer(MojolearnModel, Movable):
     """A Hugging Face byte-level BPE tokenizer (GPT-2, Llama 3 and Qwen 2 pre-tokenization, added special tokens, optional NFC normalization, BOS/EOS templates): encode, decode, pretokenize"""
 
     var member: Member
@@ -18936,6 +16160,9 @@ struct Tokenizer(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named Tokenizer (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     @staticmethod
     def from_pretrained(var keys: List[String], var values: List[SchemaValue]) raises -> Tokenizer:
@@ -19070,26 +16297,6 @@ struct Tokenizer(Movable):
         """The device as given, or None (UTF-8 text)."""
         return self.member.attribute_text(String("device"))
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted Tokenizer of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -19103,7 +16310,7 @@ struct Tokenizer(Movable):
         return names^
 
 
-struct HFConfig(Movable):
+struct HFConfig(MojolearnModel, Movable):
     """A Hugging Face config.json as a read-only mapping: model_type, get, keys, to_dict, the path it came from"""
 
     var member: Member
@@ -19120,6 +16327,9 @@ struct HFConfig(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named HFConfig (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     @staticmethod
     def from_json(var keys: List[String], var values: List[SchemaValue]) raises -> HFConfig:
@@ -19195,26 +16405,6 @@ struct HFConfig(Movable):
         """The file the config came from, or None (UTF-8 text)."""
         return self.member.attribute_text(String("path"))
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted HFConfig of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -19228,7 +16418,7 @@ struct HFConfig(Movable):
         return names^
 
 
-struct ModelPlan(Movable):
+struct ModelPlan(MojolearnModel, Movable):
     """What CausalLM assembles from: the model kind, sizes, block options and the checkpoint tensor names of every layer. Built from its named fields (models.plan_for's answer holds every one of them)"""
 
     var member: Member
@@ -19279,6 +16469,9 @@ struct ModelPlan(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named ModelPlan (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     def layer_weights(mut self, *, i: Optional[Int] = None) raises -> NamedOutputs:
         """`layer_weights` (the Python method layer_weights): a typed core admission. Outputs: value (data)."""
@@ -19383,26 +16576,6 @@ struct ModelPlan(Movable):
         """[tokenizer, note] (JSON) (its JSON text)."""
         return self.member.attribute_text(String("family"))
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted ModelPlan of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -19416,7 +16589,7 @@ struct ModelPlan(Movable):
         return names^
 
 
-struct TensorInfo(Movable):
+struct TensorInfo(MojolearnModel, Movable):
     """One safetensors header entry: name, dtype, shape, begin / end (offsets into the data section), file, nbytes and size"""
 
     var member: Member
@@ -19442,6 +16615,9 @@ struct TensorInfo(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named TensorInfo (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     def name(self) raises -> String:
         """The tensor's name (UTF-8 text)."""
@@ -19475,26 +16651,6 @@ struct TensorInfo(Movable):
         """The element count (the product of the dimensions) (shape scalar, I64)."""
         return self.member.attribute_int(String("size"))
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted TensorInfo of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -19508,7 +16664,7 @@ struct TensorInfo(Movable):
         return names^
 
 
-struct BpeTokenizer(Movable):
+struct BpeTokenizer(MojolearnModel, Movable):
     """Byte-level BPE tokenizer in the GPT-2 format, over your vocabulary"""
 
     var member: Member
@@ -19524,6 +16680,9 @@ struct BpeTokenizer(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named BpeTokenizer (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     @staticmethod
     def from_ranks_file(var keys: List[String], var values: List[SchemaValue]) raises -> BpeTokenizer:
@@ -19560,26 +16719,6 @@ struct BpeTokenizer(Movable):
         """The special token's text (UTF-8 text)."""
         return self.member.attribute_text(String("ENDOFTEXT"))
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted BpeTokenizer of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -19593,7 +16732,7 @@ struct BpeTokenizer(Movable):
         return names^
 
 
-struct GPT2Tokenizer(Movable):
+struct GPT2Tokenizer(MojolearnModel, Movable):
     """The deprecated former name of BpeTokenizer (the same class); reading it warns DeprecationWarning"""
 
     var member: Member
@@ -19609,6 +16748,9 @@ struct GPT2Tokenizer(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named GPT2Tokenizer (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     def n_vocab(self) raises -> Int:
         """Number of ids: the ranks plus <|endoftext|> (shape scalar, I64)."""
@@ -19630,26 +16772,6 @@ struct GPT2Tokenizer(Movable):
         """The special token's text (UTF-8 text)."""
         return self.member.attribute_text(String("ENDOFTEXT"))
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted GPT2Tokenizer of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -19663,7 +16785,7 @@ struct GPT2Tokenizer(Movable):
         return names^
 
 
-struct BpeVocabularyTrainer(Movable):
+struct BpeVocabularyTrainer(MojolearnModel, Movable):
     """Train a byte-level BPE vocabulary deterministically: the same corpus and settings give the same vocabulary bytes on any machine"""
 
     var member: Member
@@ -19682,6 +16804,9 @@ struct BpeVocabularyTrainer(Movable):
         """This estimator over a state the core made and named BpeVocabularyTrainer (`load`, `clone`)."""
         self.member = wrapped^
 
+    def core_words(self) -> MemberWords:
+        return self.member.words()
+
     def vocab_size(self) raises -> Int:
         """Number of ranks to train (shape scalar, I64)."""
         return self.member.attribute_int(String("vocab_size"))
@@ -19689,26 +16814,6 @@ struct BpeVocabularyTrainer(Movable):
     def min_frequency(self) raises -> Int:
         """Minimum pair count for a merge (shape scalar, I64)."""
         return self.member.attribute_int(String("min_frequency"))
-
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted BpeVocabularyTrainer of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
     def kernel_devices() -> List[String]:
@@ -19723,7 +16828,7 @@ struct BpeVocabularyTrainer(Movable):
         return names^
 
 
-struct TrainedBpeVocabulary(Movable):
+struct TrainedBpeVocabulary(MojolearnModel, Movable):
     """A vocabulary trained by BpeVocabularyTrainer.train"""
 
     var member: Member
@@ -19740,6 +16845,9 @@ struct TrainedBpeVocabulary(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named TrainedBpeVocabulary (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     def render_ranks(mut self) raises -> NamedOutputs:
         """`render_ranks` (the Python method render_ranks) through the core's call_named: its RESULT's fields by name."""
@@ -19812,26 +16920,6 @@ struct TrainedBpeVocabulary(Movable):
         """Training statistics, including n_ties_broken and tie_break (its JSON text)."""
         return self.member.attribute_text(String("stats"))
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted TrainedBpeVocabulary of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -19845,7 +16933,7 @@ struct TrainedBpeVocabulary(Movable):
         return names^
 
 
-struct TokenizedCorpus(Movable):
+struct TokenizedCorpus(MojolearnModel, Movable):
     """A prepared corpus: cached token ids and the vocabulary they use"""
 
     var member: Member
@@ -19863,6 +16951,9 @@ struct TokenizedCorpus(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named TokenizedCorpus (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     def tokenizer(mut self) raises -> NamedOutputs:
         """`tokenizer` (the Python method tokenizer) through the core's call_named: its RESULT's fields by name."""
@@ -19906,26 +16997,6 @@ struct TokenizedCorpus(Movable):
         """SHA-256 hex digest of the token file (tokens.i32) the manifest pins (UTF-8 text)."""
         return self.member.attribute_text(String("_content_sha256"))
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted TokenizedCorpus of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -19939,7 +17010,7 @@ struct TokenizedCorpus(Movable):
         return names^
 
 
-struct TokenBatches(Movable):
+struct TokenBatches(MojolearnModel, Movable):
     """Training batches from a tokenized corpus: step k, row b reads the length + 1 ids starting at lo + (k * batch * length + b * length) % (hi - lo - length - 1) of the training range [lo, hi)"""
 
     var member: Member
@@ -19959,6 +17030,9 @@ struct TokenBatches(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named TokenBatches (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     def ids(mut self, *, step_index: Optional[Value] = None) raises -> NamedOutputs:
         """`ids` (the Python method ids) through the core's call_named: its RESULT's fields by name."""
@@ -20040,26 +17114,6 @@ struct TokenBatches(Movable):
         """Every token id of the corpus (the mapped tokens.i32) (shape [n], I32)."""
         return self.member.attribute_as_f64(String("ids_all"))
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted TokenBatches of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -20073,7 +17127,7 @@ struct TokenBatches(Movable):
         return names^
 
 
-struct LogisticRegression(Movable):
+struct LogisticRegression(MojolearnModelFile, Movable):
     """Logistic regression classifier, solved by a quasi-Newton method"""
 
     var member: Member
@@ -20098,6 +17152,13 @@ struct LogisticRegression(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named LogisticRegression (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("LogisticRegression")
 
     def fit(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int) raises:
         """`fit`: X, y -> self."""
@@ -20179,38 +17240,9 @@ struct LogisticRegression(Movable):
         """Whether `fit` had to copy `X` to float32 C order (a scalar, U8, as float64)."""
         return self.member.attribute_as_f64(String("input_copied_"))[0]
 
-    @staticmethod
-    def load(bytes: List[UInt8]) raises -> Self:
-        """A fitted LogisticRegression from a model file's bytes (format mojolearn-logistic-1) (`save`, or the Python package's save); a file of another class is refused in the core's words."""
-        return Self(wrapped=Member.load_as(bytes, String("LogisticRegression")))
-
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted LogisticRegression of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
     def classes_text(self) raises -> List[String]:
         """classes_ of a fit on TEXT labels: the labels sorted by code point, as Python sorts str."""
         return text_values(self.member.attribute("classes_"))
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
-    def save(self) raises -> List[UInt8]:
-        """The model file's bytes (the Python package's format); `load` reads them back."""
-        return self.member.save()
 
     @staticmethod
     def kernel_devices() -> List[String]:
@@ -20225,7 +17257,7 @@ struct LogisticRegression(Movable):
         return names^
 
 
-struct QNRegressor(Movable):
+struct QNRegressor(MojolearnModel, Movable):
     """Linear regression on the squared or absolute loss, solved by a quasi-Newton method"""
 
     var member: Member
@@ -20252,6 +17284,9 @@ struct QNRegressor(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named QNRegressor (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X, y -> self."""
@@ -20297,26 +17332,6 @@ struct QNRegressor(Movable):
         """Whether `fit` had to copy `X` to float32 C order (a scalar, U8, as float64)."""
         return self.member.attribute_as_f64(String("input_copied_"))[0]
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted QNRegressor of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -20330,7 +17345,7 @@ struct QNRegressor(Movable):
         return names^
 
 
-struct UMAP(Movable):
+struct UMAP(MojolearnModelFile, Movable):
     """Uniform Manifold Approximation and Projection (UMAP) embedding"""
 
     var member: Member
@@ -20369,6 +17384,13 @@ struct UMAP(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named UMAP (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("UMAP")
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, targets: Int = 1) raises:
         """`fit`: X, y -> self."""
@@ -20428,35 +17450,6 @@ struct UMAP(Movable):
         return self.member.attribute_items(String("graph_"))
 
     @staticmethod
-    def load(bytes: List[UInt8]) raises -> Self:
-        """A fitted UMAP from a model file's bytes (format mojolearn-umap-1) (`save`, or the Python package's save); a file of another class is refused in the core's words."""
-        return Self(wrapped=Member.load_as(bytes, String("UMAP")))
-
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted UMAP of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
-    def save(self) raises -> List[UInt8]:
-        """The model file's bytes (the Python package's format); `load` reads them back."""
-        return self.member.save()
-
-    @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
@@ -20469,7 +17462,7 @@ struct UMAP(Movable):
         return names^
 
 
-struct GEE(Movable):
+struct GEE(MojolearnModel, Movable):
     """Generalized estimating equations for clustered and repeated-measures data (statsmodels' GEE with design matrices)"""
 
     var member: Member
@@ -20494,6 +17487,9 @@ struct GEE(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named GEE (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     def conf_int(mut self, *, alpha: Optional[Float64] = None) raises -> NamedOutputs:
         """`conf_int` (the Python method conf_int) through the core's call_named: its RESULT's fields by name."""
@@ -20592,26 +17588,6 @@ struct GEE(Movable):
         """The model that was fitted (an unfitted model with the same data and settings): a new fitted Member (item -1 the attribute itself, else item `item` of the list)."""
         return self.member.attribute_state(String("model"), item)
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted GEE of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -20625,7 +17601,7 @@ struct GEE(Movable):
         return names^
 
 
-struct MixedLM(Movable):
+struct MixedLM(MojolearnModel, Movable):
     """Linear mixed model for grouped data: random intercepts and slopes per group (statsmodels' MixedLM with design matrices)"""
 
     var member: Member
@@ -20644,6 +17620,9 @@ struct MixedLM(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named MixedLM (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     def conf_int(mut self, *, alpha: Optional[Float64] = None) raises -> NamedOutputs:
         """`conf_int` (the Python method conf_int) through the core's call_named: its RESULT's fields by name."""
@@ -20774,26 +17753,6 @@ struct MixedLM(Movable):
         """The model that was fitted (an unfitted model with the same data and settings): a new fitted Member (item -1 the attribute itself, else item `item` of the list)."""
         return self.member.attribute_state(String("model"), item)
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted MixedLM of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -20807,7 +17766,7 @@ struct MixedLM(Movable):
         return names^
 
 
-struct MixedGLM(Movable):
+struct MixedGLM(MojolearnModel, Movable):
     """Generalized linear mixed model for binary and count data, fitted by the Laplace approximation"""
 
     var member: Member
@@ -20824,6 +17783,9 @@ struct MixedGLM(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named MixedGLM (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     def conf_int(mut self, *, alpha: Optional[Float64] = None) raises -> NamedOutputs:
         """`conf_int` (the Python method conf_int) through the core's call_named: its RESULT's fields by name."""
@@ -20950,26 +17912,6 @@ struct MixedGLM(Movable):
         """The model that was fitted (an unfitted model with the same data and settings): a new fitted Member (item -1 the attribute itself, else item `item` of the list)."""
         return self.member.attribute_state(String("model"), item)
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted MixedGLM of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -20983,7 +17925,7 @@ struct MixedGLM(Movable):
         return names^
 
 
-struct Gaussian(Movable):
+struct Gaussian(MojolearnModel, Movable):
     """The Gaussian family with the identity link (a specification: pass it as GEE's family)"""
 
     var member: Member
@@ -21000,25 +17942,8 @@ struct Gaussian(Movable):
         """This estimator over a state the core made and named Gaussian (`load`, `clone`)."""
         self.member = wrapped^
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted Gaussian of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     @staticmethod
     def kernel_devices() -> List[String]:
@@ -21033,7 +17958,7 @@ struct Gaussian(Movable):
         return names^
 
 
-struct Binomial(Movable):
+struct Binomial(MojolearnModel, Movable):
     """The binomial family with the logit link (a specification)"""
 
     var member: Member
@@ -21050,25 +17975,8 @@ struct Binomial(Movable):
         """This estimator over a state the core made and named Binomial (`load`, `clone`)."""
         self.member = wrapped^
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted Binomial of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     @staticmethod
     def kernel_devices() -> List[String]:
@@ -21083,7 +17991,7 @@ struct Binomial(Movable):
         return names^
 
 
-struct Poisson(Movable):
+struct Poisson(MojolearnModel, Movable):
     """The Poisson family with the log link (a specification)"""
 
     var member: Member
@@ -21100,25 +18008,8 @@ struct Poisson(Movable):
         """This estimator over a state the core made and named Poisson (`load`, `clone`)."""
         self.member = wrapped^
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted Poisson of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     @staticmethod
     def kernel_devices() -> List[String]:
@@ -21133,7 +18024,7 @@ struct Poisson(Movable):
         return names^
 
 
-struct Independence(Movable):
+struct Independence(MojolearnModel, Movable):
     """Independence working correlation: the observations of a group are treated as uncorrelated (a specification: pass it as GEE's cov_struct)"""
 
     var member: Member
@@ -21148,25 +18039,8 @@ struct Independence(Movable):
         """This estimator over a state the core made and named Independence (`load`, `clone`)."""
         self.member = wrapped^
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted Independence of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     @staticmethod
     def kernel_devices() -> List[String]:
@@ -21181,7 +18055,7 @@ struct Independence(Movable):
         return names^
 
 
-struct Exchangeable(Movable):
+struct Exchangeable(MojolearnModel, Movable):
     """Exchangeable working correlation: every pair of observations in a group has the same correlation (a specification)"""
 
     var member: Member
@@ -21196,25 +18070,8 @@ struct Exchangeable(Movable):
         """This estimator over a state the core made and named Exchangeable (`load`, `clone`)."""
         self.member = wrapped^
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted Exchangeable of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     @staticmethod
     def kernel_devices() -> List[String]:
@@ -21229,7 +18086,7 @@ struct Exchangeable(Movable):
         return names^
 
 
-struct Autoregressive(Movable):
+struct Autoregressive(MojolearnModel, Movable):
     """First-order autoregressive working correlation (a specification)"""
 
     var member: Member
@@ -21246,25 +18103,8 @@ struct Autoregressive(Movable):
         """This estimator over a state the core made and named Autoregressive (`load`, `clone`)."""
         self.member = wrapped^
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted Autoregressive of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     @staticmethod
     def kernel_devices() -> List[String]:
@@ -21279,7 +18119,7 @@ struct Autoregressive(Movable):
         return names^
 
 
-struct GaussianMixture(Movable):
+struct GaussianMixture(MojolearnModelFile, Movable):
     """Gaussian mixture model fitted by expectation-maximization"""
 
     var member: Member
@@ -21310,6 +18150,13 @@ struct GaussianMixture(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named GaussianMixture (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("GaussianMixture")
 
     def fit(mut self, x: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X -> self."""
@@ -21393,35 +18240,6 @@ struct GaussianMixture(Movable):
         return self.member.attribute_int(String("n_features_in_"))
 
     @staticmethod
-    def load(bytes: List[UInt8]) raises -> Self:
-        """A fitted GaussianMixture from a model file's bytes (format mojolearn-gmm-1) (`save`, or the Python package's save); a file of another class is refused in the core's words."""
-        return Self(wrapped=Member.load_as(bytes, String("GaussianMixture")))
-
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted GaussianMixture of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
-    def save(self) raises -> List[UInt8]:
-        """The model file's bytes (the Python package's format); `load` reads them back."""
-        return self.member.save()
-
-    @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
@@ -21434,7 +18252,7 @@ struct GaussianMixture(Movable):
         return names^
 
 
-struct MLPRegressor(Movable):
+struct MLPRegressor(MojolearnModel, Movable):
     """Multi-layer perceptron regressor, as scikit-learn's `MLPRegressor`"""
 
     var member: Member
@@ -21475,6 +18293,9 @@ struct MLPRegressor(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named MLPRegressor (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, targets: Int = 1) raises:
         """`fit`: X, y -> self."""
@@ -21558,26 +18379,6 @@ struct MLPRegressor(Movable):
         """Number of input features (shape scalar, I64)."""
         return self.member.attribute_int(String("n_features_in_"))
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted MLPRegressor of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -21591,7 +18392,7 @@ struct MLPRegressor(Movable):
         return names^
 
 
-struct MLPClassifier(Movable):
+struct MLPClassifier(MojolearnModel, Movable):
     """Multi-layer perceptron classifier, as scikit-learn's `MLPClassifier`"""
 
     var member: Member
@@ -21632,6 +18433,9 @@ struct MLPClassifier(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named MLPClassifier (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     def fit(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int) raises:
         """`fit`: X, y -> self."""
@@ -21769,29 +18573,9 @@ struct MLPClassifier(Movable):
         """Number of input features (shape scalar, I64)."""
         return self.member.attribute_int(String("n_features_in_"))
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted MLPClassifier of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
     def classes_text(self) raises -> List[String]:
         """classes_ of a fit on TEXT labels: the labels sorted by code point, as Python sorts str."""
         return text_values(self.member.attribute("classes_"))
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
     def kernel_devices() -> List[String]:
@@ -21806,7 +18590,7 @@ struct MLPClassifier(Movable):
         return names^
 
 
-struct GaussianNB(Movable):
+struct GaussianNB(MojolearnModel, Movable):
     """Gaussian naive Bayes classifier"""
 
     var member: Member
@@ -21825,6 +18609,9 @@ struct GaussianNB(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named GaussianNB (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     def fit(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int) raises:
         """`fit`: X, y -> self."""
@@ -21958,29 +18745,9 @@ struct GaussianNB(Movable):
         """The numeric mode used by the fit (UTF-8 text)."""
         return self.member.attribute_text(String("numeric_mode_"))
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted GaussianNB of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
     def classes_text(self) raises -> List[String]:
         """classes_ of a fit on TEXT labels: the labels sorted by code point, as Python sorts str."""
         return text_values(self.member.attribute("classes_"))
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
     def kernel_devices() -> List[String]:
@@ -21995,7 +18762,7 @@ struct GaussianNB(Movable):
         return names^
 
 
-struct MultinomialNB(Movable):
+struct MultinomialNB(MojolearnModel, Movable):
     """Naive Bayes classifier for multinomial (count) features"""
 
     var member: Member
@@ -22015,6 +18782,9 @@ struct MultinomialNB(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named MultinomialNB (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     def fit(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int) raises:
         """`fit`: X, y -> self."""
@@ -22140,29 +18910,9 @@ struct MultinomialNB(Movable):
         """The numeric mode used by the fit (UTF-8 text)."""
         return self.member.attribute_text(String("numeric_mode_"))
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted MultinomialNB of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
     def classes_text(self) raises -> List[String]:
         """classes_ of a fit on TEXT labels: the labels sorted by code point, as Python sorts str."""
         return text_values(self.member.attribute("classes_"))
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
     def kernel_devices() -> List[String]:
@@ -22177,7 +18927,7 @@ struct MultinomialNB(Movable):
         return names^
 
 
-struct BernoulliNB(Movable):
+struct BernoulliNB(MojolearnModel, Movable):
     """Naive Bayes classifier for binary features"""
 
     var member: Member
@@ -22198,6 +18948,9 @@ struct BernoulliNB(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named BernoulliNB (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     def fit(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int) raises:
         """`fit`: X, y -> self."""
@@ -22331,29 +19084,9 @@ struct BernoulliNB(Movable):
         """The numeric mode used by the fit (UTF-8 text)."""
         return self.member.attribute_text(String("numeric_mode_"))
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted BernoulliNB of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
     def classes_text(self) raises -> List[String]:
         """classes_ of a fit on TEXT labels: the labels sorted by code point, as Python sorts str."""
         return text_values(self.member.attribute("classes_"))
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
     def kernel_devices() -> List[String]:
@@ -22368,7 +19101,7 @@ struct BernoulliNB(Movable):
         return names^
 
 
-struct ComplementNB(Movable):
+struct ComplementNB(MojolearnModel, Movable):
     """Complement naive Bayes classifier, suited to imbalanced text data"""
 
     var member: Member
@@ -22389,6 +19122,9 @@ struct ComplementNB(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named ComplementNB (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     def fit(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int) raises:
         """`fit`: X, y -> self."""
@@ -22514,29 +19250,9 @@ struct ComplementNB(Movable):
         """The numeric mode used by the fit (UTF-8 text)."""
         return self.member.attribute_text(String("numeric_mode_"))
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted ComplementNB of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
     def classes_text(self) raises -> List[String]:
         """classes_ of a fit on TEXT labels: the labels sorted by code point, as Python sorts str."""
         return text_values(self.member.attribute("classes_"))
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
     def kernel_devices() -> List[String]:
@@ -22551,7 +19267,7 @@ struct ComplementNB(Movable):
         return names^
 
 
-struct CategoricalNB(Movable):
+struct CategoricalNB(MojolearnModel, Movable):
     """Naive Bayes classifier for categorical features"""
 
     var member: Member
@@ -22573,6 +19289,9 @@ struct CategoricalNB(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named CategoricalNB (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     def fit(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int) raises:
         """`fit`: X, y -> self."""
@@ -22710,29 +19429,9 @@ struct CategoricalNB(Movable):
         """The numeric mode used by the fit (UTF-8 text)."""
         return self.member.attribute_text(String("numeric_mode_"))
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted CategoricalNB of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
     def classes_text(self) raises -> List[String]:
         """classes_ of a fit on TEXT labels: the labels sorted by code point, as Python sorts str."""
         return text_values(self.member.attribute("classes_"))
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
     def kernel_devices() -> List[String]:
@@ -22747,7 +19446,7 @@ struct CategoricalNB(Movable):
         return names^
 
 
-struct NearestNeighbors(Movable):
+struct NearestNeighbors(MojolearnModelFile, Movable):
     """Exact k-nearest-neighbor search"""
 
     var member: Member
@@ -22770,6 +19469,13 @@ struct NearestNeighbors(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named NearestNeighbors (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("NearestNeighbors")
 
     def fit(mut self, x: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X -> self."""
@@ -22838,35 +19544,6 @@ struct NearestNeighbors(Movable):
         return self.member.attribute_int(String("n_candidate_distances_"))
 
     @staticmethod
-    def load(bytes: List[UInt8]) raises -> Self:
-        """A fitted NearestNeighbors from a model file's bytes (format mojolearn-knn-1) (`save`, or the Python package's save); a file of another class is refused in the core's words."""
-        return Self(wrapped=Member.load_as(bytes, String("NearestNeighbors")))
-
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted NearestNeighbors of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
-    def save(self) raises -> List[UInt8]:
-        """The model file's bytes (the Python package's format); `load` reads them back."""
-        return self.member.save()
-
-    @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
@@ -22879,7 +19556,7 @@ struct NearestNeighbors(Movable):
         return names^
 
 
-struct KNeighborsClassifier(Movable):
+struct KNeighborsClassifier(MojolearnModelFile, Movable):
     """Classifier that votes among the k nearest training points"""
 
     var member: Member
@@ -22902,6 +19579,13 @@ struct KNeighborsClassifier(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named KNeighborsClassifier (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("KNeighborsClassifier")
 
     def fit(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int) raises:
         """`fit`: X, y -> self."""
@@ -23033,38 +19717,9 @@ struct KNeighborsClassifier(Movable):
         """The number of classes of each output column of a fit on a 2-D `y` (None for a 1-D `y`) (shape [o], I64)."""
         return self.member.attribute_as_f64(String("n_classes_per_output_"))
 
-    @staticmethod
-    def load(bytes: List[UInt8]) raises -> Self:
-        """A fitted KNeighborsClassifier from a model file's bytes (format mojolearn-knn-1) (`save`, or the Python package's save); a file of another class is refused in the core's words."""
-        return Self(wrapped=Member.load_as(bytes, String("KNeighborsClassifier")))
-
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted KNeighborsClassifier of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
     def classes_text(self) raises -> List[String]:
         """classes_ of a fit on TEXT labels: the labels sorted by code point, as Python sorts str."""
         return text_values(self.member.attribute("classes_"))
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
-    def save(self) raises -> List[UInt8]:
-        """The model file's bytes (the Python package's format); `load` reads them back."""
-        return self.member.save()
 
     @staticmethod
     def kernel_devices() -> List[String]:
@@ -23079,7 +19734,7 @@ struct KNeighborsClassifier(Movable):
         return names^
 
 
-struct KNeighborsRegressor(Movable):
+struct KNeighborsRegressor(MojolearnModelFile, Movable):
     """Regressor that averages the targets of the k nearest training points"""
 
     var member: Member
@@ -23102,6 +19757,13 @@ struct KNeighborsRegressor(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named KNeighborsRegressor (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("KNeighborsRegressor")
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, targets: Int = 1) raises:
         """`fit`: X, y -> self."""
@@ -23186,35 +19848,6 @@ struct KNeighborsRegressor(Movable):
         return self.member.attribute_as_f64(String("outputs_2d_"))[0]
 
     @staticmethod
-    def load(bytes: List[UInt8]) raises -> Self:
-        """A fitted KNeighborsRegressor from a model file's bytes (format mojolearn-knn-1) (`save`, or the Python package's save); a file of another class is refused in the core's words."""
-        return Self(wrapped=Member.load_as(bytes, String("KNeighborsRegressor")))
-
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted KNeighborsRegressor of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
-    def save(self) raises -> List[UInt8]:
-        """The model file's bytes (the Python package's format); `load` reads them back."""
-        return self.member.save()
-
-    @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
@@ -23227,7 +19860,7 @@ struct KNeighborsRegressor(Movable):
         return names^
 
 
-struct RadiusNeighbors(Movable):
+struct RadiusNeighbors(MojolearnModelFile, Movable):
     """Find every fitted point within a radius of each query"""
 
     var member: Member
@@ -23246,6 +19879,13 @@ struct RadiusNeighbors(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named RadiusNeighbors (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("RadiusNeighbors")
 
     def fit(mut self, x: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X -> self."""
@@ -23279,35 +19919,6 @@ struct RadiusNeighbors(Movable):
         return self.member.attribute_int(String("n_features_in_"))
 
     @staticmethod
-    def load(bytes: List[UInt8]) raises -> Self:
-        """A fitted RadiusNeighbors from a model file's bytes (format mojolearn-radius-1) (`save`, or the Python package's save); a file of another class is refused in the core's words."""
-        return Self(wrapped=Member.load_as(bytes, String("RadiusNeighbors")))
-
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted RadiusNeighbors of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
-    def save(self) raises -> List[UInt8]:
-        """The model file's bytes (the Python package's format); `load` reads them back."""
-        return self.member.save()
-
-    @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
@@ -23320,7 +19931,7 @@ struct RadiusNeighbors(Movable):
         return names^
 
 
-struct RadiusNeighborsClassifier(Movable):
+struct RadiusNeighborsClassifier(MojolearnModel, Movable):
     """Classifier that votes among the training points within a radius"""
 
     var member: Member
@@ -23346,6 +19957,9 @@ struct RadiusNeighborsClassifier(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named RadiusNeighborsClassifier (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     def fit(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int) raises:
         """`fit`: X, y -> self."""
@@ -23474,29 +20088,9 @@ struct RadiusNeighborsClassifier(Movable):
         """The label given to a query with no neighbor, per output (None when no outlier rule is set) (shape [o], the labels' dtype; as float64)."""
         return self.member.attribute_as_f64(String("outlier_label_"))
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted RadiusNeighborsClassifier of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
     def classes_text(self) raises -> List[String]:
         """classes_ of a fit on TEXT labels: the labels sorted by code point, as Python sorts str."""
         return text_values(self.member.attribute("classes_"))
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
     def kernel_devices() -> List[String]:
@@ -23511,7 +20105,7 @@ struct RadiusNeighborsClassifier(Movable):
         return names^
 
 
-struct RadiusNeighborsRegressor(Movable):
+struct RadiusNeighborsRegressor(MojolearnModel, Movable):
     """Regressor that averages the targets of the training points within a radius"""
 
     var member: Member
@@ -23535,6 +20129,9 @@ struct RadiusNeighborsRegressor(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named RadiusNeighborsRegressor (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, targets: Int = 1) raises:
         """`fit`: X, y -> self."""
@@ -23611,26 +20208,6 @@ struct RadiusNeighborsRegressor(Movable):
         """Whether `y` was 2-D at `fit` (a scalar, BOOL, as float64)."""
         return self.member.attribute_as_f64(String("outputs_2d_"))[0]
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted RadiusNeighborsRegressor of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -23644,7 +20221,7 @@ struct RadiusNeighborsRegressor(Movable):
         return names^
 
 
-struct IVFIndex(Movable):
+struct IVFIndex(MojolearnModelFile, Movable):
     """Approximate nearest-neighbor index with inverted lists (IVF-Flat)"""
 
     var member: Member
@@ -23668,6 +20245,13 @@ struct IVFIndex(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named IVFIndex (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("IVFIndex")
 
     def fit(mut self, x: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X -> self."""
@@ -23728,35 +20312,6 @@ struct IVFIndex(Movable):
         return self.member.attribute_as_f64(String("extend_labels_"))
 
     @staticmethod
-    def load(bytes: List[UInt8]) raises -> Self:
-        """A fitted IVFIndex from a model file's bytes (format mojolearn-ivf-flat-1) (`save`, or the Python package's save); a file of another class is refused in the core's words."""
-        return Self(wrapped=Member.load_as(bytes, String("IVFIndex")))
-
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted IVFIndex of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
-    def save(self) raises -> List[UInt8]:
-        """The model file's bytes (the Python package's format); `load` reads them back."""
-        return self.member.save()
-
-    @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["gpu"]
@@ -23769,7 +20324,7 @@ struct IVFIndex(Movable):
         return names^
 
 
-struct NonlinearMixedEffects(Movable):
+struct NonlinearMixedEffects(MojolearnModel, Movable):
     """Population nonlinear mixed-effects model fitted by maximum likelihood (NONMEM-style estimation)"""
 
     var member: Member
@@ -23830,6 +20385,9 @@ struct NonlinearMixedEffects(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named NonlinearMixedEffects (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     @staticmethod
     def from_nmtran(var keys: List[String], var values: List[SchemaValue]) raises -> NonlinearMixedEffects:
@@ -24099,26 +20657,6 @@ struct NonlinearMixedEffects(Movable):
         """The control stream's specification (from_nmtran only) (its JSON text)."""
         return self.member.attribute_text(String("nmtran_spec_"))
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted NonlinearMixedEffects of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -24132,7 +20670,7 @@ struct NonlinearMixedEffects(Movable):
         return names^
 
 
-struct Mamba1Block(Movable):
+struct Mamba1Block(MojolearnModel, Movable):
     """One Mamba-1 block: RMSNorm, selective-scan mixer and residual, on (B, L, d_model) float32 with an explicit state"""
 
     var member: Member
@@ -24150,6 +20688,13 @@ struct Mamba1Block(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named Mamba1Block (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
+
+    def clone(self) raises -> Self:
+        """scikit-learn's clone: a new unfitted Mamba1Block of the same parameters, sharing the lent buffers."""
+        return Self(wrapped=self.member.clone())
 
     def state_dict(mut self) raises -> NamedOutputs:
         """`state_dict` (the Python method state_dict) through the core's call_named: its RESULT's fields by name."""
@@ -24208,26 +20753,6 @@ struct Mamba1Block(Movable):
         """The weights' format, given as float32 arrays (UTF-8 text)."""
         return self.member.attribute_text(String("weight_format"))
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted Mamba1Block of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -24241,7 +20766,7 @@ struct Mamba1Block(Movable):
         return names^
 
 
-struct Mamba2Block(Movable):
+struct Mamba2Block(MojolearnModel, Movable):
     """One Mamba-2 (SSD) block: RMSNorm, mixer and residual, on (B, L, d_model) float32 with an explicit state"""
 
     var member: Member
@@ -24261,6 +20786,13 @@ struct Mamba2Block(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named Mamba2Block (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
+
+    def clone(self) raises -> Self:
+        """scikit-learn's clone: a new unfitted Mamba2Block of the same parameters, sharing the lent buffers."""
+        return Self(wrapped=self.member.clone())
 
     def state_dict(mut self) raises -> NamedOutputs:
         """`state_dict` (the Python method state_dict) through the core's call_named: its RESULT's fields by name."""
@@ -24315,26 +20847,6 @@ struct Mamba2Block(Movable):
         """The weights' format (UTF-8 text)."""
         return self.member.attribute_text(String("weight_format"))
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted Mamba2Block of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -24348,7 +20860,7 @@ struct Mamba2Block(Movable):
         return names^
 
 
-struct Mamba3Block(Movable):
+struct Mamba3Block(MojolearnModel, Movable):
     """One Mamba-3 (SISO) block: RMSNorm, mixer and residual, on (B, L, d_model) float32 with an explicit state"""
 
     var member: Member
@@ -24366,6 +20878,13 @@ struct Mamba3Block(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named Mamba3Block (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
+
+    def clone(self) raises -> Self:
+        """scikit-learn's clone: a new unfitted Mamba3Block of the same parameters, sharing the lent buffers."""
+        return Self(wrapped=self.member.clone())
 
     def state_dict(mut self) raises -> NamedOutputs:
         """`state_dict` (the Python method state_dict) through the core's call_named: its RESULT's fields by name."""
@@ -24438,26 +20957,6 @@ struct Mamba3Block(Movable):
         """The weights' format (UTF-8 text)."""
         return self.member.attribute_text(String("weight_format"))
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted Mamba3Block of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -24471,7 +20970,7 @@ struct Mamba3Block(Movable):
         return names^
 
 
-struct TransformerBlock(Movable):
+struct TransformerBlock(MojolearnModel, Movable):
     """One Llama-shaped transformer decoder block, float32, with an explicit KV cache"""
 
     var member: Member
@@ -24509,6 +21008,13 @@ struct TransformerBlock(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named TransformerBlock (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
+
+    def clone(self) raises -> Self:
+        """scikit-learn's clone: a new unfitted TransformerBlock of the same parameters, sharing the lent buffers."""
+        return Self(wrapped=self.member.clone())
 
     def state_dict(mut self) raises -> NamedOutputs:
         """`state_dict` (the Python method state_dict) through the core's call_named: its RESULT's fields by name."""
@@ -24570,26 +21076,6 @@ struct TransformerBlock(Movable):
         """MLP intermediate size, read from gate_proj.weight (up_proj.weight when ungated) (shape scalar, I64)."""
         return self.member.attribute_int(String("intermediate"))
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted TransformerBlock of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -24603,7 +21089,7 @@ struct TransformerBlock(Movable):
         return names^
 
 
-struct Mamba1DecodeSession(Movable):
+struct Mamba1DecodeSession(MojolearnModel, Movable):
     """Token-by-token decoding on one Mamba1Block and one Mamba1State"""
 
     var member: Member
@@ -24620,6 +21106,13 @@ struct Mamba1DecodeSession(Movable):
         """This estimator over a state the core made and named Mamba1DecodeSession (`load`, `clone`)."""
         self.member = wrapped^
 
+    def core_words(self) -> MemberWords:
+        return self.member.words()
+
+    def clone(self) raises -> Self:
+        """scikit-learn's clone: a new unfitted Mamba1DecodeSession of the same parameters, sharing the lent buffers."""
+        return Self(wrapped=self.member.clone())
+
     def state(self) raises -> Float64:
         """The Mamba1State this session decodes from (its C handle) (a scalar, ESTIMATOR, as float64)."""
         return self.member.attribute_as_f64(String("state"))[0]
@@ -24627,26 +21120,6 @@ struct Mamba1DecodeSession(Movable):
     def is_open(self) raises -> Float64:
         """Whether the session is open (a scalar, BOOL, as float64)."""
         return self.member.attribute_as_f64(String("is_open"))[0]
-
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted Mamba1DecodeSession of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
     def kernel_devices() -> List[String]:
@@ -24661,7 +21134,7 @@ struct Mamba1DecodeSession(Movable):
         return names^
 
 
-struct Mamba2DecodeSession(Movable):
+struct Mamba2DecodeSession(MojolearnModel, Movable):
     """Token-by-token decoding on one Mamba2Block and one Mamba2State"""
 
     var member: Member
@@ -24678,6 +21151,13 @@ struct Mamba2DecodeSession(Movable):
         """This estimator over a state the core made and named Mamba2DecodeSession (`load`, `clone`)."""
         self.member = wrapped^
 
+    def core_words(self) -> MemberWords:
+        return self.member.words()
+
+    def clone(self) raises -> Self:
+        """scikit-learn's clone: a new unfitted Mamba2DecodeSession of the same parameters, sharing the lent buffers."""
+        return Self(wrapped=self.member.clone())
+
     def state(self) raises -> Float64:
         """The Mamba2State this session decodes from (a scalar, ESTIMATOR, as float64)."""
         return self.member.attribute_as_f64(String("state"))[0]
@@ -24685,26 +21165,6 @@ struct Mamba2DecodeSession(Movable):
     def is_open(self) raises -> Float64:
         """Whether the session is open (a scalar, BOOL, as float64)."""
         return self.member.attribute_as_f64(String("is_open"))[0]
-
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted Mamba2DecodeSession of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
     def kernel_devices() -> List[String]:
@@ -24719,7 +21179,7 @@ struct Mamba2DecodeSession(Movable):
         return names^
 
 
-struct Mamba3DecodeSession(Movable):
+struct Mamba3DecodeSession(MojolearnModel, Movable):
     """Token-by-token decoding on one Mamba3Block and one Mamba3State"""
 
     var member: Member
@@ -24736,6 +21196,13 @@ struct Mamba3DecodeSession(Movable):
         """This estimator over a state the core made and named Mamba3DecodeSession (`load`, `clone`)."""
         self.member = wrapped^
 
+    def core_words(self) -> MemberWords:
+        return self.member.words()
+
+    def clone(self) raises -> Self:
+        """scikit-learn's clone: a new unfitted Mamba3DecodeSession of the same parameters, sharing the lent buffers."""
+        return Self(wrapped=self.member.clone())
+
     def state(self) raises -> Float64:
         """The Mamba3State this session decodes from (a scalar, ESTIMATOR, as float64)."""
         return self.member.attribute_as_f64(String("state"))[0]
@@ -24743,26 +21210,6 @@ struct Mamba3DecodeSession(Movable):
     def is_open(self) raises -> Float64:
         """Whether the session is open (a scalar, BOOL, as float64)."""
         return self.member.attribute_as_f64(String("is_open"))[0]
-
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted Mamba3DecodeSession of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
     def kernel_devices() -> List[String]:
@@ -24777,7 +21224,7 @@ struct Mamba3DecodeSession(Movable):
         return names^
 
 
-struct TransformerDecodeSession(Movable):
+struct TransformerDecodeSession(MojolearnModel, Movable):
     """Decode session on one TransformerBlock and one TransformerState"""
 
     var member: Member
@@ -24794,6 +21241,13 @@ struct TransformerDecodeSession(Movable):
         """This estimator over a state the core made and named TransformerDecodeSession (`load`, `clone`)."""
         self.member = wrapped^
 
+    def core_words(self) -> MemberWords:
+        return self.member.words()
+
+    def clone(self) raises -> Self:
+        """scikit-learn's clone: a new unfitted TransformerDecodeSession of the same parameters, sharing the lent buffers."""
+        return Self(wrapped=self.member.clone())
+
     def state(self) raises -> Float64:
         """The TransformerState this session decodes (a scalar, ESTIMATOR, as float64)."""
         return self.member.attribute_as_f64(String("state"))[0]
@@ -24801,26 +21255,6 @@ struct TransformerDecodeSession(Movable):
     def is_open(self) raises -> Float64:
         """Whether the session is still open (a scalar, BOOL, as float64)."""
         return self.member.attribute_as_f64(String("is_open"))[0]
-
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted TransformerDecodeSession of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
     def kernel_devices() -> List[String]:
@@ -24835,7 +21269,7 @@ struct TransformerDecodeSession(Movable):
         return names^
 
 
-struct Mamba1State(Movable):
+struct Mamba1State(MojolearnModel, Movable):
     """Recurrent state of a Mamba1Block (conv window and SSM state), owned by the caller"""
 
     var member: Member
@@ -24862,6 +21296,13 @@ struct Mamba1State(Movable):
         """This estimator over a state the core made and named Mamba1State (`load`, `clone`)."""
         self.member = wrapped^
 
+    def core_words(self) -> MemberWords:
+        return self.member.words()
+
+    def clone(self) raises -> Self:
+        """scikit-learn's clone: a new unfitted Mamba1State of the same parameters, sharing the lent buffers."""
+        return Self(wrapped=self.member.clone())
+
     def conv_window(self) raises -> List[Float32]:
         """The last four convolution inputs, oldest first (shape [n], F32)."""
         return self.member.attribute_f32(String("conv_window"))
@@ -24878,26 +21319,6 @@ struct Mamba1State(Movable):
         """Tokens consumed (shape scalar, I64)."""
         return self.member.attribute_int(String("absolute_position"))
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted Mamba1State of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -24911,7 +21332,7 @@ struct Mamba1State(Movable):
         return names^
 
 
-struct Mamba2State(Movable):
+struct Mamba2State(MojolearnModel, Movable):
     """Recurrent state of a Mamba2Block, owned by the caller"""
 
     var member: Member
@@ -24933,6 +21354,13 @@ struct Mamba2State(Movable):
         """This estimator over a state the core made and named Mamba2State (`load`, `clone`)."""
         self.member = wrapped^
 
+    def core_words(self) -> MemberWords:
+        return self.member.words()
+
+    def clone(self) raises -> Self:
+        """scikit-learn's clone: a new unfitted Mamba2State of the same parameters, sharing the lent buffers."""
+        return Self(wrapped=self.member.clone())
+
     def conv_window(self) raises -> List[Float32]:
         """(B, CD, 4) (shape [n], F32)."""
         return self.member.attribute_f32(String("conv_window"))
@@ -24953,26 +21381,6 @@ struct Mamba2State(Movable):
         """Valid rows of the open chunk (shape scalar, I64)."""
         return self.member.attribute_int(String("buffered_tokens"))
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted Mamba2State of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -24986,7 +21394,7 @@ struct Mamba2State(Movable):
         return names^
 
 
-struct Mamba3State(Movable):
+struct Mamba3State(MojolearnModel, Movable):
     """Recurrent state of a Mamba3Block, owned by the caller"""
 
     var member: Member
@@ -25014,6 +21422,13 @@ struct Mamba3State(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named Mamba3State (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
+
+    def clone(self) raises -> Self:
+        """scikit-learn's clone: a new unfitted Mamba3State of the same parameters, sharing the lent buffers."""
+        return Self(wrapped=self.member.clone())
 
     def theta(self) raises -> List[Float32]:
         """(B, H, 32) (shape [n], F32)."""
@@ -25063,26 +21478,6 @@ struct Mamba3State(Movable):
         """Whether set_input_states supplied the state (a scalar, BOOL, as float64)."""
         return self.member.attribute_as_f64(String("pending"))[0]
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted Mamba3State of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -25096,7 +21491,7 @@ struct Mamba3State(Movable):
         return names^
 
 
-struct TransformerState(Movable):
+struct TransformerState(MojolearnModel, Movable):
     """KV cache of a TransformerBlock, owned by the caller"""
 
     var member: Member
@@ -25124,6 +21519,13 @@ struct TransformerState(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named TransformerState (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
+
+    def clone(self) raises -> Self:
+        """scikit-learn's clone: a new unfitted TransformerState of the same parameters, sharing the lent buffers."""
+        return Self(wrapped=self.member.clone())
 
     def keys(mut self) raises -> NamedOutputs:
         """`keys` (the Python method keys) through the core's call_named: its RESULT's fields by name."""
@@ -25173,26 +21575,6 @@ struct TransformerState(Movable):
         """Slots per (batch, kv head): max_tokens, or window under a sliding window (shape scalar, I64)."""
         return self.member.attribute_int(String("capacity"))
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted TransformerState of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -25206,7 +21588,7 @@ struct TransformerState(Movable):
         return names^
 
 
-struct Conv2d(Movable):
+struct Conv2d(MojolearnModel, Movable):
     """2-D convolution layer, as PyTorch's nn.Conv2d"""
 
     var member: Member
@@ -25240,6 +21622,9 @@ struct Conv2d(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named Conv2d (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     def forward(mut self, x: MemberMatrix) raises -> NamedOutputs:
         """`forward` (the Python method forward): a typed core admission. Outputs: y (data)."""
@@ -25458,26 +21843,6 @@ struct Conv2d(Movable):
         """Features of the rows fit saw (shape scalar, F64)."""
         return self.member.attribute_float(String("n_features_in_"))
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted Conv2d of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -25491,7 +21856,7 @@ struct Conv2d(Movable):
         return names^
 
 
-struct Conv1d(Movable):
+struct Conv1d(MojolearnModel, Movable):
     """1-D convolution layer, as PyTorch's nn.Conv1d"""
 
     var member: Member
@@ -25525,6 +21890,9 @@ struct Conv1d(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named Conv1d (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     def forward(mut self, x: MemberMatrix) raises -> NamedOutputs:
         """`forward` (the Python method forward): a typed core admission. Outputs: y (data)."""
@@ -25747,26 +22115,6 @@ struct Conv1d(Movable):
         """Features of the rows fit saw (shape scalar, F64)."""
         return self.member.attribute_float(String("n_features_in_"))
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted Conv1d of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -25780,7 +22128,7 @@ struct Conv1d(Movable):
         return names^
 
 
-struct MaxPool2d(Movable):
+struct MaxPool2d(MojolearnModel, Movable):
     """2-D max pooling layer, as PyTorch's nn.MaxPool2d"""
 
     var member: Member
@@ -25808,6 +22156,9 @@ struct MaxPool2d(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named MaxPool2d (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     def forward(mut self, x: MemberMatrix) raises -> NamedOutputs:
         """`forward` (the Python method forward): a typed core admission. Outputs: y (data)."""
@@ -25929,26 +22280,6 @@ struct MaxPool2d(Movable):
             out.append(r.int_at(String(k)))
         return out^
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted MaxPool2d of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -25962,7 +22293,7 @@ struct MaxPool2d(Movable):
         return names^
 
 
-struct AvgPool2d(Movable):
+struct AvgPool2d(MojolearnModel, Movable):
     """2-D average pooling layer, as PyTorch's nn.AvgPool2d"""
 
     var member: Member
@@ -25989,6 +22320,9 @@ struct AvgPool2d(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named AvgPool2d (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     def forward(mut self, x: MemberMatrix) raises -> NamedOutputs:
         """`forward` (the Python method forward): a typed core admission. Outputs: y (data)."""
@@ -26095,26 +22429,6 @@ struct AvgPool2d(Movable):
             out.append(r.int_at(String(k)))
         return out^
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted AvgPool2d of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -26128,7 +22442,7 @@ struct AvgPool2d(Movable):
         return names^
 
 
-struct MaxPool1d(Movable):
+struct MaxPool1d(MojolearnModel, Movable):
     """1-D max pooling layer, as PyTorch's nn.MaxPool1d"""
 
     var member: Member
@@ -26155,6 +22469,9 @@ struct MaxPool1d(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named MaxPool1d (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     def forward(mut self, x: MemberMatrix) raises -> NamedOutputs:
         """`forward` (the Python method forward): a typed core admission. Outputs: y (data)."""
@@ -26276,26 +22593,6 @@ struct MaxPool1d(Movable):
             out.append(r.int_at(String(k)))
         return out^
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted MaxPool1d of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -26309,7 +22606,7 @@ struct MaxPool1d(Movable):
         return names^
 
 
-struct AvgPool1d(Movable):
+struct AvgPool1d(MojolearnModel, Movable):
     """1-D average pooling layer, as PyTorch's nn.AvgPool1d"""
 
     var member: Member
@@ -26335,6 +22632,9 @@ struct AvgPool1d(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named AvgPool1d (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     def forward(mut self, x: MemberMatrix) raises -> NamedOutputs:
         """`forward` (the Python method forward): a typed core admission. Outputs: y (data)."""
@@ -26441,26 +22741,6 @@ struct AvgPool1d(Movable):
             out.append(r.int_at(String(k)))
         return out^
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted AvgPool1d of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -26474,7 +22754,7 @@ struct AvgPool1d(Movable):
         return names^
 
 
-struct BatchNorm2d(Movable):
+struct BatchNorm2d(MojolearnModel, Movable):
     """Batch normalization layer, as PyTorch's nn.BatchNorm2d"""
 
     var member: Member
@@ -26499,6 +22779,9 @@ struct BatchNorm2d(Movable):
         """This estimator over a state the core made and named BatchNorm2d (`load`, `clone`)."""
         self.member = wrapped^
 
+    def core_words(self) -> MemberWords:
+        return self.member.words()
+
     def train(mut self, *, mode: Optional[Bool] = None) raises -> NamedOutputs:
         """`train` (the Python method train): a typed core admission. Outputs: self (self)."""
         var keys = List[String]()
@@ -26667,26 +22950,6 @@ struct BatchNorm2d(Movable):
         """1 in training mode, 0 after eval() (shape scalar, F64)."""
         return self.member.attribute_float(String("training"))
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted BatchNorm2d of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -26700,7 +22963,7 @@ struct BatchNorm2d(Movable):
         return names^
 
 
-struct BatchNorm1d(Movable):
+struct BatchNorm1d(MojolearnModel, Movable):
     """Batch normalization layer, as PyTorch's nn.BatchNorm1d"""
 
     var member: Member
@@ -26725,6 +22988,9 @@ struct BatchNorm1d(Movable):
         """This estimator over a state the core made and named BatchNorm1d (`load`, `clone`)."""
         self.member = wrapped^
 
+    def core_words(self) -> MemberWords:
+        return self.member.words()
+
     def train(mut self, *, mode: Optional[Bool] = None) raises -> NamedOutputs:
         """`train` (the Python method train): a typed core admission. Outputs: self (self)."""
         var keys = List[String]()
@@ -26893,26 +23159,6 @@ struct BatchNorm1d(Movable):
         """1 in training mode, 0 after eval() (shape scalar, F64)."""
         return self.member.attribute_float(String("training"))
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted BatchNorm1d of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -26926,7 +23172,7 @@ struct BatchNorm1d(Movable):
         return names^
 
 
-struct Dropout2d(Movable):
+struct Dropout2d(MojolearnModel, Movable):
     """Channel dropout layer, as PyTorch's nn.Dropout2d"""
 
     var member: Member
@@ -26946,6 +23192,9 @@ struct Dropout2d(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named Dropout2d (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     def train(mut self, *, mode: Optional[Bool] = None) raises -> NamedOutputs:
         """`train` (the Python method train): a typed core admission. Outputs: self (self)."""
@@ -27055,26 +23304,6 @@ struct Dropout2d(Movable):
         """1 in training mode, 0 after eval() (shape scalar, F64)."""
         return self.member.attribute_float(String("training"))
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted Dropout2d of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -27088,7 +23317,7 @@ struct Dropout2d(Movable):
         return names^
 
 
-struct AdaptiveAvgPool2d(Movable):
+struct AdaptiveAvgPool2d(MojolearnModel, Movable):
     """Adaptive average pooling layer, as PyTorch's nn.AdaptiveAvgPool2d"""
 
     var member: Member
@@ -27108,6 +23337,9 @@ struct AdaptiveAvgPool2d(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named AdaptiveAvgPool2d (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     def forward(mut self, x: MemberMatrix) raises -> NamedOutputs:
         """`forward` (the Python method forward): a typed core admission. Outputs: y (data)."""
@@ -27182,26 +23414,6 @@ struct AdaptiveAvgPool2d(Movable):
         """None: an average pool keeps no winners: always Python's None."""
         return None
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted AdaptiveAvgPool2d of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -27215,7 +23427,7 @@ struct AdaptiveAvgPool2d(Movable):
         return names^
 
 
-struct AdaptiveMaxPool2d(Movable):
+struct AdaptiveMaxPool2d(MojolearnModel, Movable):
     """Adaptive max pooling layer, as PyTorch's nn.AdaptiveMaxPool2d"""
 
     var member: Member
@@ -27235,6 +23447,9 @@ struct AdaptiveMaxPool2d(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named AdaptiveMaxPool2d (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     def forward(mut self, x: MemberMatrix) raises -> NamedOutputs:
         """`forward` (the Python method forward): a typed core admission. Outputs: y (data)."""
@@ -27320,26 +23535,6 @@ struct AdaptiveMaxPool2d(Movable):
         """The winners' positions of the last forward; None before one (shape [n,c*oh*ow], I32)."""
         return self.member.attribute_as_f64(String("indices_"))
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted AdaptiveMaxPool2d of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -27353,7 +23548,7 @@ struct AdaptiveMaxPool2d(Movable):
         return names^
 
 
-struct BasicBlock(Movable):
+struct BasicBlock(MojolearnModel, Movable):
     """ResNet basic block, as torchvision's models.resnet.BasicBlock"""
 
     var member: Member
@@ -27379,6 +23574,9 @@ struct BasicBlock(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named BasicBlock (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     def train(mut self, *, mode: Optional[Bool] = None) raises -> NamedOutputs:
         """`train` (the Python method train): a typed core admission. Outputs: self (self)."""
@@ -27584,26 +23782,6 @@ struct BasicBlock(Movable):
         """The shortcut batch norm's running variance; only with a downsample (shape [planes], F32). Its core name is `downsample.1.running_var_`."""
         return self.member.attribute_f32(String("downsample.1.running_var_"))
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted BasicBlock of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -27617,7 +23795,7 @@ struct BasicBlock(Movable):
         return names^
 
 
-struct Generator(Movable):
+struct Generator(MojolearnModel, Movable):
     """Seeded random stream for neural-network initialization and dropout: every value is a function of (seed, stream id, element index) only, so the same call at the same counter gives the same bits on every device"""
 
     var member: Member
@@ -27635,6 +23813,9 @@ struct Generator(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named Generator (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     def uniform(mut self, *, shape: Optional[Value] = None, low: Optional[Float64] = None, high: Optional[Float64] = None) raises -> NamedOutputs:
         """`uniform` (the Python method uniform) through the core's call_named: its RESULT's fields by name."""
@@ -27835,26 +24016,6 @@ struct Generator(Movable):
         """The seed in use, as its 64 bits (shape scalar, I64)."""
         return self.member.attribute_int(String("seed_"))
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted Generator of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -27868,7 +24029,7 @@ struct Generator(Movable):
         return names^
 
 
-struct GCNConv(Movable):
+struct GCNConv(MojolearnModel, Movable):
     """Graph convolution layer, as PyTorch Geometric's GCNConv: out = D^-1/2 (A + I) D^-1/2 X W^T + b"""
 
     var member: Member
@@ -27894,6 +24055,9 @@ struct GCNConv(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named GCNConv (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     def forward(mut self, x: MemberMatrix, edge_index: MemberMatrix, edge_weight: MemberMatrix) raises -> NamedOutputs:
         """`forward` (the Python method forward): a typed core admission. Outputs: out (data)."""
@@ -28000,26 +24164,6 @@ struct GCNConv(Movable):
         """Whether the graph is keyed by identity only (a scalar, BOOL, as float64)."""
         return self.member.attribute_as_f64(String("cached"))[0]
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted GCNConv of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -28033,7 +24177,7 @@ struct GCNConv(Movable):
         return names^
 
 
-struct SAGEConv(Movable):
+struct SAGEConv(MojolearnModel, Movable):
     """GraphSAGE layer, as PyTorch Geometric's SAGEConv: out = lin_l(aggr_j x_j) + lin_r(x_i)"""
 
     var member: Member
@@ -28060,6 +24204,9 @@ struct SAGEConv(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named SAGEConv (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     def forward(mut self, x: MemberMatrix, edge_index: MemberMatrix) raises -> NamedOutputs:
         """`forward` (the Python method forward): a typed core admission. Outputs: out (data)."""
@@ -28189,26 +24336,6 @@ struct SAGEConv(Movable):
         """Whether the graph is keyed by identity only (a scalar, BOOL, as float64)."""
         return self.member.attribute_as_f64(String("cached"))[0]
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted SAGEConv of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -28222,7 +24349,7 @@ struct SAGEConv(Movable):
         return names^
 
 
-struct MoEBlock(Movable):
+struct MoEBlock(MojolearnModel, Movable):
     """Sparse mixture-of-experts feed-forward block, as Mixtral's MixtralSparseMoeBlock"""
 
     var member: Member
@@ -28247,6 +24374,9 @@ struct MoEBlock(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named MoEBlock (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     def forward(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
         """`forward`: X -> F32[n,d]."""
@@ -28381,26 +24511,6 @@ struct MoEBlock(Movable):
         """top_k (shape scalar, I64)."""
         return self.member.attribute_int(String("k"))
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted MoEBlock of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -28414,7 +24524,7 @@ struct MoEBlock(Movable):
         return names^
 
 
-struct Embedding(Movable):
+struct Embedding(MojolearnModelFile, Movable):
     """Embedding table with a reproducible gather and dense gradient, as torch.nn.Embedding"""
 
     var member: Member
@@ -28441,6 +24551,13 @@ struct Embedding(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named Embedding (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("Embedding")
 
     @staticmethod
     def from_pretrained(var keys: List[String], var values: List[SchemaValue]) raises -> Embedding:
@@ -28518,35 +24635,6 @@ struct Embedding(Movable):
         return self.member.attribute_int(String("padding_idx"))
 
     @staticmethod
-    def load(bytes: List[UInt8]) raises -> Self:
-        """A fitted Embedding from a model file's bytes (format mojolearn-embedding-1) (`save`, or the Python package's save); a file of another class is refused in the core's words."""
-        return Self(wrapped=Member.load_as(bytes, String("Embedding")))
-
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted Embedding of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
-    def save(self) raises -> List[UInt8]:
-        """The model file's bytes (the Python package's format); `load` reads them back."""
-        return self.member.save()
-
-    @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
@@ -28559,7 +24647,7 @@ struct Embedding(Movable):
         return names^
 
 
-struct Conv3d(Movable):
+struct Conv3d(MojolearnModel, Movable):
     """A 3-D convolution layer for Sequential.add, as PyTorch's nn.Conv3d"""
 
     var member: Member
@@ -28592,25 +24680,8 @@ struct Conv3d(Movable):
         """This estimator over a state the core made and named Conv3d (`load`, `clone`)."""
         self.member = wrapped^
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted Conv3d of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     @staticmethod
     def kernel_devices() -> List[String]:
@@ -28625,7 +24696,7 @@ struct Conv3d(Movable):
         return names^
 
 
-struct ConvTranspose2d(Movable):
+struct ConvTranspose2d(MojolearnModel, Movable):
     """A transposed 2-D convolution layer for Sequential.add, as PyTorch's nn.ConvTranspose2d"""
 
     var member: Member
@@ -28660,25 +24731,8 @@ struct ConvTranspose2d(Movable):
         """This estimator over a state the core made and named ConvTranspose2d (`load`, `clone`)."""
         self.member = wrapped^
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted ConvTranspose2d of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     @staticmethod
     def kernel_devices() -> List[String]:
@@ -28693,7 +24747,7 @@ struct ConvTranspose2d(Movable):
         return names^
 
 
-struct ConvTranspose3d(Movable):
+struct ConvTranspose3d(MojolearnModel, Movable):
     """A transposed 3-D convolution layer for Sequential.add, as PyTorch's nn.ConvTranspose3d"""
 
     var member: Member
@@ -28728,25 +24782,8 @@ struct ConvTranspose3d(Movable):
         """This estimator over a state the core made and named ConvTranspose3d (`load`, `clone`)."""
         self.member = wrapped^
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted ConvTranspose3d of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     @staticmethod
     def kernel_devices() -> List[String]:
@@ -28761,7 +24798,7 @@ struct ConvTranspose3d(Movable):
         return names^
 
 
-struct Upsample(Movable):
+struct Upsample(MojolearnModel, Movable):
     """An upsampling layer for Sequential.add, as PyTorch's nn.Upsample"""
 
     var member: Member
@@ -28786,25 +24823,8 @@ struct Upsample(Movable):
         """This estimator over a state the core made and named Upsample (`load`, `clone`)."""
         self.member = wrapped^
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted Upsample of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     @staticmethod
     def kernel_devices() -> List[String]:
@@ -28819,7 +24839,7 @@ struct Upsample(Movable):
         return names^
 
 
-struct AFNO2D(Movable):
+struct AFNO2D(MojolearnModel, Movable):
     """FourCastNet's adaptive Fourier neural operator block for Sequential.add"""
 
     var member: Member
@@ -28844,25 +24864,8 @@ struct AFNO2D(Movable):
         """This estimator over a state the core made and named AFNO2D (`load`, `clone`)."""
         self.member = wrapped^
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted AFNO2D of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     @staticmethod
     def kernel_devices() -> List[String]:
@@ -28877,7 +24880,7 @@ struct AFNO2D(Movable):
         return names^
 
 
-struct LayerNorm(Movable):
+struct LayerNorm(MojolearnModel, Movable):
     """Layer normalization layer, as torch.nn.LayerNorm"""
 
     var member: Member
@@ -28898,6 +24901,9 @@ struct LayerNorm(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named LayerNorm (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     def forward(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
         """`forward`: X -> F32[n,d]."""
@@ -28966,26 +24972,6 @@ struct LayerNorm(Movable):
         """Added to the variance inside the square root (shape scalar, F64)."""
         return self.member.attribute_float(String("eps"))
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted LayerNorm of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -28999,7 +24985,7 @@ struct LayerNorm(Movable):
         return names^
 
 
-struct SGD(Movable):
+struct SGD(MojolearnModel, Movable):
     """Stochastic gradient descent, as torch.optim.SGD, over float32 arrays updated in place; momentum, dampening, Nesterov momentum and coupled weight decay"""
 
     var member: Member
@@ -29024,6 +25010,9 @@ struct SGD(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named SGD (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     def _bind_params(mut self, params: List[MemberMatrix]) raises -> NamedOutputs:
         """`_bind_params` (the Python method bind_params): a typed core admission. Outputs: none (none)."""
@@ -29401,26 +25390,6 @@ struct SGD(Movable):
         """As constructed: the construction value (get_param)."""
         return self.member.get_param(String("device"))
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted SGD of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -29434,7 +25403,7 @@ struct SGD(Movable):
         return names^
 
 
-struct Adam(Movable):
+struct Adam(MojolearnModel, Movable):
     """Adam, as torch.optim.Adam, over float32 arrays updated in place; coupled weight decay; bias corrections in float32"""
 
     var member: Member
@@ -29461,6 +25430,9 @@ struct Adam(Movable):
         """This estimator over a state the core made and named Adam (`load`, `clone`)."""
         self.member = wrapped^
 
+    def core_words(self) -> MemberWords:
+        return self.member.words()
+
     def _bind_params(mut self, params: List[MemberMatrix]) raises -> NamedOutputs:
         """`_bind_params` (the Python method bind_params): a typed core admission. Outputs: none (none)."""
         var keys = List[String]()
@@ -29833,26 +25805,6 @@ struct Adam(Movable):
         """As constructed: the construction value (get_param)."""
         return self.member.get_param(String("device"))
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted Adam of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -29866,7 +25818,7 @@ struct Adam(Movable):
         return names^
 
 
-struct AdamW(Movable):
+struct AdamW(MojolearnModel, Movable):
     """AdamW, as torch.optim.AdamW: Adam with decoupled weight decay (default 0.01, torch's)"""
 
     var member: Member
@@ -29893,6 +25845,9 @@ struct AdamW(Movable):
         """This estimator over a state the core made and named AdamW (`load`, `clone`)."""
         self.member = wrapped^
 
+    def core_words(self) -> MemberWords:
+        return self.member.words()
+
     def _bind_params(mut self, params: List[MemberMatrix]) raises -> NamedOutputs:
         """`_bind_params` (the Python method bind_params): a typed core admission. Outputs: none (none)."""
         var keys = List[String]()
@@ -30265,26 +26220,6 @@ struct AdamW(Movable):
         """As constructed: the construction value (get_param)."""
         return self.member.get_param(String("device"))
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted AdamW of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -30298,7 +26233,7 @@ struct AdamW(Movable):
         return names^
 
 
-struct RMSprop(Movable):
+struct RMSprop(MojolearnModel, Movable):
     """RMSprop, as torch.optim.RMSprop, over float32 arrays updated in place"""
 
     var member: Member
@@ -30320,6 +26255,9 @@ struct RMSprop(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named RMSprop (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     def _bind_params(mut self, params: List[MemberMatrix]) raises -> NamedOutputs:
         """`_bind_params` (the Python method bind_params): a typed core admission. Outputs: none (none)."""
@@ -30509,26 +26447,6 @@ struct RMSprop(Movable):
         """Floats over all parameters (shape scalar, I64)."""
         return self.member.attribute_int(String("n_total"))
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted RMSprop of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -30542,7 +26460,7 @@ struct RMSprop(Movable):
         return names^
 
 
-struct Adagrad(Movable):
+struct Adagrad(MojolearnModel, Movable):
     """Adagrad, as torch.optim.Adagrad, over float32 arrays updated in place"""
 
     var member: Member
@@ -30563,6 +26481,9 @@ struct Adagrad(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named Adagrad (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     def _bind_params(mut self, params: List[MemberMatrix]) raises -> NamedOutputs:
         """`_bind_params` (the Python method bind_params): a typed core admission. Outputs: none (none)."""
@@ -30748,26 +26669,6 @@ struct Adagrad(Movable):
         """The schedule set, or None (a scalar, ESTIMATOR, as float64)."""
         return self.member.attribute_as_f64(String("lr_schedule"))[0]
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted Adagrad of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -30781,7 +26682,7 @@ struct Adagrad(Movable):
         return names^
 
 
-struct Lion(Movable):
+struct Lion(MojolearnModel, Movable):
     """Lion (Chen et al., 2023), the lion-pytorch update, over float32 arrays updated in place"""
 
     var member: Member
@@ -30802,6 +26703,9 @@ struct Lion(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named Lion (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     def _bind_params(mut self, params: List[MemberMatrix]) raises -> NamedOutputs:
         """`_bind_params` (the Python method bind_params): a typed core admission. Outputs: none (none)."""
@@ -30987,26 +26891,6 @@ struct Lion(Movable):
         """The schedule set, or None (a scalar, ESTIMATOR, as float64)."""
         return self.member.attribute_as_f64(String("lr_schedule"))[0]
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted Lion of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -31020,7 +26904,7 @@ struct Lion(Movable):
         return names^
 
 
-struct Adafactor(Movable):
+struct Adafactor(MojolearnModel, Movable):
     """Adafactor, as torch.optim.Adafactor: a relative step, a factored second moment for matrices, the update clipped by its RMS over d"""
 
     var member: Member
@@ -31043,6 +26927,9 @@ struct Adafactor(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named Adafactor (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     def _bind_params(mut self, params: List[MemberMatrix]) raises -> NamedOutputs:
         """`_bind_params` (the Python method bind_params): a typed core admission. Outputs: none (none)."""
@@ -31223,26 +27110,6 @@ struct Adafactor(Movable):
         """The schedule set, or None (a scalar, ESTIMATOR, as float64)."""
         return self.member.attribute_as_f64(String("lr_schedule"))[0]
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted Adafactor of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -31256,7 +27123,7 @@ struct Adafactor(Movable):
         return names^
 
 
-struct LAMB(Movable):
+struct LAMB(MojolearnModel, Movable):
     """LAMB (You et al. 2019), as timm's Lamb, over float32 arrays updated in place"""
 
     var member: Member
@@ -31283,6 +27150,9 @@ struct LAMB(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named LAMB (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     def _bind_params(mut self, params: List[MemberMatrix]) raises -> NamedOutputs:
         """`_bind_params` (the Python method bind_params): a typed core admission. Outputs: none (none)."""
@@ -31481,26 +27351,6 @@ struct LAMB(Movable):
         """The schedule set, or None (a scalar, ESTIMATOR, as float64)."""
         return self.member.attribute_as_f64(String("lr_schedule"))[0]
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted LAMB of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -31514,7 +27364,7 @@ struct LAMB(Movable):
         return names^
 
 
-struct Adamax(Movable):
+struct Adamax(MojolearnModel, Movable):
     """Adamax, as torch.optim.Adamax, over float32 arrays updated in place"""
 
     var member: Member
@@ -31536,6 +27386,9 @@ struct Adamax(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named Adamax (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     def _bind_params(mut self, params: List[MemberMatrix]) raises -> NamedOutputs:
         """`_bind_params` (the Python method bind_params): a typed core admission. Outputs: none (none)."""
@@ -31717,26 +27570,6 @@ struct Adamax(Movable):
         """The schedule set, or None (a scalar, ESTIMATOR, as float64)."""
         return self.member.attribute_as_f64(String("lr_schedule"))[0]
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted Adamax of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -31750,7 +27583,7 @@ struct Adamax(Movable):
         return names^
 
 
-struct NAdam(Movable):
+struct NAdam(MojolearnModel, Movable):
     """NAdam, as torch.optim.NAdam, over float32 arrays updated in place"""
 
     var member: Member
@@ -31775,6 +27608,9 @@ struct NAdam(Movable):
         """This estimator over a state the core made and named NAdam (`load`, `clone`)."""
         self.member = wrapped^
 
+    def core_words(self) -> MemberWords:
+        return self.member.words()
+
     def _bind_params(mut self, params: List[MemberMatrix]) raises -> NamedOutputs:
         """`_bind_params` (the Python method bind_params): a typed core admission. Outputs: none (none)."""
         var keys = List[String]()
@@ -31955,26 +27791,6 @@ struct NAdam(Movable):
         """The schedule set, or None (a scalar, ESTIMATOR, as float64)."""
         return self.member.attribute_as_f64(String("lr_schedule"))[0]
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted NAdam of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -31988,7 +27804,7 @@ struct NAdam(Movable):
         return names^
 
 
-struct GradScaler(Movable):
+struct GradScaler(MojolearnModel, Movable):
     """Loss scaling for mixed-precision training, as torch.amp.GradScaler: scale the loss before the backward, unscale the gradients, skip an optimizer step whose gradients hold inf or NaN, and grow or back off the scale"""
 
     var member: Member
@@ -32009,6 +27825,9 @@ struct GradScaler(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named GradScaler (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     def scale(mut self, outputs: List[MemberMatrix]) raises -> NamedOutputs:
         """`scale` (the Python method scale): a typed core admission. Outputs: scaled (data)."""
@@ -32223,26 +28042,6 @@ struct GradScaler(Movable):
         """Whether the scaler is enabled (a scalar, BOOL, as float64)."""
         return self.member.attribute_as_f64(String("_enabled"))[0]
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted GradScaler of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -32256,7 +28055,7 @@ struct GradScaler(Movable):
         return names^
 
 
-struct ParamGroup(Movable):
+struct ParamGroup(MojolearnModel, Movable):
     """One parameter group's settings, as a torch.optim param_groups dict: which parameters ('params': arrays for an optimizer, tensor ids for a Session, names for Sequential; or 'layers' for Sequential) and the options it overrides"""
 
     var member: Member
@@ -32291,25 +28090,8 @@ struct ParamGroup(Movable):
         """This estimator over a state the core made and named ParamGroup (`load`, `clone`)."""
         self.member = wrapped^
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted ParamGroup of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     @staticmethod
     def kernel_devices() -> List[String]:
@@ -32324,7 +28106,7 @@ struct ParamGroup(Movable):
         return names^
 
 
-struct StepLR(Movable):
+struct StepLR(MojolearnModel, Movable):
     """The learning rate base_lr * gamma ** ((t - 1) // step_size) of one-based step t, as torch.optim.lr_scheduler.StepLR, as the float32 nearest the exact value"""
 
     var member: Member
@@ -32344,6 +28126,9 @@ struct StepLR(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named StepLR (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     def lr_at(mut self, *, t: Optional[Int] = None) raises -> NamedOutputs:
         """`lr_at` (the Python method lr_at) through the core's call_named: its RESULT's fields by name."""
@@ -32397,26 +28182,6 @@ struct StepLR(Movable):
         """As constructed: the construction value (get_param)."""
         return self.member.get_param(String("device"))
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted StepLR of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -32430,7 +28195,7 @@ struct StepLR(Movable):
         return names^
 
 
-struct ExponentialLR(Movable):
+struct ExponentialLR(MojolearnModel, Movable):
     """The learning rate base_lr * gamma ** (t - 1) of one-based step t, as torch.optim.lr_scheduler.ExponentialLR, as the float32 nearest the exact value"""
 
     var member: Member
@@ -32449,6 +28214,9 @@ struct ExponentialLR(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named ExponentialLR (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     def lr_at(mut self, *, t: Optional[Int] = None) raises -> NamedOutputs:
         """`lr_at` (the Python method lr_at) through the core's call_named: its RESULT's fields by name."""
@@ -32498,26 +28266,6 @@ struct ExponentialLR(Movable):
         """As constructed: the construction value (get_param)."""
         return self.member.get_param(String("device"))
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted ExponentialLR of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -32531,7 +28279,7 @@ struct ExponentialLR(Movable):
         return names^
 
 
-struct OneCycleLR(Movable):
+struct OneCycleLR(MojolearnModel, Movable):
     """The one-cycle learning rate of one-based step t, as torch.optim.lr_scheduler.OneCycleLR, as the float32 nearest the exact value; a step past total_steps + 1 is refused"""
 
     var member: Member
@@ -32555,6 +28303,9 @@ struct OneCycleLR(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named OneCycleLR (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     def lr_at(mut self, *, t: Optional[Int] = None) raises -> NamedOutputs:
         """`lr_at` (the Python method lr_at) through the core's call_named: its RESULT's fields by name."""
@@ -32624,26 +28375,6 @@ struct OneCycleLR(Movable):
         """As constructed: the construction value (get_param)."""
         return self.member.get_param(String("device"))
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted OneCycleLR of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -32657,7 +28388,7 @@ struct OneCycleLR(Movable):
         return names^
 
 
-struct ConstantLR(Movable):
+struct ConstantLR(MojolearnModel, Movable):
     """peak_lr after a linear warmup from 0 over warmup_steps one-based steps, as the float32 nearest the exact value (total_steps and min_lr are accepted and not used)"""
 
     var member: Member
@@ -32679,6 +28410,9 @@ struct ConstantLR(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named ConstantLR (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     @staticmethod
     def from_config(var keys: List[String], var values: List[SchemaValue]) raises -> ConstantLR:
@@ -32742,26 +28476,6 @@ struct ConstantLR(Movable):
         """As constructed: the construction value (get_param)."""
         return self.member.get_param(String("device"))
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted ConstantLR of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -32775,7 +28489,7 @@ struct ConstantLR(Movable):
         return names^
 
 
-struct WarmupLinearLR(Movable):
+struct WarmupLinearLR(MojolearnModel, Movable):
     """A linear warmup to peak_lr over warmup_steps, then a linear decay to min_lr at total_steps (None: no decay), as the float32 nearest the exact value of one-based step t"""
 
     var member: Member
@@ -32795,6 +28509,9 @@ struct WarmupLinearLR(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named WarmupLinearLR (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     @staticmethod
     def from_config(var keys: List[String], var values: List[SchemaValue]) raises -> WarmupLinearLR:
@@ -32858,26 +28575,6 @@ struct WarmupLinearLR(Movable):
         """As constructed: the construction value (get_param)."""
         return self.member.get_param(String("device"))
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted WarmupLinearLR of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -32891,7 +28588,7 @@ struct WarmupLinearLR(Movable):
         return names^
 
 
-struct WarmupCosineLR(Movable):
+struct WarmupCosineLR(MojolearnModel, Movable):
     """A linear warmup to peak_lr over warmup_steps, then a cosine decay to min_lr at total_steps (None: no decay), as the float32 nearest the exact value of one-based step t"""
 
     var member: Member
@@ -32911,6 +28608,9 @@ struct WarmupCosineLR(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named WarmupCosineLR (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     @staticmethod
     def from_config(var keys: List[String], var values: List[SchemaValue]) raises -> WarmupCosineLR:
@@ -32974,26 +28674,6 @@ struct WarmupCosineLR(Movable):
         """As constructed: the construction value (get_param)."""
         return self.member.get_param(String("device"))
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted WarmupCosineLR of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -33007,7 +28687,7 @@ struct WarmupCosineLR(Movable):
         return names^
 
 
-struct SCVI(Movable):
+struct SCVI(MojolearnModel, Movable):
     """scVI: a variational autoencoder for single-cell RNA counts, as scvi.model.SCVI"""
 
     var member: Member
@@ -33052,6 +28732,9 @@ struct SCVI(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named SCVI (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     @staticmethod
     def load(var keys: List[String], var values: List[SchemaValue]) raises -> SCVI:
@@ -33349,26 +29032,6 @@ struct SCVI(Movable):
         """Each epoch's validation ELBO, or None without validation (shape [n_epochs], F32)."""
         return self.member.attribute_f32(String("validation_curve_"))
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted SCVI of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -33382,7 +29045,7 @@ struct SCVI(Movable):
         return names^
 
 
-struct Sequential(Movable):
+struct Sequential(MojolearnModelFile, Movable):
     """A feed-forward model built layer by layer: add layers with the layer methods, choose the loss and optimizer with compile, then fit"""
 
     var member: Member
@@ -33400,6 +29063,18 @@ struct Sequential(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named Sequential (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("Sequential")
+
+    @staticmethod
+    def load(bytes: List[UInt8]) raises -> Self:
+        """A fitted Sequential from a model file's bytes (`save`, or the Python package's save); a file of another class is refused in the core's words."""
+        return Self(wrapped=Member.load_as(bytes, Self.class_name()))
 
     @staticmethod
     def from_checkpoint(var keys: List[String], var values: List[SchemaValue]) raises -> Sequential:
@@ -33871,35 +29546,6 @@ struct Sequential(Movable):
         return self.member.attribute_f64(String("fit_form_"))
 
     @staticmethod
-    def load(bytes: List[UInt8]) raises -> Self:
-        """A fitted Sequential from a model file's bytes (format MLCKPT01) (`save`, or the Python package's save); a file of another class is refused in the core's words."""
-        return Self(wrapped=Member.load_as(bytes, String("Sequential")))
-
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted Sequential of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
-    def save(self) raises -> List[UInt8]:
-        """The model file's bytes (the Python package's format); `load` reads them back."""
-        return self.member.save()
-
-    @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
@@ -33912,7 +29558,7 @@ struct Sequential(Movable):
         return names^
 
 
-struct Session(Movable):
+struct Session(MojolearnModel, Movable):
     """Device tensors and the native operations that combine them: every operation takes tensor ids and returns the id of a new tensor; nothing is copied back to the host until numpy, scalar or grad"""
 
     var member: Member
@@ -33929,6 +29575,9 @@ struct Session(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named Session (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     def close(mut self) raises -> NamedOutputs:
         """`close` (the Python method close): a typed core admission. Outputs: none."""
@@ -38605,26 +34254,6 @@ struct Session(Movable):
         flags_.append(True)
         return self.member.call_admit(MEMBER_OP_PREDICT, 1302, keys, values, arrays_, flags_, words_)
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted Session of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -38638,7 +34267,7 @@ struct Session(Movable):
         return names^
 
 
-struct Program(Movable):
+struct Program(MojolearnModel, Movable):
     """A captured graph of a Session's operations: run it on new inputs in one call with the same output bits as the operations called one by one, train it in one call, save it"""
 
     var member: Member
@@ -38652,6 +34281,9 @@ struct Program(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named Program (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     def run(mut self, arrays: List[MemberMatrix], *, dynamic_shapes: Optional[Bool] = None, optimize: Optional[Bool] = None) raises -> NamedOutputs:
         """`run` (the Python method run): a typed core admission. Outputs: outputs (data)."""
@@ -39096,26 +34728,6 @@ struct Program(Movable):
         """The item count of _parameters."""
         return self.member.attribute_items(String("_parameters"))
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted Program of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -39129,7 +34741,7 @@ struct Program(Movable):
         return names^
 
 
-struct ImportedProgram(Movable):
+struct ImportedProgram(MojolearnModel, Movable):
     """A Program read from another framework's model (mojolearn.import_model): run it on named or positional inputs"""
 
     var member: Member
@@ -39143,6 +34755,9 @@ struct ImportedProgram(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named ImportedProgram (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     def run(mut self, array_keys_: List[String], arrays: List[MemberMatrix]) raises -> NamedOutputs:
         """`run` (the Python method run): a typed core admission. Outputs: outputs (data)."""
@@ -39603,26 +35218,6 @@ struct ImportedProgram(Movable):
         """The item count of _parameters."""
         return self.member.attribute_items(String("_parameters"))
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted ImportedProgram of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -39636,7 +35231,7 @@ struct ImportedProgram(Movable):
         return names^
 
 
-struct GraphIR(Movable):
+struct GraphIR(MojolearnModel, Movable):
     """The graph of a model file read by mojolearn.importers.onnx.read: its opset, inputs, outputs, nodes and initializers"""
 
     var member: Member
@@ -39650,6 +35245,9 @@ struct GraphIR(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named GraphIR (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     def data_bytes(mut self, *, buffer: Optional[Int] = None, start: Optional[Int] = None, stop: Optional[Int] = None) raises -> NamedOutputs:
         """`data_bytes` (the Python method data_bytes): a typed core admission. Outputs: data (data)."""
@@ -39694,26 +35292,6 @@ struct GraphIR(Movable):
         """The model file the graph was read from (UTF-8 text)."""
         return self.member.attribute_text(String("source"))
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted GraphIR of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -39727,7 +35305,7 @@ struct GraphIR(Movable):
         return names^
 
 
-struct DistributedProgram(Movable):
+struct DistributedProgram(MojolearnModel, Movable):
     """Train a captured graph with fixed logical microbatches: parameters are copied into independent native workers and optimizer buffers are partitioned among the physical devices. Made by Program.distribute or Session.load_distributed"""
 
     var member: Member
@@ -39741,6 +35319,9 @@ struct DistributedProgram(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named DistributedProgram (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     def fit(mut self, targets: MemberMatrix, arrays: List[MemberMatrix], *, loss: Optional[String] = None, epochs: Optional[Int] = None, batch_size: Optional[Int] = None, shuffle: Optional[Bool] = None, huber_delta: Optional[Float64] = None, checkpoint_every: Optional[Int] = None, checkpoint_path: Optional[String] = None) raises -> NamedOutputs:
         """`fit` (the Python method fit): a typed core admission. Outputs: loss_curve (data)."""
@@ -39946,26 +35527,6 @@ struct DistributedProgram(Movable):
         """The item count of _second_moments."""
         return self.member.attribute_items(String("_second_moments"))
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted DistributedProgram of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -39979,7 +35540,7 @@ struct DistributedProgram(Movable):
         return names^
 
 
-struct PartitionedProgram(Movable):
+struct PartitionedProgram(MojolearnModel, Movable):
     """A captured graph partitioned across native workers by stages and tensor shards, trained with fixed microbatches. Made by Program.partition or Session.load_partitioned"""
 
     var member: Member
@@ -39993,6 +35554,9 @@ struct PartitionedProgram(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named PartitionedProgram (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     def fit(mut self, targets: MemberMatrix, arrays: List[MemberMatrix], *, loss: Optional[String] = None, epochs: Optional[Int] = None, batch_size: Optional[Int] = None, shuffle: Optional[Bool] = None, huber_delta: Optional[Float64] = None) raises -> NamedOutputs:
         """`fit` (the Python method fit): a typed core admission. Outputs: loss_curve (data)."""
@@ -40173,26 +35737,6 @@ struct PartitionedProgram(Movable):
         """The item count of _second_moments."""
         return self.member.attribute_items(String("_second_moments"))
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted PartitionedProgram of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -40206,7 +35750,7 @@ struct PartitionedProgram(Movable):
         return names^
 
 
-struct BatchSource(Movable):
+struct BatchSource(MojolearnModel, Movable):
     """Batches streamed from a directory of batch shards, for Program.fit(source=): the batch size, order and padding are the source's, and its position moves with each fit"""
 
     var member: Member
@@ -40230,6 +35774,9 @@ struct BatchSource(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named BatchSource (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     def state_dict(mut self) raises -> NamedOutputs:
         """`state_dict` (the Python method state_dict): a typed core admission. Outputs: state (data)."""
@@ -40287,26 +35834,6 @@ struct BatchSource(Movable):
         """Whether index.txt records the shards' content digests (a scalar, BOOL, as float64)."""
         return self.member.attribute_as_f64(String("sealed"))[0]
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted BatchSource of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -40320,7 +35847,7 @@ struct BatchSource(Movable):
         return names^
 
 
-struct UserObjective(Movable):
+struct UserObjective(MojolearnModel, Movable):
     """An objective you write yourself, as a captured mojolearn.ops program, for optimize.minimize (a specification)"""
 
     var member: Member
@@ -40337,25 +35864,8 @@ struct UserObjective(Movable):
         """This estimator over a state the core made and named UserObjective (`load`, `clone`)."""
         self.member = wrapped^
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted UserObjective of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     @staticmethod
     def kernel_devices() -> List[String]:
@@ -40370,7 +35880,7 @@ struct UserObjective(Movable):
         return names^
 
 
-struct ParallelForestPredictor(Movable):
+struct ParallelForestPredictor(MojolearnModel, Movable):
     """Predict with a fitted forest whose trees are held across several GPUs. The forest is copied when the predictor is created; later changes to the estimator do not affect it"""
 
     var member: Member
@@ -40386,6 +35896,9 @@ struct ParallelForestPredictor(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named ParallelForestPredictor (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     def predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
         """`predict`: X -> F32[n]."""
@@ -40427,26 +35940,6 @@ struct ParallelForestPredictor(Movable):
         """Class labels (classifiers only) (shape [c], the labels' dtype; as float64)."""
         return self.member.attribute_as_f64(String("classes_"))
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted ParallelForestPredictor of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -40460,7 +35953,7 @@ struct ParallelForestPredictor(Movable):
         return names^
 
 
-struct ParallelQueries(Movable):
+struct ParallelQueries(MojolearnModel, Movable):
     """Answer neighbor and density queries of one fitted neighbors or KernelDensity estimator with the query rows spread across GPUs; the answers are the estimator's own"""
 
     var member: Member
@@ -40477,6 +35970,9 @@ struct ParallelQueries(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named ParallelQueries (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     def query(mut self, x: List[Float32], rows: Int, cols: Int, *, method: Optional[String] = None, n_neighbors: Optional[Int] = None, return_distance: Optional[Bool] = None, radius: Optional[Float64] = None, sort_results: Optional[Bool] = None) raises -> NamedOutputs:
         """`query` (the Python method query) through the core's call_named: its RESULT's fields by name."""
@@ -40510,26 +36006,6 @@ struct ParallelQueries(Movable):
             out.append(row^)
         return out^
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted ParallelQueries of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -40543,7 +36019,7 @@ struct ParallelQueries(Movable):
         return names^
 
 
-struct ReferenceShardedNeighbors(Movable):
+struct ReferenceShardedNeighbors(MojolearnModel, Movable):
     """Exact k-nearest-neighbor search, predictions and probabilities of a fitted brute-force k-NN estimator whose fitted rows are split across GPUs (each GPU holds only its blocks); every block's candidates are merged, so the answers are the estimator's own"""
 
     var member: Member
@@ -40561,6 +36037,9 @@ struct ReferenceShardedNeighbors(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named ReferenceShardedNeighbors (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     def predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
         """`predict`: X -> F32[n]."""
@@ -40593,26 +36072,6 @@ struct ReferenceShardedNeighbors(Movable):
             out.append(row^)
         return out^
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted ReferenceShardedNeighbors of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -40626,7 +36085,7 @@ struct ReferenceShardedNeighbors(Movable):
         return names^
 
 
-struct DistributedIVFIndex(Movable):
+struct DistributedIVFIndex(MojolearnModel, Movable):
     """Search a fitted IVF index split over the GPUs: DistributedIVFIndex.from_index(index, devices=(0, 1)) gives every GPU its contiguous part of the stored rows (so an index larger than one GPU fits) with the index's coarse quantizer and probes; every search merges the parts' candidates, so the answers are the index's own"""
 
     var member: Member
@@ -40640,6 +36099,9 @@ struct DistributedIVFIndex(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named DistributedIVFIndex (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     @staticmethod
     def from_index(var keys: List[String], var values: List[SchemaValue]) raises -> DistributedIVFIndex:
@@ -40676,26 +36138,6 @@ struct DistributedIVFIndex(Movable):
         """SHA-256 hex digest of the source index's arrays (centers, list offsets, stored ids, norms, list data): identifies the index the searches answer from (UTF-8 text)."""
         return self.member.attribute_text(String("_index_sha256"))
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted DistributedIVFIndex of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -40709,7 +36151,7 @@ struct DistributedIVFIndex(Movable):
         return names^
 
 
-struct PLSRegression(Movable):
+struct PLSRegression(MojolearnModel, Movable):
     """Partial least squares regression"""
 
     var member: Member
@@ -40730,6 +36172,9 @@ struct PLSRegression(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named PLSRegression (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, targets: Int = 1) raises:
         """`fit`: X, y -> self."""
@@ -40816,26 +36261,6 @@ struct PLSRegression(Movable):
         """Number of features seen during `fit` (shape scalar, I64)."""
         return self.member.attribute_int(String("n_features_in_"))
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted PLSRegression of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -40849,7 +36274,7 @@ struct PLSRegression(Movable):
         return names^
 
 
-struct PLSCanonical(Movable):
+struct PLSCanonical(MojolearnModel, Movable):
     """Partial least squares in canonical form"""
 
     var member: Member
@@ -40872,6 +36297,9 @@ struct PLSCanonical(Movable):
         """This estimator over a state the core made and named PLSCanonical (`load`, `clone`)."""
         self.member = wrapped^
 
+    def core_words(self) -> MemberWords:
+        return self.member.words()
+
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, targets: Int = 1) raises:
         """`fit`: X, y -> self."""
         self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, targets, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN)
@@ -40949,26 +36377,6 @@ struct PLSCanonical(Movable):
         """Number of features seen during `fit` (shape scalar, I64)."""
         return self.member.attribute_int(String("n_features_in_"))
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted PLSCanonical of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -40982,7 +36390,7 @@ struct PLSCanonical(Movable):
         return names^
 
 
-struct CCA(Movable):
+struct CCA(MojolearnModel, Movable):
     """Canonical correlation analysis"""
 
     var member: Member
@@ -41004,6 +36412,9 @@ struct CCA(Movable):
         """This estimator over a state the core made and named CCA (`load`, `clone`)."""
         self.member = wrapped^
 
+    def core_words(self) -> MemberWords:
+        return self.member.words()
+
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, targets: Int = 1) raises:
         """`fit`: X, y -> self."""
         self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, targets, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN)
@@ -41081,26 +36492,6 @@ struct CCA(Movable):
         """Number of features seen during `fit` (shape scalar, I64)."""
         return self.member.attribute_int(String("n_features_in_"))
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted CCA of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -41114,7 +36505,7 @@ struct CCA(Movable):
         return names^
 
 
-struct RobustScaler(Movable):
+struct RobustScaler(MojolearnModel, Movable):
     """Scale features by the median and the interquantile range"""
 
     var member: Member
@@ -41137,6 +36528,9 @@ struct RobustScaler(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named RobustScaler (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X, y -> self."""
@@ -41175,26 +36569,6 @@ struct RobustScaler(Movable):
         """Per-column scale, or None when ``with_scaling=False`` (shape [d], F32)."""
         return self.member.attribute_f32(String("scale_"))
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted RobustScaler of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -41208,7 +36582,7 @@ struct RobustScaler(Movable):
         return names^
 
 
-struct MaxAbsScaler(Movable):
+struct MaxAbsScaler(MojolearnModel, Movable):
     """Scale each feature by its maximum absolute value"""
 
     var member: Member
@@ -41225,6 +36599,9 @@ struct MaxAbsScaler(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named MaxAbsScaler (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X, y -> self."""
@@ -41267,26 +36644,6 @@ struct MaxAbsScaler(Movable):
         """Per-column divisor (``max_abs_``, with zeros replaced by one) (shape [d], F32)."""
         return self.member.attribute_f32(String("scale_"))
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted MaxAbsScaler of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -41300,7 +36657,7 @@ struct MaxAbsScaler(Movable):
         return names^
 
 
-struct Binarizer(Movable):
+struct Binarizer(MojolearnModel, Movable):
     """Set feature values to 0 or 1 by a threshold"""
 
     var member: Member
@@ -41318,6 +36675,9 @@ struct Binarizer(Movable):
         """This estimator over a state the core made and named Binarizer (`load`, `clone`)."""
         self.member = wrapped^
 
+    def core_words(self) -> MemberWords:
+        return self.member.words()
+
     def fit(mut self, x: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X -> self."""
         self.member.fit(f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), 0)
@@ -41347,26 +36707,6 @@ struct Binarizer(Movable):
         """Number of columns seen in fit (shape scalar, I64)."""
         return self.member.attribute_int(String("n_features_in_"))
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted Binarizer of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -41380,7 +36720,7 @@ struct Binarizer(Movable):
         return names^
 
 
-struct Normalizer(Movable):
+struct Normalizer(MojolearnModel, Movable):
     """Scale each row to unit norm"""
 
     var member: Member
@@ -41398,6 +36738,9 @@ struct Normalizer(Movable):
         """This estimator over a state the core made and named Normalizer (`load`, `clone`)."""
         self.member = wrapped^
 
+    def core_words(self) -> MemberWords:
+        return self.member.words()
+
     def fit(mut self, x: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X -> self."""
         self.member.fit(f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), 0)
@@ -41427,26 +36770,6 @@ struct Normalizer(Movable):
         """Number of columns seen in fit (shape scalar, I64)."""
         return self.member.attribute_int(String("n_features_in_"))
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted Normalizer of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -41460,7 +36783,7 @@ struct Normalizer(Movable):
         return names^
 
 
-struct PolynomialFeatures(Movable):
+struct PolynomialFeatures(MojolearnModel, Movable):
     """Generate polynomial and interaction features"""
 
     var member: Member
@@ -41480,6 +36803,9 @@ struct PolynomialFeatures(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named PolynomialFeatures (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     def fit(mut self, x: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X -> self."""
@@ -41518,26 +36844,6 @@ struct PolynomialFeatures(Movable):
         """Exponent of each input column in each output column (shape [p,d], I64)."""
         return self.member.attribute_as_f64(String("powers_"))
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted PolynomialFeatures of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -41551,7 +36857,7 @@ struct PolynomialFeatures(Movable):
         return names^
 
 
-struct QuantileTransformer(Movable):
+struct QuantileTransformer(MojolearnModel, Movable):
     """Map each feature to a uniform or normal distribution through its quantiles"""
 
     var member: Member
@@ -41572,6 +36878,9 @@ struct QuantileTransformer(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named QuantileTransformer (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     def fit(mut self, x: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X -> self."""
@@ -41622,26 +36931,6 @@ struct QuantileTransformer(Movable):
         """The quantiles transform reads, column by column, flat (shape [m], F32)."""
         return self.member.attribute_f32(String("quantiles_by_column_"))
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted QuantileTransformer of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -41655,7 +36944,7 @@ struct QuantileTransformer(Movable):
         return names^
 
 
-struct PowerTransformer(Movable):
+struct PowerTransformer(MojolearnModel, Movable):
     """Apply a power transform per feature to make the data more Gaussian"""
 
     var member: Member
@@ -41673,6 +36962,9 @@ struct PowerTransformer(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named PowerTransformer (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     def fit(mut self, x: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X -> self."""
@@ -41727,26 +37019,6 @@ struct PowerTransformer(Movable):
         """Per-column anchor kind of the power transform (shape [d], F32)."""
         return self.member.attribute_f32(String("anchor_kind_"))
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted PowerTransformer of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -41760,7 +37032,7 @@ struct PowerTransformer(Movable):
         return names^
 
 
-struct SimpleImputer(Movable):
+struct SimpleImputer(MojolearnModel, Movable):
     """Replace missing values with a per-column statistic"""
 
     var member: Member
@@ -41781,6 +37053,9 @@ struct SimpleImputer(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named SimpleImputer (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     def fit(mut self, x: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X -> self."""
@@ -41827,26 +37102,6 @@ struct SimpleImputer(Movable):
         """The columns with a missing-indicator output (add_indicator=True) (shape [m], F32)."""
         return self.member.attribute_f32(String("indicator_features_"))
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted SimpleImputer of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -41860,7 +37115,7 @@ struct SimpleImputer(Movable):
         return names^
 
 
-struct KBinsDiscretizer(Movable):
+struct KBinsDiscretizer(MojolearnModel, Movable):
     """Bin continuous features into intervals"""
 
     var member: Member
@@ -41882,6 +37137,9 @@ struct KBinsDiscretizer(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named KBinsDiscretizer (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     def fit(mut self, x: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X -> self."""
@@ -41936,26 +37194,6 @@ struct KBinsDiscretizer(Movable):
         """The item count of bin_edges_."""
         return self.member.attribute_items(String("bin_edges_"))
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted KBinsDiscretizer of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -41969,7 +37207,7 @@ struct KBinsDiscretizer(Movable):
         return names^
 
 
-struct SplineTransformer(Movable):
+struct SplineTransformer(MojolearnModel, Movable):
     """Generate B-spline basis features for each feature"""
 
     var member: Member
@@ -41992,6 +37230,9 @@ struct SplineTransformer(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named SplineTransformer (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     def fit(mut self, x: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X -> self."""
@@ -42042,26 +37283,6 @@ struct SplineTransformer(Movable):
         """The item count of bsplines_."""
         return self.member.attribute_items(String("bsplines_"))
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted SplineTransformer of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -42075,7 +37296,7 @@ struct SplineTransformer(Movable):
         return names^
 
 
-struct OrdinalEncoder(Movable):
+struct OrdinalEncoder(MojolearnModel, Movable):
     """Encode numeric categorical features as integer codes"""
 
     var member: Member
@@ -42099,6 +37320,9 @@ struct OrdinalEncoder(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named OrdinalEncoder (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     def fit(mut self, x: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X -> self."""
@@ -42149,26 +37373,6 @@ struct OrdinalEncoder(Movable):
         """Whether each column holds an infrequent category (shape [d], F32)."""
         return self.member.attribute_f32(String("infrequent_flags_"))
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted OrdinalEncoder of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -42182,7 +37386,7 @@ struct OrdinalEncoder(Movable):
         return names^
 
 
-struct OneHotEncoder(Movable):
+struct OneHotEncoder(MojolearnModel, Movable):
     """Encode numeric categorical features as one-hot columns"""
 
     var member: Member
@@ -42206,6 +37410,9 @@ struct OneHotEncoder(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named OneHotEncoder (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     def fit(mut self, x: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X -> self."""
@@ -42260,26 +37467,6 @@ struct OneHotEncoder(Movable):
         """Whether each column holds an infrequent category (shape [d], F32)."""
         return self.member.attribute_f32(String("infrequent_flags_"))
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted OneHotEncoder of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -42293,7 +37480,7 @@ struct OneHotEncoder(Movable):
         return names^
 
 
-struct TargetEncoder(Movable):
+struct TargetEncoder(MojolearnModel, Movable):
     """Encode numeric categorical features by the target mean of each category"""
 
     var member: Member
@@ -42315,6 +37502,9 @@ struct TargetEncoder(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named TargetEncoder (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X, y -> self."""
@@ -42373,26 +37563,6 @@ struct TargetEncoder(Movable):
         """The item count of encodings_."""
         return self.member.attribute_items(String("encodings_"))
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted TargetEncoder of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -42406,7 +37576,7 @@ struct TargetEncoder(Movable):
         return names^
 
 
-struct Log1pTransformer(Movable):
+struct Log1pTransformer(MojolearnModel, Movable):
     """Apply ``log(1 + x)`` to every value"""
 
     var member: Member
@@ -42422,6 +37592,9 @@ struct Log1pTransformer(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named Log1pTransformer (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     def fit(mut self, x: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X -> self."""
@@ -42464,26 +37637,6 @@ struct Log1pTransformer(Movable):
         """Number of columns seen in fit (shape scalar, I64)."""
         return self.member.attribute_int(String("n_features_in_"))
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted Log1pTransformer of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -42497,7 +37650,7 @@ struct Log1pTransformer(Movable):
         return names^
 
 
-struct ArcsinhTransformer(Movable):
+struct ArcsinhTransformer(MojolearnModel, Movable):
     """Apply ``asinh(x / cofactor)`` to every value, the standard cytometry transform"""
 
     var member: Member
@@ -42513,6 +37666,9 @@ struct ArcsinhTransformer(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named ArcsinhTransformer (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     def fit(mut self, x: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X -> self."""
@@ -42563,26 +37719,6 @@ struct ArcsinhTransformer(Movable):
         """Number of columns seen in fit (shape scalar, I64)."""
         return self.member.attribute_int(String("n_features_in_"))
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted ArcsinhTransformer of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -42596,7 +37732,7 @@ struct ArcsinhTransformer(Movable):
         return names^
 
 
-struct TotalCountNormalizer(Movable):
+struct TotalCountNormalizer(MojolearnModel, Movable):
     """Scale each row so that its total equals ``target_sum``"""
 
     var member: Member
@@ -42616,6 +37752,9 @@ struct TotalCountNormalizer(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named TotalCountNormalizer (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     def fit(mut self, x: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X -> self."""
@@ -42666,26 +37805,6 @@ struct TotalCountNormalizer(Movable):
         """1.0 for a column left out of the row totals, 0.0 for a counted one (shape [d], F32)."""
         return self.member.attribute_f32(String("excluded_"))
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted TotalCountNormalizer of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -42699,7 +37818,7 @@ struct TotalCountNormalizer(Movable):
         return names^
 
 
-struct ClippedStandardScaler(Movable):
+struct ClippedStandardScaler(MojolearnModel, Movable):
     """Standardize each column with its sample standard deviation and clip large values"""
 
     var member: Member
@@ -42716,6 +37835,9 @@ struct ClippedStandardScaler(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named ClippedStandardScaler (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     def fit(mut self, x: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X -> self."""
@@ -42778,26 +37900,6 @@ struct ClippedStandardScaler(Movable):
         """Each column's variance (``ddof=1``) (shape [d], F32)."""
         return self.member.attribute_f32(String("var_"))
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted ClippedStandardScaler of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -42811,7 +37913,7 @@ struct ClippedStandardScaler(Movable):
         return names^
 
 
-struct RegressOut(Movable):
+struct RegressOut(MojolearnModel, Movable):
     """Remove the part of every column explained by covariates"""
 
     var member: Member
@@ -42826,6 +37928,9 @@ struct RegressOut(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named RegressOut (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X, y -> self."""
@@ -42876,26 +37981,6 @@ struct RegressOut(Movable):
         """Each column's coefficients on the centered and scaled covariates (shape [c,d], F32)."""
         return self.member.attribute_f32(String("coef_"))
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted RegressOut of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -42909,7 +37994,7 @@ struct RegressOut(Movable):
         return names^
 
 
-struct HighlyVariableGenes(Movable):
+struct HighlyVariableGenes(MojolearnModel, Movable):
     """Keep the most variable genes of a single-cell count matrix"""
 
     var member: Member
@@ -42932,6 +38017,9 @@ struct HighlyVariableGenes(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named HighlyVariableGenes (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     def fit(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int) raises:
         """`fit`: X, y -> self."""
@@ -43018,29 +38106,9 @@ struct HighlyVariableGenes(Movable):
         """The number of batches that selected each gene (several batches, or ``'seurat_v3'``); empty when there is none (shape [d], I32)."""
         return self.member.attribute_as_f64(String("highly_variable_nbatches_"))
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted HighlyVariableGenes of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
     def classes_text(self) raises -> List[String]:
         """classes_ of a fit on TEXT labels: the labels sorted by code point, as Python sorts str."""
         return text_values(self.member.attribute("classes_"))
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
     def kernel_devices() -> List[String]:
@@ -43055,7 +38123,7 @@ struct HighlyVariableGenes(Movable):
         return names^
 
 
-struct LabelEncoder(Movable):
+struct LabelEncoder(MojolearnModel, Movable):
     """Encode target labels as integers ``0`` to ``n_classes - 1``"""
 
     var member: Member
@@ -43071,6 +38139,9 @@ struct LabelEncoder(Movable):
         """This estimator over a state the core made and named LabelEncoder (`load`, `clone`)."""
         self.member = wrapped^
 
+    def core_words(self) -> MemberWords:
+        return self.member.words()
+
     def numeric_mode_(self) raises -> String:
         """The numeric mode used by the fit (UTF-8 text)."""
         return self.member.attribute_text(String("numeric_mode_"))
@@ -43078,26 +38149,6 @@ struct LabelEncoder(Movable):
     def classes_(self) raises -> List[Float64]:
         """Sorted distinct labels (shape [k], the labels' dtype; as float64)."""
         return self.member.attribute_as_f64(String("classes_"))
-
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted LabelEncoder of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
     def kernel_devices() -> List[String]:
@@ -43112,7 +38163,7 @@ struct LabelEncoder(Movable):
         return names^
 
 
-struct LabelBinarizer(Movable):
+struct LabelBinarizer(MojolearnModel, Movable):
     """Binarize labels in a one-vs-all fashion"""
 
     var member: Member
@@ -43131,6 +38182,9 @@ struct LabelBinarizer(Movable):
         """This estimator over a state the core made and named LabelBinarizer (`load`, `clone`)."""
         self.member = wrapped^
 
+    def core_words(self) -> MemberWords:
+        return self.member.words()
+
     def inverse_transform(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float64]:
         """`inverse_transform`: X -> labels[n]."""
         return apply_float64(self.member, MEMBER_OP_INVERSE_TRANSFORM, x, rows, cols)
@@ -43147,26 +38201,6 @@ struct LabelBinarizer(Movable):
         """``'binary'`` for at most two classes, ``'multiclass'`` for more, ``'multilabel-indicator'`` for a 2-D indicator y (UTF-8 text)."""
         return self.member.attribute_text(String("y_type_"))
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted LabelBinarizer of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -43180,7 +38214,7 @@ struct LabelBinarizer(Movable):
         return names^
 
 
-struct MultiLabelBinarizer(Movable):
+struct MultiLabelBinarizer(MojolearnModel, Movable):
     """Convert sets of labels to a binary indicator matrix"""
 
     var member: Member
@@ -43198,6 +38232,9 @@ struct MultiLabelBinarizer(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named MultiLabelBinarizer (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     def fit(mut self, y: List[List[Float64]]) raises:
         """`fit`: y as its samples' label sets (one list of numbers per sample)."""
@@ -43237,26 +38274,6 @@ struct MultiLabelBinarizer(Movable):
         """Class labels: the sorted union of the labels seen in fit (shape [k], the labels' dtype; as float64)."""
         return self.member.attribute_as_f64(String("classes_"))
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted MultiLabelBinarizer of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -43270,7 +38287,7 @@ struct MultiLabelBinarizer(Movable):
         return names^
 
 
-struct Scrublet(Movable):
+struct Scrublet(MojolearnModel, Movable):
     """Detect doublets (two cells captured as one) in a single-cell count matrix"""
 
     var member: Member
@@ -43295,6 +38312,9 @@ struct Scrublet(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named Scrublet (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     def fit(mut self, x: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X -> self."""
@@ -43360,26 +38380,6 @@ struct Scrublet(Movable):
         """1 for a cell called a doublet, 0 otherwise (shape [n], I32)."""
         return self.member.attribute_as_f64(String("predicted_doublets_"))
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted Scrublet of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -43393,7 +38393,7 @@ struct Scrublet(Movable):
         return names^
 
 
-struct RandomStream(Movable):
+struct RandomStream(MojolearnModel, Movable):
     """A seeded counter-based random stream with NumPy Generator methods"""
 
     var member: Member
@@ -43411,6 +38411,9 @@ struct RandomStream(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named RandomStream (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     def random(mut self, *, size: Optional[Value] = None) raises -> NamedOutputs:
         """`random` (the Python method random) through the core's call_named: its RESULT's fields by name."""
@@ -43562,26 +38565,6 @@ struct RandomStream(Movable):
         """The draws made so far (the next draw's position) (shape scalar, I64)."""
         return self.member.attribute_int(String("counter_"))
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted RandomStream of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -43595,7 +38578,7 @@ struct RandomStream(Movable):
         return names^
 
 
-struct Sobol(Movable):
+struct Sobol(MojolearnModel, Movable):
     """Sobol' low-discrepancy points in [0, 1)^d, as scipy.stats.qmc.Sobol"""
 
     var member: Member
@@ -43617,6 +38600,9 @@ struct Sobol(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named Sobol (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     def random(mut self, *, n: Optional[Int] = None) raises -> NamedOutputs:
         """`random` (the Python method random) through the core's call_named: its RESULT's fields by name."""
@@ -43655,26 +38641,6 @@ struct Sobol(Movable):
         """The number of points drawn or skipped so far (shape scalar, I64)."""
         return self.member.attribute_int(String("num_generated"))
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted Sobol of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -43688,7 +38654,7 @@ struct Sobol(Movable):
         return names^
 
 
-struct Halton(Movable):
+struct Halton(MojolearnModel, Movable):
     """Halton low-discrepancy points in [0, 1)^d, as scipy.stats.qmc.Halton"""
 
     var member: Member
@@ -43709,6 +38675,9 @@ struct Halton(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named Halton (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     def random(mut self, *, n: Optional[Int] = None) raises -> NamedOutputs:
         """`random` (the Python method random) through the core's call_named: its RESULT's fields by name."""
@@ -43738,26 +38707,6 @@ struct Halton(Movable):
         """The number of points drawn or skipped so far (shape scalar, I64)."""
         return self.member.attribute_int(String("num_generated"))
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted Halton of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -43771,7 +38720,7 @@ struct Halton(Movable):
         return names^
 
 
-struct StandardScaler(Movable):
+struct StandardScaler(MojolearnModelFile, Movable):
     """Standardize features by removing the mean and scaling to unit variance"""
 
     var member: Member
@@ -43790,6 +38739,13 @@ struct StandardScaler(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named StandardScaler (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("StandardScaler")
 
     def fit(mut self, x: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X -> self."""
@@ -43853,35 +38809,6 @@ struct StandardScaler(Movable):
         return self.member.attribute_text(String("numeric_mode_"))
 
     @staticmethod
-    def load(bytes: List[UInt8]) raises -> Self:
-        """A fitted StandardScaler from a model file's bytes (format mojolearn-scaler-1) (`save`, or the Python package's save); a file of another class is refused in the core's words."""
-        return Self(wrapped=Member.load_as(bytes, String("StandardScaler")))
-
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted StandardScaler of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
-    def save(self) raises -> List[UInt8]:
-        """The model file's bytes (the Python package's format); `load` reads them back."""
-        return self.member.save()
-
-    @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
@@ -43894,7 +38821,7 @@ struct StandardScaler(Movable):
         return names^
 
 
-struct MinMaxScaler(Movable):
+struct MinMaxScaler(MojolearnModelFile, Movable):
     """Scale each feature to a given range"""
 
     var member: Member
@@ -43915,6 +38842,13 @@ struct MinMaxScaler(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named MinMaxScaler (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("MinMaxScaler")
 
     def fit(mut self, x: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X -> self."""
@@ -43991,35 +38925,6 @@ struct MinMaxScaler(Movable):
         return self.member.attribute_text(String("numeric_mode_"))
 
     @staticmethod
-    def load(bytes: List[UInt8]) raises -> Self:
-        """A fitted MinMaxScaler from a model file's bytes (format mojolearn-scaler-1) (`save`, or the Python package's save); a file of another class is refused in the core's words."""
-        return Self(wrapped=Member.load_as(bytes, String("MinMaxScaler")))
-
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted MinMaxScaler of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
-    def save(self) raises -> List[UInt8]:
-        """The model file's bytes (the Python package's format); `load` reads them back."""
-        return self.member.save()
-
-    @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
@@ -44032,7 +38937,7 @@ struct MinMaxScaler(Movable):
         return names^
 
 
-struct make_scorer(Movable):
+struct make_scorer(MojolearnModel, Movable):
     """Make a scorer from a supported Mojolearn metric function (scikit-learn's make_scorer)"""
 
     var member: Member
@@ -44083,25 +38988,8 @@ struct make_scorer(Movable):
         """This estimator over a state the core made and named make_scorer (`load`, `clone`)."""
         self.member = wrapped^
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted make_scorer of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     @staticmethod
     def kernel_devices() -> List[String]:
@@ -44116,7 +39004,7 @@ struct make_scorer(Movable):
         return names^
 
 
-struct VarianceThreshold(Movable):
+struct VarianceThreshold(MojolearnModel, Movable):
     """Feature selector that removes low-variance features"""
 
     var member: Member
@@ -44132,6 +39020,9 @@ struct VarianceThreshold(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named VarianceThreshold (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     def fit(mut self, x: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X -> self."""
@@ -44175,26 +39066,6 @@ struct VarianceThreshold(Movable):
         """Variance of each column (shape [d], F32)."""
         return self.member.attribute_f32(String("variances_"))
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted VarianceThreshold of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -44208,7 +39079,7 @@ struct VarianceThreshold(Movable):
         return names^
 
 
-struct SelectKBest(Movable):
+struct SelectKBest(MojolearnModel, Movable):
     """Select the features with the ``k`` highest scores"""
 
     var member: Member
@@ -44226,6 +39097,9 @@ struct SelectKBest(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named SelectKBest (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X, y -> self."""
@@ -44277,26 +39151,6 @@ struct SelectKBest(Movable):
         """The kept columns as 1 (kept) / 0 (dropped), one per input column (shape [d], F32)."""
         return self.member.attribute_f32(String("_support_mask"))
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted SelectKBest of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -44310,7 +39164,7 @@ struct SelectKBest(Movable):
         return names^
 
 
-struct CategoricalHMM(Movable):
+struct CategoricalHMM(MojolearnModel, Movable):
     """Hidden Markov model with categorical (discrete) emissions"""
 
     var member: Member
@@ -44338,6 +39192,9 @@ struct CategoricalHMM(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named CategoricalHMM (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     def fit(mut self, x: List[Float32], rows: Int, cols: Int, lengths: Optional[List[Float64]] = None) raises:
         """`fit`: X -> self."""
@@ -44399,26 +39256,6 @@ struct CategoricalHMM(Movable):
         """The fit's convergence monitor, its three fields read as attributes: Python's ConvergenceMonitor object, each field read once."""
         return ConvergenceMonitor(self.member.attribute_as_f64(String("monitor_history_")), self.member.attribute_as_f64(String("monitor_iter_")), self.member.attribute_as_f64(String("monitor_converged_")), self.member.get_param(String("tol")), self.member.get_param(String("n_iter")), self.member.get_param(String("verbose")))
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted CategoricalHMM of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -44432,7 +39269,7 @@ struct CategoricalHMM(Movable):
         return names^
 
 
-struct GaussianHMM(Movable):
+struct GaussianHMM(MojolearnModel, Movable):
     """Hidden Markov model with Gaussian emissions (diagonal or spherical covariances)"""
 
     var member: Member
@@ -44464,6 +39301,9 @@ struct GaussianHMM(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named GaussianHMM (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     def fit(mut self, x: List[Float32], rows: Int, cols: Int, lengths: Optional[List[Float64]] = None) raises:
         """`fit`: X -> self."""
@@ -44533,26 +39373,6 @@ struct GaussianHMM(Movable):
         """The fit's convergence monitor, its three fields read as attributes: Python's ConvergenceMonitor object, each field read once."""
         return ConvergenceMonitor(self.member.attribute_as_f64(String("monitor_history_")), self.member.attribute_as_f64(String("monitor_iter_")), self.member.attribute_as_f64(String("monitor_converged_")), self.member.get_param(String("tol")), self.member.get_param(String("n_iter")), self.member.get_param(String("verbose")))
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted GaussianHMM of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -44566,7 +39386,7 @@ struct GaussianHMM(Movable):
         return names^
 
 
-struct ParticleFilter(Movable):
+struct ParticleFilter(MojolearnModel, Movable):
     """Bootstrap or auxiliary particle filter on a built-in state-space model"""
 
     var member: Member
@@ -44589,6 +39409,9 @@ struct ParticleFilter(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named ParticleFilter (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     def filter(mut self, x: List[Float32], rows: Int, cols: Int) raises:
         """`filter`: X -> self."""
@@ -44626,26 +39449,6 @@ struct ParticleFilter(Movable):
         """Their log-weights, normalized so that their exponentials sum to one, one row per filter ((N,) for one filter) (shape [s,n], F64)."""
         return self.member.attribute_f64(String("lw_"))
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted ParticleFilter of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -44659,7 +39462,7 @@ struct ParticleFilter(Movable):
         return names^
 
 
-struct LinearGauss(Movable):
+struct LinearGauss(MojolearnModel, Movable):
     """The univariate linear Gaussian state-space model, as particles.state_space_models.LinearGauss"""
 
     var member: Member
@@ -44678,25 +39481,8 @@ struct LinearGauss(Movable):
         """This estimator over a state the core made and named LinearGauss (`load`, `clone`)."""
         self.member = wrapped^
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted LinearGauss of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     @staticmethod
     def kernel_devices() -> List[String]:
@@ -44711,7 +39497,7 @@ struct LinearGauss(Movable):
         return names^
 
 
-struct MVLinearGauss(Movable):
+struct MVLinearGauss(MojolearnModel, Movable):
     """The multivariate linear Gaussian state-space model, as particles.state_space_models.MVLinearGauss"""
 
     var member: Member
@@ -44738,25 +39524,8 @@ struct MVLinearGauss(Movable):
         """This estimator over a state the core made and named MVLinearGauss (`load`, `clone`)."""
         self.member = wrapped^
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted MVLinearGauss of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     @staticmethod
     def kernel_devices() -> List[String]:
@@ -44771,7 +39540,7 @@ struct MVLinearGauss(Movable):
         return names^
 
 
-struct StochVol(Movable):
+struct StochVol(MojolearnModel, Movable):
     """The stochastic volatility model, as particles.state_space_models.StochVol"""
 
     var member: Member
@@ -44789,25 +39558,8 @@ struct StochVol(Movable):
         """This estimator over a state the core made and named StochVol (`load`, `clone`)."""
         self.member = wrapped^
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted StochVol of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     @staticmethod
     def kernel_devices() -> List[String]:
@@ -44822,7 +39574,7 @@ struct StochVol(Movable):
         return names^
 
 
-struct BearingsOnly(Movable):
+struct BearingsOnly(MojolearnModel, Movable):
     """Bearings-only tracking of a target moving at nearly constant velocity in the plane"""
 
     var member: Member
@@ -44848,25 +39600,8 @@ struct BearingsOnly(Movable):
         """This estimator over a state the core made and named BearingsOnly (`load`, `clone`)."""
         self.member = wrapped^
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted BearingsOnly of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     @staticmethod
     def kernel_devices() -> List[String]:
@@ -44881,7 +39616,7 @@ struct BearingsOnly(Movable):
         return names^
 
 
-struct UserStateSpace(Movable):
+struct UserStateSpace(MojolearnModel, Movable):
     """A state-space model whose transition and observation are your own captured programs"""
 
     var member: Member
@@ -44902,25 +39637,8 @@ struct UserStateSpace(Movable):
         """This estimator over a state the core made and named UserStateSpace (`load`, `clone`)."""
         self.member = wrapped^
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted UserStateSpace of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     @staticmethod
     def kernel_devices() -> List[String]:
@@ -44935,7 +39653,7 @@ struct UserStateSpace(Movable):
         return names^
 
 
-struct LSTMRegressor(Movable):
+struct LSTMRegressor(MojolearnModel, Movable):
     """LSTM sequence regressor: recurrent layers under a linear head"""
 
     var member: Member
@@ -44977,6 +39695,9 @@ struct LSTMRegressor(Movable):
         """This estimator over a state the core made and named LSTMRegressor (`load`, `clone`)."""
         self.member = wrapped^
 
+    def core_words(self) -> MemberWords:
+        return self.member.words()
+
     def state_dict(mut self) raises -> NamedOutputs:
         """`state_dict` (the Python method state_dict) through the core's call_named: its RESULT's fields by name."""
         var keys = List[String]()
@@ -45025,26 +39746,6 @@ struct LSTMRegressor(Movable):
         """Number of input features (shape scalar, I64)."""
         return self.member.attribute_int(String("n_features_in_"))
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted LSTMRegressor of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -45058,7 +39759,7 @@ struct LSTMRegressor(Movable):
         return names^
 
 
-struct LSTMClassifier(Movable):
+struct LSTMClassifier(MojolearnModel, Movable):
     """LSTM sequence classifier: recurrent layers under a linear head"""
 
     var member: Member
@@ -45100,6 +39801,9 @@ struct LSTMClassifier(Movable):
         """This estimator over a state the core made and named LSTMClassifier (`load`, `clone`)."""
         self.member = wrapped^
 
+    def core_words(self) -> MemberWords:
+        return self.member.words()
+
     def state_dict(mut self) raises -> NamedOutputs:
         """`state_dict` (the Python method state_dict) through the core's call_named: its RESULT's fields by name."""
         var keys = List[String]()
@@ -45152,26 +39856,6 @@ struct LSTMClassifier(Movable):
         """Number of input features (shape scalar, I64)."""
         return self.member.attribute_int(String("n_features_in_"))
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted LSTMClassifier of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -45185,7 +39869,7 @@ struct LSTMClassifier(Movable):
         return names^
 
 
-struct GRURegressor(Movable):
+struct GRURegressor(MojolearnModel, Movable):
     """GRU sequence regressor: recurrent layers under a linear head"""
 
     var member: Member
@@ -45227,6 +39911,9 @@ struct GRURegressor(Movable):
         """This estimator over a state the core made and named GRURegressor (`load`, `clone`)."""
         self.member = wrapped^
 
+    def core_words(self) -> MemberWords:
+        return self.member.words()
+
     def state_dict(mut self) raises -> NamedOutputs:
         """`state_dict` (the Python method state_dict) through the core's call_named: its RESULT's fields by name."""
         var keys = List[String]()
@@ -45275,26 +39962,6 @@ struct GRURegressor(Movable):
         """Number of input features (shape scalar, I64)."""
         return self.member.attribute_int(String("n_features_in_"))
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted GRURegressor of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -45308,7 +39975,7 @@ struct GRURegressor(Movable):
         return names^
 
 
-struct GRUClassifier(Movable):
+struct GRUClassifier(MojolearnModel, Movable):
     """GRU sequence classifier: recurrent layers under a linear head"""
 
     var member: Member
@@ -45350,6 +40017,9 @@ struct GRUClassifier(Movable):
         """This estimator over a state the core made and named GRUClassifier (`load`, `clone`)."""
         self.member = wrapped^
 
+    def core_words(self) -> MemberWords:
+        return self.member.words()
+
     def state_dict(mut self) raises -> NamedOutputs:
         """`state_dict` (the Python method state_dict) through the core's call_named: its RESULT's fields by name."""
         var keys = List[String]()
@@ -45402,26 +40072,6 @@ struct GRUClassifier(Movable):
         """Number of input features (shape scalar, I64)."""
         return self.member.attribute_int(String("n_features_in_"))
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted GRUClassifier of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -45435,7 +40085,7 @@ struct GRUClassifier(Movable):
         return names^
 
 
-struct RNNRegressor(Movable):
+struct RNNRegressor(MojolearnModel, Movable):
     """Elman RNN sequence regressor: recurrent layers under a linear head"""
 
     var member: Member
@@ -45477,6 +40127,9 @@ struct RNNRegressor(Movable):
         """This estimator over a state the core made and named RNNRegressor (`load`, `clone`)."""
         self.member = wrapped^
 
+    def core_words(self) -> MemberWords:
+        return self.member.words()
+
     def state_dict(mut self) raises -> NamedOutputs:
         """`state_dict` (the Python method state_dict) through the core's call_named: its RESULT's fields by name."""
         var keys = List[String]()
@@ -45525,26 +40178,6 @@ struct RNNRegressor(Movable):
         """Number of input features (shape scalar, I64)."""
         return self.member.attribute_int(String("n_features_in_"))
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted RNNRegressor of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -45558,7 +40191,7 @@ struct RNNRegressor(Movable):
         return names^
 
 
-struct RNNClassifier(Movable):
+struct RNNClassifier(MojolearnModel, Movable):
     """Elman RNN sequence classifier: recurrent layers under a linear head"""
 
     var member: Member
@@ -45599,6 +40232,9 @@ struct RNNClassifier(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named RNNClassifier (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     def state_dict(mut self) raises -> NamedOutputs:
         """`state_dict` (the Python method state_dict) through the core's call_named: its RESULT's fields by name."""
@@ -45652,26 +40288,6 @@ struct RNNClassifier(Movable):
         """Number of input features (shape scalar, I64)."""
         return self.member.attribute_int(String("n_features_in_"))
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted RNNClassifier of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -45685,7 +40301,7 @@ struct RNNClassifier(Movable):
         return names^
 
 
-struct SGDClassifier(Movable):
+struct SGDClassifier(MojolearnModel, Movable):
     """Linear classifier fitted by stochastic gradient descent"""
 
     var member: Member
@@ -45724,6 +40340,9 @@ struct SGDClassifier(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named SGDClassifier (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     def fit(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int) raises:
         """`fit`: X, y -> self."""
@@ -45810,29 +40429,9 @@ struct SGDClassifier(Movable):
         """The number of features seen in `fit` (shape scalar, I64)."""
         return self.member.attribute_int(String("n_features_in_"))
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted SGDClassifier of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
     def classes_text(self) raises -> List[String]:
         """classes_ of a fit on TEXT labels: the labels sorted by code point, as Python sorts str."""
         return text_values(self.member.attribute("classes_"))
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
     def kernel_devices() -> List[String]:
@@ -45847,7 +40446,7 @@ struct SGDClassifier(Movable):
         return names^
 
 
-struct SGDRegressor(Movable):
+struct SGDRegressor(MojolearnModel, Movable):
     """Linear regressor fitted by stochastic gradient descent"""
 
     var member: Member
@@ -45884,6 +40483,9 @@ struct SGDRegressor(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named SGDRegressor (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X, y -> self."""
@@ -45926,26 +40528,6 @@ struct SGDRegressor(Movable):
         """The number of features seen in `fit` (shape scalar, I64)."""
         return self.member.attribute_int(String("n_features_in_"))
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted SGDRegressor of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -45959,7 +40541,7 @@ struct SGDRegressor(Movable):
         return names^
 
 
-struct Perceptron(Movable):
+struct Perceptron(MojolearnModel, Movable):
     """The perceptron: a linear classifier updated on its mistakes"""
 
     var member: Member
@@ -45993,6 +40575,9 @@ struct Perceptron(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named Perceptron (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     def fit(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int) raises:
         """`fit`: X, y -> self."""
@@ -46075,29 +40660,9 @@ struct Perceptron(Movable):
         """The number of features seen in `fit` (shape scalar, I64)."""
         return self.member.attribute_int(String("n_features_in_"))
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted Perceptron of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
     def classes_text(self) raises -> List[String]:
         """classes_ of a fit on TEXT labels: the labels sorted by code point, as Python sorts str."""
         return text_values(self.member.attribute("classes_"))
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
     def kernel_devices() -> List[String]:
@@ -46112,7 +40677,7 @@ struct Perceptron(Movable):
         return names^
 
 
-struct PassiveAggressiveClassifier(Movable):
+struct PassiveAggressiveClassifier(MojolearnModel, Movable):
     """Passive-aggressive linear classifier"""
 
     var member: Member
@@ -46146,6 +40711,9 @@ struct PassiveAggressiveClassifier(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named PassiveAggressiveClassifier (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     def fit(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int) raises:
         """`fit`: X, y -> self."""
@@ -46216,29 +40784,9 @@ struct PassiveAggressiveClassifier(Movable):
         """The number of features seen in `fit` (shape scalar, I64)."""
         return self.member.attribute_int(String("n_features_in_"))
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted PassiveAggressiveClassifier of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
     def classes_text(self) raises -> List[String]:
         """classes_ of a fit on TEXT labels: the labels sorted by code point, as Python sorts str."""
         return text_values(self.member.attribute("classes_"))
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
     def kernel_devices() -> List[String]:
@@ -46253,7 +40801,7 @@ struct PassiveAggressiveClassifier(Movable):
         return names^
 
 
-struct PassiveAggressiveRegressor(Movable):
+struct PassiveAggressiveRegressor(MojolearnModel, Movable):
     """Passive-aggressive linear regressor"""
 
     var member: Member
@@ -46286,6 +40834,9 @@ struct PassiveAggressiveRegressor(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named PassiveAggressiveRegressor (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X, y -> self."""
@@ -46324,26 +40875,6 @@ struct PassiveAggressiveRegressor(Movable):
         """The number of features seen in `fit` (shape scalar, I64)."""
         return self.member.attribute_int(String("n_features_in_"))
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted PassiveAggressiveRegressor of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -46357,7 +40888,7 @@ struct PassiveAggressiveRegressor(Movable):
         return names^
 
 
-struct SGDOneClassSVM(Movable):
+struct SGDOneClassSVM(MojolearnModel, Movable):
     """Linear one-class SVM fitted by stochastic gradient descent"""
 
     var member: Member
@@ -46387,6 +40918,9 @@ struct SGDOneClassSVM(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named SGDOneClassSVM (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     def fit(mut self, x: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X -> self."""
@@ -46433,26 +40967,6 @@ struct SGDOneClassSVM(Movable):
         """The number of features seen in `fit` (shape scalar, I64)."""
         return self.member.attribute_int(String("n_features_in_"))
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted SGDOneClassSVM of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -46466,7 +40980,7 @@ struct SGDOneClassSVM(Movable):
         return names^
 
 
-struct Pelt(Movable):
+struct Pelt(MojolearnModel, Movable):
     """Change-point detection by PELT (Killick et al. 2012), as ruptures.Pelt"""
 
     var member: Member
@@ -46485,6 +40999,9 @@ struct Pelt(Movable):
         """This estimator over a state the core made and named Pelt (`load`, `clone`)."""
         self.member = wrapped^
 
+    def core_words(self) -> MemberWords:
+        return self.member.words()
+
     def predict(mut self, *, pen: Optional[Float64] = None) raises -> NamedOutputs:
         """`predict` (the Python method predict) through the core's call_named: its RESULT's fields by name."""
         var keys = List[String]()
@@ -46497,26 +41014,6 @@ struct Pelt(Movable):
     def _signal(self) raises -> List[Float64]:
         """The signal kept by fit, float64 (shape [n,d], F64)."""
         return self.member.attribute_f64(String("_signal"))
-
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted Pelt of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
     def kernel_devices() -> List[String]:
@@ -46531,7 +41028,7 @@ struct Pelt(Movable):
         return names^
 
 
-struct WaveletPacket(Movable):
+struct WaveletPacket(MojolearnModel, Movable):
     """Wavelet packet decomposition tree, as pywt.WaveletPacket"""
 
     var member: Member
@@ -46552,6 +41049,9 @@ struct WaveletPacket(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named WaveletPacket (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     def get_level(mut self, *, level: Optional[Int] = None, order: Optional[String] = None, decompose: Optional[Bool] = None) raises -> NamedOutputs:
         """`get_level` (the Python method get_level) through the core's call_named: its RESULT's fields by name."""
@@ -46606,26 +41106,6 @@ struct WaveletPacket(Movable):
         """Every node's coefficients of levels 1 to maxlevel, level by level in natural order (float32) (shape [m], F32)."""
         return self.member.attribute_f32(String("_coeffs"))
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted WaveletPacket of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -46639,7 +41119,7 @@ struct WaveletPacket(Movable):
         return names^
 
 
-struct SpectralClustering(Movable):
+struct SpectralClustering(MojolearnModelFile, Movable):
     """Spectral clustering on a graph affinity"""
 
     var member: Member
@@ -46670,6 +41150,13 @@ struct SpectralClustering(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named SpectralClustering (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("SpectralClustering")
 
     def fit(mut self, x: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X -> self."""
@@ -46728,35 +41215,6 @@ struct SpectralClustering(Movable):
         return self.member.attribute_int(String("n_features_in_"))
 
     @staticmethod
-    def load(bytes: List[UInt8]) raises -> Self:
-        """A fitted SpectralClustering from a model file's bytes (format mojolearn-spectral-1) (`save`, or the Python package's save); a file of another class is refused in the core's words."""
-        return Self(wrapped=Member.load_as(bytes, String("SpectralClustering")))
-
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted SpectralClustering of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
-    def save(self) raises -> List[UInt8]:
-        """The model file's bytes (the Python package's format); `load` reads them back."""
-        return self.member.save()
-
-    @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
@@ -46769,7 +41227,7 @@ struct SpectralClustering(Movable):
         return names^
 
 
-struct SpectralEmbedding(Movable):
+struct SpectralEmbedding(MojolearnModel, Movable):
     """Spectral embedding for non-linear dimensionality reduction"""
 
     var member: Member
@@ -46793,6 +41251,9 @@ struct SpectralEmbedding(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named SpectralEmbedding (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     def fit(mut self, x: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X -> self."""
@@ -46822,26 +41283,6 @@ struct SpectralEmbedding(Movable):
         """Number of features seen in `fit` (shape scalar, I64)."""
         return self.member.attribute_int(String("n_features_in_"))
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted SpectralEmbedding of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -46855,7 +41296,7 @@ struct SpectralEmbedding(Movable):
         return names^
 
 
-struct DiffusionMap(Movable):
+struct DiffusionMap(MojolearnModel, Movable):
     """Diffusion map embedding of a weighted neighbor graph"""
 
     var member: Member
@@ -46871,6 +41312,9 @@ struct DiffusionMap(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named DiffusionMap (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     def fit(mut self, x: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X -> self."""
@@ -46907,26 +41351,6 @@ struct DiffusionMap(Movable):
         """Number of nodes of the graph (shape scalar, I64)."""
         return self.member.attribute_int(String("n_features_in_"))
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted DiffusionMap of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -46940,7 +41364,7 @@ struct DiffusionMap(Movable):
         return names^
 
 
-struct KFold(Movable):
+struct KFold(MojolearnModel, Movable):
     """K-fold cross-validator"""
 
     var member: Member
@@ -46959,25 +41383,8 @@ struct KFold(Movable):
         """This estimator over a state the core made and named KFold (`load`, `clone`)."""
         self.member = wrapped^
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted KFold of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     @staticmethod
     def kernel_devices() -> List[String]:
@@ -46992,7 +41399,7 @@ struct KFold(Movable):
         return names^
 
 
-struct StratifiedKFold(Movable):
+struct StratifiedKFold(MojolearnModel, Movable):
     """Stratified k-fold cross-validator"""
 
     var member: Member
@@ -47011,25 +41418,8 @@ struct StratifiedKFold(Movable):
         """This estimator over a state the core made and named StratifiedKFold (`load`, `clone`)."""
         self.member = wrapped^
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted StratifiedKFold of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     @staticmethod
     def kernel_devices() -> List[String]:
@@ -47044,7 +41434,7 @@ struct StratifiedKFold(Movable):
         return names^
 
 
-struct GroupKFold(Movable):
+struct GroupKFold(MojolearnModel, Movable):
     """K-fold cross-validator that keeps each group in a single fold"""
 
     var member: Member
@@ -47063,25 +41453,8 @@ struct GroupKFold(Movable):
         """This estimator over a state the core made and named GroupKFold (`load`, `clone`)."""
         self.member = wrapped^
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted GroupKFold of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     @staticmethod
     def kernel_devices() -> List[String]:
@@ -47096,7 +41469,7 @@ struct GroupKFold(Movable):
         return names^
 
 
-struct StratifiedGroupKFold(Movable):
+struct StratifiedGroupKFold(MojolearnModel, Movable):
     """Stratified k-fold cross-validator that keeps each group in a single fold"""
 
     var member: Member
@@ -47115,25 +41488,8 @@ struct StratifiedGroupKFold(Movable):
         """This estimator over a state the core made and named StratifiedGroupKFold (`load`, `clone`)."""
         self.member = wrapped^
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted StratifiedGroupKFold of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     @staticmethod
     def kernel_devices() -> List[String]:
@@ -47148,7 +41504,7 @@ struct StratifiedGroupKFold(Movable):
         return names^
 
 
-struct TimeSeriesSplit(Movable):
+struct TimeSeriesSplit(MojolearnModel, Movable):
     """Time-series cross-validator with expanding training windows"""
 
     var member: Member
@@ -47168,25 +41524,8 @@ struct TimeSeriesSplit(Movable):
         """This estimator over a state the core made and named TimeSeriesSplit (`load`, `clone`)."""
         self.member = wrapped^
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted TimeSeriesSplit of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     @staticmethod
     def kernel_devices() -> List[String]:
@@ -47201,7 +41540,7 @@ struct TimeSeriesSplit(Movable):
         return names^
 
 
-struct LeaveOneOut(Movable):
+struct LeaveOneOut(MojolearnModel, Movable):
     """Leave-one-out cross-validator"""
 
     var member: Member
@@ -47217,25 +41556,8 @@ struct LeaveOneOut(Movable):
         """This estimator over a state the core made and named LeaveOneOut (`load`, `clone`)."""
         self.member = wrapped^
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted LeaveOneOut of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     @staticmethod
     def kernel_devices() -> List[String]:
@@ -47250,7 +41572,7 @@ struct LeaveOneOut(Movable):
         return names^
 
 
-struct LeavePOut(Movable):
+struct LeavePOut(MojolearnModel, Movable):
     """Leave-P-out cross-validator"""
 
     var member: Member
@@ -47267,6 +41589,9 @@ struct LeavePOut(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named LeavePOut (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     def split_window(mut self, x: List[Float32], rows: Int, cols: Int, *, start: Optional[Int] = None, count: Optional[Int] = None) raises -> NamedOutputs:
         """`split_window` (the Python method split_window) through the core's call_named: its RESULT's fields by name."""
@@ -47285,26 +41610,6 @@ struct LeavePOut(Movable):
         var answer = self.member.call_named(MEMBER_OP_SCORE, -1, f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), List[String](), List[SchemaValue](), MemberMatrix(), MemberMatrix())
         return Windows(count_value(answer, String("n_splits")), 4096, MEMBER_OP_TRANSFORM, 1)
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted LeavePOut of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -47318,7 +41623,7 @@ struct LeavePOut(Movable):
         return names^
 
 
-struct LeaveOneGroupOut(Movable):
+struct LeaveOneGroupOut(MojolearnModel, Movable):
     """Leave-one-group-out cross-validator"""
 
     var member: Member
@@ -47334,25 +41639,8 @@ struct LeaveOneGroupOut(Movable):
         """This estimator over a state the core made and named LeaveOneGroupOut (`load`, `clone`)."""
         self.member = wrapped^
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted LeaveOneGroupOut of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     @staticmethod
     def kernel_devices() -> List[String]:
@@ -47367,7 +41655,7 @@ struct LeaveOneGroupOut(Movable):
         return names^
 
 
-struct LeavePGroupsOut(Movable):
+struct LeavePGroupsOut(MojolearnModel, Movable):
     """Leave-P-groups-out cross-validator"""
 
     var member: Member
@@ -47385,25 +41673,8 @@ struct LeavePGroupsOut(Movable):
         """This estimator over a state the core made and named LeavePGroupsOut (`load`, `clone`)."""
         self.member = wrapped^
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted LeavePGroupsOut of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     @staticmethod
     def kernel_devices() -> List[String]:
@@ -47418,7 +41689,7 @@ struct LeavePGroupsOut(Movable):
         return names^
 
 
-struct PredefinedSplit(Movable):
+struct PredefinedSplit(MojolearnModel, Movable):
     """Cross-validator with user-defined folds"""
 
     var member: Member
@@ -47434,25 +41705,8 @@ struct PredefinedSplit(Movable):
         """This estimator over a state the core made and named PredefinedSplit (`load`, `clone`)."""
         self.member = wrapped^
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted PredefinedSplit of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     @staticmethod
     def kernel_devices() -> List[String]:
@@ -47467,7 +41721,7 @@ struct PredefinedSplit(Movable):
         return names^
 
 
-struct _IterableCV(Movable):
+struct _IterableCV(MojolearnModel, Movable):
     """Cross-validator over precomputed (train, test) index pairs, as check_cv wraps a list or tuple of pairs"""
 
     var member: Member
@@ -47483,25 +41737,8 @@ struct _IterableCV(Movable):
         """This estimator over a state the core made and named _IterableCV (`load`, `clone`)."""
         self.member = wrapped^
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted _IterableCV of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     @staticmethod
     def kernel_devices() -> List[String]:
@@ -47516,7 +41753,7 @@ struct _IterableCV(Movable):
         return names^
 
 
-struct ShuffleSplit(Movable):
+struct ShuffleSplit(MojolearnModel, Movable):
     """Random permutation cross-validator"""
 
     var member: Member
@@ -47538,25 +41775,8 @@ struct ShuffleSplit(Movable):
         """This estimator over a state the core made and named ShuffleSplit (`load`, `clone`)."""
         self.member = wrapped^
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted ShuffleSplit of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     @staticmethod
     def kernel_devices() -> List[String]:
@@ -47571,7 +41791,7 @@ struct ShuffleSplit(Movable):
         return names^
 
 
-struct GroupShuffleSplit(Movable):
+struct GroupShuffleSplit(MojolearnModel, Movable):
     """Shuffle-split cross-validator over groups"""
 
     var member: Member
@@ -47593,25 +41813,8 @@ struct GroupShuffleSplit(Movable):
         """This estimator over a state the core made and named GroupShuffleSplit (`load`, `clone`)."""
         self.member = wrapped^
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted GroupShuffleSplit of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     @staticmethod
     def kernel_devices() -> List[String]:
@@ -47626,7 +41829,7 @@ struct GroupShuffleSplit(Movable):
         return names^
 
 
-struct StratifiedShuffleSplit(Movable):
+struct StratifiedShuffleSplit(MojolearnModel, Movable):
     """Stratified random-permutation cross-validator"""
 
     var member: Member
@@ -47648,25 +41851,8 @@ struct StratifiedShuffleSplit(Movable):
         """This estimator over a state the core made and named StratifiedShuffleSplit (`load`, `clone`)."""
         self.member = wrapped^
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted StratifiedShuffleSplit of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     @staticmethod
     def kernel_devices() -> List[String]:
@@ -47681,7 +41867,7 @@ struct StratifiedShuffleSplit(Movable):
         return names^
 
 
-struct RepeatedKFold(Movable):
+struct RepeatedKFold(MojolearnModel, Movable):
     """Repeated k-fold cross-validator"""
 
     var member: Member
@@ -47700,25 +41886,8 @@ struct RepeatedKFold(Movable):
         """This estimator over a state the core made and named RepeatedKFold (`load`, `clone`)."""
         self.member = wrapped^
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted RepeatedKFold of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     @staticmethod
     def kernel_devices() -> List[String]:
@@ -47733,7 +41902,7 @@ struct RepeatedKFold(Movable):
         return names^
 
 
-struct RepeatedStratifiedKFold(Movable):
+struct RepeatedStratifiedKFold(MojolearnModel, Movable):
     """Repeated stratified k-fold cross-validator"""
 
     var member: Member
@@ -47752,25 +41921,8 @@ struct RepeatedStratifiedKFold(Movable):
         """This estimator over a state the core made and named RepeatedStratifiedKFold (`load`, `clone`)."""
         self.member = wrapped^
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted RepeatedStratifiedKFold of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     @staticmethod
     def kernel_devices() -> List[String]:
@@ -47785,7 +41937,7 @@ struct RepeatedStratifiedKFold(Movable):
         return names^
 
 
-struct ParameterGrid(Movable):
+struct ParameterGrid(MojolearnModel, Movable):
     """Grid of parameter combinations, iterated as dicts"""
 
     var member: Member
@@ -47799,6 +41951,9 @@ struct ParameterGrid(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named ParameterGrid (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     def __len__(mut self) raises -> Int:
         """`__len__` (the Python method __len__) through the core's call_named: its number."""
@@ -47820,26 +41975,6 @@ struct ParameterGrid(Movable):
         values.append(named_int(ind))
         return self.member.call_named(MEMBER_OP_TRANSFORM, 0, MemberMatrix(), MemberMatrix(), MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix())
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted ParameterGrid of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -47853,7 +41988,7 @@ struct ParameterGrid(Movable):
         return names^
 
 
-struct ParameterSampler(Movable):
+struct ParameterSampler(MojolearnModel, Movable):
     """Random sample of parameter combinations, iterated as dicts"""
 
     var member: Member
@@ -47871,6 +42006,9 @@ struct ParameterSampler(Movable):
         """This estimator over a state the core made and named ParameterSampler (`load`, `clone`)."""
         self.member = wrapped^
 
+    def core_words(self) -> MemberWords:
+        return self.member.words()
+
     def __len__(mut self) raises -> Int:
         """`__len__` (the Python method __len__) through the core's call_named: its number."""
         var keys = List[String]()
@@ -47882,26 +42020,6 @@ struct ParameterSampler(Movable):
         var keys = List[String]()
         var values = List[SchemaValue]()
         return self.member.call_named(MEMBER_OP_TRANSFORM, -1, MemberMatrix(), MemberMatrix(), MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix())
-
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted ParameterSampler of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
     def kernel_devices() -> List[String]:
@@ -47916,7 +42034,7 @@ struct ParameterSampler(Movable):
         return names^
 
 
-struct PermutationMethod(Movable):
+struct PermutationMethod(MojolearnModel, Movable):
     """Configuration of a permutation version of a hypothesis test"""
 
     var member: Member
@@ -47936,25 +42054,8 @@ struct PermutationMethod(Movable):
         """This estimator over a state the core made and named PermutationMethod (`load`, `clone`)."""
         self.member = wrapped^
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted PermutationMethod of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     @staticmethod
     def kernel_devices() -> List[String]:
@@ -47969,7 +42070,7 @@ struct PermutationMethod(Movable):
         return names^
 
 
-struct MonteCarloMethod(Movable):
+struct MonteCarloMethod(MojolearnModel, Movable):
     """Configuration of a Monte Carlo version of a hypothesis test"""
 
     var member: Member
@@ -47987,25 +42088,8 @@ struct MonteCarloMethod(Movable):
         """This estimator over a state the core made and named MonteCarloMethod (`load`, `clone`)."""
         self.member = wrapped^
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted MonteCarloMethod of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     @staticmethod
     def kernel_devices() -> List[String]:
@@ -48020,7 +42104,7 @@ struct MonteCarloMethod(Movable):
         return names^
 
 
-struct KalmanFilter(Movable):
+struct KalmanFilter(MojolearnModel, Movable):
     """Kalman filter and Rauch-Tung-Striebel smoother for a linear-Gaussian state-space model"""
 
     var member: Member
@@ -48056,6 +42140,9 @@ struct KalmanFilter(Movable):
         """This estimator over a state the core made and named KalmanFilter (`load`, `clone`)."""
         self.member = wrapped^
 
+    def core_words(self) -> MemberWords:
+        return self.member.words()
+
     def filter(mut self, x: List[Float32], rows: Int, cols: Int) raises -> NamedOutputs:
         """`filter` (the Python method filter) through the core's call_named: its RESULT's fields by name."""
         var keys = List[String]()
@@ -48080,26 +42167,6 @@ struct KalmanFilter(Movable):
         var values = List[SchemaValue]()
         return self.member.call_named(MEMBER_OP_PREDICT, 3, f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix())
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted KalmanFilter of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -48113,7 +42180,7 @@ struct KalmanFilter(Movable):
         return names^
 
 
-struct ExtendedKalmanFilter(Movable):
+struct ExtendedKalmanFilter(MojolearnModel, Movable):
     """Extended Kalman filter for the built-in tracking models"""
 
     var member: Member
@@ -48143,6 +42210,9 @@ struct ExtendedKalmanFilter(Movable):
         """This estimator over a state the core made and named ExtendedKalmanFilter (`load`, `clone`)."""
         self.member = wrapped^
 
+    def core_words(self) -> MemberWords:
+        return self.member.words()
+
     def filter(mut self, x: List[Float32], rows: Int, cols: Int) raises -> NamedOutputs:
         """`filter` (the Python method filter) through the core's call_named: its RESULT's fields by name."""
         var keys = List[String]()
@@ -48154,26 +42224,6 @@ struct ExtendedKalmanFilter(Movable):
         var keys = List[String]()
         var values = List[SchemaValue]()
         return self.member.call_named(MEMBER_OP_PREDICT, 2, f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix())
-
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted ExtendedKalmanFilter of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
     def kernel_devices() -> List[String]:
@@ -48188,7 +42238,7 @@ struct ExtendedKalmanFilter(Movable):
         return names^
 
 
-struct UnscentedKalmanFilter(Movable):
+struct UnscentedKalmanFilter(MojolearnModel, Movable):
     """Unscented Kalman filter for the built-in tracking models"""
 
     var member: Member
@@ -48221,6 +42271,9 @@ struct UnscentedKalmanFilter(Movable):
         """This estimator over a state the core made and named UnscentedKalmanFilter (`load`, `clone`)."""
         self.member = wrapped^
 
+    def core_words(self) -> MemberWords:
+        return self.member.words()
+
     def filter(mut self, x: List[Float32], rows: Int, cols: Int) raises -> NamedOutputs:
         """`filter` (the Python method filter) through the core's call_named: its RESULT's fields by name."""
         var keys = List[String]()
@@ -48232,26 +42285,6 @@ struct UnscentedKalmanFilter(Movable):
         var keys = List[String]()
         var values = List[SchemaValue]()
         return self.member.call_named(MEMBER_OP_PREDICT, 2, f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix())
-
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted UnscentedKalmanFilter of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
     def kernel_devices() -> List[String]:
@@ -48266,7 +42299,7 @@ struct UnscentedKalmanFilter(Movable):
         return names^
 
 
-struct UnobservedComponents(Movable):
+struct UnobservedComponents(MojolearnModel, Movable):
     """Structural time-series model: level, trend and seasonal components, fitted by maximum likelihood"""
 
     var member: Member
@@ -48305,6 +42338,9 @@ struct UnobservedComponents(Movable):
         """This estimator over a state the core made and named UnobservedComponents (`load`, `clone`)."""
         self.member = wrapped^
 
+    def core_words(self) -> MemberWords:
+        return self.member.words()
+
     def params(self) raises -> List[Float32]:
         """The fitted variances per series, in the order of param_names ((n_params,) in Python for one series) (shape [s,k], F32)."""
         return self.member.attribute_f32(String("params"))
@@ -48341,26 +42377,6 @@ struct UnobservedComponents(Movable):
         """Their covariances, (n_series * k_states * k_states) x nobs row-major as Python's (k_states, k_states, nobs) or (n_series, k_states, k_states, nobs) (shape [r,o], F32)."""
         return self.member.attribute_f32(String("smoothed_state_cov"))
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted UnobservedComponents of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -48374,7 +42390,7 @@ struct UnobservedComponents(Movable):
         return names^
 
 
-struct KaplanMeierFitter(Movable):
+struct KaplanMeierFitter(MojolearnModel, Movable):
     """Kaplan-Meier estimate of a survival function, with Greenwood's variance and a pointwise band (lifelines' KaplanMeierFitter)"""
 
     var member: Member
@@ -48392,6 +42408,9 @@ struct KaplanMeierFitter(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named KaplanMeierFitter (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     def predict(mut self, x: List[Float32], rows: Int, cols: Int, *, interpolate: Optional[Bool] = None) raises -> NamedOutputs:
         """`predict` (the Python method predict) through the core's call_named: its RESULT's fields by name."""
@@ -48498,26 +42517,6 @@ struct KaplanMeierFitter(Movable):
         """Name of the estimate (UTF-8 text)."""
         return self.member.attribute_text(String("label_"))
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted KaplanMeierFitter of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -48531,7 +42530,7 @@ struct KaplanMeierFitter(Movable):
         return names^
 
 
-struct CoxPHFitter(Movable):
+struct CoxPHFitter(MojolearnModel, Movable):
     """Cox proportional hazards regression (lifelines' CoxPHFitter): Newton-Raphson on the standardized covariates, Breslow's baseline"""
 
     var member: Member
@@ -48558,6 +42557,9 @@ struct CoxPHFitter(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named CoxPHFitter (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, event_observed: Optional[List[Float64]] = None, *, strata: Optional[List[Float64]] = None, weights: Optional[List[Float64]] = None, cluster: Optional[List[Float64]] = None, robust: Optional[Bool] = None, initial_point: Optional[List[Float64]] = None, timeline: Optional[List[Float64]] = None, entry: Optional[List[Float64]] = None, show_progress: Optional[Bool] = None, batch_mode: Optional[Value] = None) raises:
         """`fit`: X, y -> self."""
@@ -48764,26 +42766,6 @@ struct CoxPHFitter(Movable):
         """Whether the standard errors are the robust (sandwich) ones (a scalar, BOOL, as float64)."""
         return self.member.attribute_as_f64(String("robust_"))[0]
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted CoxPHFitter of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -48797,7 +42779,7 @@ struct CoxPHFitter(Movable):
         return names^
 
 
-struct AalenJohansenFitter(Movable):
+struct AalenJohansenFitter(MojolearnModel, Movable):
     """Aalen-Johansen estimate of the cumulative incidence of one cause among competing risks (lifelines' AalenJohansenFitter)"""
 
     var member: Member
@@ -48816,6 +42798,9 @@ struct AalenJohansenFitter(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named AalenJohansenFitter (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     def cumulative_density_at_times(mut self, x: List[Float32], rows: Int, cols: Int, *, label: Optional[String] = None) raises -> NamedOutputs:
         """`cumulative_density_at_times` (the Python method cumulative_density_at_times) through the core's call_named: its RESULT's fields by name."""
@@ -48870,26 +42855,6 @@ struct AalenJohansenFitter(Movable):
         """Name of the estimate (UTF-8 text)."""
         return self.member.attribute_text(String("label_"))
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted AalenJohansenFitter of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -48903,7 +42868,7 @@ struct AalenJohansenFitter(Movable):
         return names^
 
 
-struct FineGrayFitter(Movable):
+struct FineGrayFitter(MojolearnModel, Movable):
     """Fine-Gray proportional subdistribution hazards regression for one cause among competing risks"""
 
     var member: Member
@@ -48922,6 +42887,9 @@ struct FineGrayFitter(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named FineGrayFitter (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, event_observed: Optional[List[Float64]] = None, event_of_interest: Optional[Int] = None, *, weights: Optional[List[Float64]] = None, robust: Optional[Bool] = None) raises:
         """`fit`: X, y -> self."""
@@ -49066,26 +43034,6 @@ struct FineGrayFitter(Movable):
         """Jumps of the censoring distribution the weights follow (shape scalar, I64)."""
         return self.member.attribute_int(String("censoring_jumps_"))
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted FineGrayFitter of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -49099,7 +43047,7 @@ struct FineGrayFitter(Movable):
         return names^
 
 
-struct CauseSpecificCoxFitter(Movable):
+struct CauseSpecificCoxFitter(MojolearnModel, Movable):
     """Cause-specific Cox proportional hazards models for competing risks: one Cox model per cause"""
 
     var member: Member
@@ -49118,6 +43066,9 @@ struct CauseSpecificCoxFitter(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named CauseSpecificCoxFitter (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, event_observed: Optional[List[Float64]] = None, *, weights: Optional[List[Float64]] = None, entry: Optional[List[Float64]] = None, robust: Optional[Bool] = None) raises:
         """`fit`: X, y -> self."""
@@ -49177,26 +43128,6 @@ struct CauseSpecificCoxFitter(Movable):
         """The keys of Python's dict fitters_: the values of causes_, in the order of fitters_'s items."""
         return self.member.attribute_ints(String("causes_"))
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted CauseSpecificCoxFitter of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -49210,7 +43141,7 @@ struct CauseSpecificCoxFitter(Movable):
         return names^
 
 
-struct WeibullAFTFitter(Movable):
+struct WeibullAFTFitter(MojolearnModel, Movable):
     """Weibull accelerated failure time regression"""
 
     var member: Member
@@ -49230,6 +43161,9 @@ struct WeibullAFTFitter(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named WeibullAFTFitter (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, event_observed: Optional[List[Float64]] = None, *, weights: Optional[List[Float64]] = None, ancillary: Optional[Value] = None, initial_point: Optional[List[Float64]] = None) raises:
         """`fit`: X, y -> self."""
@@ -49356,26 +43290,6 @@ struct WeibullAFTFitter(Movable):
         """Covariates (shape scalar, I64)."""
         return self.member.attribute_int(String("n_features_in_"))
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted WeibullAFTFitter of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -49389,7 +43303,7 @@ struct WeibullAFTFitter(Movable):
         return names^
 
 
-struct ExponentialAFTFitter(Movable):
+struct ExponentialAFTFitter(MojolearnModel, Movable):
     """Exponential accelerated failure time regression (the Weibull model with its shape fixed at 1)"""
 
     var member: Member
@@ -49409,6 +43323,9 @@ struct ExponentialAFTFitter(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named ExponentialAFTFitter (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, event_observed: Optional[List[Float64]] = None, *, weights: Optional[List[Float64]] = None, ancillary: Optional[Value] = None, initial_point: Optional[List[Float64]] = None) raises:
         """`fit`: X, y -> self."""
@@ -49535,26 +43452,6 @@ struct ExponentialAFTFitter(Movable):
         """Covariates (shape scalar, I64)."""
         return self.member.attribute_int(String("n_features_in_"))
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted ExponentialAFTFitter of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -49568,7 +43465,7 @@ struct ExponentialAFTFitter(Movable):
         return names^
 
 
-struct LogNormalAFTFitter(Movable):
+struct LogNormalAFTFitter(MojolearnModel, Movable):
     """Log-normal accelerated failure time regression"""
 
     var member: Member
@@ -49588,6 +43485,9 @@ struct LogNormalAFTFitter(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named LogNormalAFTFitter (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, event_observed: Optional[List[Float64]] = None, *, weights: Optional[List[Float64]] = None, ancillary: Optional[Value] = None, initial_point: Optional[List[Float64]] = None) raises:
         """`fit`: X, y -> self."""
@@ -49714,26 +43614,6 @@ struct LogNormalAFTFitter(Movable):
         """Covariates (shape scalar, I64)."""
         return self.member.attribute_int(String("n_features_in_"))
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted LogNormalAFTFitter of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -49747,7 +43627,7 @@ struct LogNormalAFTFitter(Movable):
         return names^
 
 
-struct LogLogisticAFTFitter(Movable):
+struct LogLogisticAFTFitter(MojolearnModel, Movable):
     """Log-logistic accelerated failure time regression"""
 
     var member: Member
@@ -49767,6 +43647,9 @@ struct LogLogisticAFTFitter(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named LogLogisticAFTFitter (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, event_observed: Optional[List[Float64]] = None, *, weights: Optional[List[Float64]] = None, ancillary: Optional[Value] = None, initial_point: Optional[List[Float64]] = None) raises:
         """`fit`: X, y -> self."""
@@ -49893,26 +43776,6 @@ struct LogLogisticAFTFitter(Movable):
         """Covariates (shape scalar, I64)."""
         return self.member.attribute_int(String("n_features_in_"))
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted LogLogisticAFTFitter of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -49926,7 +43789,7 @@ struct LogLogisticAFTFitter(Movable):
         return names^
 
 
-struct RandomSurvivalForest(Movable):
+struct RandomSurvivalForest(MojolearnModel, Movable):
     """A random survival forest: survival trees grown with the log-rank splitting rule (scikit-survival's RandomSurvivalForest)"""
 
     var member: Member
@@ -49954,6 +43817,9 @@ struct RandomSurvivalForest(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named RandomSurvivalForest (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, *, numeric_mode: Optional[String] = None) raises:
         """`fit`: X, y -> self."""
@@ -50025,26 +43891,6 @@ struct RandomSurvivalForest(Movable):
         """The number of features seen during fit (shape scalar, I64)."""
         return self.member.attribute_int(String("n_features_in_"))
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted RandomSurvivalForest of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -50058,7 +43904,7 @@ struct RandomSurvivalForest(Movable):
         return names^
 
 
-struct DecisionTreeClassifier(Movable):
+struct DecisionTreeClassifier(MojolearnModelFile, Movable):
     """A single classification tree (CART)"""
 
     var member: Member
@@ -50089,6 +43935,13 @@ struct DecisionTreeClassifier(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named DecisionTreeClassifier (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("DecisionTreeClassifier")
 
     def fit(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int) raises:
         """`fit`: X, y -> self."""
@@ -50241,38 +44094,9 @@ struct DecisionTreeClassifier(Movable):
         """Out-of-bag class probabilities (a DecisionTree has none) (shape [n,c], F64)."""
         return self.member.attribute_f64(String("oob_decision_function_"))
 
-    @staticmethod
-    def load(bytes: List[UInt8]) raises -> Self:
-        """A fitted DecisionTreeClassifier from a model file's bytes (format mojolearn-randomforest-1) (`save`, or the Python package's save); a file of another class is refused in the core's words."""
-        return Self(wrapped=Member.load_as(bytes, String("DecisionTreeClassifier")))
-
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted DecisionTreeClassifier of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
     def classes_text(self) raises -> List[String]:
         """classes_ of a fit on TEXT labels: the labels sorted by code point, as Python sorts str."""
         return text_values(self.member.attribute("classes_"))
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
-    def save(self) raises -> List[UInt8]:
-        """The model file's bytes (the Python package's format); `load` reads them back."""
-        return self.member.save()
 
     @staticmethod
     def kernel_devices() -> List[String]:
@@ -50287,7 +44111,7 @@ struct DecisionTreeClassifier(Movable):
         return names^
 
 
-struct DecisionTreeRegressor(Movable):
+struct DecisionTreeRegressor(MojolearnModelFile, Movable):
     """A single regression tree (CART)"""
 
     var member: Member
@@ -50317,6 +44141,13 @@ struct DecisionTreeRegressor(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named DecisionTreeRegressor (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("DecisionTreeRegressor")
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, targets: Int = 1) raises:
         """`fit`: X, y -> self."""
@@ -50410,35 +44241,6 @@ struct DecisionTreeRegressor(Movable):
         return self.member.attribute_f64(String("oob_prediction_"))
 
     @staticmethod
-    def load(bytes: List[UInt8]) raises -> Self:
-        """A fitted DecisionTreeRegressor from a model file's bytes (format mojolearn-randomforest-1) (`save`, or the Python package's save); a file of another class is refused in the core's words."""
-        return Self(wrapped=Member.load_as(bytes, String("DecisionTreeRegressor")))
-
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted DecisionTreeRegressor of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
-    def save(self) raises -> List[UInt8]:
-        """The model file's bytes (the Python package's format); `load` reads them back."""
-        return self.member.save()
-
-    @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
@@ -50451,7 +44253,7 @@ struct DecisionTreeRegressor(Movable):
         return names^
 
 
-struct RandomTreesEmbedding(Movable):
+struct RandomTreesEmbedding(MojolearnModel, Movable):
     """An unsupervised embedding by totally random trees"""
 
     var member: Member
@@ -50478,6 +44280,9 @@ struct RandomTreesEmbedding(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named RandomTreesEmbedding (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X, y -> self."""
@@ -50544,26 +44349,6 @@ struct RandomTreesEmbedding(Movable):
         """The fitted forest: a new fitted Member (item -1 the attribute itself, else item `item` of the list)."""
         return self.member.attribute_state(String("forest_"), item)
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted RandomTreesEmbedding of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -50577,7 +44362,7 @@ struct RandomTreesEmbedding(Movable):
         return names^
 
 
-struct HostForest(Movable):
+struct HostForest(MojolearnModel, Movable):
     """A saved random forest or extra-trees model that predicts on the CPU"""
 
     var member: Member
@@ -50608,6 +44393,9 @@ struct HostForest(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named HostForest (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     @staticmethod
     def from_file(var keys: List[String], var values: List[SchemaValue]) raises -> HostForest:
@@ -50654,26 +44442,6 @@ struct HostForest(Movable):
         """The inference engine the file named: 'sequential' or 'parallel_groves': the construction value (get_param)."""
         return self.member.get_param(String("inference_engine"))
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted HostForest of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -50687,7 +44455,7 @@ struct HostForest(Movable):
         return names^
 
 
-struct TSNE(Movable):
+struct TSNE(MojolearnModel, Movable):
     """t-distributed Stochastic Neighbor Embedding (t-SNE) into two dimensions"""
 
     var member: Member
@@ -50714,6 +44482,9 @@ struct TSNE(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named TSNE (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X, y -> self."""
@@ -50748,26 +44519,6 @@ struct TSNE(Movable):
         """Number of features seen during `fit` (shape scalar, I64)."""
         return self.member.attribute_int(String("n_features_in_"))
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted TSNE of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -50781,7 +44532,7 @@ struct TSNE(Movable):
         return names^
 
 
-struct MiniBatchKMeans(Movable):
+struct MiniBatchKMeans(MojolearnModel, Movable):
     """Mini-batch k-means clustering"""
 
     var member: Member
@@ -50810,6 +44561,9 @@ struct MiniBatchKMeans(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named MiniBatchKMeans (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     def fit(mut self, x: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X -> self."""
@@ -50901,26 +44655,6 @@ struct MiniBatchKMeans(Movable):
         """Number of features seen in `fit` (shape scalar, I64)."""
         return self.member.attribute_int(String("n_features_in_"))
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted MiniBatchKMeans of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -50934,7 +44668,7 @@ struct MiniBatchKMeans(Movable):
         return names^
 
 
-struct BisectingKMeans(Movable):
+struct BisectingKMeans(MojolearnModel, Movable):
     """Bisecting k-means clustering"""
 
     var member: Member
@@ -50960,6 +44694,9 @@ struct BisectingKMeans(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named BisectingKMeans (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     def fit(mut self, x: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X -> self."""
@@ -51034,26 +44771,6 @@ struct BisectingKMeans(Movable):
         """Number of features seen in `fit` (shape scalar, I64)."""
         return self.member.attribute_int(String("n_features_in_"))
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted BisectingKMeans of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -51067,7 +44784,7 @@ struct BisectingKMeans(Movable):
         return names^
 
 
-struct MeanShift(Movable):
+struct MeanShift(MojolearnModel, Movable):
     """Mean shift clustering with a flat kernel"""
 
     var member: Member
@@ -51091,6 +44808,9 @@ struct MeanShift(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named MeanShift (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     def fit(mut self, x: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X -> self."""
@@ -51124,26 +44844,6 @@ struct MeanShift(Movable):
         """Number of features seen in `fit` (shape scalar, I64)."""
         return self.member.attribute_int(String("n_features_in_"))
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted MeanShift of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -51157,7 +44857,7 @@ struct MeanShift(Movable):
         return names^
 
 
-struct OPTICS(Movable):
+struct OPTICS(MojolearnModel, Movable):
     """Ordering points to identify the clustering structure"""
 
     var member: Member
@@ -51191,6 +44891,9 @@ struct OPTICS(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named OPTICS (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     def fit(mut self, x: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X -> self."""
@@ -51228,26 +44931,6 @@ struct OPTICS(Movable):
         """Number of features seen in `fit` (shape scalar, I64)."""
         return self.member.attribute_int(String("n_features_in_"))
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted OPTICS of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -51261,7 +44944,7 @@ struct OPTICS(Movable):
         return names^
 
 
-struct AffinityPropagation(Movable):
+struct AffinityPropagation(MojolearnModel, Movable):
     """Affinity propagation clustering"""
 
     var member: Member
@@ -51285,6 +44968,9 @@ struct AffinityPropagation(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named AffinityPropagation (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     def fit(mut self, x: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X -> self."""
@@ -51326,26 +45012,6 @@ struct AffinityPropagation(Movable):
         """Number of features seen in `fit` (shape scalar, I64)."""
         return self.member.attribute_int(String("n_features_in_"))
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted AffinityPropagation of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -51359,7 +45025,7 @@ struct AffinityPropagation(Movable):
         return names^
 
 
-struct BayesianGaussianMixture(Movable):
+struct BayesianGaussianMixture(MojolearnModel, Movable):
     """Variational Bayesian estimation of a Gaussian mixture"""
 
     var member: Member
@@ -51393,6 +45059,9 @@ struct BayesianGaussianMixture(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named BayesianGaussianMixture (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     def fit(mut self, x: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X -> self."""
@@ -51515,26 +45184,6 @@ struct BayesianGaussianMixture(Movable):
         """Number of features seen in `fit` (shape scalar, I64)."""
         return self.member.attribute_int(String("n_features_in_"))
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted BayesianGaussianMixture of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -51548,7 +45197,7 @@ struct BayesianGaussianMixture(Movable):
         return names^
 
 
-struct Harmony(Movable):
+struct Harmony(MojolearnModel, Movable):
     """Harmony batch integration of a cell embedding"""
 
     var member: Member
@@ -51578,6 +45227,9 @@ struct Harmony(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named Harmony (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X, y -> self."""
@@ -51624,26 +45276,6 @@ struct Harmony(Movable):
         """Number of embedding dimensions seen in `fit` (shape scalar, I64)."""
         return self.member.attribute_int(String("n_features_in_"))
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted Harmony of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -51657,7 +45289,7 @@ struct Harmony(Movable):
         return names^
 
 
-struct SelfOrganizingMap(Movable):
+struct SelfOrganizingMap(MojolearnModel, Movable):
     """Self-organizing map (Kohonen map) as trained by FlowSOM"""
 
     var member: Member
@@ -51696,6 +45328,9 @@ struct SelfOrganizingMap(Movable):
         """This estimator over a state the core made and named SelfOrganizingMap (`load`, `clone`)."""
         self.member = wrapped^
 
+    def core_words(self) -> MemberWords:
+        return self.member.words()
+
     def fit(mut self, x: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X -> self."""
         self.member.fit(f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), 0)
@@ -51732,26 +45367,6 @@ struct SelfOrganizingMap(Movable):
         """Number of features seen in `fit` (shape scalar, I64)."""
         return self.member.attribute_int(String("n_features_in_"))
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted SelfOrganizingMap of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -51765,7 +45380,7 @@ struct SelfOrganizingMap(Movable):
         return names^
 
 
-struct FlowSOM(Movable):
+struct FlowSOM(MojolearnModel, Movable):
     """FlowSOM clustering of cytometry data: a self-organizing map, then consensus metaclustering"""
 
     var member: Member
@@ -51807,6 +45422,9 @@ struct FlowSOM(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named FlowSOM (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     def fit(mut self, x: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X -> self."""
@@ -51868,26 +45486,6 @@ struct FlowSOM(Movable):
         """Number of features seen in `fit` (shape scalar, I64)."""
         return self.member.attribute_int(String("n_features_in_"))
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted FlowSOM of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -51901,7 +45499,7 @@ struct FlowSOM(Movable):
         return names^
 
 
-struct IncrementalPCA(Movable):
+struct IncrementalPCA(MojolearnModel, Movable):
     """Incremental principal component analysis, fitted batch by batch"""
 
     var member: Member
@@ -51921,6 +45519,9 @@ struct IncrementalPCA(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named IncrementalPCA (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     def fit(mut self, x: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X -> self."""
@@ -51995,26 +45596,6 @@ struct IncrementalPCA(Movable):
         """Number of features seen during `fit` (shape scalar, I64)."""
         return self.member.attribute_int(String("n_features_in_"))
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted IncrementalPCA of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -52028,7 +45609,7 @@ struct IncrementalPCA(Movable):
         return names^
 
 
-struct NMF(Movable):
+struct NMF(MojolearnModel, Movable):
     """Non-negative matrix factorization ``X ~ W @ H``"""
 
     var member: Member
@@ -52059,6 +45640,9 @@ struct NMF(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named NMF (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     def fit(mut self, x: List[Float32], rows: Int, cols: Int, *, W: Optional[List[Float64]] = None, H: Optional[List[Float64]] = None) raises:
         """`fit`: X -> self."""
@@ -52118,26 +45702,6 @@ struct NMF(Movable):
         """Number of features seen during `fit` (shape scalar, I64)."""
         return self.member.attribute_int(String("n_features_in_"))
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted NMF of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -52151,7 +45715,7 @@ struct NMF(Movable):
         return names^
 
 
-struct GaussianRandomProjection(Movable):
+struct GaussianRandomProjection(MojolearnModel, Movable):
     """Reduce dimension with a Gaussian random matrix"""
 
     var member: Member
@@ -52172,6 +45736,9 @@ struct GaussianRandomProjection(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named GaussianRandomProjection (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     def fit(mut self, x: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X -> self."""
@@ -52214,26 +45781,6 @@ struct GaussianRandomProjection(Movable):
         """Number of features seen during `fit` (shape scalar, I64)."""
         return self.member.attribute_int(String("n_features_in_"))
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted GaussianRandomProjection of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -52247,7 +45794,7 @@ struct GaussianRandomProjection(Movable):
         return names^
 
 
-struct SparseRandomProjection(Movable):
+struct SparseRandomProjection(MojolearnModel, Movable):
     """Reduce dimension with a sparse random matrix"""
 
     var member: Member
@@ -52271,6 +45818,9 @@ struct SparseRandomProjection(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named SparseRandomProjection (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     def fit(mut self, x: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X -> self."""
@@ -52317,26 +45867,6 @@ struct SparseRandomProjection(Movable):
         """Number of features seen during `fit` (shape scalar, I64)."""
         return self.member.attribute_int(String("n_features_in_"))
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted SparseRandomProjection of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -52350,7 +45880,7 @@ struct SparseRandomProjection(Movable):
         return names^
 
 
-struct FastICA(Movable):
+struct FastICA(MojolearnModel, Movable):
     """Independent component analysis with the FastICA algorithm"""
 
     var member: Member
@@ -52379,6 +45909,9 @@ struct FastICA(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named FastICA (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     def fit(mut self, x: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X -> self."""
@@ -52434,26 +45967,6 @@ struct FastICA(Movable):
         """Number of features seen during `fit` (shape scalar, I64)."""
         return self.member.attribute_int(String("n_features_in_"))
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted FastICA of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -52467,7 +45980,7 @@ struct FastICA(Movable):
         return names^
 
 
-struct FactorAnalysis(Movable):
+struct FactorAnalysis(MojolearnModel, Movable):
     """Factor analysis: a linear Gaussian latent variable model"""
 
     var member: Member
@@ -52491,6 +46004,9 @@ struct FactorAnalysis(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named FactorAnalysis (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     def fit(mut self, x: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X -> self."""
@@ -52562,26 +46078,6 @@ struct FactorAnalysis(Movable):
         """Number of features seen during `fit` (shape scalar, I64)."""
         return self.member.attribute_int(String("n_features_in_"))
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted FactorAnalysis of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -52595,7 +46091,7 @@ struct FactorAnalysis(Movable):
         return names^
 
 
-struct DictionaryLearning(Movable):
+struct DictionaryLearning(MojolearnModel, Movable):
     """Learn a dictionary in which the data has a sparse representation"""
 
     var member: Member
@@ -52630,6 +46126,9 @@ struct DictionaryLearning(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named DictionaryLearning (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     def fit(mut self, x: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X -> self."""
@@ -52672,26 +46171,6 @@ struct DictionaryLearning(Movable):
         """Number of features seen during `fit` (shape scalar, I64)."""
         return self.member.attribute_int(String("n_features_in_"))
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted DictionaryLearning of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -52705,7 +46184,7 @@ struct DictionaryLearning(Movable):
         return names^
 
 
-struct MiniBatchDictionaryLearning(Movable):
+struct MiniBatchDictionaryLearning(MojolearnModel, Movable):
     """Learn a sparse-coding dictionary from mini-batches"""
 
     var member: Member
@@ -52741,6 +46220,9 @@ struct MiniBatchDictionaryLearning(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named MiniBatchDictionaryLearning (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     def fit(mut self, x: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X -> self."""
@@ -52783,26 +46265,6 @@ struct MiniBatchDictionaryLearning(Movable):
         """Number of features seen during `fit` (shape scalar, I64)."""
         return self.member.attribute_int(String("n_features_in_"))
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted MiniBatchDictionaryLearning of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -52816,7 +46278,7 @@ struct MiniBatchDictionaryLearning(Movable):
         return names^
 
 
-struct SparseCoder(Movable):
+struct SparseCoder(MojolearnModel, Movable):
     """Sparse coding against a fixed, precomputed dictionary"""
 
     var member: Member
@@ -52840,6 +46302,9 @@ struct SparseCoder(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named SparseCoder (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     def fit(mut self, x: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X -> self."""
@@ -52878,26 +46343,6 @@ struct SparseCoder(Movable):
         """Number of features of the dictionary (shape scalar, I64)."""
         return self.member.attribute_int(String("n_features_in_"))
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted SparseCoder of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -52911,7 +46356,7 @@ struct SparseCoder(Movable):
         return names^
 
 
-struct SparsePCA(Movable):
+struct SparsePCA(MojolearnModel, Movable):
     """Sparse principal component analysis"""
 
     var member: Member
@@ -52940,6 +46385,9 @@ struct SparsePCA(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named SparsePCA (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     def fit(mut self, x: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X -> self."""
@@ -52990,26 +46438,6 @@ struct SparsePCA(Movable):
         """Number of features seen during `fit` (shape scalar, I64)."""
         return self.member.attribute_int(String("n_features_in_"))
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted SparsePCA of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -53023,7 +46451,7 @@ struct SparsePCA(Movable):
         return names^
 
 
-struct MiniBatchSparsePCA(Movable):
+struct MiniBatchSparsePCA(MojolearnModel, Movable):
     """Sparse principal component analysis fitted on mini-batches"""
 
     var member: Member
@@ -53051,6 +46479,9 @@ struct MiniBatchSparsePCA(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named MiniBatchSparsePCA (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     def fit(mut self, x: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X -> self."""
@@ -53097,26 +46528,6 @@ struct MiniBatchSparsePCA(Movable):
         """Number of features seen during `fit` (shape scalar, I64)."""
         return self.member.attribute_int(String("n_features_in_"))
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted MiniBatchSparsePCA of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -53130,7 +46541,7 @@ struct MiniBatchSparsePCA(Movable):
         return names^
 
 
-struct MinCovDet(Movable):
+struct MinCovDet(MojolearnModel, Movable):
     """Minimum covariance determinant: a robust covariance estimator"""
 
     var member: Member
@@ -53150,6 +46561,9 @@ struct MinCovDet(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named MinCovDet (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     def fit(mut self, x: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X -> self."""
@@ -53205,26 +46619,6 @@ struct MinCovDet(Movable):
         """Number of features seen during `fit` (shape scalar, I64)."""
         return self.member.attribute_int(String("n_features_in_"))
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted MinCovDet of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -53238,7 +46632,7 @@ struct MinCovDet(Movable):
         return names^
 
 
-struct EllipticEnvelope(Movable):
+struct EllipticEnvelope(MojolearnModel, Movable):
     """Outlier detection for Gaussian-distributed data"""
 
     var member: Member
@@ -53259,6 +46653,9 @@ struct EllipticEnvelope(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named EllipticEnvelope (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     def fit(mut self, x: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X -> self."""
@@ -53338,26 +46735,6 @@ struct EllipticEnvelope(Movable):
         """Number of features seen during `fit` (shape scalar, I64)."""
         return self.member.attribute_int(String("n_features_in_"))
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted EllipticEnvelope of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -53371,7 +46748,7 @@ struct EllipticEnvelope(Movable):
         return names^
 
 
-struct LatentDirichletAllocation(Movable):
+struct LatentDirichletAllocation(MojolearnModel, Movable):
     """Latent Dirichlet allocation topic model, fitted by variational EM"""
 
     var member: Member
@@ -53403,6 +46780,9 @@ struct LatentDirichletAllocation(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named LatentDirichletAllocation (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     def fit(mut self, x: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X -> self."""
@@ -53465,26 +46845,6 @@ struct LatentDirichletAllocation(Movable):
         """Number of features seen during `fit` (shape scalar, I64)."""
         return self.member.attribute_int(String("n_features_in_"))
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted LatentDirichletAllocation of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -53498,7 +46858,7 @@ struct LatentDirichletAllocation(Movable):
         return names^
 
 
-struct Isomap(Movable):
+struct Isomap(MojolearnModel, Movable):
     """Isomap embedding: kernel PCA on geodesic distances"""
 
     var member: Member
@@ -53527,6 +46887,9 @@ struct Isomap(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named Isomap (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X, y -> self."""
@@ -53595,26 +46958,6 @@ struct Isomap(Movable):
         """Number of features seen during `fit` (shape scalar, I64)."""
         return self.member.attribute_int(String("n_features_in_"))
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted Isomap of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -53628,7 +46971,7 @@ struct Isomap(Movable):
         return names^
 
 
-struct LocallyLinearEmbedding(Movable):
+struct LocallyLinearEmbedding(MojolearnModel, Movable):
     """Locally linear embedding"""
 
     var member: Member
@@ -53656,6 +46999,9 @@ struct LocallyLinearEmbedding(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named LocallyLinearEmbedding (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X, y -> self."""
@@ -53694,26 +47040,6 @@ struct LocallyLinearEmbedding(Movable):
         """Number of features seen during `fit` (shape scalar, I64)."""
         return self.member.attribute_int(String("n_features_in_"))
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted LocallyLinearEmbedding of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -53727,7 +47053,7 @@ struct LocallyLinearEmbedding(Movable):
         return names^
 
 
-struct MDS(Movable):
+struct MDS(MojolearnModel, Movable):
     """Multidimensional scaling by SMACOF"""
 
     var member: Member
@@ -53757,6 +47083,9 @@ struct MDS(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named MDS (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, init: Optional[List[Float64]] = None) raises:
         """`fit`: X, y -> self."""
@@ -53791,26 +47120,6 @@ struct MDS(Movable):
         """Number of features seen during `fit` (shape scalar, I64)."""
         return self.member.attribute_int(String("n_features_in_"))
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted MDS of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -53824,7 +47133,7 @@ struct MDS(Movable):
         return names^
 
 
-struct ClassicalMDS(Movable):
+struct ClassicalMDS(MojolearnModel, Movable):
     """Classical (Torgerson) multidimensional scaling"""
 
     var member: Member
@@ -53844,6 +47153,9 @@ struct ClassicalMDS(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named ClassicalMDS (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X, y -> self."""
@@ -53869,26 +47181,6 @@ struct ClassicalMDS(Movable):
         """Number of features seen during `fit` (shape scalar, I64)."""
         return self.member.attribute_int(String("n_features_in_"))
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted ClassicalMDS of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -53902,7 +47194,7 @@ struct ClassicalMDS(Movable):
         return names^
 
 
-struct AlternatingLeastSquares(Movable):
+struct AlternatingLeastSquares(MojolearnModel, Movable):
     """Implicit-feedback matrix factorization by alternating least squares"""
 
     var member: Member
@@ -53926,6 +47218,9 @@ struct AlternatingLeastSquares(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named AlternatingLeastSquares (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     def fit(mut self, x: List[Float32], rows: Int, cols: Int, show_progress: Optional[Bool] = None) raises:
         """`fit`: X -> self."""
@@ -53988,26 +47283,6 @@ struct AlternatingLeastSquares(Movable):
         var r = self.member.attribute_result(String("fit_loop_"))
         return (r.int_at("0"), r.f64_at("1"))
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted AlternatingLeastSquares of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -54021,7 +47296,7 @@ struct AlternatingLeastSquares(Movable):
         return names^
 
 
-struct PoissonRegressor(Movable):
+struct PoissonRegressor(MojolearnModel, Movable):
     """Generalized linear model with a Poisson distribution and a log link"""
 
     var member: Member
@@ -54045,6 +47320,9 @@ struct PoissonRegressor(Movable):
         """This estimator over a state the core made and named PoissonRegressor (`load`, `clone`)."""
         self.member = wrapped^
 
+    def core_words(self) -> MemberWords:
+        return self.member.words()
+
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X, y -> self."""
         self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN)
@@ -54077,26 +47355,6 @@ struct PoissonRegressor(Movable):
         """The number of features seen in `fit` (shape scalar, I64)."""
         return self.member.attribute_int(String("n_features_in_"))
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted PoissonRegressor of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -54110,7 +47368,7 @@ struct PoissonRegressor(Movable):
         return names^
 
 
-struct GammaRegressor(Movable):
+struct GammaRegressor(MojolearnModel, Movable):
     """Generalized linear model with a Gamma distribution and a log link"""
 
     var member: Member
@@ -54134,6 +47392,9 @@ struct GammaRegressor(Movable):
         """This estimator over a state the core made and named GammaRegressor (`load`, `clone`)."""
         self.member = wrapped^
 
+    def core_words(self) -> MemberWords:
+        return self.member.words()
+
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X, y -> self."""
         self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN)
@@ -54166,26 +47427,6 @@ struct GammaRegressor(Movable):
         """The number of features seen in `fit` (shape scalar, I64)."""
         return self.member.attribute_int(String("n_features_in_"))
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted GammaRegressor of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -54199,7 +47440,7 @@ struct GammaRegressor(Movable):
         return names^
 
 
-struct TweedieRegressor(Movable):
+struct TweedieRegressor(MojolearnModel, Movable):
     """Generalized linear model with a Tweedie distribution"""
 
     var member: Member
@@ -54225,6 +47466,9 @@ struct TweedieRegressor(Movable):
         """This estimator over a state the core made and named TweedieRegressor (`load`, `clone`)."""
         self.member = wrapped^
 
+    def core_words(self) -> MemberWords:
+        return self.member.words()
+
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X, y -> self."""
         self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN)
@@ -54257,26 +47501,6 @@ struct TweedieRegressor(Movable):
         """The number of features seen in `fit` (shape scalar, I64)."""
         return self.member.attribute_int(String("n_features_in_"))
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted TweedieRegressor of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -54290,7 +47514,7 @@ struct TweedieRegressor(Movable):
         return names^
 
 
-struct HuberRegressor(Movable):
+struct HuberRegressor(MojolearnModel, Movable):
     """Linear regression that is robust to outliers (the Huber loss)"""
 
     var member: Member
@@ -54312,6 +47536,9 @@ struct HuberRegressor(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named HuberRegressor (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X, y -> self."""
@@ -54353,26 +47580,6 @@ struct HuberRegressor(Movable):
         """The number of features seen in `fit` (shape scalar, I64)."""
         return self.member.attribute_int(String("n_features_in_"))
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted HuberRegressor of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -54386,7 +47593,7 @@ struct HuberRegressor(Movable):
         return names^
 
 
-struct BayesianRidge(Movable):
+struct BayesianRidge(MojolearnModel, Movable):
     """Bayesian ridge regression"""
 
     var member: Member
@@ -54414,6 +47621,9 @@ struct BayesianRidge(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named BayesianRidge (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X, y -> self."""
@@ -54477,26 +47687,6 @@ struct BayesianRidge(Movable):
         """Feature scales (ones) (shape [d], F32)."""
         return self.member.attribute_f32(String("X_scale_"))
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted BayesianRidge of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -54510,7 +47700,7 @@ struct BayesianRidge(Movable):
         return names^
 
 
-struct ARDRegression(Movable):
+struct ARDRegression(MojolearnModel, Movable):
     """Bayesian ARD regression"""
 
     var member: Member
@@ -54537,6 +47727,9 @@ struct ARDRegression(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named ARDRegression (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X, y -> self."""
@@ -54586,26 +47779,6 @@ struct ARDRegression(Movable):
         """Feature scales (ones) (shape [d], F32)."""
         return self.member.attribute_f32(String("X_scale_"))
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted ARDRegression of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -54619,7 +47792,7 @@ struct ARDRegression(Movable):
         return names^
 
 
-struct Lars(Movable):
+struct Lars(MojolearnModel, Movable):
     """Least angle regression"""
 
     var member: Member
@@ -54645,6 +47818,9 @@ struct Lars(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named Lars (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X, y -> self."""
@@ -54687,26 +47863,6 @@ struct Lars(Movable):
             out.append(r.int_at(String(k)))
         return out^
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted Lars of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -54720,7 +47876,7 @@ struct Lars(Movable):
         return names^
 
 
-struct LassoLars(Movable):
+struct LassoLars(MojolearnModel, Movable):
     """Lasso fitted by least angle regression"""
 
     var member: Member
@@ -54749,6 +47905,9 @@ struct LassoLars(Movable):
         """This estimator over a state the core made and named LassoLars (`load`, `clone`)."""
         self.member = wrapped^
 
+    def core_words(self) -> MemberWords:
+        return self.member.words()
+
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X, y -> self."""
         self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN)
@@ -54790,26 +47949,6 @@ struct LassoLars(Movable):
             out.append(r.int_at(String(k)))
         return out^
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted LassoLars of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -54823,7 +47962,7 @@ struct LassoLars(Movable):
         return names^
 
 
-struct QuantileRegressor(Movable):
+struct QuantileRegressor(MojolearnModel, Movable):
     """Linear regression that predicts a conditional quantile"""
 
     var member: Member
@@ -54847,6 +47986,9 @@ struct QuantileRegressor(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named QuantileRegressor (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X, y -> self."""
@@ -54880,26 +48022,6 @@ struct QuantileRegressor(Movable):
         """The number of features seen in `fit` (shape scalar, I64)."""
         return self.member.attribute_int(String("n_features_in_"))
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted QuantileRegressor of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -54913,7 +48035,7 @@ struct QuantileRegressor(Movable):
         return names^
 
 
-struct RidgeClassifier(Movable):
+struct RidgeClassifier(MojolearnModel, Movable):
     """Classifier using ridge regression"""
 
     var member: Member
@@ -54938,6 +48060,9 @@ struct RidgeClassifier(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named RidgeClassifier (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     def fit(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int) raises:
         """`fit`: X, y -> self."""
@@ -55007,29 +48132,9 @@ struct RidgeClassifier(Movable):
         """The number of features seen in `fit` (shape scalar, I64)."""
         return self.member.attribute_int(String("n_features_in_"))
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted RidgeClassifier of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
     def classes_text(self) raises -> List[String]:
         """classes_ of a fit on TEXT labels: the labels sorted by code point, as Python sorts str."""
         return text_values(self.member.attribute("classes_"))
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
     def kernel_devices() -> List[String]:
@@ -55044,7 +48149,7 @@ struct RidgeClassifier(Movable):
         return names^
 
 
-struct RidgeCV(Movable):
+struct RidgeCV(MojolearnModel, Movable):
     """Ridge regression with the penalty chosen by cross-validation"""
 
     var member: Member
@@ -55068,6 +48173,9 @@ struct RidgeCV(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named RidgeCV (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X, y -> self."""
@@ -55109,26 +48217,6 @@ struct RidgeCV(Movable):
         """The leave-one-out errors of each alpha (store_cv_results=True) (shape [a], F32)."""
         return self.member.attribute_f32(String("cv_results_"))
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted RidgeCV of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -55142,7 +48230,7 @@ struct RidgeCV(Movable):
         return names^
 
 
-struct LassoCV(Movable):
+struct LassoCV(MojolearnModel, Movable):
     """Lasso with the penalty chosen by cross-validation along a regularization path"""
 
     var member: Member
@@ -55175,6 +48263,9 @@ struct LassoCV(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named LassoCV (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X, y -> self."""
@@ -55220,26 +48311,6 @@ struct LassoCV(Movable):
         """The held-out mean squared error of each alpha and fold (shape [g,f], F32)."""
         return self.member.attribute_f32(String("mse_path_"))
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted LassoCV of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -55253,7 +48324,7 @@ struct LassoCV(Movable):
         return names^
 
 
-struct ElasticNetCV(Movable):
+struct ElasticNetCV(MojolearnModel, Movable):
     """Elastic net with the penalty chosen by cross-validation along a regularization path"""
 
     var member: Member
@@ -55287,6 +48358,9 @@ struct ElasticNetCV(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named ElasticNetCV (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X, y -> self."""
@@ -55344,26 +48418,6 @@ struct ElasticNetCV(Movable):
         """[rank, extents...] of mse_path_ as this fit's settings shape it."""
         return self.member.attribute_shape(String("mse_path_"))
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted ElasticNetCV of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -55377,7 +48431,7 @@ struct ElasticNetCV(Movable):
         return names^
 
 
-struct LogisticRegressionCV(Movable):
+struct LogisticRegressionCV(MojolearnModel, Movable):
     """Logistic regression with the regularization chosen by cross-validation"""
 
     var member: Member
@@ -55410,6 +48464,9 @@ struct LogisticRegressionCV(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named LogisticRegressionCV (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     def fit(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int) raises:
         """`fit`: X, y -> self."""
@@ -55504,29 +48561,9 @@ struct LogisticRegressionCV(Movable):
             out.append(r.f64_at(String(k)))
         return out^
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted LogisticRegressionCV of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
     def classes_text(self) raises -> List[String]:
         """classes_ of a fit on TEXT labels: the labels sorted by code point, as Python sorts str."""
         return text_values(self.member.attribute("classes_"))
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
     def kernel_devices() -> List[String]:
@@ -55541,7 +48578,7 @@ struct LogisticRegressionCV(Movable):
         return names^
 
 
-struct IsotonicRegression(Movable):
+struct IsotonicRegression(MojolearnModel, Movable):
     """Isotonic (monotonic) regression of one feature"""
 
     var member: Member
@@ -55561,6 +48598,9 @@ struct IsotonicRegression(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named IsotonicRegression (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X, y -> self."""
@@ -55627,26 +48667,6 @@ struct IsotonicRegression(Movable):
         """The y values at the knots (shape [k], F32)."""
         return self.member.attribute_f32(String("y_thresholds_"))
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted IsotonicRegression of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -55660,7 +48680,7 @@ struct IsotonicRegression(Movable):
         return names^
 
 
-struct NearestCentroid(Movable):
+struct NearestCentroid(MojolearnModel, Movable):
     """Classifier that assigns each row to the class of its nearest centroid"""
 
     var member: Member
@@ -55678,6 +48698,9 @@ struct NearestCentroid(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named NearestCentroid (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     def fit(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int) raises:
         """`fit`: X, y -> self."""
@@ -55763,29 +48786,9 @@ struct NearestCentroid(Movable):
         """Number of features seen at `fit` (shape scalar, I64)."""
         return self.member.attribute_int(String("n_features_in_"))
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted NearestCentroid of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
     def classes_text(self) raises -> List[String]:
         """classes_ of a fit on TEXT labels: the labels sorted by code point, as Python sorts str."""
         return text_values(self.member.attribute("classes_"))
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
     def kernel_devices() -> List[String]:
@@ -55800,7 +48803,7 @@ struct NearestCentroid(Movable):
         return names^
 
 
-struct LocalOutlierFactor(Movable):
+struct LocalOutlierFactor(MojolearnModel, Movable):
     """Unsupervised outlier detection by local density (LOF)"""
 
     var member: Member
@@ -55826,6 +48829,9 @@ struct LocalOutlierFactor(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named LocalOutlierFactor (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     def fit(mut self, x: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X -> self."""
@@ -55871,26 +48877,6 @@ struct LocalOutlierFactor(Movable):
         """Number of features seen at `fit` (shape scalar, I64)."""
         return self.member.attribute_int(String("n_features_in_"))
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted LocalOutlierFactor of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -55904,7 +48890,7 @@ struct LocalOutlierFactor(Movable):
         return names^
 
 
-struct OneClassSVM(Movable):
+struct OneClassSVM(MojolearnModel, Movable):
     """Unsupervised outlier detection with a one-class support vector machine"""
 
     var member: Member
@@ -55930,6 +48916,9 @@ struct OneClassSVM(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named OneClassSVM (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     def fit(mut self, x: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X -> self."""
@@ -55983,26 +48972,6 @@ struct OneClassSVM(Movable):
         """Number of features seen at `fit` (shape scalar, I64)."""
         return self.member.attribute_int(String("n_features_in_"))
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted OneClassSVM of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -56016,7 +48985,7 @@ struct OneClassSVM(Movable):
         return names^
 
 
-struct KernelPCA(Movable):
+struct KernelPCA(MojolearnModel, Movable):
     """Kernel principal component analysis"""
 
     var member: Member
@@ -56050,6 +49019,9 @@ struct KernelPCA(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named KernelPCA (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     def fit(mut self, x: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X -> self."""
@@ -56096,26 +49068,6 @@ struct KernelPCA(Movable):
         """Number of features seen at `fit` (shape scalar, I64)."""
         return self.member.attribute_int(String("n_features_in_"))
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted KernelPCA of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -56129,7 +49081,7 @@ struct KernelPCA(Movable):
         return names^
 
 
-struct PolynomialCountSketch(Movable):
+struct PolynomialCountSketch(MojolearnModel, Movable):
     """Polynomial kernel approximation by Tensor Sketch"""
 
     var member: Member
@@ -56149,6 +49101,9 @@ struct PolynomialCountSketch(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named PolynomialCountSketch (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     def fit(mut self, x: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X -> self."""
@@ -56183,26 +49138,6 @@ struct PolynomialCountSketch(Movable):
         """Number of features seen at `fit` (shape scalar, I64)."""
         return self.member.attribute_int(String("n_features_in_"))
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted PolynomialCountSketch of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -56216,7 +49151,7 @@ struct PolynomialCountSketch(Movable):
         return names^
 
 
-struct AdditiveChi2Sampler(Movable):
+struct AdditiveChi2Sampler(MojolearnModel, Movable):
     """Approximate feature map for the additive chi2 kernel"""
 
     var member: Member
@@ -56234,6 +49169,9 @@ struct AdditiveChi2Sampler(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named AdditiveChi2Sampler (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     def fit(mut self, x: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X -> self."""
@@ -56268,26 +49206,6 @@ struct AdditiveChi2Sampler(Movable):
         """Number of features seen at `fit` (shape scalar, I64)."""
         return self.member.attribute_int(String("n_features_in_"))
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted AdditiveChi2Sampler of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -56301,7 +49219,7 @@ struct AdditiveChi2Sampler(Movable):
         return names^
 
 
-struct SkewedChi2Sampler(Movable):
+struct SkewedChi2Sampler(MojolearnModel, Movable):
     """Approximate feature map for the skewed chi-squared kernel"""
 
     var member: Member
@@ -56320,6 +49238,9 @@ struct SkewedChi2Sampler(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named SkewedChi2Sampler (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     def fit(mut self, x: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X -> self."""
@@ -56354,26 +49275,6 @@ struct SkewedChi2Sampler(Movable):
         """Number of features seen at `fit` (shape scalar, I64)."""
         return self.member.attribute_int(String("n_features_in_"))
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted SkewedChi2Sampler of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -56387,7 +49288,7 @@ struct SkewedChi2Sampler(Movable):
         return names^
 
 
-struct LabelPropagation(Movable):
+struct LabelPropagation(MojolearnModel, Movable):
     """Semi-supervised label propagation over a similarity graph"""
 
     var member: Member
@@ -56409,6 +49310,9 @@ struct LabelPropagation(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named LabelPropagation (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     def fit(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int) raises:
         """`fit`: X, y -> self."""
@@ -56491,29 +49395,9 @@ struct LabelPropagation(Movable):
         """Number of features seen at `fit` (shape scalar, I64)."""
         return self.member.attribute_int(String("n_features_in_"))
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted LabelPropagation of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
     def classes_text(self) raises -> List[String]:
         """classes_ of a fit on TEXT labels: the labels sorted by code point, as Python sorts str."""
         return text_values(self.member.attribute("classes_"))
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
     def kernel_devices() -> List[String]:
@@ -56528,7 +49412,7 @@ struct LabelPropagation(Movable):
         return names^
 
 
-struct LabelSpreading(Movable):
+struct LabelSpreading(MojolearnModel, Movable):
     """Semi-supervised label spreading over a normalized similarity graph"""
 
     var member: Member
@@ -56552,6 +49436,9 @@ struct LabelSpreading(Movable):
         """This estimator over a state the core made and named LabelSpreading (`load`, `clone`)."""
         self.member = wrapped^
 
+    def core_words(self) -> MemberWords:
+        return self.member.words()
+
     def fit(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int) raises:
         """`fit`: X, y -> self."""
         self.member.fit(f32_matrix(x, rows, cols, "X"), i32_matrix(y, rows, "y"), MemberMatrix(), classes)
@@ -56633,29 +49520,9 @@ struct LabelSpreading(Movable):
         """Number of features seen at `fit` (shape scalar, I64)."""
         return self.member.attribute_int(String("n_features_in_"))
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted LabelSpreading of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
     def classes_text(self) raises -> List[String]:
         """classes_ of a fit on TEXT labels: the labels sorted by code point, as Python sorts str."""
         return text_values(self.member.attribute("classes_"))
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
     def kernel_devices() -> List[String]:
@@ -56670,7 +49537,7 @@ struct LabelSpreading(Movable):
         return names^
 
 
-struct KNNImputer(Movable):
+struct KNNImputer(MojolearnModel, Movable):
     """Imputation of missing values from the nearest neighbors"""
 
     var member: Member
@@ -56693,6 +49560,9 @@ struct KNNImputer(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named KNNImputer (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     def fit(mut self, x: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X -> self."""
@@ -56731,26 +49601,6 @@ struct KNNImputer(Movable):
         """The columns that had a missing value at fit (shape [m], I32)."""
         return self.member.attribute_as_f64(String("_missing_features"))
 
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted KNNImputer of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
-
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
@@ -56764,7 +49614,7 @@ struct KNNImputer(Movable):
         return names^
 
 
-struct SVGP(Movable):
+struct SVGP(MojolearnModel, Movable):
     """Sparse variational Gaussian process regression with inducing points"""
 
     var member: Member
@@ -56787,6 +49637,9 @@ struct SVGP(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named SVGP (`load`, `clone`)."""
         self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X, y -> self."""
@@ -56847,26 +49700,6 @@ struct SVGP(Movable):
     def n_features_in_(self) raises -> Int:
         """Number of features seen at `fit` (shape scalar, I64)."""
         return self.member.attribute_int(String("n_features_in_"))
-
-    def clone(self) raises -> Self:
-        """scikit-learn's clone: a new unfitted SVGP of the same parameters."""
-        return Self(wrapped=self.member.clone())
-
-    def digest(self) raises -> String:
-        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
-        return self.member.digest()
-
-    def training_digest(self) raises -> String:
-        """The training digest (64 lowercase hex digits over the training records)."""
-        return self.member.training_digest()
-
-    def runtime_numeric_mode(self) -> String:
-        """Python's numeric_mode_used(): "identical" or "fast"."""
-        return member_used_mode_name(self.member.used()[2])
-
-    def runtime_vendor(self) raises -> String:
-        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
-        return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
     def kernel_devices() -> List[String]:
