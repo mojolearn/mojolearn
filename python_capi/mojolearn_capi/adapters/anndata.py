@@ -66,8 +66,11 @@ from .. import _runtime  # noqa: E402  (after the refusal above, so a missing an
 from .._generated_adapters import FRAMEWORK_ADAPTERS as _TABLES  # noqa: E402
 
 TABLE = _TABLES["anndata"]
+# lane api-fix (api-parity2-a row 43): the old public name of the adapter's function table (old adapters/anndata.py
+# :188, a tuple of Row records); the same table under both names, its form the core manifest's
+FUNCTIONS = TABLE
 __doc__ = TABLE.get("doc", __doc__)
-__all__ = ["pp", "tl", "gr", "TABLE"]
+__all__ = ["pp", "tl", "gr", "TABLE", "FUNCTIONS"]
 
 _ADMISSION = TABLE["admission"]
 

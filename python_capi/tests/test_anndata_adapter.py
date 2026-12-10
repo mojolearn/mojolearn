@@ -33,6 +33,11 @@ from _adapter_support import adapter, child, ml as mojolearn, same, same_csr  # 
 
 mla = adapter("anndata")
 ROWS = mla.TABLE["functions"]
+
+
+def test_the_function_table_keeps_its_old_name():
+    # lane api-fix (api-parity2-a row 43): the old adapters.anndata.FUNCTIONS, now the same table as TABLE
+    assert mla.FUNCTIONS is mla.TABLE and "FUNCTIONS" in mla.__all__
 LIVE = [row for row in ROWS if row.get("lane") == "main"]
 
 

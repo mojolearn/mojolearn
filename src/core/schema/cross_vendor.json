@@ -27,7 +27,7 @@
         {"name": "fit", "op": "FIT", "inputs": [], "output": "self",
          "arrays": [{"name": "batches", "role": "input", "dtypes": ["I32"], "rank": 4, "rank_text": "ValueError: BatchFeed requires int32[steps,logical_shards,batch,length+1]", "doc": "int32[steps, logical_shards, batch, length + 1]."}],
          "note": "The C form of the constructor's data (construct_input); training/cross_vendor_member.mojo `_feed_fit` reads call.arrays (WIRING of p1c-RESULT.md)."},
-        {"name": "call", "python_name": "__call__", "op": "TRANSFORM", "query": 0, "inputs": [],
+        {"name": "call", "python_name": "__call__", "op": "TRANSFORM", "query": 0, "inputs": [], "python_positional": ["step", "shard"],
          "params": [
            {"name": "step", "type": "number", "default": null, "required": true, "pack": {"option": 0},
             "kind_texts": ["", "ValueError: step requires a native int; Python conversion hooks are not accepted", "ValueError: step requires a native int; Python conversion hooks are not accepted", "ValueError: step requires a native int; Python conversion hooks are not accepted", "ValueError: step requires a native int; Python conversion hooks are not accepted", "ValueError: step requires a native int; Python conversion hooks are not accepted", "ValueError: step requires a native int; Python conversion hooks are not accepted", "ValueError: step requires a native int; Python conversion hooks are not accepted"],
@@ -64,7 +64,7 @@
          "stage": "construct", "value": "int", "doc": "The absolute training step of the first rate.", "note": "bindings/cross_vendor_native_door.mojo:854-855; its range (0 .. 999999, 'start_step outside admitted range') is checked by the member after the rates, in the door's order."}
       ],
       "methods": [
-        {"name": "call", "python_name": "__call__", "op": "TRANSFORM", "query": 0, "inputs": [],
+        {"name": "call", "python_name": "__call__", "op": "TRANSFORM", "query": 0, "inputs": [], "python_positional": ["step"],
          "params": [
            {"name": "step", "type": "number", "default": null, "required": true, "pack": {"option": 0},
             "kind_texts": ["", "ValueError: step requires a native int; Python conversion hooks are not accepted", "ValueError: step requires a native int; Python conversion hooks are not accepted", "ValueError: step requires a native int; Python conversion hooks are not accepted", "ValueError: step requires a native int; Python conversion hooks are not accepted", "ValueError: step requires a native int; Python conversion hooks are not accepted", "ValueError: step requires a native int; Python conversion hooks are not accepted", "ValueError: step requires a native int; Python conversion hooks are not accepted"],

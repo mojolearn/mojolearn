@@ -246,15 +246,18 @@ def unused(m):
     return m["unused_names"]
 
 
-def python_ragged(m):
-    """lane parity: {Python argument: {"counts": input, "values": input}} (the manifest's "python_ragged":
-    MultiLabelBinarizer's y, one collection of labels per row, is the C form's X (each row's count) and y (the labels
-    back to back)); only X / y as the counts and values inputs are taken here."""
-    out = {}
-    for arg, spec in (m.get("python_ragged") or {}).items():
-        if isinstance(spec, dict) and spec.get("counts") in ("X", "y") and spec.get("values") in ("X", "y"):
-            out[arg] = spec
-    return out
+def label_sets_lines(e, m):
+    """THE LABEL SETS (plan `label_sets`: MultiLabelBinarizer fit / transform / fit_transform; lane api-fix from
+    mlb-fix's FOR api-fix): Python's ONE argument y, an iterable of label collections (numbers or texts), sent by
+    `_label_sets` as the array list of entries named "y", one per sample; the core joins and counts them
+    (core/member_call_forms.mojo `member_call_label_sets`). Replaces the "python_ragged" counts / values layout."""
+    slot = slot_name(e, m)
+    public = def_name(m)
+    doc = wrap(METHOD_DOCS.get(public, GENERIC_DOC % public), "        ")
+    doc += ["", "        Parameters", "        ----------", "        y : iterable of iterables",
+            "            The samples' label sets: one collection of labels (numbers or texts) per sample."]
+    return (["    def %s(self, y):" % public] + doc_head(doc, 8, public)
+            + ["        return self._label_sets(%s, y)" % slot])
 
 
 def aliases(m):
@@ -910,9 +913,13 @@ def python_offered(plans):
                 # "<Class>.<method>": a classmethod of the class (BpeTokenizer.from_ranks_file)
                 identifier(method, "the constructor")
                 if method in {def_name(m) for m in target["offered_methods"]} or (
-                        method in RUNTIME_METHODS and not (method in ("save", "load") and not target.get("model_file"))):
+                        method in RUNTIME_METHODS and method != "load"
+                        and not (method == "save" and not target.get("model_file"))):
                     # (parity-nn W-NN12 addendum: a class with no model file takes its own `load` constructor,
-                    # CausalLM.load(path), which shadows the runtime's)
+                    # CausalLM.load(path), which shadows the runtime's. Lane api-fix, api-parity2-a row 59: so does a
+                    # class WITH one whose schema states its own load (Sequential.load(path, numeric_mode, device),
+                    # the from_checkpoint body reading the same MLCKPT01 file the model file is); refused, the
+                    # runtime's load(path, *, device) took no numeric_mode)
                     raise Refused("its name %s is also a method of %s" % (method, cls_name))
                 target["named_ctors"].append(dict(c, ctor_name=method))
             else:
@@ -1368,9 +1375,32 @@ def protocol_lines(e, m):
                 slot, p["name"].encode("utf-8"), p["name"], special_types([p]).get(p["name"], ""))]
 
 
+def star_args(args, m):
+    """lane parity-wiring (parity-main G02 W5; the manifest's "python_star"): Python takes this keyword as *args (a
+    tuple, sent as the keyword's list value): `*name` in its place, the bare "*" then redundant. Lane api-fix
+    (api-parity2-c row 1): one function for both method forms; the admission form (block_method_lines: Session.
+    checkpoint / custom / einsum, Sequential.parallel) ignored the key, so `s.einsum("ij,jk->ik", a, b)` failed."""
+    star_kw = m.get("python_star")
+    if not (isinstance(star_kw, str) and star_kw):
+        return args
+    bare = [a.split("=")[0] for a in args]
+    if star_kw not in bare:
+        return args
+    at = bare.index(star_kw)
+    args = [a for k, a in enumerate(args) if k != at and a != "*"]
+    first_kw = next((k for k, a in enumerate(args) if "=" in a and not a.startswith("*")), len(args))
+    if any(a.startswith("*") and not a.startswith("**") for a in args):
+        raise Refused("its python_star %s beside another *args" % star_kw)
+    args.insert(min(at, first_kw), "*" + star_kw)
+    # (a required keyword-only argument after the star keeps its place: anything after *name is keyword-only)
+    return args
+
+
 def method_lines(e, m):
     """The method of one offered method: its signature in the manifest's positional order, its keyword parameters
     keyword-only with their defaults (a required one without), its docstring, the runtime call with its slot."""
+    if m.get("label_sets"):
+        return label_sets_lines(e, m)
     if m.get("protocol") in ("len", "iter", "getitem"):
         return protocol_lines(e, m)
     if method_form(m) in ("admit", "arrays", "fit_arrays"):
@@ -1385,17 +1415,10 @@ def method_lines(e, m):
     ragged = dict(m["ragged_items"])
     # (lm1 G4: the ragged form's lengths input is laid out from the X items, never Python's argument)
     order = [n for n in positional_order(m) if n not in ragged.values()]
-    # lane parity (manifest "python_ragged": {P: {"counts": C, "values": V}}, MultiLabelBinarizer.fit(y)): Python takes
-    # ONE argument P, an iterable of collections, laid out by `_ragged_labels` as the inputs C (counts) and V (values);
-    # P takes the place of the first of them in the positional order
-    py_ragged = python_ragged(m)
-    ragged_inputs = {spec[k]: (arg, k) for arg, spec in py_ragged.items() for k in ("counts", "values")}
-    regrouped = []
-    for n in order:
-        n = ragged_inputs[n][0] if n in ragged_inputs else n
-        if n not in regrouped:
-            regrouped.append(n)
-    order = regrouped
+    # (Deleted, lane api-fix (mlb-fix's FOR api-fix): the "python_ragged" layout here, `python_ragged` / `_ragged_labels`
+    # (MultiLabelBinarizer's y as the counts X and the values y); the plan's `label_sets` methods are
+    # `label_sets_lines` above and the core joins and counts the sets, core/member_call_forms.mojo
+    # `member_call_label_sets`)
     # genfix (round 8): Python's ONE tuple argument holding several C keywords ("python_tuple_keyword" {P: [k1, ...]}:
     # the recurrent step's state = h, or (h, c)), and Python's ONE dict argument whose entries ARE the call's keywords
     # ("dict_keywords" with "python_dict_keyword" P: the recurrent load_state_dict(state)); P stands in the order
@@ -1403,9 +1426,6 @@ def method_lines(e, m):
     tuple_items = {k for ks in tuple_kw.values() for k in ks}
     dict_kw = m.get("python_dict_keyword") if m.get("dict_keywords") else None
     for n in order:
-        if n in py_ragged:
-            args.append(n)  # required: the collections themselves
-            continue
         if n == dict_kw:
             args.append(n)  # required: the dict itself
             continue
@@ -1435,17 +1455,22 @@ def method_lines(e, m):
     # lane wire-gen (causal D3): a python_positional naming an input is the whole positional order; a data input it
     # leaves out is keyword-only in Python (DRLearner.fit(Y, T, *, X=None, sample_weight=None))
     late_inputs += [n for n in ("X", "y", "sample_weight") if n in names and n not in order
-                    and n not in ragged.values() and n not in ragged_inputs]
+                    and n not in ragged.values()]
     kwonly = [(k, p) for k, p in enumerate(kw) if p["name"] not in order and p["name"] not in tuple_items]
     # (parity-nn W-NN22: a fit keyword array the positional order lists, the recurrent fit(X, y, lengths, ...), was
     # rendered `name=None` in its place above; the others are keyword-only)
     # (lane parity29: an array laid out from a tuple argument, python_tuple_keyword's items (Sequential's
     # graph=(edge_index, edge_weight)), is no argument of its own)
     fit_arrays_kw = [a for a in fit_keyword_arrays(m) if a not in order and a not in tuple_items]
-    if kwonly or late_inputs or fit_arrays_kw:
+    # lane api-fix (api-parity2-a row 58): a tuple argument the positional order does not list is keyword-only
+    # (Sequential.fit(..., graph=None): graph=(edge_index, edge_weight)); it was no argument at all, its items being
+    # left out above as tuple items
+    tuple_late = [p for p in tuple_kw if p not in order]
+    if kwonly or late_inputs or fit_arrays_kw or tuple_late:
         args.append("*")
         # (lane adapt2: a fit's keyword arrays, None not given)
         args += ["%s=None" % a for a in fit_arrays_kw]
+        args += ["%s=None" % p for p in tuple_late]
         for n in late_inputs:
             # (a required data input left out of the positional order is a required keyword: _MetaLearner.fit's X)
             need = n in names and not names[n].get("optional") and n not in keyword_inputs(m)
@@ -1465,16 +1490,29 @@ def method_lines(e, m):
             if args and args[-1] == "*":
                 args.pop()  # (no keyword-only argument left between * and **)
         args.append("**" + var_kw)
-    star_kw = m.get("python_star")
-    if isinstance(star_kw, str) and star_kw:
-        # lane parity-wiring (parity-main G02 W5; the manifest's "python_star"): Python takes this keyword as *args (a
-        # tuple, sent as the keyword's list value): `*name` in its place, the bare "*" then redundant
-        bare = [a.split("=")[0] for a in args]
-        if star_kw in bare:
-            at = bare.index(star_kw)
-            args = [a for k, a in enumerate(args) if k != at and a != "*"]
-            first_kw = next((k for k, a in enumerate(args) if "=" in a and not a.startswith("*")), len(args))
-            args.insert(min(at, first_kw), "*" + star_kw)
+    args = star_args(args, m)
+    named_by = m.get("python_layer_args")
+    if isinstance(named_by, str) and named_by in [a.split("=")[0] for a in args]:
+        # lane api-fix (api-parity2-a row 56; the manifest's "python_layer_args": P): Python's add(kind, *args,
+        # **kwargs): given arguments, the call is the class's own public method named by P with them (Sequential.add(
+        # 'linear', 16) is linear(16), whose admission and refusals are the core's); none, the C form (a name alone adds
+        # the layer with its defaults, a layer object itself). A name that is no public method goes to the C form with
+        # its arguments refused there. Python only (*args); one getattr per call, nothing per row
+        if any(a.startswith("*") for a in args):
+            raise Refused("its python_layer_args beside another *args / **kwargs")
+        if "*" in args:
+            args = args[:args.index("*")] + ["*args"] + args[args.index("*") + 1:] + ["**kwargs"]
+        else:
+            args = args + ["*args", "**kwargs"]
+        pre_named = ["        if args or kwargs:",
+                     "            _layer = getattr(self, %s, None) if isinstance(%s, str) "
+                     "and not %s.startswith('_') else None" % (named_by, named_by, named_by),
+                     "            if _layer is None or not callable(_layer):",
+                     "                raise TypeError('%s() got layer arguments for %%r, which is no layer method' %% (%s,))"
+                     % (def_name(m), named_by),
+                     "            return _layer(*args, **kwargs)"]
+    else:
+        pre_named = []
     form = method_form(m)
     is_fit = m["op"] in ("FIT", "PARTIAL_FIT")
     takes_y = "y" in names and m["op"] in Y_OPS
@@ -1498,7 +1536,7 @@ def method_lines(e, m):
         x_names = input_python_names(m, "X")
         x_arg = x_names[0] if len(x_names) == 1 else "_columns((%s,), %r)" % (", ".join(x_names), "/".join(x_names))
     y_arg = input_python_names(m, "y")[0]
-    pre = []
+    pre = list(pre_named)
     for p_arg, items in tuple_kw.items():
         # (genfix round 8: the tuple's items as its keywords in order; one non-tuple value is the first item (a GRU's
         # state is h alone), a missing item keeps its keyword's default)
@@ -1506,14 +1544,6 @@ def method_lines(e, m):
         defaults = ", ".join(("_D%s[%d]" % (slot, index[k])) if k in index else "None" for k in items)
         pre.append("        %s = _tuple_items(%s, (%s,))" % (", ".join(items) + ("," if len(items) == 1 else ""),
                                                           p_arg, defaults))
-    for arg, spec in py_ragged.items():
-        # lane parity: the collections laid out once as the C form's counts and values (layout only)
-        pre.append("        _%s_counts, _%s_values = _ragged_labels(%s)" % (arg, arg, arg))
-        for key in ("counts", "values"):
-            if spec[key] == "X":
-                x_arg = "_%s_%s" % (arg, key)
-            elif spec[key] == "y":
-                y_arg = "_%s_%s" % (arg, key)
     for alias, target in aliases(m).items():
         # lane parity (manifest "python_input_alias") / ABI 14 (lane wire5-gen, core-params row 26): the alias is sent
         # as the call's keyword of its name; the core takes it as the input (its own name wins when both are given)
@@ -1845,6 +1875,11 @@ def block_signature(e, m):
         if variadic is None or m.get("arrays_named"):
             args.append("*")
         args += kwonly
+    star = m.get("python_star") if isinstance(m.get("python_star"), str) else None
+    if star and star in {p["name"] for p in kw}:
+        # lane api-fix (api-parity2-c row 1): Python's *name (a tuple) is the param's list value
+        args = star_args(args, m)
+        mapped[star] = "list(%s)" % star
     return args, [derived.get(p["name"], mapped.get(p["name"], p["name"])) for p in kw], array_exprs
 
 
@@ -2327,6 +2362,33 @@ def _class_body(e):
                 "        return windows()"]
     for pname, private in read_props:
         out += ["", "    %s = property(%s)" % (pname, private)]
+    # lane api-fix (api-parity2-b rows 4-6, 10): Python's module idiom, `block(x)` is `block.forward(x)` (the old
+    # package's `__call__ = forward` on Mamba1/2/3Block, TransformerBlock, MoEBlock, Embedding, LayerNorm and CausalLM;
+    # torch's nn.Module): every class offering a public forward and no __call__ of its own is callable. Python only
+    # (a callable object); the alias is bound once in the class body, nothing per call
+    publics = {def_name(m) for m in e["offered_methods"] if id(m) not in renamed} | {p for p, _k in dispatch}
+    check_m = next((m for m in e.get("methods", ()) if m.get("name") == "check"), None)
+    check_arrays = [a["name"] for a in (check_m or {}).get("arrays") or () if not a.get("held")]
+    if len(check_arrays) == 1 and check_arrays[0] != "X" and "check" not in publics:
+        # lane api-fix (api-parity2-b row 11): the runtime's check under the name the schema gives its data
+        # (CausalLM.check(ids, *, method=None)); the same call, the argument renamed only
+        ids = check_arrays[0]
+        out += ["", "    def check(self, %s, *, method=None, **kwargs):" % ids,
+                '        """The estimator check of this model on %s (the core\'s check; see _Estimator.check)."""' % ids,
+                "        return _Estimator.check(self, %s, method=method, **kwargs)" % ids]
+    if "forward" in publics and "__call__" not in publics:
+        out += ["", "    __call__ = forward"]
+    call_fn = e.get("python_call_function")
+    if isinstance(call_fn, str) and "." in call_fn and "__call__" not in publics:
+        # lane api-fix (api-parity2-b row 13; the manifest's estimator key "python_call_function": "<module>.<name>"):
+        # the object is callable as that module function with itself first (make_scorer's scorer(estimator, X, y,
+        # sample_weight=None) is model_selection.scorer_call(scorer, estimator, X, y, sample_weight)); the function's
+        # table looked up at the call (one dict read), nothing computed here
+        mod, fname = call_fn.rsplit(".", 1)
+        out += ["", "    def __call__(self, *args, **kwargs):",
+                '        """%s(self, *args, **kwargs)."""' % call_fn,
+                "        from ._generated_functions import FUNCTIONS",
+                "        return FUNCTIONS[%r][%r](self, *args, **kwargs)" % (mod, fname)]
     # lane deleted-api-audit (the manifest's "python_operators": {"__add__": "Sum", "__mul__": "Product"}): a SPEC
     # value Python spells with an operator (the old package's Kernel.__add__ / __mul__, bindings/mojolearn/_gp_impl.py
     # :127-131 at e8b04101e1^, scikit-learn's k1 + k2 and k1 * k2): the named class made from both operands; the core
@@ -2360,11 +2422,13 @@ def _class_body(e):
     for m in e["offered_methods"]:
         for name in m.get("python_attribute_setters") or ():
             setters[name] = m["name"]
+    # lane api-fix (api-parity2-a row 22): the property setters are emitted AFTER the attribute descriptors below and
+    # wrap the descriptor of the same name (its read); emitted before them, the attribute descriptor rebound the name
+    # and every such setter was dead (50 in the generated Python: the optimizers' state / exp_avg, the pools' indices_,
+    # Bagging's estimators_)
+    prop_setters = [(m["python_property_setter"], m["name"], bool(m.get("arrays_named")))
+                    for m in e["offered_methods"] if m.get("python_property_setter")]
     for m in e["offered_methods"]:
-        prop = m.get("python_property_setter")
-        if prop:
-            out.append("")
-            out.append("    %s = _PropertySetter(%r, %r)" % (prop, prop, m["name"]))
         for attr in m.get("python_attributes_from") or ():
             # lane integ2 (nn2b2 W2): an attribute Python has, built from the hidden method's JSON document (an
             # ImportedProgram's inputs / outputs): read at each access, nothing kept
@@ -2460,6 +2524,20 @@ def _class_body(e):
                 # descriptor so it wins over the construction value the instance dict keeps for get_params
                 head, expr = out[-1].split(" = ", 1)
                 out[-1] = "%s = _LiveAttribute(%r, %s)" % (head, a["name"], expr)
+    if prop_setters:
+        # (lane api-fix, row 22) the class body is executed in order: `X = _PropertySetter('X', 'set_X', X)` takes the
+        # descriptor bound just above as the one it reads through; a name this class body never bound has no reader
+        bound = {line.split(" = ", 1)[0].strip() for line in out[1:]
+                 if line.startswith("    ") and not line.startswith("     ") and " = " in line
+                 and line.split(" = ", 1)[0].strip().isidentifier()
+                 and line.split(" = ", 1)[1].startswith(("_", "property("))}
+        out.append("")
+        for prop, method, named in prop_setters:
+            # (a setter whose method takes a NAMED array block, the sequence optimizers' `opt.state = buffers`: a list
+            # given is named "<prop>.<i>", the core's state slots; `named`)
+            out.append("    %s = _PropertySetter(%r, %r, %s%s)" % (prop, prop, method,
+                                                                 prop if prop in bound else "None",
+                                                                 ", named=True" if named else ""))
     return out
 
 
@@ -2566,7 +2644,7 @@ def _estimators_lines(plans):
             "from ._runtime import (_REQUIRED, _Attribute, _Compose, _Estimator, _Method, _NoneAttribute,  # noqa: F401",
             "                       _ResultAttribute, _StateAttribute, _Unavailable, _columns, _given,",
             "                       _SelfAttribute, _MethodAttribute, _TextAttribute, _RaggedAttribute, _exception,",
-            "                       _x_items, _ragged_items, _ragged_labels, _record_class,",
+            "                       _x_items, _ragged_items, _record_class,",
             "                       _PropertySetter,",  # (lane thin7-core: `_DictAttribute` is the core's mapping)
             # lane adapt2: the second wave's Python idioms (python_capi/mojolearn_capi/_runtime.py)
             "                       _ParamAttribute, _held_block, _delivered_block, _flatten_dict, _is_tensor_id,",
@@ -2709,6 +2787,23 @@ def estimators_py(plans):
 # ---- the functions (_generated_functions.py)
 
 
+def number_default(a):
+    """An optional data array's default in the signature: its "default_python" when that is a NUMBER (mcrisk's
+    delta(..., q=0.0), pharmadev's pbpk_simulate(..., ka=1.0): the old package's signatures; a scalar is a rank-0 array
+    the core broadcasts), else None (absent). Lane api-fix (api-parity2-b row 14): the template wrote None for every
+    optional array. A tuple or None-holding default (linprog's bounds=(0, None)) stays None: the core's absent value
+    is the same and such a literal is no array."""
+    text = a.get("default_python")
+    if isinstance(text, str):
+        try:
+            v = ast.literal_eval(text)
+        except (ValueError, SyntaxError):
+            return "None"
+        if isinstance(v, (int, float)) and not isinstance(v, bool):
+            return repr(v)
+    return "None"
+
+
 def function_signature(f):
     """(the Python argument list, the arrays' (name, expression), the values' (name, expression, default
     expression)). Arrays: required ones positional, optional ones `=None` (absent: Python's None); values: their
@@ -2744,7 +2839,7 @@ def function_signature(f):
             # misc-b W5 (an optional array Python takes by position with no default: None passes no array) and lack-b W3
             # (python_required): no default in the signature
             required = not arrays[name]["optional"] or bool(arrays[name].get("none_positional")) or forced
-            text = name if required else "%s=None" % name
+            text = name if required else "%s=%s" % (name, number_default(arrays[name]))
             has_parts = any(a.get("part_of") == name for a in f["arrays"])
             # (parity-large-a W-b: a whole that may be given as its parts' record is None when it is one)
             expr = "_whole_of(%s)" % name if has_parts else name
@@ -3084,6 +3179,18 @@ def function_lines(f, def_name=None):
         ", ".join("(%r, %s, %s)" % v for v in values), "," if len(values) == 1 else "",
         (", (%s,)" % ", ".join("(%r, %s)" % o for o in outs)) if outs else "")
     name = def_name or f["name"]
+    rc = f.get("python_record_class") if isinstance(f.get("python_record_class"), dict) else None
+    if rc is not None:
+        # lane api-fix (api-parity2-b rows 1-2; the manifest's "python_record_class": {"constants": {...}, "repr":
+        # <output>}): Python's CLASS of this name (lowbit.BF16Weight(bits), isinstance, the class attribute `format`,
+        # repr): constructing it is this function's one call, its outputs the instance's attributes (runtime
+        # `_record_type`); the def is the class's private maker. Python only
+        maker = "_%s_make" % name
+        lines += ["", "", "def %s(%s):" % (maker, ", ".join(args))]
+        lines += ['    """' + doc_text(doc[0].strip())] + [doc_text(x) for x in doc[1:]] + ['    """', body]
+        lines += ["", "", "%s = _record_type(%r, %s, %s, %r, %s.__doc__)" % (
+            name, f["name"], maker, py_value(dict(rc.get("constants") or {})), rc.get("repr"), maker)]
+        return lines
     lines += ["", "", "def %s(%s):" % (name, ", ".join(args))]
     lines += ['    """' + doc_text(doc[0].strip())] + [doc_text(x) for x in doc[1:]] + ['    """', body]
     if name != f["name"]:
@@ -3127,6 +3234,8 @@ def functions_py(plans):
             "from ._runtime import _class_for  # noqa: F401",
             # lane leftovers-b (python_class): a JSON answer as the named estimator class
             "from ._runtime import _as_class  # noqa: F401",
+            # lane api-fix (python_record_class): a function Python spells as a class (lowbit.BF16Weight)
+            "from ._runtime import _record_type  # noqa: F401",
             # lane parity-wiring round 2 (parity-large-a W-b): a record argument's fields as its C-only parts
             "from ._runtime import _part_of, _whole_of  # noqa: F401",
             "from ._runtime import _flat, _as_bytes, _no_none_items  # noqa: F401",

@@ -241,3 +241,148 @@ def test_mcmc_defaults_follow_numpyro():
 
 def test_vpc_takes_no_callback_keyword():
     assert not any("callback" in p or p.startswith("on_") for p in inspect.signature(ml.pharmacometrics.vpc).parameters)
+
+
+# ---- lane api-fix (2026-12-09): the call forms the final API comparison found lost (api-parity2-a / -b / -c), each
+# in the old package's signature (git 216b2387dc bindings/mojolearn/...)
+
+
+def _params(fn):
+    return [(p.name, p.kind.name, p.default) for p in inspect.signature(fn).parameters.values()]
+
+
+_PK, _KO, _VP, _VK = "POSITIONAL_OR_KEYWORD", "KEYWORD_ONLY", "VAR_POSITIONAL", "VAR_KEYWORD"
+_E = inspect.Parameter.empty
+
+
+@pytest.mark.parametrize("name", ["Mamba1Block", "Mamba2Block", "Mamba3Block", "TransformerBlock"])
+def test_a_blocks_to_takes_the_device_by_position(name):
+    # old _mamba_impl.py:308 / _transformer_impl.py:536 `to(*args, **kwargs)`: block.to("cpu")
+    got = _params(getattr(ml, name).to)[:3]
+    assert got == [("self", _PK, _E), ("device", _PK, None), ("dtype", _PK, None)]
+
+
+@pytest.mark.parametrize("name", ["Mamba1Block", "Mamba2Block", "Mamba3Block"])
+def test_a_block_is_callable_as_its_forward(name):
+    # old `__call__ = forward` (_mamba_impl.py:552, :857, :1238)
+    cls = getattr(ml, name)
+    assert cls.__call__ is cls.forward
+
+
+def test_causal_lm_is_callable_as_its_forward():
+    # old models/causal_lm.py:247 `__call__ = forward`
+    assert ml.models.CausalLM.__call__ is ml.models.CausalLM.forward
+
+
+def test_batch_feed_and_rate_table_take_their_step_by_position():
+    # old cross_vendor.py:125, :134
+    assert [n for n, _k, _d in _params(ml.cross_vendor.BatchFeed.__call__)] == ["self", "step", "shard"]
+    assert [k for _n, k, _d in _params(ml.cross_vendor.BatchFeed.__call__)] == [_PK, _PK, _PK]
+    assert _params(ml.cross_vendor.LearningRateTable.__call__) == [("self", _PK, _E), ("step", _PK, _E)]
+
+
+def test_hdbscan_functions_keep_the_hdbscan_librarys_names():
+    # old hdbscan.py:314, :366, :421
+    assert _params(ml.hdbscan.approximate_predict) == [
+        ("clusterer", _PK, _E), ("points_to_predict", _PK, _E), ("device", _KO, None)]
+    assert _params(ml.hdbscan.membership_vector) == [
+        ("clusterer", _PK, _E), ("points_to_predict", _PK, _E), ("batch_size", _PK, 4096), ("device", _KO, None)]
+    assert _params(ml.hdbscan.all_points_membership_vectors) == [
+        ("clusterer", _PK, _E), ("batch_size", _PK, 4096), ("device", _KO, None)]
+
+
+def test_sequential_add_takes_the_layers_arguments():
+    # old _x_sequence_model.py:247 `add(self, kind, *args, **kwargs)`
+    assert _params(ml.Sequential.add) == [("self", _PK, _E), ("kind", _PK, _E), ("args", _VP, _E),
+                                          ("kwargs", _VK, _E)]
+
+
+def test_sequential_load_takes_numeric_mode_and_device_by_position():
+    # old _x_sequence_model.py:3344 `load(cls, path, numeric_mode=None, device=None)`
+    # (a named constructor's left-out value is its "not given" sentinel: the names and kinds are the form)
+    assert [(n, k) for n, k, _d in _params(ml.Sequential.load)] == [("path", _PK), ("numeric_mode", _PK),
+                                                                     ("device", _PK)]
+
+
+def test_star_arguments_of_the_session_and_sequential():
+    # old ops.py:1644, :2352, :2880; _x_sequence_model.py:752
+    Session = ml.ops.Session
+    assert _params(Session.checkpoint)[:3] == [("self", _PK, _E), ("segment", _PK, _E), ("inputs", _VP, _E)]
+    assert [n for n, _k, _d in _params(Session.checkpoint)[3:]] == ["params", "counter", "recompute"]
+    assert _params(Session.custom) == [("self", _PK, _E), ("op", _PK, _E), ("inputs", _VP, _E)]
+    assert _params(Session.einsum) == [("self", _PK, _E), ("equation", _PK, _E), ("operands", _VP, _E)]
+    assert _params(ml.Sequential.parallel) == [("self", _PK, _E), ("branches", _VP, _E)]
+
+
+def test_sequential_fit_takes_the_graph():
+    # old _x_sequence_model.py:2747-2749 `fit(..., graph=None)`
+    assert ("graph", _KO, None) in _params(ml.Sequential.fit)
+
+
+def test_program_fit_if_takes_its_targets_array():
+    # old ops.py:4295 `fit_if(self, condition, otherwise, *arrays, targets=None, optimizer, ...)`
+    got = _params(ml.ops.Program.fit_if)
+    assert got[:4] == [("self", _PK, _E), ("condition", _PK, _E), ("otherwise", _PK, _E), ("arrays", _VP, _E)]
+    assert ("targets", _KO, None) in got and ("optimizer", _KO, _E) in got
+
+
+def test_parallel_causal_lm_takes_the_causal_lm_keywords():
+    # old models/parallel_causal_lm.py:101 `(plan, weights, *, layer_devices, **kwargs)`
+    got = [(n, k) for n, k, _d in _params(ml.models.ParallelCausalLM.__init__)]
+    assert {("layer_devices", _KO), ("weight_format", _KO), ("max_positions", _KO), ("numeric_profile", _KO)} <= set(got)
+
+
+def test_causal_lm_check_names_its_ids():
+    # old models/causal_lm.py:327 `check(self, ids, *, method=None)`
+    assert _params(ml.models.CausalLM.check)[:3] == [("self", _PK, _E), ("ids", _PK, _E), ("method", _KO, None)]
+
+
+def test_vendor_used_takes_numeric_mode():
+    # old _survx_rsf.py:148 `vendor_used(self, *, numeric_mode=None)`
+    assert _params(ml.RandomSurvivalForest.vendor_used) == [("self", _PK, _E), ("numeric_mode", _KO, None)]
+
+
+def test_kernel_pca_fit_transform_takes_fit_params():
+    # old _decomp_kernel_pca.py:159 `fit_transform(self, X, y=None, **params)`
+    assert _params(ml.KernelPCA.fit_transform)[-1] == ("params", _VK, _E)
+
+
+def test_medimage_predict_labels_is_a_module_function():
+    # old adapters/medimage.py:338 `predict_labels(model, X, *, device=None, dtype="float32")`
+    got = [n for n, _k, _d in _params(ml.adapters.medimage.predict_labels)]
+    assert got[:2] == ["model", "X"] and "device" in got and "dtype" in got
+
+
+def test_the_tuple_defaults_are_tuples():
+    # old _x_sequence_mlp.py:44, medimg.py:608 / :662, model_selection.py:1986, mcrisk.py:854-932
+    assert inspect.signature(ml.MLPClassifier).parameters["hidden_layer_sizes"].default == (100,)
+    assert inspect.signature(ml.MLPRegressor).parameters["hidden_layer_sizes"].default == (100,)
+    for fn in (ml.medimg.register_rigid, ml.medimg.register_affine):
+        ps = inspect.signature(fn).parameters
+        assert ps["shrink_factors"].default == (4, 2, 1) and ps["smoothing_sigmas"].default == (2.0, 1.0, 0.0)
+    assert inspect.signature(ml.model_selection.learning_curve).parameters["train_sizes"].default == (
+        0.1, 0.325, 0.55, 0.775, 1.0)
+    for method in ("rvs", "logpdf", "pdf", "cdf"):
+        assert inspect.signature(getattr(ml.mcrisk.GaussianCopula, method)).parameters["args"].default == ()
+
+
+@pytest.mark.parametrize("name", ["delta", "gamma", "vega", "theta", "rho", "implied_volatility"])
+def test_the_greeks_dividend_yield_defaults_to_zero(name):
+    # old mcrisk.py:150-309 `q=0.0`
+    assert inspect.signature(getattr(ml.mcrisk, name)).parameters["q"].default == 0.0
+
+
+def test_model_families_keep_the_old_index_positions():
+    # old models/config.py:160 `model_type -> (plan_fn, tokenizer, note)`: [1] the tokenizer, [2] the note
+    row = ml.models.FAMILIES["llama"]
+    assert len(row) == 3 and row[0] is None
+    assert row[1] == "bytelevel-bpe (Llama 3) or sentencepiece (Llama 2, refused)"
+    assert row[2] == "Llama 2/3, TinyLlama, SmolLM, SmolLM2 (model_type llama)"
+
+
+@pytest.mark.parametrize("cls, name", [("MaxPool2d", "indices_"), ("BaggingClassifier", "estimators_"),
+                                       ("SGD", "exp_avg"), ("Adam", "exp_avg_sq"), ("RMSprop", "state"),
+                                       ("Adafactor", "state")])
+def test_a_property_setter_is_not_shadowed_by_its_attribute(cls, name):
+    # api-parity2-a row 22: the setter was emitted before the attribute descriptor of its name, which replaced it
+    assert type(vars(getattr(ml, cls))[name]).__name__ == "_PropertySetter"

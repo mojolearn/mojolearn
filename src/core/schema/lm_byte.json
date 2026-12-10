@@ -269,7 +269,7 @@
       "attributes": [
         {"name": "step_", "block": "SCALARS", "at": 0, "as": "I64", "shape": "scalar", "dtype": "F64", "doc": "Number of completed training steps."},
         {"name": "parameters_", "block": "FAMILY+28", "shape": "[p]", "dtype": "F32", "doc": "A copy of the current flat float32 parameters (an open session downloads them)."},
-        {"name": "data_schedule", "block": "FAMILY+16", "text_block": true, "shape": "scalar", "dtype": "text", "doc": "A copy of the data_schedule descriptor, as its canonical JSON text."}
+        {"name": "data_schedule", "block": "FAMILY+16", "text_block": true, "text": "json", "shape": "scalar", "dtype": "text", "doc": "A copy of the data_schedule descriptor (a dict), as checkpoints keep it.", "note": "lane api-fix (api-parity2-a row 12): \"text\": \"json\", the old property's dict (bindings/byte_checkpoint_native_door.mojo:85 at 216b2387dc: the checkpoint's data_schedule is a dict), never its JSON text."}
       ]
     },
     {

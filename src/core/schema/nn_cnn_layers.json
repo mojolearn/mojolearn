@@ -50,8 +50,8 @@
       "attributes": [
         {"name": "weight_", "block": "FAMILY", "shape_block": "FAMILY+50", "shape": "[out_channels,in_per_group*kh*kw]", "dtype": "F32", "doc": "The weights (out, in / groups, kh, kw), row-major."},
         {"name": "bias_", "block": "FAMILY+1", "shape": "[out_channels]", "dtype": "F32", "doc": "The bias (zeros without one)."},
-        {"name": "grad_weight_", "block": "FAMILY+2", "shape_block": "FAMILY+52", "shape": "[out_channels,in_per_group*kh*kw]", "dtype": "F32", "doc": "Gradient of the weights from the last backward; None before one."},
-        {"name": "grad_bias_", "block": "FAMILY+3", "shape": "[out_channels]", "dtype": "F32", "doc": "Gradient of the bias from the last backward; None before one."},
+        {"name": "grad_weight_", "assignable": true, "block": "FAMILY+2", "shape_block": "FAMILY+52", "shape": "[out_channels,in_per_group*kh*kw]", "dtype": "F32", "doc": "Gradient of the weights from the last backward; None before one."},
+        {"name": "grad_bias_", "assignable": true, "block": "FAMILY+3", "shape": "[out_channels]", "dtype": "F32", "doc": "Gradient of the bias from the last backward; None before one."},
         {"name": "in_channels", "block": "SCALARS", "at": 0, "shape": "scalar", "dtype": "F64", "doc": "Channels of the input."},
         {"name": "out_channels", "block": "SCALARS", "at": 1, "shape": "scalar", "dtype": "F64", "doc": "Channels of the output."},
         {"name": "groups", "block": "SCALARS", "at": 12, "shape": "scalar", "dtype": "F64", "doc": "Channel groups."},
@@ -110,8 +110,8 @@
         {"name": "weight_", "block": "FAMILY", "shape_block": "FAMILY+50", "shape": "[out_channels,in_per_group*k]", "dtype": "F32", "doc": "The weights (out, in / groups, 1, k), row-major."},
         {"name": "weight1d_", "block": "FAMILY", "shape_block": "FAMILY+49", "shape": "[out_channels,in_per_group*k]", "dtype": "F32", "doc": "The weights as (out, in / groups, k): the same words."},
         {"name": "bias_", "block": "FAMILY+1", "shape": "[out_channels]", "dtype": "F32", "doc": "The bias (zeros without one)."},
-        {"name": "grad_weight_", "block": "FAMILY+2", "shape_block": "FAMILY+52", "shape": "[out_channels,in_per_group*k]", "dtype": "F32", "doc": "Gradient of the weights from the last backward; None before one."},
-        {"name": "grad_bias_", "block": "FAMILY+3", "shape": "[out_channels]", "dtype": "F32", "doc": "Gradient of the bias from the last backward; None before one."},
+        {"name": "grad_weight_", "assignable": true, "block": "FAMILY+2", "shape_block": "FAMILY+52", "shape": "[out_channels,in_per_group*k]", "dtype": "F32", "doc": "Gradient of the weights from the last backward; None before one."},
+        {"name": "grad_bias_", "assignable": true, "block": "FAMILY+3", "shape": "[out_channels]", "dtype": "F32", "doc": "Gradient of the bias from the last backward; None before one."},
         {"name": "in_channels", "block": "SCALARS", "at": 0, "shape": "scalar", "dtype": "F64", "doc": "Channels of the input."},
         {"name": "out_channels", "block": "SCALARS", "at": 1, "shape": "scalar", "dtype": "F64", "doc": "Channels of the output."},
         {"name": "groups", "block": "SCALARS", "at": 12, "shape": "scalar", "dtype": "F64", "doc": "Channel groups."},
@@ -322,10 +322,10 @@
       "attributes": [
         {"name": "weight_", "block": "FAMILY", "shape": "[num_features]", "dtype": "F32", "doc": "The scale per channel."},
         {"name": "bias_", "block": "FAMILY+1", "shape": "[num_features]", "dtype": "F32", "doc": "The shift per channel."},
-        {"name": "running_mean_", "block": "FAMILY+2", "shape": "[num_features]", "dtype": "F32", "doc": "Running mean; None without track_running_stats."},
-        {"name": "running_var_", "block": "FAMILY+3", "shape": "[num_features]", "dtype": "F32", "doc": "Running (unbiased) variance; None without track_running_stats."},
-        {"name": "grad_weight_", "block": "FAMILY+4", "shape": "[num_features]", "dtype": "F32", "doc": "Gradient of the scale from the last backward; None before one."},
-        {"name": "grad_bias_", "block": "FAMILY+5", "shape": "[num_features]", "dtype": "F32", "doc": "Gradient of the shift from the last backward; None before one."},
+        {"name": "running_mean_", "assignable": true, "block": "FAMILY+2", "shape": "[num_features]", "dtype": "F32", "doc": "Running mean; None without track_running_stats."},
+        {"name": "running_var_", "assignable": true, "block": "FAMILY+3", "shape": "[num_features]", "dtype": "F32", "doc": "Running (unbiased) variance; None without track_running_stats."},
+        {"name": "grad_weight_", "assignable": true, "block": "FAMILY+4", "shape": "[num_features]", "dtype": "F32", "doc": "Gradient of the scale from the last backward; None before one."},
+        {"name": "grad_bias_", "assignable": true, "block": "FAMILY+5", "shape": "[num_features]", "dtype": "F32", "doc": "Gradient of the shift from the last backward; None before one."},
         {"name": "num_features", "block": "SCALARS", "at": 0, "shape": "scalar", "dtype": "F64", "doc": "Channels."},
         {"name": "num_batches_tracked_", "block": "SCALARS", "at": 5, "shape": "scalar", "dtype": "F64", "doc": "Training batches counted into the running statistics."},
         {"name": "training", "block": "SCALARS", "at": 6, "shape": "scalar", "dtype": "F64", "doc": "1 in training mode, 0 after eval()."}
@@ -372,10 +372,10 @@
       "attributes": [
         {"name": "weight_", "block": "FAMILY", "shape": "[num_features]", "dtype": "F32", "doc": "The scale per channel."},
         {"name": "bias_", "block": "FAMILY+1", "shape": "[num_features]", "dtype": "F32", "doc": "The shift per channel."},
-        {"name": "running_mean_", "block": "FAMILY+2", "shape": "[num_features]", "dtype": "F32", "doc": "Running mean; None without track_running_stats."},
-        {"name": "running_var_", "block": "FAMILY+3", "shape": "[num_features]", "dtype": "F32", "doc": "Running (unbiased) variance; None without track_running_stats."},
-        {"name": "grad_weight_", "block": "FAMILY+4", "shape": "[num_features]", "dtype": "F32", "doc": "Gradient of the scale from the last backward; None before one."},
-        {"name": "grad_bias_", "block": "FAMILY+5", "shape": "[num_features]", "dtype": "F32", "doc": "Gradient of the shift from the last backward; None before one."},
+        {"name": "running_mean_", "assignable": true, "block": "FAMILY+2", "shape": "[num_features]", "dtype": "F32", "doc": "Running mean; None without track_running_stats."},
+        {"name": "running_var_", "assignable": true, "block": "FAMILY+3", "shape": "[num_features]", "dtype": "F32", "doc": "Running (unbiased) variance; None without track_running_stats."},
+        {"name": "grad_weight_", "assignable": true, "block": "FAMILY+4", "shape": "[num_features]", "dtype": "F32", "doc": "Gradient of the scale from the last backward; None before one."},
+        {"name": "grad_bias_", "assignable": true, "block": "FAMILY+5", "shape": "[num_features]", "dtype": "F32", "doc": "Gradient of the shift from the last backward; None before one."},
         {"name": "num_features", "block": "SCALARS", "at": 0, "shape": "scalar", "dtype": "F64", "doc": "Channels."},
         {"name": "num_batches_tracked_", "block": "SCALARS", "at": 5, "shape": "scalar", "dtype": "F64", "doc": "Training batches counted into the running statistics."},
         {"name": "training", "block": "SCALARS", "at": 6, "shape": "scalar", "dtype": "F64", "doc": "1 in training mode, 0 after eval()."}
@@ -412,7 +412,7 @@
         {"name": "fit", "op": "PREDICT", "query": 3, "admit": "x_cnn/nn_cnn_layer_member.mojo nn_layer_family_member_v2", "arrays": [{"name": "X", "dtypes": ["F32", "F64", "F16", "I32", "I64", "I8", "U8", "U32"], "rank": [0, 8]}, {"name": "y", "dtypes": ["F32", "F64", "I32", "I64"], "rank": [0, 8], "optional": true}], "params": [], "outputs": [{"name": "self", "kind": "self"}]}
       ],
       "attributes": [
-        {"name": "mask_", "block": "FAMILY", "shape_block": "FAMILY+50", "shape": "[n,c*h*w]", "dtype": "F32", "doc": "The scale of every element in the last training forward; None otherwise."},
+        {"name": "mask_", "assignable": true, "block": "FAMILY", "shape_block": "FAMILY+50", "shape": "[n,c*h*w]", "dtype": "F32", "doc": "The scale of every element in the last training forward; None otherwise."},
         {"name": "p", "block": "SCALARS", "at": 0, "shape": "scalar", "dtype": "F64", "doc": "Probability that a channel is zeroed."},
         {"name": "calls_", "block": "SCALARS", "at": 1, "shape": "scalar", "dtype": "F64", "doc": "Training forwards so far (the mask stream's counter)."},
         {"name": "training", "block": "SCALARS", "at": 2, "shape": "scalar", "dtype": "F64", "doc": "1 in training mode, 0 after eval()."}

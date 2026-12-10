@@ -1679,9 +1679,20 @@ class Array:
 
     __slots__ = ("_buf", "_c", "_view", "shape", "typestr", "__weakref__")
 
-    def __init__(self, buf, typestr, shape):
+    def __init__(self, buf, typestr="<f4", shape=None):
         # buf: a bytearray of at least the array's bytes (one byte for an empty array), or (from_buffer / reshape) any
         # writable C-contiguous buffer it views; _c: a ctypes view of the same memory, whose address the core writes to
+        if shape is None:
+            # lane api-fix (api-parity2-a row 2): the old public form Array(shape, dtype="<f4"), a new zero-filled
+            # C-order array of that shape (an int or a tuple of ints); the three-argument form above is the internal one
+            shape = (buf,) if isinstance(buf, int) else tuple(buf)
+            typestr = _array_typestr(typestr)
+            n = _ITEM[_CODE_OF_TYPESTR[typestr]]
+            for s in shape:  # driver-loop: over the shape's dimensions
+                if not isinstance(s, int) or isinstance(s, bool) or s < 0:
+                    raise ValueError("Array: shape must be non-negative integers, got %r" % (shape,))
+                n *= s
+            buf = bytearray(max(n, 1))
         raw = buf if type(buf) is bytearray else memoryview(buf).cast("B")
         self._buf = buf
         self._c = (ctypes.c_char * len(raw)).from_buffer(raw)
@@ -1889,8 +1900,50 @@ class Array:
             n *= s
         return n
 
+    # lane api-fix (api-parity2-a rows 3-6; the old _array.py:215-217, :533): the layout attributes an Array had. An
+    # Array is always C order (the core writes C order; from_buffer copies any other into it)
+    @property
+    def itemsize(self):
+        """Bytes per element."""
+        return self._view.itemsize
+
+    @property
+    def nbytes(self):
+        """Bytes of the elements (size * itemsize)."""
+        return self.size * self._view.itemsize
+
+    @property
+    def strides(self):
+        """Bytes to step in each dimension (C order)."""
+        step = self._view.itemsize
+        out = []
+        for s in reversed(self.shape):  # driver-loop: over the dimensions
+            out.append(step)
+            step *= s
+        return tuple(reversed(out))
+
+    @property
+    def order(self):
+        """The memory order: always "C"."""
+        return "C"
+
+    @property
+    def flags(self):
+        """numpy's flags of the layout: C_CONTIGUOUS, F_CONTIGUOUS (also true when at most one dimension exceeds 1)
+        and WRITEABLE."""
+        return {"C_CONTIGUOUS": True, "F_CONTIGUOUS": sum(1 for s in self.shape if s > 1) <= 1,
+                "WRITEABLE": not self._view.readonly}
+
     def __len__(self):
         return self.shape[0] if self.shape else 0
+
+    def __bool__(self):
+        """The truth of a one-element Array's element; any other size is ambiguous (ValueError), as the old Array's
+        (lane api-fix, api-parity2-a row 7: old bindings/array_native_door.mojo `_bool`; without it Python took
+        len() != 0, so Array([0.0]) was True)."""
+        if self.size != 1:
+            raise ValueError("mojolearn: the truth value of an Array with more than one element is ambiguous")
+        return bool(self._flat_view()[0])
 
     def __getitem__(self, index):
         return self._view[index]
@@ -3447,20 +3500,57 @@ def _ragged_items(items, form):
     return made
 
 
-def _ragged_labels(items):
-    """lane parity (manifest "python_ragged": {"y": {"counts": "X", "values": "y"}}, MultiLabelBinarizer.fit(y)):
-    Python's iterable of label collections laid out as the C form's two arrays: each collection's label count (float32,
-    n x 1) and every label one row after the other (a list, admitted as labels by the runtime). Layout only: no
-    arithmetic on the labels, no encoding (the core encodes them). One pass over the collections."""
-    counts, values = [], []
-    for it in items:
-        row = list(it)
-        counts.append(len(row))
-        values.extend(row)
-    if _np is not None:
-        return _np.asarray(counts, dtype=_np.float32).reshape(len(counts), 1), values
-    import array
-    return _array_from_bytes(array.array("f", counts).tobytes(), "<f4", (len(counts), 1)), values
+def _label_set_block(y):
+    """THE LABEL SETS' array block (lane api-fix, from mlb-fix's FOR api-fix; MultiLabelBinarizer fit / transform /
+    fit_transform): Python's iterable of label collections as the call's ARRAY LIST, one entry keyed "y" per sample,
+    rank 1, its extent the sample's label count: numbers by pointer in their dtype (`_function_array`), texts packed
+    once as NUL-ended UTF-8 (`_text_buffer`, DTYPE_TEXT), an empty collection an entry of extent 0 with no data. The
+    core joins, encodes and counts them and refuses mixed dtypes or a rank above 1 in its words
+    (core/member_call_forms.mojo `member_call_label_sets`). Layout only: the labels are not read here. Returns
+    `_block_arrays`' (n, keys, addrs, ranks, shapes, dtypes, keep). (Replaces `_ragged_labels`, the counts / values
+    layout of the "python_ragged" form, deleted with it.)"""
+    entries = []
+    for items in y:  # driver-loop: over the samples (one entry each; the labels are not touched)
+        entries.append(items if hasattr(items, "dtype") or hasattr(items, "__array_interface__") else list(items))
+    n = len(entries)
+    if n == 0:
+        return 0, None, None, None, None, None, ()
+    addrs = (c_void_p * n)()
+    ranks = (c_int64 * n)(*([1] * n))
+    dtypes = (c_int64 * n)()
+    shapes = (c_void_p * n)()
+    keys = (c_char_p * n)(*([b"y"] * n))
+    keep = [addrs, ranks, dtypes, shapes, keys]
+    empty, first_dtype = [], None
+    for k, entry in enumerate(entries):  # driver-loop: over the samples
+        if len(entry) == 0:
+            empty.append(k)
+            ext = (c_int64 * 1)(0)
+            keep.append(ext)
+            shapes[k] = ctypes.addressof(ext)
+            continue
+        if _is_text_labels(entry):
+            values = entry if not hasattr(entry, "tolist") else [
+                v.decode("utf-8") if isinstance(v, bytes) else v for v in entry.tolist()]
+            buf, count = _text_buffer(values)
+            ext = (c_int64 * 1)(count)
+            keep.append((buf, ext))
+            addrs[k] = ctypes.cast(c_char_p(buf), c_void_p).value
+            dtypes[k] = DTYPE_TEXT
+        else:
+            found, rank, shape = _function_array(entry, "y", _CORE_REALS)
+            # (its rank and shape as given: the core refuses a rank above 1 in its words)
+            ext = (c_int64 * max(len(shape), 1))(*shape) if shape else (c_int64 * 1)(1)
+            keep.append((found, ext))
+            addrs[k] = found.addr
+            ranks[k] = rank
+            dtypes[k] = found.dtype
+        shapes[k] = ctypes.addressof(ext)
+        if first_dtype is None:
+            first_dtype = dtypes[k]
+    for k in empty:  # (an empty set takes the others' dtype: the core skips it, a dtype of its own is no refusal)
+        dtypes[k] = DTYPE_I64 if first_dtype is None else first_dtype
+    return n, keys, ctypes.addressof(addrs), ranks, ctypes.addressof(shapes), dtypes, keep
 
 
 #: a C54 array's role words (wire-core contract A4): input 0, output 1, inout 2
@@ -3583,6 +3673,36 @@ def _record_class(name, doc=""):
     if cls is None:
         cls = type(name, (_Record,), {"__doc__": doc or "The result object %s." % name, "__module__": __name__})
         _RECORD_CLASSES[name] = cls
+    return cls
+
+
+def _record_type(name, make, constants, repr_field, doc=""):
+    """lane api-fix (api-parity2-b rows 1-2; the manifest's function key "python_record_class"): the Python CLASS a
+    function is spelled as (the old lowbit.BF16Weight / Int8Weight): constructing it is ONE call of the function
+    `make` (the core's checks and fields), each output an attribute of the instance; `constants` are class
+    attributes (BF16Weight.format), `repr_field` the output that is its repr. Layout only: nothing computed."""
+
+    def __init__(self, *args, **kwargs):
+        made = make(*args, **kwargs)
+        fields = made._asdict() if hasattr(made, "_asdict") else dict(made)
+        for key, value in fields.items():  # driver-loop: over the result's few named outputs (once per construction)
+            object.__setattr__(self, key, value)
+
+    def __repr__(self):
+        value = self.__dict__.get(repr_field) if repr_field else None
+        if value is None:
+            return object.__repr__(self)
+        return value.decode("utf-8") if isinstance(value, (bytes, bytearray)) else str(value)
+
+    body = {"__init__": __init__, "__repr__": __repr__, "__doc__": doc or "The %s object." % name,
+            "__module__": __name__}
+    body.update(constants or {})
+    cls = type(name, (), body)
+    try:
+        import inspect
+        cls.__signature__ = inspect.signature(make)  # help() and introspection show the function's arguments
+    except (TypeError, ValueError):
+        pass
     return cls
 
 
@@ -4331,23 +4451,53 @@ class _MethodAttribute(_Attribute):
 class _PropertySetter:
     """A Python property whose assignment is a method of the C form (nn-graph W5: GCNConv's `layer.cached = v` is
     set_cached(v)); reading it reads the fitted attribute of the same name when the class has one, else the value
-    last assigned. The adapter forwards; the core checks and stores."""
+    last assigned. The adapter forwards; the core checks and stores.
 
-    def __init__(self, name, method):
+    lane api-fix (api-parity2-a row 22): `inner` is the class's attribute descriptor of the same name (the generated
+    class binds the setter after it); a read goes through it (its cached value first when it caches in the instance
+    dict), and an assignment drops that cached value so the next read is the core's."""
+
+    def __init__(self, name, method, inner=None, named=False):
         self.name = name
         self.method = method
         self.key = "_set_" + name
+        self.inner = inner
+        # (lane api-fix) the method takes a NAMED array block (a sequence optimizer's set_state): a list or tuple given
+        # is its items named "<name>.<i>" (the core's state slots, training/optim_member.mojo `_set_state`), as the old
+        # `opt.state = buffers` took them; a dict goes as it is. Layout only
+        self.named = named
+        self.__doc__ = getattr(inner, "__doc__", None)
+        # a non-data inner descriptor (_Attribute) caches its read in the instance dict; a data one (_LiveAttribute)
+        # answers every read itself (decided once here, not per read)
+        self.cached = inner is not None and not hasattr(type(inner), "__set__")
 
     def __get__(self, obj, cls=None):
         if obj is None:
             return self
-        if self.key in obj.__dict__:
-            return obj.__dict__[self.key]
-        raise AttributeError(self.name)
+        d = obj.__dict__
+        inner = self.inner
+        if inner is None:
+            if self.key in d:
+                return d[self.key]
+            if self.name in d:
+                return d[self.name]  # (a parameter of the same name: the construction value the instance holds)
+            raise AttributeError(self.name)
+        if self.cached and self.name in d:
+            return d[self.name]
+        return inner.__get__(obj, cls)
 
     def __set__(self, obj, value):
+        if self.named and isinstance(value, (list, tuple)):
+            # (a list of per-parameter dicts, Adafactor's state [{'row_var': r, 'col_var': c}, ...]: "<i>.<key>", the
+            # names its state attribute is read by)
+            value = {("%d.%s" % (i, k) if isinstance(item, dict) else "%s.%d" % (self.name, i)): v
+                     for i, item in enumerate(value)
+                     for k, v in (item.items() if isinstance(item, dict) else ((None, item),))}
         getattr(obj, self.method)(value)
-        obj.__dict__[self.key] = value
+        if self.inner is None:
+            obj.__dict__[self.key] = value
+        elif self.cached:
+            obj.__dict__.pop(self.name, None)  # the cached read is stale: the next read asks the core
 
 
 class _ParamAttribute:
@@ -5366,7 +5516,20 @@ class _Estimator:
                 return out.item() if hasattr(out, "item") else out[()]
         return out
 
-    def _named(self, slot, X, y, w, kw, inputs=None):
+    def _label_sets(self, slot, y):
+        """THE LABEL SETS (lane api-fix, from mlb-fix's FOR api-fix; plan `label_sets`: MultiLabelBinarizer fit /
+        transform / fit_transform): y's collections as the call's array list of entries "y" (`_label_set_block`), no
+        X, no y, no weights; ONE mojolearn_member_call_named as `_named` makes it. A fit without a fit output answers
+        the estimator; any other answers the RESULT's field (the n x k indicator), several fields a tuple."""
+        fields = self._named(slot, None, None, None, None, block=_label_set_block(y))
+        if slot.op == OP_FIT and not slot.fit_output:
+            return self
+        values = tuple(fields.values())
+        if not values:
+            return None
+        return values[0] if len(values) == 1 else values
+
+    def _named(self, slot, X, y, w, kw, inputs=None, block=None):
         """A method whose outputs are a RESULT (capi/mojolearn_core.h OUTPUT_RESULT: get_feature_names_out, split,
         get_n_splits, radius_neighbors, a grid's iteration, a fit method whose width is known only after it; ABI 11:
         offer.call_form "result", every rows method with several outputs, a data-sized output or no X: kneighbors,
@@ -5380,13 +5543,17 @@ class _Estimator:
         # audit runtime-decisions: X or y given as its columns (`_Columns`) goes as named arrays the core stacks
         X, y, cols_x, cols_y = _columns_apart(X, y)
         # lane thin3-core (row 31): a ragged X's items go as the call's ARRAY LIST (the core joins them, y their
-        # lengths: core/member_call_forms.mojo `member_call_ragged`); one isinstance test for every other call
-        block = (0, None, None, None, None, None, ())
+        # lengths: core/member_call_forms.mojo `member_call_ragged`); one isinstance test for every other call.
+        # (lane api-fix: `block` given, the label sets' entries, `_label_sets`: the call has no X and answers its
+        # RESULT's fields as they are)
+        raw = block is not None
+        if block is None:
+            block = (0, None, None, None, None, None, ())
         ragged = isinstance(X, _Ragged)
         if ragged:
             block = _block_arrays((("X", 0, (X.form,), False, True),), (X,))
             X = None
-        x = _NO_IN if (cols_x is not None or ragged) else self._call_x(slot, X)
+        x = _NO_IN if (cols_x is not None or ragged or raw) else self._call_x(slot, X)
         ya = _NO_IN if y is None or not slot.takes_y else _y_in(y)  # as the caller holds it (the core routes it)
         wa = _NO_IN if w is None else _weights_in(w)
         named = _call_values(kw, inputs, cols_x, cols_y, X)  # (adapters3, wire6 W6-1)
@@ -5412,7 +5579,7 @@ class _Estimator:
                     notes = _result_warnings(result.value)
                 if not result.value:
                     fields = {}
-                elif slot.read_all or slot.nested or slot.flat:
+                elif slot.read_all or slot.nested or slot.flat or raw:
                     # the names the RESULT gives (mojolearn_result_count / _name), in its order, with the core's
                     # nesting words when it is nested (lane adapters-thin: `_result_fields`)
                     fields = _result_fields(result.value)
@@ -5436,6 +5603,9 @@ class _Estimator:
         if found:
             for message, category in found:
                 warnings.warn(message, category, stacklevel=3)
+        del block  # (the label sets' / ragged items' buffers, alive through the call above)
+        if raw:
+            return fields
         if slot.flat:
             # adapters3 (wire6 W6-3): the core's dotted fields and declared nesting (Sequential.layers: a list of tuples);
             # lane thin3-core: a splitter's (train, test) pairs as Python's generator (flat "iter")
@@ -6119,9 +6289,17 @@ class _Estimator:
         not from the argument it was given. Needs no fit."""
         return "fast" if self._used()[1] == MODE_FAST else "identical"
 
-    def vendor_used(self):
+    def vendor_used(self, *, numeric_mode=None):
         """The backend this estimator runs on: ``'cpu'``, ``'metal'``, ``'cuda'`` or ``'hip'``, read from the
-        library it runs on. Needs no fit."""
+        library it runs on. Needs no fit.
+
+        Parameters
+        ----------
+        numeric_mode : {'identical', 'fast'}, optional
+            The mode of the calls asked about. The backend is the device's vendor in either mode, so the answer is
+            the same; the keyword is taken as the old RandomSurvivalForest.vendor_used took it."""
+        # lane api-fix (api-parity2-a row 62): the old keyword; the core's answer (mojolearn_member_used, the state's
+        # route record) does not depend on it
         v = self._used()[0]
         return _VENDORS[v] if 0 <= v < len(_VENDORS) else "unknown"
 
