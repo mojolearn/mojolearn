@@ -32,7 +32,7 @@ from core.member_schema import schema_find, _tree_dict
 from core.member_schema_cache import schema_estimator_ref
 from core.member_schema_types import (
     schema_closed_text, SchemaValue, SCHEMA_VALUE_DICT, SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_TEXT,
-    SCHEMA_VALUE_NONE,
+    SCHEMA_VALUE_NONE, SCHEMA_VALUE_BOOL,
 )
 from core.member_result import member_result_per_output_list
 from core.result_store import ResultArray
@@ -143,6 +143,32 @@ def test_dict_tree_read_as_a_dict() raises:
     require(_tree_dict(_dict_tree(False, True), String("weights"), text_value) == "",
             "a text value under text keys is the C DICT's text form")
     require(len(text_value.texts) == 2 and text_value.texts[1] == "x", "the text value kept in `texts`")
+    # lane core-audit3: a text value's number is NaN, as the C DICT's "\x1e" form decodes it (lean.c `ml_pack_dict`)
+    require(text_value.numbers[1] != text_value.numbers[1], "a text value is NaN in the numbers")
+
+
+def test_dict_tree_takes_bool_values() raises:
+    # lane core-audit3 (del-g3 FOR core): {"a": 5, "b": true} as one TREE dict node reads as {"a": 5.0, "b": 1.0} (a
+    # bool is the number 1 / 0, as Python's int and every adapter's C DICT carry it)
+    var tree = _dict_tree(False, False)
+    tree.exact[8] = Int64(SCHEMA_VALUE_BOOL)
+    tree.numbers[4] = 1.0
+    var as_dict = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    var refusal = _tree_dict(tree, String("weights"), as_dict)
+    require(refusal == "", "a dict of a bool value is read: " + refusal)
+    require(len(as_dict.numbers) == 2 and as_dict.numbers[0] == 5.0 and as_dict.numbers[1] == 1.0, "true is 1")
+    require(len(as_dict.texts) == 0, "no text value: the plain DICT (the C decode takes it as one)")
+    # an EMPTY dict node is the empty DICT, as Python's `_pack_dict` of {} sends it
+    var empty = SchemaValue(_TREE, 1.0, Int64(1), String("{}"))
+    var words: List[Int64] = [Int64(_TREE_DICT), 0]
+    empty.exact = words^
+    var doubles: List[Float64] = [0.0]
+    empty.numbers = doubles^
+    var texts: List[String] = [""]
+    empty.texts = texts^
+    var none_read = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    require(_tree_dict(empty, String("weights"), none_read) == "" and none_read.kind == SCHEMA_VALUE_DICT
+            and len(none_read.numbers) == 0, "an empty dict node is the empty DICT")
 
 
 def _field(name: String) -> ResultArray:
@@ -162,6 +188,14 @@ def test_per_output_fields_are_a_list() raises:
     for f in range(len(result)):  # small-loop(the fields)
         nesting = nesting or result[f].name == "@nesting"
     require(nesting, "\"outputs\" declared a LIST")
+    # lane core-audit3 (the edge cases): no "output0" field: nothing renamed, nothing declared
+    var none = List[ResultArray]()
+    none.append(_field(String("output1")))
+    member_result_per_output_list(none, String("outputs"))
+    require(len(none) == 1 and none[0].name == "output1", "no output0: the RESULT as it was")
+    var empty = List[ResultArray]()
+    member_result_per_output_list(empty, String("outputs"))
+    require(len(empty) == 0, "an empty RESULT stays empty")
 
 
 def test_sparse_parts_described() raises:

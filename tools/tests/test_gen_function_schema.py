@@ -798,6 +798,43 @@ def test_w2_array_list_and_per_item(repo):
     assert any("belong to an ARRAY LIST" in x for x in found) and any("per_item names an ARRAY LIST" in x for x in found)
 
 
+def test_core11_none_item_text_and_one_item_itself(repo):
+    # lane core-audit3 (core11's keys): a list's none_item_text is emitted once, a text checked as min_text is;
+    # one_item_itself is true on a per_item output only
+    f = list_fn()
+    f["arrays"] = [dict(f["arrays"][0], none_item_text="TypeError: {fn}() item of {name} is None")]
+    f["outputs"] = [dict(f["outputs"][0], one_item_itself=True), f["outputs"][1]]
+    ok, found = checked(f)
+    assert ok and found == [], found
+    layout = fn.layout_lines(gen, 0, f, ABI, gen.Texts())
+    assert sum(".none_item_text = " in x for x in layout) == 1
+    assert layout.count("    o0.one_item_itself = True") == 1
+    bad = list_fn()
+    bad["arrays"] = [dict(bad["arrays"][0], none_item_text="TypeError: {bogus}")]
+    bad["outputs"] = [dict(bad["outputs"][0], one_item_itself=1), dict(bad["outputs"][1], one_item_itself=True)]
+    found = checked(bad)[1]
+    assert any("placeholder {bogus}" in x for x in found), found
+    assert sum("one_item_itself takes true, on a per_item output" in x for x in found) == 2, found
+
+
+def test_core11_digest_outputs(repo):
+    # lane core-audit3 (core11's key): a TEXT output's digest lists other outputs (no digest among them); emitted once
+    # per name, lay.has_digest once
+    f = entry_fn()
+    f["outputs"] = f["outputs"] + [{"name": "digest_", "kind": "data", "entry": True, "dtype": "TEXT",
+                                    "digest": ["out", "coeffs"]}]
+    ok, found = checked(f)
+    assert ok and found == [], found
+    layout = fn.layout_lines(gen, 0, f, ABI, gen.Texts())
+    assert layout.count('    o2.digest_of.append(String("out"))') == 1
+    assert layout.count("    lay.has_digest = True") == 1
+    for digest, dtype in ((["nope"], "TEXT"), (["digest_"], "TEXT"), ([], "TEXT"), (["out"], "F64")):
+        g = entry_fn()
+        g["outputs"] = g["outputs"] + [{"name": "digest_", "kind": "data", "entry": True, "dtype": dtype,
+                                        "digest": digest}]
+        assert any("digest lists other visible outputs" in x for x in checked(g)[1]), (digest, dtype)
+
+
 def test_w2_layout_keys(repo):
     # sizes (f6b SN-SIZE), aux_keys (f2b S-DICT), aux_exact (f2a S-EXACT), dim_select (f3a N7), texts count (f2b SN5),
     # none_flag_word on a function param (f3b SN5), bound "n * k" and bound_plus, count_axis, shape_of, dst_of, sparse

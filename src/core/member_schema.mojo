@@ -925,11 +925,15 @@ def _tree_dict(value: SchemaValue, name: String, mut dst: SchemaValue) -> String
         if val_kind == SCHEMA_VALUE_INT:
             values.append(Float64(value.exact[2 * vj + 1]))
             texts.append(String(""))
-        elif val_kind == SCHEMA_VALUE_FLOAT:
+        elif val_kind == SCHEMA_VALUE_FLOAT or val_kind == SCHEMA_VALUE_BOOL:
+            # lane core-audit3 (del-g3 FOR core): a true / false value is the number 1 / 0, as every adapter's C DICT
+            # carries it (Python's bool is an int; lean.c `ml_pack_dict` V_BOOL; core/member_param_tree.mojo's grid
+            # candidate dict); the TREE's leaf holds it in `numbers`
             values.append(value.numbers[vj] if vj < len(value.numbers) else 0.0)
             texts.append(String(""))
         elif val_kind == SCHEMA_VALUE_TEXT and key_kind == SCHEMA_VALUE_TEXT:
-            values.append(0.0)  # (a text value: its item in `texts`, as the C DICT's "\x1e" form carries it)
+            # (a text value: its item in `texts`, NaN in the numbers, exactly as the C DICT's "\x1e" form decodes)
+            values.append(bitcast[DType.float64](UInt64(0x7FF8000000000000)))
             texts.append(value.texts[vj].copy() if vj < len(value.texts) else String(""))
             any_text_value = True
         else:

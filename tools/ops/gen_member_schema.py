@@ -1646,6 +1646,10 @@ def check_param(e, p, j, where, ctx):
             problem(where, "default_number is \"inf\" / \"-inf\" / \"nan\" with \"default\": null")
     if "required" in p and (p["required"] is not True or default is not None):
         problem(where, "required is true with \"default\": null")
+    if "command_default" in p and (p.get("required") is not True or isinstance(p["command_default"], bool)
+                                   or not isinstance(p["command_default"], (int, float, str))):
+        # lane core-audit3 (core12's key, manifest only): the value a COMMAND gives a REQUIRED param, a number or text
+        problem(where, "command_default is a number or text, on a required param")
     if "default_python" in p and not isinstance(p["default_python"], str):
         problem(where, "default_python is the Python expression's text")
     try:
@@ -2595,6 +2599,12 @@ def check_estimator(e, file_doc):
         check_conformance_construct(e, where)
     if "conformance_fit" in e:
         check_conformance_fit(e, where)
+    if "closed_text" in e:
+        # lane core-audit3: the words after close are a C-table text now (lane core12: mojolearn_estimator_closed_text),
+        # so they are checked as every refusal text is: a string with the class word first, no unknown placeholder
+        check_text(e["closed_text"], where + " closed_text", e)
+        if not isinstance(e["closed_text"], str) or not re.match(r"[A-Z][A-Za-z]*Error: ", e["closed_text"]):
+            problem(where, "closed_text begins with its class word (\"RuntimeError: ...\")")
     if "conformance_before_fit" in e:
         # audit-p3-n-autoarima C: the method a generic fit runs first is an X-less PARTIAL_FIT with no required keyword
         before = next((m for m in e.get("methods", []) if isinstance(m, dict)
@@ -5174,7 +5184,7 @@ def estimator_lines(i, e, texts, hooks, finishes):
         out.append("    e.c_pending = %s" % texts.add("SCHEMA_TEXT_%s_CPENDING" % c_name(e["name"]), e["c_pending"]))
     if "closed_text" in e:
         # lane core12 (last-g1 (a)): the class's words after close, answered by mojolearn_estimator_closed_text (a class
-        # without them takes the core's one default, core/member_schema_run.mojo `schema_closed_text`)
+        # without them takes the core's one default, core/member_schema_types.mojo `schema_closed_text`)
         out.append("    e.closed_text = %s" % texts.add("SCHEMA_TEXT_%s_CLOSED" % c_name(e["name"]), e["closed_text"]))
     if "finish" in e:
         out.append("    e.finish = %d" % (finishes.index(e["finish"]) + 1))
@@ -6363,6 +6373,12 @@ def manifest_method(m):
         output = {"form": {"scalar": "scalar", "data": "result", "state": "result"}.get(kind, "rows"),
                   "dtype": first.get("dtype", "I64"),
                   "shape": first.get("shape")}
+        if (m["op"] == "SCORE" and len(m["outputs"]) == 1 and kind == "data" and first.get("rank") == 0
+                and first.get("dtype") in ("I64", "I32")):
+            # lane core-audit3 (core12 last-g3 6): a SCORE whose one answer is a rank-0 integer field (a grid's
+            # __len__) is ONE number in every language: the scalar form every template reads as a count, with the
+            # exact int64 RESULT field named for a language that reads it by name (call_named)
+            output = {"form": "scalar", "dtype": first["dtype"], "shape": None, "field": first["name"]}
     elif m["output"] == "self":
         output = {"form": "self", "dtype": None, "shape": None}
     else:

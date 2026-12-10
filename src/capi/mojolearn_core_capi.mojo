@@ -188,6 +188,7 @@ from core.member_families import (
 from core.seam_capi_results import seam_conformal_held_result, seam_causal_blocks_result
 from core.seam_front_words import conformal_held_names, CAUSAL_BLOCKS_NAME
 from core.member_schema import schema_find
+from core.member_schema import _tree_dict  # lane core-audit3: a flat dict TREE decoded as the DICT value
 from core.member_schema_types import (
     SchemaValue, SchemaEstimator, SchemaNested, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_INT, SCHEMA_VALUE_NUMBERS,
     SCHEMA_VALUE_ARRAY, SCHEMA_VALUE_DICT, SCHEMA_VALUE_NONE, SCHEMA_VALUE_ESTIMATOR, SCHEMA_VALUE_ESTIMATOR_LIST,
@@ -1387,7 +1388,14 @@ def _member_fit_locked(family: Int, state: Int, x: Int, rows: Int, cols: Int, x_
                            "mojolearn_member_fit", base_state=state)  # lane core12: folds in the state's base
         if fit.refusal.byte_length() > 0:
             return _named_refusal(fit)
-        if not entry[].record.named() and n_keywords > 0:
+        if n_keywords > 0:
+            # lane core-audit3 (del-g1 FOR core 1): the reserved "__classes__" INT keyword, the fit's class count, taken
+            # as mojolearn_member_call_named takes it (`_take_classes`): it overrides `classes` (y holds int32 codes
+            # 0 .. count-1), so every adapter passes a class count one way on either entry. One compare per keyword
+            var classes_given = _take_classes(fit)
+            if classes_given > 0:
+                call.classes = classes_given
+        if not entry[].record.named() and len(fit.keys) > 0:
             return _arguments("mojolearn_member_fit: fit keywords need a state made by mojolearn_estimator_new_named")
         # interface version 14 (lane core-admission W-ADM8): the reserved "feature_names_in" keyword (one compare per
         # keyword; nothing without keywords), kept by the fit below
@@ -3551,6 +3559,10 @@ struct _Named(Movable):
     # ABI 15 (lane parity-wiring, W6): the `_IterableCV` states this decoding made for FOLD_PAIRS values; the call's
     # owner frees them after the call (`_free_made_all`)
     var made: List[Int]
+    # lane core-audit3 (no double shift): the names of the values `_c_named_into` already took from base 1 (given
+    # MOJOLEARN_VALUE_BASE1); `_positions_from_base_of` leaves them, so a value an adapter still marks is shifted once
+    # whatever the state's base. Empty (no heap) for every call without a marked value
+    var shifted: List[String]
 
     def __init__(out self, var keys: List[String], var values: List[SchemaValue]):
         self.keys = keys^
@@ -3558,6 +3570,7 @@ struct _Named(Movable):
         self.refusal = String("")
         self.whole = False
         self.made = List[Int]()
+        self.shifted = List[String]()
 
     @staticmethod
     def refused(var text: String) -> _Named:
@@ -4036,6 +4049,18 @@ def _c_named_into(n: Int, keys: Int, kinds: Int, numbers: Int, integers: Int, te
                 if kept_tree:
                     values.append(tree^)
                     continue
+            if (Int(tree.exact[0]) & 255) == TREE_DICT:
+                # lane core-audit3 (del-g3 FOR core; the dict-tree conversion for EVERY dict reader): a dict of flat
+                # number / bool values under all-text or all-number keys given as ONE TREE (Julia, R, MATLAB, Lean:
+                # their one generic packer) is decoded as the DICT value Python's packer sends for the same dict, so
+                # every reader (the schema reader, a method keyword or function value read by name, the class_weight
+                # reads of core/member_host_door.mojo) meets one form. A dict of text values, mixed keys or nested
+                # values stays a TREE (the schema reader converts or refuses it where a param takes a DICT:
+                # core/member_schema.mojo `_kind_phase`). One compare for every other TREE; the entries once
+                var as_dict = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+                if (_tree_dict(tree, named[i], as_dict).byte_length() == 0 and len(as_dict.texts) == 0):
+                    values.append(as_dict^)
+                    continue
             var tree_folds = List[Float64]()
             try:
                 # lane core12 (last-g2 FOR core 2): explicit folds are shifted by the CALL's index base, so no 1-based
@@ -4364,7 +4389,10 @@ def _c_named_into(n: Int, keys: Int, kinds: Int, numbers: Int, integers: Int, te
         for k in range(len(values[at].exact)):  # small-loop(the value's exact positions, once per call)
             if values[at].exact[k] != -1:
                 values[at].exact[k] -= 1
-    return _Named(named^, values^)
+    var decoded = _Named(named^, values^)
+    for b in range(len(base1_at)):  # small-loop(the 1-based values of one call: none or a few)
+        decoded.shifted.append(decoded.keys[base1_at[b]].copy())  # lane core-audit3: shifted once, here
+    return decoded^
 
 
 # MOVED TO CORE (decision (r), lane W2-CAPI 2026-12-06; a move, not an experiment): `_meta_new_named` (a META estimator
@@ -4984,6 +5012,9 @@ def _positions_from_base_of(params: List[SchemaParam], mut named: _Named, base: 
         for j in range(len(params)):  # small-loop(the params)
             if params[j].name == named.keys[i] and params[j].positions:
                 positions = True
+        for j in range(len(named.shifted)):  # small-loop(the values given BASE1: none or a few)
+            if named.shifted[j] == named.keys[i]:
+                positions = False  # lane core-audit3: already taken from base 1 by `_c_named_into` (no double shift)
         if not positions:
             continue
         if named.values[i].lent_data != 0 or named.values[i].lent_dtype == MEMBER_F32:

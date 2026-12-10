@@ -84,6 +84,9 @@ RULE_ZERO = [
      "an array param packs matrix_words or aux"),
     ("required has no default", param(required=True, default=1.0), "required is true with \"default\": null"),
     ("default_number values", param(default=None, default_number="huge"), "default_number is"),
+    # lane core-audit3: core12's command_default (the coordinator command's port) on a required param, a number or text
+    ("command_default needs required", param(default=None, command_default=7777), "command_default is"),
+    ("command_default is no bool", param(default=None, required=True, command_default=True), "command_default is"),
 ]
 
 
@@ -506,6 +509,15 @@ def test_forecaster_fixture_is_series():
         del gen._PROBLEMS[:]
         gen.check_estimator(e, {"devices": ["cpu"]})
         assert any("fixture \"series\"" in x for x in gen._PROBLEMS) == bad, (role, fixture, gen._PROBLEMS)
+
+
+def test_closed_text_has_its_class_word():
+    # lane core-audit3: closed_text (core12: a C-table text answered by mojolearn_estimator_closed_text) is checked
+    for text, bad in (("RuntimeError: this T has been closed", False), ("this T has been closed", True), (3, True)):
+        e = est([param()], _file="t.json", closed_text=text)
+        del gen._PROBLEMS[:]
+        gen.check_estimator(e, {"devices": ["cpu"]})
+        assert any("closed_text" in x for x in gen._PROBLEMS) == bad, (text, gen._PROBLEMS)
 
 
 def test_estimator_unknown_key_still_refused():
