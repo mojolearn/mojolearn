@@ -3878,7 +3878,19 @@ impl Estimator {
     /// words.
     fn fit_output_form(&self, info: &MethodInfo, x: &View<'_>, y: Option<&Target<'_>>) -> Result<OutForm> {
         let flags = sys::MOJOLEARN_SIZE_FIT_OUTPUT;
-        self.output_form(info.fit_output, flags, x, y.map_or(0, Target::targets), y.map_or(-1, Target::word))
+        let mut y_word = y.map_or(-1, Target::word);
+        if let Some(Target::Numeric(v)) = y {
+            if v.dtype == sys::MOJOLEARN_X_TABLE && !v.data.is_null() {
+                // lane arrow-y: a Table given as y holds no dtype in its word, and the sizing entries refuse that
+                // word: the core answers the y word the fit keeps (mojolearn_member_y_word; it refuses in words a
+                // table that is not of Arrow number columns). Once per sizing, a table y only
+                let mut word = 0i64;
+                // SAFETY: v.data the address of a live mojolearn_table the View borrows; word one writable i64.
+                check("member_y_word", unsafe { sys::mojolearn_member_y_word(v.data, v.dtype, &mut word) })?;
+                y_word = word;
+            }
+        }
+        self.output_form(info.fit_output, flags, x, y.map_or(0, Target::targets), y_word)
     }
 
     fn fit_output_size(&self, info: &MethodInfo, x: &View<'_>, y: Option<&Target<'_>>) -> Result<(usize, usize)> {
