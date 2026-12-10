@@ -291,7 +291,8 @@ struct ProphetFitInput(Copyable, Movable):
     refused); `y_finite` is read only after the rank and length checks."""
     var t: ProphetTimes
     # TOMBSTONE: y_float64 (the "float64 y is refused" flag) deleted 2026-11-27 by lane fp64-inputs: the door
-    # converts float64 y once while packing the training buffer (core/prophet_input_marshal.mojo).
+    # converts float64 y once while packing the training buffer (now sequence/prophet_member_form.mojo, the C library's
+    # Prophet form; tsa/prophet_input_marshal.mojo was deleted by lane caps-behind-c, recoverable at fb7dc9295a).
     var y_rank: Int
     var n: Int
     var y_finite: Bool

@@ -197,7 +197,7 @@ struct MselProgSlot(Movable):
     var slot: Int
     var store: EntryRef
     #: False: the slot belongs to a `resident()` scope's codes cache (lane
-    #: gd-rf-msel, core/msel_scope_codes.mojo); the scope's close frees it.
+    #: gd-rf-msel, model_selection/msel_scope_codes.mojo); the scope's close frees it.
     var owned: Bool
 
     def __init__(out self, route: MselSplitRoute, labels: MselCodes) raises:
@@ -211,8 +211,8 @@ struct MselProgSlot(Movable):
             self.slot = xp_transport_call(self.store, XP_DEV_PUT, src, count)
 
     def __init__(out self, kept_slot: Int):
-        """The codes slot a `resident()` scope keeps (the door put or found
-        it, bindings/msel_scope_rows_door.mojo `msel_scope_codes_slot`):
+        """The codes slot a `resident()` scope keeps (put or found by
+        model_selection/msel_scope_codes.mojo `msel_scope_codes_slot`):
         read in place, never freed here."""
         self.store = entry_ref_unresolved()
         self.slot = kept_slot
@@ -414,7 +414,7 @@ struct MselHeld(Movable):
     var id: Int
     var entry: EntryRef
     #: False: the block belongs to a `resident()` scope's helper codes cache
-    #: (lane gd-rf-msel, core/msel_scope_codes.mojo MSEL_HELPER_CODES_PREFIX);
+    #: (lane gd-rf-msel, model_selection/msel_scope_codes.mojo MSEL_HELPER_CODES_PREFIX);
     #: the scope's close frees it with MH_STORE_FREE.
     var owned: Bool
 

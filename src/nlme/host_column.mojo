@@ -8,10 +8,9 @@ Lane pmx-gaps-1: every operation picks the backend's derivative width once per p
 runs that instantiation; the width is never tested inside a pass.
 
 Lane nlme-light-1: the bodies are nlme/host_ops.mojo's, at the objective variant the method word names
-(nlme/column_route.mojo), so this column runs exactly what the binaries' units run. The bindings do not use this
-column: `_mojolearn_nlme_host` runs nlme/route_host.mojo `NlmeHostRoute` (the same choice, its heavy instantiations
-in their own binaries); this column compiles all of them into one program for the native checks
-(checks/native_tests/nlme_*check.mojo)."""
+(nlme/column_route.mojo). It is the C library's CPU column (nlme/nlme_member.mojo runs nlme/fit_entry.mojo over it)
+and the native checks' (checks/native_tests/nlme_*check.mojo); the old binding route nlme/route_host.mojo
+`NlmeHostRoute` and its units were deleted by lane caps-behind-c."""
 from nlme.layout import MK, MK3, MKX, NLME_OBJ_PLAIN
 from nlme.records import NlmeRecords
 from nlme.driver import NlmeFitResult

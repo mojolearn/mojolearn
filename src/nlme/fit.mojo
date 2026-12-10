@@ -1,15 +1,14 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The typed operations of the nonlinear mixed-effects family (lane nlme-1):
-fit, predict and simulate over one column's backend. The door
-(bindings/nlme_native_door.mojo) builds an `NlmeRequest` and the records from
-the Python arguments and calls a column (`NlmeColumn`): in `_mojolearn_nlme_host`
-the host route (nlme/route_host.mojo), in `_mojolearn_nlme` the device route
-(nlme/route_device.mojo) or, for device='cpu', the CPU route (nlme/route_cpu.mojo);
-lane nlme-light-1: a route runs the base unit itself and the other units of
-nlme/unit_abi.mojo by one native call. The all-in-one columns
-(nlme/host_column.mojo, nlme/device_column.mojo) serve the native checks. Typed
-Mojo only."""
+fit, predict and simulate over one column's backend. The C library's member
+(nlme/nlme_member.mojo) builds an `NlmeRequest` and the records from the call's
+words and runs nlme/fit_entry.mojo over a column (`NlmeColumn`): the host column
+nlme/host_column.mojo `NlmeHostColumn` in a CPU library, the device column
+nlme/device_column.mojo `NlmeDeviceColumn` in a GPU library (lane caps2-core: the
+old door's routes and units, nlme/route_*.mojo and nlme/unit_*.mojo, were deleted
+by lane caps-behind-c; recoverable at fb7dc9295a). The same columns serve the
+native checks. Typed Mojo only."""
 from nlme.layout import MQ, METHOD_FO, DG_STRIDE
 from nlme.records import NlmeRecords
 from nlme.driver import (

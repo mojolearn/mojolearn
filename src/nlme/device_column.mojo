@@ -7,10 +7,9 @@ Lane pmx-gaps-1: every operation picks the backend's derivative width once per p
 (nlme/layout.mojo `model_width`) and runs that instantiation of the backend and its kernels.
 
 Lane nlme-light-1: the bodies are nlme/device_ops.mojo's, at the objective variant the method word names
-(nlme/column_route.mojo), so this column runs exactly what the binaries' units run. The bindings do not use this
-column: `_mojolearn_nlme` runs nlme/route_device.mojo `NlmeDeviceRoute` (the same choice, its heavy instantiations
-in their own binaries); this column compiles all of them into one program for the native checks
-(checks/native_tests/nlme_device_check.mojo, nlme_saem_device_check.mojo)."""
+(nlme/column_route.mojo). It is the C library's GPU column (nlme/nlme_member.mojo runs nlme/fit_entry.mojo over it)
+and the native checks' (checks/native_tests/nlme_device_check.mojo, nlme_saem_device_check.mojo); the old binding
+route nlme/route_device.mojo `NlmeDeviceRoute` and its units were deleted by lane caps-behind-c."""
 from nlme.layout import MK, MK3, MKX, NLME_OBJ_PLAIN
 from nlme.records import NlmeRecords
 from nlme.driver import NlmeFitResult

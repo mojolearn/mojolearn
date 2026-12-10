@@ -4,8 +4,8 @@
 `_host_*`, moved here unchanged but for the objective variant `L`, nlme/layout.mojo NLME_OBJ_*).
 
 Every function is generic over the width K (and the fit over L), so a binary compiles only the instantiations it
-calls: the all-in-one column (nlme/host_column.mojo, the native checks) calls every one, each binary unit
-(nlme/route_host.mojo, nlme/unit_*_host.mojo) only its own. predict, simulate and SAEM's FOCEI backend never
+calls: the host column (nlme/host_column.mojo: the C library's CPU column and the native checks) calls every one
+(the old per-binary units nlme/route_host.mojo and nlme/unit_*_host.mojo were deleted by lane caps-behind-c). predict, simulate and SAEM's FOCEI backend never
 evaluate a Laplace objective, so they run the FO / FOCE / FOCEI instantiation (NLME_OBJ_PLAIN; before this lane they
 ran the backend that compiled both and evaluated neither Laplace)."""
 from nlme.layout import SP_METHOD, METHOD_FOCEI, NLME_OBJ_PLAIN

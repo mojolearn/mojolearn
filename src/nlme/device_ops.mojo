@@ -4,8 +4,8 @@
 `_device_*`, moved here unchanged but for the objective variant `L`, nlme/layout.mojo NLME_OBJ_*).
 
 Generic over the width K (and the fit over L), so a binary compiles only the kernels of the instantiations it calls
-(nlme/route_device.mojo, nlme/unit_*_device.mojo; the all-in-one column nlme/device_column.mojo for the native
-checks). predict, simulate and SAEM's FOCEI backend never launch the Laplace kernel: NLME_OBJ_PLAIN."""
+(the device column nlme/device_column.mojo: the C library's GPU column and the native checks; the old per-binary
+units nlme/route_device.mojo and nlme/unit_*_device.mojo were deleted by lane caps-behind-c). predict, simulate and SAEM's FOCEI backend never launch the Laplace kernel: NLME_OBJ_PLAIN."""
 from nlme.layout import SP_METHOD, METHOD_FOCEI, NLME_OBJ_PLAIN
 from nlme.records import NlmeRecords
 from nlme.driver import NlmeFitResult
