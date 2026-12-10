@@ -11,11 +11,11 @@
  * fraction), the inverse recovering X, the attributes, n_features_in_, each refusal in its words, two fits one digest;
  * C recoverable at 830ccb6d3b). What stays here:
  *   - the C interface's route entries of both families and the family code of the three classes once c_pending;
- *   - checks waiting on a member case form (csmoke2-a RESULT, FORM NEEDED): QuantileTransformer's order kept / equal
- *     values equal / extremes at 0 and 1 (relations between elements), SplineTransformer's per-feature basis sums (a
- *     sum over a slice), ClippedStandardScaler's scale_ = sqrt(var_) and its clipped transform (outputs computed from
- *     other outputs), RegressOut's residuals orthogonal to the centred covariate, and the selectors' output columns
- *     being columns of X (HighlyVariableGenes, with and without batches; SelectKBest).
+ *   - Lane conv-a (2026-12-09): QuantileTransformer's order / extremes, SplineTransformer's per-feature sums,
+ *     ClippedStandardScaler's scale_ = sqrt(var_) and RegressOut's orthogonality moved to member_cases_conv_a.json
+ *     (fam2f_*; C recoverable at 5962180d95). Still FORM NEEDED (conv-a RESULT): ClippedStandardScaler's clipped
+ *     transform clip((x - mean_) / scale_, -1, 1), and the selectors' output columns being columns of X
+ *     (HighlyVariableGenes, with and without batches; SelectKBest: which columns is the fit's decision).
  * Every member is made with the library's default device: on a GPU library every case runs on that GPU.
  */
 #ifndef MOJOLEARN_SMOKE_FAM2F_H
@@ -88,72 +88,23 @@ static int64_t f2f_fitted(const char *est, const f2f_values *v, const f2f_data *
     return state;
 }
 
-static const f2f_data F2F_SHARED = {MOJOLEARN_CONFORMANCE_X, NULL, 0, MOJOLEARN_DTYPE_F32, 0, 0};
 static const f2f_data F2F_COUNTS = {MOJOLEARN_CONFORMANCE_COUNTS_X, NULL, 0, MOJOLEARN_DTYPE_F32, 0, 0};
 
-/* WAITING: QuantileTransformer(n_quantiles=12): the column extremes at 0 and 1, order kept, equal values equal.
- * TRACED (audit afam2-f): x_prep/transform.mojo:100 `qt_apply_unit` maps x == quantiles_[0] to 0 and x ==
- * quantiles_[-1] to 1 exactly (uniform), else 0.5 (interp(x, Q, R) - interp(-x, -Q[::-1], -R[::-1])), scikit-learn's
- * two-sided np.interp: equal values map equal, distinct values keep their strict order. */
-static void f2f_quantile_order(void) {
-    const char *est = "QuantileTransformer";
-    const float *x = MOJOLEARN_CONFORMANCE_X;
-    f2f_values v = {1, {"n_quantiles"}, {MOJOLEARN_VALUE_INT}, {12}, {12}, {NULL}, {NULL}};
-    float out[F2F_N * F2F_D];
-    int64_t family = -1;
-    int64_t state = f2f_fitted(est, &v, &F2F_SHARED, out, F2F_D, &family);
-    if (state == 0) return;
-    for (int j = 0; j < F2F_D; j++) {
-        float lo = x[j], hi = x[j];
-        for (int i = 1; i < F2F_N; i++) {
-            if (x[i * F2F_D + j] < lo) lo = x[i * F2F_D + j];
-            if (x[i * F2F_D + j] > hi) hi = x[i * F2F_D + j];
-        }
-        for (int i = 0; i < F2F_N; i++) {
-            float o = out[i * F2F_D + j], xi = x[i * F2F_D + j];
-            if (xi == lo) CHECK(o == 0.0f, "QuantileTransformer: the column minimum maps to %g", o);
-            if (xi == hi) CHECK(o == 1.0f, "QuantileTransformer: the column maximum maps to %g", o);
-            for (int l = 0; l < F2F_N; l++) {
-                float xl = x[l * F2F_D + j], ol = out[l * F2F_D + j];
-                if (xi < xl) CHECK(o < ol, "QuantileTransformer: order lost in column %d (%g -> %g, %g -> %g)", j, xi, o, xl, ol);
-                if (xi == xl) CHECK(o == ol, "QuantileTransformer: equal values %g map to %g and %g", xi, o, ol);
-            }
-        }
-    }
-    OK(mojolearn_member_free(family, state));
-}
+/* (QuantileTransformer's order / extremes, SplineTransformer's per-feature sums, ClippedStandardScaler's scale_ =
+   sqrt(var_) and RegressOut's orthogonality: member cases fam2f_* of member_cases_conv_a.json, lane conv-a) */
 
-/* WAITING: SplineTransformer(n_knots=3, degree=2): each feature's four B-splines sum to one */
-static void f2f_spline_sums(void) {
-    f2f_values v = {2, {"n_knots", "degree"}, {MOJOLEARN_VALUE_INT, MOJOLEARN_VALUE_INT}, {3, 2}, {3, 2}, {NULL, NULL},
-                    {NULL, NULL}};
-    float out[F2F_N * 12];
-    int64_t family = -1;
-    int64_t state = f2f_fitted("SplineTransformer", &v, &F2F_SHARED, out, 12, &family);
-    if (state == 0) return;
-    for (int i = 0; i < F2F_N; i++)
-        for (int j = 0; j < F2F_D; j++) {
-            double sum = 0.0;
-            for (int b = 0; b < 4; b++) sum += out[i * 12 + j * 4 + b];
-            CHECK(f2f_close(sum, 1.0, 1e-5), "SplineTransformer row %d feature %d basis sum %g", i, j, sum);
-        }
-    OK(mojolearn_member_free(family, state));
-}
-
-/* WAITING: ClippedStandardScaler(max_value=1.0) on the counts: scale_ = sqrt(var_), the output clip((x - mean_) /
- * scale_, -1, 1) */
+/* FORM NEEDED: ClippedStandardScaler(max_value=1.0) on the counts: the output clip((x - mean_) / scale_, -1, 1) (an
+ * output computed from an input and two per-column outputs, clipped: no version-2 token) */
 static void f2f_clipped_relations(void) {
     const char *est = "ClippedStandardScaler";
     const float *x = MOJOLEARN_CONFORMANCE_COUNTS_X;
     f2f_values v = {1, {"max_value"}, {MOJOLEARN_VALUE_FLOAT}, {1.0}, {0}, {NULL}, {NULL}};
-    float out[F2F_N * F2F_D], mean[F2F_D], var[F2F_D], scale[F2F_D];
+    float out[F2F_N * F2F_D], mean[F2F_D], scale[F2F_D];
     int64_t family = -1;
     int64_t state = f2f_fitted(est, &v, &F2F_COUNTS, out, F2F_D, &family);
     if (state == 0) return;
-    if (f2f_vec(est, state, "mean_", mean, F2F_D) == F2F_D && f2f_vec(est, state, "var_", var, F2F_D) == F2F_D &&
-        f2f_vec(est, state, "scale_", scale, F2F_D) == F2F_D)
+    if (f2f_vec(est, state, "mean_", mean, F2F_D) == F2F_D && f2f_vec(est, state, "scale_", scale, F2F_D) == F2F_D)
         for (int j = 0; j < F2F_D; j++) {
-            CHECK(f2f_close(scale[j], sqrt(var[j]), 1e-5), "ClippedStandardScaler.scale_[%d] %g", j, scale[j]);
             for (int i = 0; i < F2F_N; i++) {
                 double z = (x[i * F2F_D + j] - (double)mean[j]) / (double)scale[j];
                 z = z > 1.0 ? 1.0 : (z < -1.0 ? -1.0 : z);
@@ -161,27 +112,6 @@ static void f2f_clipped_relations(void) {
                       out[i * F2F_D + j], z);
             }
         }
-    OK(mojolearn_member_free(family, state));
-}
-
-/* WAITING: RegressOut on the counts with one covariate (the row number, given as y to fit AND transform): every
- * residual column is orthogonal to the centred covariate */
-static void f2f_regress_orthogonal(void) {
-    const float *cov = MOJOLEARN_CONFORMANCE_Y;
-    f2f_data dt = {MOJOLEARN_CONFORMANCE_COUNTS_X, cov, 1, MOJOLEARN_DTYPE_F32, 0, 1};
-    f2f_values v = {1, {"device"}, {MOJOLEARN_VALUE_NONE}, {0}, {0}, {NULL}, {NULL}};
-    float out[F2F_N * F2F_D];
-    int64_t family = -1;
-    int64_t state = f2f_fitted("RegressOut", &v, &dt, out, F2F_D, &family);
-    if (state == 0) return;
-    double cbar = 0.0;
-    for (int i = 0; i < F2F_N; i++) cbar += cov[i];
-    cbar /= F2F_N;
-    for (int j = 0; j < F2F_D; j++) {
-        double dot = 0.0;
-        for (int i = 0; i < F2F_N; i++) dot += out[i * F2F_D + j] * (cov[i] - cbar);
-        CHECK(fabs(dot) <= 1e-3, "RegressOut column %d residuals . centred covariate = %g", j, dot);
-    }
     OK(mojolearn_member_free(family, state));
 }
 
@@ -198,7 +128,8 @@ static void f2f_columns_of(const char *tag, const float *out, int64_t width, con
     }
 }
 
-/* WAITING: the selectors' two output columns are columns of X: HighlyVariableGenes(n_top_genes=2, n_bins=1) on the
+/* FORM NEEDED (an output column equal to SOME column of an input, which one decided by the fit): the selectors' two
+ * output columns are columns of X: HighlyVariableGenes(n_top_genes=2, n_bins=1) on the
  * counts (the flagged genes of highly_variable_, in order), again with two batches (y labels 3.0 / 7.0), and
  * SelectKBest(score_func='f_classif', k=2) on y labels 3.0 / 7.0 */
 static void f2f_selected_columns(void) {
@@ -261,10 +192,7 @@ static void smoke_fam2f(void) {
     /* both families route on this library's column (its device, its mode) */
     OK(mojolearn_member_route_check(MOJOLEARN_FAMILY_PREP, MOJOLEARN_DEVICE_DEFAULT, MOJOLEARN_MODE_DEFAULT));
     OK(mojolearn_member_route_check(MOJOLEARN_FAMILY_SELECT, MOJOLEARN_DEVICE_DEFAULT, MOJOLEARN_MODE_DEFAULT));
-    f2f_quantile_order();
-    f2f_spline_sums();
     f2f_clipped_relations();
-    f2f_regress_orthogonal();
     f2f_selected_columns();
     f2f_pending();
 }
