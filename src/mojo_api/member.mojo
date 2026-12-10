@@ -85,11 +85,12 @@ from capi.mojolearn_core_capi import (
     mojolearn_estimator_attribute_item, mojolearn_estimator_attribute_shape_n, mojolearn_estimator_attribute_form,
     mojolearn_estimator_result, mojolearn_estimator_clone, mojolearn_estimator_class, mojolearn_estimator_model_format,
     mojolearn_estimator_set_params, mojolearn_estimator_get_param, mojolearn_estimator_get_param_items,
-    mojolearn_estimator_get_param_times, mojolearn_estimator_notice,
+    mojolearn_estimator_get_param_times, mojolearn_estimator_notice, mojolearn_result_get,
 )
 from mojo_api.capi_pack import (
     CNamed, CArrays, c_named, c_text, text_of, split_units, capi_check, result_has, result_size, result_rank,
-    result_f64, result_i64, result_text_bytes, result_names, result_free, CAPI_DTYPE_TEXT, CAPI_DTYPE_NONE_WORD,
+    result_shape, result_f64, result_i64, result_text_bytes, result_names, result_free, CAPI_DTYPE_TEXT,
+    CAPI_DTYPE_NONE_WORD,
     CAPI_COLS_ZERO_WIDTH, CAPI_DEVICE_DEFAULT, CAPI_STEPS_SHIFT,
 )
 
@@ -680,15 +681,67 @@ struct NamedOutputs(Movable):
             return List[String]()
         return result_names(self.result)
 
-    def index(self, name: String) raises -> Int:
-        """The position of public field `name`, -1 when there is none (a scan of the few names, once per read)."""
+    def index(self, name: String) -> Int:
+        """The position of public field `name`, -1 when there is none (a scan of the few names, once per read). Never
+        raises (lane mojo-audit: the old form's signature, which the native checks call from non-raising helpers; a
+        RESULT the entries cannot read answers -1)."""
         if self.result == 0:
             return -1
-        var all = result_names(self.result)
-        for k in range(len(all)):  # small-loop(the result's fields)
-            if all[k] == name:
-                return k
+        try:
+            var all = result_names(self.result)
+            for k in range(len(all)):  # small-loop(the result's fields)
+                if all[k] == name:
+                    return k
+        except:
+            return -1
         return -1
+
+    # ---- one field's form, by name (lane mojo-audit: what the old `fields[k]` ResultArray answered in place)
+
+    def field_count(self) raises -> Int:
+        """The RESULT's public field count (0: none kept)."""
+        if self.result == 0:
+            return 0
+        return len(result_names(self.result))
+
+    def name_at(self, k: Int) raises -> String:
+        """Public field `k`'s name, in the RESULT's order."""
+        var all = self.names()
+        if k < 0 or k >= len(all):
+            raise mojo_api_error("field " + String(k) + " of a result of " + String(len(all)) + " fields")
+        return all[k].copy()
+
+    def dtype_of(self, name: String) raises -> Int:
+        """Field `name`'s MOJOLEARN_DTYPE_* as stored (mojolearn_result_get's sizing read)."""
+        self._need(name)
+        return result_size(self.result, name)[2]
+
+    def shape_of(self, name: String) raises -> List[Int]:
+        """Field `name`'s extents, axis 0 first (rank of them: [] a rank-0 value; mojolearn_result_shape)."""
+        self._need(name)
+        return result_shape(self.result, name)
+
+    def count_of(self, name: String) raises -> Int:
+        """Field `name`'s element count (the product of its extents; 1 for a rank-0 value)."""
+        var shape = self.shape_of(name)
+        var n = 1
+        for a in range(len(shape)):  # small-loop(the field's axes: at most 8)
+            n *= shape[a]
+        return n
+
+    def bytes_of(self, name: String) raises -> List[UInt8]:
+        """Field `name`'s bytes as stored (a TEXT field its NUL-ended values), copied once by the core."""
+        self._need(name)
+        var size = result_size(self.result, name)
+        if size[2] == CAPI_DTYPE_TEXT:
+            return result_text_bytes(self.result, name)
+        var n = self.count_of(name) * _dtype_bytes(size[2])
+        var out = List[UInt8](length=n, fill=0)
+        if n > 0:
+            var key = c_text(name)
+            capi_check(mojolearn_result_get(self.result, Int(key.unsafe_ptr()), Int(out.unsafe_ptr()), n, -1, 0, 0, 0))
+            _ = len(key)
+        return out^
 
     def has(self, name: String) -> Bool:
         """Field `name` (public or '@') is in the RESULT (one sizing read)."""
@@ -929,6 +982,17 @@ def _parked_sweep(var handle: Int, var pins: List[ArcPointer[List[Float32]]]):
 
 
 # ---- the C words of one call (lane mojo-over-c)
+
+
+def _needs_handles(values: List[SchemaValue]) -> Bool:
+    """A value only an entry that takes `handles` decodes (an ESTIMATOR / ESTIMATOR_LIST, a TREE, BYTES: capi
+    `_c_named_into`). One kind compare per value (lane mojo-audit)."""
+    for i in range(len(values)):  # small-loop(the call's keywords)
+        var kind = values[i].kind
+        if (kind == SCHEMA_VALUE_ESTIMATOR or kind == SCHEMA_VALUE_ESTIMATOR_LIST or kind == SCHEMA_VALUE_TREE
+                or kind == SCHEMA_VALUE_BYTES):
+            return True
+    return False
 
 
 @always_inline
@@ -1183,8 +1247,16 @@ struct Member(Movable):
         """THE FIT OF A TABLE STATE through mojolearn_member_fit (the core's one fit body behind it: a waiting
         set_params, y's rank and role, the META fit-time admission, the member fit, what it changed kept, the fit's
         warnings). `operation` MEMBER_OP_FIT or MEMBER_OP_PARTIAL_FIT, `fit_output` with `dst` a fit output. The fit's
-        keywords by name: the entry takes no `handles`, so an estimator, TREE or BYTES keyword is refused there in
-        words."""
+        keywords by name. mojolearn_member_fit takes no `handles`: a plain FIT whose keywords hold an estimator, a TREE
+        or BYTES goes through mojolearn_member_call_named with op FIT, which takes them (capi `_call_named_body`, lane
+        capi-root2 T4; the same `member_state_fit` behind it; y handed as given). A partial step or a fit output with
+        such a keyword is refused by mojolearn_member_fit in words."""
+        if operation == MEMBER_OP_FIT and fit_output == 0 and _needs_handles(values):
+            # (lane mojo-audit: the old in-process fit took these keywords; one kind compare per keyword otherwise)
+            var answer = self._call_named(MEMBER_OP_FIT, 0, x, y, weights, keys, values, List[MemberMatrix](),
+                                          List[String](), List[MemberMatrix](), False)
+            _ = answer.value
+            return
         var c = c_named(keys, values)
         capi_check(mojolearn_member_fit(
             self.state_family, self.handle, x.data, x.rows, x.cols, x.dtype, y.data, y.rows, y.cols, y.dtype,
@@ -1908,7 +1980,8 @@ struct Member(Movable):
                    arrays: List[MemberMatrix], word_outputs: List[Bool], mut words: List[Int64]) raises -> NamedOutputs:
         """The admit call (`_admit`) whose outputs are words and RESULT fields (no "state" output, no named block)."""
         var made = List[Int]()
-        return self._admit(operation, query, keys, values, arrays, List[String](), word_outputs, 0, words, made)
+        return self._admit(operation, query, keys, values, arrays, List[String](), word_outputs, List[String](),
+                           False, words, made)
 
     def call_admit_named(mut self, operation: Int, query: Int, keys: List[String], values: List[SchemaValue],
                          arrays: List[MemberMatrix], array_keys: List[String], word_outputs: List[Bool],
@@ -1916,7 +1989,8 @@ struct Member(Movable):
         """The admit call with the caller's NAMES for its array block (`array_keys[k]` names `arrays[k]`: a
         state_dict's names)."""
         var made = List[Int]()
-        return self._admit(operation, query, keys, values, arrays, array_keys, word_outputs, 0, words, made)
+        return self._admit(operation, query, keys, values, arrays, array_keys, word_outputs, List[String](), False,
+                           words, made)
 
     def call_admit_state(mut self, operation: Int, query: Int, keys: List[String], values: List[SchemaValue],
                          arrays: List[MemberMatrix], class_name: String) raises -> Member:
@@ -1926,25 +2000,83 @@ struct Member(Movable):
         var words = List[Int64]()
         var made = List[Int]()
         var flags = List[Bool]()
-        var answer = self._admit(operation, query, keys, values, arrays, List[String](), flags, 1, words, made)
+        var answer = self._admit(operation, query, keys, values, arrays, List[String](), flags, List[String](), True,
+                                 words, made)
         _ = answer.value
         if len(made) < 2 or made[0] == 0:
             raise mojo_api_error("the core answered no new state for " + class_name)
         return Member(family=made[1], minted=made[0], class_bytes=c_text(class_name))
 
     def call_admit_states(mut self, operation: Int, query: Int, keys: List[String], values: List[SchemaValue],
-                          arrays: List[MemberMatrix], word_outputs: List[Bool], state_outputs: Int,
+                          arrays: List[MemberMatrix], word_outputs: List[Bool], state_names: List[String],
                           mut words: List[Int64], mut made: List[Int]) raises -> NamedOutputs:
-        """The admit call whose outputs include `state_outputs` NEW states (several states of one call; a state beside
-        other outputs; a state of another family): `made[2 * k]` the k-th state's table handle (0: not made this
-        call), `made[2 * k + 1]` its member family; adopt each with `adopt_made(made[2 * k], class_name)` (the class the
-        manifest names) or `adopt_made_kind(made[2 * k], made[2 * k + 1], -1)`."""
-        return self._admit(operation, query, keys, values, arrays, List[String](), word_outputs, state_outputs, words,
-                           made)
+        """The admit call whose outputs include NEW states (several states of one call; a state beside other outputs;
+        a state of another family), named by their outputs' names `state_names` (the manifest's): `made[2 * k]` the
+        k-th state's table handle (0: not made this call), `made[2 * k + 1]` its member family; adopt each with
+        `adopt_made(made[2 * k], class_name)` (the class the manifest names) or `adopt_made_kind(made[2 * k],
+        made[2 * k + 1], -1)`. (Lane mojo-audit: was a count of trailing RESULT fields, which misread a member field as
+        a state when an output was not made: the core keeps no field for it.)"""
+        return self._admit(operation, query, keys, values, arrays, List[String](), word_outputs, state_names, False,
+                           words, made)
+
+    def call_admit_nd(mut self, operation: Int, query: Int, keys: List[String], values: List[SchemaValue],
+                      datas: List[Int], shapes: List[List[Int]], dtypes: List[Int], word_outputs: Int,
+                      mut words: List[Int64]) raises -> NamedOutputs:
+        """An admit call whose ARRAY BLOCK holds arrays of ANY RANK (a Conv2d's (n, c, h, w), a Mamba block's (b, l, d)):
+        array k at address `datas[k]` (0: an absent optional array) of extents `shapes[k]` and dtype word `dtypes[k]`,
+        borrowed for the call; the method's first `word_outputs` outputs are one int64 word each (a tensor id), written
+        into `words`, every other output kept in the RESULT. One mojolearn_member_call_named. (Lane mojo-audit: the
+        native checks' `admit_nd` called the core's member_host_call in place for this.)"""
+        var c = c_named(keys, values)
+        var n = len(datas)
+        if len(shapes) != n or len(dtypes) != n:
+            raise mojo_api_error("call_admit_nd: " + String(n) + " arrays with " + String(len(shapes)) + " shapes and "
+                + String(len(dtypes)) + " dtypes")
+        var total = 0
+        for k in range(n):  # small-loop(the method's arrays: a few)
+            total += len(shapes[k])
+        var w = word_outputs
+        # ONE buffer of 8-byte words, sized once: [ptrs n | ranks n | shape addresses n | dtypes n | extents total |
+        # dsts w | dst ranks w | dst dtypes w | dst shape addresses w | the one-element shape 1]
+        var block = List[Int](length=4 * n + total + 4 * w + 1, fill=0)
+        var base = Int(block.unsafe_ptr())
+        var at = 4 * n
+        for k in range(n):  # small-loop(the method's arrays)
+            block[k] = datas[k]
+            block[n + k] = len(shapes[k])
+            block[2 * n + k] = base + 8 * at
+            block[3 * n + k] = dtypes[k]
+            for j in range(len(shapes[k])):  # small-loop(the array's extents: at most 8)
+                block[at] = shapes[k][j]
+                at += 1
+        var d = 4 * n + total
+        var one = d + 4 * w
+        block[one] = 1
+        words = List[Int64](length=w, fill=0)
+        for k in range(w):  # driver-loop: over the method's word outputs (a few)
+            block[d + k] = Int(words.unsafe_ptr()) + 8 * k
+            block[d + w + k] = 1
+            block[d + 2 * w + k] = MEMBER_I64
+            block[d + 3 * w + k] = base + 8 * one
+        var value = Array[Float64, 1](fill=0.0)
+        var result = Array[Int64, 1](fill=Int64(0))
+        capi_check(mojolearn_member_call_named(
+            self.state_family, self.handle, operation, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, c.n, c.keys_at(), c.kinds_at(),
+            c.numbers_at(), c.integers_at(), c.texts_at(), c.tuples_at(), c.handles_at(), n, 0,
+            base if n > 0 else 0, base + 8 * n if n > 0 else 0, base + 8 * (2 * n) if n > 0 else 0,
+            base + 8 * (3 * n) if n > 0 else 0, w, base + 8 * d if w > 0 else 0, base + 8 * (d + w) if w > 0 else 0,
+            base + 8 * (d + 3 * w) if w > 0 else 0, base + 8 * (d + 2 * w) if w > 0 else 0,
+            query + 1 if query >= 0 else 0, Int(value.unsafe_ptr()), Int(result.unsafe_ptr())))
+        # (named again after the call: Mojo frees a local at its last named use, AGENTS.md part 6)
+        _ = len(values)
+        _ = c.n
+        _ = len(block) + len(words) + len(datas)
+        return NamedOutputs(value[0], Int(result[0]))
 
     def _admit(mut self, operation: Int, query: Int, keys: List[String], values: List[SchemaValue],
-               arrays: List[MemberMatrix], array_keys: List[String], word_outputs: List[Bool], state_outputs: Int,
-               mut words: List[Int64], mut made: List[Int]) raises -> NamedOutputs:
+               arrays: List[MemberMatrix], array_keys: List[String], word_outputs: List[Bool],
+               state_names: List[String], lone_state: Bool, mut words: List[Int64],
+               mut made: List[Int]) raises -> NamedOutputs:
         """AN ADMIT METHOD (mojolearn_member_call_named: ops.Session, a block, a tokenizer). No X; the KEYWORDS by name
         (the core checks them in Python's order and words); the ARRAY BLOCK `arrays` in the declared order (a variadic
         list last; `MemberMatrix()` an absent optional one), each a rows x cols view (rank 2, or rank 1 when cols is
@@ -1984,11 +2116,21 @@ struct Member(Movable):
         _ = len(scratch) + len(words)
         var answer = NamedOutputs(value[0], Int(result[0]))
         made = List[Int]()
-        if state_outputs > 0 and answer.result != 0:
+        # the new states: (family, handle) int64 pairs the entry keeps under each state output's name
+        # (core/member_state_ops.mojo `member_state_outputs`); an output not made this call has no field: (0, 0)
+        for k in range(len(state_names)):  # driver-loop: over the method's state outputs (a few)
+            if answer.result != 0 and result_has(answer.result, state_names[k]):
+                var pair = result_i64(answer.result, state_names[k])
+                made.append(Int(pair[1]) if len(pair) > 1 else 0)
+                made.append(Int(pair[0]) if len(pair) > 0 else 0)
+            else:
+                made.append(0)
+                made.append(0)
+        if lone_state and answer.result != 0:
+            # a method whose ONE output is the state (`call_admit_state`): its only field, when made
             var names = result_names(answer.result)
-            var first = len(names) - state_outputs
-            for k in range(max(first, 0), len(names)):  # driver-loop: over the call's new states (a few)
-                var pair = result_i64(answer.result, names[k])
+            if len(names) > 0:
+                var pair = result_i64(answer.result, names[len(names) - 1])
                 made.append(Int(pair[1]) if len(pair) > 1 else 0)
                 made.append(Int(pair[0]) if len(pair) > 0 else 0)
         return answer^

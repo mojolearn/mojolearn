@@ -29,6 +29,7 @@ from core.member_abi import MEMBER_U8, MEMBER_I8, MEMBER_U32, MEMBER_BF16
 from core.member_abi import MEMBER_ESTIMATOR
 from core.member_schema_types import SchemaValue, SCHEMA_VALUE_ESTIMATOR
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
+from std.memory import ArcPointer
 from capi.mojolearn_core_capi import (
     mojolearn_function_find, mojolearn_function_describe, mojolearn_function_output, mojolearn_function_call,
     mojolearn_member_free,
@@ -426,21 +427,31 @@ def function_call(id: Int, keys: List[String], values: List[SchemaValue], array_
 # ---- a function's visible outputs, read ONCE per id per process (mojolearn_function_describe / _output)
 
 
+struct _OutputsMeta(Movable):
+    """One function's visible outputs: `names[k]`, `kinds[k]` (MOJOLEARN_OUTPUT_KIND_*), read once per id per process
+    and shared, never copied (lane mojo-audit: a call took a copy of both lists, a heap block a name, every call)."""
+
+    var names: List[String]
+    var kinds: List[Int]
+
+    def __init__(out self, var names: List[String], var kinds: List[Int]):
+        self.names = names^
+        self.kinds = kinds^
+
+
 struct _FunctionMeta(Defaultable, Movable):
-    """The visible outputs' names and kinds of each function id asked so far (`ids[k]`, `names[k]`, `kinds[k]`), and the
-    lock word; filled once per id, read by every later call of it."""
+    """The visible outputs of each function id asked so far (`ids[k]`, `metas[k]`), and the lock word; filled once per
+    id, read by every later call of it (an ArcPointer handed out: one count increment, no copy)."""
 
     var lock: List[Int64]
     var ids: List[Int]
-    var names: List[List[String]]
-    var kinds: List[List[Int]]
+    var metas: List[ArcPointer[_OutputsMeta]]
 
     def __init__(out self):
         # side-effect free besides building the value (core/shared_slot.mojo, FIRST CREATION)
         self.lock = List[Int64](length=1, fill=Int64(0))
         self.ids = List[Int]()
-        self.names = List[List[String]]()
-        self.kinds = List[List[Int]]()
+        self.metas = List[ArcPointer[_OutputsMeta]]()
 
 
 comptime _FUNCTION_META = SharedSlot[_FunctionMeta, "MojolearnMojoApiFunctionMetaV1", 1]
@@ -464,40 +475,34 @@ def _read_meta(id: Int, mut names: List[String], mut kinds: List[Int]) raises:
         kinds.append(Int(words[1]))
 
 
-def _function_meta(id: Int, mut names: List[String], mut kinds: List[Int]) raises:
+def _function_meta(id: Int) raises -> ArcPointer[_OutputsMeta]:
     """Function `id`'s visible outputs (names, kinds), read from the entries the first time the id is called in this
-    process and kept (`_FUNCTION_META`): every later call pays one slot fetch, the slot's lock and a scan of the ids
-    asked so far (a few). (Was the core's plan read in place: core/function_route.mojo `function_plan_at`.)"""
+    process and kept (`_FUNCTION_META`): every later call pays one slot fetch, the slot's lock, a scan of the ids asked
+    so far (a few) and one count increment. (Was the core's plan read in place: core/function_route.mojo
+    `function_plan_at`.)"""
     var slot = _FUNCTION_META.get_or_create_ptr()
     var word = rebind[MutPointer[Int64, MutUntrackedOrigin]](slot[].lock.unsafe_ptr())
     shared_slot_lock(word)
-    var at = -1
     for k in range(len(slot[].ids)):  # small-loop(the function ids this process called: a few)
         if slot[].ids[k] == id:
-            at = k
-            break
-    if at >= 0:
-        names = slot[].names[at].copy()
-        kinds = slot[].kinds[at].copy()
-        shared_slot_unlock(word)
-        return
+            var known = slot[].metas[k].copy()
+            shared_slot_unlock(word)
+            return known^
     shared_slot_unlock(word)
     var read_names = List[String]()
     var read_kinds = List[Int]()
     _read_meta(id, read_names, read_kinds)  # (outside the lock: the entries take their own; a second reader repeats it)
+    var made = ArcPointer[_OutputsMeta](_OutputsMeta(read_names^, read_kinds^))
     shared_slot_lock(word)
-    var known = False
     for k in range(len(slot[].ids)):  # small-loop(the function ids this process called)
         if slot[].ids[k] == id:
-            known = True
-            break
-    if not known:
-        slot[].ids.append(id)
-        slot[].names.append(read_names.copy())
-        slot[].kinds.append(read_kinds.copy())
+            var known = slot[].metas[k].copy()
+            shared_slot_unlock(word)
+            return known^
+    slot[].ids.append(id)
+    slot[].metas.append(made.copy())
     shared_slot_unlock(word)
-    names = read_names^
-    kinds = read_kinds^
+    return made^
 
 
 struct _ArrayWords(Movable):
@@ -563,11 +568,12 @@ def function_call_by_key(id: Int, keys: List[String], values: List[SchemaValue],
     manifest's "fields_by_key", read_h5ad's "elements"; "" none) is ONE RESULT FIELD PER KEY: that output is present
     with no values of its own, and every RESULT field no visible output names follows the visible outputs, named by
     its key and read in its own form (`get(key)` / `text(key)`). The visible scalars come back in one buffer (an output
-    absent for these values keeps its place as NaN, read as present: the entry answers no presence word for a scalar);
+    absent for these values keeps its place as NaN, and is read as absent where the RESULT's "@present" form field says
+    so: mojo-audit's FOR capi-root2 item 2; until the entry keeps it, an absent scalar reads as present NaN);
     every array output is kept in the RESULT and copied out once; the RESULT is freed before this returns."""
-    var names = List[String]()
-    var kinds = List[Int]()
-    _function_meta(id, names, kinds)
+    var meta = _function_meta(id)
+    ref names = meta[].names
+    ref kinds = meta[].kinds
     var n_scalars = 0
     for k in range(len(kinds)):  # small-loop(the function's visible outputs)
         if kinds[k] == _OUTPUT_SCALAR:
@@ -594,9 +600,18 @@ def function_call_by_key(id: Int, keys: List[String], values: List[SchemaValue],
     var out = FunctionOutputs()
     var mapped = List[String]()  # the mapping outputs' "<name>." prefixes, read after the visible ones
     try:
+        # the RESULT's public names, read only when a mapping output or a by-key output needs them (lane mojo-audit:
+        # was one name walk, two entry calls a field, on every call that kept a RESULT)
         var public = List[String]()
-        if handle != 0:
+        var public_read = False
+        if handle != 0 and len(by_key) > 0:
             public = result_names(handle)
+            public_read = True
+        # which visible outputs exist for these values: the "@present" form field (one byte per visible output) the
+        # entry keeps when one is absent (FOR capi-root2 item 2); without it every output exists
+        var present = List[Int64]()
+        if handle != 0 and result_has(handle, String("@present")):
+            present = result_i64(handle, String("@present"))
         var s = 0
         for k in range(len(names)):  # small-loop(the function's visible outputs)
             ref name = names[k]
@@ -607,7 +622,7 @@ def function_call_by_key(id: Int, keys: List[String], values: List[SchemaValue],
             if kinds[k] == _OUTPUT_SCALAR:
                 var one: List[Float64] = [scalars[s] if s < len(scalars) else 0.0]
                 s += 1
-                out.present.append(True)
+                out.present.append(k >= len(present) or present[k] != 0)
                 out.values.append(one^)
                 out.rows.append(1)
                 out.cols.append(0)
@@ -643,6 +658,9 @@ def function_call_by_key(id: Int, keys: List[String], values: List[SchemaValue],
                 # values (no field of it in the RESULT)
                 var prefix = name + "."
                 var nested = False
+                if not public_read and handle != 0:
+                    public = result_names(handle)
+                    public_read = True
                 for p in range(len(public)):  # small-loop(the RESULT's public fields)
                     if public[p].startswith(prefix):
                         nested = True
@@ -695,4 +713,5 @@ def function_call_by_key(id: Int, keys: List[String], values: List[SchemaValue],
     finally:
         result_free(handle)
     _ = len(scalars)
+    _ = len(meta[].names)  # (`names` / `kinds` are refs into it: named again, AGENTS.md part 6)
     return out^

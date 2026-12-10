@@ -492,6 +492,20 @@ def result_rank(result: Int, name: String) raises -> Int:
     return Int(rank[0])
 
 
+def result_shape(result: Int, name: String) raises -> List[Int]:
+    """The extents of field `name`, axis 0 first (its rank of them: [] a rank-0 value; mojolearn_result_shape)."""
+    var rank = Array[Int64, 1](fill=Int64(0))
+    var shape = Array[Int64, 8](fill=Int64(0))
+    var key = c_text(name)
+    capi_check(mojolearn_result_shape(result, Int(key.unsafe_ptr()), Int(rank.unsafe_ptr()), Int(shape.unsafe_ptr())))
+    _ = len(key)
+    var r = min(Int(rank[0]), 8)
+    var out = List[Int](capacity=r)
+    for a in range(r):  # small-loop(the field's axes: at most 8)
+        out.append(Int(shape[a]))
+    return out^
+
+
 @always_inline
 def _elements(size: List[Int]) -> Int:
     """The element count of a sized field (cols 0: a vector of rows; zero width: none)."""
