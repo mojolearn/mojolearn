@@ -1375,8 +1375,10 @@ def mcMethod (c : MCase) (e : Estimator) (name : String) (call : J) : IO MOutcom
     | "y" => y := some nd
     | "weights" => w := some nd
     | _ => block := block.push (key, nd)
-  let act : IO Value := if block.isEmpty then e.call name x y w kw (classes := if classes > 0 then classes.toNat else 0)
-    else e.callArrays name x y w kw block
+  -- (lane del-g3, core12: a call with block arrays passes the `classes` word too, as "__classes__"; it was dropped)
+  let ncls := if classes > 0 then classes.toNat else 0
+  let act : IO Value := if block.isEmpty then e.call name x y w kw (classes := ncls)
+    else e.callArrays name x y w kw block (classes := ncls)
   mcTry c (do return some (.answer (← act)))
 
 /-- Version 2 `function` (mc_function): a public function by its path, every array to the call's block (ranked as

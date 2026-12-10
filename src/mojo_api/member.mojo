@@ -1314,9 +1314,7 @@ struct Member(Movable):
         if (operation == MEMBER_OP_FIT or operation == MEMBER_OP_PARTIAL_FIT) and fit_output == 0 and _needs_handles(
                 values):
             # (lane mojo-audit: the old in-process fit took these keywords; one kind compare per keyword otherwise)
-            var answer = self._call_named(operation, 0, x, y, weights, keys, values, List[MemberMatrix](),
-                                          List[String](), List[MemberMatrix](), False)
-            _ = answer.value
+            self._fit_named(operation, x, y, weights, classes, keys, values, List[MemberMatrix](), List[String]())
             return
         var c = c_named(keys, values)
         capi_check(mojolearn_member_fit(
@@ -1344,11 +1342,30 @@ struct Member(Movable):
         """`fit` with the fit's keyword ARRAYS (GradientBoosting's eval_set items under the repeated key "eval_set",
         group_id, pairs, pairs_weight): mojolearn_member_call_named with op FIT and the array block (`array_keys[k]`
         names `arrays[k]`), which the core reads into the fit (core/member_fit_arrays.mojo, behind the entry). A given
-        y is handed as given (MEMBER_CLASSES_GIVEN: the entry routes it by the fit's schema); with no arrays, `fit`."""
+        y is handed as given (MEMBER_CLASSES_GIVEN: the entry routes it by the fit's schema), or, `classes` > 0, as
+        class codes with their count (the entry's reserved "__classes__" keyword); with no arrays, `fit`."""
         if len(arrays) == 0:
             self._fit(x, y, weights, classes, MEMBER_OP_FIT, 0, MemberMatrix(), fit_keys, fit_values)
             return
-        var answer = self._call_named(MEMBER_OP_FIT, 0, x, y, weights, fit_keys, fit_values, arrays, array_keys,
+        self._fit_named(MEMBER_OP_FIT, x, y, weights, classes, fit_keys, fit_values, arrays, array_keys)
+
+    def _fit_named(mut self, operation: Int, x: MemberMatrix, y: MemberMatrix, weights: MemberMatrix, classes: Int,
+                   keys: List[String], values: List[SchemaValue], arrays: List[MemberMatrix],
+                   array_keys: List[String]) raises:
+        """A fit (or partial fit) through mojolearn_member_call_named. Class codes with their count (`classes` > 0) go
+        as the entry's reserved INT keyword "__classes__" (lane del-g3, core12 last-g3 4, capi/mojolearn_core.h; was
+        dropped on this route, the codes read as labels): the keyword lists copied once with one more entry, only for
+        such a fit. Any other `classes` word: y handed as given (the entry routes it)."""
+        if classes > 0:
+            var counted_keys = keys.copy()
+            var counted_values = values.copy()
+            counted_keys.append(String("__classes__"))
+            counted_values.append(named_int(classes))
+            var counted = self._call_named(operation, 0, x, y, weights, counted_keys, counted_values, arrays,
+                                           array_keys, List[MemberMatrix](), False)
+            _ = counted.value
+            return
+        var answer = self._call_named(operation, 0, x, y, weights, keys, values, arrays, array_keys,
                                       List[MemberMatrix](), False)
         _ = answer.value
 

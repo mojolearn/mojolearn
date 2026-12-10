@@ -870,11 +870,13 @@ def modelFormat (bytes : ByteArray) : IO String := Runtime.modelFormat bytes
 /-- Calls method `method` by its Python name with its declared arrays (`block`: (key, NDArray), e.g. Embedding's
 `ids`) and answers every output: one output itself, several a `Value.fields` (the dynamic form of the generated methods
 that take arrays). The arrays are lent for the call; keep them while the model may still read them (a layer's forward
-input until its backward). -/
+input until its backward). `classes` (as `call`'s): a fit's `y` given as class codes `0 .. classes-1` with their count,
+passed as mojolearn_member_call_named's reserved keyword "__classes__" (lane del-g3, core12); 0 for `y` as you hold it. -/
 def callArrays (e : Estimator) (method : String) (X : Option NDArray := Option.none) (y : Option NDArray := Option.none)
-    (sampleWeight : Option NDArray := Option.none) (kwargs : Kwargs := #[]) (block : Array (String × NDArray) := #[]) :
-    IO Value :=
-  Runtime.callRich e Runtime.noSlot method X y sampleWeight 0 #[] kwargs block #[]
+    (sampleWeight : Option NDArray := Option.none) (kwargs : Kwargs := #[]) (block : Array (String × NDArray) := #[])
+    (classes : Nat := 0) : IO Value :=
+  let kw := if classes > 0 then kwargs.push ("__classes__", .int (Int64.ofNat classes)) else kwargs
+  Runtime.callRich e Runtime.noSlot method X y sampleWeight 0 #[] kw block #[]
 
 end Estimator
 

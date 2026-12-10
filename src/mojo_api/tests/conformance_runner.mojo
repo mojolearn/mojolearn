@@ -2196,6 +2196,11 @@ def _mc_method(mut c: MCase, r: CaseRecord, call: Int, k: Int, name: String) rai
     var o = MOutcome(MC_OK)
     o.has_out = True
     o.answer.method = True
+    if classes > 0 and op == MEMBER_OP_FIT and (len(datas) > 0 or (fit_output != 0 and result_form)):
+        # lane del-g3 (core12 last-g3 4): a FIT that goes through mojolearn_member_call_named (block arrays, a RESULT
+        # fit output) passes the class codes' count as its reserved keyword "__classes__"; it was dropped here
+        keys.append(String("__classes__"))
+        values.append(named_int(classes))
     try:
         if len(datas) > 0 and op != MEMBER_OP_PARTIAL_FIT:
             # mc_method: a method with block arrays (a partial step is the fit entry's, as C) is one call_named with X / y / sample_weight beside the block, no
