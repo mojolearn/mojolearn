@@ -10,6 +10,25 @@ the GPU boxes. No builds while lanes are working. This is not a release.
 
 ## 0. STATE ON 2026-12-09, EVENING (read this first; sections 1, 1b and 2 below are history)
 
+### 0e. STATE AT ABOUT 19:10 UTC ON 2026-12-10 (read this first)
+
+- SECOND SMOKE (split library at 4ae9bdc9ee, all six fix lanes): member cases 8 of 1,191 fail (215 before); function
+  smoke 5 (48); verify lanes 432 matched, 205 differ (stale references), 3 refused. Remaining lines:
+  `~/mojolearn-evidence/briefs-20261210/round5/round5-remaining.txt`.
+- COMPILER CRASH: `mojo build` segfaulted (rc=139) on different units in two builds that ran beside other builds; a
+  build alone on the box (1,239 s) did not. Run ONE build at a time on the box. Unconfirmed cause; if it recurs alone,
+  write the reproducer for Modular.
+- ADAPTERS, FIRST RUN (logs `round5/adapters/`): C++ does not build under -Werror (16 parameters taken and not sent:
+  the caller's X_train / y_train dropped); Python 1,034 failed / 5,158 passed (405 conformance, 357 unknown device not
+  refused, hooks executed at the boundary); Go's case reader overflows on a big integer; Rust: 17 unit tests pass,
+  then `tests/abi10.rs` DEADLOCKS (five tests asleep on a futex: the first multi-threaded use of the library);
+  Julia does not precompile (a method defined twice); R stops at `eval` applied to `{`; Lean's tests have an
+  unterminated comment. MATLAB / Octave and the Mojo API runner not yet run.
+- LANES RUNNING (briefs in `briefs-20261210/`; each gets an audit lane from `_fix_audit.md`): fix-round2,
+  fix-round2b, fix-cpp-args, fix-locks, fix-py, fix-py-conf, fix-go-lean, fix-julia-r.
+- Native checks job `cpc1-0002` at 4ae9bdc9ee queued on the box (the first, `cpc1-0001`, timed out on its build
+  while three other builds ran).
+
 ### 0d. STATE AT ABOUT 16:45 UTC ON 2026-12-10 (read this first)
 
 - Integration head 4ae9bdc9ee: ALL SIX fix lanes merged, each after its audit lane (reports `fix-*-RESULT.md`,
