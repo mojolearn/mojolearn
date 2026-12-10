@@ -2862,6 +2862,15 @@ def fm_member[name: StaticString, rf_layout: Bool, notices: Bool](operation: Int
             if known[].rte:
                 # RandomTreesEmbedding: TRANSFORM writes float64 rows x n_output_features_ (0 before a fit)
                 call[].classes = 0
+                if (call[].flags & MEMBER_FAMILY_QUERY) != 0 and call[].block == FM_QUERY_APPLY:
+                    # lane fix-csmoke (round 1: csmoke_c.p3trees_embedding_case, RandomTreesEmbedding.apply refused "its
+                    # output is not sized by the core"): apply is int32 rows x trees (`_rte_apply`), its rows X's, as
+                    # the other forests' apply is answered below
+                    _require_fitted(known, estimator)
+                    call[].dst.rows = call[].x.rows
+                    call[].out_cols = known[].trees
+                    call[].out_dtype = MEMBER_I32
+                    return 0
                 call[].out_cols = Int(known[].rte_width[0]) if len(known[].rte_width) > 0 else 0
                 if call[].flags == MEMBER_OP_TRANSFORM:
                     call[].out_dtype = MEMBER_F64

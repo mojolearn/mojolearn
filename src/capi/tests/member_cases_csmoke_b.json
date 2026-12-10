@@ -867,11 +867,11 @@
      "refusal": {"text": "TypeError: memoryview: a bytes-like object is required, not 'NoneType'"}},
 
     {"name": "p3gp_regressor_case_unfitted_predict",
-     "fixture": "capi/tests/smoke_p3gp.h:334-344 gp3_regressor_case (audit-p3-m-gp): an unfitted GaussianProcessRegressor().predict on the shared fixture refused in the door's words (bindings/gpr_member_public_door.mojo:787)",
+     "fixture": "capi/tests/smoke_p3gp.h:334-344 gp3_regressor_case (audit-p3-m-gp): an unfitted GaussianProcessRegressor().predict on the shared fixture refused in the door's words: scikit-learn's NotFittedError of the deleted lifecycle door (old bindings/gp_public_lifecycle_pyapi_door.mojo:288; audit deleted-doors-audit G4, 52a330a221, gaussian_process/gp_member.mojo `_query`; lane fix-csmoke: the case kept the older bindings/gpr_member_public_door.mojo:787 words)",
      "estimator": "GaussianProcessRegressor",
      "calls": [
        {"method": "predict", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}],
-        "refusal": {"text": "mojolearn GaussianProcessRegressor: call fit() first (the unfitted-prior arm of sklearn's predict is not implemented)"}}
+        "refusal": {"text": "NotFittedError: This GaussianProcessRegressor instance is not fitted yet. Call 'fit' with appropriate arguments before using predict."}}
      ]},
 
     {"name": "p3gp_regressor_case_sample_y_and_lml",
@@ -1257,7 +1257,7 @@
      ]},
 
     {"name": "p3lm1_tokenizer_encode_decode",
-     "fixture": "capi/tests/smoke_p3lm1.h:189-281 lm1_tokenizer: BpeTokenizer(ranks_file=src/checks/oracle_fixtures/tokenizer_lm1/ranks.tsv) (a repository file the core reads; the runner runs from the repository root as the C does): encode('the cat sat on the mat') (X the text's bytes, U8 1 x 22, allow_endoftext False) gives the BPE rule's 12 ids; encode('the<|endoftext|>', allow_endoftext=True) is [257, 262]; decode and decode_bytes of the 12 ids give the text's bytes (U8); decode([262]) is '<|endoftext|>'; decode([255]) under errors 'replace' is U+FFFD (EF BF BD), 'ignore' empty, 'backslashreplace' '\\xff', 'strict' and 'bogus' refused in the door's words; decode([257, 263]) refused; decode_batch([[257], [258]]) (X I64 1 x 2, y the lengths (1, 1)) gives lengths (3, 4) and 'the the'",
+     "fixture": "capi/tests/smoke_p3lm1.h:189-281 lm1_tokenizer (lane fix-csmoke: decode's and decode_batch's text is ONE TEXT value, core/schema/lm_tokenizer.json \"text\": \"utf8\", read by `_method_text_forms`, lane thin2-core row 32; the case read the U8 bytes the C hand test read):BpeTokenizer(ranks_file=src/checks/oracle_fixtures/tokenizer_lm1/ranks.tsv) (a repository file the core reads; the runner runs from the repository root as the C does): encode('the cat sat on the mat') (X the text's bytes, U8 1 x 22, allow_endoftext False) gives the BPE rule's 12 ids; encode('the<|endoftext|>', allow_endoftext=True) is [257, 262]; decode and decode_bytes of the 12 ids give the text's bytes (U8); decode([262]) is '<|endoftext|>'; decode([255]) under errors 'replace' is U+FFFD (EF BF BD), 'ignore' empty, 'backslashreplace' '\\xff', 'strict' and 'bogus' refused in the door's words; decode([257, 263]) refused; decode_batch([[257], [258]]) (X I64 1 x 2, y the lengths (1, 1)) gives lengths (3, 4) and 'the the'",
      "estimator": "BpeTokenizer",
      "construct": [{"param": "ranks_file", "kind": "str", "value": "src/checks/oracle_fixtures/tokenizer_lm1/ranks.tsv"}],
      "calls": [
@@ -1268,20 +1268,20 @@
         "arrays": [{"key": "X", "dtype": "U8", "rows": 1, "cols": 16, "data": [116, 104, 101, 60, 124, 101, 110, 100, 111, 102, 116, 101, 120, 116, 124, 62]}],
         "expect": [{"of": "ids", "values": [257, 262]}]},
        {"method": "decode", "arrays": [{"key": "X", "dtype": "I64", "rows": 1, "cols": 12, "data": [257, 32, 99, 259, 261, 32, 111, 110, 258, 32, 109, 259]}],
-        "expect": [{"of": "text", "dtype": "U8", "values": [116, 104, 101, 32, 99, 97, 116, 32, 115, 97, 116, 32, 111, 110, 32, 116, 104, 101, 32, 109, 97, 116]}]},
+        "expect": [{"of": "text", "text": "the cat sat on the mat"}]},
        {"method": "decode_bytes", "arrays": [{"key": "X", "dtype": "I64", "rows": 1, "cols": 12, "data": [257, 32, 99, 259, 261, 32, 111, 110, 258, 32, 109, 259]}],
         "expect": [{"of": "bytes", "dtype": "U8", "values": [116, 104, 101, 32, 99, 97, 116, 32, 115, 97, 116, 32, 111, 110, 32, 116, 104, 101, 32, 109, 97, 116]}]},
        {"method": "decode", "arrays": [{"key": "X", "dtype": "I64", "rows": 1, "cols": 1, "data": [262]}],
-        "expect": [{"of": "text", "dtype": "U8", "values": [60, 124, 101, 110, 100, 111, 102, 116, 101, 120, 116, 124, 62]}]},
+        "expect": [{"of": "text", "text": "<|endoftext|>"}]},
        {"method": "decode", "values": [{"key": "errors", "kind": "str", "text": "replace"}],
         "arrays": [{"key": "X", "dtype": "I64", "rows": 1, "cols": 1, "data": [255]}],
-        "expect": [{"of": "text", "dtype": "U8", "values": [239, 191, 189]}]},
+        "expect": [{"of": "text", "text": "�"}]},
        {"method": "decode", "values": [{"key": "errors", "kind": "str", "text": "ignore"}],
         "arrays": [{"key": "X", "dtype": "I64", "rows": 1, "cols": 1, "data": [255]}],
         "expect": [{"of": "text", "values": []}]},
        {"method": "decode", "values": [{"key": "errors", "kind": "str", "text": "backslashreplace"}],
         "arrays": [{"key": "X", "dtype": "I64", "rows": 1, "cols": 1, "data": [255]}],
-        "expect": [{"of": "text", "dtype": "U8", "values": [92, 120, 102, 102]}]},
+        "expect": [{"of": "text", "text": "\\xff"}]},
        {"method": "decode", "values": [{"key": "errors", "kind": "str", "text": "strict"}],
         "arrays": [{"key": "X", "dtype": "I64", "rows": 1, "cols": 1, "data": [255]}],
         "refusal": {"text": "UnicodeDecodeError: 'utf-8' codec can't decode byte 0xff in position 0: invalid start byte"}},
@@ -1292,7 +1292,7 @@
         "refusal": {"text": "ValueError: id 263 at position 1 is outside [0, 263)"}},
        {"method": "decode_batch", "arrays": [{"key": "X", "dtype": "I64", "rows": 1, "cols": 2, "data": [257, 258]},
                                              {"key": "y", "dtype": "I64", "rows": 2, "cols": 1, "data": [1, 1]}],
-        "expect": [{"of": "lengths", "values": [3, 4]}, {"of": "text", "dtype": "U8", "values": [116, 104, 101, 32, 116, 104, 101]}]}
+        "expect": [{"of": "lengths", "values": [3, 4]}, {"of": "text", "text": "the the"}]}
      ]},
 
     {"name": "p3lm1_tokenizer_no_vocabulary",
@@ -1354,13 +1354,13 @@
      "refusal": {"text": "FileNotFoundError: safetensors file does not exist"}},
 
     {"name": "p3lm3_hfconfig_from_text",
-     "fixture": "capi/tests/smoke_p3lm3.h:628-655 smoke_p3lm3: HFConfig(data='{\"model_type\": \"qwen2\", \"vocab_size\": 32}'): get('vocab_size') is the JSON text 32 (U8 bytes), get('absent', default='x') the JSON text \"x\", getitem('absent') refused as Python's KeyError, model_type 'qwen2'",
+     "fixture": "capi/tests/smoke_p3lm3.h:628-655 smoke_p3lm3: HFConfig(data='{\"model_type\": \"qwen2\", \"vocab_size\": 32}'): get('vocab_size') is the JSON text 32, get('absent', default='x') the JSON text \"x\" (each ONE TEXT value: core/schema/lm_causal.json get's \"text\": \"json\" output form, `_method_text_forms`; lane fix-csmoke: the case read the U8 bytes), getitem('absent') refused as Python's KeyError, model_type 'qwen2'",
      "estimator": "HFConfig",
      "construct": [{"param": "data", "kind": "str", "value": "{\"model_type\": \"qwen2\", \"vocab_size\": 32}"}],
      "calls": [
-       {"method": "get", "values": [{"key": "key", "kind": "str", "text": "vocab_size"}], "expect": [{"of": "value", "values": [51, 50]}]},
+       {"method": "get", "values": [{"key": "key", "kind": "str", "text": "vocab_size"}], "expect": [{"of": "value", "text": "32"}]},
        {"method": "get", "values": [{"key": "key", "kind": "str", "text": "absent"}, {"key": "default", "kind": "str", "text": "x"}],
-        "expect": [{"of": "value", "values": [34, 120, 34]}]},
+        "expect": [{"of": "value", "text": "\"x\""}]},
        {"method": "getitem", "values": [{"key": "key", "kind": "str", "text": "absent"}], "refusal": {"text": "KeyError: 'absent'"}},
        {"attribute": "model_type", "expect": [{"text": "qwen2"}]}
      ]},
@@ -1816,7 +1816,7 @@
      ]},
 
     {"name": "p3nbr_ivf_pq_index",
-     "fixture": "capi/tests/smoke_p3nbr.h:488-508 nbr_index_case: IVFPQIndex(n_lists=1, n_probes=1, n_neighbors=2, pq_dim=1, pq_bits=2): codes_ 6 x 1 (pq_dim 1); pq_dim=2 of one feature refused at fit",
+     "fixture": "capi/tests/smoke_p3nbr.h:488-508 nbr_index_case: IVFPQIndex(n_lists=1, n_probes=1, n_neighbors=2, pq_dim=1, pq_bits=2): codes_ 6 x 1 (pq_dim 1); pq_dim=2 of one feature refused at fit, in the neighbors lifecycle's words for a one-column fit (e8b04101e1^ bindings/neighbors_public_lifecycle_pyapi_door.mojo:395-430 `neighbors_public_refusal`, restored by core/fit_refusal_words.mojo `fit_lifecycle_refusal`; lane fix-csmoke: the case kept the C member's bare words)",
      "estimator": "IVFPQIndex",
      "construct": [{"param": "n_lists", "kind": "int", "value": 1}, {"param": "n_probes", "kind": "int", "value": 1}, {"param": "n_neighbors", "kind": "int", "value": 2},
                    {"param": "pq_dim", "kind": "int", "value": 1}, {"param": "pq_bits", "kind": "int", "value": 2}],
@@ -1826,7 +1826,7 @@
        {"make": {"estimator": "IVFPQIndex", "construct": [{"param": "n_lists", "kind": "int", "value": 1}, {"param": "n_probes", "kind": "int", "value": 1}, {"param": "n_neighbors", "kind": "int", "value": 2},
                                                           {"param": "pq_dim", "kind": "int", "value": 2}, {"param": "pq_bits", "kind": "int", "value": 2}]}, "as": "$wide"},
        {"method": "fit", "on": "$wide", "arrays": [{"key": "X", "dtype": "F32", "rows": 6, "cols": 1, "data": [0.0, 1.0, 3.0, 7.0, 8.0, 20.0]}],
-        "refusal": {"text": "mojolearn IVFPQIndex: pq_dim must be in [1, 1], got 2"}}
+        "refusal": {"text": "ValueError: IVFPQIndex cannot be fit on n_features=1: mojolearn IVFPQIndex: pq_dim must be in [1, 1], got 2"}}
      ]},
 
     {"name": "p3nbr_cagra_index",
@@ -1949,7 +1949,7 @@
      "refusal": {"text": "ValueError: betas must be a pair of floats"}},
 
     {"name": "p3nn2b_generator",
-     "fixture": "capi/tests/smoke_p3nn2b.h:74-127 n2b_generator: Generator(seed=0): uniform(shape=4) answers 4 float32 values (twice, two streams); state_dict's counter is then 2; normal(shape=2, std=-1) refused (the C named no words); dropout(X = 2 x 2 (1, 2, 3, 4), p=0.0) keeps every element at scale 1",
+     "fixture": "capi/tests/smoke_p3nn2b.h:74-127 n2b_generator: Generator(seed=0): uniform(shape=4) answers 4 float32 values (twice, two streams); state_dict's counter is then 2; normal(shape=2, std=-1) refused (the C named no words); dropout(X = 2 x 2 (1, 2, 3, 4), p=0.0) (Python's pair (y, key): y the RESULT's part \"0\", core/member_result.mojo `member_result_pair_dict`, lane thin4-core D1 f; lane fix-csmoke: the case named the unpaired field values) keeps every elementat scale 1",
      "estimator": "Generator",
      "construct": [{"param": "seed", "kind": "int", "value": 0}],
      "calls": [
@@ -1958,7 +1958,7 @@
        {"method": "state_dict", "expect": [{"of": "counter", "dtype": "I64", "values": [2]}]},
        {"method": "normal", "values": [{"key": "shape", "kind": "int", "integer": 2}, {"key": "std", "kind": "float", "number": -1.0}], "refusal": {"any": true}},
        {"method": "dropout", "values": [{"key": "p", "kind": "float", "number": 0.0}], "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 2, "data": [1.0, 2.0, 3.0, 4.0]}],
-        "expect": [{"of": "values", "dtype": "F32", "values": [1.0, 2.0, 3.0, 4.0]}]}
+        "expect": [{"of": "0", "dtype": "F32", "values": [1.0, 2.0, 3.0, 4.0]}]}
      ]},
 
     {"name": "p3nn2b_generator_negative_seed",

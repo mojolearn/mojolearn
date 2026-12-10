@@ -1075,7 +1075,7 @@ def _gcn_forward(slot: _SlotP, call: _CallP) raises:
     var f = slot[].f
     var d = slot[].d
     var nnz = slot[].g_nnz
-    var o = nn_out_f32(call, 0, n * f, "forward")
+    var o = nn_out_f32(call, 0, n * f, "out")
     var b_addr = Int(slot[].b.unsafe_ptr()) if slot[].bias else 0
     comptime if MEMBER_ROUTE_COLUMN_HOST:
         gcn_forward_host_run(entry, x_addr, Int(slot[].w.unsafe_ptr()), b_addr, Int(slot[].vals.unsafe_ptr()),
@@ -1094,7 +1094,7 @@ def _gcn_forward(slot: _SlotP, call: _CallP) raises:
     slot[].x_data = x_addr
     slot[].x_n = n
     slot[].has_fwd = True
-    nn_out_finish(call, o^, "forward", n, f)
+    nn_out_finish(call, o^, "out", n, f)  # the schema's output name (lane fix-csmoke)
 
 
 def _graph_gradient(slot: _SlotP, call: _CallP) raises -> Int:
@@ -1128,7 +1128,7 @@ def _gcn_backward(slot: _SlotP, call: _CallP) raises:
     var nnz = slot[].g_nnz
     _sized(slot[].gw, f * d)
     _sized(slot[].gb, f)
-    var dx = nn_out_f32(call, 0, n * d, "backward")
+    var dx = nn_out_f32(call, 0, n * d, "grad_x")
     var bias = slot[].bias
     var b_addr = Int(slot[].b.unsafe_ptr()) if bias else 0
     comptime if MEMBER_ROUTE_COLUMN_HOST:
@@ -1160,7 +1160,7 @@ def _gcn_backward(slot: _SlotP, call: _CallP) raises:
         ]
         gcn_backward_dev_run(entry, g, n * f, addrs, n, d, f, nnz, bias, False, 1 if bias else 0)
     slot[].has_grad = True
-    nn_out_finish(call, dx^, "backward", n, d)
+    nn_out_finish(call, dx^, "grad_x", n, d)  # the schema's output name (lane fix-csmoke)
 
 
 # ---------------------------------------------------------------------------------------------------------------
@@ -1187,7 +1187,7 @@ def _sage_forward(slot: _SlotP, call: _CallP) raises:
     var d = slot[].d
     var f = slot[].f
     var nnz = slot[].g_nnz
-    var o = nn_out_f32(call, 0, n * f, "forward")
+    var o = nn_out_f32(call, 0, n * f, "out")
     var wl = Int(slot[].w.unsafe_ptr())
     var bl = Int(slot[].b.unsafe_ptr())
     var wr = Int(slot[].wr.unsafe_ptr()) if slot[].root else 0
@@ -1238,7 +1238,7 @@ def _sage_forward(slot: _SlotP, call: _CallP) raises:
         if n * f > 0:
             unsafe_memcpy(dest=slot[].y_scratch.unsafe_ptr(), src=_F32P(unsafe_from_address=o.addr), count=n * f)
         slot[].s_y = Int(slot[].y_scratch.unsafe_ptr())
-    nn_out_finish(call, o^, "forward", n, f)
+    nn_out_finish(call, o^, "out", n, f)  # the schema's output name (lane fix-csmoke)
 
 
 def _sage_backward(slot: _SlotP, call: _CallP) raises:
@@ -1255,7 +1255,7 @@ def _sage_backward(slot: _SlotP, call: _CallP) raises:
     _sized(slot[].gb, f)
     if root:
         _sized(slot[].gwr, f * d)
-    var dx = nn_out_f32(call, 0, n * d, "backward")
+    var dx = nn_out_f32(call, 0, n * d, "grad_x")
     var wl = Int(slot[].w.unsafe_ptr())
     var bl = Int(slot[].b.unsafe_ptr())
     var wr = Int(slot[].wr.unsafe_ptr()) if root else 0
@@ -1306,7 +1306,7 @@ def _sage_backward(slot: _SlotP, call: _CallP) raises:
         for i in range(f):  # data fill of f words
             slot[].gb[i] = 0
     slot[].has_grad = True
-    nn_out_finish(call, dx^, "backward", n, d)
+    nn_out_finish(call, dx^, "grad_x", n, d)  # the schema's output name (lane fix-csmoke)
 
 
 # ---------------------------------------------------------------------------------------------------------------
@@ -1704,7 +1704,7 @@ def _moe_backward(slot: _SlotP, call: _CallP) raises:
     comptime if not MEMBER_ROUTE_COLUMN_HOST:
         ip.append(_moe_weights(slot, entry))
     _moe_routing_sized(slot, t)
-    var dx = nn_out_f32(call, 0, xa.count, "backward")
+    var dx = nn_out_f32(call, 0, xa.count, "dx")
     if len(slot[].y_scratch) != max(xa.count, 1):
         slot[].y_scratch = List[Float32](length=max(xa.count, 1), fill=0)
     var r = _moe_shape(slot[], 0)
@@ -1721,7 +1721,7 @@ def _moe_backward(slot: _SlotP, call: _CallP) raises:
     slot[].has_routing = True
     slot[].has_grad = True
     var rows = xa.count // slot[].m_d
-    nn_out_finish(call, dx^, "backward", rows, slot[].m_d)
+    nn_out_finish(call, dx^, "dx", rows, slot[].m_d)  # the schema's output name (lane fix-csmoke)
 
 
 def _moe_take(slot: _SlotP, call: _CallP, i: Int, index: Int, name: String, mut pending: List[Float32],
@@ -2011,7 +2011,7 @@ def _embedding_forward(slot: _SlotP, call: _CallP) raises:
             nn_put_id(call, 1, "tensor", _embedding_forward_tensor(slot, sess, wp, ids, t, dims))
             _ = slot[].table.unsafe_ptr()
             return
-    var y = nn_out_f32(call, 0, t * d, "forward")
+    var y = nn_out_f32(call, 0, t * d, "y")
     comptime if MEMBER_ROUTE_COLUMN_HOST:
         var cfg = embedding_host_config(v, d, EMB_NO_PADDING_IDX, False)
         emb_refuse_shape(cfg, t)
@@ -2022,7 +2022,7 @@ def _embedding_forward(slot: _SlotP, call: _CallP) raises:
         var token = _embedding_token(slot)
         embedding_forward_released(wp, _I32P(unsafe_from_address=ids), t, cfg, y.addr, t * d <= 0, token, Int(wp))
     _ = slot[].table.unsafe_ptr()
-    nn_out_finish(call, y^, "forward", t, d)
+    nn_out_finish(call, y^, "y", t, d)  # the schema's output name (lane fix-csmoke)
 
 
 def _embedding_backward(slot: _SlotP, call: _CallP) raises:
@@ -2059,7 +2059,7 @@ def _embedding_backward(slot: _SlotP, call: _CallP) raises:
     var dy = nn_real_to_f32(dya, slot[].dy_scratch, "dy", False)
     var ga = nn_array(call, 2)
     var accumulate = ga.given() or grad_id != 0
-    var dw = nn_out_f32(call, 0, v * d, "backward")
+    var dw = nn_out_f32(call, 0, v * d, "dW")
     if grad_id != 0:
         # a device `grad` with a host dy: read back into dW (the door's OPTIMIZER_OPN_SEQDEV_HOST download)
         var sess = session_address_of(_value_handle(call, 2), "Embedding.backward of a device grad")
@@ -2071,7 +2071,7 @@ def _embedding_backward(slot: _SlotP, call: _CallP) raises:
             raise Error("ValueError: mojolearn Embedding: grad has an unexpected shape")
         unsafe_memcpy(dest=_F32P(unsafe_from_address=dw.addr), src=_F32P(unsafe_from_address=g), count=v * d)
     _embedding_backward_run(slot, ids, t, dy, dw.addr, accumulate)
-    nn_out_finish(call, dw^, "backward", v, d)
+    nn_out_finish(call, dw^, "dW", v, d)  # the schema's output name (lane fix-csmoke)
 
 
 def _embedding_backward_run(slot: _SlotP, ids: Int, t: Int, dy: Int, dw_addr: Int, accumulate: Bool) raises:

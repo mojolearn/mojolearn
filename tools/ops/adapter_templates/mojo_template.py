@@ -768,17 +768,14 @@ def _method_variant(m, weighted, labels, fit_params):
     if m["op"] == "FIT":
         # a fit output, SIZED BY THE CORE (the two-call protocol): asked of this state before the fit with the fit's
         # output operation (the member answers from its constructor words, or refuses in its words), then allocated
-        # ABI 10 (decision (e), lane A3-R): `fit_outputs` sizes it from the constructor settings and THIS input, fitted
-        # or not (the C API's MOJOLEARN_SIZE_FIT_OUTPUT): a refit on wider X is never sized by the last fit
+        # ABI 10 (decision (e), lane A3-R): sized from the constructor settings and THIS input, fitted or not (the C
+        # API's MOJOLEARN_SIZE_FIT_OUTPUT): a refit on wider X is never sized by the last fit. fix-csmoke audit: in the
+        # form the core presents (`Member.fit_output_list`: mojolearn_member_output_form, as the other eight adapters
+        # ask it): a dst form written by the one fit, a RESULT form (a width only the fit decides, a forecaster's
+        # forecast(y, h)) the one fit through mojolearn_member_call_named. `fit_outputs` refused those
         return ["    def %s(mut self, %s) raises -> List[%s]:" % (m["name"], ", ".join(args), elem), doc,
-                "        var size = self.member.fit_outputs(MEMBER_OP_%s, rows, cols, %s)" % (
-                    m["fit_output"], targets_word(m)),
-                # (lane adapters-cost: the core writes every word of the sized dst, the training rows' output: no
-                # fill pass per fit)
-                "        var out = List[%s](unsafe_uninit_length=size[0] * size[1])" % elem,
-                "        self.member.fit_output(%s, %s, %s, %s, MEMBER_OP_%s, out_matrix(out, size[0], size[1], %s))" % (
-                    x_view, y_view, w_view, classes, m["fit_output"], elem_dtype),
-                "        return out^"]
+                "        return self.member.fit_output_list[DType.%s](%s, %s, %s, %s, MEMBER_OP_%s, %s, %s)" % (
+                    elem.lower(), x_view, y_view, w_view, classes, m["fit_output"], targets_word(m), elem_dtype)]
     if form == "self" and m["op"] == "PARTIAL_FIT" and kw_args:
         # ABI 10/11: a partial fit with its keywords (Python's classes= as class_values, exog, lengths)
         return (["    def %s(mut self, %s) raises:" % (m["name"], ", ".join(args)), doc] + kw_body +

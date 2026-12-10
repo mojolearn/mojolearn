@@ -2235,6 +2235,13 @@ def _mc_method(mut c: MCase, r: CaseRecord, call: Int, k: Int, name: String) rai
             var targets = 0
             if y.given():
                 targets = y.cols if y.cols > 0 else 1
+            # fix-csmoke audit: in the form the core presents (as the C runner and the other adapters ask it): a RESULT
+            # form (a width only the fit decides, a forecaster's forecast(y, h), TEXT labels) is the one fit through
+            # call_named with no dst; `fit_outputs` alone refused it
+            if c.states[k].fit_output_form(fit_output, x, y, targets)[7] != 0:
+                _mc_take(o.answer, c.states[k].fit_result(x, y, w, fit_output, keys, values))
+                _ = len(c.keep)  # (the input buffers the views point at)
+                return o^
             var sized = c.states[k].fit_outputs(fit_output, x.rows, x.cols, targets)
             var buf = List[UInt8](length=max(sized[0] * max(sized[1], 1) * member_dtype_bytes(sized[2]), 1), fill=0)
             var dst = MemberMatrix(Int(buf.unsafe_ptr()), sized[0], sized[1], sized[2])

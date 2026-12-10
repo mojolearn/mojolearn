@@ -570,6 +570,18 @@ def _biomed_member(operation: Int, address: Int) raises -> Int:
     var slot = _SlotPtr(unsafe_from_address=_lookup(call[].state, False))
     var kind = slot[].kind
     if operation == MEMBER_OP_OUTPUTS:
+        if not slot[].fitted and kind == BIOMED_KIND_COMBAT and call[].x.cols > 0 and len(slot[].params) >= (
+                BIOMED_PARAM_COUNT):
+            # lane fix-csmoke (round 1: csmoke_a.biomed_combat_walk, cases2_biomed_combat_row_alone: fit_transform
+            # refused "a ComBat member has no operation 8"): THE FIT OUTPUT's width before the fit, from the NEW words
+            # and the coming table's columns: every column but the batch column and the covariate columns
+            # (combat/combat.mojo `_layout`: the features, in table order), float32. A layout the fit refuses (no
+            # feature column, a column given two roles) keeps its words at the fit
+            var width = call[].x.cols - 1 - Int(slot[].params[7]) - Int(slot[].params[8])
+            if width > 0:
+                call[].out_cols = width
+                call[].out_dtype = MEMBER_F32
+                return 0
         if not slot[].fitted:
             member_unsupported(_name(kind), operation)
         call[].out_cols = 1 if kind == BIOMED_KIND_COX_TV else Int(slot[].blocks[0][0])
@@ -578,6 +590,11 @@ def _biomed_member(operation: Int, address: Int) raises -> Int:
         # handed a float64 caller's dst to the member as a float32 view and the prediction refused it
         # (smoke_biomed.h:103)
         call[].out_dtype = MEMBER_F64 if kind == BIOMED_KIND_COX_TV else MEMBER_F32
+        if kind == BIOMED_KIND_COX_TV and call[].x.rows > 0:
+            # lane fix-csmoke (round 1: csmoke_a.cases2_biomed_cox_tv_relations, predict_log_partial_hazard (the family
+            # query, block 1) refused "its output is not sized by the core"): a query is sized only by the rows its
+            # member answers (core/member_host_door.mojo `member_host_call_result`); both hazards are one per X row
+            call[].dst.rows = call[].x.rows
         return 0
     if operation == MEMBER_OP_FIT:
         if kind == BIOMED_KIND_COX_TV:

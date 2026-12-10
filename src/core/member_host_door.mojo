@@ -900,6 +900,13 @@ def _pending_fit_refuse(record: MemberSchemaRecord, operation: Int, fit_output: 
             raise Error(record.pending_texts[k])
 
 
+def member_host_pending_fit_refuse(record: MemberSchemaRecord, fit_output: Int) raises:
+    """`_pending_fit_refuse` of a FIT of `fit_output` for a caller that sizes the fit's output before the fit (lane
+    fix-csmoke: capi/mojolearn_core_capi.mojo `_fit_output_result`; LocalOutlierFactor(novelty=True).fit_predict is
+    refused in Python's AttributeError words before any sizing). One length test for every other state."""
+    _pending_fit_refuse(record, MEMBER_OP_FIT, fit_output)
+
+
 def member_host_fit_checks(record: MemberSchemaRecord, operation: Int) raises:
     """THE FIT'S PARAMETER CHECKS ONLY (lane audit-wire, for lane audit-par's item 12: a series fit split over devices,
     core/parallel_classical_fn_entry.mojo `_fit_es_split`, runs each range's member FIT itself): what the plain fit of
@@ -2897,6 +2904,25 @@ def _unsized(estimator: String, method: String) -> String:
         + "core (its shape names a size the inputs do not give): pass its dsts")
 
 
+def _keywords_first(record: MemberSchemaRecord, m: Int, call: MemberCall, keys: List[String],
+                    values: List[SchemaValue]) raises:
+    """THE CALL'S KEYWORDS CHECKED BEFORE A SIZING REFUSAL (lane fix-csmoke, round 1: GaussianProcessRegressor.
+    sample_y(n_samples=1.5) answered "its output is not sized by the core" and kneighbors(n_neighbors=2.5) the member's
+    "n_neighbors must be in [1, reference rows]" where Python's own words are "TypeError: ... must be an int"): method
+    `m`'s keyword checks at the call stage (`schema_check_given`, as `member_host_call` runs them), raised in their
+    words; returns when they pass, and the caller raises its sizing refusal. Refusal path only: a call that is sized
+    never runs it (its checks run once, in `member_host_call`)."""
+    if len(keys) == 0:
+        return
+    ref view = schema_method_view_ref(record.index, m)[]
+    var read = schema_given(view, keys, values)
+    schema_check_missing(view, read)
+    var at = SchemaAt()
+    at.n_samples = call.x.rows if call.x.given() else -1
+    at.n_features = call.x.cols if call.x.given() else -1
+    schema_check_given(view, read, -1, True, at)
+
+
 def member_host_call_result(plan: MemberPlan, record: MemberSchemaRecord, operation: Int, mut call: MemberCall,
                             keys: List[String], values: List[SchemaValue], mut kept: List[ResultArray],
                             list_cut: Bool = True) raises:
@@ -2992,6 +3018,10 @@ def member_host_call_result(plan: MemberPlan, record: MemberSchemaRecord, operat
         ask.param_count = len(options)
     ask.x.rows = call.x.rows if call.x.given() else 0
     ask.x.cols = call.x.cols if call.x.given() else 0
+    # lane fix-csmoke (round 1: csmoke_a.new_csp_xdawn, Xdawn.transform of a rank-3 X refused "the width of
+    # transform_into='csp_space' is n_components x the times of X"): X's steps reach the member's sizing, as they reach
+    # its call (a rank-3 X's width is per step)
+    ask.x.steps = call.x.steps if call.x.given() else 0
     ask.y.cols = call.y.cols if call.y.given() else 0
     if asks_query:
         try:
@@ -3001,11 +3031,13 @@ def member_host_call_result(plan: MemberPlan, record: MemberSchemaRecord, operat
             # words) or in member-ABI words: the refusal above; any other text is the member's own refusal of the
             # call (an unfitted state, in Python's words) and stands
             var why = String(error)
+            _keywords_first(record, m, call, keys, values)  # lane fix-csmoke: a bad keyword's words first
             if why.startswith("member ABI:") or (why.startswith("AttributeError: a ")
                                                    and why.find(" member has no ") >= 0):
                 raise Error(_unsized(e.name, method.name))
             raise error^
         if ask.dst.rows <= 0 or ask.out_cols <= 0:
+            _keywords_first(record, m, call, keys, values)  # lane fix-csmoke: a bad keyword's words first
             raise Error(_unsized(e.name, method.name))
         # lane fix-trees-meta (smoke 2afcec3334: the trees' predict_with_leaves): a query whose SECOND output is a
         # matrix of another width than the first (prediction rows x outputs, leaves rows x trees) has that width
@@ -3022,6 +3054,7 @@ def member_host_call_result(plan: MemberPlan, record: MemberSchemaRecord, operat
         plain.flags = sized_as
         plain.x.rows = ask.x.rows
         plain.x.cols = ask.x.cols
+        plain.x.steps = ask.x.steps  # lane fix-csmoke (above)
         plain.y.cols = ask.y.cols
         var said = String("")
         var answered = True
@@ -3039,6 +3072,7 @@ def member_host_call_result(plan: MemberPlan, record: MemberSchemaRecord, operat
                 keyworded = False
         if not keyworded:
             if not answered:
+                _keywords_first(record, m, call, keys, values)  # lane fix-csmoke: a bad keyword's words first
                 raise Error(said)
             ask = plain^
     _ = len(options)  # read by the member through ask.params
@@ -3051,7 +3085,13 @@ def member_host_call_result(plan: MemberPlan, record: MemberSchemaRecord, operat
     # parity-api (2026-12-09): ZERO COLUMNS (MEMBER_COLS_ZERO_WIDTH: scikit-learn's (n, 0), LDA's rank-0 projection) is
     # a size, kept below as a rows x 0 field; 0 stays "not sized" and is refused. One compare for every other call
     var zero_width = ask.out_cols == MEMBER_COLS_ZERO_WIDTH and rows > 0 and method.size_rule != SCHEMA_SIZE_SQUARE
-    if (rows <= 0 or ask.out_cols <= 0) and not zero_width:
+    # lane fix-csmoke (round 1: csmoke_b.p3hdb_leaf_fit_and_queries call 14, HDBSCAN.approximate_predict of a (0, 3) X
+    # refused "its member does not size this call's output" before the member's own words "Found array with 0
+    # sample(s)"): an EMPTY X (0 rows, its columns given) is sized 0 x the member's width and reaches the call, whose
+    # admission refuses it in its words; a member that serves it answers an empty field. One compare for every other call
+    var empty_x = rows <= 0 and ask.out_cols > 0 and call.x.rows == 0 and call.x.cols > 0 and (
+        method.size_rule != SCHEMA_SIZE_SQUARE)
+    if (rows <= 0 or ask.out_cols <= 0) and not zero_width and not empty_x:
         # audit fix-hand: an UNFITTED state's OUTPUTS answers no columns (a k-NN classifier sizes predict_proba by its
         # fitted classes; with a state and no fit it answers the call's 0), so its RESULT call was refused as "not
         # sized" where Python refused it as not fitted: the state's own fitted check (its shape read, the export's
@@ -3061,6 +3101,7 @@ def member_host_call_result(plan: MemberPlan, record: MemberSchemaRecord, operat
         except error:
             if String(error).startswith("NotFittedError"):
                 raise error^
+        _keywords_first(record, m, call, keys, values)  # lane fix-csmoke: a bad keyword's words first
         raise Error("NotImplementedError: mojolearn core C API: " + e.name + "." + method.name + "'s member does not "
             + "size this call's output (its OUTPUTS answers no rows for it): pass its dsts")
     var dtype = ask.out_dtype
@@ -3086,6 +3127,17 @@ def member_host_call_result(plan: MemberPlan, record: MemberSchemaRecord, operat
         _ = len(room)  # lent as call.dst above
         var name_z = method.out_names[0].copy() if len(method.out_names) > 0 else method.name.copy()
         kept.append(result_zero_width(name_z^, dtype, rows))
+        return
+    if empty_x:
+        # lane fix-csmoke (above): the call runs on a 0-row dst (a few bytes, written by no row); an answer is the
+        # empty field of the method's output
+        var none = List[UInt8](length=8, fill=UInt8(0))
+        call.dst = MemberMatrix(Int(none.unsafe_ptr()), 0, ask.out_cols, dtype)
+        var dropped = List[ResultArray]()
+        member_host_call(plan, record, operation, call, keys, values, MemberMatrix(), dropped)
+        _ = len(none)  # lent as call.dst above
+        var name_e = method.out_names[0].copy() if len(method.out_names) > 0 else method.name.copy()
+        kept.append(ResultArray(name_e^, dtype, 2, 0, ask.out_cols, List[UInt8]()))
         return
     var cols = ask.out_cols
     var first = List[UInt8](length=max(rows * cols * member_dtype_bytes(dtype), 8), fill=UInt8(0))
@@ -3622,16 +3674,20 @@ def _score_composed(plan: MemberPlan, record: MemberSchemaRecord, mut call: Memb
 
 
 def member_host_outputs(plan: MemberPlan, record: MemberSchemaRecord, state: Int, operation: Int, features: Int,
-                        targets: Int, rows: Int = 0) raises -> List[Int]:
+                        targets: Int, rows: Int = 0, steps: Int = 0) raises -> List[Int]:
     """[columns per row, dtype, rows the member writes (0: one per X row)] of `operation`'s output for a call of
     `features` X columns and `targets` y columns (MEMBER_OP_OUTPUTS; dtype -1: the member does not say). `rows` the
     coming call's X rows (0 not known): a member whose output rows are not X's (ProphetForecaster: series x times;
-    audit-p3-n-prophet X6) answers them in OUTPUTS as `call.dst.rows`. A classifier fitted on numeric labels answers
-    its PREDICT in the labels' dtype (float64 or int64), read in its `record`."""
+    audit-p3-n-prophet X6) answers them in OUTPUTS as `call.dst.rows`. `steps` a rank-3 X's steps (its second extent;
+    0 a matrix X): the member's sizing reads them as its call does (fix-csmoke audit: Xdawn's csp_space transform of a
+    rank-3 X was refused by every adapter's mojolearn_member_output_form; the lane passed them on the RESULT path
+    only). A classifier fitted on numeric labels answers its PREDICT in the labels' dtype (float64 or int64), read in
+    its `record`."""
     var call = MemberCall(plan.route, state)
     call.flags = operation
     call.x.rows = rows
     call.x.cols = features
+    call.x.steps = steps
     call.y.cols = targets
     _ = member_call(plan.member, MEMBER_OP_OUTPUTS, call)
     var answer: List[Int] = [call.out_cols, call.out_dtype, call.dst.rows]
@@ -3668,7 +3724,7 @@ def _x_optional(record: MemberSchemaRecord, operation: Int) raises -> Bool:
 
 
 def member_host_outputs_sized(plan: MemberPlan, record: MemberSchemaRecord, state: Int, operation: Int, query: Int,
-                              rows: Int, features: Int, targets: Int) raises -> List[Int]:
+                              rows: Int, features: Int, targets: Int, steps: Int = 0) raises -> List[Int]:
     """[rows, columns, dtype] of the output of (`operation`, `query`: -1 none) for a coming call of `rows` X rows,
     `features` X columns and `targets` y columns: THE SIZING OF THE TWO-CALL PROTOCOL (ask, allocate, call; lane
     P3-W1B, mojolearn_member_outputs). A plain method: `member_host_outputs` (the member's OUTPUTS, which an unfitted
@@ -3688,7 +3744,7 @@ def member_host_outputs_sized(plan: MemberPlan, record: MemberSchemaRecord, stat
         # predict_proba, X None the training rows) is sized as a plain method: its member's OUTPUTS answers the rows
         # it writes when X is not given (`rows` 0: the fitted rows, `call.dst.rows`), else the call's rows. Only a
         # state that has an X-less method pays the schema walk
-        var plain = member_host_outputs(plan, record, state, operation, features, targets, rows)
+        var plain = member_host_outputs(plan, record, state, operation, features, targets, rows, steps)
         var own_rows = plain[2]
         plain[2] = plain[1]
         plain[1] = plain[0]
@@ -3719,21 +3775,21 @@ def member_host_outputs_sized(plan: MemberPlan, record: MemberSchemaRecord, stat
             return scalar^
         if rule == SCHEMA_SIZE_SQUARE:
             # d x d, d the member's OUTPUTS width of the method's op (get_precision / get_covariance: audit-new-finance 2)
-            var sq = member_host_outputs(plan, record, state, sized_as, features, targets)
+            var sq = member_host_outputs(plan, record, state, sized_as, features, targets, 0, steps)
             var square: List[Int] = [sq[0], sq[0], sq[1]]
             return square^
         if rule != SCHEMA_SIZE_BASE:
             raise Error("NotImplementedError: mojolearn core C API: the output of " + e.name + "." + name + " is not "
                 + "sized before the call (its shape names a size the inputs do not give; c_pending: its member's OUTPUTS "
                 + "does not size it): pass its dst as its documented shape (capi/mojolearn_estimators.h) or read a RESULT")
-        var base_answer = member_host_outputs(plan, record, state, sized_as, features, targets)
+        var base_answer = member_host_outputs(plan, record, state, sized_as, features, targets, 0, steps)
         # [cols, dtype, member rows] reordered in place into [rows, cols, dtype] (lane care-spine: one list per sizing
         # call, the member's answer; a second list was built per call)
         base_answer[2] = base_answer[1]
         base_answer[1] = base_answer[0]
         base_answer[0] = rows
         return base_answer^
-    var answer = member_host_outputs(plan, record, state, operation, features, targets, rows)
+    var answer = member_host_outputs(plan, record, state, operation, features, targets, rows, steps)
     # the member's own rows where its output's rows are not X's (audit-p3-n-prophet X6), else the call's; reordered in
     # place into [rows, cols, dtype] (lane care-spine: the sizing call of every two-call predict built a second list)
     var member_rows = answer[2]

@@ -86,6 +86,8 @@ from capi.mojolearn_core_capi import (
     mojolearn_estimator_get_param_times, mojolearn_estimator_notice, mojolearn_result_get, mojolearn_member_held,
     mojolearn_estimator_get_param_tree, mojolearn_estimator_set_attribute, mojolearn_estimator_new_framework,
 )
+from capi.mojolearn_core_capi import mojolearn_member_output_form  # fix-csmoke audit: `fit_output_list`
+from std.sys.info import size_of  # fix-csmoke audit: `fit_output_list`'s byte count
 from mojo_api.capi_pack import (
     CNamed, CArrays, c_named, c_text, text_of, split_units, capi_check, result_has, result_size, result_rank,
     result_shape, result_f64, result_i64, result_text_bytes, result_names, result_free, CAPI_DTYPE_TEXT,
@@ -1743,6 +1745,47 @@ struct Member(Movable):
                                             features, targets, at, at + 8, at + 16))
         var out: List[Int] = [Int(words[0]), Int(words[1]), Int(words[2])]
         return out^
+
+    def fit_output_form(self, operation: Int, x: MemberMatrix, y: MemberMatrix, targets: Int) raises -> List[Int]:
+        """The eight words of a FIT OUTPUT's presented form (mojolearn_member_output_form with MOJOLEARN_SIZE_FIT_OUTPUT:
+        rows, cols, dtype, rank, three extents, the call form: 0 a dst, else a RESULT) for a coming fit of `x` (its
+        steps) and `y` (`targets` columns), from the settings and THIS input (fix-csmoke audit). One sizing call."""
+        var form = Array[Int64, 8](fill=Int64(0))
+        var rows = x.rows if x.data != 0 else y.rows
+        capi_check(mojolearn_member_output_form(self.state_family, self.handle, operation,
+                                                CAPI_SIZE_FIT_OUTPUT | (x.steps << CAPI_STEPS_SHIFT), rows, x.cols,
+                                                targets, y.dtype if y.data != 0 else -1, Int(form.unsafe_ptr())))
+        var out = List[Int](capacity=8)
+        for i in range(8):  # small-loop(the form's eight words)
+            out.append(Int(form[i]))
+        return out^
+
+    def fit_output_list[dt: DType](mut self, x: MemberMatrix, y: MemberMatrix, weights: MemberMatrix, classes: Int,
+                                   operation: Int, targets: Int, dtype_word: Int) raises -> List[Scalar[dt]]:
+        """A FIT OUTPUT (fit_transform / fit_predict: `operation` the fit's fit_output) as a list of `dt` words in the
+        form THE CORE presents it (fix-csmoke audit: the generated wrappers sized it with `fit_outputs`, which refused a
+        width only the fit decides, OneHotEncoder's categories, and a forecaster's forecast(y, h); every other adapter
+        asks mojolearn_member_output_form): the form asked from the settings and THIS input; a dst form is allocated
+        and written by the one fit (`fit_output`, as before); a RESULT form (a width the fit decides, a zero-width
+        output) is the one fit through mojolearn_member_call_named with no dst (`fit_result`), its one field copied once
+        into the list as `dtype_word` (MEMBER_F32 ...). `classes` reaches the dst form; the RESULT form's y is routed by
+        the core. One sizing call and one fit per call, as before."""
+        var form = self.fit_output_form(operation, x, y, targets)
+        if form[7] == 0:  # MOJOLEARN_CALL_FORM_DST
+            var out = List[Scalar[dt]](unsafe_uninit_length=form[0] * form[1])
+            self.fit_output(x, y, weights, classes, operation,
+                            MemberMatrix(Int(out.unsafe_ptr()), form[0], form[1], dtype_word))
+            return out^
+        var answer = self.fit_result(x, y, weights, operation, List[String](), List[SchemaValue]())
+        var name = answer.name_at(0)
+        var n = answer.count_of(name)
+        var kept = List[Scalar[dt]](length=n, fill=Scalar[dt](0))
+        if n > 0:
+            var key = c_text(name)
+            capi_check(mojolearn_result_get(answer.result, Int(key.unsafe_ptr()), Int(kept.unsafe_ptr()),
+                                            n * size_of[dt](), dtype_word, 0, 0, 0))
+            _ = len(key)
+        return kept^
 
     def _export_size(self, block: Int) raises -> List[Int]:
         var words = Array[Int64, 3](fill=Int64(0))

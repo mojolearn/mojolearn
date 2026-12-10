@@ -861,7 +861,7 @@
        {"method": "predict", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}],
         "expect": [{"finite": true}]},
        {"method": "predict_std", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}],
-        "expect": [{"finite": true, "range": [0, "inf"]}]},
+        "expect": [{"of": "std", "finite": true, "range": [0, "inf"]}]},
        {"attribute": "info_", "expect": [{"values": [0]}]},
        {"digest": true, "as": "$d", "refusal": [{"any": true, "column": "fast"}]},
        {"make": {"estimator": "GaussianProcessRegressor", "construct": [{"param": "alpha", "kind": "float", "value": 9.5367431640625e-07}]}, "as": "$t"},
@@ -883,7 +883,7 @@
        {"method": "predict", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}],
         "expect": [{"finite": true}]},
        {"method": "predict_std", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}],
-        "expect": [{"finite": true, "range": [0, "inf"]}]},
+        "expect": [{"of": "std", "finite": true, "range": [0, "inf"]}]},
        {"digest": true, "as": "$d", "refusal": [{"any": true, "column": "fast"}]},
        {"make": {"estimator": "GaussianProcessRegressor", "construct": [{"param": "normalize_y", "kind": "bool", "value": true}]}, "as": "$t"},
        {"method": "fit", "on": "$t", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}, {"key": "y", "dtype": "F32", "rows": 12, "cols": 0, "data": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]}]},
@@ -2399,12 +2399,12 @@
        {"method": "predict_std", "arrays": [{"key": "X", "dtype": "F32", "rows": 6, "cols": 2, "data": [0, 1, 1, 0, 2, 1, 1, 2, 3, 1, 2, 3]}],
         "expect": [{"of": "y_std", "range": [0, "inf"]}]}
      ]},
-    {"name": "lack_b2_lackb2_mlb", "fixture": "capi/tests/smoke_lack_b2.h:142-172 lackb2_mlb: MultiLabelBinarizer fitted on the ragged labels {1, 2}, {3}, {} (label-set form, lane cases-fix: each sample's labels one float32 block entry keyed y, the empty set an entry of extent 0; no X): inverse_transform of [[1,0,1],[0,1,0]] answers the labels 1, 3 | 2 (the core decodes the class-coded field) with counts 2, 1",
+    {"name": "lack_b2_lackb2_mlb", "fixture": "capi/tests/smoke_lack_b2.h:142-172 lackb2_mlb: MultiLabelBinarizer fitted on the ragged labels {1, 2}, {3}, {} (label-set form, lane cases-fix: each sample's labels one float32 block entry keyed y, the empty set an entry of extent 0; no X): inverse_transform of [[1,0,1],[0,1,0]] answers the labels 1, 3 | 2 (the core decodes the class-coded field) as Python's list of tuples [(1, 3), (2,)]: the core cuts labels by counts into the parts \"0\", \"1\" (core/member_result.mojo `member_result_cut_by`, lane thin4-core D1 g; lane fix-csmoke: the case named the uncut labels / counts fields) with counts 2, 1",
      "estimator": "MultiLabelBinarizer",
      "calls": [
        {"method": "fit", "arrays": [{"key": "y", "dtype": "F32", "rows": 2, "cols": 0, "data": [1, 2]}, {"key": "y", "dtype": "F32", "rows": 1, "cols": 0, "data": [3]}, {"key": "y", "dtype": "F32", "rows": 0, "cols": 0, "data": []}]},
        {"method": "inverse_transform", "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 3, "data": [1, 0, 1, 0, 1, 0]}],
-        "expect": [{"of": "labels", "values": [1, 3, 2]}, {"of": "counts", "values": [2, 1]}]}
+        "expect": [{"of": "0", "values": [1, 3]}, {"of": "1", "values": [2]}]}
      ]},
     {"name": "lack_b3_lackb3_radius", "fixture": "capi/tests/smoke_lack_b3.h:98-124 lackb3_radius: RadiusNeighborsClassifier(radius 1.5, metric 'minkowski', p 3, outlier_label 'most_frequent') fitted on 4 x 2 with y [0, 0, 1, 1] as given (MOJOLEARN_CLASSES_GIVEN): effective_metric_params_ holds p = 3 (one value); outputs_2d_ of a one-column y is False",
      "estimator": "RadiusNeighborsClassifier", "construct": [{"param": "radius", "kind": "float", "value": 1.5}, {"param": "metric", "kind": "str", "value": "minkowski"}, {"param": "p", "kind": "int", "value": 3}, {"param": "outlier_label", "kind": "str", "value": "most_frequent"}],
