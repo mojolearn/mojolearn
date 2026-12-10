@@ -2815,6 +2815,43 @@
         "expect": [{"shape": [12, 2]}]},
        {"method": "transform", "arrays": [{"key": "X", "dtype": "F32", "rows": 1, "cols": 4, "data": [1, 42, 1.6, 5.4]}],
         "expect": [{"count": 2, "same_as": "$ft", "ref_row": 1}]}
+     ]},
+    {"name": "cases2_new_finance_twin_ledoitwolf", "fixture": "capi/tests/smoke_new_finance.h:35-51 (7346f9a9e9) nf_case: LedoitWolf(block_size 7) fitted twice on data B (16 x 2): one digest when the library answers it (a digest refusal is allowed: or_served) (lane cases2)",
+     "estimator": "LedoitWolf", "construct": [{"param": "block_size", "kind": "int", "value": 7}],
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 16, "cols": 2, "data": [2, 0, -2, 0, 0, 1, 0, -1, 2, 0, -2, 0, 0, 1, 0, -1, 2, 0, -2, 0, 0, 1, 0, -1, 2, 0, -2, 0, 0, 1, 0, -1]}]},
+       {"digest": true, "as": "$d1", "refusal": {"any": true, "or_served": true}},
+       {"make": {"estimator": "LedoitWolf", "construct": [{"param": "block_size", "kind": "int", "value": 7}]}, "as": "$twin"},
+       {"method": "fit", "on": "$twin", "arrays": [{"key": "X", "dtype": "F32", "rows": 16, "cols": 2, "data": [2, 0, -2, 0, 0, 1, 0, -1, 2, 0, -2, 0, 0, 1, 0, -1, 2, 0, -2, 0, 0, 1, 0, -1, 2, 0, -2, 0, 0, 1, 0, -1]}]},
+       {"digest": true, "on": "$twin", "refusal": {"any": true, "or_served": true}, "expect": [{"of": "digest", "same_as": "$d1.digest"}]}
+     ]},
+    {"name": "cases2_new_finance_twin_oas", "fixture": "capi/tests/smoke_new_finance.h:35-51 (7346f9a9e9) nf_case: OAS(store_precision False) fitted twice on data B: one digest when answered (lane cases2)",
+     "estimator": "OAS", "construct": [{"param": "store_precision", "kind": "bool", "value": false}],
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 16, "cols": 2, "data": [2, 0, -2, 0, 0, 1, 0, -1, 2, 0, -2, 0, 0, 1, 0, -1, 2, 0, -2, 0, 0, 1, 0, -1, 2, 0, -2, 0, 0, 1, 0, -1]}]},
+       {"digest": true, "as": "$d1", "refusal": {"any": true, "or_served": true}},
+       {"make": {"estimator": "OAS", "construct": [{"param": "store_precision", "kind": "bool", "value": false}]}, "as": "$twin"},
+       {"method": "fit", "on": "$twin", "arrays": [{"key": "X", "dtype": "F32", "rows": 16, "cols": 2, "data": [2, 0, -2, 0, 0, 1, 0, -1, 2, 0, -2, 0, 0, 1, 0, -1, 2, 0, -2, 0, 0, 1, 0, -1, 2, 0, -2, 0, 0, 1, 0, -1]}]},
+       {"digest": true, "on": "$twin", "refusal": {"any": true, "or_served": true}, "expect": [{"of": "digest", "same_as": "$d1.digest"}]},
+       {"attribute": "precision_", "refusal": {"any": true, "or_served": true}, "expect": [{"count": 0}]}
+     ]},
+    {"name": "cases2_new_finance_twin_shrunk", "fixture": "capi/tests/smoke_new_finance.h:35-51 (7346f9a9e9) nf_case: ShrunkCovariance(shrinkage 0.5) fitted twice on data B: one digest when answered (lane cases2)",
+     "estimator": "ShrunkCovariance", "construct": [{"param": "shrinkage", "kind": "float", "value": 0.5}],
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 16, "cols": 2, "data": [2, 0, -2, 0, 0, 1, 0, -1, 2, 0, -2, 0, 0, 1, 0, -1, 2, 0, -2, 0, 0, 1, 0, -1, 2, 0, -2, 0, 0, 1, 0, -1]}]},
+       {"digest": true, "as": "$d1", "refusal": {"any": true, "or_served": true}},
+       {"make": {"estimator": "ShrunkCovariance", "construct": [{"param": "shrinkage", "kind": "float", "value": 0.5}]}, "as": "$twin"},
+       {"method": "fit", "on": "$twin", "arrays": [{"key": "X", "dtype": "F32", "rows": 16, "cols": 2, "data": [2, 0, -2, 0, 0, 1, 0, -1, 2, 0, -2, 0, 0, 1, 0, -1, 2, 0, -2, 0, 0, 1, 0, -1, 2, 0, -2, 0, 0, 1, 0, -1]}]},
+       {"digest": true, "on": "$twin", "refusal": {"any": true, "or_served": true}, "expect": [{"of": "digest", "same_as": "$d1.digest"}]}
+     ]},
+    {"name": "cases2_new_finance_twin_empirical", "fixture": "capi/tests/smoke_new_finance.h:35-51 (7346f9a9e9) nf_case: EmpiricalCovariance(assume_centered True) fitted twice on data B: one digest when answered (lane cases2)",
+     "estimator": "EmpiricalCovariance", "construct": [{"param": "assume_centered", "kind": "bool", "value": true}],
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 16, "cols": 2, "data": [2, 0, -2, 0, 0, 1, 0, -1, 2, 0, -2, 0, 0, 1, 0, -1, 2, 0, -2, 0, 0, 1, 0, -1, 2, 0, -2, 0, 0, 1, 0, -1]}]},
+       {"digest": true, "as": "$d1", "refusal": {"any": true, "or_served": true}},
+       {"make": {"estimator": "EmpiricalCovariance", "construct": [{"param": "assume_centered", "kind": "bool", "value": true}]}, "as": "$twin"},
+       {"method": "fit", "on": "$twin", "arrays": [{"key": "X", "dtype": "F32", "rows": 16, "cols": 2, "data": [2, 0, -2, 0, 0, 1, 0, -1, 2, 0, -2, 0, 0, 1, 0, -1, 2, 0, -2, 0, 0, 1, 0, -1, 2, 0, -2, 0, 0, 1, 0, -1]}]},
+       {"digest": true, "on": "$twin", "refusal": {"any": true, "or_served": true}, "expect": [{"of": "digest", "same_as": "$d1.digest"}]}
      ]}
   ]
 }

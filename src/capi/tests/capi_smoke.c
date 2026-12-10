@@ -1931,8 +1931,8 @@ static void restore_case(void) {
 #include "smoke_p3graph.h"
 /* lane N-SIGSPEC: SIGNAL (60) / FFT (61) */
 #include "smoke_p3sigspec.h"
-/* lane NEW-FINANCE: COVARIANCE (75) and the covariance / CVaR functions */
-#include "smoke_new_finance.h"
+/* (lane NEW-FINANCE's smoke_new_finance.h: every check is a member case now, member_cases_csmoke_a.json new_finance_*
+   and cases2_new_finance_*) */
 /* lane NEW-CSP: SIGNAL_SPATIAL (74) and the cross-spectral functions */
 #include "smoke_new_csp.h"
 /* (lane NEW-BIOMED's smoke_biomed.h: every check is a member case now, member_cases_csmoke_a.json biomed_* and
@@ -2094,7 +2094,7 @@ static void names_case(void) {
               p3xcl digest    one wave-1 lane's cases (pass 3)
    capi_smoke abi10           ABI 10's entries (lane W1C-CAPI)
    capi_smoke p3hdb p3vote p3boost p3search p3select p3surv p3sv_audit p3seqss p3mixbayes p3nlme p3geo p3rand p3fcstx
-              p3prophet p3autoarima p3graph p3sigspec new_finance new_csp metasave lent
+              p3prophet p3autoarima p3graph p3sigspec new_csp metasave lent
                               one second-batch lane's cases (pass 3, wired by lane W2-CAPI; metasave lane META-SAVE's,
                               lent lane LENT's)
    capi_smoke abi11           ABI 11's entries (lane W2-CAPI: class, model format, result notices, the new words)
@@ -2119,7 +2119,7 @@ int main(int argc, char **argv) {
         "p3svm", "p3nb", "p3mix", "p3xnb", "p3fcst", "p3mani", "p3xdec", "p3gp", "p3mlpseq", "save", "p3prep",
         "p3gbdt", "p3split", "p3trees", "p3nbr", "p3xcl", "digest", "abi10",
         "p3hdb", "p3vote", "p3boost", "p3search", "p3select", "p3surv", "p3sv_audit", "p3seqss", "p3mixbayes",
-        "p3nlme", "p3geo", "p3rand", "p3fcstx", "p3prophet", "p3autoarima", "p3graph", "p3sigspec", "new_finance",
+        "p3nlme", "p3geo", "p3rand", "p3fcstx", "p3prophet", "p3autoarima", "p3graph", "p3sigspec",
         "new_csp", "abi11", "metasave", "lent", "verify",
         /* wave 1 (lane wire-core) */
         "p3nn1", "p3nn3", "p3nn2b", "p3lm1", "p3lm2", "p3lm3", "p1b", "p1c", "misc_b", "sparse", "lacka", "lack_b",
@@ -2251,7 +2251,6 @@ int main(int argc, char **argv) {
     if (!part || !strcmp(part, "p3autoarima")) smoke_p3autoarima();
     if (!part || !strcmp(part, "p3graph")) smoke_p3graph();
     if (!part || !strcmp(part, "p3sigspec")) smoke_p3sigspec();
-    if (!part || !strcmp(part, "new_finance")) smoke_new_finance();
     if (!part || !strcmp(part, "new_csp")) smoke_new_csp();
     if (!part || !strcmp(part, "abi11")) smoke_abi11();
     if (!part || !strcmp(part, "verify")) smoke_verify(); /* lane CORE-VERIFY: the verify inside the core */
