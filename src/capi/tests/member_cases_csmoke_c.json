@@ -1728,6 +1728,22 @@
         "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]},
                    {"key": "y", "dtype": "F32", "rows": 12, "cols": 0, "data": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]}],
         "refusal": {"contains": ["ValueError: Sequential(dtype='float16').fit: eps=", "rounds to 0 in float16", "call .to(dtype='float32') first"]}}
+     ]},
+    {"name": "cases2_p3split_leave_p_out_float_p",
+     "fixture": "capi/tests/smoke_p3split.h:598-608 (7346f9a9e9) p3s_stored_values: LeavePOut(p=2.0): split reads int(p); of 5 rows it answers C(5, 2) = 10 splits in the pairs form (fields 0.0 .. 9.1, each test side p = 2 rows; no field 10.0) (lane cases2, version 2 pairs fields, count, absent)",
+     "estimator": "LeavePOut",
+     "construct": [{"param": "p", "kind": "float", "value": 2.0}],
+     "calls": [
+       {"method": "split", "arrays": [{"key": "X", "dtype": "F32", "rows": 5, "cols": 0, "data": [0, 1, 2, 3, 4]}],
+        "expect": [{"of": "9.1", "count": 2}, {"of": "10.0", "absent": true}]}
+     ]},
+    {"name": "cases2_p3split_leave_p_out_exact_count",
+     "fixture": "capi/tests/smoke_p3split.h:609-613 (7346f9a9e9) p3s_stored_values: LeavePOut(33).get_n_splits of 66 rows is C(66, 33) = 7219428434016265740 exactly (> 2**53; math.comb): the RESULT's int64 n_splits word 0x64308fe91ae4e60c (lane cases2, version 2 bits, fill arange)",
+     "estimator": "LeavePOut",
+     "construct": [{"param": "p", "kind": "int", "value": 33}],
+     "calls": [
+       {"method": "get_n_splits", "arrays": [{"key": "X", "dtype": "F32", "shape": [66], "fill": {"rule": "arange", "start": 0, "step": 1}}],
+        "expect": [{"of": "n_splits", "dtype": "I64", "bits": ["64308fe91ae4e60c"]}]}
      ]}
   ]
 }
