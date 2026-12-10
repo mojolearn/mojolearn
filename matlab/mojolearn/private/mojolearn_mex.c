@@ -583,7 +583,10 @@ static char *ml_utf8(const mxArray *a, const char *what, size_t *len) {
     size_t o = 0;
     for (size_t i = 0; i < n; i++) {  /* one conversion of the text's code units */
         uint32_t u = (uint32_t)c[i], cp = u;
-        if (u >= 0xD800 && u <= 0xDBFF && i + 1 < n && c[i + 1] >= 0xDC00 && c[i + 1] <= 0xDFFF) {
+        /* (the next unit read as uint32_t: under a header whose mxChar is 8 bits the compare was always false, a
+         * -Wtautological warning; MATLAB's mxChar is 16 bits) */
+        uint32_t next = i + 1 < n ? (uint32_t)c[i + 1] : 0;
+        if (u >= 0xD800 && u <= 0xDBFF && i + 1 < n && next >= 0xDC00 && next <= 0xDFFF) {
             cp = 0x10000 + ((u - 0xD800) << 10) + ((uint32_t)c[i + 1] - 0xDC00);
             i++;
         } else if (u >= 0xD800 && u <= 0xDFFF) {
