@@ -75,7 +75,6 @@ caller runs one handle per worker. Serial by nature here: the store's
 bookkeeping.
 """
 from std.memory import unsafe_memcpy
-from std.sys.info import size_of
 from core.entry_table import EntryRef, entry_ref_unresolved, entry_ref_vendor
 from core.device_work_lock import DeviceWorkHold, device_work_at
 from core.fit_loop_clock import FitLoop
@@ -102,7 +101,8 @@ from core.arena_cache_run import arena_cache_free
 from core.member_families import MEMBER_FAMILY_ISOLATION_FOREST
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
-from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock, shared_slot_wait_lock
+from core.shared_slot import shared_slot_lock, shared_slot_unlock, shared_slot_wait_lock
+from core.member_store import MemberStore
 from std.atomic import Atomic, Ordering
 
 comptime _CHUNK = 256
@@ -197,8 +197,7 @@ struct IsolationForestMemberForest(Copyable, Defaultable, Movable):
 
 
 struct IsolationForestMemberSlot(Copyable, Defaultable, Movable):
-    var generation: Int
-    var live: Bool
+    # the store's words (generation, live) are the cell's (core/member_store.mojo, lane store-rollout 2026-12-10)
     var words: IFRunRequest
     """The knobs from NEW; addresses, shapes and the resident form per call."""
     var entry: EntryRef
@@ -254,8 +253,6 @@ struct IsolationForestMemberSlot(Copyable, Defaultable, Movable):
     fit, import or FREE."""
 
     def __init__(out self):
-        self.generation = 0
-        self.live = False
         self.words = IFRunRequest()
         self.entry = entry_ref_unresolved()
         self.fitted = False
@@ -282,102 +279,35 @@ struct IsolationForestMemberSlot(Copyable, Defaultable, Movable):
         self.fold_slot = -1
 
 
-struct IsolationForestMemberStore(Defaultable, Movable):
-    var synchronization: List[Int64]
-    var chunks: List[List[IsolationForestMemberSlot]]
-    var free: List[Int]
-    var count: Int
-
-    def __init__(out self):
-        # Side-effect-free even when the process slot's initializers race.
-        self.synchronization = List[Int64](length=2, fill=0)
-        self.chunks = List[List[IsolationForestMemberSlot]]()
-        self.free = List[Int]()
-        self.count = 0
-
-
+# THE STORE (lane store-rollout, 2026-12-10): core/member_store.mojo, the process this file carried as
+# IsolationForestMemberStore / _slot_address / _lookup (its release's five out-words) and the store half of _mint
+# (same lock, same handle words, same refusals; FREE's state comes back from `release` and its resident forest, fold
+# slot and compact forest are freed after the unlock, `_release_slot`). V7: the store became
+# MemberStoreTable[IsolationForestMemberSlot] (generation / live moved from the slot to the store's cell); name and
+# version moved together.
 # V4 (wave 5 audit A3b): the slot gained `token_ready` / `run_lock` (core/shared_slot.mojo THE RULE).
 # V5 (lane R2-TREE, wave 7): the slot's forest gained `lent` / `lent_counts` (THE BORROWED FOREST).
 # V6 (lane R3-TREE, wave 7 round 3): the slot gained `readout_ready` (THE READ-OUT ONCE).
-comptime _STORE = SharedSlot[IsolationForestMemberStore, "MojolearnIsolationForestMemberStoreV6", 6]
-
-
-def _slot_address(index: Int) raises -> Int:
-    # Under the store's lock. A chunk's buffer is allocated once and never
-    # grows, so the address stays valid after the lock is released.
-    var store = _STORE.get_or_create_ptr()
-    return Int(store[].chunks[index // _CHUNK].unsafe_ptr()) + (index % _CHUNK) * size_of[IsolationForestMemberSlot]()
+comptime _STORE = MemberStore[IsolationForestMemberSlot, "MojolearnIsolationForestMemberStoreV7", 7, "IsolationForest", _CHUNK, _INDEX_SPAN]
 
 
 def _mint(words: IFRunRequest) raises -> Int:
-    var store = _STORE.get_or_create_ptr()
-    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
-    shared_slot_lock(lock)
-    try:
-        var index = -1
-        if len(store[].free) > 0:
-            index = store[].free.pop()
-        else:
-            if store[].count >= _INDEX_SPAN - 1:
-                raise Error("RuntimeError: mojolearn: too many live IsolationForest member states")
-            if store[].count == len(store[].chunks) * _CHUNK:
-                store[].chunks.append(List[IsolationForestMemberSlot](length=_CHUNK, fill=IsolationForestMemberSlot()))
-            index = store[].count
-            store[].count += 1
-        var slot = MutPointer[IsolationForestMemberSlot, MutUntrackedOrigin](unsafe_from_address=_slot_address(index))
-        slot[].generation += 1
-        slot[].live = True
-        slot[].words = words.copy()
-        slot[].entry = entry_ref_unresolved()
-        slot[].fitted = False
-        slot[].imported = False
-        slot[].token = 0
-        slot[].token_ready = 0
-        slot[].readout_ready = 0
-        slot[].train = 0
-        slot[].fold_train = List[Float32]()  # a previous state's fold rows
-        slot[].fold_slot = -1  # FREE handed a previous state's fold slot back
-        return slot[].generation * _INDEX_SPAN + index + 1
-    finally:
-        shared_slot_unlock(lock)
+    """A new state holding the run words (built here, outside the store's lock; a default state is unfitted, with no
+    resident forest, no fold rows and no fold slot)."""
+    var state = IsolationForestMemberSlot()
+    state.words = words.copy()
+    return _STORE.mint(state^)
 
 
-def _lookup(handle: Int, release: Bool, mut token: Int, mut entry: EntryRef,
-            mut dropped: IsolationForestMemberForest, mut fold_store: EntryRef, mut fold_slot: Int) raises -> Int:
-    """The slot address of a live handle. A released handle, a handle of
-    another store or a made-up integer is refused: never a stale read. On
-    release, `token` / `entry` receive the resident forest to drop and
-    `dropped` the slot's compact forest, `fold_store` / `fold_slot` its fold
-    slot (-1: none; all freed after the lock)."""
-    var store = _STORE.get_or_create_ptr()
-    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
-    shared_slot_lock(lock)
-    try:
-        var index = handle % _INDEX_SPAN - 1
-        if handle <= 0 or index < 0 or index >= store[].count:
-            raise Error("NotFittedError: this member state was released or never created")
-        var address = _slot_address(index)
-        var slot = MutPointer[IsolationForestMemberSlot, MutUntrackedOrigin](unsafe_from_address=address)
-        if not slot[].live or slot[].generation != handle // _INDEX_SPAN:
-            raise Error("NotFittedError: this member state was released or never created")
-        if release:
-            token = slot[].token if slot[].resident else 0
-            entry = slot[].entry
-            slot[].live = False
-            slot[].fitted = False
-            slot[].token = 0
-            slot[].token_ready = 0
-            slot[].readout_ready = 0
-            slot[].train = 0
-            slot[].imported = False
-            swap(slot[].forest, dropped)
-            fold_store = slot[].fold_store
-            fold_slot = slot[].fold_slot
-            slot[].fold_slot = -1
-            store[].free.append(index)
-        return address
-    finally:
-        shared_slot_unlock(lock)
+def _release_slot(handle: Int) raises:
+    """FREE: the state comes back from the store (`release`); its resident forest (when resident), its fold slot and
+    its compact forest are freed after the store's unlock, as the old `_lookup(handle, True, ...)` handed them out to
+    be freed after its unlock. Once per free."""
+    var gone = _STORE.release(handle)
+    if gone.resident and gone.token != 0:
+        if_entry_release(gone.entry, gone.token)
+    if gone.fold_slot >= 0:
+        arena_cache_free(gone.fold_store, gone.fold_slot)  # the state's fold rows (lane vdf-scope-trees4)
 
 
 def _whole(call: MutPointer[MemberCall, MutUntrackedOrigin]) raises:
@@ -1054,26 +984,11 @@ def _isolation_forest_member(operation: Int, address: Int) raises -> Int:
             call[].out_dtype = MEMBER_F64
         return 0
     if operation == MEMBER_OP_FREE:
-        var token = 0
-        var entry = entry_ref_unresolved()
-        var dropped = IsolationForestMemberForest()
-        var fold_store = entry_ref_unresolved()
-        var fold_slot = -1
-        _ = _lookup(call[].state, True, token, entry, dropped, fold_store, fold_slot)
+        _release_slot(call[].state)  # the resident forest, the fold slot and the compact forest, after the unlock
         call[].state = 0
-        if token != 0:
-            if_entry_release(entry, token)
-        if fold_slot >= 0:
-            arena_cache_free(fold_store, fold_slot)  # the state's fold rows (lane vdf-scope-trees4)
-        _ = dropped^  # the slot's compact forest, freed after the lock
         return 0
-    var token = 0
-    var entry = entry_ref_unresolved()
-    var unused = IsolationForestMemberForest()
-    var unused_store = entry_ref_unresolved()
-    var unused_slot = -1
-    var slot = MutPointer[IsolationForestMemberSlot, MutUntrackedOrigin](
-        unsafe_from_address=_lookup(call[].state, False, token, entry, unused, unused_store, unused_slot))
+    # one lookup per member call (was: also four out-parameter words and an empty forest built per call for it)
+    var slot = MutPointer[IsolationForestMemberSlot, MutUntrackedOrigin](unsafe_from_address=_STORE.lookup(call[].state))
     if call[].row_index.rows > 0 and (operation == MEMBER_OP_FIT or operation == MEMBER_OP_PREDICT
             or operation == MEMBER_OP_DECISION or operation == MEMBER_OP_SCORE_SAMPLES):
         _fold_op(slot, call, operation)
