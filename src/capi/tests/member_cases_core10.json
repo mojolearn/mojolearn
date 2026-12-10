@@ -14,9 +14,12 @@
         "refusal": {"contains": "eval_set accepts one (X, y) pair"}}
      ]},
     {"name": "logistic_conf_int_at_the_kept_alpha",
-     "fixture": "core10-RESULT.md M10: logistic_conf_int (x_prep/scorecard.mojo sc_logit_conf_int) is the fit's own interval body, so logistic_conf_int(params, bse, alpha 0.05) of a logistic_inference(alpha 0.05) result equals that result's stored interval (_conf_int) value by value (the Python adapter's kept-alpha compare is deleted); X 0..5, y [0, 0, 1, 0, 1, 1] (not separable)",
+     "fixture": "core10-RESULT.md M10: logistic_conf_int (x_prep/scorecard.mojo sc_logit_conf_int) is the fit's own interval body, so logistic_conf_int(params, bse, alpha 0.05) of a logistic_inference(alpha 0.05) result equals that result's stored interval (_conf_int) value by value (the Python adapter's kept-alpha compare is deleted); X 0..5, y [0, 0, 1, 0, 1, 1] (not separable). logistic_inference takes the FITTED LogisticRegression as its first argument (core/schema/functions/scorecard.json: estimator required, 'nothing is refitted'; lane fix-csmoke: the case gave none and was refused 'missing 1 required positional argument: estimator')",
      "calls": [
-       {"function": "logistic_inference", "as": "$r", "values": [{"key": "alpha", "kind": "float", "number": 0.05}],
+       {"make": {"estimator": "LogisticRegression"}, "as": "$lr"},
+       {"method": "fit", "on": "$lr", "classes": 2, "arrays": [{"key": "X", "dtype": "F32", "rows": 6, "cols": 1, "data": [0.0, 1.0, 2.0, 3.0, 4.0, 5.0]},
+                                                    {"key": "y", "dtype": "I32", "rows": 6, "cols": 0, "data": [0, 0, 1, 0, 1, 1]}]},
+       {"function": "logistic_inference", "as": "$r", "values": [{"key": "estimator", "ref": "$lr"}, {"key": "alpha", "kind": "float", "number": 0.05}],
         "arrays": [{"key": "X", "dtype": "F32", "rows": 6, "cols": 1, "data": [0.0, 1.0, 2.0, 3.0, 4.0, 5.0]},
                    {"key": "y", "dtype": "I64", "rows": 6, "cols": 0, "data": [0, 0, 1, 0, 1, 1]}],
         "expect": [{"of": "_conf_int", "finite": true}]},
