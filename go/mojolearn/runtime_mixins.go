@@ -10,7 +10,7 @@
 // particular to one estimator stay generated. (Deleted with them, per estimator: base, Clone, SetParams, and each
 // mixin method's doc, signature and body.)
 //
-// The method docs below are the shared form; a class's own notes (the *Table X, its keyword table) are on its type.
+// The method docs below are the shared form; a class's own notes (the *Table X, its keyword struct) are on its type.
 
 package mojolearn
 
@@ -38,7 +38,7 @@ type fitX struct {
 }
 
 // Fit fits the model on X (a second call refits it), the Python method fit. SampleWeight gives one weight per row
-// where the method takes sample_weight; a keyword is Arg(name, v) by the rows of the class's <Type>FitKeywords table.
+// where the method takes sample_weight; the keywords are Args(<Type>FitArgs{...}) (Arg(name, v) gives one by name).
 func (f fitX) Fit(x Array, opts ...CallOption) error {
 	_, err := f.m.fit(f.md, x, nil, opts)
 	return err
@@ -52,8 +52,8 @@ type fitXY struct {
 
 // Fit fits the model on X and y (a second call refits it), the Python method fit. y holds the targets, or the class
 // labels of a classifier (numbers of any of the four element types, or Labels: the core encodes them and keeps
-// classes_). SampleWeight gives one weight per row where the method takes sample_weight; a keyword is Arg(name, v) by
-// the rows of the class's <Type>FitKeywords table.
+// classes_). SampleWeight gives one weight per row where the method takes sample_weight; the keywords are
+// Args(<Type>FitArgs{...}) (Arg(name, v) gives one by name).
 func (f fitXY) Fit(x, y Array, opts ...CallOption) error {
 	_, err := f.m.fit(f.md, x, y, opts)
 	return err
@@ -65,8 +65,8 @@ type fitY struct {
 	md *methodInfo
 }
 
-// Fit fits the model on y (a second call refits it), the Python method fit; a keyword is Arg(name, v) by the rows of
-// the class's <Type>FitKeywords table.
+// Fit fits the model on y (a second call refits it), the Python method fit; the keywords are Args(<Type>FitArgs{...})
+// (Arg(name, v) gives one by name).
 func (f fitY) Fit(y Array, opts ...CallOption) error {
 	_, err := f.m.fit(f.md, nil, y, opts)
 	return err
@@ -255,8 +255,8 @@ type namer struct {
 }
 
 // GetFeatureNamesOut returns the Python method get_feature_names_out: the output feature names, as the core answers
-// them from the fitted shape. Its keyword: Arg("input_features", []string{...}) (the class's
-// <Type>GetFeatureNamesOutKeywords table).
+// them from the fitted shape. Its keyword: Args(<Type>GetFeatureNamesOutArgs{InputFeatures: Some([]string{...})}), or
+// Arg("input_features", []string{...}).
 func (n namer) GetFeatureNamesOut(opts ...CallOption) (Labels, error) {
 	return n.m.names(n.md, opts)
 }
