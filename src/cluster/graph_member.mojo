@@ -80,6 +80,7 @@ from core.member_abi import (
 )
 from core.member_families import MEMBER_FAMILY_GRAPH
 from core.member_abi import member_publish
+from core.member_abi import MEMBER_GIL_FREE
 from core.device_route import DeviceRoute
 from core.entry_table import EntryRef
 from core.native_descriptor_abi import NativeDescriptorError
@@ -820,6 +821,12 @@ def graph_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int,
     """The member entry of the GRAPH family (schema `MEMBER_ABI`)."""
     try:
         var word = _graph_member(operation, member_call_from_spans(operation, aa, na, np, nf))
+        if operation == MEMBER_OP_CAPABILITIES and word != 0:
+            # MEMBER_GIL_FREE (THE GIL RULE, core/member_abi.mojo; lane lock-device, 2026-12-09; was none): the store
+            # (lock word) and the x_neighbors image the graphs run on (cluster/xneighbors_member.mojo's: its store
+            # x_neighbors/xn_store.mojo is a core DeviceStore, the kfeat stage its lock word, API tables published
+            # once, contexts under the device-work lock). So its C calls take no process lock.
+            word |= MEMBER_GIL_FREE
         if result:
             MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = word
         return 0

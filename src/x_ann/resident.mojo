@@ -16,8 +16,9 @@ functions the one-shot entries now call after their own upload, so the
 bits are the same by construction.
 
 The registry is `neighbors/resident_index.mojo`'s pattern: a process-wide
-`_Global` keyed by an increasing integer handle, the extension holding the
-GIL across prepare, search and release. The buffers live on the x_ann
+`_Global` keyed by an increasing integer handle, with its own lock
+(core/registry_lock.mojo, one dictionary step; lane lock-device: before, the
+GIL and then the core's process lock). The buffers live on the x_ann
 process-lifetime context (`x_ann/device_ctx.mojo`), which outlives them.
 
 THE ADDRESSES (mirrored in python/mojolearn/_expansion_ann.py):
@@ -56,6 +57,8 @@ from x_ann.ivf_pq_device import IvfPqDevice
 from x_ann.ivf_scan_device import scan_gather_f32, scan_gather_i32
 from x_ann.cagra_device import cagra_search_on
 from core.shared_slot import SharedSlot
+from core.registry_lock import RegistryLock, RegistryHold
+from std.memory import ArcPointer
 
 comptime KIND_PQ = 0
 comptime KIND_SQ = 1
@@ -258,49 +261,70 @@ struct AnnResident(Movable):
 
 
 struct AnnRegistry(Defaultable, Movable):
-    var entries: Dict[Int, AnnResident]
+    # THE REGISTRY LOCK (lane lock-device, 2026-12-09; core/registry_lock.mojo). Before, the registry was guarded by
+    # the GIL (the Python export held it across prepare, search and release), then by the core's process lock (the
+    # neighbors kinds lacked MEMBER_GIL_FREE). Now it has its own lock, held for ONE dictionary step (insert, pop, or
+    # the copy of a lease); the upload, the search and the device frees run outside it, on the lease (an ArcPointer
+    # copy: a release on another thread drops only the registry's reference, the buffers live until the search's copy
+    # goes). Two states' searches (two threads, two devices) therefore never share a Dict mid-rehash, and the
+    # neighbors kinds can be MEMBER_GIL_FREE.
+    var lock: RegistryLock
+    var entries: Dict[Int, ArcPointer[AnnResident]]
     var next_id: Int
 
     def __init__(out self):
-        self.entries = Dict[Int, AnnResident]()
+        self.lock = RegistryLock()
+        self.entries = Dict[Int, ArcPointer[AnnResident]]()
         self.next_id = 1
 
 
-comptime ANN_REGISTRY = SharedSlot[AnnRegistry, ( "MojolearnXAnnResidentIdenticalV1" if GLOBAL_NUMERIC_MODE == 1 else "MojolearnXAnnResidentFastV1" )]
+# V2 (lane lock-device): the lock and the ArcPointer entries; name and version move together.
+comptime ANN_REGISTRY = SharedSlot[AnnRegistry, ( "MojolearnXAnnResidentIdenticalV2" if GLOBAL_NUMERIC_MODE == 1 else "MojolearnXAnnResidentFastV2" ), 2]
+
+
+def _ann_insert(var entry: AnnResident) raises -> Int:
+    """One locked step: a new handle for `entry` (built outside the lock: its uploads ran before)."""
+    var state = ANN_REGISTRY.get_or_create_ptr()
+    var lease = ArcPointer[AnnResident](entry^)
+    var hold = RegistryHold(state[].lock.at())
+    if state[].next_id == 9223372036854775807:
+        hold.give()
+        raise Error("resident ann index handle space exhausted")
+    var handle = state[].next_id
+    state[].next_id += 1
+    state[].entries[handle] = lease^
+    hold.give()
+    return handle
+
+
+def _ann_lease(h: Int) raises -> ArcPointer[AnnResident]:
+    """One locked step: a counted copy of handle `h`'s entry (the caller searches / copies on it, outside the lock)."""
+    var state = ANN_REGISTRY.get_or_create_ptr()
+    var hold = RegistryHold(state[].lock.at())
+    if h not in state[].entries:
+        hold.give()
+        raise Error("unknown or released resident ann index handle")
+    var lease = state[].entries[h].copy()
+    hold.give()
+    return lease^
 
 
 def x_ann_index_prepare(kind: Int, addrs: List[Int], params: List[Int]) raises -> Int:
-    var state = ANN_REGISTRY.get_or_create_ptr()
-    if state[].next_id == 9223372036854775807:
-        raise Error("resident ann index handle space exhausted")
-    var entry = AnnResident(kind, addrs, params)
-    var handle = state[].next_id
-    state[].next_id += 1
-    state[].entries[handle] = entry^
-    return handle
+    return _ann_insert(AnnResident(kind, addrs, params))
 
 
 def x_ann_register_pq_built(var built: IvfPqIndex, var dev: IvfPqDevice) raises -> Int:
     """lane fg-ivf A7: register a resident IVF-PQ build; returns its handle
     (the same handle space and release as `x_ann_index_prepare`)."""
-    var state = ANN_REGISTRY.get_or_create_ptr()
-    if state[].next_id == 9223372036854775807:
-        raise Error("resident ann index handle space exhausted")
-    var entry = AnnResident(built=built^, dev=dev^)
-    var handle = state[].next_id
-    state[].next_id += 1
-    state[].entries[handle] = entry^
-    return handle
+    return _ann_insert(AnnResident(built=built^, dev=dev^))
 
 
 def x_ann_index_export_codes(h: Int, address: Int, c: Int) raises:
     """lane fg-ivf A7: write a resident IVF-PQ index's row-order codes
     (n x pq_dim int32) into the caller's array: one device copy, outside fit
     and search (`IVFPQIndex.codes_` on first read)."""
-    var state = ANN_REGISTRY.get_or_create_ptr()
-    if h not in state[].entries:
-        raise Error("unknown or released resident ann index handle")
-    ref e = state[].entries[h]
+    var lease = _ann_lease(h)
+    ref e = lease[]
     if e.kind != KIND_PQ:
         raise Error("x_ann_index_export_codes: the handle is not an IVF-PQ index")
     if c != e.n * e.a:
@@ -309,21 +333,24 @@ def x_ann_index_export_codes(h: Int, address: Int, c: Int) raises:
     ctx.enqueue_copy(dst_ptr=I32P(unsafe_from_address=address), src_buf=e.i2)
     ctx.synchronize()
     _ = ctx^
+    _ = lease^  # the entry lives past the copy (a release on another thread meanwhile drops only its reference)
 
 
 def x_ann_index_release(h: Int) raises:
     var state = ANN_REGISTRY.get_or_create_ptr()
+    var hold = RegistryHold(state[].lock.at())
     if h not in state[].entries:
+        hold.give()
         raise Error("unknown or released resident ann index handle")
     var released = state[].entries.pop(h)
+    hold.give()
+    # the device frees run here, after the registry step (the last lease frees the buffers)
     _ = released^
 
 
 def x_ann_index_search(h: Int, addrs: List[Int], params: List[Int]) raises -> Int:
-    var state = ANN_REGISTRY.get_or_create_ptr()
-    if h not in state[].entries:
-        raise Error("unknown or released resident ann index handle")
-    ref e = state[].entries[h]
+    var lease = _ann_lease(h)
+    ref e = lease[]
     var ctx = x_ann_ctx()
     var m = params[0]
     var k = params[1]
@@ -346,6 +373,7 @@ def x_ann_index_search(h: Int, addrs: List[Int], params: List[Int]) raises -> In
         out_f32_to(od, addrs[1])
         out_i32_to(oi, addrs[2])
         _ = ctx^
+        _ = lease^  # the entry's buffers live through the search
         return m
     var n_probes = params[2]
     var status = params[3] if len(params) > 3 else 0
@@ -377,4 +405,5 @@ def x_ann_index_search(h: Int, addrs: List[Int], params: List[Int]) raises -> In
     out_i32_to(on, addrs[3])
     _ = dmask^
     _ = ctx^
+    _ = lease^  # the entry's buffers live through the search
     return m

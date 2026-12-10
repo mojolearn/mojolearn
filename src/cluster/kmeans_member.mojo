@@ -112,6 +112,7 @@ from core.host_finite_scan import host_all_finite_f32
 from core.cluster_member_words import member_words_take_f32, member_words_f32_slots
 from core.admitted_rows_gather import admitted_gather_rows_f32, ARG_OUT_OF_RANGE
 from core.member_abi import MEMBER_CAN_SCOPE, MEMBER_SCOPE_NONE
+from core.member_abi import MEMBER_GIL_FREE
 from core.host_parallel import host_widen_index_i64
 # lane vdf-scope-cluster (2026-11-24): the scope's per-family store (lane vdf-scope-run,
 # core/arena_cache_run.mojo) on the fold image's store (core/kmeans_fold_transport.mojo).
@@ -761,7 +762,13 @@ def _host_indexed(slot: _Slot, call: _Call, operation: Int) raises:
 def _kmeans_member(operation: Int, address: Int) raises -> Int:
     var call = _Call(unsafe_from_address=address)
     if operation == MEMBER_OP_CAPABILITIES:
-        return _capabilities(call)
+        # MEMBER_GIL_FREE (THE GIL RULE; lane lock-device, 2026-12-09, trace in
+        # ~/mojolearn-evidence/briefs-20261209/lock-device-RESULT.md "clustering"): the process-wide state KMeans
+        # reaches is this store (its lock word), the resident centers registry (cluster/resident_centers.mojo, lock
+        # word), the arena cache (core/arena_cache_run.mojo, lock), the fold transport (its entry holds the device-work
+        # lock) and the image's API tables (written once); the resident handle words are the state's own (one state,
+        # one thread). So its C calls take no process lock.
+        return _capabilities(call) | MEMBER_GIL_FREE
     if operation == MEMBER_OP_NEW:
         if call[].param_count < _WORDS or not call[].params:
             raise Error("member ABI: a KMeans member takes eight parameters (n_clusters, init, n_init, max_iter,"

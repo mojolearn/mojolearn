@@ -57,7 +57,7 @@ stay); the door's record does the same (core/member_host_door.mojo `kept` is fil
 returns).
 
 LIFETIME: the state owns every fitted word (copied from the request's buffers); nothing points into a caller's
-buffer after FIT. THE GIL: MEMBER_GIL_DOOR (the doors released the GIL around the same RUN). The store is one process
+buffer after FIT. THE GIL: MEMBER_GIL_FREE (the doors released the GIL around the same RUN). The store is one process
 slot by name, its own lock. SERIAL BY NATURE here: admission order, the store's bookkeeping, p-sized statistics; every
 n-sized step is the request's RUN, split over the host's cores or the device.
 """
@@ -66,7 +66,7 @@ from std.memory import unsafe_memcpy, bitcast
 from core.member_abi import (
     MemberCall, MemberMatrix, MEMBER_F64, MEMBER_U8, MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT,
     MEMBER_OP_PREDICT, MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT, MEMBER_OP_IMPORT, MEMBER_CAN_FIT, MEMBER_CAN_PREDICT,
-    MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORT, MEMBER_GIL_DOOR, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY,
+    MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORT, MEMBER_GIL_FREE, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY,
     MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE, MEMBER_FAMILY_QUERY, MEMBER_FIT_OPTIONS, member_publish,
     member_call_from_spans, member_unsupported,
 )
@@ -182,7 +182,10 @@ comptime SURV_Q_COX_LR_TEST = 7
 
 comptime _CHUNK = 256
 comptime _INDEX_SPAN = 16777216
-comptime _CAPABILITIES = (MEMBER_CAN_FIT | MEMBER_CAN_PREDICT | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT | MEMBER_GIL_DOOR
+# MEMBER_GIL_FREE (lane lock-device, 2026-12-09; was the DOOR bit): the store has its lock; the entries
+# (survival/native_entry.mojo) are API tables published once; no other state is reached. So its C calls take no
+# process lock.
+comptime _CAPABILITIES = (MEMBER_CAN_FIT | MEMBER_CAN_PREDICT | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT | MEMBER_GIL_FREE
                           | SURV_AS_GIVEN)
 
 

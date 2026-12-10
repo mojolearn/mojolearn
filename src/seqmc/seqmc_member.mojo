@@ -53,7 +53,7 @@ nature (RUN's). SERIAL BY NATURE here: the store's bookkeeping, K-sized words.
 
 THE STATE STORE: a process-wide store of fixed chunks (the core/manifold_member.mojo form), one slot by name, so two
 binaries that compile this file share it. LIFETIME: nothing points into a caller's buffer after a call. THE GIL:
-MEMBER_GIL_DOOR (the RUN entries are the ones the door calls with the GIL released; the store has its own lock).
+MEMBER_GIL_FREE (the RUN entries are the ones the door calls with the GIL released; the store has its own lock).
 """
 from std.sys.info import size_of
 from std.memory import unsafe_memcpy
@@ -62,7 +62,7 @@ from core.member_abi import (
     MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_PREDICT, MEMBER_OP_PREDICT_PROBA,
     MEMBER_OP_SCORE, MEMBER_OP_SCORE_SAMPLES, MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT, MEMBER_OP_IMPORT,
     MEMBER_CAN_FIT, MEMBER_CAN_PREDICT, MEMBER_CAN_PREDICT_PROBA, MEMBER_CAN_SCORE, MEMBER_CAN_SCORE_SAMPLES,
-    MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORT, MEMBER_GIL_DOOR, MEMBER_IGNORES_Y,
+    MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORT, MEMBER_GIL_FREE, MEMBER_IGNORES_Y,
     MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_IMPORT_DONE, MEMBER_FAMILY_QUERY, MEMBER_FIT_OPTIONS,
     member_call_from_spans, member_unsupported,
 )
@@ -111,10 +111,13 @@ comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
 comptime _I32P = MutPointer[Int32, MutUntrackedOrigin]
 comptime _I64P = MutPointer[Int64, MutUntrackedOrigin]
 comptime _IP = MutPointer[Int, MutUntrackedOrigin]
+# MEMBER_GIL_FREE (lane lock-device, 2026-12-09; was the DOOR bit): the store has its lock; the entries
+# (seqmc/native_entry.mojo) are API tables published once, the model programs (usermodel) are built from the call's
+# words; no other state is reached. So its C calls take no process lock.
 comptime _HMM_CAPABILITIES = (MEMBER_CAN_FIT | MEMBER_CAN_PREDICT | MEMBER_CAN_PREDICT_PROBA | MEMBER_CAN_SCORE
-    | MEMBER_CAN_SCORE_SAMPLES | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT | MEMBER_GIL_DOOR | MEMBER_IGNORES_Y)
-comptime _PF_CAPABILITIES = MEMBER_CAN_FIT | MEMBER_CAN_EXPORT | MEMBER_GIL_DOOR | MEMBER_IGNORES_Y
-comptime _SPEC_CAPABILITIES = MEMBER_GIL_DOOR
+    | MEMBER_CAN_SCORE_SAMPLES | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT | MEMBER_GIL_FREE | MEMBER_IGNORES_Y)
+comptime _PF_CAPABILITIES = MEMBER_CAN_FIT | MEMBER_CAN_EXPORT | MEMBER_GIL_FREE | MEMBER_IGNORES_Y
+comptime _SPEC_CAPABILITIES = MEMBER_GIL_FREE
 
 
 struct SeqmcMemberSlot(Copyable, Movable, Defaultable):

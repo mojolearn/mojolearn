@@ -28,7 +28,10 @@ the caller's n x nrhs float32 output. Fitted-state blocks (MEMBER_OP_EXPORT / ME
 L_. A failed factor (info != 0) is a fitted state: its solve refuses in the entry's words, as before.
 
 LIFETIME: the state owns L (the entry writes it there); nothing points into a fit buffer after FIT. THE GIL:
-MEMBER_GIL_DOOR (the door released the GIL around the same calls; the store has its own lock). The fitted state is
+MEMBER_GIL_FREE (lane lock-device, 2026-12-09; was MEMBER_GIL_DOOR: the door released the GIL around the same calls):
+the store has its own lock; the providers' calls go through `neural_descriptor_record_call` (an exclusive workspace
+lease, no counter, the device-work lock); the pinned download stage (cholesky/estimator.mojo CHOL_STAGE) has its lock
+word; the GP_CHOL_LOAD copies are heap owners of this call. So its C calls take no process lock. The fitted state is
 OWNED here, in a process-wide store of fixed chunks (the core/manifold_member.mojo form). Both images compile this
 file; the store is one process slot by name, so the copies share it. SERIAL BY NATURE here: the store's bookkeeping
 and the block copies of an import; the factor and the solve are the entries' own parallel work.
@@ -39,7 +42,7 @@ from core.member_abi import (
     MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64,
     MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_PREDICT,
     MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT, MEMBER_OP_IMPORT,
-    MEMBER_CAN_FIT, MEMBER_CAN_PREDICT, MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORT, MEMBER_GIL_DOOR, MEMBER_IGNORES_Y,
+    MEMBER_CAN_FIT, MEMBER_CAN_PREDICT, MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORT, MEMBER_GIL_FREE, MEMBER_IGNORES_Y,
     MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE, MEMBER_FAMILY_QUERY,
     member_publish, member_call_from_spans, member_unsupported,
 )
@@ -76,7 +79,7 @@ comptime _INDEX_SPAN = 16777216
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
 comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
 comptime _CAPABILITIES = (MEMBER_CAN_FIT | MEMBER_CAN_PREDICT | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT
-    | MEMBER_GIL_DOOR | MEMBER_IGNORES_Y)
+    | MEMBER_GIL_FREE | MEMBER_IGNORES_Y)
 comptime _EST = "Cholesky"
 
 

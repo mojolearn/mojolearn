@@ -85,7 +85,7 @@ from core.member_abi import (
     MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_PREDICT,
     MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT, MEMBER_OP_IMPORT,
     MEMBER_CAN_FIT, MEMBER_CAN_PREDICT, MEMBER_CAN_EXPORT, MEMBER_CAN_MULTI_OUTPUT, MEMBER_CAN_FORECAST,
-    MEMBER_GIL_DOOR, MEMBER_X_AS_GIVEN, MEMBER_HOME_HOST, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY,
+    MEMBER_GIL_FREE, MEMBER_X_AS_GIVEN, MEMBER_HOME_HOST, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY,
     MEMBER_BLOCK_BY_INDEX, MEMBER_EXPORT_OWN, MEMBER_FIT_OPTIONS, MEMBER_FAMILY_QUERY,
     member_call_from_spans, member_unsupported,
 )
@@ -939,9 +939,10 @@ def _new(call: _CallP) raises:
 def _prophet_member(operation: Int, address: Int) raises -> Int:
     var call = _CallP(unsafe_from_address=address)
     if operation == MEMBER_OP_CAPABILITIES:
-        # MEMBER_GIL_DOOR (THE GIL RULE, as the FORECAST_X member): one operation at a time on the calling thread; the
-        # glue entry is the one the Python door calls with the GIL released. Not MEMBER_GIL_FREE (not traced).
-        return _capabilities() | MEMBER_GIL_DOOR
+        # MEMBER_GIL_FREE (THE GIL RULE, as the FORECAST_X member; lane lock-device, 2026-12-09: was the DOOR bit,
+        # "not traced"; now read): the glue entry is the sequence image forecast_seq reaches (its registries locked,
+        # its contexts under the device-work lock) and the store has its lock. So its C calls take no process lock.
+        return _capabilities() | MEMBER_GIL_FREE
     if operation == MEMBER_OP_NEW:
         _new(call)
         return 0

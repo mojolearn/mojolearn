@@ -47,6 +47,7 @@ on the host. Serial by nature: the words.
 """
 from std.sys.info import size_of
 from std.memory import bitcast
+from core.member_abi import MEMBER_GIL_FREE
 from core.member_abi import (
     MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_HOME_DEVICE,
     MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_TRANSFORM, MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT,
@@ -477,6 +478,13 @@ def sht_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, n
     """The member entry of the Fft family (schema `MEMBER_ABI`): the spherical transform plans."""
     try:
         var word = _sht_member(operation, member_call_from_spans(operation, aa, na, np, nf))
+        if operation == MEMBER_OP_CAPABILITIES and word != 0:
+            # MEMBER_GIL_FREE (THE GIL RULE, core/member_abi.mojo; lane lock-device, 2026-12-09; was none): the store
+            # has its lock; the resident fits (x_fft/device/fft_device.mojo `_SHT_STORE`: core FittedResidentStore) and
+            # the twiddle tables (`_DEVICE_TABLES`, x_fft/host/fft_host.mojo `_HOST_TABLES`: lock word, a lookup hands
+            # out a buffer copy) theirs; the contexts are used under the device-work lock. No other state is reached.
+            # So its C calls take no process lock.
+            word |= MEMBER_GIL_FREE
         if result:
             MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = word
         return 0

@@ -60,6 +60,7 @@ one call, one state.
 """
 from std.memory import alloc, unsafe_memcpy
 from std.sys.info import size_of
+from core.member_abi import MEMBER_GIL_FREE
 from core.member_abi import (
     MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8, MEMBER_DTYPE_MASK,
     MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_TRANSFORM, MEMBER_OP_PREDICT, MEMBER_OP_EXPORT,
@@ -2412,6 +2413,14 @@ def lm_causal_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: 
     """The member entry of the LM_CAUSAL family (72)."""
     try:
         var word = _lm_causal_member(operation, member_call_from_spans(operation, aa, na, np, nf))
+        if operation == MEMBER_OP_CAPABILITIES and word != 0:
+            # MEMBER_GIL_FREE (THE GIL RULE, core/member_abi.mojo; lane lock-device, 2026-12-09; was none): the store
+            # has its lock; the block sessions (core/state_registry.mojo: lock word + ArcPointer leases), the
+            # generations (transformer/causal_owner.mojo) and weight epochs (transformer/weight_epoch.mojo) their locks;
+            # the attention caches and Mamba workspaces are per context under their lock words (core/ctx_key.mojo); the
+            # session settings are read-only after first creation; the layer-owner contexts are used under each
+            # device's device-work lock. No other state is reached. So its C calls take no process lock.
+            word |= MEMBER_GIL_FREE
         if result:
             MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = word
         return 0

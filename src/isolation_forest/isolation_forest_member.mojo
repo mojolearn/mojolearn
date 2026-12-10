@@ -93,6 +93,7 @@ from core.member_abi import (
     member_publish, member_call_from_spans, member_unsupported,
 )
 from core.member_abi import MEMBER_BORROWS_FIT, MEMBER_EXPORT_OWN, MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE
+from core.member_abi import MEMBER_GIL_FREE
 from core.member_fold_x import (
     MemberFoldX, member_fold_x_open, member_fold_x_close, member_fold_index, member_fold_take_f32,
     member_fold_store_ready,
@@ -1029,7 +1030,14 @@ def _isolation_forest_member(operation: Int, address: Int) raises -> Int:
         # MEMBER_BORROWS_FIT: a fitted (not imported) state refits from the
         # caller's training view after an eviction, or per call on an image
         # without the resident route, until MEMBER_EXPORT_OWN (`_own`).
-        return _CAPS | MEMBER_BORROWS_FIT | _fold_caps(call)
+        # MEMBER_GIL_FREE (THE GIL RULE, core/member_abi.mojo; lane lock-device, 2026-12-09; was none): every
+        # process-wide state its operations reach has its own lock: the store (lock word), the image's resident
+        # stores (isolation_forest/estimator.mojo IF_RESIDENT_STORE, iforest_host_impl.mojo IF_HOST_RESIDENT_STORE:
+        # lock word, take / put, an entry worked on OUT of the store), the slot's token (`run_lock`, the acquire
+        # load: concurrent scores of ONE state were already designed for), the arena cache (lock), the entry
+        # tables (published once); the image's contexts are used under the device-work lock. IF_OP_CAPS answers
+        # constant bits. So its C calls take no process lock.
+        return _CAPS | MEMBER_BORROWS_FIT | _fold_caps(call) | MEMBER_GIL_FREE
     if operation == MEMBER_OP_NEW:
         _new(call)
         return 0

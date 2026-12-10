@@ -66,6 +66,7 @@ State: one heap ParallelHolder per member state (its address is the state word),
 from std.memory import alloc, unsafe_memcpy
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
+from core.member_abi import MEMBER_GIL_FREE
 from core.member_abi import (
     MemberCall, MemberMatrix, MemberPlan, member_call, member_call_from_spans, member_unsupported,
     MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_PREDICT, MEMBER_OP_PREDICT_PROBA,
@@ -1471,6 +1472,15 @@ def parallel_member_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: I
     """The member entry of the PARALLEL family (schema `MEMBER_ABI`)."""
     try:
         var word = _parallel_member(operation, member_call_from_spans(operation, aa, na, np, nf))
+        if operation == MEMBER_OP_CAPABILITIES and word != 0:
+            # MEMBER_GIL_FREE (THE GIL RULE, core/member_abi.mojo; lane lock-device, 2026-12-09; was none): the store
+            # has its lock, the twin cache (core/par_twin_cache.mojo) its lock word (a lookup or an insert, never across
+            # a member call), the shard switches are test words set before a run. The states it holds
+            # (member_state_hold) are forest, neighbors, KernelDensity and IVF states, kinds that carry MEMBER_GIL_FREE
+            # themselves: the process lock never ordered a holder against them, so dropping it here changes no order
+            # (a refit of a held state during a query stays the caller's to prevent, as before). So its C calls take
+            # no process lock.
+            word |= MEMBER_GIL_FREE
         if result:
             MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = word
         return 0

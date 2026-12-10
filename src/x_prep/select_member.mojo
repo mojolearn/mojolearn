@@ -115,7 +115,7 @@ from core.member_abi import (
     MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_OUTPUTS,
     MEMBER_OP_TRANSFORM, MEMBER_OP_EXPORT, MEMBER_OP_IMPORT,
     MEMBER_CAN_FIT, MEMBER_CAN_TRANSFORM, MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORT,
-    MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE, MEMBER_I64, MEMBER_DST_ARENA, MEMBER_GIL_DOOR,
+    MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE, MEMBER_I64, MEMBER_DST_ARENA, MEMBER_GIL_FREE,
     MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE,
     member_publish, member_call_from_spans, member_unsupported,
     MEMBER_OP_PREDICT, MEMBER_FAMILY_QUERY, MEMBER_FIT_OPTIONS, MEMBER_U8,
@@ -1147,12 +1147,16 @@ def _select_member(operation: Int, address: Int) raises -> Int:
         # taken on the device, a pinned X kept in the caller's scope.
         if _gathers(call[].route.flags):
             mask |= MEMBER_CAN_ROW_INDEX | MEMBER_CAN_SCOPE
-        # THE SERIAL MODE THAT RELEASES AS THE DOOR DOES (core/member_abi.mojo MEMBER_GIL_DOOR; lane pyout-w4i-L6,
+        # THE SERIAL MODE THAT RELEASES AS THE DOOR DOES (core/member_abi.mojo MEMBER_GIL_FREE; lane pyout-w4i-L6,
         # the public VarianceThreshold and the selectors' transforms run this member): (1) no operation of the family
         # touches CPython; (2) its RUN calls are the transport (`prep_execute` / `prep_execute_at` / `prep_enc_run`)
         # the doors' `xprep_run_caps` / `EncProg.run_caps` ran inside their GIL release, over programs built from
         # local words; (3) the slot store has its own lock (`_mint` / `_lookup`).
-        mask |= MEMBER_GIL_DOOR
+        # MEMBER_GIL_FREE (lane lock-device, 2026-12-09; was the DOOR bit): the transport's tables are published
+        # once, the x_prep stores are core DeviceStores, the arena cache and this store have their locks, the
+        # context is used under the device-work lock; no nested estimator runs here (RFE / SelectFromModel's rounds
+        # are x_prep/prep_select_run.mojo's function, not this member). So its C calls take no process lock.
+        mask |= MEMBER_GIL_FREE
         if call[].state == 0:
             return mask | MEMBER_CAN_CLASSIFIER  # the family's union
         # Kind-exact: f_classif / chi2 read y as class codes.

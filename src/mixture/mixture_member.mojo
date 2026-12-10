@@ -136,6 +136,7 @@ from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
 from core.member_abi import MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE
+from core.member_abi import MEMBER_GIL_FREE
 from mixture.mixture_native_api import MIXTURE_CAP_DEV_STORE
 from core.member_scope_rows import MemberScopeRows, member_scope_rows, member_scope_rows_done
 # lane P3-M-MIX: the schema form (bic / aic queries, sample's option word, the option route on the x_cluster member)
@@ -1195,6 +1196,13 @@ def mixture_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: In
     """The member entry of GaussianMixture (schema `MEMBER_ABI`)."""
     try:
         var word = _mixture_member(operation, member_call_from_spans(operation, aa, na, np, nf))
+        if operation == MEMBER_OP_CAPABILITIES and word != 0:
+            # MEMBER_GIL_FREE (THE GIL RULE, core/member_abi.mojo; lane lock-device, 2026-12-09; was none): the store
+            # (lock word), the GMM store (mixture/mixture_store.mojo: core DeviceStore, locked), the arena cache
+            # (locked), the option route's x_cluster state (made and freed by this state's own call, an x_cluster kind:
+            # MEMBER_GIL_FREE), the API tables and contexts (published once; used under the device-work lock). So its
+            # C calls take no process lock.
+            word |= MEMBER_GIL_FREE
         if result:
             MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = word
         return 0

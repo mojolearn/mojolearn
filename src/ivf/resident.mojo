@@ -17,7 +17,8 @@ instance drops it (a refit, an extend, collection).
 
 The registry is `neighbors/resident_index.mojo`'s (FOREST-RESIDENT-1): one
 process-wide `_Global` keyed by a monotonically increasing integer handle,
-the calling extension holding the GIL across prepare, search and release.
+with its own lock (core/registry_lock.mojo, one dictionary step; lane
+lock-device: before, the GIL, then the core's process lock).
 The buffers live on the binding's one process-lifetime context
 (`process_ctx`), which outlives every entry.
 
@@ -41,6 +42,8 @@ from ivf.impl.neighbors.ivf_flat.ivf_flat_search import (
     ivf_flat_search_prepared,
 )
 from core.shared_slot import SharedSlot
+from core.registry_lock import RegistryLock, RegistryHold
+from std.memory import ArcPointer
 
 
 struct ResidentIvfFlat(Movable):
@@ -67,27 +70,54 @@ struct ResidentIvfFlat(Movable):
 
 
 struct IvfFlatRegistry(Defaultable, Movable):
-    var entries: Dict[Int, ResidentIvfFlat]
+    # THE REGISTRY LOCK (lane lock-device, 2026-12-09; core/registry_lock.mojo): before, the GIL and then the core's
+    # process lock guarded this Dict. Now its own lock, held for ONE dictionary step (insert, pop, or the copy of a
+    # lease); the upload, the search, the export copy and the device frees run outside it, on the lease (an
+    # ArcPointer copy: a release on another thread drops only the registry's reference).
+    var lock: RegistryLock
+    var entries: Dict[Int, ArcPointer[ResidentIvfFlat]]
     var next_id: Int
 
     def __init__(out self):
-        self.entries = Dict[Int, ResidentIvfFlat]()
+        self.lock = RegistryLock()
+        self.entries = Dict[Int, ArcPointer[ResidentIvfFlat]]()
         self.next_id = 1
 
 
-comptime IVF_FLAT_REGISTRY = SharedSlot[IvfFlatRegistry, ( "MojolearnIvfFlatResidentIdenticalV1" if GLOBAL_NUMERIC_MODE == 1 else "MojolearnIvfFlatResidentFastV1" )]
+# V2 (lane lock-device): the lock and the ArcPointer entries; name and version move together.
+comptime IVF_FLAT_REGISTRY = SharedSlot[IvfFlatRegistry, ( "MojolearnIvfFlatResidentIdenticalV2" if GLOBAL_NUMERIC_MODE == 1 else "MojolearnIvfFlatResidentFastV2" ), 2]
+
+
+def _ivf_insert(var entry: ResidentIvfFlat) raises -> Int:
+    """One locked step: a new handle for `entry` (prepared outside the lock)."""
+    var state = IVF_FLAT_REGISTRY.get_or_create_ptr()
+    var lease = ArcPointer[ResidentIvfFlat](entry^)
+    var hold = RegistryHold(state[].lock.at())
+    if state[].next_id == 9223372036854775807:
+        hold.give()
+        raise Error("resident IVF-Flat index handle space exhausted")
+    var handle = state[].next_id
+    state[].next_id += 1
+    state[].entries[handle] = lease^
+    hold.give()
+    return handle
+
+
+def _ivf_lease(handle: Int) raises -> ArcPointer[ResidentIvfFlat]:
+    """One locked step: a counted copy of `handle`'s entry (the caller works on it outside the lock)."""
+    var state = IVF_FLAT_REGISTRY.get_or_create_ptr()
+    var hold = RegistryHold(state[].lock.at())
+    if handle not in state[].entries:
+        hold.give()
+        raise Error("unknown or released resident IVF-Flat index handle")
+    var lease = state[].entries[handle].copy()
+    hold.give()
+    return lease^
 
 
 def ivf_resident_prepare(ctx: DeviceContext, var index: IvfFlatIndex, partial_storage: Bool) raises -> Int:
     """Upload and prepare the index once; the handle every later search names."""
-    var state = IVF_FLAT_REGISTRY.get_or_create_ptr()
-    if state[].next_id == 9223372036854775807:
-        raise Error("resident IVF-Flat index handle space exhausted")
-    var entry = ResidentIvfFlat(ctx, index^, partial_storage)
-    var handle = state[].next_id
-    state[].next_id += 1
-    state[].entries[handle] = entry^
-    return handle
+    return _ivf_insert(ResidentIvfFlat(ctx, index^, partial_storage))
 
 
 def ivf_resident_register_built(
@@ -96,14 +126,7 @@ def ivf_resident_register_built(
     """Register a resident build (`ivf_flat_build_resident`) under a new
     handle: `IVFIndex.fit`'s index stays on the device until its first
     `search` and every later one (lane gap-ivf, plan section 6 item 1)."""
-    var state = IVF_FLAT_REGISTRY.get_or_create_ptr()
-    if state[].next_id == 9223372036854775807:
-        raise Error("resident IVF-Flat index handle space exhausted")
-    var entry = ResidentIvfFlat(ctx, index^, built^)
-    var handle = state[].next_id
-    state[].next_id += 1
-    state[].entries[handle] = entry^
-    return handle
+    return _ivf_insert(ResidentIvfFlat(ctx, index^, built^))
 
 
 def ivf_resident_export_list_data(ctx: DeviceContext, handle: Int, dst_addr: Int, count: Int) raises:
@@ -111,10 +134,8 @@ def ivf_resident_export_list_data(ctx: DeviceContext, handle: Int, dst_addr: Int
     buffer at `dst_addr` (`IVFIndex.list_data_`, made on first read: `save`,
     a pickle, `extend`, a clone or a shard split; never inside fit or
     search). One device copy into a staging host buffer, one memcpy."""
-    var state = IVF_FLAT_REGISTRY.get_or_create_ptr()
-    if handle not in state[].entries:
-        raise Error("unknown or released resident IVF-Flat index handle")
-    ref e = state[].entries[handle]
+    var lease = _ivf_lease(handle)
+    ref e = lease[]
     var n = e.index.n_rows * e.index.dim
     if count != n:
         raise Error(
@@ -130,23 +151,26 @@ def ivf_resident_export_list_data(ctx: DeviceContext, handle: Int, dst_addr: Int
     ctx.synchronize()
     unsafe_memcpy(dest=f32_ptr(dst_addr), src=host.unsafe_ptr(), count=n)
     _ = host^
+    _ = lease^  # the entry lives past the copy
 
 
 def ivf_resident_release(handle: Int) raises:
     """Drop the index; a released handle is refused by every later call."""
     var state = IVF_FLAT_REGISTRY.get_or_create_ptr()
+    var hold = RegistryHold(state[].lock.at())
     if handle not in state[].entries:
+        hold.give()
         raise Error("unknown or released resident IVF-Flat index handle")
     var released = state[].entries.pop(handle)
+    hold.give()
+    # the device frees run here, after the registry step (the last lease frees the buffers)
     _ = released^
 
 
 def ivf_resident_check(handle: Int, n_rows: Int, dim: Int, n_lists: Int, metric: Int, partial_storage: Bool) raises:
     """The handle exists and holds the index the call names."""
-    var state = IVF_FLAT_REGISTRY.get_or_create_ptr()
-    if handle not in state[].entries:
-        raise Error("unknown or released resident IVF-Flat index handle")
-    ref e = state[].entries[handle]
+    var lease = _ivf_lease(handle)
+    ref e = lease[]
     if (
         e.index.n_rows != n_rows or e.index.dim != dim or e.index.n_lists != n_lists
         or e.index.metric != metric or e.partial_storage != partial_storage
@@ -157,13 +181,14 @@ def ivf_resident_check(handle: Int, n_rows: Int, dim: Int, n_lists: Int, metric:
             + String(e.index.n_lists) + " metric=" + String(e.index.metric)
             + ") than the call names"
         )
+    _ = lease^
 
 
 def ivf_resident_n_rows(handle: Int) raises -> Int:
-    var state = IVF_FLAT_REGISTRY.get_or_create_ptr()
-    if handle not in state[].entries:
-        raise Error("unknown or released resident IVF-Flat index handle")
-    return state[].entries[handle].index.n_rows
+    var lease = _ivf_lease(handle)
+    var rows = lease[].index.n_rows
+    _ = lease^
+    return rows
 
 
 def ivf_resident_search(
@@ -176,13 +201,13 @@ def ivf_resident_search(
     keep: List[Int32],
 ) raises -> IvfSearchResult:
     """`ivf_flat_search_host` over the handle's prepared index."""
-    var state = IVF_FLAT_REGISTRY.get_or_create_ptr()
-    if handle not in state[].entries:
-        raise Error("unknown or released resident IVF-Flat index handle")
-    ref e = state[].entries[handle]
+    var lease = _ivf_lease(handle)
+    ref e = lease[]
     var sp = IvfFlatSearchParams(n_probes)
     var trace = IdentityTrace()
-    return ivf_flat_search_prepared(
+    var found = ivf_flat_search_prepared(
         ctx, trace, e.index, e.dev, sp, queries, n_queries, k,
         partial_storage=e.partial_storage, keep=keep,
     )
+    _ = lease^  # the entry's buffers live through the search
+    return found^

@@ -146,7 +146,12 @@
  *     (core/device_work_lock.mojo: one re-entrant lock per GPU device, taken inside the core's member and function
  *     entries; CPU columns take none): that lock protects the device's context, queues and resident caches only; it
  *     does not make a kind without MOJOLEARN_GIL_FREE safe to call concurrently (its host registries are not traced),
- *     so the core's process-wide lock stays. A meta-estimator's operation is ONE device-work holder on a GPU column:
+ *     so the core's process-wide lock stays for such a kind. A kind earns MOJOLEARN_GIL_FREE when every process-wide
+ *     registry its calls reach has its own lock (core/registry_lock.mojo or a store's lock word, held for one registry
+ *     step); the core's lock order is process lock -> device-work lock -> registry lock, never upward. A kind whose
+ *     calls read or write ANOTHER state (an optimizer stepping a Session's tensors, a container reading a nested
+ *     Sequential, a wrapper running clones of an arbitrary estimator) keeps the process lock: the one-state-one-thread
+ *     rule covers one state only. A meta-estimator's operation is ONE device-work holder on a GPU column:
  *     its nested calls re-enter the lock it holds (core/meta_admit.mojo `meta_admit_plan` sets the address). A
  *     meta-estimator's CONSTRUCTION runs NEW / CAPABILITIES / FREE of its nested and default estimators' kinds (a
  *     Stacking's LogisticRegression) on the calling thread: the core holds the process lock for it. A LENT array (MOJOLEARN_VALUE_LENT) is read by the state's

@@ -256,6 +256,7 @@ from core.member_abi import (
     member_publish, member_call_from_spans, member_unsupported,
 )
 from core.member_abi import MEMBER_IGNORES_Y, MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE
+from core.member_abi import MEMBER_GIL_FREE
 from core.member_abi import MEMBER_X_UNTESTED, MEMBER_X_FROM_SPARSE, MEMBER_DERIVED, MEMBER_X_FINITE
 from core.member_abi import MEMBER_STATE_UNTESTED, MEMBER_HOME_DEVICE, MEMBER_FIT_OPTIONS, MEMBER_FAMILY_QUERY
 from core.host_finite_scan import host_all_finite_f32_strided
@@ -4507,7 +4508,13 @@ def _rows_bits(call: _Call) raises -> Int:
 def _xdecomp_member(operation: Int, address: Int) raises -> Int:
     var call = _Call(unsafe_from_address=address)
     if operation == MEMBER_OP_CAPABILITIES:
-        return _capabilities(call) | _rows_bits(call)
+        # MEMBER_GIL_FREE (THE GIL RULE, core/member_abi.mojo; lane lock-device, 2026-12-09; was none): every kind's
+        # process-wide state has its own lock: the store (lock word), the x_decomp pool, stages and store words
+        # (x_decomp/pool_slot.mojo, device.mojo X_DECOMP_STAGE, resident.mojo GRP_STAGE, member_store.mojo), the
+        # resident fits (core FittedResidentStore), the kept factorizations (heap owners of their call), the arena
+        # cache and fold stores; API tables and contexts are published once and used under the device-work lock.
+        var bits = _capabilities(call) | _rows_bits(call)
+        return (bits | MEMBER_GIL_FREE) if bits != 0 else 0
     if operation == MEMBER_OP_NEW:
         if call[].param_count < 1 or not call[].params:
             raise Error("member ABI: an XDecomp member takes its parameter words")

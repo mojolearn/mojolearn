@@ -146,7 +146,7 @@ from core.member_abi import (
     MEMBER_OP_PREDICT_PROBA, MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT, MEMBER_OP_IMPORT, MEMBER_OP_PARTIAL_FIT,
     MEMBER_FAMILY_QUERY,
     MEMBER_CAN_FIT, MEMBER_CAN_PREDICT, MEMBER_CAN_PREDICT_PROBA, MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORT,
-    MEMBER_CAN_SAMPLE_WEIGHT, MEMBER_CAN_CLASSIFIER, MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE, MEMBER_GIL_DOOR,
+    MEMBER_CAN_SAMPLE_WEIGHT, MEMBER_CAN_CLASSIFIER, MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE, MEMBER_GIL_FREE,
     MEMBER_CAN_PARTIAL_FIT,
     MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE,
     member_publish, member_call_from_spans, member_unsupported,
@@ -461,7 +461,7 @@ def _capabilities(flags: Int) -> Int:
     # NaN or infinite word of X, y or the weights; the only refusal after a
     # run is the negative minimum of MultinomialNB / ComplementNB
     # (`_fit_discrete`), which a NaN passes. The caller's admission tests.
-    # MEMBER_GIL_DOOR (THE GIL RULE, core/member_abi.mojo; lane mf-shaprfe,
+    # MEMBER_GIL_FREE (THE GIL RULE, core/member_abi.mojo; lane mf-shaprfe,
     # 2026-11-23): one member operation at a time on the public thread; the
     # caller releases the GIL around it, as the family's own door does around
     # the same RUN (bindings/prep_classify_prog_door.mojo `ClsProg.run`:
@@ -472,14 +472,17 @@ def _capabilities(flags: Int) -> Int:
     # that same `cls_prog_run`; the label passes and block copies read the
     # call's own views. No CPython: neither this file nor
     # core/prep_classify_prog_run.mojo imports std.python. The store has
-    # its own lock (`shared_slot_lock`). NOT `MEMBER_GIL_FREE`: the x_prep
-    # transports behind the route are not traced for parallel workers.
+    # its own lock (`shared_slot_lock`). (Lane lock-device, 2026-12-09: was
+    # the DOOR bit, "the x_prep transports behind the route are not traced":
+    # now read: their tables are published once, the x_prep stores are core
+    # DeviceStores, the arena cache has its lock, the context is used under
+    # the device-work lock. So MEMBER_GIL_FREE: no process lock at its calls.)
     # MEMBER_CAN_PARTIAL_FIT (lane M-NB, 2026-12-06): every kind serves PARTIAL_FIT (NB_PARTIAL_CODES), and the C
     # library serves partial_fit with its classes= (core/member_partial_classes.mojo). Read only by a META's
     # `needs: partial_fit` check (core/member_schema.mojo `schema_need_mask`); no door reads the bit (rg, wave 1).
     var mask = (MEMBER_CAN_FIT | MEMBER_CAN_PREDICT | MEMBER_CAN_PREDICT_PROBA | MEMBER_CAN_EXPORT
                 | MEMBER_CAN_IMPORT | MEMBER_CAN_SAMPLE_WEIGHT | MEMBER_CAN_CLASSIFIER | MEMBER_CAN_PARTIAL_FIT
-                | MEMBER_GIL_DOOR)
+                | MEMBER_GIL_FREE)
     if (flags & NB_ROUTE_DEV_STORE) != 0 and (flags & NB_ROUTE_RANGES) != 0:
         mask |= MEMBER_CAN_SCOPE
     if _route_gathers(flags):

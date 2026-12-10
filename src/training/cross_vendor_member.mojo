@@ -79,6 +79,7 @@ device-work lock (its route's work word is 0): a run waits on the network for it
 from std.memory import alloc, unsafe_memcpy
 from std.math import isfinite
 from std.atomic import Atomic, Ordering
+from core.member_abi import MEMBER_GIL_FREE
 from core.member_abi import (
     MemberCall, MemberMatrix, MEMBER_F64, MEMBER_I64, MEMBER_I32, MEMBER_F32,
     MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_TRANSFORM, MEMBER_OP_OUTPUTS,
@@ -1331,6 +1332,14 @@ def cross_vendor_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, f
     """The member entry of the CROSS_VENDOR family (schema `MEMBER_ABI`)."""
     try:
         var word = _cross_vendor_member(operation, member_call_from_spans(operation, aa, na, np, nf))
+        if operation == MEMBER_OP_CAPABILITIES and word != 0:
+            # MEMBER_GIL_FREE (THE GIL RULE, core/member_abi.mojo; lane lock-device, 2026-12-09; was none): the store
+            # has its lock; the base fold entries are API tables published once; the states a Worker names are of this
+            # family (a BatchFeed and a LearningRateTable: words fixed at construction, only read; the trainer: handed
+            # to the Worker's run, as the old door did) and the byte LM trainer's session is a heap cell it owns. And
+            # it MUST take no process lock: a Coordinator's run waits on its sockets for its Workers, so a Coordinator
+            # and a Worker on two threads of one process deadlocked under the process lock. So its C calls take none.
+            word |= MEMBER_GIL_FREE
         if result:
             MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = word
         return 0

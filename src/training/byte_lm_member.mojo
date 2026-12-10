@@ -91,8 +91,10 @@ the CPU, with no GPU", bindings/mojolearn/_byte_lm_host.py:82-86): on a GPU libr
 library. `device="cpu"` on a GPU library and `"gpu"` on the CPU library are the route's refusals (capi/mojolearn_core.h
 LIFETIME: a state belongs to its library).
 
-THE GIL: MEMBER_GIL_DOOR (no operation touches CPython; one caller per state at a time under the adapter lock, as the
-Python trainer's own lock). SECOND BINARY: this family is compiled into the C library only (no image publishes it);
+THE GIL: MEMBER_GIL_FREE (lane lock-device, 2026-12-09; was MEMBER_GIL_DOOR. No operation touches CPython; one caller
+per state at a time under the adapter lock, as the Python trainer's own lock; a state's trainer session is a heap cell
+it owns (training/byte_lm_host_session_entry.mojo), the store has its lock, the entries are API tables published once:
+so its C calls take no process lock). SECOND BINARY: this family is compiled into the C library only (no image publishes it);
 the byte-LM session registries it reaches are the column's named slots (training/byte_lm_*session_entry.mojo), shared
 by name with a Python image of the same column and safe as every core slot (same source, same layout; a C trainer's
 session handle never crosses to Python: the C ABI cannot name it).
@@ -112,7 +114,7 @@ from core.member_abi import (
     MEMBER_DTYPE_MASK, MEMBER_HOME_HOST,
     MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_TRANSFORM, MEMBER_OP_SCORE, MEMBER_OP_OUTPUTS,
     MEMBER_OP_PREDICT,
-    MEMBER_OP_EXPORT, MEMBER_CAN_TRANSFORM, MEMBER_CAN_SCORE, MEMBER_CAN_EXPORT, MEMBER_CAN_STEPS, MEMBER_GIL_DOOR,
+    MEMBER_OP_EXPORT, MEMBER_CAN_TRANSFORM, MEMBER_CAN_SCORE, MEMBER_CAN_EXPORT, MEMBER_CAN_STEPS, MEMBER_GIL_FREE,
     MEMBER_IGNORES_Y, MEMBER_X_AS_GIVEN, MEMBER_DTYPE_UNSAID,
     MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_FIT_OPTIONS, MEMBER_FAMILY_QUERY,
     member_call_from_spans, member_unsupported,
@@ -238,8 +240,8 @@ comptime LM_B_SCALARS_SLOT = 40
 comptime LM_BLOCKS = 41
 
 comptime _CAPS = (MEMBER_CAN_TRANSFORM | MEMBER_CAN_SCORE | MEMBER_CAN_EXPORT | MEMBER_CAN_STEPS | MEMBER_X_AS_GIVEN
-    | MEMBER_IGNORES_Y | MEMBER_GIL_DOOR)
-comptime _CAPS_CONFIG = MEMBER_CAN_TRANSFORM | MEMBER_CAN_EXPORT | MEMBER_X_AS_GIVEN | MEMBER_IGNORES_Y | MEMBER_GIL_DOOR
+    | MEMBER_IGNORES_Y | MEMBER_GIL_FREE)
+comptime _CAPS_CONFIG = MEMBER_CAN_TRANSFORM | MEMBER_CAN_EXPORT | MEMBER_X_AS_GIVEN | MEMBER_IGNORES_Y | MEMBER_GIL_FREE
 
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
 comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]

@@ -40,8 +40,10 @@ Fitted-state blocks (MEMBER_OP_EXPORT / MEMBER_OP_IMPORT), in index order: `MEMB
 n_iter_ as the Python door publishes them; the door reads [3] and [4] only); `MEMBER_BLOCK_FAMILY` (64) float32 n x n_components, embedding_. An import needs both.
 
 LIFETIME: the state owns its embedding; nothing points into a fit buffer after FIT returns (no
-MEMBER_BORROWS_FIT). THE GIL: MEMBER_GIL_DOOR (the old door released the GIL around the same two entry calls; the
-store has its own lock). The fitted state is OWNED here, in a process-wide store of fixed chunks (the
+MEMBER_BORROWS_FIT). THE GIL: MEMBER_GIL_FREE (lane lock-device, 2026-12-09; was MEMBER_GIL_DOOR: the old door
+released the GIL around the same two entry calls): the store has its own lock; the two entries (x_ann's t-SNE fit,
+x_decomp's owned PCA fit for init='pca') reach only locked registries (x_ann/resident.mojo and the x_decomp pools and
+stages) and contexts used under the device-work lock. So its C calls take no process lock. The fitted state is OWNED here, in a process-wide store of fixed chunks (the
 core/manifold_member.mojo form): a slot never moves once minted; the store's lock covers only mint, free and the
 handle lookup. Both x_ann images compile this file: the store is one process slot by name, so the two copies
 share it. SERIAL BY NATURE here: the store's bookkeeping and the block copies; the fit is the entries' own
@@ -53,7 +55,7 @@ from core.member_abi import (
     MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64,
     MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_TRANSFORM,
     MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT, MEMBER_OP_IMPORT,
-    MEMBER_CAN_FIT, MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORT, MEMBER_CAN_TEST_ROWS, MEMBER_GIL_DOOR, MEMBER_IGNORES_Y,
+    MEMBER_CAN_FIT, MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORT, MEMBER_CAN_TEST_ROWS, MEMBER_GIL_FREE, MEMBER_IGNORES_Y,
     MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE,
     member_publish, member_call_from_spans, member_unsupported,
 )
@@ -88,7 +90,7 @@ comptime _INDEX_SPAN = 16777216
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
 comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
 comptime _CAPABILITIES = (MEMBER_CAN_FIT | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT | MEMBER_CAN_TEST_ROWS
-    | MEMBER_GIL_DOOR | MEMBER_IGNORES_Y)
+    | MEMBER_GIL_FREE | MEMBER_IGNORES_Y)
 comptime _EST = "TSNE"
 
 

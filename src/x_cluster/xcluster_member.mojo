@@ -267,6 +267,7 @@ from x_cluster.cluster_centroid_fit_api import (
 )
 from x_cluster.optics_fit_api import OpticsFitDriver, OpticsFitResultSlot, OpticsMetric
 from core.member_abi import MEMBER_IGNORES_Y, MEMBER_SEEDS_LENT, MEMBER_PREF_LENT
+from core.member_abi import MEMBER_GIL_FREE
 from core.member_abi import (
     MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_HOME_DEVICE,
     MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_PREDICT,
@@ -2719,7 +2720,13 @@ def _xcluster_member(operation: Int, address: Int) raises -> Int:
         # MEMBER_CAN_ROW_INDEX | MEMBER_CAN_SCOPE (lane vdf-scope-cluster3): the fold kinds on a route that reads
         # THE FOLD X WORD (`_fold_ready`); every other kind and the CPU column keep the caller's gather.
         var fold = (MEMBER_CAN_ROW_INDEX | MEMBER_CAN_SCOPE) if (_fold_kind(which) and _fold_ready(call)) else 0
-        return _capabilities(which) | fold
+        # MEMBER_GIL_FREE, every kind (THE GIL RULE; lane lock-device, 2026-12-09, trace in
+        # ~/mojolearn-evidence/briefs-20261209/lock-device-RESULT.md "clustering"): the process-wide state the kinds
+        # reach is this store (its lock word), the resident centers registry (x_cluster/resident.mojo, lock word),
+        # the arena cache (core/arena_cache_run.mojo, lock), the image's context (x_cluster/device_ops.mojo, published
+        # once, used under the device-work lock) and API tables written once; the resident handle words are the
+        # state's own (one state, one thread). So its C calls take no process lock.
+        return _capabilities(which) | fold | MEMBER_GIL_FREE
     if operation == MEMBER_OP_NEW:
         if not call[].params or call[].param_count < 1:
             raise Error("member ABI: an x_cluster member's first parameter word is its kind")

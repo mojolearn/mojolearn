@@ -60,6 +60,7 @@ one); nothing per sample in a serial loop. The device-work lock is `member_call`
 """
 from std.sys.info import size_of
 from std.memory import bitcast, unsafe_memcpy
+from core.member_abi import MEMBER_GIL_FREE
 from core.member_abi import (
     MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_HOME_DEVICE,
     MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_PREDICT, MEMBER_OP_OUTPUTS,
@@ -970,6 +971,11 @@ def signal_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int
     """The member entry of the Signal family (schema `MEMBER_ABI`)."""
     try:
         var word = _signal_member(operation, member_call_from_spans(operation, aa, na, np, nf))
+        if operation == MEMBER_OP_CAPABILITIES and word != 0:
+            # MEMBER_GIL_FREE (THE GIL RULE, core/member_abi.mojo; lane lock-device, 2026-12-09; was none): the store
+            # has its lock, the signal entries are API tables published once; no other state is reached. So its C
+            # calls take no process lock.
+            word |= MEMBER_GIL_FREE
         if result:
             MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = word
         return 0

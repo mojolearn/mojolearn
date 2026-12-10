@@ -126,7 +126,7 @@ from core.member_abi import (
     MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE,
     member_publish, member_call_from_spans, member_unsupported,
 )
-from core.member_abi import MEMBER_BORROWS_FIT, MEMBER_EXPORT_OWN, MEMBER_GIL_DOOR, MEMBER_SEEDS_LENT
+from core.member_abi import MEMBER_BORROWS_FIT, MEMBER_EXPORT_OWN, MEMBER_GIL_FREE, MEMBER_SEEDS_LENT
 from core.member_families import MEMBER_FAMILY_MANIFOLD
 from core.member_notices import MEMBER_NOTICE_UMAP_INIT, MEMBER_NOTICE_WORDS, MEMBER_NOTICE_UMAP_NEIGHBORS
 from core.spectral_init_notice import umap_neighbors_kept, UMAP_ONE_ROW_TRANSFORM
@@ -1722,15 +1722,16 @@ def _manifold_member(operation: Int, address: Int) raises -> Int:
         # a fold's rows under a host row index; SCOPE when the route's image
         # published the metrics store (a GPU metrics image), so a search's
         # folds are taken on the device out of one copy of X.
-        # MEMBER_GIL_DOOR (THE GIL RULE; fx-gil-RESULT.md, round 4): one
-        # operation at a time on the public thread, the caller releasing the
-        # GIL around it as the UMAP door does around the same calls
-        # (`umap_fit_call`, `umap_fit_ex_call`, `umap_transform_call`); the
-        # `umap_check_*` helpers read the call's own words; the store has
-        # its own lock. NOT `MEMBER_GIL_FREE` (the image is not traced).
+        # MEMBER_GIL_FREE (THE GIL RULE; lane lock-device, 2026-12-09; was
+        # MEMBER_GIL_DOOR, fx-gil round 4): `umap_fit_call`,
+        # `umap_fit_ex_call`, `umap_transform_call` are the calls the old UMAP
+        # door ran with the GIL released; the `umap_check_*` helpers read the
+        # call's own words; the store, the arena cache and the metrics store
+        # have their own locks; the image's contexts are used only under the
+        # device-work lock. So its C calls take no process lock.
         # MEMBER_CAN_NOTICES is in _CAPABILITIES for every plan (2026-12-06); the route's 'multi_component' word
         # no longer adds it here (the AND and OR it cost are removed).
-        var caps = _CAPABILITIES | borrows | MEMBER_GIL_DOOR
+        var caps = _CAPABILITIES | borrows | MEMBER_GIL_FREE
         if metrics_store_find(entry_ref_mode(call[].route.entry), entry_ref_vendor(call[].route.entry)):
             caps |= MEMBER_CAN_SCOPE
         return caps

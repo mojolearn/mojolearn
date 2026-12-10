@@ -115,6 +115,7 @@ from core.seq_member_rows import (
     seq_rows_target,
 )
 from core.member_abi import MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE
+from core.member_abi import MEMBER_GIL_FREE
 # SCALER_ROUTE_DIRECT and SCALER_ROUTE_STORE (the route's two flag bits) moved unchanged to core/scaler_route_words.mojo
 # (lane untangle-front, 2026-12-09: core/member_route_rows.mojo writes them, and shared code never imports family code)
 from core.scaler_route_words import SCALER_ROUTE_DIRECT, SCALER_ROUTE_STORE
@@ -854,6 +855,12 @@ def _scaler_member(operation: Int, address: Int) raises -> Int:
         # store reads a fold's rows of the whole X.
         if seq_rows_route(call[].route):
             mask |= MEMBER_CAN_ROW_INDEX | MEMBER_CAN_SCOPE
+        # MEMBER_GIL_FREE (THE GIL RULE, core/member_abi.mojo; lane lock-device, 2026-12-09; was none; round 4's "0
+        # released sites" was the door's Python boundary): the store has its lock, the preprocessing member store
+        # (preprocessing/scaler_slot_runs.mojo: core DeviceStore) and the arena cache theirs, the scaler cores read the
+        # call's and the state's words (preprocessing/scaler_core.mojo: no process state), the contexts are used under
+        # the device-work lock. So its C calls take no process lock.
+        mask |= MEMBER_GIL_FREE
         if call[].state == 0:
             return mask | MEMBER_CAN_SAMPLE_WEIGHT
         var slot = _Slot(unsafe_from_address=_lookup(call[].state, False))

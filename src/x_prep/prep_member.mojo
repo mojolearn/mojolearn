@@ -360,7 +360,7 @@ from core.member_abi import (
     MEMBER_OP_TRANSFORM, MEMBER_OP_INVERSE_TRANSFORM, MEMBER_OP_EXPORT, MEMBER_OP_IMPORT,
     MEMBER_CAN_FIT, MEMBER_CAN_TRANSFORM, MEMBER_CAN_INVERSE_TRANSFORM, MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORT,
     MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE, MEMBER_BLOCK_NOTICES,
-    MEMBER_CAN_NOTICES, MEMBER_GIL_DOOR, MEMBER_DST_ARENA, MEMBER_DST_F_ORDER, MEMBER_X_CSR,
+    MEMBER_CAN_NOTICES, MEMBER_GIL_FREE, MEMBER_DST_ARENA, MEMBER_DST_F_ORDER, MEMBER_X_CSR,
     member_publish, member_call_from_spans, member_unsupported, MEMBER_FIT_OPTIONS,
     MEMBER_SEEDS_LENT, MEMBER_OP_PREDICT, MEMBER_SPLITS_GIVEN,
 )
@@ -7556,17 +7556,25 @@ def _prep_member(operation: Int, address: Int) raises -> Int:
     if operation == MEMBER_OP_CAPABILITIES:
         # Every kind reads a fold's row index of the whole X and keeps a
         # pinned X resident in the caller's scope (`_x_record`).
+        # MEMBER_GIL_FREE on EVERY kind (THE GIL RULE, core/member_abi.mojo; lane lock-device, 2026-12-09; was
+        # MEMBER_GIL_DOOR on the kinds traced below and no bit on the rest): every kind runs the same transport
+        # (x_prep/transport_host.mojo, transport_device.mojo: API tables published once), the slot store (lock word),
+        # the x_prep stores (x_prep/store_slot.mojo X_PREP_STORE, prep_member_store.mojo: core DeviceStore), the
+        # scope's arena cache (its lock word) and the x_prep context (published once; used under the device-work
+        # lock); its programs and str tables are built from the call's and the state's own words. The per-kind
+        # notes below name the old door's GIL release each kind matched (`mask |= MEMBER_GIL_FREE` there is now the
+        # same bit again). So the family's C calls take no process lock.
         var mask = (MEMBER_CAN_FIT | MEMBER_CAN_TRANSFORM | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT
-                    | MEMBER_CAN_ROW_INDEX | MEMBER_CAN_SCOPE)
+                    | MEMBER_CAN_ROW_INDEX | MEMBER_CAN_SCOPE | MEMBER_GIL_FREE)
         if call[].state == 0:
             return (mask | MEMBER_CAN_INVERSE_TRANSFORM | MEMBER_CAN_SAMPLE_WEIGHT | MEMBER_CAN_TEST_ROWS
-                    | MEMBER_CAN_NOTICES | MEMBER_GIL_DOOR)  # the family's union
+                    | MEMBER_CAN_NOTICES | MEMBER_GIL_FREE)  # the family's union
         # Kind-exact: QuantileTransformer, PowerTransformer and
         # KBinsDiscretizer invert; KBinsDiscretizer and SplineTransformer
         # read weights; no kind reads a column index.
         var held = _Slot(unsafe_from_address=_lookup(call[].state, False))
         if held[].kind() == PREP_KIND_ROBUST or held[].kind() == PREP_KIND_MAXABS:
-            # THE SERIAL MODE THAT RELEASES AS THE DOOR DOES (core/member_abi.mojo MEMBER_GIL_DOOR; lane pyout-L6,
+            # THE SERIAL MODE THAT RELEASES AS THE DOOR DOES (core/member_abi.mojo MEMBER_GIL_FREE; lane pyout-L6,
             # the public RobustScaler runs this member): (1) no operation of the kind touches CPython (fx-gil trace:
             # CLEAN); (2) its RUN calls are the transport `xprep_execute` / `xprep_release`, which the door ran inside
             # its GIL release (bindings/x_prep_native_owner_door.mojo `xprep_run_records`), the resident scope's
@@ -7576,49 +7584,49 @@ def _prep_member(operation: Int, address: Int) raises -> Int:
             # MaxAbsScaler (lane pyout-w4-L6, its public door runs this member): the same three facts (its programs
             # are x_prep/maxabs_native_run.mojo builders over local words, the same transport and cache), and its
             # direct fit is the transport operation the door's entry ran with the GIL released.
-            mask |= MEMBER_GIL_DOOR
+            mask |= MEMBER_GIL_FREE
         if held[].kind() == PREP_KIND_BINARIZER or held[].kind() == PREP_KIND_NORMALIZER:
             # Binarizer (lane pyout-w4d-L6) and Normalizer (lane pyout-w4e-L6; its door's `_normalizer_apply` ran
             # `xprep_run`, the same transport inside the same GIL release), their public doors run this member:
             # the same three facts. Its fit
             # records X's width (no CPython), its transform's program is `_stage` over local words and its RUN the
             # transport `_execute`, which the door's `xprep_run_caps` ran inside its GIL release.
-            mask |= MEMBER_GIL_DOOR
+            mask |= MEMBER_GIL_FREE
         if held[].kind() == PREP_KIND_POLYNOMIAL:
             # PolynomialFeatures (lane pyout-w4f-L6; its public door runs this member): the same three facts. Its
             # fit builds the term table from local words (`_poly_terms`, no CPython); its transform's program is
             # `_stage` over local words and its RUN the transport `_execute_at`, which the door's `xprep_run_caps`
             # ran inside its GIL release.
-            mask |= MEMBER_GIL_DOOR
+            mask |= MEMBER_GIL_FREE
         if held[].kind() == PREP_KIND_POWER:
             # PowerTransformer (lane pyout-w4g-L6; its public door runs this member): the same three facts. Its fit's
             # program is `_power_program` over local words (the binding words from the parameter words) and its
             # Box-Cox refusal reads the arena; its RUN `_run_layout` / `_execute_at`, the transport the door's
             # `_run_layout` and `xprep_run_caps` ran inside their GIL release.
-            mask |= MEMBER_GIL_DOOR
+            mask |= MEMBER_GIL_FREE
         if held[].kind() == PREP_KIND_IMPUTER:
             # SimpleImputer (lane pyout-w4g-L6; its public door runs this member): the same three facts. Its programs
             # are the typed `imputer_fit_stage` / `imputer_transform_stage` over local words (EncProgram) and its RUN
             # `_enc_run`, the transport the door's `EncProg.run_caps` (`xprep_run_records`) ran inside its GIL release.
-            mask |= MEMBER_GIL_DOOR
+            mask |= MEMBER_GIL_FREE
         if held[].kind() == PREP_KIND_KBINS:
             # KBinsDiscretizer (lane pyout-w4h-L6; its public door runs this member): its fit and transform are the
             # typed `kbins_fit_stage` / `kbins_transform_stage` (and the weights' `enc_weights_stage`) over local
             # words (EncProgram) and its RUN `_enc_run`, the transport the door's `EncProg.run_caps` ran inside its
             # GIL release.
-            mask |= MEMBER_GIL_DOOR
+            mask |= MEMBER_GIL_FREE
         if held[].kind() == PREP_KIND_SPLINE:
             # SplineTransformer (lane pyout-w4i-L6; its public door runs this member): the same three facts. Its fit
             # and transform are the typed `spline_fit_stage` / `spline_transform_stage` (and the weights'
             # `enc_weights_stage`) over local words (EncProgram) and its RUN `_enc_run`, the transport the door's
             # `EncProg.run_caps` ran inside its GIL release.
-            mask |= MEMBER_GIL_DOOR
+            mask |= MEMBER_GIL_FREE
         if held[].kind() == PREP_KIND_QUANTILE:
             # QuantileTransformer (lane pyout-w4g-L6; its public door runs this member): the same three facts. Its
             # fit's programs are `_stage` / `_quantile_program` over local words (the seed words from the parameter
             # words, no CPython) and its RUN `_run_layout` / `_execute_at`, the transport the door's `_run_layout`
             # and `xprep_run_caps` ran inside their GIL release.
-            mask |= MEMBER_GIL_DOOR
+            mask |= MEMBER_GIL_FREE
         if _invertible(held[].kind()):
             mask |= MEMBER_CAN_INVERSE_TRANSFORM
         if held[].kind() == PREP_KIND_KBINS or held[].kind() == PREP_KIND_SPLINE:
@@ -7637,31 +7645,31 @@ def _prep_member(operation: Int, address: Int) raises -> Int:
             # the encoders' (no finite refusal); the same three facts: its programs are the typed category and
             # target builders over local words (EncProgram), its RUN `_enc_run`, the transport the door's
             # `EncProg.run_caps` ran inside its GIL release; its transform writes nothing in the state.
-            mask |= MEMBER_CAN_TEST_ROWS | MEMBER_GIL_DOOR
+            mask |= MEMBER_CAN_TEST_ROWS | MEMBER_GIL_FREE
         if held[].kind() == PREP_KIND_SC_POINTWISE:
             # Log1pTransformer / ArcsinhTransformer (lane pyout-w5-L6; their public door runs this member): the
             # same three facts (the stage builders over local words, `_enc_run`, the transport the count-data
             # door's `EncProg.run` ran inside its GIL release; the transform writes nothing in the state).
             # ArcsinhTransformer inverts.
-            mask |= MEMBER_GIL_DOOR
+            mask |= MEMBER_GIL_FREE
             if held[].words[1] == Float64(PREP_SC_ASINH):
                 mask |= MEMBER_CAN_INVERSE_TRANSFORM
         if held[].kind() == PREP_KIND_SC_ROWTOTAL:
             # TotalCountNormalizer (lane pyout-w5-L6; its public door runs this member): the same three facts.
-            mask |= MEMBER_GIL_DOOR
+            mask |= MEMBER_GIL_FREE
         if held[].kind() == PREP_KIND_SC_SCALE:
             # ClippedStandardScaler (lane pyout-w6-L6c; its public door runs this member): the same three facts.
-            mask |= MEMBER_GIL_DOOR
+            mask |= MEMBER_GIL_FREE
         if held[].kind() == PREP_KIND_SC_REGRESS:
             # RegressOut (lane pyout-w6-L6d; its public door runs this member): the same three facts (its programs
             # are the typed `regress_fit_stage` / `regress_apply_stage` over local words, its RUN `_enc_run_gathered`,
             # the transport the count-data door's `EncProg.run` ran inside its GIL release; the covariates' resident
             # copy goes through the scope's cache with its own lock, as X's).
-            mask |= MEMBER_GIL_DOOR
+            mask |= MEMBER_GIL_FREE
         if held[].kind() == PREP_KIND_LABEL:
             # LabelEncoder (lane pyout-w6-L6e, kind 18): the same three facts (the typed label builders and str tables
             # over local words, `_enc_run`, the transport the door's `EncProg.run_caps` ran inside its GIL release).
-            mask |= MEMBER_GIL_DOOR
+            mask |= MEMBER_GIL_FREE
             if _label_c(held):
                 mask |= PREP_LABEL_TRANSFORMER  # the core's door encodes, looks up and decodes its labels
             if _label_c(held) and Int(held[].words[4]) != PREP_LABEL_C_BINARIZER:
@@ -7674,7 +7682,7 @@ def _prep_member(operation: Int, address: Int) raises -> Int:
             # HighlyVariableGenes (lane pyout-w6-L6d; its public door runs this member): the same three facts (the
             # typed dispersion / seurat_v3 / keep / select builders over local words, `_enc_run`, the transport the
             # count-data door's `EncProg.run` ran inside its GIL release).
-            mask |= MEMBER_GIL_DOOR
+            mask |= MEMBER_GIL_FREE
         return mask
     if operation == MEMBER_OP_NEW:
         if call[].param_count < 1 or not call[].params:

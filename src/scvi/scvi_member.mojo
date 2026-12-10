@@ -82,7 +82,7 @@ from core.member_abi import (
     MEMBER_NONE, MEMBER_DTYPE_MASK, MEMBER_HOME_HOST,
     MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_TRANSFORM, MEMBER_OP_OUTPUTS,
     MEMBER_OP_EXPORT, MEMBER_OP_IMPORT, MEMBER_CAN_FIT, MEMBER_CAN_TRANSFORM, MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORT,
-    MEMBER_CAN_TEST_ROWS, MEMBER_X_AS_GIVEN, MEMBER_IGNORES_Y, MEMBER_GIL_DOOR, MEMBER_BLOCK_SCALARS,
+    MEMBER_CAN_TEST_ROWS, MEMBER_X_AS_GIVEN, MEMBER_IGNORES_Y, MEMBER_GIL_FREE, MEMBER_BLOCK_SCALARS,
     MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_FAMILY_QUERY, MEMBER_IMPORT_DONE, member_call_from_spans,
     member_unsupported,
 )
@@ -1062,8 +1062,13 @@ def scvi_member_settings(state: Int, mut keys: List[String], mut values: List[Sc
 def _scvi_member(operation: Int, address: Int) raises -> Int:
     var call = _CallP(unsafe_from_address=address)
     if operation == MEMBER_OP_CAPABILITIES:
+        # MEMBER_GIL_FREE (lane lock-device, 2026-12-09; was the DOOR bit): the store has its lock; the fit and
+        # inference (autograd/scvi_run.mojo) run on this call's own executor and session (the ops session table,
+        # autograd/ops_api.mojo, has its lock word; the device pools are core's, locked or used under the
+        # device-work lock); the corpus settings (tokenizer/lm_corpus_files_run.mojo) are read-only after their
+        # first creation. No other state is reached. So its C calls take no process lock.
         return (MEMBER_CAN_FIT | MEMBER_CAN_TRANSFORM | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT | MEMBER_CAN_TEST_ROWS
-                | MEMBER_X_AS_GIVEN | MEMBER_IGNORES_Y | MEMBER_GIL_DOOR)
+                | MEMBER_X_AS_GIVEN | MEMBER_IGNORES_Y | MEMBER_GIL_FREE)
     if operation == MEMBER_OP_NEW:
         call[].state = _mint(_new(call))
         return 0

@@ -45,7 +45,9 @@ models: lane doors-data P8, the SAVE walk, which IMPORT reads back in that order
 THE STATE is OWNED here, in a process-wide store of fixed chunks (core/shared_slot.mojo, the FORECAST_X member's
 form): a slot never moves; the store's lock covers only mint, free and the handle lookup. ONE STATE, ONE THREAD (the
 C library's THREADS rule): a search, fit or predict of one state runs on the calling thread (its units across the
-host workers inside the body). MEMBER_GIL_DOOR, as the family's other member.
+host workers inside the body). MEMBER_GIL_FREE, as the family's other member (lane lock-device, 2026-12-09; was the
+DOOR bit): the store has its lock, the ARIMA resident registry (arima/resident_state.mojo) its lock word and views,
+the tsa store (tsa/tsa_store.mojo) is a core DeviceStore, the contexts are used under the device-work lock.
 
 Cost (AGENTS.md "Care"): the option words are read once per call; nothing per row beyond the body's.
 """
@@ -55,7 +57,7 @@ from core.member_abi import (
     MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_PARTIAL_FIT, MEMBER_OP_PREDICT,
     MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT, MEMBER_OP_IMPORT,
     MEMBER_CAN_FIT, MEMBER_CAN_PARTIAL_FIT, MEMBER_CAN_PREDICT, MEMBER_CAN_EXPORT, MEMBER_CAN_MULTI_OUTPUT,
-    MEMBER_CAN_FORECAST, MEMBER_GIL_DOOR, MEMBER_HOME_HOST, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY,
+    MEMBER_CAN_FORECAST, MEMBER_GIL_FREE, MEMBER_HOME_HOST, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY,
     MEMBER_BLOCK_BY_INDEX, MEMBER_EXPORT_OWN, MEMBER_FIT_OPTIONS, MEMBER_FAMILY_QUERY,
     member_call_from_spans, member_unsupported, member_call,
 )
@@ -857,8 +859,8 @@ def _new(call: _CallP) raises:
 def _autoarima_member(operation: Int, address: Int) raises -> Int:
     var call = _CallP(unsafe_from_address=address)
     if operation == MEMBER_OP_CAPABILITIES:
-        # MEMBER_GIL_DOOR (THE GIL RULE, as the FORECAST_X member): one operation at a time on the calling thread
-        return _capabilities() | MEMBER_GIL_DOOR
+        # MEMBER_GIL_FREE (THE GIL RULE, as the FORECAST_X member): one operation at a time on the calling thread
+        return _capabilities() | MEMBER_GIL_FREE
     if operation == MEMBER_OP_NEW:
         _new(call)
         return 0

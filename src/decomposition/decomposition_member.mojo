@@ -99,6 +99,7 @@ from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
 from core.admitted_refusals import door_rows_refuse
 from core.seq_member_rows import SEQ_ROUTE_STORE, seq_rows_route, seq_rows_target
 from core.member_abi import MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE, MEMBER_I32, MEMBER_I64, MEMBER_HOME_DEVICE
+from core.member_abi import MEMBER_GIL_FREE
 from core.host_parallel import host_widen_index_i64
 from x_decomp.tsvd_native_api import TSVD_FOLD
 from core.tsvd_csr_api import (
@@ -1244,8 +1245,15 @@ def _decomposition_member(operation: Int, address: Int) raises -> Int:
         # rows of the whole X.
         var rows_bits = (MEMBER_CAN_ROW_INDEX | MEMBER_CAN_SCOPE) if (
             seq_rows_route(call[].route) and call[].route.has_fourth) else 0
+        # MEMBER_GIL_FREE (THE GIL RULE, core/member_abi.mojo; lane lock-device, 2026-12-09; was none): the store
+        # (lock word), the TSVD resident fits (decomposition/tsvd_resident_state.mojo, x_decomp/tsvd_native_fold.mojo:
+        # core FittedResidentStore, lock word + leases), the x_decomp pool, stages and store words
+        # (x_decomp/pool_slot.mojo, device.mojo X_DECOMP_STAGE, resident.mojo GRP_STAGE, member_store.mojo: each its
+        # lock word), the kept TSQR factorization (a heap owner per call since lane linalg-owner: the round-4
+        # blocker is gone), the arena cache and fold stores (locked), the API tables and contexts (published once;
+        # used under the device-work lock). So its C calls take no process lock.
         return (MEMBER_CAN_FIT | MEMBER_CAN_TRANSFORM | MEMBER_CAN_INVERSE_TRANSFORM | MEMBER_CAN_EXPORT
-                | MEMBER_CAN_IMPORT | rows_bits)
+                | MEMBER_CAN_IMPORT | rows_bits | MEMBER_GIL_FREE)
     if operation == MEMBER_OP_NEW:
         if call[].param_count != DECOMP_PARAM_COUNT or not call[].params:
             raise Error("member ABI: a decomposition member takes nine parameters")

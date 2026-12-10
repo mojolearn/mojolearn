@@ -79,6 +79,7 @@ from std.sys.info import size_of
 from std.memory import unsafe_memcpy
 from core.device_route import DeviceRoute
 from core.entry_table import EntryRef, entry_ref_unresolved
+from core.member_abi import MEMBER_GIL_FREE
 from core.member_abi import (
     MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32,
     MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_PREDICT,
@@ -713,6 +714,13 @@ def cnn_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, n
     """The member entry of CNNClassifier (schema `MEMBER_ABI`)."""
     try:
         var word = _cnn_member(operation, member_call_from_spans(operation, aa, na, np, nf))
+        if operation == MEMBER_OP_CAPABILITIES and word != 0:
+            # MEMBER_GIL_FREE (THE GIL RULE, core/member_abi.mojo; lane lock-device, 2026-12-09; was none): the store
+            # has its lock; a state's sequence session is its own (`session_entry`), the sequence image's registries
+            # are locked (as mlp's) and the x_cnn context (x_cnn/device.mojo X_CNN_CONTEXT) is published once and used
+            # under the device-work lock; the old door's "GIL held" steps copied the caller's arrays. No other state is
+            # reached. So its C calls take no process lock.
+            word |= MEMBER_GIL_FREE
         if result:
             MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = word
         return 0

@@ -42,7 +42,7 @@ from core.member_abi import (
     MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_TRANSFORM,
     MEMBER_OP_INVERSE_TRANSFORM, MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT, MEMBER_OP_IMPORT,
     MEMBER_CAN_FIT, MEMBER_CAN_TRANSFORM, MEMBER_CAN_INVERSE_TRANSFORM, MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORT,
-    MEMBER_CAN_STEPS, MEMBER_GIL_DOOR, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX,
+    MEMBER_CAN_STEPS, MEMBER_GIL_FREE, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX,
     MEMBER_IMPORT_DONE, member_call_from_spans, member_unsupported,
 )
 from core.native_descriptor_abi import NativeDescriptorError
@@ -213,10 +213,12 @@ def csp_kind_published(kind: Int) -> Bool:
 
 def _capabilities() -> Int:
     # MEMBER_CAN_STEPS: X is epochs x channels x times. No MEMBER_CAN_TEST_ROWS (the caller's admission tests X
-    # finite), no sample weights, no row index (the caller gathers). MEMBER_GIL_DOOR: no member operation touches
-    # CPython; the runs are the family's own (traced for parallel workers: not yet, so serial on the public thread).
+    # finite), no sample weights, no row index (the caller gathers). MEMBER_GIL_FREE (lane lock-device, 2026-12-09;
+    # was the DOOR bit; the signal entries are API tables published once, the store has its lock, no other state is
+    # reached): no member operation touches
+    # CPython; the runs are the family's own (read for parallel callers: they reach only per-call words).
     return (MEMBER_CAN_FIT | MEMBER_CAN_TRANSFORM | MEMBER_CAN_INVERSE_TRANSFORM | MEMBER_CAN_EXPORT
-            | MEMBER_CAN_IMPORT | MEMBER_CAN_STEPS | MEMBER_GIL_DOOR)
+            | MEMBER_CAN_IMPORT | MEMBER_CAN_STEPS | MEMBER_GIL_FREE)
 
 
 def _not_fitted(estimator: String) raises:
