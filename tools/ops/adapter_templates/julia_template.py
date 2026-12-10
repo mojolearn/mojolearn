@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """THE JULIA TEMPLATE (tools/ops/gen_adapters.py --lang julia; lane A-JULIA, 2026-12-06).
 
-Writes, from capi/mojolearn_api.json, capi/tests/conformance.json and capi/tests/function_conformance.json (the
+Writes, from capi/mojolearn_api.json and the member and function conformance of capi/tests/conformance.cases (the
 function cases INLINE: handed over by gen_adapters.py as `render(..., function_conformance=)`; this template opens no
 file):
 
@@ -1744,7 +1744,7 @@ def identifiers(plans):
 
 
 def render(manifest, conformance, function_conformance=None):
-    """The Julia package's generated files. `function_conformance`: capi/tests/function_conformance.json as
+    """The Julia package's generated files. `function_conformance`: conformance.cases' X records as
     gen_adapters.py hands it over (its cases inline); None renders no function case. The manifest is read once, by
     plan.build_plans; everything below renders plans."""
     plans = plan.build_plans(manifest, conformance, function_conformance)

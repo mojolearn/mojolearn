@@ -17,14 +17,16 @@ adding an estimator is one schema file and a rerun of both generators.
                                                        (tools/ops/merge_checks.sh `schema`)
 
 A template module defines `LANG` and `render(manifest, conformance) -> {repo-relative path: text}`; the
-conformance cases (capi/tests/conformance.json) let a template write the language's replay data. THE FUNCTION
-CONFORMANCE (lane P3-W1B): capi/tests/function_conformance.json (tools/ops/gen_function_schema.py: one entry per
-function with its cases INLINE, arrays as data) is passed to every template whose render takes the keyword
+conformance cases (the member conformance document: capi/tests/conformance.cases' F, E, S and V records, read
+with tools/ops/conformance_cases.py `read_cases` and `documents`; lane cases-one, 2026-12-10: was capi/tests/
+conformance.json) let a template write the language's replay data. THE FUNCTION CONFORMANCE (lane P3-W1B): the
+function conformance document (the same file's X records, one entry per function with its cases INLINE, arrays as
+data; was capi/tests/function_conformance.json) is passed to every template whose render takes the keyword
 `function_conformance` (`render(manifest, conformance, function_conformance=None)`); a template written before it
 keeps its two-argument render and is called as before, so no template reads the file itself.
 
-Reads three JSON files and writes text files: serial by nature (seconds; the MATLAB template writes one file per
-estimator class, estimator schema, function and constant, as MATLAB needs one file per name).
+Reads the manifest and the case file and writes text files: serial by nature (seconds; the MATLAB template writes
+one file per estimator class, estimator schema, function and constant, as MATLAB needs one file per name).
 
 THE NAME CHECK (lane adapter-names, 2026-12-09): after writing (and with --check) every identifier each language
 emits is checked legal and collision-free from the manifest (tools/ops/check_adapter_names.py, the words in
@@ -49,6 +51,7 @@ from adapter_templates import lean_template  # noqa: E402
 from adapter_templates import citation_template  # noqa: E402
 from adapter_templates import names  # noqa: E402
 import check_adapter_names  # noqa: E402
+import conformance_cases  # noqa: E402
 
 TEMPLATES = {r_template.LANG: r_template, mojo_template.LANG: mojo_template}
 for _template in (cpp_template, go_template, julia_template, rust_template):
@@ -59,8 +62,8 @@ TEMPLATES[lean_template.LANG] = lean_template
 # not a language: the paper's citation from capi/citation.json into every package's citation file (its module note)
 TEMPLATES[citation_template.LANG] = citation_template
 MANIFEST = SRC / "capi" / "mojolearn_api.json"
-CONFORMANCE = SRC / "capi" / "tests" / "conformance.json"
-FUNCTION_CONFORMANCE = SRC / "capi" / "tests" / "function_conformance.json"
+# lane cases-one (2026-12-10): the one case file carries both conformance documents (conformance_cases.documents)
+CASES = conformance_cases.CASES
 
 
 def render(template, manifest, conformance, function_conformance):
@@ -77,19 +80,18 @@ def main():
     args = ap.parse_args()
     try:
         manifest = json.loads(MANIFEST.read_text())
-        conformance = json.loads(CONFORMANCE.read_text())
-        function_conformance = json.loads(FUNCTION_CONFORMANCE.read_text())
+        conformance, function_conformance = conformance_cases.documents(conformance_cases.read_cases_file(CASES))
     except (OSError, ValueError) as e:
         print("gen_adapters: %s (run python3 tools/ops/gen_member_schema.py and tools/ops/gen_function_schema.py "
               "first)" % e)
         return 1
     if conformance.get("schema_hash") != manifest.get("schema_hash"):
-        print("gen_adapters: capi/tests/conformance.json and capi/mojolearn_api.json are of different schemas: run "
-              "python3 tools/ops/gen_member_schema.py")
+        print("gen_adapters: capi/tests/conformance.cases (its schema_hash) and capi/mojolearn_api.json are of "
+              "different schemas: run python3 tools/ops/gen_member_schema.py and tools/ops/gen_function_schema.py")
         return 1
     if function_conformance.get("schema_hash") != manifest.get("schema_hash"):
-        print("gen_adapters: capi/tests/function_conformance.json and capi/mojolearn_api.json are of different "
-              "schemas: run python3 tools/ops/gen_function_schema.py")
+        print("gen_adapters: capi/tests/conformance.cases (its function_schema_hash) and capi/mojolearn_api.json are "
+              "of different schemas: run python3 tools/ops/gen_function_schema.py")
         return 1
     langs = sorted(TEMPLATES) if args.lang == "all" else [args.lang]
     differ = 0

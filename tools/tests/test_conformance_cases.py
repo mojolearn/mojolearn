@@ -397,3 +397,69 @@ def test_the_repository_case_files_pass_the_manifest():
     manifest = json.loads(cc.MANIFEST.read_text(encoding="utf-8"))
     records = cc.member_records(docs, manifest)
     assert all(set(r["words"]) <= set(cc.V2_WORDS) for r in records)
+
+
+# ---- THE READER (lane cases-one, 2026-12-10): `read_cases` is the exact inverse of `cases_text` -----------------------
+
+EDGE = {"n": None, "t": True, "f": False, "zero": 0, "neg": -7, "big": 2 ** 70, "nbig": -(2 ** 64) - 1,
+        "fl": [0.0, -0.0, 1.0, 0.1, 1e300, 5e-324, -2.5e-8, 1e16, 123456789.123456789],
+        "words": [float("nan"), float("inf"), float("-inf")],
+        "texts": ["", "a\tb", "a\nb", "a\rb", "back\\slash", "\\t literal", "\x01\x1f\x7f", "é中\U0001f600",
+                  "\u0085     \x1c\x1d\x1e", "ends\\", "k\tey"],
+        "nest": {"": [], "o": {}, "a": [[], [{}], [[1]]], "k\ney": {"x\\": "y"}}}
+
+
+def _tokens_of(value):
+    return cc.tokens(value, [])
+
+
+def test_read_cases_inverts_every_token_form():
+    member = {"schema_hash": 12345678901234567890, "fixtures": {"shared": {"rows": 1}, "edge": EDGE},
+              "estimators": [EDGE, {"name": "A"}], "split_outputs": [{"y": [-0.0]}], "verify_lanes": [EDGE]}
+    function = {"schema_hash": 12345678901234567890, "functions": [EDGE, {"function": "f", "cases": []}]}
+    text = cc.cases_text(member, function, [EDGE])
+    got = cc.read_cases(text)
+    assert got["schema_hash"] == got["function_schema_hash"] == 12345678901234567890
+    # token equality: the same types, -0.0 kept, nan / inf words, key order (dict equality ignores order and nan)
+    assert _tokens_of(got["F"]) == _tokens_of(member["fixtures"])
+    for kind, values in (("E", member["estimators"]), ("S", member["split_outputs"]), ("V", member["verify_lanes"]),
+                         ("X", function["functions"]), ("M", [EDGE])):
+        assert [_tokens_of(v) for v in got[kind]] == [_tokens_of(v) for v in values]
+        assert [list(_keys(v)) for v in got[kind]] == [list(_keys(v)) for v in values]
+    assert type(got["E"][0]["big"]) is int and type(got["E"][0]["fl"][2]) is float
+    assert str(got["E"][0]["fl"][1]) == "-0.0"
+    assert got["E"][0]["texts"] == EDGE["texts"]
+    back_member, back_function = cc.documents(got)
+    assert back_member["fixture"] == {"rows": 1}
+    assert cc.cases_text(back_member, back_function, got["M"]) == text
+
+
+def _keys(value):
+    """Every object key of a value in pre-order (the order an output keyed on them would follow)."""
+    if isinstance(value, dict):
+        for k, v in value.items():
+            yield k
+            yield from _keys(v)
+    elif isinstance(value, list):
+        for v in value:
+            yield from _keys(v)
+
+
+def test_read_cases_refuses_a_count_or_token_mismatch():
+    text = cc.cases_text({"fixtures": {}, "estimators": [{"a": 1}], "schema_hash": 1},
+                         {"functions": [], "schema_hash": None})
+    assert cc.read_cases(text)["function_schema_hash"] is None
+    with pytest.raises(ValueError, match="counts"):
+        cc.read_cases(text.replace("# count E 1", "# count E 2"))
+    with pytest.raises(ValueError, match="over"):
+        cc.read_cases(text.replace("E\to1\tka\ti1", "E\to1\tka\ti1\ti2"))
+
+
+def test_the_repository_case_file_reads_back_byte_for_byte():
+    """parse(cases_text(doc)) == doc over the committed capi/tests/conformance.cases: every record of the file, read
+    and written again, gives the same file (the header's hashes and counts included)."""
+    text = cc.CASES.read_bytes().decode("utf-8")
+    got = cc.read_cases(text)
+    assert got["E"] and got["V"] and got["X"] and got["F"]
+    member, function = cc.documents(got)
+    assert cc.cases_text(member, function, got["M"]) == text

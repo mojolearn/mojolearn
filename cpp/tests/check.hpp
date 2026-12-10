@@ -62,7 +62,7 @@ void expect_error(int line, F &&call, const std::string &text, const std::string
 
 /// `call` must throw a mojolearn::Error of a Python class with words after it ("NotImplementedError: ..."): ONLY where
 /// no table holds the core's words (an unrouted family: core/member_route_resolve.mojo `member_route_refusal` words
-/// name this library's column, which neither capi/tests/conformance.json nor the manifest carries).
+/// name this library's column, which neither capi/tests/conformance.cases nor the manifest carries).
 template <class F>
 void expect_refused(int line, F &&call, const std::string &what) {
     try {

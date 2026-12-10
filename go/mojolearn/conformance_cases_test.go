@@ -262,7 +262,7 @@ var (
 // goSkipRules: the rules by which the Go runner leaves a record out, each the template rule it came from
 // (go_template.py at 0e27ff9815).
 var (
-	// WHOLE_SKIPS: the skip kinds of capi/tests/conformance.json with no case (lanes E1a / W1C-GEN)
+	// WHOLE_SKIPS: the skip kinds of capi/tests/conformance.cases with no case (lanes E1a / W1C-GEN)
 	goWholeSkips = map[string]bool{"c_pending": true, "unrouted": true, "spec": true, "nested": true, "own_smoke": true}
 	// SKIP_NUMBERS: a skip kind given as its conformance.h number (W2: nested 5, own_smoke 6)
 	goSkipNumbers = map[int64]string{5: "nested", 6: "own_smoke"}
@@ -471,7 +471,7 @@ func caseLeft(e caseNode, info *estimatorInfo) string {
 	}
 	keys, ok := caseFixtureKeys[fixture]
 	if !ok {
-		return "fixture " + fixture + " is not in conformance.json"
+		return "fixture " + fixture + " is not in conformance.cases"
 	}
 	var extra []string
 	for _, k := range keys {
