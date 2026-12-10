@@ -13,7 +13,7 @@ import re
 ROOT = Path(__file__).resolve().parents[1]
 SRC = ROOT / "src"  # the Mojo import root (2026-12-09): audit resolves modules against it
 NATIVE_ROOTS = (
-    'core.cast_in', 'transformer.generation_metadata', 'autograd.program_io',
+    'core.cast_in', 'autograd.program_io',  # (transformer.generation_metadata deleted, lane caps-behind-c)
     'autograd.model', 'autograd.program_runtime', 'autograd.ops_api',
     'autograd.model_execution', 'autograd.model_descriptor',
     'sequence.model_device_dispatch', 'sequence.model_host_dispatch',
