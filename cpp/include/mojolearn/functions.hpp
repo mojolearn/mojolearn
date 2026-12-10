@@ -1674,7 +1674,7 @@ inline std::string check(const Input &X, const std::vector<Input> &fit = {}, con
     arrays.push_back(X);
     for (const Input &item : fit) {
         names.push_back("fit");
-        arrays.push_back(item);
+        arrays.push_back(item.present() ? item : Input::none_item());
     }
     detail::Pack values = params.pack();
     values.add_all(keywords);
@@ -2285,7 +2285,7 @@ inline AnyArray ordered_fold(const std::vector<Input> &gradients = {}, const Inp
     keys.reserve(count);  // no reallocation: each key's c_str stays put
     for (const Input &item : gradients) {
         names.push_back("gradients");
-        arrays.push_back(item);
+        arrays.push_back(item.present() ? item : Input::none_item());
     }
     names.push_back("prefix");
     arrays.push_back(prefix);
@@ -2333,9 +2333,9 @@ inline std::vector<std::string> state_hash(const std::vector<std::pair<std::stri
     arrays.reserve(count);
     keys.reserve(count);  // no reallocation: each key's c_str stays put
     for (const auto &item : state) {
-        keys.push_back(std::string("state") + "." + item.first);
+        keys.push_back(item.first.empty() ? std::string("state") : std::string("state") + "." + item.first);
         names.push_back(keys.back().c_str());
-        arrays.push_back(item.second);
+        arrays.push_back(item.second.present() ? item.second : Input::none_item());
     }
     detail::Pack values;
     values.add_all(keywords);
@@ -4018,7 +4018,7 @@ inline std::string verify_catalog_entry(const std::vector<Input> &inputs = {}, c
     keys.reserve(count);  // no reallocation: each key's c_str stays put
     for (const Input &item : inputs) {
         names.push_back("inputs");
-        arrays.push_back(item);
+        arrays.push_back(item.present() ? item : Input::none_item());
     }
     detail::Pack values = params.pack();
     values.add_all(keywords);
@@ -4085,8 +4085,8 @@ struct pack_params {
 };
 
 /// Pack every 2-D tensor of a weight dict to fmt ('float32', 'bfloat16', 'int8'); other tensors pass through unchanged.
-/// Python: pack(weights=None, fmt, *, device=None). Returns the array weights (as_item None).
-inline AnyArray pack(const std::vector<std::pair<std::string, Input>> &weights = {}, const pack_params &params = pack_params(), const Keywords &keywords = Keywords()) {
+/// Python: pack(weights=None, fmt, *, device=None). Returns the outputs by name: weights (data, nested: Outputs::nested).
+inline Outputs pack(const std::vector<std::pair<std::string, Input>> &weights = {}, const pack_params &params = pack_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("lowbit.pack", {}, false, {{"weights", false, false, 0, "", true, false}});  // found once per process
     std::vector<const char *> names;
     std::vector<Input> arrays;
@@ -4096,14 +4096,14 @@ inline AnyArray pack(const std::vector<std::pair<std::string, Input>> &weights =
     arrays.reserve(count);
     keys.reserve(count);  // no reallocation: each key's c_str stays put
     for (const auto &item : weights) {
-        keys.push_back(std::string("weights") + "." + item.first);
+        keys.push_back(item.first.empty() ? std::string("weights") : std::string("weights") + "." + item.first);
         names.push_back(keys.back().c_str());
-        arrays.push_back(item.second);
+        arrays.push_back(item.second.present() ? item.second : Input::none_item());
     }
     detail::Pack values = params.pack();
     values.add_all(keywords);
     Outputs answer = table.call(names.data(), arrays.data(), arrays.size(), values);
-    return answer.take(0);
+    return answer;
 }
 
 } // namespace lowbit
@@ -4129,9 +4129,9 @@ inline Outputs unpack(const std::vector<std::pair<std::string, Input>> &weights 
     arrays.reserve(count);
     keys.reserve(count);  // no reallocation: each key's c_str stays put
     for (const auto &item : weights) {
-        keys.push_back(std::string("weights") + "." + item.first);
+        keys.push_back(item.first.empty() ? std::string("weights") : std::string("weights") + "." + item.first);
         names.push_back(keys.back().c_str());
-        arrays.push_back(item.second);
+        arrays.push_back(item.second.present() ? item.second : Input::none_item());
     }
     detail::Pack values = params.pack();
     values.add_all(keywords);
@@ -4162,9 +4162,9 @@ inline Outputs materialize(const std::vector<std::pair<std::string, Input>> &wei
     arrays.reserve(count);
     keys.reserve(count);  // no reallocation: each key's c_str stays put
     for (const auto &item : weights) {
-        keys.push_back(std::string("weights") + "." + item.first);
+        keys.push_back(item.first.empty() ? std::string("weights") : std::string("weights") + "." + item.first);
         names.push_back(keys.back().c_str());
-        arrays.push_back(item.second);
+        arrays.push_back(item.second.present() ? item.second : Input::none_item());
     }
     detail::Pack values = params.pack();
     values.add_all(keywords);
@@ -4188,9 +4188,9 @@ inline std::vector<std::string> format_of(const std::vector<std::pair<std::strin
     arrays.reserve(count);
     keys.reserve(count);  // no reallocation: each key's c_str stays put
     for (const auto &item : weights) {
-        keys.push_back(std::string("weights") + "." + item.first);
+        keys.push_back(item.first.empty() ? std::string("weights") : std::string("weights") + "." + item.first);
         names.push_back(keys.back().c_str());
-        arrays.push_back(item.second);
+        arrays.push_back(item.second.present() ? item.second : Input::none_item());
     }
     detail::Pack values;
     values.add_all(keywords);
@@ -7457,7 +7457,7 @@ inline Outputs train_test_split(const std::vector<Input> &arrays_, const Input &
     keys.reserve(count);  // no reallocation: each key's c_str stays put
     for (const Input &item : arrays_) {
         names.push_back("arrays");
-        arrays.push_back(item);
+        arrays.push_back(item.present() ? item : Input::none_item());
     }
     names.push_back("stratify");
     arrays.push_back(stratify);
@@ -7940,14 +7940,14 @@ inline AnyArray mpnn(const std::vector<std::pair<std::string, Input>> &graph, co
     arrays.reserve(count);
     keys.reserve(count);  // no reallocation: each key's c_str stays put
     for (const auto &item : graph) {
-        keys.push_back(std::string("graph") + "." + item.first);
+        keys.push_back(item.first.empty() ? std::string("graph") : std::string("graph") + "." + item.first);
         names.push_back(keys.back().c_str());
-        arrays.push_back(item.second);
+        arrays.push_back(item.second.present() ? item.second : Input::none_item());
     }
     for (const auto &item : params_) {
-        keys.push_back(std::string("params") + "." + item.first);
+        keys.push_back(item.first.empty() ? std::string("params") : std::string("params") + "." + item.first);
         names.push_back(keys.back().c_str());
-        arrays.push_back(item.second);
+        arrays.push_back(item.second.present() ? item.second : Input::none_item());
     }
     detail::Pack values = params.pack();
     values.add_all(keywords);
@@ -7969,8 +7969,8 @@ struct mpnn_backward_params {
 };
 
 /// The gradients of mpnn with respect to its parameters: a field per parameter named by its state_dict key (Python's dict).
-/// Python: mpnn_backward(grad_out, graph, params, *, steps=3, processing_steps=3, aggr='mean', device=None). Returns the array grads (F32 [...]).
-inline AnyArray mpnn_backward(const Input &grad_out, const std::vector<std::pair<std::string, Input>> &graph, const std::vector<std::pair<std::string, Input>> &params_, const mpnn_backward_params &params = mpnn_backward_params(), const Keywords &keywords = Keywords()) {
+/// Python: mpnn_backward(grad_out, graph, params, *, steps=3, processing_steps=3, aggr='mean', device=None). Returns the outputs by name: grads (data, nested: Outputs::nested).
+inline Outputs mpnn_backward(const Input &grad_out, const std::vector<std::pair<std::string, Input>> &graph, const std::vector<std::pair<std::string, Input>> &params_, const mpnn_backward_params &params = mpnn_backward_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("neuralops.mpnn_backward", {}, false, {{"grads", false, false, 0, "", true, false}});  // found once per process
     std::vector<const char *> names;
     std::vector<Input> arrays;
@@ -7982,19 +7982,19 @@ inline AnyArray mpnn_backward(const Input &grad_out, const std::vector<std::pair
     names.push_back("grad_out");
     arrays.push_back(grad_out);
     for (const auto &item : graph) {
-        keys.push_back(std::string("graph") + "." + item.first);
+        keys.push_back(item.first.empty() ? std::string("graph") : std::string("graph") + "." + item.first);
         names.push_back(keys.back().c_str());
-        arrays.push_back(item.second);
+        arrays.push_back(item.second.present() ? item.second : Input::none_item());
     }
     for (const auto &item : params_) {
-        keys.push_back(std::string("params") + "." + item.first);
+        keys.push_back(item.first.empty() ? std::string("params") : std::string("params") + "." + item.first);
         names.push_back(keys.back().c_str());
-        arrays.push_back(item.second);
+        arrays.push_back(item.second.present() ? item.second : Input::none_item());
     }
     detail::Pack values = params.pack();
     values.add_all(keywords);
     Outputs answer = table.call(names.data(), arrays.data(), arrays.size(), values);
-    return answer.take(0);
+    return answer;
 }
 
 } // namespace neuralops
@@ -8114,19 +8114,19 @@ inline AnyArray deeponet(const Input &u, const Input &y, const std::vector<Input
     arrays.push_back(y);
     for (const Input &item : branch_weights) {
         names.push_back("branch_weights");
-        arrays.push_back(item);
+        arrays.push_back(item.present() ? item : Input::none_item());
     }
     for (const Input &item : branch_biases) {
         names.push_back("branch_biases");
-        arrays.push_back(item);
+        arrays.push_back(item.present() ? item : Input::none_item());
     }
     for (const Input &item : trunk_weights) {
         names.push_back("trunk_weights");
-        arrays.push_back(item);
+        arrays.push_back(item.present() ? item : Input::none_item());
     }
     for (const Input &item : trunk_biases) {
         names.push_back("trunk_biases");
-        arrays.push_back(item);
+        arrays.push_back(item.present() ? item : Input::none_item());
     }
     detail::Pack values = params.pack();
     values.add_all(keywords);
@@ -8165,19 +8165,19 @@ inline Outputs deeponet_backward(const Input &grad_out, const Input &u, const In
     arrays.push_back(y);
     for (const Input &item : branch_weights) {
         names.push_back("branch_weights");
-        arrays.push_back(item);
+        arrays.push_back(item.present() ? item : Input::none_item());
     }
     for (const Input &item : branch_biases) {
         names.push_back("branch_biases");
-        arrays.push_back(item);
+        arrays.push_back(item.present() ? item : Input::none_item());
     }
     for (const Input &item : trunk_weights) {
         names.push_back("trunk_weights");
-        arrays.push_back(item);
+        arrays.push_back(item.present() ? item : Input::none_item());
     }
     for (const Input &item : trunk_biases) {
         names.push_back("trunk_biases");
-        arrays.push_back(item);
+        arrays.push_back(item.present() ? item : Input::none_item());
     }
     detail::Pack values = params.pack();
     values.add_all(keywords);
@@ -8277,7 +8277,7 @@ inline Outputs gradcheck(const std::vector<Input> &inputs, const gradcheck_param
     keys.reserve(count);  // no reallocation: each key's c_str stays put
     for (const Input &item : inputs) {
         names.push_back("inputs");
-        arrays.push_back(item);
+        arrays.push_back(item.present() ? item : Input::none_item());
     }
     detail::Pack values = params.pack();
     values.add_all(keywords);
@@ -8481,8 +8481,8 @@ struct accumulate_grads_params {
 };
 
 /// Combine microbatch gradients into one by a balanced tree in ascending microbatch order.
-/// Python: accumulate_grads(microbatch_grads, tokens, numeric_mode=None, *, device=None). Returns the array combined (F32 [...]).
-inline AnyArray accumulate_grads(const std::vector<std::pair<std::string, Input>> &microbatch_grads, const accumulate_grads_params &params = accumulate_grads_params(), const Keywords &keywords = Keywords()) {
+/// Python: accumulate_grads(microbatch_grads, tokens, numeric_mode=None, *, device=None). Returns the outputs by name: combined (data, nested: Outputs::nested).
+inline Outputs accumulate_grads(const std::vector<std::pair<std::string, Input>> &microbatch_grads, const accumulate_grads_params &params = accumulate_grads_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("training.accumulate_grads", {}, false, {{"combined", false, false, 0, "", true, false}});  // found once per process
     std::vector<const char *> names;
     std::vector<Input> arrays;
@@ -8492,14 +8492,14 @@ inline AnyArray accumulate_grads(const std::vector<std::pair<std::string, Input>
     arrays.reserve(count);
     keys.reserve(count);  // no reallocation: each key's c_str stays put
     for (const auto &item : microbatch_grads) {
-        keys.push_back(std::string("microbatch_grads") + "." + item.first);
+        keys.push_back(item.first.empty() ? std::string("microbatch_grads") : std::string("microbatch_grads") + "." + item.first);
         names.push_back(keys.back().c_str());
-        arrays.push_back(item.second);
+        arrays.push_back(item.second.present() ? item.second : Input::none_item());
     }
     detail::Pack values = params.pack();
     values.add_all(keywords);
     Outputs answer = table.call(names.data(), arrays.data(), arrays.size(), values);
-    return answer.take(0);
+    return answer;
 }
 
 } // namespace training
@@ -8550,7 +8550,7 @@ inline AnyArray mlp_inference_sessions(const std::vector<Input> &inputs, const I
     keys.reserve(count);  // no reallocation: each key's c_str stays put
     for (const Input &item : inputs) {
         names.push_back("inputs");
-        arrays.push_back(item);
+        arrays.push_back(item.present() ? item : Input::none_item());
     }
     names.push_back("weight1");
     arrays.push_back(weight1);
@@ -9164,7 +9164,7 @@ inline Outputs bootstrap(const std::vector<Input> &data, const bootstrap_params 
     keys.reserve(count);  // no reallocation: each key's c_str stays put
     for (const Input &item : data) {
         names.push_back("data");
-        arrays.push_back(item);
+        arrays.push_back(item.present() ? item : Input::none_item());
     }
     detail::Pack values = params.pack();
     values.add_all(keywords);
@@ -9813,7 +9813,7 @@ inline Outputs ordered_sum_gradients(const std::vector<Input> &parts = {}, const
     keys.reserve(count);  // no reallocation: each key's c_str stays put
     for (const Input &item : parts) {
         names.push_back("parts");
-        arrays.push_back(item);
+        arrays.push_back(item.present() ? item : Input::none_item());
     }
     detail::Pack values = params.pack();
     values.add_all(keywords);
@@ -10759,7 +10759,7 @@ inline Outputs bootstrap(const std::vector<Input> &data, const bootstrap_params 
     keys.reserve(count);  // no reallocation: each key's c_str stays put
     for (const Input &item : data) {
         names.push_back("data");
-        arrays.push_back(item);
+        arrays.push_back(item.present() ? item : Input::none_item());
     }
     detail::Pack values = params.pack();
     values.add_all(keywords);
@@ -10865,8 +10865,8 @@ struct resample_params {
 };
 
 /// Resample an array along its first axis (sklearn.utils.resample's parameters; one array a call: the same random_state gives every array the same rows).
-/// Python: resample(arrays=None, *, replace=True, n_samples=None, random_state=0, stratify=None, sample_weight=None, numeric_mode=None, device=None). Returns the array resampled (as_item None).
-inline AnyArray resample(const std::vector<std::pair<std::string, Input>> &arrays_ = {}, const resample_params &params = resample_params(), const Keywords &keywords = Keywords()) {
+/// Python: resample(arrays=None, *, replace=True, n_samples=None, random_state=0, stratify=None, sample_weight=None, numeric_mode=None, device=None). Returns the outputs by name: resampled (data, nested: Outputs::nested; one unnamed array given: the array itself).
+inline Outputs resample(const std::vector<std::pair<std::string, Input>> &arrays_ = {}, const resample_params &params = resample_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("resample.resample", {}, false, {{"resampled", false, false, 0, "", true, false}});  // found once per process
     std::vector<const char *> names;
     std::vector<Input> arrays;
@@ -10876,14 +10876,14 @@ inline AnyArray resample(const std::vector<std::pair<std::string, Input>> &array
     arrays.reserve(count);
     keys.reserve(count);  // no reallocation: each key's c_str stays put
     for (const auto &item : arrays_) {
-        keys.push_back(std::string("arrays") + "." + item.first);
+        keys.push_back(item.first.empty() ? std::string("arrays") : std::string("arrays") + "." + item.first);
         names.push_back(keys.back().c_str());
-        arrays.push_back(item.second);
+        arrays.push_back(item.second.present() ? item.second : Input::none_item());
     }
     detail::Pack values = params.pack();
     values.add_all(keywords);
     Outputs answer = table.call(names.data(), arrays.data(), arrays.size(), values);
-    return answer.take(0);
+    return answer;
 }
 
 } // namespace resample
@@ -11047,7 +11047,7 @@ inline std::string digest(const Value &value, const Keywords &keywords = Keyword
     keys.reserve(count);  // no reallocation: each key's c_str stays put
     for (const Input &item : tree_.tree_items()) {
         names.push_back("items");
-        arrays.push_back(item);
+        arrays.push_back(item.present() ? item : Input::none_item());
     }
     detail::Pack values;
     values.add_all(keywords);
@@ -11113,11 +11113,11 @@ inline std::string check_verdict(const std::vector<Input> &gpu = {}, const std::
     keys.reserve(count);  // no reallocation: each key's c_str stays put
     for (const Input &item : gpu) {
         names.push_back("gpu");
-        arrays.push_back(item);
+        arrays.push_back(item.present() ? item : Input::none_item());
     }
     for (const Input &item : cpu) {
         names.push_back("cpu");
-        arrays.push_back(item);
+        arrays.push_back(item.present() ? item : Input::none_item());
     }
     detail::Pack values;
     values.add_all(keywords);
@@ -12164,7 +12164,7 @@ inline AnyArray waverec(const std::vector<Input> &coeffs, const waverec_params &
     keys.reserve(count);  // no reallocation: each key's c_str stays put
     for (const Input &item : coeffs) {
         names.push_back("coeffs");
-        arrays.push_back(item);
+        arrays.push_back(item.present() ? item : Input::none_item());
     }
     detail::Pack values = params.pack();
     values.add_all(keywords);

@@ -2426,7 +2426,7 @@ func CrossVendorFoldPairDeviceNone() Option { return With("device", None()) }
 var fnCrossVendorStateHash = &function{path: "cross_vendor.state_hash"}
 
 // CrossVendorStateHash is cross_vendor.state_hash: SHA-256 (hex) over a trainer state's parameters, m, v and flags buffers, in that order: the step witness the cross-vendor workers compare.
-// Its arrays: state (a named list: each item {Name, Array}, F32/F64/I32/I64/U8).
+// Its arrays: state (a named list: each item {Name, Array}, Name "" an unnamed item, F32/F64/I32/I64/U8).
 // It returns the function's outputs by name: sha256 (data).
 func CrossVendorStateHash(state []NamedArray, opts ...Option) (Outputs, error) {
 	arrays_ := make([]fnArray, 0, 1)
@@ -4918,7 +4918,7 @@ func ModelsTokenizerPretokenizeDeviceNone() Option { return With("device", None(
 var fnLowbitPack = &function{path: "lowbit.pack", forms: []outputForm{{name: "weights", nested: true}}}
 
 // LowbitPack is lowbit.pack: Pack every 2-D tensor of a weight dict to fmt ('float32', 'bfloat16', 'int8'); other tensors pass through unchanged.
-// Its arrays: weights (a named list: each item {Name, Array}, F32/F64/I32/I64/U8/BF16/I8).
+// Its arrays: weights (a named list: each item {Name, Array}, Name "" an unnamed item, F32/F64/I32/I64/U8/BF16/I8).
 // Its options: LowbitPackFmt, LowbitPackDevice.
 // It returns the function's outputs by name: weights (data). A list output's items are Items(name).
 func LowbitPack(weights []NamedArray, opts ...Option) (Outputs, error) {
@@ -4939,7 +4939,7 @@ func LowbitPackDeviceNone() Option { return With("device", None()) }
 var fnLowbitUnpack = &function{path: "lowbit.unpack", forms: []outputForm{{name: "weights", nested: true}}}
 
 // LowbitUnpack is lowbit.unpack: Every packed tensor of a weight dict converted to float32 exactly, and the format the weights were stored in.
-// Its arrays: weights (a named list: each item {Name, Array}, F32/F64/I32/I64/U8/BF16/I8).
+// Its arrays: weights (a named list: each item {Name, Array}, Name "" an unnamed item, F32/F64/I32/I64/U8/BF16/I8).
 // Its options: LowbitUnpackWhat, LowbitUnpackDevice.
 // It returns the function's outputs by name: weights (data), format (data). A list output's items are Items(name).
 func LowbitUnpack(weights []NamedArray, opts ...Option) (Outputs, error) {
@@ -4960,7 +4960,7 @@ func LowbitUnpackDeviceNone() Option { return With("device", None()) }
 var fnLowbitMaterialize = &function{path: "lowbit.materialize", forms: []outputForm{{name: "weights", nested: true}}}
 
 // LowbitMaterialize is lowbit.materialize: lowbit.unpack under its other name (the same function).
-// Its arrays: weights (a named list: each item {Name, Array}, F32/F64/I32/I64/U8/BF16/I8).
+// Its arrays: weights (a named list: each item {Name, Array}, Name "" an unnamed item, F32/F64/I32/I64/U8/BF16/I8).
 // Its options: LowbitMaterializeWhat, LowbitMaterializeDevice.
 // It returns the function's outputs by name: weights (data), format (data). A list output's items are Items(name).
 func LowbitMaterialize(weights []NamedArray, opts ...Option) (Outputs, error) {
@@ -4981,7 +4981,7 @@ func LowbitMaterializeDeviceNone() Option { return With("device", None()) }
 var fnLowbitFormatOf = &function{path: "lowbit.format_of"}
 
 // LowbitFormatOf is lowbit.format_of: The format shared by the packed tensors of a weight dict, or 'float32' when none is packed; mixed formats are refused.
-// Its arrays: weights (a named list: each item {Name, Array}, F32/F64/I32/I64/U8/BF16/I8).
+// Its arrays: weights (a named list: each item {Name, Array}, Name "" an unnamed item, F32/F64/I32/I64/U8/BF16/I8).
 // It returns the function's outputs by name: format (data).
 func LowbitFormatOf(weights []NamedArray, opts ...Option) (Outputs, error) {
 	arrays_ := make([]fnArray, 0, 1)
@@ -9329,7 +9329,7 @@ func NeuralopsGinConvBackwardDeviceNone() Option { return With("device", None())
 var fnNeuralopsMpnn = &function{path: "neuralops.mpnn"}
 
 // NeuralopsMpnn is neuralops.mpnn: The message-passing neural network of Gilmer et al. over molecular graphs (PyTorch Geometric's QM9 example: edge network, GRU update, Set2Set readout).
-// Its arrays: graph (a named list: each item {Name, Array}, I32/I64); params (a named list: each item {Name, Array}, F32/F64/I32/I64).
+// Its arrays: graph (a named list: each item {Name, Array}, Name "" an unnamed item, I32/I64); params (a named list: each item {Name, Array}, Name "" an unnamed item, F32/F64/I32/I64).
 // Its options: NeuralopsMpnnSteps, NeuralopsMpnnProcessingSteps, NeuralopsMpnnAggr, NeuralopsMpnnDevice.
 // It returns the function's outputs by name: y (data).
 func NeuralopsMpnn(graph []NamedArray, params []NamedArray, opts ...Option) (Outputs, error) {
@@ -9357,7 +9357,7 @@ func NeuralopsMpnnDeviceNone() Option { return With("device", None()) }
 var fnNeuralopsMpnnBackward = &function{path: "neuralops.mpnn_backward", forms: []outputForm{{name: "grads", nested: true}}}
 
 // NeuralopsMpnnBackward is neuralops.mpnn_backward: The gradients of mpnn with respect to its parameters: a field per parameter named by its state_dict key (Python's dict).
-// Its arrays: gradOut (F32); graph (a named list: each item {Name, Array}, I32/I64); params (a named list: each item {Name, Array}, F32/F64/I32/I64).
+// Its arrays: gradOut (F32); graph (a named list: each item {Name, Array}, Name "" an unnamed item, I32/I64); params (a named list: each item {Name, Array}, Name "" an unnamed item, F32/F64/I32/I64).
 // Its options: NeuralopsMpnnBackwardSteps, NeuralopsMpnnBackwardProcessingSteps, NeuralopsMpnnBackwardAggr, NeuralopsMpnnBackwardDevice.
 // It returns the function's outputs by name: grads (data). A list output's items are Items(name).
 func NeuralopsMpnnBackward(gradOut Array, graph []NamedArray, params []NamedArray, opts ...Option) (Outputs, error) {
@@ -9799,7 +9799,7 @@ func TrainingAccumulationIsAlignedNumericModeNone() Option { return With("numeri
 var fnTrainingAccumulateGrads = &function{path: "training.accumulate_grads", forms: []outputForm{{name: "combined", nested: true}}}
 
 // TrainingAccumulateGrads is training.accumulate_grads: Combine microbatch gradients into one by a balanced tree in ascending microbatch order.
-// Its arrays: microbatchGrads (a named list: each item {Name, Array}, F32/F64/I32/I64).
+// Its arrays: microbatchGrads (a named list: each item {Name, Array}, Name "" an unnamed item, F32/F64/I32/I64).
 // Its options: TrainingAccumulateGradsTokens, TrainingAccumulateGradsNumericMode, TrainingAccumulateGradsDevice.
 // It returns the function's outputs by name: combined (data). A list output's items are Items(name).
 func TrainingAccumulateGrads(microbatchGrads []NamedArray, opts ...Option) (Outputs, error) {
@@ -12573,9 +12573,9 @@ func ResampleResampleIndicesDeviceNone() Option { return With("device", None()) 
 var fnResampleResample = &function{path: "resample.resample", forms: []outputForm{{name: "resampled", nested: true}}}
 
 // ResampleResample is resample.resample: Resample an array along its first axis (sklearn.utils.resample's parameters; one array a call: the same random_state gives every array the same rows).
-// Its arrays: arrays (a named list: each item {Name, Array}, F32/F64/I32/I64/U8/I8/I16/U16/U32/U64/F16/BF16/C64/C128/BOOL).
+// Its arrays: arrays (a named list: each item {Name, Array}, Name "" an unnamed item, F32/F64/I32/I64/U8/I8/I16/U16/U32/U64/F16/BF16/C64/C128/BOOL).
 // Its options: ResampleResampleReplace, ResampleResampleNSamples, ResampleResampleRandomState, ResampleResampleStratify, ResampleResampleSampleWeight, ResampleResampleNumericMode, ResampleResampleDevice.
-// It returns the function's outputs by name: resampled (data). A list output's items are Items(name).
+// It returns the function's outputs by name: resampled (data; one unnamed array given: the array itself). A list output's items are Items(name).
 func ResampleResample(arrays []NamedArray, opts ...Option) (Outputs, error) {
 	arrays_ := make([]fnArray, 0, 1)
 	arrays_ = appendNamed(arrays_, "arrays", arrays, rankAsGiven)

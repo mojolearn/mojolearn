@@ -13,7 +13,7 @@ from ._runtime import _class_for  # noqa: F401
 from ._runtime import _as_class  # noqa: F401
 from ._runtime import _record_type  # noqa: F401
 from ._runtime import _part_of, _whole_of  # noqa: F401
-from ._runtime import _flat, _as_bytes, _no_none_items  # noqa: F401
+from ._runtime import _flat, _as_bytes  # noqa: F401
 from ._runtime import _shards_flat  # noqa: F401
 from ._runtime import _arg_form  # noqa: F401
 
@@ -12342,17 +12342,17 @@ def resample_indices(n, n_samples=_FD_F_resample_resample_indices[0], replace=_F
     """
     return _function_call(_F_resample_resample_indices, (), (('n', n, _REQUIRED), ('n_samples', n_samples, _FD_F_resample_resample_indices[0]), ('replace', replace, _FD_F_resample_resample_indices[1]), ('random_state', random_state, _FD_F_resample_resample_indices[2]), ('numeric_mode', numeric_mode, _FD_F_resample_resample_indices[3]), ('device', device, _FD_F_resample_resample_indices[4])))
 
-_F_resample_resample = _Function('resample.resample', {'stratify': 'array|None', 'sample_weight': 'array|None'}, dtypes={'arrays': ('F32', 'F64', 'I32', 'I64', 'U8', 'I8', 'I16', 'U16', 'U32', 'U64', 'F16', 'BF16', 'C64', 'C128', 'BOOL')}, lists={'arrays': 'named'}, list_outputs={'resampled': 'resampled.'})
+_F_resample_resample = _Function('resample.resample', {'stratify': 'array|None', 'sample_weight': 'array|None'}, dtypes={'arrays': ('F32', 'F64', 'I32', 'I64', 'U8', 'I8', 'I16', 'U16', 'U32', 'U64', 'F16', 'BF16', 'C64', 'C128', 'BOOL')}, lists={'arrays': 'list'}, list_outputs={'resampled': 'resampled.'}, star='arrays')
 _FD_F_resample_resample = (True, None, 0, None, None, None, None)
 
 
-def resample(arrays=None, *, replace=_FD_F_resample_resample[0], n_samples=_FD_F_resample_resample[1], random_state=_FD_F_resample_resample[2], stratify=_FD_F_resample_resample[3], sample_weight=_FD_F_resample_resample[4], numeric_mode=_FD_F_resample_resample[5], device=_FD_F_resample_resample[6]):
+def resample(*arrays, replace=_FD_F_resample_resample[0], n_samples=_FD_F_resample_resample[1], random_state=_FD_F_resample_resample[2], stratify=_FD_F_resample_resample[3], sample_weight=_FD_F_resample_resample[4], numeric_mode=_FD_F_resample_resample[5], device=_FD_F_resample_resample[6]):
     """Resample an array along its first axis (sklearn.utils.resample's parameters; one array a call: the same
     random_state gives every array the same rows).
 
     Parameters
     ----------
-    arrays : dict of arrays (F32/F64/I32/I64/U8/I8/I16/U16/U32/U64/F16/BF16/C64/C128/BOOL), optional
+    *arrays : arrays, each a positional argument (F32/F64/I32/I64/U8/I8/I16/U16/U32/U64/F16/BF16/C64/C128/BOOL), optional
     replace : bool, default=True
         Draw with replacement (Python's truthiness).
     n_samples : int or None, default=None
@@ -12370,7 +12370,7 @@ def resample(arrays=None, *, replace=_FD_F_resample_resample[0], n_samples=_FD_F
 
     Returns
     -------
-    its output
+    a list: for each array its resampled, in order; one array gives its result alone
     """
     return _function_call(_F_resample_resample, (('arrays', arrays),), (('replace', replace, _FD_F_resample_resample[0]), ('n_samples', n_samples, _FD_F_resample_resample[1]), ('random_state', random_state, _FD_F_resample_resample[2]), ('stratify', stratify, _FD_F_resample_resample[3]), ('sample_weight', sample_weight, _FD_F_resample_resample[4]), ('numeric_mode', numeric_mode, _FD_F_resample_resample[5]), ('device', device, _FD_F_resample_resample[6])))
 
@@ -13838,7 +13838,7 @@ def waverec(coeffs, wavelet, mode=_FD_F_signal_waverec[0], axis=_FD_F_signal_wav
     -------
     its output
     """
-    return _function_call(_F_signal_waverec, (('coeffs', _no_none_items(coeffs, 'ValueError: mojolearn.signal.waverec: a detail coefficient of None is not available')),), (('wavelet', wavelet, _REQUIRED), ('mode', mode, _FD_F_signal_waverec[0]), ('axis', axis, _FD_F_signal_waverec[1]), ('device', device, _FD_F_signal_waverec[2])))
+    return _function_call(_F_signal_waverec, (('coeffs', coeffs),), (('wavelet', wavelet, _REQUIRED), ('mode', mode, _FD_F_signal_waverec[0]), ('axis', axis, _FD_F_signal_waverec[1]), ('device', device, _FD_F_signal_waverec[2])))
 
 _F_signal_cwt = _Function('signal.cwt', {'scales': 'int|float|list|tuple|array'}, dtypes={'data': ('F32',)})
 _FD_F_signal_cwt = (1.0, 'conv', -1, 12, None)

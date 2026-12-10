@@ -69,7 +69,7 @@ def _cross_vendor(argv):
         return 0
     if argv[0] != 'coordinator':
         raise ValueError(CV_USAGE)
-    given = {'host': '0.0.0.0', 'port': 7777, 'chained': False}
+    given = {'port': 7777}
     at = 1
     while at < len(argv):
         option = argv[at]
@@ -88,8 +88,6 @@ def _cross_vendor(argv):
             raise ValueError('unknown coordinator option ' + option)
         name = CV_OPTIONS[option]
         given[name] = value if name in ('host', 'log_path') else int(value)
-    if 'workers' not in given or 'logical_shards' not in given or 'steps' not in given:
-        raise ValueError('coordinator requires --workers, --shards and --steps')
     from ._generated_estimators import Coordinator
     rows = Coordinator(**given).run()
     print('AGREED on %d steps across %d workers' % (len(rows.step), given['workers']))

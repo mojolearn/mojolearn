@@ -16045,7 +16045,7 @@ pub mod lowbit {
     }
 
     impl<'a> Pack<'a> {
-        /// the named arrays `weights` (F32/F64/I32/I64/U8/BF16/I8), one per item.
+        /// the named arrays `weights` (F32/F64/I32/I64/U8/BF16/I8), one per item (a name "": an unnamed item).
         pub fn weights(mut self, weights: impl IntoIterator<Item = (&'a str, ArrayRef<'a>)>) -> Self {
             let call = &mut self.call;
             for (item, array) in weights { call.array_named("weights", item, array); }
@@ -16088,7 +16088,7 @@ pub mod lowbit {
     }
 
     impl<'a> Unpack<'a> {
-        /// the named arrays `weights` (F32/F64/I32/I64/U8/BF16/I8), one per item.
+        /// the named arrays `weights` (F32/F64/I32/I64/U8/BF16/I8), one per item (a name "": an unnamed item).
         pub fn weights(mut self, weights: impl IntoIterator<Item = (&'a str, ArrayRef<'a>)>) -> Self {
             let call = &mut self.call;
             for (item, array) in weights { call.array_named("weights", item, array); }
@@ -16138,7 +16138,7 @@ pub mod lowbit {
     }
 
     impl<'a> Materialize<'a> {
-        /// the named arrays `weights` (F32/F64/I32/I64/U8/BF16/I8), one per item.
+        /// the named arrays `weights` (F32/F64/I32/I64/U8/BF16/I8), one per item (a name "": an unnamed item).
         pub fn weights(mut self, weights: impl IntoIterator<Item = (&'a str, ArrayRef<'a>)>) -> Self {
             let call = &mut self.call;
             for (item, array) in weights { call.array_named("weights", item, array); }
@@ -16188,7 +16188,7 @@ pub mod lowbit {
     }
 
     impl<'a> FormatOf<'a> {
-        /// the named arrays `weights` (F32/F64/I32/I64/U8/BF16/I8), one per item.
+        /// the named arrays `weights` (F32/F64/I32/I64/U8/BF16/I8), one per item (a name "": an unnamed item).
         pub fn weights(mut self, weights: impl IntoIterator<Item = (&'a str, ArrayRef<'a>)>) -> Self {
             let call = &mut self.call;
             for (item, array) in weights { call.array_named("weights", item, array); }
@@ -31434,7 +31434,7 @@ pub mod resample {
 
     /// Resample an array along its first axis (sklearn.utils.resample's parameters; one array a call: the same random_state gives every array the same rows).
     ///
-    /// Its outputs: `resampled` (data). Optional arguments through [`Resample`].
+    /// Its outputs: `resampled` (data; one unnamed array given: the array itself). Optional arguments through [`Resample`].
     pub fn resample<'a>() -> Resample<'a> {
         let call = FunctionCall::new();
         Resample { call }
@@ -31447,7 +31447,7 @@ pub mod resample {
     }
 
     impl<'a> Resample<'a> {
-        /// the named arrays `arrays` (F32/F64/I32/I64/U8/I8/I16/U16/U32/U64/F16/BF16/C64/C128/BOOL), one per item.
+        /// the named arrays `arrays` (F32/F64/I32/I64/U8/I8/I16/U16/U32/U64/F16/BF16/C64/C128/BOOL), one per item (a name "": an unnamed item).
         pub fn arrays(mut self, arrays: impl IntoIterator<Item = (&'a str, ArrayRef<'a>)>) -> Self {
             let call = &mut self.call;
             for (item, array) in arrays { call.array_named("arrays", item, array); }
