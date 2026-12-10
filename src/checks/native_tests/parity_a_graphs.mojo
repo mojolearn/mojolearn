@@ -131,16 +131,18 @@ def p_refusal(mut p: Member, query: Int, keys: List[String], values: List[Schema
         var words = List[Int64]()
         var flags = List[Bool](length=word_count, fill=False)
         var r = p_call(p, query, keys, values, args, flags, words)
-        _ = len(r.fields)
+        _ = r.result
     except problem:
         return String(problem)
     return String("")
 
 
-def first_field(r: NamedOutputs, prefix: String) -> Int:
-    """The first field whose name starts with `prefix` ("outputs" or "outputs.0"), -1 when none."""
-    for k in range(len(r.fields)):  # small-loop(the result's fields)
-        if r.fields[k].name.startswith(prefix):
+def first_field(r: NamedOutputs, prefix: String) raises -> Int:
+    """The first public field whose name starts with `prefix` ("outputs" or "outputs.0"), -1 when none (its name:
+    `r.name_at(k)`)."""
+    var names = r.names()
+    for k in range(len(names)):  # small-loop(the result's fields)
+        if names[k].startswith(prefix):
             return k
     return -1
 

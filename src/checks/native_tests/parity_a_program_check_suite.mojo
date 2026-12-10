@@ -47,8 +47,9 @@ from std.sys import is_defined
 from checks.native_tests.testsuite_cases import check_cases_serial, require
 from checks.native_tests.parity_a_public import (
     has, expect_words, one_key, one_value, made, call, same_bytes, same_f32, NdArg, nd_f32, nd_i64, nd_absent,
-    admit_core, fields_bytes, same_byte_lists, field_shape, shape_is, ints2, ints3, pseudo,
+    admit_core, fields_bytes, same_byte_lists, field_shape, shape_is, ints2, ints3, pseudo, adopt_output,
 )
+from mojo_api.functions import FunctionArray
 from checks.native_tests.parity_a_files import scratch_dir, drop_dir, write_bytes, write_text, read_bytes, npy_f32, npy_i64
 from checks.native_tests.parity_a_graphs import (
     s_call, s_tensor, s_ids, s_state, s_op, s_two, s_one, s_reshape, s_numpy, s_capture, s_optimizer, p_call,
@@ -145,7 +146,7 @@ def _decode_steps() raises:
         var r = _decode(step, arrays, 10, unrolls[u], List[Int64](), iterations)
         require(iterations == 10, "decode ran " + String(iterations) + " steps, not 10")
         var k = r.index(String("tokens"))
-        require(k >= 0 and r.fields[k].dtype == MEMBER_I32, "decode's tokens are not int32")
+        require(k >= 0 and r.dtype_of(String("tokens")) == MEMBER_I32, "decode's tokens are not int32")
         require(shape_is(field_shape(r, String("tokens")), ints2(10, 2)), "decode's tokens are not (10, 2)")
         var tokens = r.ints(String("tokens"))
         var cur: List[Int] = [2, 5]
@@ -155,7 +156,7 @@ def _decode_steps() raises:
                 require(tokens[t * 2 + b] == cur[b], "unroll " + String(unrolls[u]) + ": the step " + String(t)
                         + " token is not the walk")
         var o = first_field(r, String("outputs"))
-        require(o >= 0 and r.fields[o].dtype == MEMBER_I32, "decode's output is not int32")
+        require(o >= 0 and r.dtype_of(r.name_at(o)) == MEMBER_I32, "decode's output is not int32")
         _ = len(first)
 
 
@@ -202,8 +203,8 @@ def _while_loop() raises:
         var r = p_call(body.member, 2007, keys, values, arrays, flags, words)
         require(Int(words[1]) == 3, "while_loop ran " + String(words[1]) + " iterations, not 3")
         var o = first_field(r, String("outputs"))
-        require(o >= 0 and r.fields[o].dtype == MEMBER_I32, "while_loop's carried state is not int32")
-        require(r.ints(r.fields[o].name)[0] == 3, "while_loop's carried state is not 3")
+        require(o >= 0 and r.dtype_of(r.name_at(o)) == MEMBER_I32, "while_loop's carried state is not int32")
+        require(r.ints(r.name_at(o))[0] == 3, "while_loop's carried state is not 3")
         _ = len(zero)
 
 
@@ -273,8 +274,7 @@ def _run_dynamic() raises:
         require(o >= 0 and same_f32(_f32_of(r, o), want), "run_dynamic (form " + String(which) + ") is not relu(a * a)")
         if which == 2:
             var k = r.index(String("profile"))
-            require(k >= 0 and has(String(StringSlice(unsafe_from_utf8=Span(r.fields[k].data))),
-                                   "mojolearn-execution-profile/1"),
+            require(k >= 0 and has(_text_of(r.bytes_of(String("profile"))), "mojolearn-execution-profile/1"),
                     "the profile does not name mojolearn-execution-profile/1")
     var big = List[Float32](length=1, fill=1.0)
     var nine = List[Int](length=9, fill=1)
@@ -285,13 +285,23 @@ def _run_dynamic() raises:
     _ = len(a) + len(big)
 
 
-def _f32_of(r: NamedOutputs, k: Int) -> List[Float32]:
-    var n = len(r.fields[k].data) // 4
+def _f32_of(r: NamedOutputs, k: Int) raises -> List[Float32]:
+    var data = r.bytes_of(r.name_at(k))
+    var n = len(data) // 4
     var out = List[Float32](length=n, fill=0.0)
-    var p = r.fields[k].data.unsafe_ptr().bitcast[Float32]()
+    var p = data.unsafe_ptr().bitcast[Float32]()
     for i in range(n):  # small-loop(a small output)
         out[i] = p[i]
+    _ = len(data)
     return out^
+
+
+def _text_of(data: List[UInt8]) -> String:
+    """Stored text bytes (a U8 field, a TEXT field's one value) as a String, the trailing NULs left out."""
+    var n = len(data)
+    while n > 0 and data[n - 1] == 0:  # small-loop(the trailing end marks)
+        n -= 1
+    return String(StringSlice(unsafe_from_utf8=Span(data)[:n]))
 
 
 # ---- 6 a captured program on a cpu session
@@ -343,7 +353,8 @@ def _import(source: SchemaValue, device: String) raises -> ImportedProgram:
         keys.append(String("device"))
         values.append(named_text(device))
     var out = call(String("import_model"), keys, values, List[String](), List[FunctionArray]())
-    return ImportedProgram(wrapped=Member(minted=out.handle(String("program"))))
+    # (a STATE output: [family, handle], the new state owned by the Member from here)
+    return ImportedProgram(wrapped=adopt_output(out, String("program")))
 
 
 def _import_refusal(source: SchemaValue, device: String) -> String:
@@ -389,7 +400,7 @@ def _import_graph() raises:
         var by_path = _import(named_text(path), String(""))
         var read = call(String("importers.onnx.read"), one_key(String("path")), one_value(named_text(path)),
                         List[String](), List[FunctionArray]())
-        var graph = Member(minted=read.handle(String("graph")))
+        var graph = adopt_output(read, String("graph"))
         var by_graph = _import(graph.estimator_value(), String(""))
         require(same_byte_lists(fields_bytes(by_path._io()), fields_bytes(by_graph._io())),
                 "the path and the read graph describe other inputs / outputs")
@@ -498,7 +509,9 @@ def _distribute(mut p: Program, devices: List[Int64], opt: Int, shards: Int, mut
         values.append(named_int(shards))
     var words = List[Int64]()
     var flags: List[Bool] = [False]
-    _ = admit_core(p.member, MEMBER_OP_PREDICT, 2016, keys, values, List[NdArg](), flags, words, made_state)
+    # (the distributed program: the state output "program", core/schema/nn_session.json distribute)
+    _ = admit_core(p.member, MEMBER_OP_PREDICT, 2016, keys, values, List[NdArg](), flags, words, made_state,
+                   one_key(String("program")))
 
 
 def _distribute_refusal(mut p: Program, devices: List[Int64], opt: Int, shards: Int) -> String:
@@ -612,7 +625,7 @@ def _state_text(mut src: BatchSource) raises -> String:
     var k = r.index(String("state"))
     if k < 0:
         k = 0
-    return String(StringSlice(unsafe_from_utf8=Span(r.fields[k].data)))
+    return _text_of(r.bytes_of(r.name_at(k)))
 
 
 def _consumed(mut src: BatchSource) raises -> Int:
@@ -721,7 +734,8 @@ def _load_training(mut s: Session, path: String, mut src: BatchSource) raises ->
     var words = List[Int64]()
     var made_state = List[Int]()
     var flags: List[Bool] = [False, True, False]
-    var r = admit_core(s.member, MEMBER_OP_PREDICT, 1270, keys, values, List[NdArg](), flags, words, made_state)
+    var r = admit_core(s.member, MEMBER_OP_PREDICT, 1270, keys, values, List[NdArg](), flags, words, made_state,
+                       one_key(String("program")))
     require(len(made_state) >= 2 and made_state[0] != 0, "load_training answered no program")
     var params = List[Int]()
     if r.index(String("parameters")) >= 0:
@@ -800,13 +814,15 @@ def _centered_rmsprop(directory: String) raises:
     _fit_source(t.program, src, opt, t.w, 1)
     _save_training(t.program, path, opt, src)
     _fit_source(t.program, src, opt, t.w, 1)
-    straight = s_numpy(t.session.member, t.w).fields[0].data.copy()
+    var sr = s_numpy(t.session.member, t.w)
+    straight = sr.bytes_of(sr.name_at(0))
     var d = Session()
     var fresh = _source(root, no_shuffle_k, no_shuffle_v)
     var loaded = _load_training(d, path, fresh)
     require(len(loaded.parameters) == 1, "load_training answered " + String(len(loaded.parameters)) + " parameters")
     _fit_source(loaded.program, fresh, loaded.optimizer, loaded.parameters[0], 1)
-    require(same_bytes(s_numpy(d.member, loaded.parameters[0]).fields[0].data, straight),
+    var lr = s_numpy(d.member, loaded.parameters[0])
+    require(same_bytes(lr.bytes_of(lr.name_at(0)), straight),
             "the resumed centered RMSprop step differs from the uninterrupted one")
 
 
