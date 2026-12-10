@@ -181,21 +181,9 @@ static void sel_rfe_classifier_case(void) {
 
 static void sel_rfe_refusals_case(void) {
     int64_t family = -1, state = 0;
-    const char *k[1] = {"estimator"};
-    int64_t none[1] = {MOJOLEARN_VALUE_NONE};
-    double nn[1] = {0.0};
-    int64_t ii[1] = {0};
-    /* audit-p3-e1d: Python raises it at FIT (bindings/prep_select_native_door.mojo:596 `prep_estimator_admit`, before
-     * X), never at construction: RFE(None) constructs, its fit refuses */
-    OK(mojolearn_estimator_new_with_handles(MOJOLEARN_EST_RFE, 1, k, none, nn, ii, NULL, NULL, NULL, &family, &state));
+    /* (RFE(estimator=None) constructs and its fit refuses: member case csmoke_c.p3select_rfe_refusals_case_none) */
     float y[SELN];
     sel_target(y);
-    REFUSED(mojolearn_member_fit(family, state, SEL_X, SELN, SELD, MOJOLEARN_DTYPE_F32, y, SELN, 1,
-                                 MOJOLEARN_DTYPE_F32, NULL, 0, MOJOLEARN_DTYPE_F32, 0, 0, 0, NULL, 0, 0, 0, 0, NULL,
-                                 NULL, NULL, NULL, NULL, NULL), "RFE(estimator=None).fit");
-    CHECK(strstr(last_error(), "TypeError: mojolearn: RFE requires a mojolearn estimator; got NoneType") != NULL,
-          "RFE(None) words: %s", last_error());
-    OK(mojolearn_member_free(family, state));
     int64_t lf = -1;
     int64_t lr = sel_make(MOJOLEARN_EST_LINEARREGRESSION, &lf);
     /* audit-p3-e1d: n_features_to_select='two' constructs (Python stores it); the fit refuses with int()'s words
@@ -276,34 +264,12 @@ static void sel_iterimp_case(void) {
                             MOJOLEARN_DTYPE_F32, 0, 0, MOJOLEARN_OP_TRANSFORM, xt, IIN, IID, MOJOLEARN_DTYPE_F32, 0,
                             NULL, NULL, NULL, NULL, NULL, NULL));
     ii_check(x, xt, IID, "IterativeImputer fit_transform");
-    int64_t rows = -1, cols = -1, dtype = -1, value = -1;
-    OK(mojolearn_estimator_attribute(MOJOLEARN_EST_ITERATIVEIMPUTER, state, "n_features_in_", &value,
-                                     (int64_t)sizeof value, -1, &rows, &cols, &dtype));
-    CHECK(value == IID, "IterativeImputer n_features_in_ %lld", (long long)value);
-    OK(mojolearn_estimator_attribute(MOJOLEARN_EST_ITERATIVEIMPUTER, state, "n_features_with_missing_", &value,
-                                     (int64_t)sizeof value, -1, &rows, &cols, &dtype));
-    /* lane sfix-meta: scikit-learn sets n_features_with_missing_ = len(self._get_ordered_idx(mask)), and with the default
-     * skip_complete=False that order is every feature (`np.arange(n_features)`), not only the 2 with a NaN: 3 here
-     * (x_prep/iterimp_run.mojo `fitted.n_missing = ln[0]`, the first round's order length, answers it) */
-    CHECK(value == IID, "IterativeImputer n_features_with_missing_ %lld, expected %d (skip_complete=False: every "
-          "feature)", (long long)value, IID);
-    OK(mojolearn_estimator_attribute(MOJOLEARN_EST_ITERATIVEIMPUTER, state, "n_iter_", &value, (int64_t)sizeof value,
-                                     -1, &rows, &cols, &dtype));
-    CHECK(value >= 1 && value <= 10, "IterativeImputer n_iter_ %lld, expected 1 .. 10", (long long)value);
+    /* (n_features_in_, n_features_with_missing_ (skip_complete=False: every feature, lane sfix-meta), n_iter_ and the
+       2-column refusal: member case csmoke_c.p3select_iterimp_case_attributes; here the masked compare) */
     float again[IIN * IID];
     OK(mojolearn_member_call(family, state, MOJOLEARN_OP_TRANSFORM, x, IIN, IID, MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0,
                              NULL, 0, MOJOLEARN_DTYPE_F32, again, IIN, IID, MOJOLEARN_DTYPE_F32, 0, NULL));
     ii_check(x, again, IID, "IterativeImputer transform");
-    float narrow[IIN * 2];
-    for (int i = 0; i < IIN; i++) {
-        narrow[2 * i] = 1.0f;
-        narrow[2 * i + 1] = 2.0f;
-    }
-    REFUSED(mojolearn_member_call(family, state, MOJOLEARN_OP_TRANSFORM, narrow, IIN, 2, MOJOLEARN_DTYPE_F32, NULL, 0,
-                                  0, 0, NULL, 0, MOJOLEARN_DTYPE_F32, again, IIN, IID, MOJOLEARN_DTYPE_F32, 0, NULL),
-            "IterativeImputer transform of 2 columns");
-    CHECK(strstr(last_error(), "mojolearn: X has 2 features, IterativeImputer was fitted with 3") != NULL,
-          "IterativeImputer width words: %s", last_error());
     OK(mojolearn_member_free(family, state));
     /* add_indicator: one column per feature with a missing value in fit (0, then 2), 1.0 where it is missing */
     const char *k[1] = {"add_indicator"};
@@ -360,23 +326,7 @@ static void sel_iterimp_member_case(void) {
                              NULL, 0, MOJOLEARN_DTYPE_F32, xt2, IIN, IID, MOJOLEARN_DTYPE_F32, 0, NULL));
     CHECK(memcmp(xt, xt2, sizeof xt) == 0, "IterativeImputer(BayesianRidge()): two transforms differ");
     OK(mojolearn_member_free(family, state));
-    /* audit-p3-e1d: a value that is not an estimator is refused at FIT, before X (bindings/prep_iterimp_native_door.mojo
-     * :183-190 `_refuse` -> bindings/prep_native_estimator_door.mojo:83 `prep_estimator_admit`) */
-    {
-        const char *k5[1] = {"estimator"};
-        int64_t kk5[1] = {MOJOLEARN_VALUE_INT};
-        double nn5[1] = {5.0};
-        int64_t ii5[1] = {5};
-        state = 0;
-        OK(mojolearn_estimator_new_with_handles(MOJOLEARN_EST_ITERATIVEIMPUTER, 1, k5, kk5, nn5, ii5, NULL, NULL, NULL,
-                                                &family, &state));
-        REFUSED(mojolearn_member_fit(family, state, x, IIN, IID, MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0, NULL, 0,
-                                     MOJOLEARN_DTYPE_F32, 0, 0, 0, NULL, 0, 0, 0, 0, NULL, NULL, NULL, NULL, NULL, NULL),
-                "IterativeImputer(estimator=5)");
-        CHECK(strstr(last_error(), "TypeError: mojolearn: IterativeImputer requires a mojolearn estimator; got int")
-              != NULL, "IterativeImputer(estimator=5) words: %s", last_error());
-        OK(mojolearn_member_free(family, state));
-    }
+    /* (estimator=5 refused at the fit: member case csmoke_c.p3select_iterimp_member_case_int_estimator) */
 #ifdef MOJOLEARN_EST_DECISIONTREEREGRESSOR
     /* audit-p3-e1d C_PENDING: a splitter='random' tree is refused at construction in words (core/meta_admit_select.mojo
      * `_iterimp_pending`), never stepped on a member other than the Python route's inner ExtraTrees forest */

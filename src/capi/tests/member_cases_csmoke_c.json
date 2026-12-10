@@ -1,0 +1,1698 @@
+{
+  "source": "lane csmoke2-c (2026-12-09): the hand-written C smoke checks of headers 59-87 (smoke_p3nngraph.h .. smoke_wire6.h at bdcbf79818) written as member cases (docs/plans/CONFORMANCE_MEMBER_CASES.md), each with the C check's inputs and expected values copied literally; the C copy is deleted in the same commit (recoverable at 830ccb6d3b). Case names carry the header and the C function they came from; `fixture` gives the header:line at 830ccb6d3b. The shared conformance fixture (MOJOLEARN_CONFORMANCE_X, 12 x 3) is written out where a check used it.",
+  "cases": [
+    {"name": "p3nngraph_sage_case_grad_bias",
+     "fixture": "capi/tests/smoke_p3nngraph.h:81-96 nngraph_sage_case: SAGEConv(in_channels=3, out_channels=2, aggr='mean'); forward(x, edges); backward(grad_out ones) gives lin_l.grad_bias_ = n = 4 (exact ==); a (3, E) edge index (zeros) is refused (x_cnn/graph_run.mojo:52)",
+     "estimator": "SAGEConv",
+     "construct": [{"param": "in_channels", "kind": "int", "value": 3}, {"param": "out_channels", "kind": "int", "value": 2},
+                   {"param": "aggr", "kind": "str", "value": "mean"}],
+     "calls": [
+       {"method": "forward", "arrays": [{"key": "x", "dtype": "F32", "rows": 4, "cols": 3, "data": [0.5, -1.0, 0.25, 1.5, 0.0, -0.5, -0.75, 2.0, 1.0, 0.125, -0.25, 0.75]},
+                                        {"key": "edge_index", "dtype": "I64", "rows": 2, "cols": 5, "data": [0, 1, 2, 3, 0, 1, 2, 3, 0, 2]}]},
+       {"method": "backward", "arrays": [{"key": "grad_out", "dtype": "F32", "rows": 4, "cols": 2, "data": [1, 1, 1, 1, 1, 1, 1, 1]}]},
+       {"attribute": "lin_l.grad_bias_", "expect": [{"values": [4.0, 4.0]}]},
+       {"method": "forward", "arrays": [{"key": "x", "dtype": "F32", "rows": 4, "cols": 3, "data": [0.5, -1.0, 0.25, 1.5, 0.0, -0.5, -0.75, 2.0, 1.0, 0.125, -0.25, 0.75]},
+                                        {"key": "edge_index", "dtype": "I64", "rows": 3, "cols": 5, "data": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]}],
+        "refusal": {"text": "mojolearn: edge_index must be (2, E)"}}
+     ]},
+
+    {"name": "p3nngraph_moe_case_routing",
+     "fixture": "capi/tests/smoke_p3nngraph.h:98-130 nngraph_moe_case: MoEBlock(hidden_size=3, intermediate_size=4, num_experts=4, top_k=2) forward on the conformance X (12 x 3): every selected expert in [0, 4); each token's two kept routing weights sum to one within 1e-5 (norm_topk_prob)",
+     "estimator": "MoEBlock",
+     "construct": [{"param": "hidden_size", "kind": "int", "value": 3}, {"param": "intermediate_size", "kind": "int", "value": 4},
+                   {"param": "num_experts", "kind": "int", "value": 4}, {"param": "top_k", "kind": "int", "value": 2}],
+     "calls": [
+       {"method": "forward", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}]},
+       {"attribute": "selected_experts_", "expect": [{"in_set": [0, 1, 2, 3]}]},
+       {"attribute": "routing_weights_", "expect": [{"rows_sum": 1, "tolerance": 1e-5}]}
+     ]},
+
+    {"name": "p3nngraph_moe_case_gelu",
+     "fixture": "capi/tests/smoke_p3nngraph.h:131-141 nngraph_moe_case: MoEBlock(3, 4, 4, 2, hidden_act='gelu') refused at construction (sequence_moe_native_door.mojo:280, the whole text)",
+     "estimator": "MoEBlock",
+     "construct": [{"param": "hidden_size", "kind": "int", "value": 3}, {"param": "intermediate_size", "kind": "int", "value": 4},
+                   {"param": "num_experts", "kind": "int", "value": 4}, {"param": "top_k", "kind": "int", "value": 2},
+                   {"param": "hidden_act", "kind": "str", "value": "gelu"}],
+     "refusal": {"text": "NotImplementedError: MoEBlock: hidden_act other than 'silu' is not implemented"}},
+
+    {"name": "p3nngraph2_embedding_case_to_device_cpu",
+     "fixture": "capi/tests/smoke_p3nngraph2.h:241-244 ng2_embedding_case: Embedding(4, 3, padding_idx=1, weight).to_device(ones (5, 3), session=Session(record=False)) is refused on the CPU library in Python's CPU-build words (contains); on a GPU column it answers a tensor (the device steps stay in C)",
+     "estimator": "Embedding",
+     "construct": [{"param": "num_embeddings", "kind": "int", "value": 4}, {"param": "embedding_dim", "kind": "int", "value": 3},
+                   {"param": "padding_idx", "kind": "int", "value": 1},
+                   {"param": "weight", "kind": "array", "cols": 3, "value": [[0.5, -1.0, 0.25], [1.5, 0.0, -0.5], [-0.75, 2.0, 1.0], [0.125, -0.25, 0.75]]}],
+     "calls": [
+       {"make": {"estimator": "Session", "construct": [{"param": "record", "kind": "bool", "value": false}]}, "as": "$session"},
+       {"method": "to_device", "values": [{"key": "session", "ref": "$session"}],
+        "arrays": [{"key": "a", "dtype": "F32", "rows": 5, "cols": 3, "data": [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]}],
+        "refusal": {"contains": "RuntimeError: mojolearn Embedding: this binding has no device I/O entries", "column": "cpu"}}
+     ]},
+
+    {"name": "p3nngraph2_embedding_case_device_cpu",
+     "fixture": "capi/tests/smoke_p3nngraph2.h:193-197 ng2_embedding_case: Embedding(4, 3, padding_idx=1, weight).forward(ids [0, 2, 2, 3, 1], device=True, session=Session(record=False)) is refused on the CPU library, before the session is read (contains); on a GPU column it answers a tensor (the device steps stay in C)",
+     "estimator": "Embedding",
+     "construct": [{"param": "num_embeddings", "kind": "int", "value": 4}, {"param": "embedding_dim", "kind": "int", "value": 3},
+                   {"param": "padding_idx", "kind": "int", "value": 1},
+                   {"param": "weight", "kind": "array", "cols": 3, "value": [[0.5, -1.0, 0.25], [1.5, 0.0, -0.5], [-0.75, 2.0, 1.0], [0.125, -0.25, 0.75]]}],
+     "calls": [
+       {"make": {"estimator": "Session", "construct": [{"param": "record", "kind": "bool", "value": false}]}, "as": "$session"},
+       {"method": "forward", "values": [{"key": "device", "kind": "bool", "integer": 1}, {"key": "session", "ref": "$session"}],
+        "arrays": [{"key": "ids", "dtype": "I64", "rows": 5, "cols": 0, "data": [0, 2, 2, 3, 1]}],
+        "refusal": {"contains": "has no device I/O entries; use host arrays (device=False)", "column": "cpu"}}
+     ]},
+
+    {"name": "p3nnscvi_fit_case_digests",
+     "fixture": "capi/tests/smoke_p3nnscvi.h:93-116 nnscvi_fit_case: SCVI(n_hidden=8, n_latent=2, max_epochs=2, batch_size=6, random_state=0) fit on the counts fixture (12 x 3): two fits of the same settings have one digest; random_state=1 trains to another",
+     "estimator": "SCVI",
+     "construct": [{"param": "n_hidden", "kind": "int", "value": 8}, {"param": "n_latent", "kind": "int", "value": 2},
+                   {"param": "max_epochs", "kind": "int", "value": 2}, {"param": "batch_size", "kind": "int", "value": 6},
+                   {"param": "random_state", "kind": "int", "value": 0}],
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [0, 0, 1, 1, 0, 0, 0, 1, 0, 2, 1, 1, 1, 2, 0, 0, 1, 2, 3, 3, 4, 4, 3, 3, 3, 4, 3, 5, 4, 4, 4, 5, 3, 3, 4, 5]}]},
+       {"digest": true, "as": "$a"},
+       {"make": {"estimator": "SCVI", "construct": [{"param": "n_hidden", "kind": "int", "value": 8}, {"param": "n_latent", "kind": "int", "value": 2},
+                   {"param": "max_epochs", "kind": "int", "value": 2}, {"param": "batch_size", "kind": "int", "value": 6},
+                   {"param": "random_state", "kind": "int", "value": 0}]}, "as": "$b"},
+       {"method": "fit", "on": "$b", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [0, 0, 1, 1, 0, 0, 0, 1, 0, 2, 1, 1, 1, 2, 0, 0, 1, 2, 3, 3, 4, 4, 3, 3, 3, 4, 3, 5, 4, 4, 4, 5, 3, 3, 4, 5]}]},
+       {"digest": true, "on": "$b", "expect": [{"of": "digest", "same_as": "$a.digest"}]},
+       {"make": {"estimator": "SCVI", "construct": [{"param": "n_hidden", "kind": "int", "value": 8}, {"param": "n_latent", "kind": "int", "value": 2},
+                   {"param": "max_epochs", "kind": "int", "value": 2}, {"param": "batch_size", "kind": "int", "value": 6},
+                   {"param": "random_state", "kind": "int", "value": 1}]}, "as": "$c"},
+       {"method": "fit", "on": "$c", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [0, 0, 1, 1, 0, 0, 0, 1, 0, 2, 1, 1, 1, 2, 0, 0, 1, 2, 3, 3, 4, 4, 3, 3, 3, 4, 3, 5, 4, 4, 4, 5, 3, 3, 4, 5]}]},
+       {"digest": true, "on": "$c", "expect": [{"of": "digest", "differs_from": "$a.digest"}]}
+     ]},
+
+    {"name": "p3nnscvi_fit_case_fit_transform",
+     "fixture": "capi/tests/smoke_p3nnscvi.h:145-164 nnscvi_fit_case: SCVI(8, 2, 2, 6, 0).fit_transform(counts) equals get_latent_representation(counts) after it (memcmp: bits), every element finite",
+     "estimator": "SCVI",
+     "construct": [{"param": "n_hidden", "kind": "int", "value": 8}, {"param": "n_latent", "kind": "int", "value": 2},
+                   {"param": "max_epochs", "kind": "int", "value": 2}, {"param": "batch_size", "kind": "int", "value": 6},
+                   {"param": "random_state", "kind": "int", "value": 0}],
+     "calls": [
+       {"method": "fit_transform", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [0, 0, 1, 1, 0, 0, 0, 1, 0, 2, 1, 1, 1, 2, 0, 0, 1, 2, 3, 3, 4, 4, 3, 3, 3, 4, 3, 5, 4, 4, 4, 5, 3, 3, 4, 5]}], "as": "$fitted"},
+       {"method": "get_latent_representation", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [0, 0, 1, 1, 0, 0, 0, 1, 0, 2, 1, 1, 1, 2, 0, 0, 1, 2, 3, 3, 4, 4, 3, 3, 3, 4, 3, 5, 4, 4, 4, 5, 3, 3, 4, 5]}],
+        "expect": [{"of": "latent", "same_as": "$fitted", "shape": [12, 2], "finite": true}]}
+     ]},
+
+    {"name": "p3nnscvi_fit_case_elbo",
+     "fixture": "capi/tests/smoke_p3nnscvi.h:165-178 nnscvi_fit_case: after SCVI(8, 2, 2, 6, 0).fit(counts), get_elbo(X) answers a finite *value and get_reconstruction_error(X)'s RESULT field reconstruction_loss is finite and > 0 (range from the least positive double; the C's diagnostic prints on failure are not checks)",
+     "estimator": "SCVI",
+     "construct": [{"param": "n_hidden", "kind": "int", "value": 8}, {"param": "n_latent", "kind": "int", "value": 2},
+                   {"param": "max_epochs", "kind": "int", "value": 2}, {"param": "batch_size", "kind": "int", "value": 6},
+                   {"param": "random_state", "kind": "int", "value": 0}],
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [0, 0, 1, 1, 0, 0, 0, 1, 0, 2, 1, 1, 1, 2, 0, 0, 1, 2, 3, 3, 4, 4, 3, 3, 3, 4, 3, 5, 4, 4, 4, 5, 3, 3, 4, 5]}]},
+       {"method": "get_elbo", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [0, 0, 1, 1, 0, 0, 0, 1, 0, 2, 1, 1, 1, 2, 0, 0, 1, 2, 3, 3, 4, 4, 3, 3, 3, 4, 3, 5, 4, 4, 4, 5, 3, 3, 4, 5]}],
+        "expect": [{"of": "value", "finite": true}]},
+       {"method": "get_reconstruction_error", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [0, 0, 1, 1, 0, 0, 0, 1, 0, 2, 1, 1, 1, 2, 0, 0, 1, 2, 3, 3, 4, 4, 3, 3, 3, 4, 3, 5, 4, 4, 4, 5, 3, 3, 4, 5]}],
+        "expect": [{"of": "reconstruction_loss", "finite": true, "range": [5e-324, "inf"]}]}
+     ]},
+
+    {"name": "p3nnscvi_refusal_case_n_hidden",
+     "fixture": "capi/tests/smoke_p3nnscvi.h:212-225 nnscvi_refusal_case: SCVI(n_hidden=1.5) refused at fit, the door's _int (scvi_pyapi_door.mojo:57-60)",
+     "estimator": "SCVI",
+     "construct": [{"param": "n_hidden", "kind": "float", "value": 1.5}],
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [0, 0, 1, 1, 0, 0, 0, 1, 0, 2, 1, 1, 1, 2, 0, 0, 1, 2, 3, 3, 4, 4, 3, 3, 3, 4, 3, 5, 4, 4, 4, 5, 3, 3, 4, 5]}],
+        "refusal": {"text": "TypeError: SCVI: n_hidden must be an integer"}}
+     ]},
+
+    {"name": "p3nnscvi_refusal_case_queries",
+     "fixture": "capi/tests/smoke_p3nnscvi.h:226-245 nnscvi_refusal_case: SCVI(8, 2, 2, 6, 0).get_latent_representation(X) before fit refused (:633-634); after fit, get_latent_representation(X, indices=0) refused (:295-297)",
+     "estimator": "SCVI",
+     "construct": [{"param": "n_hidden", "kind": "int", "value": 8}, {"param": "n_latent", "kind": "int", "value": 2},
+                   {"param": "max_epochs", "kind": "int", "value": 2}, {"param": "batch_size", "kind": "int", "value": 6},
+                   {"param": "random_state", "kind": "int", "value": 0}],
+     "calls": [
+       {"method": "get_latent_representation", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [0, 0, 1, 1, 0, 0, 0, 1, 0, 2, 1, 1, 1, 2, 0, 0, 1, 2, 3, 3, 4, 4, 3, 3, 3, 4, 3, 5, 4, 4, 4, 5, 3, 3, 4, 5]}],
+        "refusal": {"text": "NotFittedError: this SCVI instance is not fitted yet; call fit first"}},
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [0, 0, 1, 1, 0, 0, 0, 1, 0, 2, 1, 1, 1, 2, 0, 0, 1, 2, 3, 3, 4, 4, 3, 3, 3, 4, 3, 5, 4, 4, 4, 5, 3, 3, 4, 5]}]},
+       {"method": "get_latent_representation", "values": [{"key": "indices", "kind": "int", "integer": 0}],
+        "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [0, 0, 1, 1, 0, 0, 0, 1, 0, 2, 1, 1, 1, 2, 0, 0, 1, 2, 3, 3, 4, 4, 3, 3, 3, 4, 3, 5, 4, 4, 4, 5, 3, 3, 4, 5]}],
+        "refusal": {"text": "ValueError: SCVI.get_latent_representation: indices is not offered: pass the cells' rows, X[indices] (and their batch and label codes)"}}
+     ]},
+
+    {"name": "p3nnscvi_save_load_case_missing",
+     "fixture": "capi/tests/smoke_p3nnscvi.h:287-299 nnscvi_save_load_case: SCVI.load(dir_path='capi_smoke_nnscvi_absent') of a missing directory refused (the path relative to the runner's directory, as the C)",
+     "estimator": "SCVI.load",
+     "construct": [{"param": "dir_path", "kind": "str", "value": "capi_smoke_nnscvi_absent"}],
+     "refusal": {"text": "FileNotFoundError: SCVI.load: no saved model at capi_smoke_nnscvi_absent/model.npz"}},
+
+    {"name": "p3prep_label_encoder",
+     "fixture": "capi/tests/smoke_p3prep.h:57-140 p3prep_label_encoder (_prep_encode.py:797-800, the class's own example; prep_labels_native_door.mojo:1365 UNSEEN; classical_labels_door.mojo:600 the ORDER RULE): fit [10, 30, 20, 10] -> classes_ [10, 20, 30]; transform [30, 10] -> [2, 0]; an unseen 40 refused naming it; inverse_transform [0, 2] (int32) -> [10, 30]; code 3 refused; fit_transform -> [0, 2, 1, 0]; float labels fit; +-inf labels fit; an unseen 2.5 refused; a NaN label refused; TEXT labels [b, a, B, a]: transform [b, B] -> [2, 0] (code-point order); unseen TEXT labels named as Python prints them. (The two-call sizing and the TEXT classes_ bytes stay C.)",
+     "estimator": "LabelEncoder",
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "y", "dtype": "I64", "rows": 4, "cols": 0, "data": [10, 30, 20, 10]}]},
+       {"attribute": "classes_", "expect": [{"values": [10, 20, 30]}]},
+       {"method": "transform", "arrays": [{"key": "y", "dtype": "I64", "rows": 2, "cols": 0, "data": [30, 10]}],
+        "expect": [{"values": [2, 0]}]},
+       {"method": "transform", "arrays": [{"key": "y", "dtype": "I64", "rows": 2, "cols": 0, "data": [10, 40]}],
+        "refusal": {"contains": "y contains previously unseen labels: [40]"}},
+       {"method": "inverse_transform", "arrays": [{"key": "y", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 2]}],
+        "expect": [{"values": [10, 30]}]},
+       {"method": "inverse_transform", "arrays": [{"key": "y", "dtype": "I32", "rows": 1, "cols": 0, "data": [3]}],
+        "refusal": {"any": true}},
+       {"method": "fit_transform", "arrays": [{"key": "y", "dtype": "I64", "rows": 4, "cols": 0, "data": [10, 30, 20, 10]}],
+        "expect": [{"values": [0, 2, 1, 0]}]},
+       {"method": "fit", "arrays": [{"key": "y", "dtype": "F64", "rows": 3, "cols": 0, "data": [0.5, -1.25, 0.5]}]},
+       {"method": "fit", "arrays": [{"key": "y", "dtype": "F64", "rows": 3, "cols": 0, "data": ["inf", 1.0, "-inf"]}]},
+       {"method": "transform", "arrays": [{"key": "y", "dtype": "F64", "rows": 1, "cols": 0, "data": [2.5]}],
+        "refusal": {"contains": "unseen labels: [2.5]"}},
+       {"method": "fit", "arrays": [{"key": "y", "dtype": "F64", "rows": 2, "cols": 0, "data": [1.0, "nan"]}],
+        "refusal": {"contains": "y contains a NaN label; NaN is not a class"}},
+       {"method": "fit", "arrays": [{"key": "y", "dtype": "TEXT", "rows": 4, "cols": 0, "data": ["b", "a", "B", "a"]}]},
+       {"method": "transform", "arrays": [{"key": "y", "dtype": "TEXT", "rows": 2, "cols": 0, "data": ["b", "B"]}],
+        "expect": [{"values": [2, 0]}]},
+       {"method": "transform", "arrays": [{"key": "y", "dtype": "TEXT", "rows": 3, "cols": 0, "data": ["a", "z", "it's"]}],
+        "refusal": {"contains": "unseen labels: ['z', \"it's\"]"}}
+     ]},
+
+    {"name": "p3prep_label_binarizer",
+     "fixture": "capi/tests/smoke_p3prep.h:144-170 p3prep_label_binarizer (_prep_encode.py:893-894, :859): fit [1, 2, 6, 4, 2]; transform [1, 6, 5] -> [[1, 0, 0, 0], [0, 0, 0, 1], [0, 0, 0, 0]] (5 unseen: a row of neg_label); y_type_ 'multiclass'; inverse_transform of the first two rows -> [1, 6]. (The two-call sizing stays C.)",
+     "estimator": "LabelBinarizer",
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "y", "dtype": "I64", "rows": 5, "cols": 0, "data": [1, 2, 6, 4, 2]}]},
+       {"method": "transform", "arrays": [{"key": "y", "dtype": "I64", "rows": 3, "cols": 0, "data": [1, 6, 5]}],
+        "expect": [{"values": [1, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0]}]},
+       {"attribute": "y_type_", "expect": [{"text": "multiclass", "dtype": "TEXT"}]},
+       {"method": "inverse_transform", "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 4, "data": [1, 0, 0, 0, 0, 0, 0, 1]}],
+        "expect": [{"values": [1, 6]}]}
+     ]},
+
+    {"name": "p3prep_label_binarizer_neg_pos",
+     "fixture": "capi/tests/smoke_p3prep.h:172-184 p3prep_label_binarizer: LabelBinarizer(neg_label=-1, pos_label=2).fit_transform([7, 3, 7]): two classes, one column [2, -1, 2]",
+     "estimator": "LabelBinarizer",
+     "construct": [{"param": "neg_label", "kind": "int", "value": -1}, {"param": "pos_label", "kind": "int", "value": 2}],
+     "calls": [
+       {"method": "fit_transform", "arrays": [{"key": "y", "dtype": "I64", "rows": 3, "cols": 0, "data": [7, 3, 7]}],
+        "expect": [{"values": [2, -1, 2]}]}
+     ]},
+
+    {"name": "p3prep_label_binarizer_neg_not_below_pos",
+     "fixture": "capi/tests/smoke_p3prep.h:185-194 p3prep_label_binarizer: LabelBinarizer(neg_label=2, pos_label=2) refused at fit (both parameters are of stage fit in the manifest; the C allowed either stage) in the door's words (core/schema/prep.json)",
+     "estimator": "LabelBinarizer",
+     "construct": [{"param": "neg_label", "kind": "int", "value": 2}, {"param": "pos_label", "kind": "int", "value": 2}],
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "y", "dtype": "I64", "rows": 3, "cols": 0, "data": [7, 3, 7]}],
+        "refusal": {"contains": "neg_label must be an integer below pos_label"}}
+     ]},
+
+    {"name": "p3prep_multilabel",
+     "fixture": "capi/tests/smoke_p3prep.h:197-223 p3prep_multilabel (_prep_encode.py:982): fit_transform [[1, 2], [3], [2, 3]] as X the counts [2, 1, 2] (int64) and y the labels [1, 2, 3, 2, 3] -> [[1, 1, 0], [0, 0, 1], [0, 1, 1]]; an unseen label ignored ([[4, 1]] -> [[1, 0, 0]]); counts that do not add up to y's labels refused",
+     "estimator": "MultiLabelBinarizer",
+     "calls": [
+       {"method": "fit_transform", "arrays": [{"key": "X", "dtype": "I64", "rows": 3, "cols": 0, "data": [2, 1, 2]},
+                                              {"key": "y", "dtype": "I64", "rows": 5, "cols": 0, "data": [1, 2, 3, 2, 3]}],
+        "expect": [{"values": [1, 1, 0, 0, 0, 1, 0, 1, 1]}]},
+       {"method": "transform", "arrays": [{"key": "X", "dtype": "I64", "rows": 1, "cols": 0, "data": [2]},
+                                          {"key": "y", "dtype": "I64", "rows": 2, "cols": 0, "data": [4, 1]}],
+        "expect": [{"values": [1, 0, 0]}]},
+       {"method": "transform", "arrays": [{"key": "X", "dtype": "I64", "rows": 1, "cols": 0, "data": [3]},
+                                          {"key": "y", "dtype": "I64", "rows": 2, "cols": 0, "data": [4, 1]}],
+        "refusal": {"any": true}}
+     ]},
+
+    {"name": "p3prep_target_encoder",
+     "fixture": "capi/tests/smoke_p3prep.h:225-285 p3prep_target_encoder (scikit-learn's TargetEncoder): x[i] = i % 3, y[i] = i * 0.5 for i < 12; TargetEncoder(target_type='continuous'): target_mean_ = the mean of y (2.75) within 1e-5; target_type_ 'continuous'; two fits transform to the same words; fit_transform runs; a y of 11 rows refused. (categories_ / encodings_ by item, the list attributes' entries, stay C.)",
+     "estimator": "TargetEncoder",
+     "construct": [{"param": "target_type", "kind": "str", "value": "continuous"}],
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 1, "data": [0, 1, 2, 0, 1, 2, 0, 1, 2, 0, 1, 2]},
+                                    {"key": "y", "dtype": "F32", "rows": 12, "cols": 0, "data": [0.0, 0.5, 1.0, 1.5, 2.0, 2.5, 3.0, 3.5, 4.0, 4.5, 5.0, 5.5]}]},
+       {"attribute": "target_mean_", "expect": [{"values": [2.75], "tolerance": 1e-5}]},
+       {"attribute": "target_type_", "expect": [{"text": "continuous"}]},
+       {"method": "transform", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 1, "data": [0, 1, 2, 0, 1, 2, 0, 1, 2, 0, 1, 2]}], "as": "$first"},
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 1, "data": [0, 1, 2, 0, 1, 2, 0, 1, 2, 0, 1, 2]},
+                                    {"key": "y", "dtype": "F32", "rows": 12, "cols": 0, "data": [0.0, 0.5, 1.0, 1.5, 2.0, 2.5, 3.0, 3.5, 4.0, 4.5, 5.0, 5.5]}]},
+       {"method": "transform", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 1, "data": [0, 1, 2, 0, 1, 2, 0, 1, 2, 0, 1, 2]}],
+        "expect": [{"same_as": "$first"}]},
+       {"method": "fit_transform", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 1, "data": [0, 1, 2, 0, 1, 2, 0, 1, 2, 0, 1, 2]},
+                                              {"key": "y", "dtype": "F32", "rows": 12, "cols": 0, "data": [0.0, 0.5, 1.0, 1.5, 2.0, 2.5, 3.0, 3.5, 4.0, 4.5, 5.0, 5.5]}]},
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 1, "data": [0, 1, 2, 0, 1, 2, 0, 1, 2, 0, 1, 2]},
+                                    {"key": "y", "dtype": "F32", "rows": 11, "cols": 0, "data": [0.0, 0.5, 1.0, 1.5, 2.0, 2.5, 3.0, 3.5, 4.0, 4.5, 5.0]}],
+        "refusal": {"contains": "X and y have different numbers of rows"}}
+     ]},
+
+    {"name": "p3prep_target_encoder_auto_int64",
+     "fixture": "capi/tests/smoke_p3prep.h:287-304 p3prep_target_encoder: TargetEncoder() ('auto') on int64 labels 2^24 + (i % 2), x[i] = i % 3: two classes as given (a float32 cast would make them one): target_type_ 'binary', classes_ [16777216, 16777217]",
+     "estimator": "TargetEncoder",
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 1, "data": [0, 1, 2, 0, 1, 2, 0, 1, 2, 0, 1, 2]},
+                                    {"key": "y", "dtype": "I64", "rows": 12, "cols": 0, "data": [16777216, 16777217, 16777216, 16777217, 16777216, 16777217, 16777216, 16777217, 16777216, 16777217, 16777216, 16777217]}]},
+       {"attribute": "target_type_", "expect": [{"text": "binary"}]},
+       {"attribute": "classes_", "expect": [{"values": [16777216, 16777217]}]}
+     ]},
+
+    {"name": "p3prophet_construct_case_growth_flat",
+     "fixture": "capi/tests/smoke_p3prophet.h:395-396 pr_construct_case: ProphetForecaster(growth='flat') refused at construction (prophet_lifecycle_pyapi_pack.mojo:72-75)",
+     "estimator": "ProphetForecaster",
+     "construct": [{"param": "growth", "kind": "str", "value": "flat"}],
+     "refusal": {"text": "NotImplementedError: ProphetForecaster: requested growth is not implemented ('linear')"}},
+
+    {"name": "p3prophet_construct_case_growth_logistic",
+     "fixture": "capi/tests/smoke_p3prophet.h:397-398 pr_construct_case: ProphetForecaster(growth='logistic') refused at construction",
+     "estimator": "ProphetForecaster",
+     "construct": [{"param": "growth", "kind": "str", "value": "logistic"}],
+     "refusal": {"text": "NotImplementedError: ProphetForecaster: requested growth is not implemented ('linear')"}},
+
+    {"name": "p3prophet_construct_case_mode_both",
+     "fixture": "capi/tests/smoke_p3prophet.h:399-402 pr_construct_case: ProphetForecaster(seasonality_mode='both') refused at construction",
+     "estimator": "ProphetForecaster",
+     "construct": [{"param": "seasonality_mode", "kind": "str", "value": "both"}],
+     "refusal": {"text": "ValueError: seasonality_mode must be 'additive' or 'multiplicative'"}},
+
+    {"name": "p3prophet_construct_case_mode_multiplicative",
+     "fixture": "capi/tests/smoke_p3prophet.h:403-405 pr_construct_case: ProphetForecaster(seasonality_mode='multiplicative') is made",
+     "calls": [
+       {"make": {"estimator": "ProphetForecaster", "construct": [{"param": "seasonality_mode", "kind": "str", "value": "multiplicative"}]}, "as": "$made"}
+     ]},
+
+    {"name": "p3prophet_construct_case_weekly_none",
+     "fixture": "capi/tests/smoke_p3prophet.h:406-422 pr_construct_case: ProphetForecaster(weekly_seasonality=None) is stored (prophet_lifecycle_pyapi_pack.mojo:67-71) and int()'d at the fit only when the table has no 'weekly' (xseq_prophet_native_door.mojo:126-134): t = 0 .. 69 (float64 days), y[i] = float32(10 + sin(2 pi i / 7)) (one series; period 7, its seven values written out to 17 digits); the fit refused; after add_seasonality('weekly', 7.0, 2) it fits",
+     "estimator": "ProphetForecaster",
+     "construct": [{"param": "weekly_seasonality", "kind": "None", "value": null}],
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F64", "rows": 70, "cols": 0, "data": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69]},
+                                    {"key": "y", "dtype": "F32", "rows": 1, "cols": 70, "data": [
+          10.0, 10.78183148246803, 10.974927912181824, 10.433883739117558, 9.566116260882442, 9.025072087818176, 9.21816851753197,
+          10.0, 10.78183148246803, 10.974927912181824, 10.433883739117558, 9.566116260882442, 9.025072087818176, 9.21816851753197,
+          10.0, 10.78183148246803, 10.974927912181824, 10.433883739117558, 9.566116260882442, 9.025072087818176, 9.21816851753197,
+          10.0, 10.78183148246803, 10.974927912181824, 10.433883739117558, 9.566116260882442, 9.025072087818176, 9.21816851753197,
+          10.0, 10.78183148246803, 10.974927912181824, 10.433883739117558, 9.566116260882442, 9.025072087818176, 9.21816851753197,
+          10.0, 10.78183148246803, 10.974927912181824, 10.433883739117558, 9.566116260882442, 9.025072087818176, 9.21816851753197,
+          10.0, 10.78183148246803, 10.974927912181824, 10.433883739117558, 9.566116260882442, 9.025072087818176, 9.21816851753197,
+          10.0, 10.78183148246803, 10.974927912181824, 10.433883739117558, 9.566116260882442, 9.025072087818176, 9.21816851753197,
+          10.0, 10.78183148246803, 10.974927912181824, 10.433883739117558, 9.566116260882442, 9.025072087818176, 9.21816851753197,
+          10.0, 10.78183148246803, 10.974927912181824, 10.433883739117558, 9.566116260882442, 9.025072087818176, 9.21816851753197]}],
+        "refusal": {"text": "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"}},
+       {"method": "add_seasonality", "values": [{"key": "name", "kind": "str", "text": "weekly"}, {"key": "period", "kind": "float", "number": 7.0},
+                                                {"key": "fourier_order", "kind": "int", "integer": 2}]},
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F64", "rows": 70, "cols": 0, "data": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69]},
+                                    {"key": "y", "dtype": "F32", "rows": 1, "cols": 70, "data": [
+          10.0, 10.78183148246803, 10.974927912181824, 10.433883739117558, 9.566116260882442, 9.025072087818176, 9.21816851753197,
+          10.0, 10.78183148246803, 10.974927912181824, 10.433883739117558, 9.566116260882442, 9.025072087818176, 9.21816851753197,
+          10.0, 10.78183148246803, 10.974927912181824, 10.433883739117558, 9.566116260882442, 9.025072087818176, 9.21816851753197,
+          10.0, 10.78183148246803, 10.974927912181824, 10.433883739117558, 9.566116260882442, 9.025072087818176, 9.21816851753197,
+          10.0, 10.78183148246803, 10.974927912181824, 10.433883739117558, 9.566116260882442, 9.025072087818176, 9.21816851753197,
+          10.0, 10.78183148246803, 10.974927912181824, 10.433883739117558, 9.566116260882442, 9.025072087818176, 9.21816851753197,
+          10.0, 10.78183148246803, 10.974927912181824, 10.433883739117558, 9.566116260882442, 9.025072087818176, 9.21816851753197,
+          10.0, 10.78183148246803, 10.974927912181824, 10.433883739117558, 9.566116260882442, 9.025072087818176, 9.21816851753197,
+          10.0, 10.78183148246803, 10.974927912181824, 10.433883739117558, 9.566116260882442, 9.025072087818176, 9.21816851753197,
+          10.0, 10.78183148246803, 10.974927912181824, 10.433883739117558, 9.566116260882442, 9.025072087818176, 9.21816851753197]}]}
+     ]},
+
+    {"name": "p3prophet_structure_case_before_fit",
+     "fixture": "capi/tests/smoke_p3prophet.h:150-158 pr_structure_case: ProphetForecaster() predict(t = 18000 .. 18199, float64 days) before fit refused (xseq_prophet_native_door.mojo:267); params_ before fit refused as a plain attribute",
+     "estimator": "ProphetForecaster",
+     "calls": [
+       {"method": "predict", "arrays": [{"key": "X", "dtype": "F64", "rows": 200, "cols": 0, "data": [
+          18000, 18001, 18002, 18003, 18004, 18005, 18006, 18007, 18008, 18009, 18010, 18011, 18012, 18013, 18014, 18015, 18016, 18017, 18018, 18019,
+          18020, 18021, 18022, 18023, 18024, 18025, 18026, 18027, 18028, 18029, 18030, 18031, 18032, 18033, 18034, 18035, 18036, 18037, 18038, 18039,
+          18040, 18041, 18042, 18043, 18044, 18045, 18046, 18047, 18048, 18049, 18050, 18051, 18052, 18053, 18054, 18055, 18056, 18057, 18058, 18059,
+          18060, 18061, 18062, 18063, 18064, 18065, 18066, 18067, 18068, 18069, 18070, 18071, 18072, 18073, 18074, 18075, 18076, 18077, 18078, 18079,
+          18080, 18081, 18082, 18083, 18084, 18085, 18086, 18087, 18088, 18089, 18090, 18091, 18092, 18093, 18094, 18095, 18096, 18097, 18098, 18099,
+          18100, 18101, 18102, 18103, 18104, 18105, 18106, 18107, 18108, 18109, 18110, 18111, 18112, 18113, 18114, 18115, 18116, 18117, 18118, 18119,
+          18120, 18121, 18122, 18123, 18124, 18125, 18126, 18127, 18128, 18129, 18130, 18131, 18132, 18133, 18134, 18135, 18136, 18137, 18138, 18139,
+          18140, 18141, 18142, 18143, 18144, 18145, 18146, 18147, 18148, 18149, 18150, 18151, 18152, 18153, 18154, 18155, 18156, 18157, 18158, 18159,
+          18160, 18161, 18162, 18163, 18164, 18165, 18166, 18167, 18168, 18169, 18170, 18171, 18172, 18173, 18174, 18175, 18176, 18177, 18178, 18179,
+          18180, 18181, 18182, 18183, 18184, 18185, 18186, 18187, 18188, 18189, 18190, 18191, 18192, 18193, 18194, 18195, 18196, 18197, 18198, 18199]}],
+        "refusal": {"text": "NotFittedError: This ProphetForecaster instance is not fitted yet. Call 'fit' with appropriate arguments before using predict."}},
+       {"attribute": "params_", "refusal": {"text": "AttributeError: 'ProphetForecaster' object has no attribute 'params_'"}}
+     ]},
+
+    {"name": "p3prophet_linear_case",
+     "fixture": "capi/tests/smoke_p3prophet.h:278-297 pr_linear_case: ProphetForecaster(yearly / weekly / daily_seasonality=False) fit on the line y = float32(3 + 0.05 t), t = 0 .. 99 (float64 days; one series); predict t = 100 .. 109 within PR_TOL * max|y| = 2e-3 * 7.95 = 0.0159 of the line 3 + 0.05 t (module note: the documented parity with prophet plus an equal margin). (seasonalities' item count stays C.)",
+     "estimator": "ProphetForecaster",
+     "construct": [{"param": "yearly_seasonality", "kind": "bool", "value": false}, {"param": "weekly_seasonality", "kind": "bool", "value": false},
+                   {"param": "daily_seasonality", "kind": "bool", "value": false}],
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F64", "rows": 100, "cols": 0, "data": [
+          0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39,
+          40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79,
+          80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99]},
+                                    {"key": "y", "dtype": "F32", "rows": 1, "cols": 100, "data": [
+          3.0, 3.05, 3.1, 3.15, 3.2, 3.25, 3.3, 3.35, 3.4, 3.45, 3.5, 3.55, 3.6, 3.65, 3.7, 3.75, 3.8, 3.85, 3.9, 3.95,
+          4.0, 4.05, 4.1, 4.15, 4.2, 4.25, 4.3, 4.35, 4.4, 4.45, 4.5, 4.55, 4.6, 4.65, 4.7, 4.75, 4.8, 4.85, 4.9, 4.95,
+          5.0, 5.05, 5.1, 5.15, 5.2, 5.25, 5.3, 5.35, 5.4, 5.45, 5.5, 5.55, 5.6, 5.65, 5.7, 5.75, 5.8, 5.85, 5.9, 5.95,
+          6.0, 6.05, 6.1, 6.15, 6.2, 6.25, 6.3, 6.35, 6.4, 6.45, 6.5, 6.55, 6.6, 6.65, 6.7, 6.75, 6.8, 6.85, 6.9, 6.95,
+          7.0, 7.05, 7.1, 7.15, 7.2, 7.25, 7.3, 7.35, 7.4, 7.45, 7.5, 7.55, 7.6, 7.65, 7.7, 7.75, 7.8, 7.85, 7.9, 7.95]}]},
+       {"method": "predict", "arrays": [{"key": "X", "dtype": "F64", "rows": 10, "cols": 0, "data": [100, 101, 102, 103, 104, 105, 106, 107, 108, 109]}],
+        "expect": [{"values": [8.0, 8.05, 8.1, 8.15, 8.2, 8.25, 8.3, 8.35, 8.4, 8.45], "tolerance": 0.0159}]}
+     ]},
+
+    {"name": "p3prophet_weekly_case",
+     "fixture": "capi/tests/smoke_p3prophet.h:306-345 pr_weekly_case: ProphetForecaster() fit on t = 0 .. 69, y[i] = float32(10 + sin(2 pi i / 7) + 0.5 cos(4 pi i / 7)) (period 7, its seven values written out to 17 digits): the in-sample predict is within PR_TOL * max|y| = 2e-3 * float32(10.745628630046925), here 0.021491256 (rounded down: never looser than the C) of y (the automatic weekly order 3 spans both harmonics); add_seasonality('weekly', 7.0, 4) after the fit makes predict refuse (xseq_prophet_run.mojo:204-209). (seasonalities' items stay C.)",
+     "estimator": "ProphetForecaster",
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F64", "rows": 70, "cols": 0, "data": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69]},
+                                    {"key": "y", "dtype": "F32", "rows": 1, "cols": 70, "data": [
+          10.5, 10.670571015489873, 10.524443478230614, 10.745628630046925, 9.877861161811809, 8.574587653866967, 9.106908050553813,
+          10.5, 10.670571015489873, 10.524443478230614, 10.745628630046925, 9.877861161811809, 8.574587653866967, 9.106908050553813,
+          10.5, 10.670571015489873, 10.524443478230614, 10.745628630046925, 9.877861161811809, 8.574587653866967, 9.106908050553813,
+          10.5, 10.670571015489873, 10.524443478230614, 10.745628630046925, 9.877861161811809, 8.574587653866967, 9.106908050553813,
+          10.5, 10.670571015489873, 10.524443478230614, 10.745628630046925, 9.877861161811809, 8.574587653866967, 9.106908050553813,
+          10.5, 10.670571015489873, 10.524443478230614, 10.745628630046925, 9.877861161811809, 8.574587653866967, 9.106908050553813,
+          10.5, 10.670571015489873, 10.524443478230614, 10.745628630046925, 9.877861161811809, 8.574587653866967, 9.106908050553813,
+          10.5, 10.670571015489873, 10.524443478230614, 10.745628630046925, 9.877861161811809, 8.574587653866967, 9.106908050553813,
+          10.5, 10.670571015489873, 10.524443478230614, 10.745628630046925, 9.877861161811809, 8.574587653866967, 9.106908050553813,
+          10.5, 10.670571015489873, 10.524443478230614, 10.745628630046925, 9.877861161811809, 8.574587653866967, 9.106908050553813]}]},
+       {"method": "predict", "arrays": [{"key": "X", "dtype": "F64", "rows": 70, "cols": 0, "data": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69]}],
+        "expect": [{"tolerance": 0.021491256, "values": [
+          10.5, 10.670571015489873, 10.524443478230614, 10.745628630046925, 9.877861161811809, 8.574587653866967, 9.106908050553813,
+          10.5, 10.670571015489873, 10.524443478230614, 10.745628630046925, 9.877861161811809, 8.574587653866967, 9.106908050553813,
+          10.5, 10.670571015489873, 10.524443478230614, 10.745628630046925, 9.877861161811809, 8.574587653866967, 9.106908050553813,
+          10.5, 10.670571015489873, 10.524443478230614, 10.745628630046925, 9.877861161811809, 8.574587653866967, 9.106908050553813,
+          10.5, 10.670571015489873, 10.524443478230614, 10.745628630046925, 9.877861161811809, 8.574587653866967, 9.106908050553813,
+          10.5, 10.670571015489873, 10.524443478230614, 10.745628630046925, 9.877861161811809, 8.574587653866967, 9.106908050553813,
+          10.5, 10.670571015489873, 10.524443478230614, 10.745628630046925, 9.877861161811809, 8.574587653866967, 9.106908050553813,
+          10.5, 10.670571015489873, 10.524443478230614, 10.745628630046925, 9.877861161811809, 8.574587653866967, 9.106908050553813,
+          10.5, 10.670571015489873, 10.524443478230614, 10.745628630046925, 9.877861161811809, 8.574587653866967, 9.106908050553813,
+          10.5, 10.670571015489873, 10.524443478230614, 10.745628630046925, 9.877861161811809, 8.574587653866967, 9.106908050553813]}]},
+       {"method": "add_seasonality", "values": [{"key": "name", "kind": "str", "text": "weekly"}, {"key": "period", "kind": "float", "number": 7.0},
+                                                {"key": "fourier_order", "kind": "int", "integer": 4}]},
+       {"method": "predict", "arrays": [{"key": "X", "dtype": "F64", "rows": 70, "cols": 0, "data": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69]}],
+        "refusal": {"text": "ValueError: ProphetForecaster seasonalities changed after fit; fit the model again"}}
+     ]},
+
+    {"name": "p3prophet_weekly_case_add_seasonality_refusals",
+     "fixture": "capi/tests/smoke_p3prophet.h:354-382 pr_weekly_case: ProphetForecaster() with add_seasonality('monthly', 30.5, 5) fit on the weekly series above; add_seasonality refuses fourier_order 0 and period -1 (prophet_lifecycle_pyapi_pack.mojo:100-105) and a name that is the int 1. (The params_ widening by 2 * order and the seasonalities items stay C: a count relation and list items.)",
+     "estimator": "ProphetForecaster",
+     "calls": [
+       {"method": "add_seasonality", "values": [{"key": "name", "kind": "str", "text": "monthly"}, {"key": "period", "kind": "float", "number": 30.5},
+                                                {"key": "fourier_order", "kind": "int", "integer": 5}]},
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F64", "rows": 70, "cols": 0, "data": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69]},
+                                    {"key": "y", "dtype": "F32", "rows": 1, "cols": 70, "data": [
+          10.5, 10.670571015489873, 10.524443478230614, 10.745628630046925, 9.877861161811809, 8.574587653866967, 9.106908050553813,
+          10.5, 10.670571015489873, 10.524443478230614, 10.745628630046925, 9.877861161811809, 8.574587653866967, 9.106908050553813,
+          10.5, 10.670571015489873, 10.524443478230614, 10.745628630046925, 9.877861161811809, 8.574587653866967, 9.106908050553813,
+          10.5, 10.670571015489873, 10.524443478230614, 10.745628630046925, 9.877861161811809, 8.574587653866967, 9.106908050553813,
+          10.5, 10.670571015489873, 10.524443478230614, 10.745628630046925, 9.877861161811809, 8.574587653866967, 9.106908050553813,
+          10.5, 10.670571015489873, 10.524443478230614, 10.745628630046925, 9.877861161811809, 8.574587653866967, 9.106908050553813,
+          10.5, 10.670571015489873, 10.524443478230614, 10.745628630046925, 9.877861161811809, 8.574587653866967, 9.106908050553813,
+          10.5, 10.670571015489873, 10.524443478230614, 10.745628630046925, 9.877861161811809, 8.574587653866967, 9.106908050553813,
+          10.5, 10.670571015489873, 10.524443478230614, 10.745628630046925, 9.877861161811809, 8.574587653866967, 9.106908050553813,
+          10.5, 10.670571015489873, 10.524443478230614, 10.745628630046925, 9.877861161811809, 8.574587653866967, 9.106908050553813]}]},
+       {"method": "add_seasonality", "values": [{"key": "name", "kind": "str", "text": "monthly"}, {"key": "period", "kind": "float", "number": 30.5},
+                                                {"key": "fourier_order", "kind": "int", "integer": 0}],
+        "refusal": {"text": "ValueError: add_seasonality: period > 0 and fourier_order >= 1"}},
+       {"method": "add_seasonality", "values": [{"key": "name", "kind": "str", "text": "monthly"}, {"key": "period", "kind": "float", "number": -1.0},
+                                                {"key": "fourier_order", "kind": "int", "integer": 3}],
+        "refusal": {"text": "ValueError: add_seasonality: period > 0 and fourier_order >= 1"}},
+       {"method": "add_seasonality", "values": [{"key": "name", "kind": "int", "integer": 1}, {"key": "period", "kind": "float", "number": 7.0},
+                                                {"key": "fourier_order", "kind": "int", "integer": 3}],
+        "refusal": {"text": "TypeError: seasonality name requires a native string"}}
+     ]},
+
+    {"name": "p3rand_streams_seed0_state_and_refusals",
+     "fixture": "capi/tests/smoke_p3rand.h:201-243 p3r_streams: RandomStream() random(size=37) answers 37 values (shape [37]; the draws' oracle bits stay C); state_dict after one call: seed 0, counter 1 (randstreams_door.mojo:384-394); gamma() without shape refused (randstreams.py:116); uniform(low=inf) refused (`_f32` :83-89); integers(5, 5) refused (:317-318)",
+     "estimator": "RandomStream",
+     "calls": [
+       {"method": "random", "values": [{"key": "size", "kind": "int", "integer": 37}], "expect": [{"of": "values", "shape": [37]}]},
+       {"method": "state_dict", "expect": [{"of": "counter", "values": [1]}, {"of": "seed", "values": [0]}]},
+       {"method": "gamma", "refusal": {"text": "TypeError: RandomStream.gamma() missing 1 required positional argument: 'shape'"}},
+       {"method": "uniform", "values": [{"key": "low", "kind": "float", "number": "inf"}],
+        "refusal": {"text": "ValueError: RandomStream.uniform: low must be finite in float32"}},
+       {"method": "integers", "values": [{"key": "low", "kind": "int", "integer": 5}, {"key": "high", "kind": "int", "integer": 5}],
+        "refusal": {"text": "ValueError: RandomStream.integers: low >= high"}}
+     ]},
+
+    {"name": "p3rand_streams_properties",
+     "fixture": "capi/tests/smoke_p3rand.h:290-331 p3r_streams: RandomStream(seed=42) twice: normal(size=(3, 4)) the same bits, shape (3, 4); integers(1, 7, size=50): 50 values in [1, 7). (permutation(10) stays C: 'each value once' is not a case check.)",
+     "estimator": "RandomStream",
+     "construct": [{"param": "seed", "kind": "int", "value": 42}],
+     "calls": [
+       {"make": {"estimator": "RandomStream", "construct": [{"param": "seed", "kind": "int", "value": 42}]}, "as": "$twin"},
+       {"method": "normal", "values": [{"key": "size", "kind": "numbers", "tuple": [3.0, 4.0]}], "as": "$a",
+        "expect": [{"of": "values", "shape": [3, 4]}]},
+       {"method": "normal", "on": "$twin", "values": [{"key": "size", "kind": "numbers", "tuple": [3.0, 4.0]}],
+        "expect": [{"of": "values", "same_as": "$a.values"}]},
+       {"method": "integers", "values": [{"key": "low", "kind": "int", "integer": 1}, {"key": "high", "kind": "int", "integer": 7},
+                                         {"key": "size", "kind": "int", "integer": 50}],
+        "expect": [{"of": "values", "shape": [50], "range": [1, 6]}]}
+     ]},
+
+    {"name": "p3rand_streams_stream_2_32",
+     "fixture": "capi/tests/smoke_p3rand.h:346-355 p3r_streams: RandomStream(stream=2**32) refused (randstreams_door.mojo:202-204)",
+     "estimator": "RandomStream",
+     "construct": [{"param": "stream", "kind": "int", "value": 4294967296}],
+     "refusal": {"text": "ValueError: RandomStream: stream must be in [0, 2**32)"}},
+
+    {"name": "p3rand_qmc_sobol_generated",
+     "fixture": "capi/tests/smoke_p3rand.h:363-395 p3r_qmc: Sobol(2, scramble=False).random(16) (its oracle bits stay C): num_generated 16; random_base2(2) after 16 points refused in scipy's balance words (randstreams_door.mojo:521-525); reset",
+     "estimator": "Sobol",
+     "construct": [{"param": "d", "kind": "int", "value": 2}, {"param": "scramble", "kind": "bool", "value": false}],
+     "calls": [
+       {"method": "random", "values": [{"key": "n", "kind": "int", "integer": 16}]},
+       {"attribute": "num_generated", "expect": [{"values": [16]}]},
+       {"method": "random_base2", "values": [{"key": "m", "kind": "int", "integer": 2}],
+        "refusal": {"text": "ValueError: The balance properties of Sobol' points require n to be a power of 2. 16 points have been previously generated, then: n=16+2**2=20. If you still want to do this, the function 'Sobol.random()' can be used."}},
+       {"method": "reset"}
+     ]},
+
+    {"name": "p3rand_qmc_sobol_d38",
+     "fixture": "capi/tests/smoke_p3rand.h:413-419 p3r_qmc: Sobol(38, scramble=False) refused at NEW (randstreams/qmc.mojo:161-162)",
+     "estimator": "Sobol",
+     "construct": [{"param": "d", "kind": "int", "value": 38}, {"param": "scramble", "kind": "bool", "value": false}],
+     "refusal": {"text": "ValueError: randstreams: Sobol needs 1 <= d <= 37, got 38"}},
+
+    {"name": "p3rand_qmc_sobol_lloyd",
+     "fixture": "capi/tests/smoke_p3rand.h:420-429 p3r_qmc: Sobol(2, optimization='lloyd') refused (randstreams_door.mojo:445-446)",
+     "estimator": "Sobol",
+     "construct": [{"param": "d", "kind": "int", "value": 2}, {"param": "optimization", "kind": "str", "value": "lloyd"}],
+     "refusal": {"text": "ValueError: Sobol: optimization must be None; 'random-cd' and 'lloyd' are not offered"}},
+
+    {"name": "p3rand_copulas_gaussian_rvs",
+     "fixture": "capi/tests/smoke_p3rand.h:475-500 p3r_copulas: GaussianCopula(corr=0.6).rvs(nobs=50, random_state=3): 100 values (nobs x k_dim) in [0, 1]; random_state 3 again the same bits; 4 other bits",
+     "estimator": "GaussianCopula",
+     "construct": [{"param": "corr", "kind": "float", "value": 0.6}],
+     "calls": [
+       {"method": "rvs", "values": [{"key": "nobs", "kind": "int", "integer": 50}, {"key": "random_state", "kind": "int", "integer": 3}], "as": "$a",
+        "expect": [{"of": "samples", "shape": [50, 2], "range": [0, 1]}]},
+       {"method": "rvs", "values": [{"key": "nobs", "kind": "int", "integer": 50}, {"key": "random_state", "kind": "int", "integer": 3}],
+        "expect": [{"of": "samples", "same_as": "$a.samples"}]},
+       {"method": "rvs", "values": [{"key": "nobs", "kind": "int", "integer": 50}, {"key": "random_state", "kind": "int", "integer": 4}],
+        "expect": [{"of": "samples", "differs_from": "$a.samples", "shape": [50, 2]}]}
+     ]},
+
+    {"name": "p3rand_copulas_scalar_corr_k3",
+     "fixture": "capi/tests/smoke_p3rand.h:503-515 p3r_copulas: GaussianCopula(corr=0.5, k_dim=3).logpdf([[0.5, 0.5, 0.5]]) refused at the call (mcrisk/mcrisk_run.mojo:391-393)",
+     "estimator": "GaussianCopula",
+     "construct": [{"param": "corr", "kind": "float", "value": 0.5}, {"param": "k_dim", "kind": "int", "value": 3}],
+     "calls": [
+       {"method": "logpdf", "arrays": [{"key": "X", "dtype": "F32", "rows": 1, "cols": 3, "data": [0.5, 0.5, 0.5]}],
+        "refusal": {"text": "ValueError: GaussianCopula.logpdf: a scalar corr needs k_dim=2"}}
+     ]},
+
+    {"name": "p3rand_copulas_not_positive_definite",
+     "fixture": "capi/tests/smoke_p3rand.h:516-530 p3r_copulas (GaussianCopula.oracle not_positive_definite): GaussianCopula(corr=[[1, .9, .9], [.9, 1, -.9], [.9, -.9, 1]], k_dim=3).logpdf([[0.5, 0.5, 0.5]]) refused (mcrisk/mcrisk_run.mojo:328-331)",
+     "estimator": "GaussianCopula",
+     "construct": [{"param": "corr", "kind": "array", "cols": 3, "value": [[1.0, 0.9, 0.9], [0.9, 1.0, -0.9], [0.9, -0.9, 1.0]]},
+                   {"param": "k_dim", "kind": "int", "value": 3}],
+     "calls": [
+       {"method": "logpdf", "arrays": [{"key": "X", "dtype": "F32", "rows": 1, "cols": 3, "data": [0.5, 0.5, 0.5]}],
+        "refusal": {"text": "ValueError: GaussianCopula.logpdf: corr is not positive definite"}}
+     ]},
+
+    {"name": "p3rand_copulas_student_t_without_df",
+     "fixture": "capi/tests/smoke_p3rand.h:531-536 p3r_copulas: StudentTCopula().rvs() refused (mcrisk_native_door.mojo:637-639)",
+     "estimator": "StudentTCopula",
+     "calls": [
+       {"method": "rvs", "refusal": {"text": "ValueError: StudentTCopula.rvs: df is required"}}
+     ]},
+
+    {"name": "p3rand_audit_size_kinds",
+     "fixture": "capi/tests/smoke_p3rand.h:575-592 p3r_audit: RandomStream().random(size=True) / random(size=2.0) refused in tuple()'s words (randstreams_door.mojo:92-101 `_shape`)",
+     "estimator": "RandomStream",
+     "calls": [
+       {"method": "random", "values": [{"key": "size", "kind": "bool", "integer": 1}], "refusal": {"text": "TypeError: 'bool' object is not iterable"}},
+       {"method": "random", "values": [{"key": "size", "kind": "float", "number": 2.0}], "refusal": {"text": "TypeError: 'float' object is not iterable"}}
+     ]},
+
+    {"name": "p3rand_audit_seed_text",
+     "fixture": "capi/tests/smoke_p3rand.h:594-617 p3r_audit: RandomStream(seed='42') draws what RandomStream(seed=42) draws (random(size=8), the same bits; `_u64` :68-80)",
+     "estimator": "RandomStream",
+     "construct": [{"param": "seed", "kind": "int", "value": 42}],
+     "calls": [
+       {"make": {"estimator": "RandomStream", "construct": [{"param": "seed", "kind": "str", "value": "42"}]}, "as": "$text"},
+       {"method": "random", "values": [{"key": "size", "kind": "int", "integer": 8}], "as": "$a", "expect": [{"of": "values", "shape": [8]}]},
+       {"method": "random", "on": "$text", "values": [{"key": "size", "kind": "int", "integer": 8}], "expect": [{"of": "values", "same_as": "$a.values"}]}
+     ]},
+
+    {"name": "p3rand_audit_seed_2_64_minus_1",
+     "fixture": "capi/tests/smoke_p3rand.h:618-651 p3r_audit: RandomStream(seed='18446744073709551615') is served: state_dict seed is its 64 bits as int64 (-1); load_state_dict(state=[-1, 0, 3] as int64 words, exact past 2**53) then state_dict: seed -1, counter 3",
+     "estimator": "RandomStream",
+     "construct": [{"param": "seed", "kind": "str", "value": "18446744073709551615"}],
+     "calls": [
+       {"method": "state_dict", "expect": [{"of": "seed", "values": [-1]}]},
+       {"method": "load_state_dict", "values": [{"key": "state", "kind": "integers", "integers": [-1, 0, 3]}]},
+       {"method": "state_dict", "expect": [{"of": "seed", "values": [-1]}, {"of": "counter", "values": [3]}]}
+     ]},
+
+    {"name": "p3rand_audit_seed_hex",
+     "fixture": "capi/tests/smoke_p3rand.h:652-655 p3r_audit: RandomStream(seed='0x10') refused (`_u64`)",
+     "estimator": "RandomStream",
+     "construct": [{"param": "seed", "kind": "str", "value": "0x10"}],
+     "refusal": {"text": "TypeError: RandomStream: seed must be an integer"}},
+
+    {"name": "p3rand_audit_seed_2_64",
+     "fixture": "capi/tests/smoke_p3rand.h:656-659 p3r_audit: RandomStream(seed='18446744073709551616') refused (`_u64`)",
+     "estimator": "RandomStream",
+     "construct": [{"param": "seed", "kind": "str", "value": "18446744073709551616"}],
+     "refusal": {"text": "ValueError: RandomStream: seed must be in [0, 2**64)"}},
+
+    {"name": "p3rand_audit_k_dim_text",
+     "fixture": "capi/tests/smoke_p3rand.h:662-680 p3r_audit: GaussianCopula(k_dim='x') constructs (parameters converted at each call, mcrisk_native_door.mojo:619 int(k_dim)); rvs() and pdf([[0.5, 0.5]]) refused in int()'s words",
+     "estimator": "GaussianCopula",
+     "construct": [{"param": "k_dim", "kind": "str", "value": "x"}],
+     "calls": [
+       {"method": "rvs", "refusal": {"text": "ValueError: invalid literal for int() with base 10: 'x'"}},
+       {"method": "pdf", "arrays": [{"key": "X", "dtype": "F32", "rows": 1, "cols": 2, "data": [0.5, 0.5]}],
+        "refusal": {"text": "ValueError: invalid literal for int() with base 10: 'x'"}}
+     ]},
+
+    {"name": "p3select_rfe_refusals_case_none",
+     "fixture": "capi/tests/smoke_p3select.h:183-198 sel_rfe_refusals_case: RFE(estimator=None) constructs and its fit on SEL_X (12 x 4), y = 3 x0 - 2 x1 + 1, refuses (prep_select_native_door.mojo:596 `prep_estimator_admit`, at FIT, never at construction)",
+     "estimator": "RFE",
+     "construct": [{"param": "estimator", "kind": "None", "value": null}],
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 4, "data": [1, 3, 2, 6, 2, 1, 7, 2, 3, 4, 1, 8, 4, 1, 8, 3, 5, 5, 2, 1, 6, 9, 8, 8, 7, 2, 1, 5, 8, 6, 8, 3, 9, 5, 2, 0, 10, 3, 8, 7, 11, 5, 4, 1, 12, 8, 5, 7]},
+                                    {"key": "y", "dtype": "F32", "rows": 12, "cols": 0, "data": [-2, 5, 2, 11, 6, 1, 18, 13, 18, 25, 24, 21]}],
+        "refusal": {"contains": "TypeError: mojolearn: RFE requires a mojolearn estimator; got NoneType"}}
+     ]},
+
+    {"name": "p3select_iterimp_case_attributes",
+     "fixture": "capi/tests/smoke_p3select.h:269-307 sel_iterimp_case: IterativeImputer() on 10 x 3 (x0 = i + 1, x1 = (7 i) % 5, x2 = x0 + x1; NaN at (1, 0), (4, 2), (7, 2)): fit_transform holds no NaN (finite); n_features_in_ 3; n_features_with_missing_ 3 (skip_complete=False: every feature); 1 <= n_iter_ <= 10; transform holds no NaN; transform of a 2-column X refused (prep_encode_cats_unpack.mojo:73). (Every observed entry kept bit for bit, and add_indicator's columns, stay C: a masked compare and a column slice.)",
+     "estimator": "IterativeImputer",
+     "calls": [
+       {"method": "fit_transform", "arrays": [{"key": "X", "dtype": "F32", "rows": 10, "cols": 3, "data": [1, 0, 1, "nan", 2, 4, 3, 4, 7, 4, 1, 5, 5, 3, "nan", 6, 0, 6, 7, 2, 9, 8, 4, "nan", 9, 1, 10, 10, 3, 13]}],
+        "expect": [{"finite": true}]},
+       {"attribute": "n_features_in_", "expect": [{"values": [3]}]},
+       {"attribute": "n_features_with_missing_", "expect": [{"values": [3]}]},
+       {"attribute": "n_iter_", "expect": [{"range": [1, 10]}]},
+       {"method": "transform", "arrays": [{"key": "X", "dtype": "F32", "rows": 10, "cols": 3, "data": [1, 0, 1, "nan", 2, 4, 3, 4, 7, 4, 1, 5, 5, 3, "nan", 6, 0, 6, 7, 2, 9, 8, 4, "nan", 9, 1, 10, 10, 3, 13]}],
+        "expect": [{"finite": true}]},
+       {"method": "transform", "arrays": [{"key": "X", "dtype": "F32", "rows": 10, "cols": 2, "data": [1, 2, 1, 2, 1, 2, 1, 2, 1, 2, 1, 2, 1, 2, 1, 2, 1, 2, 1, 2]}],
+        "refusal": {"contains": "mojolearn: X has 2 features, IterativeImputer was fitted with 3"}}
+     ]},
+
+    {"name": "p3select_iterimp_member_case_int_estimator",
+     "fixture": "capi/tests/smoke_p3select.h:363-379 sel_iterimp_member_case: IterativeImputer(estimator=5) constructs; its fit refuses before X (prep_iterimp_native_door.mojo:183-190 -> prep_native_estimator_door.mojo:83)",
+     "estimator": "IterativeImputer",
+     "construct": [{"param": "estimator", "kind": "int", "value": 5}],
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 10, "cols": 3, "data": [1, 0, 1, "nan", 2, 4, 3, 4, 7, 4, 1, 5, 5, 3, "nan", 6, 0, 6, 7, 2, 9, 8, 4, "nan", 9, 1, 10, 10, 3, 13]}],
+        "refusal": {"contains": "TypeError: mojolearn: IterativeImputer requires a mojolearn estimator; got int"}}
+     ]},
+
+    {"name": "p3seqss_nonlinear_case_ekf",
+     "fixture": "capi/tests/smoke_p3seqss.h:229-251 ssq_nonlinear_case: ExtendedKalmanFilter(observation_model='range_bearing', sensor_position=(-10.0, 0.0)) (statespace.py:307-309) filter of the docstring's three steps [[10, 0], [10.5, 0.05], [11.1, 0.1]]: means 3 x 4, covariances 3 x 16, all finite",
+     "estimator": "ExtendedKalmanFilter",
+     "construct": [{"param": "observation_model", "kind": "str", "value": "range_bearing"}, {"param": "sensor_position", "kind": "numbers", "value": [-10.0, 0.0]}],
+     "calls": [
+       {"method": "filter", "arrays": [{"key": "X", "dtype": "F32", "rows": 3, "cols": 2, "data": [10.0, 0.0, 10.5, 0.05, 11.1, 0.1]}],
+        "expect": [{"of": "filtered_state_means", "shape": [3, 4], "finite": true}, {"of": "filtered_state_covariances", "shape": [3, 16], "finite": true}]}
+     ]},
+
+    {"name": "p3seqss_nonlinear_case_ukf",
+     "fixture": "capi/tests/smoke_p3seqss.h:252-265 ssq_nonlinear_case: UnscentedKalmanFilter(transition_model='constant_turn', dt=0.5).loglikelihood([[0, 0], [0.5, 0.1], [1.0, 0.3]]) (statespace.py:417-419) is finite",
+     "estimator": "UnscentedKalmanFilter",
+     "construct": [{"param": "transition_model", "kind": "str", "value": "constant_turn"}, {"param": "dt", "kind": "float", "value": 0.5}],
+     "calls": [
+       {"method": "loglikelihood", "arrays": [{"key": "X", "dtype": "F32", "rows": 3, "cols": 2, "data": [0.0, 0.0, 0.5, 0.1, 1.0, 0.3]}],
+        "expect": [{"of": "loglikelihood", "finite": true}]}
+     ]},
+
+    {"name": "p3seqss_gaussian_hmm_case_refusals",
+     "fixture": "capi/tests/smoke_p3seqss.h:354-359, 397-406 ssq_gaussian_hmm_case: GaussianHMM(n_components=2, n_iter=20, init_params='mc').predict(SSQ_HMM_X) before fit refused (hmmlearn's check_is_fitted, seqmc_hmm_door.mojo:388); GaussianHMM(covariance_type='full') refused at fit (:196)",
+     "estimator": "GaussianHMM",
+     "construct": [{"param": "n_components", "kind": "int", "value": 2}, {"param": "n_iter", "kind": "int", "value": 20}, {"param": "init_params", "kind": "str", "value": "mc"}],
+     "calls": [
+       {"method": "predict", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 1, "data": [0.1, 0.3, 0.2, 0.15, 5.2, 4.9, 5.1, 5.0, 5.1, 4.95, 0.2, 0.1]}],
+        "refusal": {"contains": "NotFittedError: This GaussianHMM instance is not fitted yet"}},
+       {"make": {"estimator": "GaussianHMM", "construct": [{"param": "covariance_type", "kind": "str", "value": "full"}]}, "as": "$full"},
+       {"method": "fit", "on": "$full", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 1, "data": [0.1, 0.3, 0.2, 0.15, 5.2, 4.9, 5.1, 5.0, 5.1, 4.95, 0.2, 0.1]}],
+        "refusal": {"contains": "ValueError: GaussianHMM: covariance_type='full' is not available; use 'diag' or 'spherical'"}}
+     ]},
+
+    {"name": "p3seqss_categorical_hmm_case",
+     "fixture": "capi/tests/smoke_p3seqss.h:409-433 ssq_categorical_hmm_case: CategoricalHMM(n_components=2, n_iter=5, random_state=0) on the docstring's eight symbols (_seqmc_hmm.py:224-227): predict gives states in {0, 1}; predict_proba rows sum to 1 (1e-5); a negative symbol refused (seqmc_unpack.mojo:174)",
+     "estimator": "CategoricalHMM",
+     "construct": [{"param": "n_components", "kind": "int", "value": 2}, {"param": "n_iter", "kind": "int", "value": 5}, {"param": "random_state", "kind": "int", "value": 0}],
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 8, "cols": 1, "data": [0, 1, 1, 0, 2, 2, 1, 0]}]},
+       {"method": "predict", "arrays": [{"key": "X", "dtype": "F32", "rows": 8, "cols": 1, "data": [0, 1, 1, 0, 2, 2, 1, 0]}],
+        "expect": [{"in_set": [0, 1]}]},
+       {"method": "predict_proba", "arrays": [{"key": "X", "dtype": "F32", "rows": 8, "cols": 1, "data": [0, 1, 1, 0, 2, 2, 1, 0]}],
+        "expect": [{"rows_sum": 1, "tolerance": 1e-5}]},
+       {"method": "predict", "arrays": [{"key": "X", "dtype": "F32", "rows": 8, "cols": 1, "data": [0, 1, -1, 0, 2, 2, 1, 0]}],
+        "refusal": {"contains": "ValueError: CategoricalHMM: symbols must be non-negative integers below 16777216"}}
+     ]},
+
+    {"name": "p3seqss_particle_case_without_model",
+     "fixture": "capi/tests/smoke_p3seqss.h:464-469 ssq_particle_case: ParticleFilter() filter of the docstring's five observations refused: no model (seqmc_pf_door.mojo:110)",
+     "estimator": "ParticleFilter",
+     "calls": [
+       {"method": "filter", "arrays": [{"key": "X", "dtype": "F32", "rows": 5, "cols": 1, "data": [0.1, -0.3, 0.2, 0.05, -0.1]}],
+        "refusal": {"contains": "TypeError: ParticleFilter: model must be one of mojolearn.seqmc.LinearGauss, MVLinearGauss, StochVol, BearingsOnly or UserStateSpace"}}
+     ]},
+
+    {"name": "p3seqss_hmm_lengths_case_empty",
+     "fixture": "capi/tests/smoke_p3seqss.h:577-587 ssq_hmm_lengths_case: GaussianHMM(n_components=2, n_iter=20) fit on SSQ_HMM_X; score(lengths=[]) refused in the door's words (seqmc_unpack.mojo:205: 0 rows do not sum to n). (lengths=(6, 6) = the sum of the halves' scores stays C: arithmetic between outputs.)",
+     "estimator": "GaussianHMM",
+     "construct": [{"param": "n_components", "kind": "int", "value": 2}, {"param": "n_iter", "kind": "int", "value": 20}],
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 1, "data": [0.1, 0.3, 0.2, 0.15, 5.2, 4.9, 5.1, 5.0, 5.1, 4.95, 0.2, 0.1]}]},
+       {"method": "score", "values": [{"key": "lengths", "kind": "numbers", "tuple": []}],
+        "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 1, "data": [0.1, 0.3, 0.2, 0.15, 5.2, 4.9, 5.1, 5.0, 5.1, 4.95, 0.2, 0.1]}],
+        "refusal": {"contains": "ValueError: GaussianHMM: lengths array doesn't sum to 12 samples"}}
+     ]},
+
+    {"name": "p3sigspec_diffmap",
+     "fixture": "capi/tests/smoke_p3sigspec.h:314-402 p3ss_diffmap: DiffusionMap(n_comps=3, random_state=7) on the path graph of 8 nodes (weights 1.0 / 0.5 alternating): pseudotime before fit refused (cfb_spectral_door.mojo:648-649); fit_transform = embedding_ word for word, embedding_ 8 x 3 float32 and finite; eigenvalues_ 3 values, decreasing (_spectral_impl.py:793-794); a second fit the same embedding_; n_features_in_ 8; pseudotime(root=0, n_dcs=3) in [0, 1]; root=8, n_dcs=4 and n_branchings=1 refused (:642-666); a negative entry and an 8 x 7 X refused at fit (:541-545). (The first eigenvalue 1 within 1e-4 and the pseudotime's root 0 / maximum 1 stay C: one element of an output.)",
+     "estimator": "DiffusionMap",
+     "construct": [{"param": "n_comps", "kind": "int", "value": 3}, {"param": "random_state", "kind": "int", "value": 7}],
+     "calls": [
+       {"method": "pseudotime", "values": [{"key": "root", "kind": "int", "integer": 0}],
+        "refusal": {"text": "NotFittedError: This DiffusionMap instance is not fitted yet. Call 'fit' with appropriate arguments before using pseudotime."}},
+       {"method": "fit_transform", "arrays": [{"key": "X", "dtype": "F32", "rows": 8, "cols": 8, "data": [
+          0, 1, 0, 0, 0, 0, 0, 0,   1, 0, 0.5, 0, 0, 0, 0, 0,   0, 0.5, 0, 1, 0, 0, 0, 0,   0, 0, 1, 0, 0.5, 0, 0, 0,
+          0, 0, 0, 0.5, 0, 1, 0, 0,   0, 0, 0, 0, 1, 0, 0.5, 0,   0, 0, 0, 0, 0, 0.5, 0, 1,   0, 0, 0, 0, 0, 0, 1, 0]}], "as": "$first"},
+       {"attribute": "embedding_", "as": "$embedding", "expect": [{"same_as": "$first", "shape": [8, 3], "dtype": "F32", "finite": true}]},
+       {"attribute": "eigenvalues_", "expect": [{"shape": [3], "monotone": "down"}]},
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 8, "cols": 8, "data": [
+          0, 1, 0, 0, 0, 0, 0, 0,   1, 0, 0.5, 0, 0, 0, 0, 0,   0, 0.5, 0, 1, 0, 0, 0, 0,   0, 0, 1, 0, 0.5, 0, 0, 0,
+          0, 0, 0, 0.5, 0, 1, 0, 0,   0, 0, 0, 0, 1, 0, 0.5, 0,   0, 0, 0, 0, 0, 0.5, 0, 1,   0, 0, 0, 0, 0, 0, 1, 0]}]},
+       {"attribute": "embedding_", "expect": [{"same_as": "$first"}]},
+       {"attribute": "n_features_in_", "expect": [{"values": [8]}]},
+       {"method": "pseudotime", "values": [{"key": "root", "kind": "int", "integer": 0}, {"key": "n_dcs", "kind": "int", "integer": 3}],
+        "expect": [{"range": [0, 1]}]},
+       {"method": "pseudotime", "values": [{"key": "root", "kind": "int", "integer": 8}],
+        "refusal": {"text": "ValueError: diffusion_pseudotime: root=8 is not a cell of the map (it has 8)"}},
+       {"method": "pseudotime", "values": [{"key": "root", "kind": "int", "integer": 0}, {"key": "n_dcs", "kind": "int", "integer": 4}],
+        "refusal": {"text": "ValueError: diffusion_pseudotime: n_dcs=4 must be in [1, 3], the map's components; compute the map with more components first"}},
+       {"method": "pseudotime", "values": [{"key": "root", "kind": "int", "integer": 0}, {"key": "n_branchings", "kind": "int", "integer": 1}],
+        "refusal": {"text": "NotImplementedError: diffusion_pseudotime: n_branchings=1 (branch detection, Scanpy's tl.dpt n_branchings > 0) is not implemented; pass 0"}},
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 8, "cols": 8, "data": [
+          0, -1, 0, 0, 0, 0, 0, 0,   -1, 0, 0.5, 0, 0, 0, 0, 0,   0, 0.5, 0, 1, 0, 0, 0, 0,   0, 0, 1, 0, 0.5, 0, 0, 0,
+          0, 0, 0, 0.5, 0, 1, 0, 0,   0, 0, 0, 0, 1, 0, 0.5, 0,   0, 0, 0, 0, 0, 0.5, 0, 1,   0, 0, 0, 0, 0, 0, 1, 0]}],
+        "refusal": {"text": "ValueError: mojolearn DiffusionMap: the connectivity matrix has a negative entry"}},
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 8, "cols": 7, "data": [
+          0, 1, 0, 0, 0, 0, 0, 0,   1, 0, 0.5, 0, 0, 0, 0, 0,   0, 0.5, 0, 1, 0, 0, 0, 0,   0, 0, 1, 0, 0.5, 0, 0, 0,
+          0, 0, 0, 0.5, 0, 1, 0, 0,   0, 0, 0, 0, 1, 0, 0.5, 0,   0, 0, 0, 0, 0, 0.5, 0, 1]}],
+        "refusal": {"text": "mojolearn DiffusionMap: with affinity='precomputed', X must be a square affinity matrix or a SciPy sparse matrix, got shape (8, 7)"}}
+     ]},
+
+    {"name": "p3sigspec_diffmap_n_comps_8",
+     "fixture": "capi/tests/smoke_p3sigspec.h:403-410 p3ss_diffmap: DiffusionMap(n_comps=8, random_state=0) on the 8-node path graph refused at fit (cfb_spectral_door.mojo:543-545)",
+     "estimator": "DiffusionMap",
+     "construct": [{"param": "n_comps", "kind": "int", "value": 8}, {"param": "random_state", "kind": "int", "value": 0}],
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 8, "cols": 8, "data": [
+          0, 1, 0, 0, 0, 0, 0, 0,   1, 0, 0.5, 0, 0, 0, 0, 0,   0, 0.5, 0, 1, 0, 0, 0, 0,   0, 0, 1, 0, 0.5, 0, 0, 0,
+          0, 0, 0, 0.5, 0, 1, 0, 0,   0, 0, 0, 0, 1, 0, 0.5, 0,   0, 0, 0, 0, 0, 0.5, 0, 1,   0, 0, 0, 0, 0, 0, 1, 0]}],
+        "refusal": {"text": "ValueError: mojolearn DiffusionMap: n_comps=8 must be below the number of nodes (8)"}}
+     ]},
+
+    {"name": "p3sigspec_diffmap_closed_form_1",
+     "fixture": "capi/tests/smoke_p3sigspec.h:411-436 p3ss_diffmap CLOSED FORM: the path 0 - 1 - 2 with unit weights; Scanpy's symmetric operator is (1 / sqrt 2) A(P3), eigenvalues exactly 1, 0, -1; DiffusionMap(n_comps=1, random_state=0): eigenvalues_ [1] within 1e-4 (Lanczos on the full space)",
+     "estimator": "DiffusionMap",
+     "construct": [{"param": "n_comps", "kind": "int", "value": 1}, {"param": "random_state", "kind": "int", "value": 0}],
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 3, "cols": 3, "data": [0, 1, 0, 1, 0, 1, 0, 1, 0]}]},
+       {"attribute": "eigenvalues_", "expect": [{"values": [1.0], "tolerance": 1e-4}]}
+     ]},
+
+    {"name": "p3sigspec_diffmap_closed_form_2",
+     "fixture": "capi/tests/smoke_p3sigspec.h:411-436 p3ss_diffmap CLOSED FORM: as above with DiffusionMap(n_comps=2, random_state=0) (k = n - 1: the direct dense eigensolve): eigenvalues_ [1, 0] within 1e-4",
+     "estimator": "DiffusionMap",
+     "construct": [{"param": "n_comps", "kind": "int", "value": 2}, {"param": "random_state", "kind": "int", "value": 0}],
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 3, "cols": 3, "data": [0, 1, 0, 1, 0, 1, 0, 1, 0]}]},
+       {"attribute": "eigenvalues_", "expect": [{"values": [1.0, 0.0], "tolerance": 1e-4}]}
+     ]},
+
+    {"name": "p3sigspec_pelt_model_rbf",
+     "fixture": "capi/tests/smoke_p3sigspec.h:471-482 p3ss_pelt: Pelt(model='RBF') fit on [0 x 6, 3 x 6] refused (signal_door.mojo:2010)",
+     "estimator": "Pelt",
+     "construct": [{"param": "model", "kind": "str", "value": "RBF"}],
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 1, "data": [0, 0, 0, 0, 0, 0, 3, 3, 3, 3, 3, 3]}],
+        "refusal": {"text": "ValueError: mojolearn.signal.Pelt: model='rbf' is not available; use model='l2'"}}
+     ]},
+
+    {"name": "p3sigspec_pelt_refusals",
+     "fixture": "capi/tests/smoke_p3sigspec.h:483-500 p3ss_pelt: Pelt().predict(pen=1.0) before fit refused (signal_door.mojo:2030); fit_predict without pen refused in Python's binding words (_signal_api.py:1043); after fit on [0 x 6, 3 x 6], predict(pen=-1.0) refused (:2036)",
+     "estimator": "Pelt",
+     "calls": [
+       {"method": "predict", "values": [{"key": "pen", "kind": "float", "number": 1.0}],
+        "refusal": {"text": "ValueError: Pelt.predict: call fit(signal) first"}},
+       {"method": "fit_predict", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 1, "data": [0, 0, 0, 0, 0, 0, 3, 3, 3, 3, 3, 3]}],
+        "refusal": {"text": "TypeError: Pelt.fit_predict() missing 1 required positional argument: 'pen'"}},
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 1, "data": [0, 0, 0, 0, 0, 0, 3, 3, 3, 3, 3, 3]}]},
+       {"method": "predict", "values": [{"key": "pen", "kind": "float", "number": -1.0}],
+        "refusal": {"text": "ValueError: mojolearn.signal.Pelt.predict: pen must be a non-negative number"}}
+     ]},
+
+    {"name": "p3sigspec_wavelet_packet_db20",
+     "fixture": "capi/tests/smoke_p3sigspec.h:634-642 p3ss_wavelet_packet: WaveletPacket(wavelet='db20') refused at construction (signal_door.mojo:1454-1458)",
+     "estimator": "WaveletPacket",
+     "construct": [{"param": "wavelet", "kind": "str", "value": "db20"}],
+     "refusal": {"text": "ValueError: mojolearn.signal.WaveletPacket: the wavelet 'db20' is not available (its filter is not derived here); the discrete wavelets are haar, db1 .. db8, sym2 and sym3"}},
+
+    {"name": "p3sigspec_wavelet_packet_foo",
+     "fixture": "capi/tests/smoke_p3sigspec.h:643-646 p3ss_wavelet_packet: WaveletPacket(wavelet='foo') refused at construction in PyWavelets' words",
+     "estimator": "WaveletPacket",
+     "construct": [{"param": "wavelet", "kind": "str", "value": "foo"}],
+     "refusal": {"text": "ValueError: Unknown wavelet name 'foo', check wavelist() for the list of available builtin wavelets."}},
+
+    {"name": "p3sigspec_sht_mmax",
+     "fixture": "capi/tests/smoke_p3sigspec.h:747-753 p3ss_sht: RealSHT(nlat=6, nlon=12, mmax=8) refused at construction (x_fft/fft_door_plan.mojo:315-333)",
+     "estimator": "RealSHT",
+     "construct": [{"param": "nlat", "kind": "int", "value": 6}, {"param": "nlon", "kind": "int", "value": 12}, {"param": "mmax", "kind": "int", "value": 8}],
+     "refusal": {"text": "ValueError: mojolearn.fft: mmax must be between 1 and nlon // 2 + 1 = 7, got 8"}},
+
+    {"name": "p3sigspec_sht_nlat_0",
+     "fixture": "capi/tests/smoke_p3sigspec.h:754-756 p3ss_sht: RealSHT(nlat=0, nlon=12) refused at construction",
+     "estimator": "RealSHT",
+     "construct": [{"param": "nlat", "kind": "int", "value": 0}, {"param": "nlon", "kind": "int", "value": 12}],
+     "refusal": {"text": "ValueError: mojolearn.fft: nlat and nlon must be positive, got 0 and 12"}},
+
+    {"name": "p3split_kfold",
+     "fixture": "capi/tests/smoke_p3split.h:219-223 p3s_kfold: KFold(n_splits=3).get_n_splits() without X is 3; split() without X refused in the door's words for a sample count of None (msel_inputs_unpack.mojo:275)",
+     "estimator": "KFold",
+     "construct": [{"param": "n_splits", "kind": "int", "value": 3}],
+     "calls": [
+       {"method": "get_n_splits", "expect": [{"of": "n_splits", "values": [3]}]},
+       {"method": "split", "refusal": {"text": "TypeError: model selection requires an ordinary sample container; Python protocols cannot execute"}}
+     ]},
+
+    {"name": "p3split_kfold_n_splits_1",
+     "fixture": "capi/tests/smoke_p3split.h:230-235 p3s_kfold: KFold(n_splits=1) refused at construction (msel_split_door.mojo:281-300)",
+     "estimator": "KFold",
+     "construct": [{"param": "n_splits", "kind": "int", "value": 1}],
+     "refusal": {"text": "k-fold cross-validation requires at least one train/test split by setting n_splits=2 or more, got n_splits=1."}},
+
+    {"name": "p3split_kfold_random_state_unshuffled",
+     "fixture": "capi/tests/smoke_p3split.h:236-240 p3s_kfold: KFold(n_splits=3, shuffle=False, random_state=0) refused at construction",
+     "estimator": "KFold",
+     "construct": [{"param": "n_splits", "kind": "int", "value": 3}, {"param": "shuffle", "kind": "bool", "value": false}, {"param": "random_state", "kind": "int", "value": 0}],
+     "refusal": {"text": "Setting a random_state has no effect since shuffle is False. You should leave random_state to its default (None), or set shuffle=True."}},
+
+    {"name": "p3split_kfold_shuffle_int",
+     "fixture": "capi/tests/smoke_p3split.h:241-243 p3s_kfold: KFold(n_splits=3, shuffle=0) (an int) refused at construction",
+     "estimator": "KFold",
+     "construct": [{"param": "n_splits", "kind": "int", "value": 3}, {"param": "shuffle", "kind": "int", "value": 0}],
+     "refusal": {"text": "TypeError: shuffle must be True or False"}},
+
+    {"name": "p3split_stratified_refusals",
+     "fixture": "capi/tests/smoke_p3split.h:319-325 p3s_stratified: StratifiedKFold(n_splits=3).split(y=[0, 0, 1, 1] int32) refused (every class below 3); split() without y refused",
+     "estimator": "StratifiedKFold",
+     "construct": [{"param": "n_splits", "kind": "int", "value": 3}],
+     "calls": [
+       {"method": "split", "arrays": [{"key": "y", "dtype": "I32", "rows": 4, "cols": 0, "data": [0, 0, 1, 1]}],
+        "refusal": {"contains": "cannot be greater than the number of members in each class"}},
+       {"method": "split", "refusal": {"text": "The 'y' parameter should not be None."}}
+     ]},
+
+    {"name": "p3split_groups_group_kfold_without_groups",
+     "fixture": "capi/tests/smoke_p3split.h:344-345 p3s_groups: GroupKFold(n_splits=2).split(X of 10 rows) without groups refused",
+     "estimator": "GroupKFold",
+     "construct": [{"param": "n_splits", "kind": "int", "value": 2}],
+     "calls": [
+       {"method": "split", "arrays": [{"key": "X", "dtype": "F32", "rows": 10, "cols": 0, "data": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]}],
+        "refusal": {"text": "The 'groups' parameter should not be None."}}
+     ]},
+
+    {"name": "p3split_groups_group_kfold_3_of_2",
+     "fixture": "capi/tests/smoke_p3split.h:352-359 p3s_groups: GroupKFold(n_splits=3).split(X of 4 rows, groups=[0, 0, 1, 1]) refused",
+     "estimator": "GroupKFold",
+     "construct": [{"param": "n_splits", "kind": "int", "value": 3}],
+     "calls": [
+       {"method": "split", "values": [{"key": "groups", "kind": "numbers", "tuple": [0, 0, 1, 1]}],
+        "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 0, "data": [0, 1, 2, 3]}],
+        "refusal": {"contains": "Cannot have number of splits n_splits=3 greater than the number of groups"}}
+     ]},
+
+    {"name": "p3split_groups_leave_one_group_out",
+     "fixture": "capi/tests/smoke_p3split.h:361-380 p3s_groups: LeaveOneGroupOut().get_n_splits(groups=[2, 0, 2, 1, 0, 0, 3, 1]) is 4, and of the TEXT groups c a c b a a d b (chr(31)-joined) 4; split of one TEXT group ('a', 'a'; X of 2 rows) refused",
+     "estimator": "LeaveOneGroupOut",
+     "calls": [
+       {"method": "get_n_splits", "values": [{"key": "groups", "kind": "numbers", "tuple": [2, 0, 2, 1, 0, 0, 3, 1]}],
+        "expect": [{"of": "n_splits", "values": [4]}]},
+       {"method": "get_n_splits", "values": [{"key": "groups", "kind": "str", "text": "c\u001fa\u001fc\u001fb\u001fa\u001fa\u001fd\u001fb"}],
+        "expect": [{"of": "n_splits", "values": [4]}]},
+       {"method": "split", "values": [{"key": "groups", "kind": "str", "text": "a\u001fa"}],
+        "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 0, "data": [0, 1]}],
+        "refusal": {"contains": "fewer than 2 unique groups"}}
+     ]},
+
+    {"name": "p3split_rows_leave_one_out",
+     "fixture": "capi/tests/smoke_p3split.h:407-409 p3s_rows: LeaveOneOut().get_n_splits(X of 4 rows) is 4; without X refused",
+     "estimator": "LeaveOneOut",
+     "calls": [
+       {"method": "get_n_splits", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 0, "data": [0, 1, 2, 3]}],
+        "expect": [{"of": "n_splits", "values": [4]}]},
+       {"method": "get_n_splits", "refusal": {"text": "The 'X' parameter should not be None."}}
+     ]},
+
+    {"name": "p3split_rows_leave_p_out_2",
+     "fixture": "capi/tests/smoke_p3split.h:420-424 p3s_rows (LeavePOut.oracle n5_p2): LeavePOut(p=2).get_n_splits(X of 5 rows) is 10",
+     "estimator": "LeavePOut",
+     "construct": [{"param": "p", "kind": "int", "value": 2}],
+     "calls": [
+       {"method": "get_n_splits", "arrays": [{"key": "X", "dtype": "F32", "rows": 5, "cols": 0, "data": [0, 1, 2, 3, 4]}],
+        "expect": [{"of": "n_splits", "values": [10]}]}
+     ]},
+
+    {"name": "p3split_rows_leave_p_out_3_of_3",
+     "fixture": "capi/tests/smoke_p3split.h:425-430 p3s_rows (LeavePOut.oracle p_at_n_refused): LeavePOut(p=3).split(X of 3 rows) refused",
+     "estimator": "LeavePOut",
+     "construct": [{"param": "p", "kind": "int", "value": 3}],
+     "calls": [
+       {"method": "split", "arrays": [{"key": "X", "dtype": "F32", "rows": 3, "cols": 0, "data": [0, 1, 2]}],
+        "refusal": {"text": "p=3 must be strictly less than the number of samples=3"}}
+     ]},
+
+    {"name": "p3split_rows_time_series_5_of_3",
+     "fixture": "capi/tests/smoke_p3split.h:443-449 p3s_rows (TimeSeriesSplit.oracle too_many_folds_refused): TimeSeriesSplit(n_splits=5).split(X of 3 rows) refused",
+     "estimator": "TimeSeriesSplit",
+     "construct": [{"param": "n_splits", "kind": "int", "value": 5}],
+     "calls": [
+       {"method": "split", "arrays": [{"key": "X", "dtype": "F32", "rows": 3, "cols": 0, "data": [0, 1, 2]}],
+        "refusal": {"contains": "Cannot have number of folds=6 greater than the number of samples=3"}}
+     ]},
+
+    {"name": "p3split_rows_predefined",
+     "fixture": "capi/tests/smoke_p3split.h:451-464 p3s_rows (PredefinedSplit.oracle with_minus_one): PredefinedSplit(test_fold=[0, 1, -1, 1, 2, 0, -1, 2, 2]).get_n_splits() is 3",
+     "estimator": "PredefinedSplit",
+     "construct": [{"param": "test_fold", "kind": "numbers", "value": [0, 1, -1, 1, 2, 0, -1, 2, 2]}],
+     "calls": [
+       {"method": "get_n_splits", "expect": [{"of": "n_splits", "values": [3]}]}
+     ]},
+
+    {"name": "p3split_shuffle_split_n_splits",
+     "fixture": "capi/tests/smoke_p3split.h:476-483 p3s_shuffle: ShuffleSplit(n_splits=3, random_state=0).get_n_splits() is 3",
+     "estimator": "ShuffleSplit",
+     "construct": [{"param": "n_splits", "kind": "int", "value": 3}, {"param": "random_state", "kind": "int", "value": 0}],
+     "calls": [
+       {"method": "get_n_splits", "expect": [{"of": "n_splits", "values": [3]}]}
+     ]},
+
+    {"name": "p3split_shuffle_split_sum_over_n",
+     "fixture": "capi/tests/smoke_p3split.h:490-498 p3s_shuffle (ShuffleSplit.oracle sum_over_n): ShuffleSplit(n_splits=2, test_size=6, train_size=6).split(X of 10 rows) refused",
+     "estimator": "ShuffleSplit",
+     "construct": [{"param": "n_splits", "kind": "int", "value": 2}, {"param": "test_size", "kind": "int", "value": 6}, {"param": "train_size", "kind": "int", "value": 6}],
+     "calls": [
+       {"method": "split", "arrays": [{"key": "X", "dtype": "F32", "rows": 10, "cols": 0, "data": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]}],
+        "refusal": {"contains": "The sum of train_size and test_size = 12"}}
+     ]},
+
+    {"name": "p3split_shuffle_repeated_kfold_n_splits",
+     "fixture": "capi/tests/smoke_p3split.h:509-513 p3s_shuffle: RepeatedKFold(n_splits=2, n_repeats=2, random_state=0).get_n_splits() is 4",
+     "estimator": "RepeatedKFold",
+     "construct": [{"param": "n_splits", "kind": "int", "value": 2}, {"param": "n_repeats", "kind": "int", "value": 2}, {"param": "random_state", "kind": "int", "value": 0}],
+     "calls": [
+       {"method": "get_n_splits", "expect": [{"of": "n_splits", "values": [4]}]}
+     ]},
+
+    {"name": "p3split_shuffle_repeated_kfold_n_splits_1",
+     "fixture": "capi/tests/smoke_p3split.h:516-522 p3s_shuffle: RepeatedKFold(n_splits=1, n_repeats=2, random_state=0) constructs (n_splits checked at split, msel_split_door.mojo:1113); split(X of 6 rows) refused",
+     "estimator": "RepeatedKFold",
+     "construct": [{"param": "n_splits", "kind": "int", "value": 1}, {"param": "n_repeats", "kind": "int", "value": 2}, {"param": "random_state", "kind": "int", "value": 0}],
+     "calls": [
+       {"method": "split", "arrays": [{"key": "X", "dtype": "F32", "rows": 6, "cols": 0, "data": [0, 1, 2, 3, 4, 5]}],
+        "refusal": {"text": "k-fold cross-validation requires at least one train/test split by setting n_splits=2 or more, got n_splits=1."}}
+     ]},
+
+    {"name": "p3split_shuffle_repeated_kfold_n_repeats_0",
+     "fixture": "capi/tests/smoke_p3split.h:523-526 p3s_shuffle: RepeatedKFold(n_splits=1, n_repeats=0) refused at construction (msel_split_door.mojo:349-351)",
+     "estimator": "RepeatedKFold",
+     "construct": [{"param": "n_splits", "kind": "int", "value": 1}, {"param": "n_repeats", "kind": "int", "value": 0}],
+     "refusal": {"text": "Number of repetitions must be greater than 0."}},
+
+    {"name": "p3split_stored_values_leave_p_out_text",
+     "fixture": "capi/tests/smoke_p3split.h:666-673 p3s_stored_values: LeavePOut(p='a') is made (Python stores it); split(X of 4 rows) refused comparing n <= p (msel_split_door.mojo:767-768); get_n_splits(X of 4 rows) refused comparing p < 0 (:1348)",
+     "estimator": "LeavePOut",
+     "construct": [{"param": "p", "kind": "str", "value": "a"}],
+     "calls": [
+       {"method": "split", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 0, "data": [0, 1, 2, 3]}],
+        "refusal": {"text": "TypeError: '<=' not supported between instances of 'int' and 'str'"}},
+       {"method": "get_n_splits", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 0, "data": [0, 1, 2, 3]}],
+        "refusal": {"text": "TypeError: '<' not supported between instances of 'str' and 'int'"}}
+     ]},
+
+    {"name": "p3split_stored_values_leave_p_out_none",
+     "fixture": "capi/tests/smoke_p3split.h:674-678 p3s_stored_values: LeavePOut(p=None).split(X of 4 rows) refused",
+     "estimator": "LeavePOut",
+     "construct": [{"param": "p", "kind": "None", "value": null}],
+     "calls": [
+       {"method": "split", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 0, "data": [0, 1, 2, 3]}],
+        "refusal": {"text": "TypeError: '<=' not supported between instances of 'int' and 'NoneType'"}}
+     ]},
+
+    {"name": "p3split_stored_values_leave_p_out_float",
+     "fixture": "capi/tests/smoke_p3split.h:690-696 p3s_stored_values: LeavePOut(p=2.0).get_n_splits(X of 5 rows) refused (math.comb of a float, :1350); LeavePOut(p=4.0).split(X of 4 rows) refused, the float printed as Python's str. (p=2.0's split of 5 rows into C(5, 2) = 10 splits stays C: the pairs form's field count.)",
+     "estimator": "LeavePOut",
+     "construct": [{"param": "p", "kind": "float", "value": 2.0}],
+     "calls": [
+       {"method": "get_n_splits", "arrays": [{"key": "X", "dtype": "F32", "rows": 5, "cols": 0, "data": [0, 1, 2, 3, 4]}],
+        "refusal": {"text": "TypeError: 'float' object cannot be interpreted as an integer"}},
+       {"make": {"estimator": "LeavePOut", "construct": [{"param": "p", "kind": "float", "value": 4.0}]}, "as": "$four"},
+       {"method": "split", "on": "$four", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 0, "data": [0, 1, 2, 3]}],
+        "refusal": {"text": "p=4.0 must be strictly less than the number of samples=4"}}
+     ]},
+
+    {"name": "p3split_stored_values_leave_p_out_overflow",
+     "fixture": "capi/tests/smoke_p3split.h:703-706 p3s_stored_values: LeavePOut(p=35).get_n_splits(X of 70 rows): C(70, 35) > 2**63 - 1 refused in words. (C(66, 33) = 7219428434016265740 exactly stays C: an int64 past 2**53.)",
+     "estimator": "LeavePOut",
+     "construct": [{"param": "p", "kind": "int", "value": 35}],
+     "calls": [
+       {"method": "get_n_splits", "arrays": [{"key": "X", "dtype": "F32", "rows": 70, "cols": 0, "data": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69]}],
+        "refusal": {"contains": "past 2**63 - 1"}}
+     ]},
+
+    {"name": "p3split_stored_values_leave_p_groups_out",
+     "fixture": "capi/tests/smoke_p3split.h:707-722 p3s_stored_values: LeavePGroupsOut over groups [2, 0, 1, 2] (X of 4 rows): n_groups=3.0 refused by `n_groups >= m` first, its float printed (:890-893); n_groups=1.5 refused by operator.index (:897); n_groups='1' refused comparing str and int",
+     "estimator": "LeavePGroupsOut",
+     "construct": [{"param": "n_groups", "kind": "float", "value": 3.0}],
+     "calls": [
+       {"method": "split", "values": [{"key": "groups", "kind": "numbers", "tuple": [2, 0, 1, 2]}],
+        "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 0, "data": [0, 1, 2, 3]}],
+        "refusal": {"text": "The groups parameter contains fewer than (or equal to) n_groups (3.0) numbers of unique groups ([0, 1, 2])."}},
+       {"make": {"estimator": "LeavePGroupsOut", "construct": [{"param": "n_groups", "kind": "float", "value": 1.5}]}, "as": "$half"},
+       {"method": "split", "on": "$half", "values": [{"key": "groups", "kind": "numbers", "tuple": [2, 0, 1, 2]}],
+        "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 0, "data": [0, 1, 2, 3]}],
+        "refusal": {"text": "TypeError: 'float' object cannot be interpreted as an integer"}},
+       {"make": {"estimator": "LeavePGroupsOut", "construct": [{"param": "n_groups", "kind": "str", "value": "1"}]}, "as": "$text"},
+       {"method": "split", "on": "$text", "values": [{"key": "groups", "kind": "numbers", "tuple": [2, 0, 1, 2]}],
+        "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 0, "data": [0, 1, 2, 3]}],
+        "refusal": {"text": "TypeError: '>=' not supported between instances of 'str' and 'int'"}}
+     ]},
+
+    {"name": "p3split_stored_values_repeated_kfold_bool",
+     "fixture": "capi/tests/smoke_p3split.h:723-727 p3s_stored_values: RepeatedKFold(n_repeats=True) refused at construction (msel_is_int_arg refuses a bool: msel_split_door.mojo:349-351, msel_common_door.mojo:160-162)",
+     "estimator": "RepeatedKFold",
+     "construct": [{"param": "n_repeats", "kind": "bool", "value": true}],
+     "refusal": {"text": "Number of repetitions must be greater than 0."}},
+
+    {"name": "p3surv_competing_fine_gray",
+     "fixture": "capi/tests/smoke_p3surv.h:598-631 p3sv_competing: FineGrayFitter() on the docstring's data (survx.py:227-230: x [0.1, 0.7, 0.3, 0.9, 0.5, 0.2], durations 2 .. 7, event_observed [1, 2, 1, 0, 1, 2], event_of_interest 1.0): params_ of shape (1,) and finite; predict_cumulative_incidence(x) in [0, 1]; a second fit the same params_ bits. (Each column nondecreasing in time stays C: a per-column property.)",
+     "estimator": "FineGrayFitter",
+     "calls": [
+       {"method": "fit", "values": [{"key": "event_observed", "kind": "numbers", "tuple": [1, 2, 1, 0, 1, 2]}, {"key": "event_of_interest", "kind": "float", "number": 1.0}],
+        "arrays": [{"key": "X", "dtype": "F64", "rows": 6, "cols": 1, "data": [0.1, 0.7, 0.3, 0.9, 0.5, 0.2]}, {"key": "y", "dtype": "F64", "rows": 6, "cols": 0, "data": [2, 3, 4, 5, 6, 7]}]},
+       {"attribute": "params_", "as": "$params", "expect": [{"shape": [1], "finite": true}]},
+       {"method": "predict_cumulative_incidence", "arrays": [{"key": "X", "dtype": "F64", "rows": 6, "cols": 1, "data": [0.1, 0.7, 0.3, 0.9, 0.5, 0.2]}],
+        "expect": [{"of": "incidence", "range": [0, 1]}]},
+       {"make": {"estimator": "FineGrayFitter", "construct": []}, "as": "$twin"},
+       {"method": "fit", "on": "$twin", "values": [{"key": "event_observed", "kind": "numbers", "tuple": [1, 2, 1, 0, 1, 2]}, {"key": "event_of_interest", "kind": "float", "number": 1.0}],
+        "arrays": [{"key": "X", "dtype": "F64", "rows": 6, "cols": 1, "data": [0.1, 0.7, 0.3, 0.9, 0.5, 0.2]}, {"key": "y", "dtype": "F64", "rows": 6, "cols": 0, "data": [2, 3, 4, 5, 6, 7]}]},
+       {"attribute": "params_", "on": "$twin", "expect": [{"same_as": "$params"}]}
+     ]},
+
+    {"name": "p3surv_competing_cause_specific",
+     "fixture": "capi/tests/smoke_p3surv.h:632-662 p3sv_competing: CauseSpecificCoxFitter() on the docstring's data (survx.py:380-383, event_observed [1, 2, 1, 0, 2, 1]): params_ 2 x 1; event_observed of no event refused (survx/cr_run.mojo:278-280). (The two causes' incidences summing to at most one stays C: arithmetic between rows.)",
+     "estimator": "CauseSpecificCoxFitter",
+     "calls": [
+       {"method": "fit", "values": [{"key": "event_observed", "kind": "numbers", "tuple": [1, 2, 1, 0, 2, 1]}],
+        "arrays": [{"key": "X", "dtype": "F64", "rows": 6, "cols": 1, "data": [0.1, 0.7, 0.3, 0.9, 0.5, 0.2]}, {"key": "y", "dtype": "F64", "rows": 6, "cols": 0, "data": [2, 3, 4, 5, 6, 7]}]},
+       {"attribute": "params_", "expect": [{"shape": [2, 1]}]},
+       {"make": {"estimator": "CauseSpecificCoxFitter", "construct": []}, "as": "$empty"},
+       {"method": "fit", "on": "$empty", "values": [{"key": "event_observed", "kind": "numbers", "tuple": [0, 0, 0, 0, 0, 0]}],
+        "arrays": [{"key": "X", "dtype": "F64", "rows": 6, "cols": 1, "data": [0.1, 0.7, 0.3, 0.9, 0.5, 0.2]}, {"key": "y", "dtype": "F64", "rows": 6, "cols": 0, "data": [2, 3, 4, 5, 6, 7]}],
+        "refusal": {"text": "ValueError: CauseSpecificCoxFitter: event_observed holds no event (every code is 0)"}}
+     ]},
+
+    {"name": "p3surv_aft_weibull",
+     "fixture": "capi/tests/smoke_p3surv.h:666-693 p3sv_aft: WeibullAFTFitter() on the docstring's data (survx.py:677-679: x [0.1, 0.7, 0.3, 0.9, 0.5], durations 2 .. 6): params_ of 3 values; predict_median: 5 finite values above 0; a second fit the same params_ bits",
+     "estimator": "WeibullAFTFitter",
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F64", "rows": 5, "cols": 1, "data": [0.1, 0.7, 0.3, 0.9, 0.5]}, {"key": "y", "dtype": "F64", "rows": 5, "cols": 0, "data": [2.0, 3.0, 4.0, 5.0, 6.0]}]},
+       {"attribute": "params_", "as": "$params", "expect": [{"shape": [3]}]},
+       {"method": "predict_median", "arrays": [{"key": "X", "dtype": "F64", "rows": 5, "cols": 1, "data": [0.1, 0.7, 0.3, 0.9, 0.5]}],
+        "expect": [{"of": "median", "shape": [5], "finite": true, "range": [5e-324, "inf"]}]},
+       {"make": {"estimator": "WeibullAFTFitter", "construct": []}, "as": "$twin"},
+       {"method": "fit", "on": "$twin", "arrays": [{"key": "X", "dtype": "F64", "rows": 5, "cols": 1, "data": [0.1, 0.7, 0.3, 0.9, 0.5]}, {"key": "y", "dtype": "F64", "rows": 5, "cols": 0, "data": [2.0, 3.0, 4.0, 5.0, 6.0]}]},
+       {"attribute": "params_", "on": "$twin", "expect": [{"same_as": "$params"}]}
+     ]},
+
+    {"name": "p3surv_aft_exponential",
+     "fixture": "capi/tests/smoke_p3surv.h:666-693 p3sv_aft: ExponentialAFTFitter() on the same data (survx.py:693-695): params_ of 2 values; predict_median 5 finite values above 0; two fits the same params_ bits",
+     "estimator": "ExponentialAFTFitter",
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F64", "rows": 5, "cols": 1, "data": [0.1, 0.7, 0.3, 0.9, 0.5]}, {"key": "y", "dtype": "F64", "rows": 5, "cols": 0, "data": [2.0, 3.0, 4.0, 5.0, 6.0]}]},
+       {"attribute": "params_", "as": "$params", "expect": [{"shape": [2]}]},
+       {"method": "predict_median", "arrays": [{"key": "X", "dtype": "F64", "rows": 5, "cols": 1, "data": [0.1, 0.7, 0.3, 0.9, 0.5]}],
+        "expect": [{"of": "median", "shape": [5], "finite": true, "range": [5e-324, "inf"]}]},
+       {"make": {"estimator": "ExponentialAFTFitter", "construct": []}, "as": "$twin"},
+       {"method": "fit", "on": "$twin", "arrays": [{"key": "X", "dtype": "F64", "rows": 5, "cols": 1, "data": [0.1, 0.7, 0.3, 0.9, 0.5]}, {"key": "y", "dtype": "F64", "rows": 5, "cols": 0, "data": [2.0, 3.0, 4.0, 5.0, 6.0]}]},
+       {"attribute": "params_", "on": "$twin", "expect": [{"same_as": "$params"}]}
+     ]},
+
+    {"name": "p3surv_aft_log_normal",
+     "fixture": "capi/tests/smoke_p3surv.h:666-693 p3sv_aft: LogNormalAFTFitter() on the same data (survx.py:710-712): params_ of 3 values; predict_median 5 finite values above 0; two fits the same params_ bits",
+     "estimator": "LogNormalAFTFitter",
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F64", "rows": 5, "cols": 1, "data": [0.1, 0.7, 0.3, 0.9, 0.5]}, {"key": "y", "dtype": "F64", "rows": 5, "cols": 0, "data": [2.0, 3.0, 4.0, 5.0, 6.0]}]},
+       {"attribute": "params_", "as": "$params", "expect": [{"shape": [3]}]},
+       {"method": "predict_median", "arrays": [{"key": "X", "dtype": "F64", "rows": 5, "cols": 1, "data": [0.1, 0.7, 0.3, 0.9, 0.5]}],
+        "expect": [{"of": "median", "shape": [5], "finite": true, "range": [5e-324, "inf"]}]},
+       {"make": {"estimator": "LogNormalAFTFitter", "construct": []}, "as": "$twin"},
+       {"method": "fit", "on": "$twin", "arrays": [{"key": "X", "dtype": "F64", "rows": 5, "cols": 1, "data": [0.1, 0.7, 0.3, 0.9, 0.5]}, {"key": "y", "dtype": "F64", "rows": 5, "cols": 0, "data": [2.0, 3.0, 4.0, 5.0, 6.0]}]},
+       {"attribute": "params_", "on": "$twin", "expect": [{"same_as": "$params"}]}
+     ]},
+
+    {"name": "p3surv_aft_log_logistic",
+     "fixture": "capi/tests/smoke_p3surv.h:666-693 p3sv_aft: LogLogisticAFTFitter() on the same data (survx.py:727-729): params_ of 3 values; predict_median 5 finite values above 0; two fits the same params_ bits",
+     "estimator": "LogLogisticAFTFitter",
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F64", "rows": 5, "cols": 1, "data": [0.1, 0.7, 0.3, 0.9, 0.5]}, {"key": "y", "dtype": "F64", "rows": 5, "cols": 0, "data": [2.0, 3.0, 4.0, 5.0, 6.0]}]},
+       {"attribute": "params_", "as": "$params", "expect": [{"shape": [3]}]},
+       {"method": "predict_median", "arrays": [{"key": "X", "dtype": "F64", "rows": 5, "cols": 1, "data": [0.1, 0.7, 0.3, 0.9, 0.5]}],
+        "expect": [{"of": "median", "shape": [5], "finite": true, "range": [5e-324, "inf"]}]},
+       {"make": {"estimator": "LogLogisticAFTFitter", "construct": []}, "as": "$twin"},
+       {"method": "fit", "on": "$twin", "arrays": [{"key": "X", "dtype": "F64", "rows": 5, "cols": 1, "data": [0.1, 0.7, 0.3, 0.9, 0.5]}, {"key": "y", "dtype": "F64", "rows": 5, "cols": 0, "data": [2.0, 3.0, 4.0, 5.0, 6.0]}]},
+       {"attribute": "params_", "on": "$twin", "expect": [{"same_as": "$params"}]}
+     ]},
+
+    {"name": "p3surv_aft_l1_ratio",
+     "fixture": "capi/tests/smoke_p3surv.h:694-702 p3sv_aft: WeibullAFTFitter(l1_ratio=0.5) refused at fit (survx/aft_run.mojo:91-94)",
+     "estimator": "WeibullAFTFitter",
+     "construct": [{"param": "l1_ratio", "kind": "float", "value": 0.5}],
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F64", "rows": 5, "cols": 1, "data": [0.1, 0.7, 0.3, 0.9, 0.5]}, {"key": "y", "dtype": "F64", "rows": 5, "cols": 0, "data": [2.0, 3.0, 4.0, 5.0, 6.0]}],
+        "refusal": {"text": "ValueError: WeibullAFTFitter: l1_ratio other than 0 is not available for the parametric models; use penalizer (an L2 penalty on the standardized coefficients)"}}
+     ]},
+
+    {"name": "p3surv_aft_durations",
+     "fixture": "capi/tests/smoke_p3surv.h:703-708 p3sv_aft: LogNormalAFTFitter() with a duration 0 refused at fit (survx/aft_run.mojo:120-124)",
+     "estimator": "LogNormalAFTFitter",
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F64", "rows": 5, "cols": 1, "data": [0.1, 0.7, 0.3, 0.9, 0.5]}, {"key": "y", "dtype": "F64", "rows": 5, "cols": 0, "data": [2.0, 0.0, 4.0, 5.0, 6.0]}],
+        "refusal": {"text": "ValueError: LogNormalAFTFitter: durations must be positive (the model is on the log time)"}}
+     ]},
+
+    {"name": "p3surv_audit_kaplan_meier",
+     "fixture": "capi/tests/smoke_p3surv.h:813-860 p3sv_audit: KaplanMeierFitter() with durations [5, 3, 6, 2, 4, 8]: a (1, 6) row refused as Python's `_vec` (survival_unpack.mojo:53-58); a refused refit (alpha=2) keeps the fit: timeline_ the same bits (survival_native_door.mojo:125); fit(alpha='0.1') gives confidence_interval_ the bits of fit(alpha=0.1) (survival_unpack.mojo:75-76); survival_function_at_times of a (1, 3) row refused. (label_ read as its export block stays C.)",
+     "estimator": "KaplanMeierFitter",
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "y", "dtype": "F64", "rows": 1, "cols": 6, "data": [5, 3, 6, 2, 4, 8]}],
+        "refusal": {"text": "ValueError: KaplanMeierFitter: durations must be one-dimensional"}},
+       {"method": "fit", "arrays": [{"key": "y", "dtype": "F64", "rows": 6, "cols": 0, "data": [5, 3, 6, 2, 4, 8]}]},
+       {"attribute": "timeline_", "as": "$timeline"},
+       {"method": "fit", "values": [{"key": "alpha", "kind": "float", "number": 2.0}], "arrays": [{"key": "y", "dtype": "F64", "rows": 6, "cols": 0, "data": [5, 3, 6, 2, 4, 8]}],
+        "refusal": {"text": "ValueError: KaplanMeierFitter: alpha parameter must be between 0 and 1."}},
+       {"attribute": "timeline_", "expect": [{"same_as": "$timeline"}]},
+       {"method": "fit", "values": [{"key": "alpha", "kind": "float", "number": 0.1}], "arrays": [{"key": "y", "dtype": "F64", "rows": 6, "cols": 0, "data": [5, 3, 6, 2, 4, 8]}]},
+       {"attribute": "confidence_interval_", "as": "$band"},
+       {"method": "fit", "values": [{"key": "alpha", "kind": "str", "text": "0.1"}], "arrays": [{"key": "y", "dtype": "F64", "rows": 6, "cols": 0, "data": [5, 3, 6, 2, 4, 8]}]},
+       {"attribute": "confidence_interval_", "expect": [{"same_as": "$band"}]},
+       {"method": "survival_function_at_times", "arrays": [{"key": "X", "dtype": "F64", "rows": 1, "cols": 3, "data": [1.0, 4.0, 7.0]}],
+        "refusal": {"text": "ValueError: KaplanMeierFitter: times must be one-dimensional"}}
+     ]},
+
+    {"name": "p3surv_audit_cox_float32",
+     "fixture": "capi/tests/smoke_p3surv.h:862-893 p3sv_audit: CoxPHFitter(penalizer=0.1) on X 6 x 2 [[0, 1], [1, 0], [0.5, 2], [2, 0.5], [1.5, 1], [0.25, 3]] and durations [5, 3, 6, 2, 4, 8]: X and durations as float32 (exact) give the float64 fit's params_ bits (widened as given). (The column-major float64 form stays C: a layout flag.)",
+     "estimator": "CoxPHFitter",
+     "construct": [{"param": "penalizer", "kind": "float", "value": 0.1}],
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F64", "rows": 6, "cols": 2, "data": [0.0, 1.0, 1.0, 0.0, 0.5, 2.0, 2.0, 0.5, 1.5, 1.0, 0.25, 3.0]}, {"key": "y", "dtype": "F64", "rows": 6, "cols": 0, "data": [5, 3, 6, 2, 4, 8]}]},
+       {"attribute": "params_", "as": "$params", "expect": [{"shape": [2]}]},
+       {"make": {"estimator": "CoxPHFitter", "construct": [{"param": "penalizer", "kind": "float", "value": 0.1}]}, "as": "$narrow"},
+       {"method": "fit", "on": "$narrow", "arrays": [{"key": "X", "dtype": "F32", "rows": 6, "cols": 2, "data": [0.0, 1.0, 1.0, 0.0, 0.5, 2.0, 2.0, 0.5, 1.5, 1.0, 0.25, 3.0]}, {"key": "y", "dtype": "F32", "rows": 6, "cols": 0, "data": [5, 3, 6, 2, 4, 8]}]},
+       {"attribute": "params_", "on": "$narrow", "expect": [{"same_as": "$params"}]}
+     ]},
+
+    {"name": "p3surv_audit_cox_p_after_x",
+     "fixture": "capi/tests/smoke_p3surv.h:894-903 p3sv_audit: CoxPHFitter(penalizer=0.1) fitted as above; predict_percentile(X [[nan, 1]], p=2) refused for X first (survival_cox_door.mojo:571-587)",
+     "estimator": "CoxPHFitter",
+     "construct": [{"param": "penalizer", "kind": "float", "value": 0.1}],
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F64", "rows": 6, "cols": 2, "data": [0.0, 1.0, 1.0, 0.0, 0.5, 2.0, 2.0, 0.5, 1.5, 1.0, 0.25, 3.0]}, {"key": "y", "dtype": "F64", "rows": 6, "cols": 0, "data": [5, 3, 6, 2, 4, 8]}]},
+       {"method": "predict_percentile", "values": [{"key": "p", "kind": "float", "number": 2.0}], "arrays": [{"key": "X", "dtype": "F64", "rows": 1, "cols": 2, "data": ["nan", 1.0]}],
+        "refusal": {"text": "ValueError: CoxPHFitter: X must be finite (NaN or infinity found)"}}
+     ]},
+
+    {"name": "p3surv_audit_cox_text_strata",
+     "fixture": "capi/tests/smoke_p3surv.h:904-930 p3sv_audit: CoxPHFitter(penalizer=0.1) with strata [0, 0, 1, 1, 0, 1] and with the TEXT strata a a b b a b (chr(31)-joined; the core's str-label encoder, survival_cox_door.mojo:254): the same params_ bits; predict_partial_hazard of the first row with the stratum 'c' refused with its repr (:530-532)",
+     "estimator": "CoxPHFitter",
+     "construct": [{"param": "penalizer", "kind": "float", "value": 0.1}],
+     "calls": [
+       {"method": "fit", "values": [{"key": "strata", "kind": "numbers", "tuple": [0, 0, 1, 1, 0, 1]}],
+        "arrays": [{"key": "X", "dtype": "F64", "rows": 6, "cols": 2, "data": [0.0, 1.0, 1.0, 0.0, 0.5, 2.0, 2.0, 0.5, 1.5, 1.0, 0.25, 3.0]}, {"key": "y", "dtype": "F64", "rows": 6, "cols": 0, "data": [5, 3, 6, 2, 4, 8]}]},
+       {"attribute": "params_", "as": "$numeric", "expect": [{"shape": [2]}]},
+       {"make": {"estimator": "CoxPHFitter", "construct": [{"param": "penalizer", "kind": "float", "value": 0.1}]}, "as": "$text"},
+       {"method": "fit", "on": "$text", "values": [{"key": "strata", "kind": "str", "text": "a\u001fa\u001fb\u001fb\u001fa\u001fb"}],
+        "arrays": [{"key": "X", "dtype": "F64", "rows": 6, "cols": 2, "data": [0.0, 1.0, 1.0, 0.0, 0.5, 2.0, 2.0, 0.5, 1.5, 1.0, 0.25, 3.0]}, {"key": "y", "dtype": "F64", "rows": 6, "cols": 0, "data": [5, 3, 6, 2, 4, 8]}]},
+       {"attribute": "params_", "on": "$text", "expect": [{"same_as": "$numeric"}]},
+       {"method": "predict_partial_hazard", "on": "$text", "values": [{"key": "strata", "kind": "str", "text": "c"}],
+        "arrays": [{"key": "X", "dtype": "F64", "rows": 1, "cols": 2, "data": [0.0, 1.0]}],
+        "refusal": {"text": "ValueError: CoxPHFitter: stratum 'c' was not seen in fit"}}
+     ]},
+
+    {"name": "p3surv_audit_aalen_johansen_no_variance",
+     "fixture": "capi/tests/smoke_p3surv.h:932-945 p3sv_audit: AalenJohansenFitter(calculate_variance=False) fit on durations [5, 3, 6, 2], event_observed [1, 2, 1, 0], event_of_interest '1' (Python's float('1'), survx_aj_door.mojo:48): variance_ is not set (:147-149)",
+     "estimator": "AalenJohansenFitter",
+     "construct": [{"param": "calculate_variance", "kind": "bool", "value": false}],
+     "calls": [
+       {"method": "fit", "values": [{"key": "event_observed", "kind": "numbers", "tuple": [1, 2, 1, 0]}, {"key": "event_of_interest", "kind": "str", "text": "1"}],
+        "arrays": [{"key": "y", "dtype": "F64", "rows": 4, "cols": 0, "data": [5, 3, 6, 2]}]},
+       {"attribute": "variance_", "refusal": {"text": "AttributeError: 'AalenJohansenFitter' object has no attribute 'variance_'"}}
+     ]},
+
+    {"name": "p3svm_log_proba_case_without_probability",
+     "fixture": "capi/tests/smoke_p3svm.h:161-178 svm_log_proba_case: SVC(kernel='linear', C=10) (probability=False): predict_log_proba unfitted with an X of the wrong width (the conformance X's first 24 values as 12 x 2) refused in available_if's words before anything is read (_svm_impl.py:338-342, _mode.py:349); after fit on the conformance fixture (12 x 3, codes 0 x 6, 1 x 6, classes 2) predict_log_proba and predict_proba refused in the same words",
+     "estimator": "SVC",
+     "construct": [{"param": "kernel", "kind": "str", "value": "linear"}, {"param": "C", "kind": "float", "value": 10.0}],
+     "calls": [
+       {"method": "predict_log_proba", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 2, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75]}],
+        "refusal": {"text": "AttributeError: This 'SVC' has no attribute 'predict_log_proba'"}},
+       {"method": "fit", "classes": 2, "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]},
+                                                  {"key": "y", "dtype": "I32", "rows": 12, "cols": 0, "data": [0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1]}]},
+       {"method": "predict_log_proba", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}],
+        "refusal": {"text": "AttributeError: This 'SVC' has no attribute 'predict_log_proba'"}},
+       {"method": "predict_proba", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}],
+        "refusal": {"text": "AttributeError: This 'SVC' has no attribute 'predict_proba'"}}
+     ]},
+
+    {"name": "p3svm_tanimoto_case_width",
+     "fixture": "capi/tests/smoke_p3svm.h:228-297 svm_tanimoto_case: SVC(kernel='tanimoto', C=10) fit on SVM_FP (12 packed 4-byte fingerprints, uint8; codes 0 x 6, 1 x 6, classes 2): n_features_in_ is the 4 packed bytes; a query of 3-byte rows (SVM_FPQ's 12 bytes as 4 x 3) refused (neighbors/fp_words.mojo:54-60). (The comparisons with kernel='precomputed' on the Gram matrix the C computes, support_vectors_ at support_, the score, digests and the SAVE walk stay C.)",
+     "estimator": "SVC",
+     "construct": [{"param": "kernel", "kind": "str", "value": "tanimoto"}, {"param": "C", "kind": "float", "value": 10.0}],
+     "calls": [
+       {"method": "fit", "classes": 2, "arrays": [{"key": "X", "dtype": "U8", "rows": 12, "cols": 4, "data": [15, 1, 0, 0, 7, 3, 0, 0, 31, 0, 0, 0, 14, 17, 0, 0, 60, 2, 0, 0, 11, 5, 0, 0, 0, 0, 240, 16, 0, 0, 112, 48, 0, 0, 248, 0, 0, 0, 224, 17, 0, 0, 195, 32, 0, 0, 176, 80]},
+                                                  {"key": "y", "dtype": "I32", "rows": 12, "cols": 0, "data": [0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1]}]},
+       {"attribute": "n_features_in_", "expect": [{"values": [4]}]},
+       {"method": "predict", "arrays": [{"key": "X", "dtype": "U8", "rows": 4, "cols": 3, "data": [15, 3, 0, 0, 0, 0, 240, 48, 15, 0, 240, 0]}],
+        "refusal": {"text": "ValueError: SVC: X has 3 packed bytes per row, but the model was fitted on 4 packed bytes per row"}}
+     ]},
+
+    {"name": "p3svm_minmax_case_counts",
+     "fixture": "capi/tests/smoke_p3svm.h:392-410 svm_minmax_case: SVR(kernel='minmax', C=10) fit on SVM_COUNTS (12 x 5) with count [1][2] = -1 refused (neighbors/fp_run.mojo:57); with that count and a y of 11 rows refused for the counts first (kernel_svm_member_public_door.mojo:812-847); with count [0][3] = NaN refused in the MinMax words",
+     "estimator": "SVR",
+     "construct": [{"param": "kernel", "kind": "str", "value": "minmax"}, {"param": "C", "kind": "float", "value": 10.0}],
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 5, "data": [3, 1, 0, 0, 2, 4, 2, -1, 1, 1, 2, 2, 1, 0, 3, 5, 1, 0, 0, 2, 3, 3, 1, 1, 1, 4, 0, 0, 2, 2, 0, 0, 4, 3, 1, 1, 0, 5, 2, 2, 0, 1, 3, 4, 1, 0, 0, 4, 5, 3, 1, 1, 2, 3, 2, 0, 2, 5, 3, 0]},
+                                    {"key": "y", "dtype": "F32", "rows": 12, "cols": 0, "data": [1.0, 1.5, 1.25, 1.75, 1.5, 1.0, 3.0, 3.5, 3.25, 3.75, 3.0, 3.5]}],
+        "refusal": {"text": "ValueError: SVR: X must hold finite non-negative counts for the MinMax index"}},
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 5, "data": [3, 1, 0, 0, 2, 4, 2, -1, 1, 1, 2, 2, 1, 0, 3, 5, 1, 0, 0, 2, 3, 3, 1, 1, 1, 4, 0, 0, 2, 2, 0, 0, 4, 3, 1, 1, 0, 5, 2, 2, 0, 1, 3, 4, 1, 0, 0, 4, 5, 3, 1, 1, 2, 3, 2, 0, 2, 5, 3, 0]},
+                                    {"key": "y", "dtype": "F32", "rows": 11, "cols": 0, "data": [1.0, 1.5, 1.25, 1.75, 1.5, 1.0, 3.0, 3.5, 3.25, 3.75, 3.0]}],
+        "refusal": {"text": "ValueError: SVR: X must hold finite non-negative counts for the MinMax index"}},
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 5, "data": [3, 1, 0, "nan", 2, 4, 2, 0, 1, 1, 2, 2, 1, 0, 3, 5, 1, 0, 0, 2, 3, 3, 1, 1, 1, 4, 0, 0, 2, 2, 0, 0, 4, 3, 1, 1, 0, 5, 2, 2, 0, 1, 3, 4, 1, 0, 0, 4, 5, 3, 1, 1, 2, 3, 2, 0, 2, 5, 3, 0]},
+                                    {"key": "y", "dtype": "F32", "rows": 12, "cols": 0, "data": [1.0, 1.5, 1.25, 1.75, 1.5, 1.0, 3.0, 3.5, 3.25, 3.75, 3.0, 3.5]}],
+        "refusal": {"text": "ValueError: SVR: X must hold finite non-negative counts for the MinMax index"}}
+     ]},
+
+    {"name": "p3trees_balanced_case_decision_tree",
+     "fixture": "capi/tests/smoke_p3trees.h:74-136 p3trees_balanced_case (sklearn/utils/class_weight.py; class_weight_rows_boundary_pack.mojo; trees_public_inputs_door.mojo:395; member_tree_boundary_door.mojo:389-391): DecisionTreeClassifier(max_depth=3, class_weight='balanced') on the conformance X with labels 0 x 4, 1 x 8 (float64, the core encodes them) predicts the probabilities of DecisionTreeClassifier(max_depth=3) given the rows 1.5 / 0.75 as sample_weight, bit for bit; with sample_weight 2.0 everywhere, as the fit given the products 3.0 / 1.5; on labels 0 x 6, 1 x 6 (every weight 1) as the unweighted fit",
+     "estimator": "DecisionTreeClassifier",
+     "construct": [{"param": "max_depth", "kind": "int", "value": 3}, {"param": "class_weight", "kind": "str", "value": "balanced"}],
+     "calls": [
+       {"make": {"estimator": "DecisionTreeClassifier", "construct": [{"param": "max_depth", "kind": "int", "value": 3}]}, "as": "$b"},
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]},
+                                    {"key": "y", "dtype": "F64", "rows": 12, "cols": 0, "data": [0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1]}]},
+       {"method": "fit", "on": "$b", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]},
+                                                {"key": "y", "dtype": "F64", "rows": 12, "cols": 0, "data": [0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1]},
+                                                {"key": "sample_weight", "dtype": "F32", "rows": 12, "cols": 0, "data": [1.5, 1.5, 1.5, 1.5, 0.75, 0.75, 0.75, 0.75, 0.75, 0.75, 0.75, 0.75]}]},
+       {"method": "predict_proba", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}], "as": "$pa1"},
+       {"method": "predict_proba", "on": "$b", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}],
+        "expect": [{"same_as": "$pa1"}]},
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]},
+                                    {"key": "y", "dtype": "F64", "rows": 12, "cols": 0, "data": [0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1]},
+                                    {"key": "sample_weight", "dtype": "F32", "rows": 12, "cols": 0, "data": [2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2]}]},
+       {"method": "fit", "on": "$b", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]},
+                                                {"key": "y", "dtype": "F64", "rows": 12, "cols": 0, "data": [0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1]},
+                                                {"key": "sample_weight", "dtype": "F32", "rows": 12, "cols": 0, "data": [3, 3, 3, 3, 1.5, 1.5, 1.5, 1.5, 1.5, 1.5, 1.5, 1.5]}]},
+       {"method": "predict_proba", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}], "as": "$pa2"},
+       {"method": "predict_proba", "on": "$b", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}],
+        "expect": [{"same_as": "$pa2"}]},
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]},
+                                    {"key": "y", "dtype": "F64", "rows": 12, "cols": 0, "data": [0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1]}]},
+       {"method": "fit", "on": "$b", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]},
+                                                {"key": "y", "dtype": "F64", "rows": 12, "cols": 0, "data": [0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1]}]},
+       {"method": "predict_proba", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}], "as": "$pa3"},
+       {"method": "predict_proba", "on": "$b", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}],
+        "expect": [{"same_as": "$pa3"}]}
+     ]},
+
+    {"name": "p3trees_balanced_case_random_forest",
+     "fixture": "capi/tests/smoke_p3trees.h:74-136 p3trees_balanced_case: as p3trees_balanced_case_decision_tree with RandomForestClassifier(n_estimators=5, random_state=0) (the RF layout fits the balanced labels unweighted)",
+     "estimator": "RandomForestClassifier",
+     "construct": [{"param": "n_estimators", "kind": "int", "value": 5}, {"param": "random_state", "kind": "int", "value": 0}, {"param": "class_weight", "kind": "str", "value": "balanced"}],
+     "calls": [
+       {"make": {"estimator": "RandomForestClassifier", "construct": [{"param": "n_estimators", "kind": "int", "value": 5}, {"param": "random_state", "kind": "int", "value": 0}]}, "as": "$b"},
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]},
+                                    {"key": "y", "dtype": "F64", "rows": 12, "cols": 0, "data": [0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1]}]},
+       {"method": "fit", "on": "$b", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]},
+                                                {"key": "y", "dtype": "F64", "rows": 12, "cols": 0, "data": [0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1]},
+                                                {"key": "sample_weight", "dtype": "F32", "rows": 12, "cols": 0, "data": [1.5, 1.5, 1.5, 1.5, 0.75, 0.75, 0.75, 0.75, 0.75, 0.75, 0.75, 0.75]}]},
+       {"method": "predict_proba", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}], "as": "$pa1"},
+       {"method": "predict_proba", "on": "$b", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}],
+        "expect": [{"same_as": "$pa1"}]},
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]},
+                                    {"key": "y", "dtype": "F64", "rows": 12, "cols": 0, "data": [0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1]},
+                                    {"key": "sample_weight", "dtype": "F32", "rows": 12, "cols": 0, "data": [2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2]}]},
+       {"method": "fit", "on": "$b", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]},
+                                                {"key": "y", "dtype": "F64", "rows": 12, "cols": 0, "data": [0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1]},
+                                                {"key": "sample_weight", "dtype": "F32", "rows": 12, "cols": 0, "data": [3, 3, 3, 3, 1.5, 1.5, 1.5, 1.5, 1.5, 1.5, 1.5, 1.5]}]},
+       {"method": "predict_proba", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}], "as": "$pa2"},
+       {"method": "predict_proba", "on": "$b", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}],
+        "expect": [{"same_as": "$pa2"}]},
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]},
+                                    {"key": "y", "dtype": "F64", "rows": 12, "cols": 0, "data": [0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1]}]},
+       {"method": "fit", "on": "$b", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]},
+                                                {"key": "y", "dtype": "F64", "rows": 12, "cols": 0, "data": [0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1]}]},
+       {"method": "predict_proba", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}], "as": "$pa3"},
+       {"method": "predict_proba", "on": "$b", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}],
+        "expect": [{"same_as": "$pa3"}]}
+     ]},
+
+    {"name": "p3trees_balanced_case_extra_trees",
+     "fixture": "capi/tests/smoke_p3trees.h:74-136 p3trees_balanced_case: as p3trees_balanced_case_decision_tree with ExtraTreesClassifier(n_estimators=5, random_state=0); on the balanced labels the ExtraTrees layout fits on n ones (member_tree_boundary_door.mojo:389-391)",
+     "estimator": "ExtraTreesClassifier",
+     "construct": [{"param": "n_estimators", "kind": "int", "value": 5}, {"param": "random_state", "kind": "int", "value": 0}, {"param": "class_weight", "kind": "str", "value": "balanced"}],
+     "calls": [
+       {"make": {"estimator": "ExtraTreesClassifier", "construct": [{"param": "n_estimators", "kind": "int", "value": 5}, {"param": "random_state", "kind": "int", "value": 0}]}, "as": "$b"},
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]},
+                                    {"key": "y", "dtype": "F64", "rows": 12, "cols": 0, "data": [0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1]}]},
+       {"method": "fit", "on": "$b", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]},
+                                                {"key": "y", "dtype": "F64", "rows": 12, "cols": 0, "data": [0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1]},
+                                                {"key": "sample_weight", "dtype": "F32", "rows": 12, "cols": 0, "data": [1.5, 1.5, 1.5, 1.5, 0.75, 0.75, 0.75, 0.75, 0.75, 0.75, 0.75, 0.75]}]},
+       {"method": "predict_proba", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}], "as": "$pa1"},
+       {"method": "predict_proba", "on": "$b", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}],
+        "expect": [{"same_as": "$pa1"}]},
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]},
+                                    {"key": "y", "dtype": "F64", "rows": 12, "cols": 0, "data": [0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1]},
+                                    {"key": "sample_weight", "dtype": "F32", "rows": 12, "cols": 0, "data": [2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2]}]},
+       {"method": "fit", "on": "$b", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]},
+                                                {"key": "y", "dtype": "F64", "rows": 12, "cols": 0, "data": [0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1]},
+                                                {"key": "sample_weight", "dtype": "F32", "rows": 12, "cols": 0, "data": [3, 3, 3, 3, 1.5, 1.5, 1.5, 1.5, 1.5, 1.5, 1.5, 1.5]}]},
+       {"method": "predict_proba", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}], "as": "$pa2"},
+       {"method": "predict_proba", "on": "$b", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}],
+        "expect": [{"same_as": "$pa2"}]},
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]},
+                                    {"key": "y", "dtype": "F64", "rows": 12, "cols": 0, "data": [0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1]}]},
+       {"method": "fit", "on": "$b", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]},
+                                                {"key": "y", "dtype": "F64", "rows": 12, "cols": 0, "data": [0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1]},
+                                                {"key": "sample_weight", "dtype": "F32", "rows": 12, "cols": 0, "data": [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]}]},
+       {"method": "predict_proba", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}], "as": "$pa3"},
+       {"method": "predict_proba", "on": "$b", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}],
+        "expect": [{"same_as": "$pa3"}]}
+     ]},
+
+    {"name": "p3trees_random_case",
+     "fixture": "capi/tests/smoke_p3trees.h:138-163 p3trees_random_case (trees_public_forest_door.mojo `forest_dt_random_inner` :1087): DecisionTreeClassifier(splitter='random', max_depth=3, random_state=7) on the conformance fixture (codes as float64 labels) predicts the probabilities of ExtraTreesClassifier(n_estimators=1, max_features=1.0, max_depth=3, random_state=7), bit for bit",
+     "estimator": "DecisionTreeClassifier",
+     "construct": [{"param": "splitter", "kind": "str", "value": "random"}, {"param": "max_depth", "kind": "int", "value": 3}, {"param": "random_state", "kind": "int", "value": 7}],
+     "calls": [
+       {"make": {"estimator": "ExtraTreesClassifier", "construct": [{"param": "n_estimators", "kind": "int", "value": 1}, {"param": "max_features", "kind": "float", "value": 1.0}, {"param": "max_depth", "kind": "int", "value": 3}, {"param": "random_state", "kind": "int", "value": 7}]}, "as": "$inner"},
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]},
+                                    {"key": "y", "dtype": "F64", "rows": 12, "cols": 0, "data": [0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1]}]},
+       {"method": "fit", "on": "$inner", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]},
+                                                    {"key": "y", "dtype": "F64", "rows": 12, "cols": 0, "data": [0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1]}]},
+       {"method": "predict_proba", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}], "as": "$pa"},
+       {"method": "predict_proba", "on": "$inner", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}],
+        "expect": [{"same_as": "$pa"}]}
+     ]},
+
+    {"name": "p3trees_random_case_mse",
+     "fixture": "capi/tests/smoke_p3trees.h:164-177 p3trees_random_case: DecisionTreeRegressor(splitter='random', criterion='mse') refused at fit (conformance X, y 0 .. 11) in the inner ExtraTreesRegressor's words (core/schema/extra_trees.json)",
+     "estimator": "DecisionTreeRegressor",
+     "construct": [{"param": "splitter", "kind": "str", "value": "random"}, {"param": "criterion", "kind": "str", "value": "mse"}],
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]},
+                                    {"key": "y", "dtype": "F32", "rows": 12, "cols": 0, "data": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]}],
+        "refusal": {"text": "NotImplementedError: criterion='mse' is not implemented; 'squared_error', 'poisson', 'gamma' and 'inverse_gaussian' are."}}
+     ]},
+
+    {"name": "p3trees_auxiliary_case",
+     "fixture": "capi/tests/smoke_p3trees.h:181-205 p3trees_auxiliary_case: ExtraTreesClassifier(n_estimators=3, random_state=0) on the conformance fixture: apply's leaf ids are nonnegative; predict_with_leaves' leaves equal apply's. (The last staged prefix against the prediction (a slice), fit_loop_'s two words and inference_engine_ one of two texts stay C.)",
+     "estimator": "ExtraTreesClassifier",
+     "construct": [{"param": "n_estimators", "kind": "int", "value": 3}, {"param": "random_state", "kind": "int", "value": 0}],
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]},
+                                    {"key": "y", "dtype": "F64", "rows": 12, "cols": 0, "data": [0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1]}]},
+       {"method": "apply", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}], "as": "$leaves",
+        "expect": [{"range": [0, "inf"]}]},
+       {"method": "predict_with_leaves", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}],
+        "expect": [{"of": "leaves", "same_as": "$leaves"}]}
+     ]},
+
+    {"name": "p3trees_shape_case",
+     "fixture": "capi/tests/smoke_p3trees.h:225-242 p3trees_shape_case: DecisionTreeClassifier(max_depth=3) on the conformance fixture: 1 <= get_depth <= 3, 2 <= get_n_leaves <= 8 (the value of the call)",
+     "estimator": "DecisionTreeClassifier",
+     "construct": [{"param": "max_depth", "kind": "int", "value": 3}],
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]},
+                                    {"key": "y", "dtype": "F64", "rows": 12, "cols": 0, "data": [0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1]}]},
+       {"method": "get_depth", "expect": [{"range": [1, 3]}]},
+       {"method": "get_n_leaves", "expect": [{"range": [2, 8]}]}
+     ]},
+
+    {"name": "p3trees_embedding_case",
+     "fixture": "capi/tests/smoke_p3trees.h:283-339 p3trees_embedding_case (the door's `rte_transform_run`, `_rte_fit`): RandomTreesEmbedding(n_estimators=4, max_depth=2, random_state=0) fit on the conformance X: n_trees_ 4; n_output_features_ in [4, 16] (at most 4 leaves a tree); transform's values 0 / 1, each row summing to 4 (one leaf a tree); apply's leaf ids nonnegative; fit_transform's embedding equals the transform, bit for bit",
+     "estimator": "RandomTreesEmbedding",
+     "construct": [{"param": "n_estimators", "kind": "int", "value": 4}, {"param": "max_depth", "kind": "int", "value": 2}, {"param": "random_state", "kind": "int", "value": 0}],
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}]},
+       {"attribute": "n_trees_", "expect": [{"values": [4]}]},
+       {"attribute": "n_output_features_", "expect": [{"range": [4, 16]}]},
+       {"method": "transform", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}], "as": "$out",
+        "expect": [{"in_set": [0, 1], "rows_sum": 4}]},
+       {"method": "apply", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}],
+        "expect": [{"range": [0, "inf"]}]},
+       {"method": "fit_transform", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}],
+        "expect": [{"of": "embedding", "same_as": "$out"}]}
+     ]},
+
+    {"name": "p3trees_embedding_case_sparse_output",
+     "fixture": "capi/tests/smoke_p3trees.h:340-347 p3trees_embedding_case: RandomTreesEmbedding(sparse_output=True) refused by name at fit (trees_public_dart_door.mojo `_rte_validate` :294)",
+     "estimator": "RandomTreesEmbedding",
+     "construct": [{"param": "sparse_output", "kind": "bool", "value": true}],
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}],
+        "refusal": {"text": "NotImplementedError: sparse_output=True is not implemented: the NumPy-free layer has no sparse container; the dense one-hot is returned. Refused by name rather than accepted and ignored."}}
+     ]},
+
+    {"name": "p3trees_pending_case_host_forest",
+     "fixture": "capi/tests/smoke_p3trees.h:395-401 p3trees_pending_case: HostForest by name with no values refused in Python's words (its required estimator)",
+     "estimator": "HostForest",
+     "refusal": {"contains": "missing 1 required positional argument: 'estimator'"}},
+
+    {"name": "p3trees_pending_case_imported_tree_model",
+     "fixture": "capi/tests/smoke_p3trees.h:402-405 p3trees_pending_case: ImportedTreeModel by name with no model text refused",
+     "estimator": "ImportedTreeModel",
+     "refusal": {"contains": "neither an XGBoost JSON model nor a LightGBM text model"}},
+
+    {"name": "wire6_fast_kernels2_haversine",
+     "fixture": "capi/tests/smoke_wire6.h:149-163 wire6_fast_kernels2 (lane fast-kernels2's estimator_cases_fast_kernels2, hand-derived; a FAST GPU library only, an identical library refuses the option): NearestNeighbors(metric='haversine', n_neighbors=1) fit on [[0, 0], [0, 1.5707963], [1.5707963, 0]]; kneighbors([[0, 0.1]]): row 0 at 2 asin(sin 0.05) = 0.1 within 1e-6",
+     "estimator": "NearestNeighbors",
+     "column": "gpu_fast",
+     "construct": [{"param": "metric", "kind": "str", "value": "haversine"}, {"param": "n_neighbors", "kind": "int", "value": 1}],
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 3, "cols": 2, "data": [0.0, 0.0, 0.0, 1.5707963, 1.5707963, 0.0]}]},
+       {"method": "kneighbors", "arrays": [{"key": "X", "dtype": "F32", "rows": 1, "cols": 2, "data": [0.0, 0.1]}],
+        "expect": [{"of": "indices", "values": [0]}, {"of": "distances", "values": [0.1], "tolerance": 1e-6}]}
+     ]},
+
+    {"name": "wire6_fast_kernels2_minkowski_subnormal",
+     "fixture": "capi/tests/smoke_wire6.h:164-174 wire6_fast_kernels2: on a FAST CUDA / HIP library, NearestNeighbors(metric='minkowski', n_neighbors=2, p=1e-40) fit on [[0, 0], [1, 0], [1, 1]]; kneighbors([[0, 0]]) as SciPy's minkowski at a subnormal p: rows 0, 1 at 0 (no differing feature) and 1 (one)",
+     "estimator": "NearestNeighbors",
+     "column": "gpu_fast_cuda_hip",
+     "construct": [{"param": "metric", "kind": "str", "value": "minkowski"}, {"param": "n_neighbors", "kind": "int", "value": 2}, {"param": "p", "kind": "float", "value": 1e-40}],
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 3, "cols": 2, "data": [0.0, 0.0, 1.0, 0.0, 1.0, 1.0]}]},
+       {"method": "kneighbors", "arrays": [{"key": "X", "dtype": "F32", "rows": 1, "cols": 2, "data": [0.0, 0.0]}],
+        "expect": [{"of": "indices", "values": [0, 1]}, {"of": "distances", "values": [0.0, 1.0]}]}
+     ]},
+
+    {"name": "p3xcl_partial",
+     "fixture": "capi/tests/smoke_p3xcl.h:148-182 p3xcl_partial (x_cluster/xcluster_member.mojo `_minibatch_partial_kept`; member_xcluster_public_door.mojo :781, :604-606, :746-748): MiniBatchKMeans(n_clusters=2, random_state=0, batch_size=6) twice, two partial_fit steps each on the conformance X: n_steps_ 2; cluster_centers_ 2 x 3 and the same bits in both; a step of 2 features after 3 refused. (counts_ / labels_ / fit_loop_ read by size and n_steps_ after a fit plus one, a relation, stay C.)",
+     "estimator": "MiniBatchKMeans",
+     "construct": [{"param": "n_clusters", "kind": "int", "value": 2}, {"param": "random_state", "kind": "int", "value": 0}, {"param": "batch_size", "kind": "int", "value": 6}],
+     "calls": [
+       {"make": {"estimator": "MiniBatchKMeans", "construct": [{"param": "n_clusters", "kind": "int", "value": 2}, {"param": "random_state", "kind": "int", "value": 0}, {"param": "batch_size", "kind": "int", "value": 6}]}, "as": "$twin"},
+       {"method": "partial_fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}]},
+       {"method": "partial_fit", "on": "$twin", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}]},
+       {"method": "partial_fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}]},
+       {"method": "partial_fit", "on": "$twin", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}]},
+       {"attribute": "n_steps_", "expect": [{"values": [2]}]},
+       {"attribute": "cluster_centers_", "as": "$centres", "expect": [{"shape": [2, 3]}]},
+       {"attribute": "cluster_centers_", "on": "$twin", "expect": [{"same_as": "$centres"}]},
+       {"method": "partial_fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 2, "data": [-0.25, 0.0, 0.0, 0.25, 0.25, -0.25, -0.25, 0.0, 0.0, 0.25, 0.25, -0.25, 9.75, 10.0, 10.0, 10.25, 10.25, 9.75, 9.75, 10.0, 10.0, 10.25, 10.25, 9.75]}],
+        "refusal": {"text": "X has 2 features, MiniBatchKMeans was fitted with 3"}}
+     ]},
+
+    {"name": "p3xcl_arrays_minibatch_init_width",
+     "fixture": "capi/tests/smoke_p3xcl.h:240-245 p3xcl_arrays: MiniBatchKMeans(n_clusters=2, init=[[0, 0], [10, 10]]) refused at fit on the conformance X (x_cluster/xcluster_member.mojo `_minibatch_fit`)",
+     "estimator": "MiniBatchKMeans",
+     "construct": [{"param": "n_clusters", "kind": "int", "value": 2}, {"param": "init", "kind": "array", "cols": 2, "value": [[0.0, 0.0], [10.0, 10.0]]}],
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}],
+        "refusal": {"text": "The shape of the initial centers (2, 2) does not match the number of clusters 2 and features 3."}}
+     ]},
+
+    {"name": "p3xcl_arrays_meanshift_seeds_width",
+     "fixture": "capi/tests/smoke_p3xcl.h:262-264 p3xcl_arrays: MeanShift(bandwidth=2.0, seeds=[[0, 0], [10, 10]]) refused at fit (cluster/cluster_fit_door_run.mojo `meanshift_seed_features`)",
+     "estimator": "MeanShift",
+     "construct": [{"param": "bandwidth", "kind": "float", "value": 2.0}, {"param": "seeds", "kind": "array", "cols": 2, "value": [[0.0, 0.0], [10.0, 10.0]]}],
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}],
+        "refusal": {"text": "seeds have 2 features, X has 3"}}
+     ]},
+
+    {"name": "p3xcl_arrays_meanshift_seeds_nan",
+     "fixture": "capi/tests/smoke_p3xcl.h:265-267 p3xcl_arrays: MeanShift(bandwidth=2.0, seeds=[[0, nan, 0]]) refused at fit",
+     "estimator": "MeanShift",
+     "construct": [{"param": "bandwidth", "kind": "float", "value": 2.0}, {"param": "seeds", "kind": "array", "cols": 3, "value": [[0.0, "nan", 0.0]]}],
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}],
+        "refusal": {"text": "mojolearn: seeds contains NaN or infinity"}}
+     ]},
+
+    {"name": "p3xcl_arrays_bgmm_covariance_prior_inf",
+     "fixture": "capi/tests/smoke_p3xcl.h:328-332 p3xcl_arrays: BayesianGaussianMixture(n_components=2, covariance_prior=diag(1, inf, 1)) refused at fit (mixture/mixture_door_run.mojo:84-87)",
+     "estimator": "BayesianGaussianMixture",
+     "construct": [{"param": "n_components", "kind": "int", "value": 2}, {"param": "covariance_prior", "kind": "array", "cols": 3, "value": [[1.0, 0.0, 0.0], [0.0, "inf", 0.0], [0.0, 0.0, 1.0]]}],
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}],
+        "refusal": {"text": "mojolearn: covariance_prior contains NaN or infinity"}}
+     ]},
+
+    {"name": "p3xcl_new_kinds_som_seed_and_random_state",
+     "fixture": "capi/tests/smoke_p3xcl.h:466-470 p3xcl_new_kinds: SelfOrganizingMap(xdim=2, ydim=2, seed=1, random_state=1) refused at fit (flowsom_native_door.mojo:122-128)",
+     "estimator": "SelfOrganizingMap",
+     "construct": [{"param": "xdim", "kind": "int", "value": 2}, {"param": "ydim", "kind": "int", "value": 2}, {"param": "seed", "kind": "int", "value": 1}, {"param": "random_state", "kind": "int", "value": 1}],
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}],
+        "refusal": {"text": "ValueError: SelfOrganizingMap: give seed or random_state, not both (they are one parameter)"}}
+     ]},
+
+    {"name": "p3xcl_new_kinds_flowsom_n_clusters",
+     "fixture": "capi/tests/smoke_p3xcl.h:492-496 p3xcl_new_kinds: FlowSOM(n_clusters=5, xdim=2, ydim=2) refused at fit (flowsom_native_door.mojo:300-301)",
+     "estimator": "FlowSOM",
+     "construct": [{"param": "n_clusters", "kind": "int", "value": 5}, {"param": "xdim", "kind": "int", "value": 2}, {"param": "ydim", "kind": "int", "value": 2}],
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}],
+        "refusal": {"text": "ValueError: FlowSOM: n_clusters must not exceed xdim * ydim (the codes are clustered)"}}
+     ]},
+
+    {"name": "p3xcl_new_kinds_harmony_reference_values",
+     "fixture": "capi/tests/smoke_p3xcl.h:350-359 p3xcl_new_kinds: Harmony(reference_values=5.0) fit on the conformance X with two covariates as a 12 x 2 float32 y (the codes and i % 2; classes 0) refused: 5.0 matches no batch label (harmony_native_door.mojo:124-129)",
+     "estimator": "Harmony",
+     "construct": [{"param": "reference_values", "kind": "float", "value": 5.0}],
+     "calls": [
+       {"method": "fit", "classes": 0, "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]},
+                                                  {"key": "y", "dtype": "F32", "rows": 12, "cols": 2, "data": [0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 1, 0, 1, 1, 1, 0, 1, 1, 1, 0, 1, 1]}],
+        "refusal": {"text": "ValueError: Harmony: reference_values matches no batch label"}}
+     ]},
+
+    {"name": "p3xnb_label_propagation_poly",
+     "fixture": "capi/tests/smoke_p3xnb.h:170-183 xnb_label_propagation: LabelPropagation(kernel='poly') fit on the conformance X with the semi-supervised labels (rows 0, 1: 3; rows 6, 7: 7; the rest -1; float64) refused at fit",
+     "estimator": "LabelPropagation",
+     "construct": [{"param": "kernel", "kind": "str", "value": "poly"}],
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]},
+                                    {"key": "y", "dtype": "F64", "rows": 12, "cols": 0, "data": [3, 3, -1, -1, -1, -1, 7, 7, -1, -1, -1, -1]}],
+        "refusal": {"text": "NotImplementedError: LabelPropagation: kernel='poly' is not implemented ('rbf' or 'knn')"}}
+     ]},
+
+    {"name": "p3xnb_label_spreading_alpha",
+     "fixture": "capi/tests/smoke_p3xnb.h:192-204 xnb_label_spreading: LabelSpreading(alpha=1.5) refused at fit, first (xneighbors_public_door.mojo `_lp_public_fit`)",
+     "estimator": "LabelSpreading",
+     "construct": [{"param": "alpha", "kind": "float", "value": 1.5}],
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]},
+                                    {"key": "y", "dtype": "F64", "rows": 12, "cols": 0, "data": [3, 3, -1, -1, -1, -1, 7, 7, -1, -1, -1, -1]}],
+        "refusal": {"text": "alpha must be in (0, 1)"}}
+     ]},
+
+    {"name": "p3xnb_lof_novelty",
+     "fixture": "capi/tests/smoke_p3xnb.h:226-237 xnb_lof: LocalOutlierFactor(n_neighbors=4, novelty=True): fit_predict does not exist; after fit, predict gives +1 / -1. (decision_function = score_samples - offset_ stays C: arithmetic between outputs.)",
+     "estimator": "LocalOutlierFactor",
+     "construct": [{"param": "n_neighbors", "kind": "int", "value": 4}, {"param": "novelty", "kind": "bool", "value": true}],
+     "calls": [
+       {"method": "fit_predict", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}],
+        "refusal": {"text": "AttributeError: This 'LocalOutlierFactor' has no attribute 'fit_predict'"}},
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}]},
+       {"method": "predict", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}],
+        "expect": [{"in_set": [1, -1]}]}
+     ]},
+
+    {"name": "p3xnb_lof_outlier_detection",
+     "fixture": "capi/tests/smoke_p3xnb.h:250-275 xnb_lof: LocalOutlierFactor(n_neighbors=4, novelty=False): fit_predict gives +1 / -1; predict, decision_function and score_samples do not exist. (At least one inlier stays C: a count over the output.)",
+     "estimator": "LocalOutlierFactor",
+     "construct": [{"param": "n_neighbors", "kind": "int", "value": 4}, {"param": "novelty", "kind": "bool", "value": false}],
+     "calls": [
+       {"method": "fit_predict", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}],
+        "expect": [{"in_set": [1, -1]}]},
+       {"method": "predict", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}],
+        "refusal": {"text": "AttributeError: This 'LocalOutlierFactor' has no attribute 'predict'"}},
+       {"method": "decision_function", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}],
+        "refusal": {"text": "AttributeError: This 'LocalOutlierFactor' has no attribute 'decision_function'"}},
+       {"method": "score_samples", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}],
+        "refusal": {"text": "AttributeError: This 'LocalOutlierFactor' has no attribute 'score_samples'"}}
+     ]},
+
+    {"name": "p3xnb_svgp",
+     "fixture": "capi/tests/smoke_p3xnb.h:290-323 xnb_svgp (_neighbors_svgp.py:138-152): SVGP(inducing_points=rows 0, 5, 7 of the conformance X, noise_variance=0.5) fit on X, y 0 .. 11: Z_ the given 3 x 3 as float32; predict finite; predict_f's and predict_y's means are predict's, bit for bit; predict_f's variance finite and >= 0. (predict_y's variance = predict_f's + 0.5 and the digests of two fits stay C.)",
+     "estimator": "SVGP",
+     "construct": [{"param": "inducing_points", "kind": "array", "cols": 3, "value": [[-0.25, 0.0, 0.25], [0.25, -0.25, 0.0], [10.0, 10.25, 9.75]]},
+                   {"param": "noise_variance", "kind": "float", "value": 0.5}],
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]},
+                                    {"key": "y", "dtype": "F32", "rows": 12, "cols": 0, "data": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]}]},
+       {"attribute": "Z_", "expect": [{"shape": [3, 3], "values": [-0.25, 0.0, 0.25, 0.25, -0.25, 0.0, 10.0, 10.25, 9.75]}]},
+       {"method": "predict", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}], "as": "$mean",
+        "expect": [{"finite": true}]},
+       {"method": "predict_f", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}],
+        "expect": [{"of": "mean", "same_as": "$mean"}, {"of": "var", "finite": true, "range": [0, "inf"]}]},
+       {"method": "predict_y", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}],
+        "expect": [{"of": "mean", "same_as": "$mean"}]}
+     ]},
+
+    {"name": "p3xnb_svgp_inducing_width",
+     "fixture": "capi/tests/smoke_p3xnb.h:331-341 xnb_svgp: SVGP(inducing_points=[[0, 0], [10, 10]]) fit on the conformance X, y 0 .. 11, refused (core/xneighbors_member.mojo `_sv_fit`)",
+     "estimator": "SVGP",
+     "construct": [{"param": "inducing_points", "kind": "array", "cols": 2, "value": [[0.0, 0.0], [10.0, 10.0]]}],
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]},
+                                    {"key": "y", "dtype": "F32", "rows": 12, "cols": 0, "data": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]}],
+        "refusal": {"text": "ValueError: inducing_points has 2 features, but X has 3 features"}}
+     ]},
+
+    {"name": "p3xnb_svgp_inducing_empty",
+     "fixture": "capi/tests/smoke_p3xnb.h:342-355 xnb_svgp: SVGP(inducing_points of 0 x 3) refused at fit (admitted_family_door.mojo:134-142 `admit_family_refuse_empty`)",
+     "estimator": "SVGP",
+     "construct": [{"param": "inducing_points", "kind": "array", "cols": 3, "value": []}],
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]},
+                                    {"key": "y", "dtype": "F32", "rows": 12, "cols": 0, "data": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]}],
+        "refusal": {"text": "mojolearn: inducing_points is empty, shape (0, 3): Found array with 0 sample(s) (shape=(0, 3)) while a minimum of 1 is required."}}
+     ]},
+
+    {"name": "p3xnb_svgp_lengthscale",
+     "fixture": "capi/tests/smoke_p3xnb.h:356-383 xnb_svgp: gamma = 1 / (2 lengthscale^2) (neighbors_graph_native_door.mojo `_svgp_gamma`): SVGP(lengthscale=0.8) and SVGP(lengthscale=-0.8) predict the same bytes; SVGP(lengthscale=0) refused at fit in the division's words",
+     "estimator": "SVGP",
+     "construct": [{"param": "lengthscale", "kind": "float", "value": 0.8}],
+     "calls": [
+       {"make": {"estimator": "SVGP", "construct": [{"param": "lengthscale", "kind": "float", "value": -0.8}]}, "as": "$minus"},
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]},
+                                    {"key": "y", "dtype": "F32", "rows": 12, "cols": 0, "data": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]}]},
+       {"method": "fit", "on": "$minus", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]},
+                                                    {"key": "y", "dtype": "F32", "rows": 12, "cols": 0, "data": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]}]},
+       {"method": "predict", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}], "as": "$plus"},
+       {"method": "predict", "on": "$minus", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}],
+        "expect": [{"same_as": "$plus"}]},
+       {"make": {"estimator": "SVGP", "construct": [{"param": "lengthscale", "kind": "float", "value": 0.0}]}, "as": "$zero"},
+       {"method": "fit", "on": "$zero", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]},
+                                                   {"key": "y", "dtype": "F32", "rows": 12, "cols": 0, "data": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]}],
+        "refusal": {"text": "ZeroDivisionError: float division by zero"}}
+     ]},
+
+    {"name": "p3xnb_logistic_cv_before_fit",
+     "fixture": "capi/tests/smoke_p3xnb.h:391-396 xnb_logistic_cv: LogisticRegressionCV() unfitted has no Cs_ (scikit-learn's absent attribute). (Cs_ after a fit, ten values from 1e-4 to 1e4 checked at both ends, stays C: two elements of an output.)",
+     "estimator": "LogisticRegressionCV",
+     "calls": [
+       {"attribute": "Cs_", "refusal": {"text": "AttributeError: 'LogisticRegressionCV' object has no attribute 'Cs_'"}}
+     ]},
+
+    {"name": "seq_dtypes_refusals_case_bfloat16_and_silu",
+     "fixture": "capi/tests/smoke_seq_dtypes.h:258-276 sdt_refusals_case: Sequential().to(dtype='bfloat16') refused; linear(4), silu (a float16 form since lane seq-dtypes2), linear(1), compile(loss='mse', optimizer='adam', lr=0.01, eps=1e-4), to(dtype='float16') and fit(conformance X, y 0 .. 11, epochs=3, batch_size=6, seed=0) run",
+     "estimator": "Sequential",
+     "calls": [
+       {"method": "to", "values": [{"key": "dtype", "kind": "str", "text": "bfloat16"}],
+        "refusal": {"text": "ValueError: Sequential.to: dtype must be 'float32', 'float64' or 'float16' (or torch.float32, torch.float64, torch.float16), got 'bfloat16'"}},
+       {"method": "linear", "values": [{"key": "units", "kind": "int", "integer": 4}]},
+       {"method": "silu"},
+       {"method": "linear", "values": [{"key": "units", "kind": "int", "integer": 1}]},
+       {"method": "compile", "values": [{"key": "loss", "kind": "str", "text": "mse"}, {"key": "optimizer", "kind": "str", "text": "adam"},
+                                        {"key": "lr", "kind": "float", "number": 0.01}, {"key": "eps", "kind": "float", "number": 1e-4}]},
+       {"method": "to", "values": [{"key": "dtype", "kind": "str", "text": "float16"}]},
+       {"method": "fit", "values": [{"key": "epochs", "kind": "int", "integer": 3}, {"key": "batch_size", "kind": "int", "integer": 6}, {"key": "seed", "kind": "int", "integer": 0}],
+        "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]},
+                   {"key": "y", "dtype": "F32", "rows": 12, "cols": 0, "data": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]}]}
+     ]},
+
+    {"name": "seq_dtypes_refusals_case_rms_norm",
+     "fixture": "capi/tests/smoke_seq_dtypes.h:298-317 sdt_refusals_case: Sequential() linear(4), rms_norm, linear(1), compile(loss='mse', optimizer='adam', lr=0.01), to(dtype='float16'); the fit refused by name (rms_norm has no float16 form)",
+     "estimator": "Sequential",
+     "calls": [
+       {"method": "linear", "values": [{"key": "units", "kind": "int", "integer": 4}]},
+       {"method": "rms_norm"},
+       {"method": "linear", "values": [{"key": "units", "kind": "int", "integer": 1}]},
+       {"method": "compile", "values": [{"key": "loss", "kind": "str", "text": "mse"}, {"key": "optimizer", "kind": "str", "text": "adam"},
+                                        {"key": "lr", "kind": "float", "number": 0.01}]},
+       {"method": "to", "values": [{"key": "dtype", "kind": "str", "text": "float16"}]},
+       {"method": "fit", "values": [{"key": "epochs", "kind": "int", "integer": 3}, {"key": "batch_size", "kind": "int", "integer": 6}, {"key": "seed", "kind": "int", "integer": 0}],
+        "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]},
+                   {"key": "y", "dtype": "F32", "rows": 12, "cols": 0, "data": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]}],
+        "refusal": {"text": "ValueError: Sequential(dtype='float16'): layer 1 (rms_norm) has no float16 form; a float16 model is made of linear, relu, sigmoid, tanh, softmax, log_softmax, layer_norm, batch_norm, dropout, residual, branch, concat, multiply, flatten, reshape, identity, gelu, silu, softplus, leaky_relu, elu, embedding (the first layer), conv1d, conv2d, conv_transpose1d, conv_transpose2d, max_pool1d, max_pool2d, avg_pool1d, avg_pool2d, adaptive_avg_pool1d, adaptive_avg_pool2d, rnn / lstm / gru and multihead_attention (the transformer encoder layer's parts) layers (call .to(dtype='float32') to run this model in float32)"}}
+     ]},
+
+    {"name": "p3xdec_lda_batch_size_0",
+     "fixture": "capi/tests/smoke_p3xdec.h:318-327 smoke_p3xdec: LatentDirichletAllocation(n_components=2, random_state=0, max_iter=5, batch_size=0) on the counts fixture: the batch fit does not read batch_size; partial_fit refuses it",
+     "estimator": "LatentDirichletAllocation",
+     "construct": [{"param": "n_components", "kind": "int", "value": 2}, {"param": "random_state", "kind": "int", "value": 0}, {"param": "max_iter", "kind": "int", "value": 5}, {"param": "batch_size", "kind": "int", "value": 0}],
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [0, 0, 1, 1, 0, 0, 0, 1, 0, 2, 1, 1, 1, 2, 0, 0, 1, 2, 3, 3, 4, 4, 3, 3, 3, 4, 3, 5, 4, 4, 4, 5, 3, 3, 4, 5]}]},
+       {"method": "partial_fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [0, 0, 1, 1, 0, 0, 0, 1, 0, 2, 1, 1, 1, 2, 0, 0, 1, 2, 3, 3, 4, 4, 3, 3, 3, 4, 3, 5, 4, 4, 4, 5, 3, 3, 4, 5]}],
+        "refusal": {"text": "batch_size must be a positive integer"}}
+     ]},
+
+    {"name": "p3xdec_lda_batch_size_float",
+     "fixture": "capi/tests/smoke_p3xdec.h:328-338 smoke_p3xdec (core/xdecomp_schema.mojo `lda_batch_size_hook`, lda_native_door.mojo:134): LatentDirichletAllocation(..., batch_size=2.5): the batch fit accepts it, partial_fit refuses it",
+     "estimator": "LatentDirichletAllocation",
+     "construct": [{"param": "n_components", "kind": "int", "value": 2}, {"param": "random_state", "kind": "int", "value": 0}, {"param": "max_iter", "kind": "int", "value": 5}, {"param": "batch_size", "kind": "float", "value": 2.5}],
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [0, 0, 1, 1, 0, 0, 0, 1, 0, 2, 1, 1, 1, 2, 0, 0, 1, 2, 3, 3, 4, 4, 3, 3, 3, 4, 3, 5, 4, 4, 4, 5, 3, 3, 4, 5]}]},
+       {"method": "partial_fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [0, 0, 1, 1, 0, 0, 0, 1, 0, 2, 1, 1, 1, 2, 0, 0, 1, 2, 3, 3, 4, 4, 3, 3, 3, 4, 3, 5, 4, 4, 4, 5, 3, 3, 4, 5]}],
+        "refusal": {"text": "batch_size must be a positive integer"}}
+     ]},
+
+    {"name": "p3xdec_lda_batch_size_float_online",
+     "fixture": "capi/tests/smoke_p3xdec.h:339-346 smoke_p3xdec: LatentDirichletAllocation(..., batch_size=2.5, learning_method='online') refused at fit",
+     "estimator": "LatentDirichletAllocation",
+     "construct": [{"param": "n_components", "kind": "int", "value": 2}, {"param": "random_state", "kind": "int", "value": 0}, {"param": "max_iter", "kind": "int", "value": 5}, {"param": "batch_size", "kind": "float", "value": 2.5}, {"param": "learning_method", "kind": "str", "value": "online"}],
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [0, 0, 1, 1, 0, 0, 0, 1, 0, 2, 1, 1, 1, 2, 0, 0, 1, 2, 3, 3, 4, 4, 3, 3, 3, 4, 3, 5, 4, 4, 4, 5, 3, 3, 4, 5]}],
+        "refusal": {"text": "batch_size must be a positive integer"}}
+     ]},
+
+    {"name": "p3xdec_fastica_fun_args_int",
+     "fixture": "capi/tests/smoke_p3xdec.h:445-451 smoke_p3xdec: FastICA(n_components=2, random_state=0, fun_args=5) refused at fit (a truthy non-dict fails `.get`)",
+     "estimator": "FastICA",
+     "construct": [{"param": "n_components", "kind": "int", "value": 2}, {"param": "random_state", "kind": "int", "value": 0}, {"param": "fun_args", "kind": "int", "value": 5}],
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}],
+        "refusal": {"text": "AttributeError: 'int' object has no attribute 'get'"}}
+     ]},
+
+    {"name": "p3xdec_fastica_fun_args_array",
+     "fixture": "capi/tests/smoke_p3xdec.h:452-461 smoke_p3xdec: FastICA(n_components=2, random_state=0, fun_args=array([[1.0]])) (one column, one element) refused at fit with NumPy's qualified type",
+     "estimator": "FastICA",
+     "construct": [{"param": "n_components", "kind": "int", "value": 2}, {"param": "random_state", "kind": "int", "value": 0}, {"param": "fun_args", "kind": "array", "cols": 1, "value": [[1.0]]}],
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}],
+        "refusal": {"text": "AttributeError: 'numpy.ndarray' object has no attribute 'get'"}}
+     ]},
+
+    {"name": "p3xdec_random_projection_inverse",
+     "fixture": "capi/tests/smoke_p3xdec.h:474-493 smoke_p3xdec: GaussianRandomProjection(n_components=2, random_state=5) fit on the conformance X: inverse_transform of its transform is finite; inverse_components_ is absent without compute_inverse_components. (get_feature_names_out's count stays C.)",
+     "estimator": "GaussianRandomProjection",
+     "construct": [{"param": "n_components", "kind": "int", "value": 2}, {"param": "random_state", "kind": "int", "value": 5}],
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}]},
+       {"method": "transform", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}], "as": "$t"},
+       {"method": "inverse_transform", "arrays": [{"key": "X", "ref": "$t"}], "expect": [{"finite": true}]},
+       {"attribute": "inverse_components_", "refusal": {"text": "AttributeError: 'GaussianRandomProjection' object has no attribute 'inverse_components_'"}}
+     ]},
+
+    {"name": "p3nngraph2_moe_case_to_device_cpu",
+     "fixture": "capi/tests/smoke_p3nngraph2.h:301-310 ng2_moe_case: MoEBlock(3, 4, 4, 2) forward(conformance X), then to_device(X, session=Session(record=False)) is refused on the CPU library (contains); on a GPU column it answers a tensor (the device steps stay in C)",
+     "estimator": "MoEBlock",
+     "construct": [{"param": "hidden_size", "kind": "int", "value": 3}, {"param": "intermediate_size", "kind": "int", "value": 4},
+                   {"param": "num_experts", "kind": "int", "value": 4}, {"param": "top_k", "kind": "int", "value": 2}],
+     "calls": [
+       {"make": {"estimator": "Session", "construct": [{"param": "record", "kind": "bool", "value": false}]}, "as": "$session"},
+       {"method": "forward", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}]},
+       {"method": "to_device", "values": [{"key": "session", "ref": "$session"}],
+        "arrays": [{"key": "a", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}],
+        "refusal": {"contains": "RuntimeError: this native sequence binding has no device tensors", "column": "cpu"}}
+     ]},
+
+    {"name": "p3nngraph2_moe_case_set_weights",
+     "fixture": "capi/tests/smoke_p3nngraph2.h:341-376 ng2_moe_case: MoEBlock(3, 4, 4, 2) forward(conformance X); set_weights(router = (E, D + 1) = (4, 4) of 0.01 * i) is TAKEN (Python's attribute assignment); the next forward is refused in _check's words (sequence_moe_native_door.mojo:231); set_weights(router (4, 3) of 0.01 * i) and the forward runs again. The C's 0.01f * (float)i are written as their decimals (no expectation reads them)",
+     "estimator": "MoEBlock",
+     "construct": [{"param": "hidden_size", "kind": "int", "value": 3}, {"param": "intermediate_size", "kind": "int", "value": 4},
+                   {"param": "num_experts", "kind": "int", "value": 4}, {"param": "top_k", "kind": "int", "value": 2}],
+     "calls": [
+       {"method": "forward", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}]},
+       {"method": "set_weights", "arrays": [{"key": "router", "dtype": "F32", "rows": 4, "cols": 4, "data": [0.0, 0.01, 0.02, 0.03, 0.04, 0.05, 0.06, 0.07, 0.08, 0.09, 0.1, 0.11, 0.12, 0.13, 0.14, 0.15]}]},
+       {"method": "forward", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}],
+        "refusal": {"text": "ValueError: MoEBlock weight shape does not match the block"}},
+       {"method": "set_weights", "arrays": [{"key": "router", "dtype": "F32", "rows": 4, "cols": 3, "data": [0.0, 0.01, 0.02, 0.03, 0.04, 0.05, 0.06, 0.07, 0.08, 0.09, 0.1, 0.11]}]},
+       {"method": "forward", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}]}
+     ]}
+  ]
+}

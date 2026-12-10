@@ -17,6 +17,12 @@
  * Every method is mojolearn_member_call_named: RANDSTREAM's methods op TRANSFORM with flags = query + 1, X-less,
  * keywords, a RESULT; a copula's rvs op TRANSFORM (RESULT samples), fit_corr_param TRANSFORM query 0 (RESULT param),
  * logpdf SCORE_SAMPLES, pdf PREDICT, cdf DECISION (X = u, one float32 per row into the dst).
+ *
+ * (The refusals, state_dict / load_state_dict of int64 words, num_generated, and the properties a case can state are
+ * member cases csmoke_c.p3rand_* of capi/tests/member_cases_csmoke_c.json; lane csmoke2-c, 2026-12-09. What stays:
+ * every comparison with the oracle words (inputs and outputs written as their float32 / float64 bit patterns, which
+ * the case form cannot carry), load_state_dict of a dict value, permutation's 'each value once', a NaN row's
+ * density element by element and the NONE attribute.)
  */
 #ifndef MOJOLEARN_SMOKE_P3RAND_H
 #define MOJOLEARN_SMOKE_P3RAND_H
@@ -80,14 +86,6 @@ static int64_t p3r_field(int64_t result, const char *name, void *buf, int64_t wi
     if (dtype != want || count < 0 || count > P3R_CAP) return -1;
     if (count > 0 && mojolearn_result_get(result, name, buf, count * width, -1, &rows, &cols, &dtype) != 0) return -1;
     return count;
-}
-
-/* lane runtime-decisions: the rank of the RESULT's "values" field and its extents into ext[0 .. 7] (-1 when refused):
- * the core lays a draw out in size's shape (the output's "shape_block"), so the old "shape" field is gone */
-static int64_t p3r_values_rank(int64_t result, int64_t *ext) {
-    int64_t rank = -1;
-    if (mojolearn_result_shape(result, "values", &rank, ext) != 0) return -1;
-    return rank;
 }
 
 /* the float32 RESULT field `name` equals the fixture's float64 bit patterns exactly (each a float32 widened) */
@@ -205,41 +203,10 @@ static void p3r_streams(void) {
     CHECK(result > 0, "RandomStream.random(37) refused: %s", last_error());
     if (result > 0) {
         p3r_expect_exact(result, "values", p3r_seed0, 37, "RandomStream(0).random(37) vs RandomStream.oracle seed0");
-        CHECK(p3r_values_rank(result, ints) == 1 && ints[0] == 37, "random(37) shape");
         OK(mojolearn_result_free(result));
     }
-    /* state_dict after one call: seed 0, stream 0, counter 1 (bindings/randstreams_door.mojo:384-394) */
-    OK(p3r_call(family, state, MOJOLEARN_OP_TRANSFORM, P3R_STATE, NULL, 0, 0, 0, NULL, NULL, NULL, NULL, NULL, NULL,
-                NULL, &result));
-    if (result > 0) {
-        CHECK(p3r_field(result, "counter", ints, 8, MOJOLEARN_DTYPE_I64) == 1 && ints[0] == 1, "state_dict counter");
-        CHECK(p3r_field(result, "seed", ints, 8, MOJOLEARN_DTYPE_I64) == 1 && ints[0] == 0, "state_dict seed");
-        OK(mojolearn_result_free(result));
-    }
-    /* gamma() with no keyword: Python's missing-argument words (randstreams.py:116, shape has no default) */
-    REFUSED(p3r_call(family, state, MOJOLEARN_OP_TRANSFORM, P3R_GAMMA, NULL, 0, 0, 0, NULL, NULL, NULL, NULL, NULL,
-                     NULL, NULL, &result), "RandomStream.gamma() without shape");
-    EXPECT_TEXT("TypeError: RandomStream.gamma() missing 1 required positional argument: 'shape'");
-    /* uniform(low=inf): bindings/randstreams_door.mojo:83-89 `_f32` */
-    {
-        const char *keys[1] = {"low"};
-        int64_t kinds[1] = {MOJOLEARN_VALUE_FLOAT};
-        double numbers[1] = {INFINITY};
-        int64_t integers[1] = {0};
-        REFUSED(p3r_call(family, state, MOJOLEARN_OP_TRANSFORM, P3R_UNIFORM, NULL, 0, 0, 1, keys, kinds, numbers,
-                         integers, NULL, NULL, NULL, &result), "RandomStream.uniform(low=inf)");
-        EXPECT_TEXT("ValueError: RandomStream.uniform: low must be finite in float32");
-    }
-    /* integers(5, 5): bindings/randstreams_door.mojo:317-318 */
-    {
-        const char *keys[2] = {"low", "high"};
-        int64_t kinds[2] = {MOJOLEARN_VALUE_INT, MOJOLEARN_VALUE_INT};
-        double numbers[2] = {5.0, 5.0};
-        int64_t integers[2] = {5, 5};
-        REFUSED(p3r_call(family, state, MOJOLEARN_OP_TRANSFORM, P3R_INTEGERS, NULL, 0, 0, 2, keys, kinds, numbers,
-                         integers, NULL, NULL, NULL, &result), "RandomStream.integers(5, 5)");
-        EXPECT_TEXT("ValueError: RandomStream.integers: low >= high");
-    }
+    /* (its shape, state_dict after one call, the gamma / uniform / integers refusals: member case
+       csmoke_c.p3rand_streams_seed0_state_and_refusals) */
     OK(mojolearn_member_free(family, state));
 
     /* RandomStream.oracle "seeded" (stream id 3): RandomStream(20261204) at its fourth call, by load_state_dict */
@@ -287,48 +254,16 @@ static void p3r_streams(void) {
     }
     OK(mojolearn_member_free(family, state));
 
-    /* properties: the same seed the same bits; integers in range; a permutation of range(10) */
+    /* a permutation of range(10) (each value once: no case check says that; the same-seed normal draws and
+       integers' range are member case csmoke_c.p3rand_streams_properties). RandomStream(42)'s first call here, its
+       third in the case: the property holds at any call */
     {
-        int64_t f2 = -1, s2 = 0, r1 = 0, r2 = 0;
+        int64_t r1 = 0;
         const char *keys[1] = {"seed"};
         int64_t kinds[1] = {MOJOLEARN_VALUE_INT};
         double numbers[1] = {42.0};
         int64_t integers[1] = {42};
         OK(p3r_new("RandomStream", 1, keys, kinds, numbers, integers, NULL, NULL, &family, &state));
-        OK(p3r_new("RandomStream", 1, keys, kinds, numbers, integers, NULL, NULL, &f2, &s2));
-        const char *sk[1] = {"size"};
-        int64_t skinds[1] = {MOJOLEARN_VALUE_NUMBERS};
-        double snum[1] = {0.0};
-        int64_t sint[1] = {2};
-        double dims[2] = {3.0, 4.0};
-        const double *stup[1] = {dims};
-        OK(p3r_call(family, state, MOJOLEARN_OP_TRANSFORM, P3R_NORMAL, NULL, 0, 0, 1, sk, skinds, snum, sint, NULL,
-                    stup, NULL, &r1));
-        OK(p3r_call(f2, s2, MOJOLEARN_OP_TRANSFORM, P3R_NORMAL, NULL, 0, 0, 1, sk, skinds, snum, sint, NULL, stup,
-                    NULL, &r2));
-        float a[P3R_CAP], b[P3R_CAP];
-        int64_t na = r1 > 0 ? p3r_field(r1, "values", a, 4, MOJOLEARN_DTYPE_F32) : -1;
-        int64_t nb = r2 > 0 ? p3r_field(r2, "values", b, 4, MOJOLEARN_DTYPE_F32) : -1;
-        CHECK(na == 12 && nb == 12 && memcmp(a, b, 12 * sizeof(float)) == 0,
-              "RandomStream(42).normal(size=(3, 4)) twice: %lld / %lld values, not the same bits", (long long)na,
-              (long long)nb);
-        CHECK(r1 > 0 && p3r_values_rank(r1, ints) == 2 && ints[0] == 3 && ints[1] == 4,
-              "normal(size=(3, 4)) shape");
-        if (r1 > 0) OK(mojolearn_result_free(r1));
-        if (r2 > 0) OK(mojolearn_result_free(r2));
-        const char *ik[3] = {"low", "high", "size"};
-        int64_t ikinds[3] = {MOJOLEARN_VALUE_INT, MOJOLEARN_VALUE_INT, MOJOLEARN_VALUE_INT};
-        double inum[3] = {1.0, 7.0, 50.0};
-        int64_t iint[3] = {1, 7, 50};
-        OK(p3r_call(family, state, MOJOLEARN_OP_TRANSFORM, P3R_INTEGERS, NULL, 0, 0, 3, ik, ikinds, inum, iint, NULL,
-                    NULL, NULL, &r1));
-        int64_t ni = r1 > 0 ? p3r_field(r1, "values", ints, 8, MOJOLEARN_DTYPE_I64) : -1;
-        int64_t out_of_range = 0;
-        for (int64_t i = 0; i < ni; i++)
-            if (ints[i] < 1 || ints[i] >= 7) out_of_range++;
-        CHECK(ni == 50 && out_of_range == 0, "integers(1, 7, size=50): %lld values, %lld outside [1, 7)", (long long)ni,
-              (long long)out_of_range);
-        if (r1 > 0) OK(mojolearn_result_free(r1));
         r1 = p3r_int_kw(family, state, P3R_PERMUTATION, "x", 10);
         int64_t np = r1 > 0 ? p3r_field(r1, "values", ints, 8, MOJOLEARN_DTYPE_I64) : -1;
         int seen[10] = {0};
@@ -340,19 +275,8 @@ static void p3r_streams(void) {
         CHECK(perm_ok, "permutation(10) is not a permutation of range(10)");
         if (r1 > 0) OK(mojolearn_result_free(r1));
         OK(mojolearn_member_free(family, state));
-        OK(mojolearn_member_free(f2, s2));
     }
-
-    /* RandomStream(stream=2**32): bindings/randstreams_door.mojo:202-204 */
-    {
-        const char *keys[1] = {"stream"};
-        int64_t kinds[1] = {MOJOLEARN_VALUE_INT};
-        double numbers[1] = {4294967296.0};
-        int64_t integers[1] = {4294967296LL};
-        REFUSED(p3r_new("RandomStream", 1, keys, kinds, numbers, integers, NULL, NULL, &family, &state),
-                "RandomStream(stream=2**32)");
-        EXPECT_TEXT("ValueError: RandomStream: stream must be in [0, 2**32)");
-    }
+    /* (RandomStream(stream=2**32) refused: member case csmoke_c.p3rand_streams_stream_2_32) */
 }
 
 static void p3r_qmc(void) {
@@ -372,17 +296,7 @@ static void p3r_qmc(void) {
         p3r_expect_exact(result, "points", p3r_sobol_d2, 32, "Sobol(2).random(16) vs Sobol.oracle d2");
         OK(mojolearn_result_free(result));
     }
-    {
-        int64_t generated = -1, rows = 0, cols = 0, dtype = -1;
-        OK(mojolearn_estimator_attribute("Sobol", state, "num_generated", &generated, 8, MOJOLEARN_DTYPE_I64, &rows,
-                                         &cols, &dtype));
-        CHECK(generated == 16, "Sobol.num_generated %lld (expected 16)", (long long)generated);
-    }
-    /* random_base2(2) after 16 points is 20: scipy's balance words (bindings/randstreams_door.mojo:521-525) */
-    REFUSED(p3r_int_kw(family, state, P3R_QMC_BASE2, "m", 2) < 0 ? 1 : 0, "Sobol.random_base2(2) after 16 points");
-    EXPECT_TEXT("ValueError: The balance properties of Sobol' points require n to be a power of 2. 16 points have been "
-                "previously generated, then: n=16+2**2=20. If you still want to do this, the function "
-                "'Sobol.random()' can be used.");
+    /* (num_generated 16 and random_base2(2)'s refusal: member case csmoke_c.p3rand_qmc_sobol_generated) */
     /* reset, then the first point again */
     OK(p3r_call(family, state, MOJOLEARN_OP_TRANSFORM, P3R_QMC_RESET, NULL, 0, 0, 0, NULL, NULL, NULL, NULL, NULL,
                 NULL, NULL, &result));
@@ -410,23 +324,7 @@ static void p3r_qmc(void) {
     }
     OK(mojolearn_member_free(family, state));
 
-    /* Sobol.oracle "d_38": randstreams/qmc.mojo:161-162, at NEW (Python's __init__) */
-    {
-        double dnum[2] = {38.0, 0.0};
-        int64_t dint[2] = {38, 0};
-        REFUSED(p3r_new("Sobol", 2, dk, dkinds, dnum, dint, NULL, NULL, &family, &state), "Sobol(38)");
-        EXPECT_TEXT("ValueError: randstreams: Sobol needs 1 <= d <= 37, got 38");
-    }
-    /* Sobol(2, optimization='lloyd'): bindings/randstreams_door.mojo:445-446 */
-    {
-        const char *ok[2] = {"d", "optimization"};
-        int64_t okinds[2] = {MOJOLEARN_VALUE_INT, MOJOLEARN_VALUE_TEXT};
-        double onum[2] = {2.0, 0.0};
-        int64_t oint[2] = {2, 0};
-        const char *otexts[2] = {NULL, "lloyd"};
-        REFUSED(p3r_new("Sobol", 2, ok, okinds, onum, oint, otexts, NULL, &family, &state), "Sobol(optimization)");
-        EXPECT_TEXT("ValueError: Sobol: optimization must be None; 'random-cd' and 'lloyd' are not offered");
-    }
+    /* (Sobol(38) and Sobol(optimization='lloyd') refused: member cases csmoke_c.p3rand_qmc_sobol_d38 / _lloyd) */
 
     /* Halton.oracle "d3": Halton(3, scramble=False).random(4) */
     {
@@ -472,68 +370,9 @@ static void p3r_copulas(void) {
               "fit_corr_param on fit_ties: %lld values, %.17g (expected %.17g)", (long long)np, param[0], want);
         OK(mojolearn_result_free(result));
     }
-    /* rvs: nobs x k_dim in [0, 1]; random_state 3 twice the same bits, 4 other bits */
-    {
-        float a[P3R_CAP], b[P3R_CAP], c[P3R_CAP];
-        int64_t r[3] = {0, 0, 0};
-        int64_t seeds[3] = {3, 3, 4};
-        for (int k = 0; k < 3; k++) {
-            const char *keys[2] = {"nobs", "random_state"};
-            int64_t kinds[2] = {MOJOLEARN_VALUE_INT, MOJOLEARN_VALUE_INT};
-            double numbers[2] = {50.0, (double)seeds[k]};
-            int64_t integers[2] = {50, seeds[k]};
-            OK(p3r_call(family, state, MOJOLEARN_OP_TRANSFORM, -1, NULL, 0, 0, 2, keys, kinds, numbers, integers,
-                        NULL, NULL, NULL, &r[k]));
-        }
-        int64_t na = r[0] > 0 ? p3r_field(r[0], "samples", a, 4, MOJOLEARN_DTYPE_F32) : -1;
-        int64_t nb = r[1] > 0 ? p3r_field(r[1], "samples", b, 4, MOJOLEARN_DTYPE_F32) : -1;
-        int64_t nc = r[2] > 0 ? p3r_field(r[2], "samples", c, 4, MOJOLEARN_DTYPE_F32) : -1;
-        int64_t outside = 0;
-        for (int64_t i = 0; i < na; i++)
-            if (!(a[i] >= 0.0f && a[i] <= 1.0f)) outside++;
-        CHECK(na == 100 && nb == 100 && nc == 100 && outside == 0, "rvs(50): %lld values, %lld outside [0, 1]",
-              (long long)na, (long long)outside);
-        CHECK(na == 100 && memcmp(a, b, 100 * sizeof(float)) == 0, "rvs(random_state=3) twice: not the same bits");
-        CHECK(na == 100 && memcmp(a, c, 100 * sizeof(float)) != 0, "rvs(random_state=3) and (4): the same bits");
-        for (int k = 0; k < 3; k++)
-            if (r[k] > 0) OK(mojolearn_result_free(r[k]));
-    }
     OK(mojolearn_member_free(family, state));
-
-    /* a scalar corr with k_dim 3: mcrisk/mcrisk_run.mojo:391-393, at the call (the door's stage) */
-    {
-        const char *keys[2] = {"corr", "k_dim"};
-        int64_t kinds[2] = {MOJOLEARN_VALUE_FLOAT, MOJOLEARN_VALUE_INT};
-        double numbers[2] = {0.5, 3.0};
-        int64_t integers[2] = {0, 3};
-        OK(p3r_new("GaussianCopula", 2, keys, kinds, numbers, integers, NULL, NULL, &family, &state));
-        float one[3] = {0.5f, 0.5f, 0.5f};
-        REFUSED(p3r_call(family, state, MOJOLEARN_OP_SCORE_SAMPLES, -1, one, 1, 3, 0, NULL, NULL, NULL, NULL, NULL,
-                         NULL, dst, &result), "GaussianCopula(corr=0.5, k_dim=3).logpdf");
-        EXPECT_TEXT("ValueError: GaussianCopula.logpdf: a scalar corr needs k_dim=2");
-        OK(mojolearn_member_free(family, state));
-    }
-    /* GaussianCopula.oracle "not_positive_definite": a 3 x 3 corr array (mcrisk/mcrisk_run.mojo:328-331) */
-    {
-        const char *keys[2] = {"corr", "k_dim"};
-        int64_t kinds[2] = {MOJOLEARN_VALUE_ARRAY, MOJOLEARN_VALUE_INT};
-        double numbers[2] = {3.0, 3.0};
-        int64_t integers[2] = {9, 3};
-        double corr[9] = {1.0, 0.9, 0.9, 0.9, 1.0, -0.9, 0.9, -0.9, 1.0};
-        const double *tuples[2] = {corr, NULL};
-        OK(p3r_new("GaussianCopula", 2, keys, kinds, numbers, integers, NULL, tuples, &family, &state));
-        float one[3] = {0.5f, 0.5f, 0.5f};
-        REFUSED(p3r_call(family, state, MOJOLEARN_OP_SCORE_SAMPLES, -1, one, 1, 3, 0, NULL, NULL, NULL, NULL, NULL,
-                         NULL, dst, &result), "GaussianCopula(corr not positive definite).logpdf");
-        EXPECT_TEXT("ValueError: GaussianCopula.logpdf: corr is not positive definite");
-        OK(mojolearn_member_free(family, state));
-    }
-    /* StudentTCopula() without df: bindings/mcrisk_native_door.mojo:637-639 */
-    OK(p3r_new("StudentTCopula", 0, NULL, NULL, NULL, NULL, NULL, NULL, &family, &state));
-    REFUSED(p3r_call(family, state, MOJOLEARN_OP_TRANSFORM, -1, NULL, 0, 0, 0, NULL, NULL, NULL, NULL, NULL, NULL, NULL,
-                     &result), "StudentTCopula().rvs()");
-    EXPECT_TEXT("ValueError: StudentTCopula.rvs: df is required");
-    OK(mojolearn_member_free(family, state));
+    /* (rvs's range / same seed / other seed, the scalar corr with k_dim 3, a corr not positive definite and
+       StudentTCopula without df: member cases csmoke_c.p3rand_copulas_*) */
 
     /* ClaytonCopula.oracle "cdf_d2_theta0p5": 2e-4 relative plus 5e-5 absolute */
     {
@@ -570,114 +409,9 @@ static void p3r_copulas(void) {
 /* ---- lane AUDIT-P3-N-RAND: what the lane refused or accepted where Python does the other */
 static void p3r_audit(void) {
     int64_t family = -1, state = 0, result = 0;
-    int64_t ints[P3R_CAP];
-
-    /* size=True / size=2.0: bindings/randstreams_door.mojo:92-101 `_shape` (tuple(True) / tuple(2.0)) */
-    OK(p3r_new("RandomStream", 0, NULL, NULL, NULL, NULL, NULL, NULL, &family, &state));
-    {
-        const char *keys[1] = {"size"};
-        int64_t kinds[1] = {MOJOLEARN_VALUE_BOOL};
-        double numbers[1] = {1.0};
-        int64_t integers[1] = {1};
-        REFUSED(p3r_call(family, state, MOJOLEARN_OP_TRANSFORM, P3R_RANDOM, NULL, 0, 0, 1, keys, kinds, numbers,
-                         integers, NULL, NULL, NULL, &result), "RandomStream.random(size=True)");
-        EXPECT_TEXT("TypeError: 'bool' object is not iterable");
-        kinds[0] = MOJOLEARN_VALUE_FLOAT;
-        numbers[0] = 2.0;
-        integers[0] = 0;
-        REFUSED(p3r_call(family, state, MOJOLEARN_OP_TRANSFORM, P3R_RANDOM, NULL, 0, 0, 1, keys, kinds, numbers,
-                         integers, NULL, NULL, NULL, &result), "RandomStream.random(size=2.0)");
-        EXPECT_TEXT("TypeError: 'float' object is not iterable");
-    }
-    OK(mojolearn_member_free(family, state));
-
-    /* a seed as its decimal text: "42" draws what 42 draws; 2**64 - 1 is served (its 64 bits, -1 as int64, in
-       state_dict); a str that is not decimal digits and 2**64 are refused in the door's words (`_u64` :68-80) */
-    {
-        int64_t f1 = -1, s1 = 0, f2 = -1, s2 = 0, r1 = 0, r2 = 0;
-        const char *keys[1] = {"seed"};
-        int64_t ik[1] = {MOJOLEARN_VALUE_INT};
-        double inum[1] = {42.0};
-        int64_t iint[1] = {42};
-        int64_t tk[1] = {MOJOLEARN_VALUE_TEXT};
-        double tnum[1] = {0.0};
-        int64_t tint[1] = {0};
-        const char *t42[1] = {"42"};
-        OK(p3r_new("RandomStream", 1, keys, ik, inum, iint, NULL, NULL, &f1, &s1));
-        OK(p3r_new("RandomStream", 1, keys, tk, tnum, tint, t42, NULL, &f2, &s2));
-        r1 = p3r_int_kw(f1, s1, P3R_RANDOM, "size", 8);
-        r2 = p3r_int_kw(f2, s2, P3R_RANDOM, "size", 8);
-        float a[P3R_CAP], b[P3R_CAP];
-        int64_t na = r1 > 0 ? p3r_field(r1, "values", a, 4, MOJOLEARN_DTYPE_F32) : -1;
-        int64_t nb = r2 > 0 ? p3r_field(r2, "values", b, 4, MOJOLEARN_DTYPE_F32) : -1;
-        CHECK(na == 8 && nb == 8 && memcmp(a, b, 8 * sizeof(float)) == 0, "RandomStream(seed='42') differs from 42");
-        if (r1 > 0) OK(mojolearn_result_free(r1));
-        if (r2 > 0) OK(mojolearn_result_free(r2));
-        OK(mojolearn_member_free(f1, s1));
-        OK(mojolearn_member_free(f2, s2));
-        const char *tmax[1] = {"18446744073709551615"};
-        OK(p3r_new("RandomStream", 1, keys, tk, tnum, tint, tmax, NULL, &family, &state));
-        OK(p3r_call(family, state, MOJOLEARN_OP_TRANSFORM, P3R_STATE, NULL, 0, 0, 0, NULL, NULL, NULL, NULL, NULL,
-                    NULL, NULL, &result));
-        if (result > 0) {
-            CHECK(p3r_field(result, "seed", ints, 8, MOJOLEARN_DTYPE_I64) == 1 && ints[0] == -1,
-                  "RandomStream(seed=2**64 - 1).state_dict seed (its 64 bits as int64: -1)");
-            OK(mojolearn_result_free(result));
-        }
-#ifdef MOJOLEARN_VALUE_INTEGERS
-        /* load_state_dict of state_dict's three int64 words (exact past 2**53): the seed's 64 bits, stream 0,
-           counter 3, then the same draws as RandomStream(seed=2**64 - 1) at its fourth call */
-        {
-            const char *lk[1] = {"state"};
-            int64_t lkinds[1] = {MOJOLEARN_VALUE_INTEGERS};
-            double lnum[1] = {0.0};
-            int64_t lint[1] = {3};
-            int64_t words[3] = {-1, 0, 3};
-            const double *ltup[1] = {(const double *)words};
-            OK(p3r_call(family, state, MOJOLEARN_OP_TRANSFORM, P3R_LOAD, NULL, 0, 0, 1, lk, lkinds, lnum, lint, NULL,
-                        ltup, NULL, &result));
-            if (result > 0) OK(mojolearn_result_free(result));
-            OK(p3r_call(family, state, MOJOLEARN_OP_TRANSFORM, P3R_STATE, NULL, 0, 0, 0, NULL, NULL, NULL, NULL, NULL,
-                        NULL, NULL, &result));
-            if (result > 0) {
-                CHECK(p3r_field(result, "seed", ints, 8, MOJOLEARN_DTYPE_I64) == 1 && ints[0] == -1,
-                      "load_state_dict([-1, 0, 3]) seed");
-                CHECK(p3r_field(result, "counter", ints, 8, MOJOLEARN_DTYPE_I64) == 1 && ints[0] == 3,
-                      "load_state_dict([-1, 0, 3]) counter");
-                OK(mojolearn_result_free(result));
-            }
-        }
-#endif
-        OK(mojolearn_member_free(family, state));
-        const char *tbad[1] = {"0x10"};
-        REFUSED(p3r_new("RandomStream", 1, keys, tk, tnum, tint, tbad, NULL, &family, &state),
-                "RandomStream(seed='0x10')");
-        EXPECT_TEXT("TypeError: RandomStream: seed must be an integer");
-        const char *tover[1] = {"18446744073709551616"};
-        REFUSED(p3r_new("RandomStream", 1, keys, tk, tnum, tint, tover, NULL, &family, &state),
-                "RandomStream(seed=2**64)");
-        EXPECT_TEXT("ValueError: RandomStream: seed must be in [0, 2**64)");
-    }
-
-    /* a copula's parameters are converted at each CALL (bindings/mcrisk_native_door.mojo:619 int(k_dim)): k_dim='x'
-       constructs, and every call refuses it in int()'s words */
-    {
-        const char *keys[1] = {"k_dim"};
-        int64_t kinds[1] = {MOJOLEARN_VALUE_TEXT};
-        double numbers[1] = {0.0};
-        int64_t integers[1] = {0};
-        const char *texts[1] = {"x"};
-        OK(p3r_new("GaussianCopula", 1, keys, kinds, numbers, integers, texts, NULL, &family, &state));
-        REFUSED(p3r_call(family, state, MOJOLEARN_OP_TRANSFORM, -1, NULL, 0, 0, 0, NULL, NULL, NULL, NULL, NULL, NULL,
-                         NULL, &result), "GaussianCopula(k_dim='x').rvs()");
-        EXPECT_TEXT("ValueError: invalid literal for int() with base 10: 'x'");
-        float one[2] = {0.5f, 0.5f};
-        float dst[1] = {0.0f};
-        REFUSED(p3r_call(family, state, MOJOLEARN_OP_PREDICT, -1, one, 1, 2, 0, NULL, NULL, NULL, NULL, NULL, NULL, dst,
-                         &result), "GaussianCopula(k_dim='x').pdf(u)");
-        EXPECT_TEXT("ValueError: invalid literal for int() with base 10: 'x'");
-        OK(mojolearn_member_free(family, state));
-    }
+    /* (size=True / 2.0, the seed as text, 2**64 - 1 and load_state_dict of int64 words, '0x10' and 2**64, a copula's
+       k_dim='x' at each call: member cases csmoke_c.p3rand_audit_*. What stays: a NaN row's density is NaN and the
+       other row's finite, element by element, and an attribute of dtype NONE) */
 
     /* a point outside the open unit cube (NaN included) is data, not refused: its density is NaN (mcrisk.py:886) */
     {

@@ -39,6 +39,12 @@
  *                 (xseq_prophet_native_door.mojo:267), t unsorted and length mismatch (xseq_prophet_run.mojo:87-125),
  *                 holidays missing at predict (:194-196), trend_ before a predict.
  *
+ * (Moved to member cases csmoke_c.p3prophet_* of capi/tests/member_cases_csmoke_c.json, lane csmoke2-c, 2026-12-09:
+ * the construction refusals and weekly_seasonality=None, predict / params_ before fit, the linear extrapolation within
+ * PR_TOL = 2e-3 of max|y|, the weekly in-sample fit within PR_TOL, predict after add_seasonality and add_seasonality's
+ * refusals. What stays: the structure series (its 0.1 * sin(12.9 i) noise is not written out), the time forms,
+ * the sizing and layout of predict, info_ views and the list attribute seasonalities by item.)
+ *
  * One small part, serial by nature (its cases share one library load).
  */
 #ifndef MOJOLEARN_SMOKE_P3PROPHET_H
@@ -46,8 +52,6 @@
 
 enum { PR_N = 200, PR_F = 14, PR_L = 100, PR_W = 70 };
 #define PR_PI 3.14159265358979323846
-/* the tolerance of the two exactly-representable cases, as a fraction of max|y| (module note) */
-#define PR_TOL 2e-3
 
 /* a construction by name with up to 4 values */
 static int64_t pr_new(int64_t n, const char *const *keys, const int64_t *kinds, const double *numbers,
@@ -149,13 +153,7 @@ static void pr_structure_case(void) {
     int64_t family = -1, state = 0, r = 0, c = 0, dt = -1;
     OK(pr_new(0, NULL, NULL, NULL, NULL, NULL, &family, &state));
     CHECK(family == MOJOLEARN_FAMILY_FORECAST_X, "ProphetForecaster family %lld", (long long)family);
-    /* before a fit (xseq_prophet_native_door.mojo:267; a plain attribute) */
-    REFUSED(pr_predict(family, state, t, PR_N, NULL, 0, fit, 1), "ProphetForecaster.predict before fit");
-    EXPECT_TEXT("NotFittedError: This ProphetForecaster instance is not fitted yet. Call 'fit' with appropriate "
-                "arguments before using predict.");
-    REFUSED(mojolearn_estimator_attribute("ProphetForecaster", state, "params_", NULL, 0, -1, &r, &c, &dt),
-            "ProphetForecaster.params_ before fit");
-    EXPECT_TEXT("AttributeError: 'ProphetForecaster' object has no attribute 'params_'");
+    /* (predict and params_ before a fit: member case csmoke_c.p3prophet_structure_case_before_fit) */
     OK(pr_fit(family, state, t, PR_N, MOJOLEARN_DTYPE_F64, y, 1, PR_N, hol, PR_N));
     REFUSED(mojolearn_estimator_attribute("ProphetForecaster", state, "trend_", NULL, 0, -1, &r, &c, &dt),
             "ProphetForecaster.trend_ before predict");
@@ -275,26 +273,18 @@ static void pr_structure_case(void) {
 
 /* ------------------------------------------------------------------ a pure linear trend */
 
+/* (the 10-day extrapolation within PR_TOL of max|y|: member case csmoke_c.p3prophet_linear_case; here the list
+   attribute's item count, a C entry) */
 static void pr_linear_case(void) {
-    double t[PR_L], tf[10];
-    float y[PR_L], fc[10];
+    double t[PR_L];
+    float y[PR_L];
     for (int i = 0; i < PR_L; i++) {
         t[i] = i;
         y[i] = (float)(3.0 + 0.05 * i);
     }
-    for (int i = 0; i < 10; i++) tf[i] = PR_L + i;
     int64_t family = -1, state = 0;
     OK(pr_new_no_seasons(&family, &state));
     OK(pr_fit(family, state, t, PR_L, MOJOLEARN_DTYPE_F64, y, 1, PR_L, NULL, 0));
-    OK(pr_predict(family, state, tf, 10, NULL, 0, fc, 1));
-    /* PR_TOL of max|y| (module note: the class's documented parity with prophet, 1e-3 of max|y|, plus an equal
-     * margin for prophet's own MAP of data exactly in its model class) */
-    double top = 3.0 + 0.05 * (PR_L - 1);
-    for (int i = 0; i < 10; i++) {
-        double want = 3.0 + 0.05 * tf[i];
-        CHECK(fabs((double)fc[i] - want) <= PR_TOL * top, "ProphetForecaster linear trend at t=%g: %g, the line %g",
-              tf[i], (double)fc[i], want);
-    }
     int64_t items = -1;
     OK(mojolearn_estimator_attribute_items("ProphetForecaster", state, "seasonalities", &items));
     CHECK(items == 0, "ProphetForecaster.seasonalities with every seasonality off: %lld items", (long long)items);
@@ -303,9 +293,12 @@ static void pr_linear_case(void) {
 
 /* ------------------------------------------------------------------ weekly seasonality, add_seasonality */
 
+/* (the in-sample fit within PR_TOL of max|y|, predict refused after add_seasonality, add_seasonality's refusals:
+   member cases csmoke_c.p3prophet_weekly_case*; here the list attribute seasonalities by item and the params_
+   widening, a count relation the case form cannot state) */
 static void pr_weekly_case(void) {
     double t[PR_W];
-    float y[PR_W], fit[PR_W];
+    float y[PR_W];
     for (int i = 0; i < PR_W; i++) {
         t[i] = i;
         y[i] = (float)(10.0 + sin(2.0 * PR_PI * i / 7.0) + 0.5 * cos(4.0 * PR_PI * i / 7.0));
@@ -315,14 +308,6 @@ static void pr_weekly_case(void) {
     OK(mojolearn_estimator_attribute_items("ProphetForecaster", state, "seasonalities", &items));
     CHECK(items == 0, "ProphetForecaster.seasonalities before fit: %lld items", (long long)items);
     OK(pr_fit(family, state, t, PR_W, MOJOLEARN_DTYPE_F64, y, 1, PR_W, NULL, 0));
-    OK(pr_predict(family, state, t, PR_W, NULL, 0, fit, 1));
-    double worst = 0.0, top = 0.0;
-    for (int i = 0; i < PR_W; i++) {
-        worst = fmax(worst, fabs((double)fit[i] - (double)y[i]));
-        top = fmax(top, fabs((double)y[i]));
-    }
-    CHECK(worst <= PR_TOL * top, "ProphetForecaster weekly cycle in sample: max |error| %g (bound %g)", worst,
-          PR_TOL * top);
     /* seasonalities: Python's dict as its items, a name (TEXT) then its (period, fourier_order, prior_scale) */
     OK(mojolearn_estimator_attribute_items("ProphetForecaster", state, "seasonalities", &items));
     double rec[3] = {0, 0, 0};
@@ -339,10 +324,6 @@ static void pr_weekly_case(void) {
                                           &r, &c, &dt));
     CHECK(rec[0] == 7.0 && rec[1] == 3.0 && rec[2] == 10.0, "ProphetForecaster weekly record (%g, %g, %g)", rec[0],
           rec[1], rec[2]);
-    /* a changed table after the fit: predict refuses it (xseq_prophet_run.mojo:204-209) */
-    OK(pr_add(family, state, "weekly", 7.0, 4));
-    REFUSED(pr_predict(family, state, t, PR_W, NULL, 0, fit, 1), "ProphetForecaster.predict after add_seasonality");
-    EXPECT_TEXT("ValueError: ProphetForecaster seasonalities changed after fit; fit the model again");
     OK(mojolearn_member_free(family, state));
     /* add_seasonality before fit: the custom record comes first, params_ widens by 2 * order (5 + 3) */
     static float p[512];
@@ -373,57 +354,13 @@ static void pr_weekly_case(void) {
     OK(mojolearn_estimator_attribute_item("ProphetForecaster", state, "seasonalities", 2, name, (int64_t)sizeof name,
                                           -1, &r, &c, &dt));
     CHECK(strcmp(name, "weekly") == 0, "ProphetForecaster.seasonalities second name '%s', the automatic 'weekly'", name);
-    /* add_seasonality's refusals (prophet_lifecycle_pyapi_pack.mojo:100-105) */
-    REFUSED(pr_add(family, state, "monthly", 30.5, 0), "ProphetForecaster.add_seasonality fourier_order 0");
-    EXPECT_TEXT("ValueError: add_seasonality: period > 0 and fourier_order >= 1");
-    REFUSED(pr_add(family, state, "monthly", -1.0, 3), "ProphetForecaster.add_seasonality period -1");
-    EXPECT_TEXT("ValueError: add_seasonality: period > 0 and fourier_order >= 1");
-    REFUSED(pr_add(family, state, NULL, 7.0, 3), "ProphetForecaster.add_seasonality name 1");
-    EXPECT_TEXT("TypeError: seasonality name requires a native string");
     OK(mojolearn_member_free(family, state));
 }
 
-/* ------------------------------------------------------------------ construction refusals */
-
-static void pr_construct_case(void) {
-    int64_t family = -1, state = 0;
-    const char *gk[1] = {"growth"};
-    const int64_t text[1] = {MOJOLEARN_VALUE_TEXT};
-    const double zero[1] = {0};
-    const char *flat[1] = {"flat"};
-    const char *logistic[1] = {"logistic"};
-    REFUSED(pr_new(1, gk, text, zero, NULL, flat, &family, &state), "ProphetForecaster growth='flat'");
-    EXPECT_TEXT("NotImplementedError: ProphetForecaster: requested growth is not implemented ('linear')");
-    REFUSED(pr_new(1, gk, text, zero, NULL, logistic, &family, &state), "ProphetForecaster growth='logistic'");
-    EXPECT_TEXT("NotImplementedError: ProphetForecaster: requested growth is not implemented ('linear')");
-    const char *mk[1] = {"seasonality_mode"};
-    const char *bad[1] = {"both"};
-    REFUSED(pr_new(1, mk, text, zero, NULL, bad, &family, &state), "ProphetForecaster seasonality_mode='both'");
-    EXPECT_TEXT("ValueError: seasonality_mode must be 'additive' or 'multiplicative'");
-    const char *mult[1] = {"multiplicative"};
-    OK(pr_new(1, mk, text, zero, NULL, mult, &family, &state));
-    OK(mojolearn_member_free(family, state));
-    /* weekly_seasonality=None: Python stores it (prophet_lifecycle_pyapi_pack.mojo:67-71) and int()s it at the fit only
-     * when the table has no 'weekly' (xseq_prophet_native_door.mojo:126-134) */
-    static double t[PR_W];
-    static float y[PR_W];
-    for (int i = 0; i < PR_W; i++) {
-        t[i] = i;
-        y[i] = (float)(10.0 + sin(2.0 * PR_PI * i / 7.0));
-    }
-    const char *wk[1] = {"weekly_seasonality"};
-    const int64_t none[1] = {MOJOLEARN_VALUE_NONE};
-    OK(pr_new(1, wk, none, zero, NULL, NULL, &family, &state));
-    REFUSED(pr_fit(family, state, t, PR_W, MOJOLEARN_DTYPE_F64, y, 1, PR_W, NULL, 0),
-            "ProphetForecaster weekly_seasonality=None at fit");
-    EXPECT_TEXT("TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'");
-    OK(pr_add(family, state, "weekly", 7.0, 2));
-    OK(pr_fit(family, state, t, PR_W, MOJOLEARN_DTYPE_F64, y, 1, PR_W, NULL, 0));
-    OK(mojolearn_member_free(family, state));
-}
+/* (pr_construct_case: growth / seasonality_mode refusals, weekly_seasonality=None at fit: member cases
+   csmoke_c.p3prophet_construct_case_*; lane csmoke2-c) */
 
 static void smoke_p3prophet(void) {
-    pr_construct_case();
     pr_structure_case();
     pr_linear_case();
     pr_weekly_case();

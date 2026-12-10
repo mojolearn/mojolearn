@@ -156,30 +156,12 @@ static void p3xcl_partial(const float *fx) {
         OK(p3xcl_fit(f1, s1, fx, P3XCL_ROWS, P3XCL_COLS, MOJOLEARN_OP_PARTIAL_FIT, NULL, 0, 0, 0, 0, 0, NULL, 0, 0));
         OK(p3xcl_fit(f2, s2, fx, P3XCL_ROWS, P3XCL_COLS, MOJOLEARN_OP_PARTIAL_FIT, NULL, 0, 0, 0, 0, 0, NULL, 0, 0));
     }
-    /* the door's n_steps_: 0 written by the first step, then one more per step (member_xcluster_public_door.mojo
-     * :781, :604-606) */
-    double steps = p3xcl_scalar("MiniBatchKMeans", s1, "n_steps_");
-    CHECK(steps == 2.0, "MiniBatchKMeans: n_steps_ after two partial_fit steps is %g", steps);
-    float c1[6] = {0}, c2[6] = {0};
-    int64_t r = 0, c = 0, t = -1;
-    OK(mojolearn_estimator_attribute("MiniBatchKMeans", s1, "cluster_centers_", c1, sizeof c1, -1, &r, &c, &t));
-    CHECK(r == 2 && c == 3, "MiniBatchKMeans.cluster_centers_ is %lld x %lld after partial_fit", (long long)r,
-          (long long)c);
-    OK(mojolearn_estimator_attribute("MiniBatchKMeans", s2, "cluster_centers_", c2, sizeof c2, -1, &r, &c, &t));
-    CHECK(memcmp(c1, c2, sizeof c1) == 0, "MiniBatchKMeans: two equal partial_fit sequences gave other centres");
+    /* (n_steps_ 2, cluster_centers_ 2 x 3 and equal in both, a step of 2 features refused: member case
+       csmoke_c.p3xcl_partial; here the arrays read by size and n_steps_ after a fit plus one) */
     int64_t cr = 0, cc = 0;
     p3xcl_shape("MiniBatchKMeans", s1, "counts_", &cr, &cc);
     p3xcl_shape("MiniBatchKMeans", s1, "labels_", &cr, &cc);
     CHECK(cr * cc == P3XCL_ROWS, "MiniBatchKMeans.labels_ after a step holds %lld labels", (long long)(cr * cc));
-    /* a step of another width: the door's words (bindings/member_xcluster_public_door.mojo:746-748) */
-    float narrow[P3XCL_ROWS * 2];
-    for (int i = 0; i < P3XCL_ROWS; i++) {
-        narrow[2 * i] = fx[3 * i];
-        narrow[2 * i + 1] = fx[3 * i + 1];
-    }
-    int64_t rc = p3xcl_fit(f1, s1, narrow, P3XCL_ROWS, 2, MOJOLEARN_OP_PARTIAL_FIT, NULL, 0, 0, 0, 0, 0, NULL, 0, 0);
-    CHECK(rc != 0, "MiniBatchKMeans: a partial_fit step of 2 features after 3 was not refused");
-    if (rc != 0) EXPECT_TEXT("X has 2 features, MiniBatchKMeans was fitted with 3");
     /* a fit, then a step: n_steps_ is the fit's plus one (the door continues from the fit's centres and counts) */
     OK(p3xcl_fit(f2, s2, fx, P3XCL_ROWS, P3XCL_COLS, 0, NULL, 0, 0, 0, 0, 0, NULL, 0, 0));
     double fitted = p3xcl_scalar("MiniBatchKMeans", s2, "n_steps_");
@@ -239,10 +221,7 @@ static void p3xcl_arrays(const float *fx) {
     }
     /* init of the wrong width: the member's words at fit (x_cluster/xcluster_member.mojo `_minibatch_fit`, the door's
      * `_init_array` shape refusal) */
-    static const double two_cols[4] = {0.0, 0.0, 10.0, 10.0};
-    p3xcl_params mbw = {2, {"n_clusters", "init"}, {P3XCL_I, P3XCL_A}, {0, 2}, {2, 4}, {NULL, NULL}, {NULL, two_cols}};
-    p3xcl_refusal("MiniBatchKMeans", &mbw, fx, 0,
-                  "The shape of the initial centers (2, 2) does not match the number of clusters 2 and features 3.");
+    /* (an init of 2 x 2 refused: member case csmoke_c.p3xcl_arrays_minibatch_init_width) */
     /* a 1-D init: the admission's rank refusal (bindings/admitted_family_door.mojo:167-172) */
     p3xcl_params mbv = {2, {"n_clusters", "init"}, {P3XCL_I, P3XCL_A}, {0, 0}, {2, 3}, {NULL, NULL}, {NULL, p3xcl_starts}};
     p3xcl_refusal("MiniBatchKMeans", &mbv, fx, 0,
@@ -259,12 +238,7 @@ static void p3xcl_arrays(const float *fx) {
         CHECK(bw == 2.0, "MeanShift.bandwidth_ is %g, given 2.0", bw);
         OK(mojolearn_member_free(family, state));
     }
-    /* seeds of another width: cluster/cluster_fit_door_run.mojo `meanshift_seed_features` */
-    p3xcl_params msw = {2, {"bandwidth", "seeds"}, {P3XCL_F, P3XCL_A}, {2.0, 2}, {0, 4}, {NULL, NULL}, {NULL, two_cols}};
-    p3xcl_refusal("MeanShift", &msw, fx, 0, "seeds have 2 features, X has 3");
-    static const double nan_seed[3] = {0.0, NAN, 0.0};
-    p3xcl_params msn = {2, {"bandwidth", "seeds"}, {P3XCL_F, P3XCL_A}, {2.0, 3}, {0, 3}, {NULL, NULL}, {NULL, nan_seed}};
-    p3xcl_refusal("MeanShift", &msn, fx, 0, "mojolearn: seeds contains NaN or infinity");
+    /* (seeds of 2 features and a NaN seed refused: member cases csmoke_c.p3xcl_arrays_meanshift_seeds_*) */
     /* AffinityPropagation(preference=<one per row>, random_state=0): fits; one value per row or refused */
     double pref[P3XCL_ROWS];
     for (int i = 0; i < P3XCL_ROWS; i++) pref[i] = -50.0;
@@ -325,11 +299,8 @@ static void p3xcl_arrays(const float *fx) {
     /* a mean prior of another size: mixture/mixture_door_run.mojo `mixture_mean_prior_size` */
     p3xcl_params bgw = {2, {"n_components", "mean_prior"}, {P3XCL_I, P3XCL_A}, {0, 0}, {2, 2}, {NULL, NULL}, {NULL, mean}};
     p3xcl_refusal("BayesianGaussianMixture", &bgw, fx, 0, "The parameter 'means' should have the shape of (3,)");
-    /* a full covariance prior that is not finite: the door's `_x_finite` words (mixture/mixture_door_run.mojo:84-87) */
-    static const double bad[9] = {1.0, 0.0, 0.0, 0.0, INFINITY, 0.0, 0.0, 0.0, 1.0};
-    p3xcl_params bgn = {2, {"n_components", "covariance_prior"}, {P3XCL_I, P3XCL_A}, {0, 3}, {2, 9}, {NULL, NULL},
-                        {NULL, bad}};
-    p3xcl_refusal("BayesianGaussianMixture", &bgn, fx, 0, "mojolearn: covariance_prior contains NaN or infinity");
+    /* (a full covariance prior that is not finite refused: member case
+       csmoke_c.p3xcl_arrays_bgmm_covariance_prior_inf) */
 }
 
 /* ---- 3. Harmony, SelfOrganizingMap, FlowSOM (x_cluster kinds 6, 7, 8) */
@@ -380,16 +351,7 @@ static void p3xcl_new_kinds(const float *fx) {
         }
         OK(mojolearn_member_free(family, state));
     }
-    /* reference_values matching no label (bindings/harmony_native_door.mojo:124-129) */
-    p3xcl_params hr = {1, {"reference_values"}, {P3XCL_F}, {5.0}, {0}, {NULL}, {NULL}};
-    OK(p3xcl_new("Harmony", &hr, &family, &state));
-    if (state) {
-        int64_t rc = p3xcl_fit(family, state, fx, P3XCL_ROWS, P3XCL_COLS, 0, batches, P3XCL_ROWS, 2,
-                               MOJOLEARN_DTYPE_F32, 0, 0, NULL, 0, 0);
-        CHECK(rc != 0, "Harmony: reference_values=5.0 matching no label was not refused");
-        if (rc != 0) EXPECT_TEXT("ValueError: Harmony: reference_values matches no batch label");
-        OK(mojolearn_member_free(family, state));
-    }
+    /* (reference_values=5.0 matching no label refused: member case csmoke_c.p3xcl_new_kinds_harmony_reference_values) */
     /* audit M-XCL: TEXT batches (W1b's form: NUL-ended values packed in one buffer, row-major), classes 0: one text
      * covariate with a TEXT reference_values label (the door's py_contains of a str, bindings/harmony_native_door.mojo
      * :100-129), the same reference absent from the labels, and two text covariates (refused before) */
@@ -463,11 +425,7 @@ static void p3xcl_new_kinds(const float *fx) {
         p3xcl_attributes("SelfOrganizingMap", state);
         OK(mojolearn_member_free(family, state));
     }
-    /* seed and random_state both (bindings/flowsom_native_door.mojo:122-128) */
-    p3xcl_params sb = {4, {"xdim", "ydim", "seed", "random_state"}, {P3XCL_I, P3XCL_I, P3XCL_I, P3XCL_I}, {0, 0, 0, 0},
-                       {2, 2, 1, 1}, {NULL, NULL, NULL, NULL}, {NULL, NULL, NULL, NULL}};
-    p3xcl_refusal("SelfOrganizingMap", &sb, fx, 0,
-                  "ValueError: SelfOrganizingMap: give seed or random_state, not both (they are one parameter)");
+    /* (seed and random_state both refused: member case csmoke_c.p3xcl_new_kinds_som_seed_and_random_state) */
     /* FlowSOM(n_clusters=2, xdim=2, ydim=2, seed=1): metaclusters in [0, 2); predict maps as fit_predict did */
     p3xcl_params fs = {4, {"n_clusters", "xdim", "ydim", "seed"}, {P3XCL_I, P3XCL_I, P3XCL_I, P3XCL_I}, {0, 0, 0, 0},
                        {2, 2, 2, 1}, {NULL, NULL, NULL, NULL}, {NULL, NULL, NULL, NULL}};
@@ -489,11 +447,7 @@ static void p3xcl_new_kinds(const float *fx) {
         p3xcl_attributes("FlowSOM", state);
         OK(mojolearn_member_free(family, state));
     }
-    /* n_clusters above xdim * ydim (bindings/flowsom_native_door.mojo:300-301) */
-    p3xcl_params fb = {3, {"n_clusters", "xdim", "ydim"}, {P3XCL_I, P3XCL_I, P3XCL_I}, {0, 0, 0}, {5, 2, 2},
-                       {NULL, NULL, NULL}, {NULL, NULL, NULL}};
-    p3xcl_refusal("FlowSOM", &fb, fx, 0,
-                  "ValueError: FlowSOM: n_clusters must not exceed xdim * ydim (the codes are clustered)");
+    /* (n_clusters above xdim * ydim refused: member case csmoke_c.p3xcl_new_kinds_flowsom_n_clusters) */
 }
 
 /* ---- 4. the parity attributes of the families' estimators */

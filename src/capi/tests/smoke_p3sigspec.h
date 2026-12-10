@@ -322,44 +322,19 @@ static void p3ss_diffmap(void) {
     OK(p3ss_new(est, 2, keys, kinds, numbers, NULL, &family, &state));
     CHECK(family == MOJOLEARN_FAMILY_SPECTRAL, "DiffusionMap family %lld", (long long)family);
     if (state == 0) return;
-    /* pseudotime before fit: the door's NotFittedError words (bindings/cfb_spectral_door.mojo:648-649) */
-    {
-        const char *pk[1] = {"root"};
-        int64_t pkind[1] = {MOJOLEARN_VALUE_INT};
-        double pnum[1] = {0.0};
-        float pt[P3SS_DM_N];
-        int64_t shape[1] = {P3SS_DM_N};
-        REFUSED(p3ss_call(family, state, MOJOLEARN_OP_PREDICT, 80, 1, pk, pkind, pnum, NULL, pt, 1, shape, NULL),
-                "DiffusionMap.pseudotime before fit");
-        EXPECT_TEXT("NotFittedError: This DiffusionMap instance is not fitted yet. Call 'fit' with appropriate "
-                    "arguments before using pseudotime.");
-    }
-    /* fit_transform, then fit again: the same words (identical mode, a fixed seed) */
-    float first[P3SS_DM_N * 3], embedding[P3SS_DM_N * 3], eigen[3];
-    OK(p3ss_fit(family, state, w, P3SS_DM_N, P3SS_DM_N, MOJOLEARN_DTYPE_F32, MOJOLEARN_OP_TRANSFORM, first,
-                P3SS_DM_N, 3));
+    /* (pseudotime before fit, fit_transform = embedding_, its shape / dtype / finiteness, eigenvalues_ decreasing, two
+       fits equal, n_features_in_, pseudotime in [0, 1], every refusal and the P3 closed form: member cases
+       csmoke_c.p3sigspec_diffmap*. What stays: one element of an output, the first eigenvalue and the pseudotime's
+       root 0 / maximum 1) */
+    float eigen[3];
+    OK(p3ss_fit(family, state, w, P3SS_DM_N, P3SS_DM_N, MOJOLEARN_DTYPE_F32, 0, NULL, 0, 0));
     int64_t rows = 0, cols = 0, dtype = -1;
-    OK(mojolearn_estimator_attribute(est, state, "embedding_", embedding, (int64_t)sizeof embedding, -1, &rows, &cols,
-                                     &dtype));
-    CHECK(rows == P3SS_DM_N && cols == 3 && dtype == MOJOLEARN_DTYPE_F32, "embedding_ %lld x %lld dtype %lld",
-          (long long)rows, (long long)cols, (long long)dtype);
-    CHECK(memcmp(first, embedding, sizeof first) == 0, "fit_transform's output differs from embedding_");
     OK(mojolearn_estimator_attribute(est, state, "eigenvalues_", eigen, (int64_t)sizeof eigen, -1, &rows, &cols,
                                      &dtype));
-    CHECK(rows * (cols > 0 ? cols : 1) == 3, "eigenvalues_ holds %lld values", (long long)(rows * cols));
     /* Scanpy's stationary component (bindings/mojolearn/_spectral_impl.py:793-794): eigenvalue 1 on a connected
-       graph, then decreasing */
+       graph */
     CHECK(fabsf(eigen[0] - 1.0f) <= 1e-4f, "DiffusionMap first eigenvalue %.9g (a connected graph: 1)", eigen[0]);
-    CHECK(eigen[0] >= eigen[1] && eigen[1] >= eigen[2], "eigenvalues not decreasing: %g %g %g", eigen[0], eigen[1],
-          eigen[2]);
-    for (int i = 0; i < P3SS_DM_N * 3; i++) CHECK(isfinite(embedding[i]), "embedding_[%d] is not finite", i);
-    OK(p3ss_fit(family, state, w, P3SS_DM_N, P3SS_DM_N, MOJOLEARN_DTYPE_F32, 0, NULL, 0, 0));
-    OK(mojolearn_estimator_attribute(est, state, "embedding_", embedding, (int64_t)sizeof embedding, -1, &rows, &cols,
-                                     &dtype));
-    CHECK(memcmp(first, embedding, sizeof first) == 0, "two DiffusionMap fits with one seed differ");
-    int64_t nodes = attr_i64(est, state, "n_features_in_");
-    CHECK(nodes == P3SS_DM_N, "n_features_in_ %lld", (long long)nodes);
-    /* pseudotime(root=0): 0 at the root, 1 at the farthest node, every value in [0, 1] */
+    /* pseudotime(root=0): 0 at the root, 1 at the farthest node */
     {
         const char *pk[2] = {"root", "n_dcs"};
         int64_t pkind[2] = {MOJOLEARN_VALUE_INT, MOJOLEARN_VALUE_INT};
@@ -368,72 +343,11 @@ static void p3ss_diffmap(void) {
         int64_t shape[1] = {P3SS_DM_N};
         OK(p3ss_call(family, state, MOJOLEARN_OP_PREDICT, 80, 2, pk, pkind, pnum, NULL, pt, 1, shape, NULL));
         float most = 0.0f;
-        for (int i = 0; i < P3SS_DM_N; i++) {
-            CHECK(pt[i] >= 0.0f && pt[i] <= 1.0f, "pseudotime[%d] = %g outside [0, 1]", i, pt[i]);
+        for (int i = 0; i < P3SS_DM_N; i++)
             if (pt[i] > most) most = pt[i];
-        }
         CHECK(pt[0] == 0.0f && most == 1.0f, "pseudotime root %g, maximum %g (want 0 and 1)", pt[0], most);
-        /* the door's refusals (bindings/cfb_spectral_door.mojo:642-644, :658-660, :664-666) */
-        double big[1] = {(double)P3SS_DM_N};
-        REFUSED(p3ss_call(family, state, MOJOLEARN_OP_PREDICT, 80, 1, pk, pkind, big, NULL, pt, 1, shape, NULL),
-                "pseudotime root out of range");
-        EXPECT_TEXT("ValueError: diffusion_pseudotime: root=8 is not a cell of the map (it has 8)");
-        double dcs[2] = {0.0, 4.0};
-        REFUSED(p3ss_call(family, state, MOJOLEARN_OP_PREDICT, 80, 2, pk, pkind, dcs, NULL, pt, 1, shape, NULL),
-                "pseudotime n_dcs above n_comps");
-        EXPECT_TEXT("ValueError: diffusion_pseudotime: n_dcs=4 must be in [1, 3], the map's components; compute the "
-                    "map with more components first");
-        const char *bk[2] = {"root", "n_branchings"};
-        double branch[2] = {0.0, 1.0};
-        REFUSED(p3ss_call(family, state, MOJOLEARN_OP_PREDICT, 80, 2, bk, pkind, branch, NULL, pt, 1, shape, NULL),
-                "pseudotime n_branchings=1");
-        EXPECT_TEXT("NotImplementedError: diffusion_pseudotime: n_branchings=1 (branch detection, Scanpy's tl.dpt "
-                    "n_branchings > 0) is not implemented; pass 0");
     }
-    /* the connectivities' refusals, in the door's words (bindings/cfb_spectral_door.mojo:541-545) */
-    w[1] = -1.0f;
-    w[P3SS_DM_N] = -1.0f;
-    REFUSED(p3ss_fit(family, state, w, P3SS_DM_N, P3SS_DM_N, MOJOLEARN_DTYPE_F32, 0, NULL, 0, 0), "negative entry");
-    EXPECT_TEXT("ValueError: mojolearn DiffusionMap: the connectivity matrix has a negative entry");
-    p3ss_dm_graph(w);
-    REFUSED(p3ss_fit(family, state, w, P3SS_DM_N, P3SS_DM_N - 1, MOJOLEARN_DTYPE_F32, 0, NULL, 0, 0), "not square");
-    EXPECT_TEXT("mojolearn DiffusionMap: with affinity='precomputed', X must be a square affinity matrix or a SciPy "
-                "sparse matrix, got shape (8, 7)");
     OK(mojolearn_member_free(family, state));
-    /* n_comps not below the node count (bindings/cfb_spectral_door.mojo:543-545) */
-    double too_many[2] = {8.0, 0.0};
-    OK(p3ss_new(est, 2, keys, kinds, too_many, NULL, &family, &state));
-    if (state != 0) {
-        REFUSED(p3ss_fit(family, state, w, P3SS_DM_N, P3SS_DM_N, MOJOLEARN_DTYPE_F32, 0, NULL, 0, 0), "n_comps=8");
-        EXPECT_TEXT("ValueError: mojolearn DiffusionMap: n_comps=8 must be below the number of nodes (8)");
-        OK(mojolearn_member_free(family, state));
-    }
-    /* CLOSED FORM (audit N-SIGSPEC): the path 0 - 1 - 2 with unit weights. Scanpy's diffusion operator: degrees
-       q = (1, 2, 1), density-normalized K = W / (q q^T) (K01 = K12 = 1/2), its row sums z = (1/2, 1, 1/2), the
-       symmetric T = D_z^-1/2 K D_z^-1/2 = (1 / sqrt 2) A(P3), and A(P3) has eigenvalues sqrt 2, 0, -sqrt 2: T's are
-       EXACTLY 1, 0, -1. n_comps = 2 = n - 1 is the solver's direct dense eigensolve
-       (spectral/host/spectral_oracle.mojo `oracle_embedding_capped`: k == n - 1), n_comps = 1 its Lanczos on the full
-       space (n = 3 > k + 1: ncv = n, exact after one build; the same rule the 3-node conformance fixture "square"
-       meets, spectral/impl/preprocessing/detail/spectral_embedding.mojo:543-544 on the device). */
-    {
-        float p3[9] = {0, 1, 0, 1, 0, 1, 0, 1, 0};
-        float values[2] = {-9.0f, -9.0f};
-        for (int comps = 1; comps <= 2; comps++) {
-            double cn[2] = {(double)comps, 0.0};
-            OK(p3ss_new(est, 2, keys, kinds, cn, NULL, &family, &state));
-            if (state == 0) continue;
-            OK(p3ss_fit(family, state, p3, 3, 3, MOJOLEARN_DTYPE_F32, 0, NULL, 0, 0));
-            int64_t er = 0, ec = 0, ed = -1;
-            OK(mojolearn_estimator_attribute(est, state, "eigenvalues_", values, (int64_t)sizeof values, -1, &er, &ec,
-                                             &ed));
-            CHECK(er * (ec > 0 ? ec : 1) == comps, "P3 n_comps=%d: %lld eigenvalues", comps, (long long)(er * ec));
-            CHECK(fabsf(values[0] - 1.0f) <= 1e-4f, "P3 n_comps=%d: eigenvalue 0 = %.9g, closed form 1", comps,
-                  values[0]);
-            if (comps == 2)
-                CHECK(fabsf(values[1]) <= 1e-4f, "P3 n_comps=2: eigenvalue 1 = %.9g, closed form 0", values[1]);
-            OK(mojolearn_member_free(family, state));
-        }
-    }
 }
 
 /* ---- Pelt (SIGNAL kind 0): checks/oracle_fixtures/signal/Pelt.oracle ------------------------------------------ */
@@ -554,36 +468,8 @@ static void p3ss_pelt(void) {
         }
         p3ss_case_free(&c);
     }
-    /* refusals in the door's words (bindings/signal_door.mojo:2010, :2030, :2036) */
-    int64_t family = -1, state = 0;
-    const char *mk[1] = {"model"};
-    int64_t mkind[1] = {MOJOLEARN_VALUE_TEXT};
-    double mnum[1] = {0.0};
-    const char *mtext[1] = {"RBF"};
-    OK(p3ss_new("Pelt", 1, mk, mkind, mnum, mtext, &family, &state));
-    if (state == 0) return;
-    float x[12] = {0, 0, 0, 0, 0, 0, 3, 3, 3, 3, 3, 3};
-    REFUSED(p3ss_fit(family, state, x, 12, 1, MOJOLEARN_DTYPE_F32, 0, NULL, 0, 0), "model='RBF'");
-    EXPECT_TEXT("ValueError: mojolearn.signal.Pelt: model='rbf' is not available; use model='l2'");
-    OK(mojolearn_member_free(family, state));
-    OK(p3ss_new("Pelt", 0, NULL, NULL, NULL, NULL, &family, &state));
-    if (state == 0) return;
-    const char *pk[1] = {"pen"};
-    int64_t pkind[1] = {MOJOLEARN_VALUE_FLOAT};
-    double pen[1] = {1.0};
-    REFUSED(p3ss_call(family, state, MOJOLEARN_OP_PREDICT, -1, 1, pk, pkind, pen, NULL, NULL, 0, NULL, NULL),
-            "predict before fit");
-    EXPECT_TEXT("ValueError: Pelt.predict: call fit(signal) first");
-    /* fit_predict without pen: Python's binding words (bindings/mojolearn/_signal_api.py:1043) */
-    REFUSED(p3ss_call_x(family, state, MOJOLEARN_OP_FIT, MOJOLEARN_OP_PREDICT, 0, NULL, NULL, NULL, NULL, x, 12, 1,
-                        MOJOLEARN_DTYPE_F32, NULL, 0, NULL, MOJOLEARN_DTYPE_F32, NULL), "fit_predict without pen");
-    EXPECT_TEXT("TypeError: Pelt.fit_predict() missing 1 required positional argument: 'pen'");
-    OK(p3ss_fit(family, state, x, 12, 1, MOJOLEARN_DTYPE_F32, 0, NULL, 0, 0));
-    double negative[1] = {-1.0};
-    REFUSED(p3ss_call(family, state, MOJOLEARN_OP_PREDICT, -1, 1, pk, pkind, negative, NULL, NULL, 0, NULL, NULL),
-            "pen=-1");
-    EXPECT_TEXT("ValueError: mojolearn.signal.Pelt.predict: pen must be a non-negative number");
-    OK(mojolearn_member_free(family, state));
+    /* (model='RBF', predict before fit, fit_predict without pen and pen=-1 refused in the door's words: member cases
+       csmoke_c.p3sigspec_pelt_*) */
 }
 
 /* ---- WaveletPacket (SIGNAL kind 1): checks/oracle_fixtures/signal/WaveletPacket.oracle -------------------------- */
@@ -717,19 +603,7 @@ static void p3ss_wavelet_packet(void) {
     p3ss_wp_case("db2_level3");
     p3ss_wp_case("haar_default");
     p3ss_wp_case("db3_level2_odd");
-    /* the wavelet's refusals at construction (bindings/signal_door.mojo:1454-1458) */
-    int64_t family = -1, state = 0;
-    const char *wk[1] = {"wavelet"};
-    int64_t wkind[1] = {MOJOLEARN_VALUE_TEXT};
-    double wnum[1] = {0.0};
-    const char *db20[1] = {"db20"};
-    REFUSED(p3ss_new("WaveletPacket", 1, wk, wkind, wnum, db20, &family, &state), "wavelet='db20'");
-    EXPECT_TEXT("ValueError: mojolearn.signal.WaveletPacket: the wavelet 'db20' is not available (its filter is not "
-                "derived here); the discrete wavelets are haar, db1 .. db8, sym2 and sym3");
-    const char *foo[1] = {"foo"};
-    REFUSED(p3ss_new("WaveletPacket", 1, wk, wkind, wnum, foo, &family, &state), "wavelet='foo'");
-    EXPECT_TEXT("ValueError: Unknown wavelet name 'foo', check wavelist() for the list of available builtin "
-                "wavelets.");
+    /* (wavelet='db20' / 'foo' refused at construction: member cases csmoke_c.p3sigspec_wavelet_packet_*) */
 }
 
 /* ---- the spherical harmonic transforms (FFT): checks/oracle_fixtures/sht ------------------------------------- */
@@ -830,16 +704,7 @@ static void p3ss_sht(void) {
         p3ss_sht_case(ests[e], "eq_ortho_9x16");
         p3ss_sht_case(ests[e], "lob_ortho_7x14");
     }
-    /* the sizes' refusals at construction, in the door's words (x_fft/fft_door_plan.mojo:315-333) */
-    int64_t family = -1, state = 0;
-    const char *keys[3] = {"nlat", "nlon", "mmax"};
-    int64_t kinds[3] = {MOJOLEARN_VALUE_INT, MOJOLEARN_VALUE_INT, MOJOLEARN_VALUE_INT};
-    double big_m[3] = {6.0, 12.0, 8.0};
-    REFUSED(p3ss_new("RealSHT", 3, keys, kinds, big_m, NULL, &family, &state), "mmax=8 for nlon=12");
-    EXPECT_TEXT("ValueError: mojolearn.fft: mmax must be between 1 and nlon // 2 + 1 = 7, got 8");
-    double no_lat[2] = {0.0, 12.0};
-    REFUSED(p3ss_new("RealSHT", 2, keys, kinds, no_lat, NULL, &family, &state), "nlat=0");
-    EXPECT_TEXT("ValueError: mojolearn.fft: nlat and nlon must be positive, got 0 and 12");
+    /* (mmax=8 for nlon=12 and nlat=0 refused at construction: member cases csmoke_c.p3sigspec_sht_*) */
 }
 
 static void smoke_p3sigspec(void) {
