@@ -576,6 +576,14 @@ def julia_offered(plans):
         keep = []
         fit = None
         for m in e["offered_methods"]:
+            if m.get("public_taken"):
+                # lane fix-julia-r (2026-12-10, plan `public_taken`, as C++ / Rust / Go): Python's ONE name for two core
+                # methods (Conv2d's forward on arrays and forward_tensor on a tape tensor id, both Python's `forward`,
+                # chosen by the argument's type). Julia offers the second by its CORE name (forward_tensor). Before,
+                # both were emitted as `forward(model::Conv2d, args...)`: Julia's "Method overwriting is not
+                # permitted during Module precompilation" (12 NN layers' forward + backward, MoEBlock's backward) and
+                # a LayerNorm / MoEBlock forward_tensor shadowing nothing but sharing forward's name
+                m = dict(m, public=m["name"])
             why = julia_method_reason(m)
             if why:
                 left.append((e["name"], m["name"], why if why.startswith("C path") else "Julia: %s" % why))
@@ -621,6 +629,20 @@ def julia_offered(plans):
             keep.append(m)
             if m["name"] == "fit":
                 fit = m
+        # lane fix-julia-r (2026-12-10): ONE Julia generic per name per estimator type. Two core methods offered under
+        # one Julia name on one type either overwrite each other (the same signature: precompilation refuses the
+        # module) or one silently takes the other's calls (different arities); a manifest that would do so fails
+        # GENERATION here, naming both, never the package load
+        generic = {}
+        for m in keep:
+            if m.get("protocol") or m.get("julia_hidden"):
+                continue
+            g = ("Base." if m.get("julia_base") else "") + method_name(m)
+            if g in generic:
+                raise ValueError("julia_template: %s: the core methods %s and %s are both offered as the Julia method "
+                                 "%s(model::%s, ...): one would overwrite the other (give one its core name: plan "
+                                 "`public_taken`)" % (e["name"], generic[g], m["name"], g, jname))
+            generic[g] = m["name"]
         if fit is None and e.get("role") not in ("spec", "splitter") and not no_fit_offered(e):
             # (a SPEC / splitter value has no fit: its constructor is offered, to be passed to another estimator)
             left.append((e["name"], None, "Julia: its fit method is not offered"))
@@ -763,6 +785,12 @@ def constants_jl(plans):
             "# ABI 11 (decision (q)): the LENT flag or-ed into an ARRAY / INTEGERS value's kind at construction and",
             "# set_params! (0: a manifest without it), and the Mojolearn version the package was generated for",
             "const _VALUE_LENT = Int64(%d)" % int(words["value_lent"]),
+            # lane fix-julia-r (2026-12-10): the STRIDED flag (MOJOLEARN_VALUE_STRIDED: tuples[i] is a mojolearn_strided
+            # descriptor) src/runtime.jl `_push_described!` / `_lend!` or into a described value's kind. It was read
+            # there since lane adapters2 and defined nowhere: every construction with a described array (a
+            # Vector{Float32}, a matrix, an integer list of another eltype) threw UndefVarError (round5: 223 errors
+            # and 223 refusal mismatches). Read from the manifest's flags; a manifest without it fails generation
+            "const _VALUE_STRIDED = Int64(%d)" % int(words["stated"]["value_flags"]["strided"]),
             "const _PACKAGE_VERSION = %s" % jl_string(str(words["package_version"])),
             ""]
     for c in constants:
