@@ -28,7 +28,7 @@ GEN_O_* below), the outputs a RESULT (export blocks):
 MEMBER_BLOCK_SCALARS: [counter] (float64).
 
 SECOND BINARY: compiled into the C library only (it imports the C library's column constant); its state store is a
-process slot by name, `MojolearnNnGeneratorMemberStoreV1` (a second C library has its own store; a handle of the
+process slot by name, `MojolearnNnGeneratorMemberStoreV4` (core/member_store.mojo; a second C library has its own store; a handle of the
 other is refused by the generation check). The primitive tables keep only the neural context slot the Python images
 use too (named per tier; the device-work lock serializes it per device).
 
@@ -36,7 +36,6 @@ Cost (Care): per call one store lookup under the store's lock, the option words 
 draw's size (the door allocates its returned Array once too), one table call; the draw is the table's parallel kernel.
 Nothing per element here (dropout of a strided X copies it once, row by row).
 """
-from std.sys.info import size_of
 from std.memory import bitcast
 from core.member_abi import (
     MemberCall, MemberMatrix, MEMBER_F64, MEMBER_I64, MEMBER_F32,
@@ -46,7 +45,7 @@ from core.member_abi import (
 )
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
-from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
+from core.member_store import MemberStore
 from core.entry_table import EntryRef, entry_ref_word
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_MODE, MEMBER_ROUTE_VENDOR
 from training.samba_entry_table import SAMBA_PRIMITIVE_OPERATIONS
@@ -142,8 +141,7 @@ comptime _CallPtr = MutPointer[MemberCall, MutUntrackedOrigin]
 
 
 struct GeneratorSlot(Copyable, Movable, Defaultable):
-    var generation: Int
-    var live: Bool
+    # the store's words (generation, live) are the cell's (core/member_store.mojo, lane store-rollout 2026-12-10)
     var seed: UInt64
     var counter: Int
     var values: List[Float32]
@@ -154,8 +152,6 @@ struct GeneratorSlot(Copyable, Movable, Defaultable):
     var seed_now: List[Int64]   # rt4r2-walk: [the seed in use], GEN_BLOCK_SEED_NOW's word (filled at its export)
 
     def __init__(out self):
-        self.generation = 0
-        self.live = False
         self.seed = 0
         self.counter = 0
         self.values = List[Float32]()
@@ -166,75 +162,18 @@ struct GeneratorSlot(Copyable, Movable, Defaultable):
         self.seed_now = List[Int64](length=1, fill=Int64(0))
 
 
-struct GeneratorStore(Defaultable, Movable):
-    var synchronization: List[Int64]
-    var chunks: List[List[GeneratorSlot]]
-    var free: List[Int]
-    var count: Int
-
-    def __init__(out self):
-        self.synchronization = List[Int64](length=2, fill=0)
-        self.chunks = List[List[GeneratorSlot]]()
-        self.free = List[Int]()
-        self.count = 0
-
-
+# THE STORE (lane store-rollout, 2026-12-10): core/member_store.mojo, the process this file carried as
+# GeneratorStore / _slot_address / _lookup and the store half of _mint (same lock, same handle words, same refusals;
+# FREE's state is freed after the unlock). V4: the store became MemberStoreTable[GeneratorSlot] (generation / live
+# moved from the slot to the store's cell); name and version moved together.
 # name V2 with version 2 (lane concurrency, THE RULE); V3 (rt4r2-walk): seed_now
-comptime _STORE = SharedSlot[GeneratorStore, "MojolearnNnGeneratorMemberStoreV3", 3]
+comptime _STORE = MemberStore[GeneratorSlot, "MojolearnNnGeneratorMemberStoreV4", 4, "NN_GENERATOR", _CHUNK, _INDEX_SPAN]
 comptime _SlotPtr = MutPointer[GeneratorSlot, MutUntrackedOrigin]
 
 
-def _slot_address(index: Int) raises -> Int:
-    # Under the store's lock; a chunk's buffer never grows.
-    var store = _STORE.get_or_create_ptr()
-    return Int(store[].chunks[index // _CHUNK].unsafe_ptr()) + (index % _CHUNK) * size_of[GeneratorSlot]()
-
-
 def _mint(var slot_in: GeneratorSlot) raises -> Int:
-    var store = _STORE.get_or_create_ptr()
-    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
-    shared_slot_lock(lock)
-    try:
-        var index = -1
-        if len(store[].free) > 0:
-            index = store[].free.pop()
-        else:
-            if store[].count >= _INDEX_SPAN - 1:
-                raise Error("RuntimeError: mojolearn: too many live NN_GENERATOR member states")
-            if store[].count == len(store[].chunks) * _CHUNK:
-                store[].chunks.append(List[GeneratorSlot](length=_CHUNK, fill=GeneratorSlot()))
-            index = store[].count
-            store[].count += 1
-        var slot = _SlotPtr(unsafe_from_address=_slot_address(index))
-        slot_in.generation = slot[].generation + 1
-        slot_in.live = True
-        slot[] = slot_in^
-        return slot[].generation * _INDEX_SPAN + index + 1
-    finally:
-        shared_slot_unlock(lock)
-
-
-def _lookup(handle: Int, release: Bool) raises -> Int:
-    """The slot address of a live handle; a released, foreign or made-up handle is refused (never a stale read)."""
-    var store = _STORE.get_or_create_ptr()
-    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
-    shared_slot_lock(lock)
-    try:
-        var index = handle % _INDEX_SPAN - 1
-        if handle <= 0 or index < 0 or index >= store[].count:
-            raise Error("NotFittedError: this member state was released or never created")
-        var address = _slot_address(index)
-        var slot = _SlotPtr(unsafe_from_address=address)
-        if not slot[].live or slot[].generation != handle // _INDEX_SPAN:
-            raise Error("NotFittedError: this member state was released or never created")
-        if release:
-            var empty = GeneratorSlot()
-            empty.generation = slot[].generation
-            slot[] = empty^
-            store[].free.append(index)
-        return address
-    finally:
-        shared_slot_unlock(lock)
+    """A new handle holding the state the caller built (outside the store's lock)."""
+    return _STORE.mint(slot_in^)
 
 
 # ---------------------------------------------------------------- the call's option words
@@ -686,13 +625,13 @@ def _generator_member(operation: Int, address: Int) raises -> Int:
         _new(call)
         return 0
     if operation == MEMBER_OP_FREE:
-        _ = _lookup(call[].state, True)
+        _ = _STORE.release(call[].state)  # the state's lists are freed here, after the store's unlock
         call[].state = 0
         return 0
     if operation == MEMBER_OP_OUTPUTS:
         raise Error("NotImplementedError: mojolearn core: an NN_GENERATOR member's outputs are data-sized: call the "
                     + "method with mojolearn_member_call_named and read its RESULT")
-    var slot = _SlotPtr(unsafe_from_address=_lookup(call[].state, False))
+    var slot = _SlotPtr(unsafe_from_address=_STORE.lookup(call[].state))
     if operation == MEMBER_OP_EXPORT:
         _export(slot, call)
         return 0
