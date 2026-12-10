@@ -5,8 +5,8 @@
 made by name (core/schema/randstream.json), with no Python object and no table a Python image publishes.
 
 ONE BODY. Every draw is one request of randstreams/run.mojo (`RsRequest`, the words the Python door writes) run by
-the SAME bodies the door runs: `rs_run_host` on the CPU column, `rs_run_device` on a GPU column (the body of the GPU
-image's typed table `randstreams_native_api_v1`, randstreams/native_entry.mojo). So a C state and a Python object of
+the SAME bodies the door runs: `rs_run_host` on the CPU column, `rs_run_device` on a GPU column (randstreams/
+device.mojo; the former GPU image's typed table over it is gone). So a C state and a Python object of
 the same seed, stream and calls draw the same bits on the same column, and the columns agree with each other as the
 family's contract says (randstreams/INTERFACE.md: a draw is a function of (seed, stream, call, element) only). The
 door's value checks are randstreams/stream_admit.mojo (the Python pass switches the door to them); the Sobol / Halton
