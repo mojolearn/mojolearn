@@ -105,8 +105,8 @@ const _TREE_BYTES = Int64(24)
 const _TREE_BIGINT = Int64(25)
 const _TREE_RECORD = Int64(26)
 const _TREE_OTHER = Int64(27)
-# (MOJOLEARN_VALUE_BASE1: or-ed into a TREE (explicit folds: their rows count from 1) or a value of positions; the core
-# shifts them once. ABI 15, lane adapters-thin K7: the core recognises explicit folds in a TREE; no folds words here)
+# (MOJOLEARN_VALUE_BASE1: or-ed into a TREE (explicit folds: their rows count from 1) or model[i]'s index (`_From1`);
+# the core shifts them once. ABI 15, lane adapters-thin K7: the core recognises explicit folds in a TREE; no folds words here)
 const _VALUE_BASE1 = Int64(512)
 # (MOJOLEARN_VALUE_BOOLS, lane wiring-rows: or-ed into INTEGERS, a boolean mask's 0 / 1; never shifted by BASE1)
 const _VALUE_BOOLS = Int64(128)
@@ -625,8 +625,8 @@ _param_names(::Type) = ()
 _tree_params(::Type) = ()
 _attribute_names(::Type) = ()
 _methods(::Type) = ()
-# lane W2-GEN: the names of an estimator's parameters that are positions (the library applies the base: `_model`,
-# `_base1!`); its "compose" attributes. (thin6-g2: `_positions`, the attributes `_from0` mapped, and `_model_file`, the
+# lane W2-GEN: the names of an estimator's parameters that are positions (the library applies the base: `_model`;
+# read here by set_params!'s lending and by the test runners); its "compose" attributes. (thin6-g2: `_positions`, the attributes `_from0` mapped, and `_model_file`, the
 # adapter's model-file refusal, are deleted: the core refuses a save or load of a class without model files.)
 _position_params(::Type) = ()
 const _NO_COMPOSES = Dict{String,Tuple{Vector{Pair{Symbol,String}},Vector{Pair{Symbol,String}}}}()
@@ -1035,15 +1035,21 @@ function _with_named(f, v::_Named)
     end
 end
 
-# The named values of keywords: a value not given (`_UNSET`) is not sent; `nothing` is sent as None. `positions`: the
-# names whose values are positions (counted from 1 here, sent as given with MOJOLEARN_VALUE_BASE1: `_base1!`).
-function _keywords(kwargs, types::Dict{String,String}, positions = ())
+# The named values of keywords: a value not given (`_UNSET`) is not sent; `nothing` is sent as None. A keyword of
+# positions goes as given, from 1: the core takes a 1-based state's method positions from its base (lane last-g2, core11
+# `_call_named_body`; deleted: the `positions` argument and its per-value MOJOLEARN_VALUE_BASE1 mark, `_base1!`).
+# `_From1`: `model[i]`'s index (below).
+function _keywords(kwargs, types::Dict{String,String})
     v = _Named()
     for (k, x) in pairs(kwargs)
         x isa _Unset && continue
         key = String(k)
-        _pack!(v, key, x, get(types, key, ""))
-        key in positions && _base1!(v, x)
+        if x isa _From1
+            _pack!(v, key, x.i, get(types, key, ""))
+            v.kinds[end] |= _VALUE_BASE1
+        else
+            _pack!(v, key, x, get(types, key, ""))
+        end
     end
     return v
 end
@@ -1082,15 +1088,15 @@ end
 # is made with mojolearn_estimator_index_base(state, 1) (`_model`) and every function call sends "__index_base__" 1, so
 # positions arrive 1-based, and "no position" is the core's -1 in every base (Andrew, 2026-12-09, decided item 4):
 # read as written (thin6-g2: `_from0`, its map of the none to `nothing`, is deleted). In: a value of positions is sent
-# as given with MOJOLEARN_VALUE_BASE1 (`_base1!`; -1: the core's none). A Bool (a mask) is not a position and is passed
-# as it is.
+# as given, from 1 (-1: the core's none); the core takes the positions of a construction, set_params!, a method's
+# keywords and a function's values from the base (lane last-g2: the per-value MOJOLEARN_VALUE_BASE1 mark of a method
+# keyword, `_base1!`, deleted). A Bool (a mask) is not a position and is passed as it is.
 
-# The value just packed for `key` is 1-based positions: MOJOLEARN_VALUE_BASE1 on its kind (a Bool or a Bool mask
-# never: it is no position). The core takes 1 off once.
-function _base1!(v::_Named, x)
-    (x isa Bool || x isa AbstractArray{Bool} || x === nothing) && return v
-    v.kinds[end] |= _VALUE_BASE1
-    return v
+# `model[i]`'s index i, given from 1 and sent with MOJOLEARN_VALUE_BASE1 (the core takes 1 off once; 0 and below are
+# refused in its words): the getitem keyword (ParameterGrid's `ind`) is not a param the schema marks positions, so the
+# core's base does not reach it (lane last-g2: was `i - 1` here, an index shifted in the adapter)
+struct _From1
+    i::Int64
 end
 
 # ---- construction
@@ -1850,8 +1856,8 @@ mutable struct _Method
     # model from an operation that is not a fit, thin6-g2b)
     call::Symbol
     # (lane thin8-g2: `outputs`, the order a RESULT's fields were sorted into, is deleted: the core keeps that order)
-    position_params::Vector{String} # the keywords that are positions (thin6-g2: `positions`, the outputs `_from0`
-                                    # mapped, is deleted)
+    position_params::Vector{String} # the keywords that are positions: the test runners' list (the core shifts them
+                                    # by the state's base, lane last-g2; thin6-g2: `positions` deleted)
     result_object::Vector{String}   # Python's result object: these attributes are read and returned after the call
     # (lane adapters-thin K6: `nested` deleted: a "nested_result" RESULT arrives with dotted names, nested by
     # `_result_value`)
@@ -2028,7 +2034,7 @@ function _call_rich(m::Estimator, s::_Method, args::Tuple, kwargs, r::_Rich = s.
     if y !== nothing
         ya = _y_arg(y)
     end
-    kw = _keywords(given, s.types, s.position_params)
+    kw = _keywords(given, s.types)
     nout = length(r.outputs)
     words = zeros(Int64, 2 * max(nout, 1))
     dsts = Ptr{Cvoid}[C_NULL for _ in 1:nout]
@@ -2235,7 +2241,7 @@ function _fit!(m::Estimator, s::_Method, X, y, w, kwargs)
     ya = _y_arg(y)
     classes = ya.data === nothing ? Int64(0) : _CLASSES_GIVEN
     wa = w === nothing ? _NO_ARR : _weights_arg(w)
-    kw = _keywords(kwargs, s.types, s.position_params)
+    kw = _keywords(kwargs, s.types)
     # (adapters3, wire6 W6-2: a partial step asks for its warnings; ABI 15, lane old-python-core r2: a WHOLE fit too,
     # so an (n, 1) matrix y for a vector-y method raises its DataConversionWarning; `noticed` set when it left some)
     if s.fit_output == 0 && any(e -> e !== nothing, kw.handles)
@@ -2302,7 +2308,7 @@ function _fit_result!(m::Estimator, s::_Method, X, y, w, kwargs)
     xa = _x_arg(X, s)
     ya = _y_arg(y)
     wa = w === nothing ? _NO_ARR : _weights_arg(w)
-    out = _call!(m, h, _OP_FIT, s.fit_output, xa, ya, wa, _keywords(kwargs, s.types, s.position_params),
+    out = _call!(m, h, _OP_FIT, s.fit_output, xa, ya, wa, _keywords(kwargs, s.types),
                  nothing, 0, 0, nothing, true)
     _after_fit!(m)
     return out
@@ -2384,7 +2390,7 @@ function _apply(m::Estimator, s::_Method, X, y, w, kwargs)
     h = _live(m)
     xa = _inout(_x_arg(X, s), s.op)
     flags = s.query >= 0 ? s.query + 1 : Int64(0)
-    kw = _keywords(s.call === :names ? _names_keywords(kwargs) : kwargs, s.types, s.position_params)
+    kw = _keywords(s.call === :names ? _names_keywords(kwargs) : kwargs, s.types)
     # (lane thin8-g2, core9 item 3: a y the C method does not read, KMeans.score(X, y=None), is sent too: every member
     # entry ignores it as Python does. Deleted: the input-mask test here.)
     ya = _y_arg(y)
@@ -2484,13 +2490,14 @@ _result_object(m::Estimator, s::_Method, _) =
     NamedTuple{Tuple(Symbol.(s.result_object))}(Tuple(attribute(m, a) for a in s.result_object))
 
 # THE PROTOCOL METHODS (the manifest's "protocol": Python's __len__, __iter__, __getitem__) in Julia's own protocol:
-# Base.length, Base.iterate and Base.getindex (generated per estimator). Julia counts from 1, Python (and the core) from
-# 0: model[i] asks for candidate i - 1. A ParameterGrid / ParameterSampler answers a candidate as the positions of its
-# values in each grid entry's list (`choices`), turned back into a Dict of the caller's values (`_grid_candidate`).
+# Base.length, Base.iterate and Base.getindex (generated per estimator). Julia counts from 1: model[i] sends i as given
+# with MOJOLEARN_VALUE_BASE1 (`_From1`) and the core takes 1 off. A ParameterGrid / ParameterSampler answers a candidate
+# as the positions of its values in each grid entry's list (`choices`), turned back into a Dict of the caller's values
+# (`_grid_candidate`).
 _protocol_length(m::Estimator, s::_Method) = Int(_apply(m, s, nothing, nothing, nothing, NamedTuple()))
 
 function _protocol_getindex(m::Estimator, s::_Method, i::Integer)
-    r = _apply(m, s, nothing, nothing, nothing, (ind = Int64(i) - 1,))
+    r = _apply(m, s, nothing, nothing, nothing, (ind = _From1(Int64(i)),))
     grid = _grid_of(m)
     return grid === nothing ? r : _grid_candidate(grid, vec(r.choices))
 end
