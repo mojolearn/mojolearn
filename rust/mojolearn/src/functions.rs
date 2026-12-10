@@ -26230,7 +26230,7 @@ pub mod optimize {
 
     /// The quadratic program minimize 1/2 x'Px + q'x subject to l <= Ax <= u by OSQP's ADMM (osqp's settings and defaults).
     ///
-    /// Its outputs: `x` (data), `y` (data), `status` (data), `status_val` (data), `iter` (data), `obj_val` (data), `pri_res` (data), `dua_res` (data), `rho_estimate` (data). Optional arguments through [`SolveQp`].
+    /// Its outputs: `x` (data), `y` (data), `status` (data), `status_val` (data), `iter` (data), `obj_val` (data), `pri_res` (data), `dua_res` (data), `rho_estimate` (data), `digest_` (data), `training_digest_` (data), `info_digest_` (data), `info_training_digest_` (data). Optional arguments through [`SolveQp`].
     pub fn solve_qp<'a>(p: impl Into<ArrayRef<'a>>, q: impl Into<ArrayRef<'a>>) -> SolveQp<'a> {
         let mut call = FunctionCall::new();
         call.array(c"P", p.into());
@@ -26401,7 +26401,7 @@ pub mod optimize {
 
     /// The linear program minimize c @ x subject to A_ub x <= b_ub, A_eq x == b_eq and the bounds (scipy's linprog; the revised simplex method with Bland's rule, or PDLP).
     ///
-    /// Its outputs: `x` (data), `fun` (data), `status` (data), `success` (data), `message` (data), `nit` (data), `slack` (data), `con` (data), `ineqlin_marginals` (data), `eqlin_marginals` (data). Optional arguments through [`Linprog`].
+    /// Its outputs: `x` (data), `fun` (data), `status` (data), `success` (data), `message` (data), `nit` (data), `slack` (data), `con` (data), `ineqlin_marginals` (data), `eqlin_marginals` (data), `digest_` (data), `training_digest_` (data). Optional arguments through [`Linprog`].
     pub fn linprog<'a>(c: impl Into<ArrayRef<'a>>) -> Linprog<'a> {
         let mut call = FunctionCall::new();
         call.array(c"c", c.into());
@@ -26501,7 +26501,7 @@ pub mod optimize {
 
     /// Minimize a built-in objective or a user objective (a saved mojolearn.ops program) from x0 by L-BFGS-B, Nelder-Mead or SLSQP (scipy's minimize).
     ///
-    /// Its outputs: `x` (data), `jac` (data), `fun` (data), `status` (data), `success` (data), `message` (data), `nit` (data), `nfev` (data). Optional arguments through [`Minimize`].
+    /// Its outputs: `x` (data), `jac` (data), `fun` (data), `status` (data), `success` (data), `message` (data), `nit` (data), `nfev` (data), `digest_` (data), `training_digest_` (data). Optional arguments through [`Minimize`].
     pub fn minimize<'a>(x0: impl Into<ArrayRef<'a>>) -> Minimize<'a> {
         let mut call = FunctionCall::new();
         call.array(c"x0", x0.into());

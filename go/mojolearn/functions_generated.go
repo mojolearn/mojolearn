@@ -10110,7 +10110,7 @@ var fnOptimizeSolveQp = &function{path: "optimize.solve_qp"}
 // OptimizeSolveQp is optimize.solve_qp: The quadratic program minimize 1/2 x'Px + q'x subject to l <= Ax <= u by OSQP's ADMM (osqp's settings and defaults).
 // Its arrays: p (F32); q (F32); a (F32, nil: not given); l (F32, nil: not given); u (F32, nil: not given).
 // Its options: OptimizeSolveQpRho, OptimizeSolveQpSigma, OptimizeSolveQpAlpha, OptimizeSolveQpEpsAbs, OptimizeSolveQpEpsRel, OptimizeSolveQpEpsPrimInf, OptimizeSolveQpEpsDualInf, OptimizeSolveQpMaxIter, OptimizeSolveQpScaling, OptimizeSolveQpAdaptiveRho, OptimizeSolveQpAdaptiveRhoInterval, OptimizeSolveQpAdaptiveRhoTolerance, OptimizeSolveQpCheckTermination, OptimizeSolveQpPolish, OptimizeSolveQpVerbose, OptimizeSolveQpNumericMode, OptimizeSolveQpDevice.
-// It returns the function's outputs by name: x (data), y (data), status (data), status_val (data), iter (data), obj_val (data), pri_res (data), dua_res (data), rho_estimate (data).
+// It returns the function's outputs by name: x (data), y (data), status (data), status_val (data), iter (data), obj_val (data), pri_res (data), dua_res (data), rho_estimate (data), digest_ (data), training_digest_ (data), info_digest_ (data), info_training_digest_ (data).
 func OptimizeSolveQp(p Array, q Array, a Array, l Array, u Array, opts ...Option) (Outputs, error) {
 	return fnOptimizeSolveQp.call([]fnArray{{"P", p, rankAsGiven}, {"q", q, rankAsGiven}, {"A", a, rankAsGiven}, {"l", l, rankAsGiven}, {"u", u, rankAsGiven}}, opts)
 }
@@ -10181,7 +10181,7 @@ var fnOptimizeLinprog = &function{path: "optimize.linprog"}
 // OptimizeLinprog is optimize.linprog: The linear program minimize c @ x subject to A_ub x <= b_ub, A_eq x == b_eq and the bounds (scipy's linprog; the revised simplex method with Bland's rule, or PDLP).
 // Its arrays: c (F64); aUb (F64, nil: not given); bUb (F64, nil: not given); aEq (F64, nil: not given); bEq (F64, nil: not given); bounds (F64, nil: not given).
 // Its options: OptimizeLinprogMethod, OptimizeLinprogCallback, OptimizeLinprogOptions, OptimizeLinprogX0, OptimizeLinprogIntegrality, OptimizeLinprogNumericMode, OptimizeLinprogDevice.
-// It returns the function's outputs by name: x (data), fun (data), status (data), success (data), message (data), nit (data), slack (data), con (data), ineqlin_marginals (data), eqlin_marginals (data).
+// It returns the function's outputs by name: x (data), fun (data), status (data), success (data), message (data), nit (data), slack (data), con (data), ineqlin_marginals (data), eqlin_marginals (data), digest_ (data), training_digest_ (data).
 func OptimizeLinprog(c Array, aUb Array, bUb Array, aEq Array, bEq Array, bounds Array, opts ...Option) (Outputs, error) {
 	return fnOptimizeLinprog.call([]fnArray{{"c", c, rankAsGiven}, {"A_ub", aUb, rankAsGiven}, {"b_ub", bUb, rankAsGiven}, {"A_eq", aEq, rankAsGiven}, {"b_eq", bEq, rankAsGiven}, {"bounds", bounds, rankAsGiven}}, opts)
 }
@@ -10221,7 +10221,7 @@ var fnOptimizeMinimize = &function{path: "optimize.minimize"}
 // OptimizeMinimize is optimize.minimize: Minimize a built-in objective or a user objective (a saved mojolearn.ops program) from x0 by L-BFGS-B, Nelder-Mead or SLSQP (scipy's minimize).
 // Its arrays: x0 (F32); args0 (F32, nil: not given); args1 (F32, nil: not given); bounds (F32, nil: not given); constraints (F32, nil: not given); userObjectiveIntWords (I64, nil: not given); userObjectiveFloatWords (F32, nil: not given); userObjectiveParameters (F32, nil: not given).
 // Its options: OptimizeMinimizeFun, OptimizeMinimizeArgs2, OptimizeMinimizeMethod, OptimizeMinimizeJac, OptimizeMinimizeTol, OptimizeMinimizeOptions, OptimizeMinimizeUserObjective, OptimizeMinimizeNumericMode, OptimizeMinimizeDevice.
-// It returns the function's outputs by name: x (data), jac (data), fun (data), status (data), success (data), message (data), nit (data), nfev (data).
+// It returns the function's outputs by name: x (data), jac (data), fun (data), status (data), success (data), message (data), nit (data), nfev (data), digest_ (data), training_digest_ (data).
 func OptimizeMinimize(x0 Array, args0 Array, args1 Array, bounds Array, constraints Array, userObjectiveIntWords Array, userObjectiveFloatWords Array, userObjectiveParameters Array, opts ...Option) (Outputs, error) {
 	return fnOptimizeMinimize.call([]fnArray{{"x0", x0, rankAsGiven}, {"args_0", args0, rankAsGiven}, {"args_1", args1, rankAsGiven}, {"bounds", bounds, rankAsGiven}, {"constraints", constraints, rankAsGiven}, {"user_objective_int_words", userObjectiveIntWords, rankAsGiven}, {"user_objective_float_words", userObjectiveFloatWords, rankAsGiven}, {"user_objective_parameters", userObjectiveParameters, rankAsGiven}}, opts)
 }

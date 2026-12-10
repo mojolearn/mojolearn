@@ -9873,7 +9873,7 @@ def layer_norm_backward(dy, x, normalized_shape=_FD_F_layer_norm_backward[0], we
     """
     return _function_call(_F_layer_norm_backward, (('dy', dy), ('x', x), ('weight', weight), ('bias', bias)), (('normalized_shape', normalized_shape, _FD_F_layer_norm_backward[0]), ('eps', eps, _FD_F_layer_norm_backward[1]), ('numeric_mode', numeric_mode, _FD_F_layer_norm_backward[2]), ('device', device, _FD_F_layer_norm_backward[3])))
 
-_F_optimize_solve_qp = _Function('optimize.solve_qp', {}, dtypes={'P': ('F32',), 'q': ('F32',), 'A': ('F32',), 'l': ('F32',), 'u': ('F32',)}, result_class=('QPResult', ('x', 'y'), (('info', 'QPInfo', (('status', 'status'), ('status_val', 'status_val'), ('iter', 'iter'), ('obj_val', 'obj_val'), ('pri_res', 'pri_res'), ('dua_res', 'dua_res'), ('rho_estimate', 'rho_estimate'))),)))
+_F_optimize_solve_qp = _Function('optimize.solve_qp', {}, dtypes={'P': ('F32',), 'q': ('F32',), 'A': ('F32',), 'l': ('F32',), 'u': ('F32',)}, result_class=('QPResult', ('x', 'y', 'digest_', 'training_digest_'), (('info', 'QPInfo', (('status', 'status'), ('status_val', 'status_val'), ('iter', 'iter'), ('obj_val', 'obj_val'), ('pri_res', 'pri_res'), ('dua_res', 'dua_res'), ('rho_estimate', 'rho_estimate'), ('digest_', 'info_digest_'), ('training_digest_', 'info_training_digest_'))),)))
 _FD_F_optimize_solve_qp = (0.1, 1e-06, 1.6, 0.001, 0.001, 0.0001, 0.0001, 4000, 10, True, 25, 5.0, 25, False, False, None, None)
 
 
@@ -9925,11 +9925,11 @@ def solve_qp(P, q, A=None, l=None, u=None, *, rho=_FD_F_optimize_solve_qp[0], si
 
     Returns
     -------
-    a tuple of its outputs (x, y, status, status_val, iter, obj_val, pri_res, dua_res, rho_estimate); an output given only for some arguments is left out otherwise
+    a tuple of its outputs (x, y, status, status_val, iter, obj_val, pri_res, dua_res, rho_estimate, digest_, training_digest_, info_digest_, info_training_digest_); an output given only for some arguments is left out otherwise
     """
     return _function_call(_F_optimize_solve_qp, (('P', P), ('q', q), ('A', A), ('l', l), ('u', u)), (('rho', rho, _FD_F_optimize_solve_qp[0]), ('sigma', sigma, _FD_F_optimize_solve_qp[1]), ('alpha', alpha, _FD_F_optimize_solve_qp[2]), ('eps_abs', eps_abs, _FD_F_optimize_solve_qp[3]), ('eps_rel', eps_rel, _FD_F_optimize_solve_qp[4]), ('eps_prim_inf', eps_prim_inf, _FD_F_optimize_solve_qp[5]), ('eps_dual_inf', eps_dual_inf, _FD_F_optimize_solve_qp[6]), ('max_iter', max_iter, _FD_F_optimize_solve_qp[7]), ('scaling', scaling, _FD_F_optimize_solve_qp[8]), ('adaptive_rho', adaptive_rho, _FD_F_optimize_solve_qp[9]), ('adaptive_rho_interval', adaptive_rho_interval, _FD_F_optimize_solve_qp[10]), ('adaptive_rho_tolerance', adaptive_rho_tolerance, _FD_F_optimize_solve_qp[11]), ('check_termination', check_termination, _FD_F_optimize_solve_qp[12]), ('polish', polish, _FD_F_optimize_solve_qp[13]), ('verbose', verbose, _FD_F_optimize_solve_qp[14]), ('numeric_mode', numeric_mode, _FD_F_optimize_solve_qp[15]), ('device', device, _FD_F_optimize_solve_qp[16])))
 
-_F_optimize_linprog = _Function('optimize.linprog', {'options': 'dict|None'}, dtypes={'c': ('F64',), 'A_ub': ('F64',), 'b_ub': ('F64',), 'A_eq': ('F64',), 'b_eq': ('F64',), 'bounds': ('F64',)}, result_class=('OptimizeResult', ('x', 'fun', 'slack', 'con', 'success', 'status', 'message', 'nit'), (('ineqlin', 'OptimizeResult', (('residual', 'slack'), ('marginals', 'ineqlin_marginals'))), ('eqlin', 'OptimizeResult', (('residual', 'con'), ('marginals', 'eqlin_marginals'))))), texts={'success': 'bool'})
+_F_optimize_linprog = _Function('optimize.linprog', {'options': 'dict|None'}, dtypes={'c': ('F64',), 'A_ub': ('F64',), 'b_ub': ('F64',), 'A_eq': ('F64',), 'b_eq': ('F64',), 'bounds': ('F64',)}, result_class=('OptimizeResult', ('x', 'fun', 'slack', 'con', 'success', 'status', 'message', 'nit', 'digest_', 'training_digest_'), (('ineqlin', 'OptimizeResult', (('residual', 'slack'), ('marginals', 'ineqlin_marginals'))), ('eqlin', 'OptimizeResult', (('residual', 'con'), ('marginals', 'eqlin_marginals'))))), texts={'success': 'bool'})
 _FD_F_optimize_linprog = ('simplex', None, None, None, None, None, None)
 
 
@@ -9963,11 +9963,11 @@ def linprog(c, A_ub=None, b_ub=None, A_eq=None, b_eq=None, bounds=None, method=_
 
     Returns
     -------
-    a tuple of its outputs (x, fun, status, success, message, nit, slack, con, ineqlin_marginals, eqlin_marginals); an output given only for some arguments is left out otherwise
+    a tuple of its outputs (x, fun, status, success, message, nit, slack, con, ineqlin_marginals, eqlin_marginals, digest_, training_digest_); an output given only for some arguments is left out otherwise
     """
     return _function_call(_F_optimize_linprog, (('c', c), ('A_ub', A_ub), ('b_ub', b_ub), ('A_eq', A_eq), ('b_eq', b_eq), ('bounds', bounds)), (('method', method, _FD_F_optimize_linprog[0]), ('callback', callback, _FD_F_optimize_linprog[1]), ('options', options, _FD_F_optimize_linprog[2]), ('x0', x0, _FD_F_optimize_linprog[3]), ('integrality', integrality, _FD_F_optimize_linprog[4]), ('numeric_mode', numeric_mode, _FD_F_optimize_linprog[5]), ('device', device, _FD_F_optimize_linprog[6])))
 
-_F_optimize_minimize = _Function('optimize.minimize', {'options': 'dict|None'}, dtypes={'x0': ('F32',), 'args_0': ('F32',), 'args_1': ('F32',), 'constraints': ('F32',), 'bounds': ('F32',), 'user_objective_int_words': ('I64',), 'user_objective_float_words': ('F32',), 'user_objective_parameters': ('F32',)}, result_class=('OptimizeResult', ('x', 'jac', 'fun', 'status', 'success', 'message', 'nit', 'nfev'), ()), texts={'success': 'bool'})
+_F_optimize_minimize = _Function('optimize.minimize', {'options': 'dict|None'}, dtypes={'x0': ('F32',), 'args_0': ('F32',), 'args_1': ('F32',), 'constraints': ('F32',), 'bounds': ('F32',), 'user_objective_int_words': ('I64',), 'user_objective_float_words': ('F32',), 'user_objective_parameters': ('F32',)}, result_class=('OptimizeResult', ('x', 'jac', 'fun', 'status', 'success', 'message', 'nit', 'nfev', 'digest_', 'training_digest_'), ()), texts={'success': 'bool'})
 _FD_F_optimize_minimize = (None, 'L-BFGS-B', None, None, None, None, None, None)
 
 
@@ -10011,7 +10011,7 @@ def minimize(fun, x0, args=(), method=_FD_F_optimize_minimize[1], jac=_FD_F_opti
 
     Returns
     -------
-    a tuple of its outputs (x, jac, fun, status, success, message, nit, nfev); an output given only for some arguments is left out otherwise
+    a tuple of its outputs (x, jac, fun, status, success, message, nit, nfev, digest_, training_digest_); an output given only for some arguments is left out otherwise
     """
     return _function_call(_F_optimize_minimize, (('x0', x0), ('args_0', _item(args, 0)), ('args_1', _item(args, 1)), ('bounds', bounds), ('constraints', constraints), ('user_objective_int_words', user_objective_int_words), ('user_objective_float_words', user_objective_float_words), ('user_objective_parameters', user_objective_parameters)), (('fun', fun, _REQUIRED), ('args_2', _item(args, 2, _FD_F_optimize_minimize[0]), _FD_F_optimize_minimize[0]), ('method', method, _FD_F_optimize_minimize[1]), ('jac', jac, _FD_F_optimize_minimize[2]), ('tol', tol, _FD_F_optimize_minimize[3]), ('options', options, _FD_F_optimize_minimize[4]), ('user_objective', user_objective, _FD_F_optimize_minimize[5]), ('numeric_mode', numeric_mode, _FD_F_optimize_minimize[6]), ('device', device, _FD_F_optimize_minimize[7])))
 

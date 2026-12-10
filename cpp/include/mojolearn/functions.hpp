@@ -31,7 +31,7 @@
 
 #include "mojolearn.hpp"
 
-static_assert(432052863604396146LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
+static_assert(438144394836903724LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
               "functions.hpp was generated from another schema than capi/mojolearn_estimators.h: regenerate (python3 tools/ops/gen_adapters.py --lang cpp)");
 
 namespace mojolearn {
@@ -8759,7 +8759,7 @@ struct solve_qp_params {
 };
 
 /// The quadratic program minimize 1/2 x'Px + q'x subject to l <= Ax <= u by OSQP's ADMM (osqp's settings and defaults).
-/// Python: solve_qp(P, q, A=None, l=None, u=None, *, rho=0.1, sigma=1e-06, alpha=1.6, eps_abs=0.001, eps_rel=0.001, eps_prim_inf=0.0001, eps_dual_inf=0.0001, max_iter=4000, scaling=10, adaptive_rho=True, adaptive_rho_interval=25, adaptive_rho_tolerance=5.0, check_termination=25, polish=False, verbose=False, numeric_mode=None, device=None). Returns the outputs by name: x (data), y (data), status (data), status_val (data), iter (data), obj_val (data), pri_res (data), dua_res (data), rho_estimate (data).
+/// Python: solve_qp(P, q, A=None, l=None, u=None, *, rho=0.1, sigma=1e-06, alpha=1.6, eps_abs=0.001, eps_rel=0.001, eps_prim_inf=0.0001, eps_dual_inf=0.0001, max_iter=4000, scaling=10, adaptive_rho=True, adaptive_rho_interval=25, adaptive_rho_tolerance=5.0, check_termination=25, polish=False, verbose=False, numeric_mode=None, device=None). Returns the outputs by name: x (data), y (data), status (data), status_val (data), iter (data), obj_val (data), pri_res (data), dua_res (data), rho_estimate (data), digest_ (data), training_digest_ (data), info_digest_ (data), info_training_digest_ (data).
 inline Outputs solve_qp(const Input &P, const Input &q, const Input &A = Input(), const Input &l = Input(), const Input &u = Input(), const solve_qp_params &params = solve_qp_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("optimize.solve_qp");  // found once per process
     static const char *const names[] = {"P", "q", "A", "l", "u"};
@@ -8787,7 +8787,7 @@ struct linprog_params {
 };
 
 /// The linear program minimize c @ x subject to A_ub x <= b_ub, A_eq x == b_eq and the bounds (scipy's linprog; the revised simplex method with Bland's rule, or PDLP).
-/// Python: linprog(c, A_ub=None, b_ub=None, A_eq=None, b_eq=None, bounds=None, method='simplex', callback=None, options=None, x0=None, integrality=None, *, numeric_mode=None, device=None). Returns the outputs by name: x (data), fun (data), status (data), success (data), message (data), nit (data), slack (data), con (data), ineqlin_marginals (data), eqlin_marginals (data).
+/// Python: linprog(c, A_ub=None, b_ub=None, A_eq=None, b_eq=None, bounds=None, method='simplex', callback=None, options=None, x0=None, integrality=None, *, numeric_mode=None, device=None). Returns the outputs by name: x (data), fun (data), status (data), success (data), message (data), nit (data), slack (data), con (data), ineqlin_marginals (data), eqlin_marginals (data), digest_ (data), training_digest_ (data).
 inline Outputs linprog(const Input &c, const Input &A_ub = Input(), const Input &b_ub = Input(), const Input &A_eq = Input(), const Input &b_eq = Input(), const Input &bounds = Input(), const linprog_params &params = linprog_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("optimize.linprog");  // found once per process
     static const char *const names[] = {"c", "A_ub", "b_ub", "A_eq", "b_eq", "bounds"};
@@ -8817,7 +8817,7 @@ struct minimize_params {
 };
 
 /// Minimize a built-in objective or a user objective (a saved mojolearn.ops program) from x0 by L-BFGS-B, Nelder-Mead or SLSQP (scipy's minimize).
-/// Python: minimize(fun=None, x0, args_0=None, args_1=None, args_2=None, method='L-BFGS-B', jac=None, bounds=None, tol=None, options=None, *, constraints=None, user_objective=None, user_objective_int_words=None, user_objective_float_words=None, user_objective_parameters=None, numeric_mode=None, device=None). Returns the outputs by name: x (data), jac (data), fun (data), status (data), success (data), message (data), nit (data), nfev (data).
+/// Python: minimize(fun=None, x0, args_0=None, args_1=None, args_2=None, method='L-BFGS-B', jac=None, bounds=None, tol=None, options=None, *, constraints=None, user_objective=None, user_objective_int_words=None, user_objective_float_words=None, user_objective_parameters=None, numeric_mode=None, device=None). Returns the outputs by name: x (data), jac (data), fun (data), status (data), success (data), message (data), nit (data), nfev (data), digest_ (data), training_digest_ (data).
 inline Outputs minimize(const Input &x0, const Input &args_0 = Input(), const Input &args_1 = Input(), const Input &bounds = Input(), const Input &constraints = Input(), const Input &user_objective_int_words = Input(), const Input &user_objective_float_words = Input(), const Input &user_objective_parameters = Input(), const minimize_params &params = minimize_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("optimize.minimize");  // found once per process
     static const char *const names[] = {"x0", "args_0", "args_1", "bounds", "constraints", "user_objective_int_words", "user_objective_float_words", "user_objective_parameters"};

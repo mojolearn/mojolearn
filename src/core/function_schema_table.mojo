@@ -53,7 +53,7 @@ from core.function_call import (
 
 comptime FUNCTION_SCHEMA_COUNT = 562
 # The schema hash (tools/ops/gen_member_schema.py `schema_hash`: the manifest covers the functions).
-comptime FUNCTION_SCHEMA_HASH = 432052863604396146
+comptime FUNCTION_SCHEMA_HASH = 438144394836903724
 # The table index of each function (by its public path).
 comptime FUNCTION_INDEX_REFINE = 0
 comptime FUNCTION_INDEX_KNN_GRAPH = 1
@@ -14106,6 +14106,7 @@ comptime SCHEMA_TEXT_FNSIGNALWAVEREC_DEVICE_KIND6: StaticString = "TypeError: {e
 comptime SCHEMA_TEXT_FNSIGNALWAVEREC_DEVICE_KIND7: StaticString = "TypeError: {estimator}: device takes str or None, not a dict"
 comptime SCHEMA_TEXT_FNSIGNALWAVEREC_DEVICE_ENUM: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
 comptime SCHEMA_TEXT_FN_SIGNAL_WAVEREC_COEFFS_MIN: StaticString = "ValueError: Coefficient list too short (minimum 1 arrays required)."
+comptime SCHEMA_TEXT_FN_SIGNAL_WAVEREC_COEFFS_NONE: StaticString = "ValueError: mojolearn.signal.waverec: a detail coefficient of None is not available"
 comptime SCHEMA_TEXT_FNSIGNALCWT_SCALES_KIND2: StaticString = "TypeError: mojolearn.signal.cwt: scales must be real numbers, not bool"
 comptime SCHEMA_TEXT_FNSIGNALCWT_SCALES_KIND3: StaticString = "TypeError: mojolearn.signal.cwt: scales must be real numbers, got {repr}"
 comptime SCHEMA_TEXT_FNSIGNALCWT_SCALES_KIND4: StaticString = "TypeError: mojolearn.signal.cwt: scales must be real numbers, got {repr}"
@@ -60883,9 +60884,36 @@ def _layout_366() -> FunctionLayout:
     var o8 = FunctionOutputSpec(String("rho_estimate"), 2, 0, FUNCTION_RANK_ANY, -1)
     o8.by_entry = True
     lay.outputs.append(o8^)
+    var o9 = FunctionOutputSpec(String("digest_"), 2, 5, FUNCTION_RANK_ANY, -1)
+    o9.by_entry = True
+    o9.digest_of.append(String("x"))
+    o9.digest_of.append(String("y"))
+    o9.digest_of.append(String("status_val"))
+    o9.digest_of.append(String("obj_val"))
+    lay.outputs.append(o9^)
+    var o10 = FunctionOutputSpec(String("training_digest_"), 2, 5, FUNCTION_RANK_ANY, -1)
+    o10.by_entry = True
+    o10.digest_of.append(String("iter"))
+    o10.digest_of.append(String("pri_res"))
+    o10.digest_of.append(String("dua_res"))
+    o10.digest_of.append(String("rho_estimate"))
+    lay.outputs.append(o10^)
+    var o11 = FunctionOutputSpec(String("info_digest_"), 2, 5, FUNCTION_RANK_ANY, -1)
+    o11.by_entry = True
+    o11.digest_of.append(String("status_val"))
+    o11.digest_of.append(String("obj_val"))
+    lay.outputs.append(o11^)
+    var o12 = FunctionOutputSpec(String("info_training_digest_"), 2, 5, FUNCTION_RANK_ANY, -1)
+    o12.by_entry = True
+    o12.digest_of.append(String("iter"))
+    o12.digest_of.append(String("pri_res"))
+    o12.digest_of.append(String("dua_res"))
+    o12.digest_of.append(String("rho_estimate"))
+    lay.outputs.append(o12^)
     lay.devices = 3
     lay.modes = 3
     lay.entry_result = True
+    lay.has_digest = True
     return lay^
 
 
@@ -61088,12 +61116,29 @@ def _layout_367() -> FunctionLayout:
     var o9 = FunctionOutputSpec(String("eqlin_marginals"), 2, 1, FUNCTION_RANK_ANY, -1)
     o9.by_entry = True
     lay.outputs.append(o9^)
+    var o10 = FunctionOutputSpec(String("digest_"), 2, 5, FUNCTION_RANK_ANY, -1)
+    o10.by_entry = True
+    o10.digest_of.append(String("x"))
+    o10.digest_of.append(String("fun"))
+    o10.digest_of.append(String("slack"))
+    o10.digest_of.append(String("con"))
+    o10.digest_of.append(String("status"))
+    o10.digest_of.append(String("success"))
+    o10.digest_of.append(String("ineqlin_marginals"))
+    o10.digest_of.append(String("eqlin_marginals"))
+    lay.outputs.append(o10^)
+    var o11 = FunctionOutputSpec(String("training_digest_"), 2, 5, FUNCTION_RANK_ANY, -1)
+    o11.by_entry = True
+    o11.digest_of.append(String("nit"))
+    o11.digest_of.append(String("message"))
+    lay.outputs.append(o11^)
     lay.nested_outputs = True
     lay.devices = 3
     lay.modes = 3
     lay.aux_count_index.append(8)
     lay.aux_count_slot.append(82)
     lay.entry_result = True
+    lay.has_digest = True
     lay.aux_keys_index.append(8)
     lay.aux_keys_slot.append(9)
     lay.aux_keys_length.append(83)
@@ -61391,6 +61436,20 @@ def _layout_368() -> FunctionLayout:
     var o7 = FunctionOutputSpec(String("nfev"), 2, 2, FUNCTION_RANK_ANY, -1)
     o7.by_entry = True
     lay.outputs.append(o7^)
+    var o8 = FunctionOutputSpec(String("digest_"), 2, 5, FUNCTION_RANK_ANY, -1)
+    o8.by_entry = True
+    o8.digest_of.append(String("x"))
+    o8.digest_of.append(String("fun"))
+    o8.digest_of.append(String("status"))
+    o8.digest_of.append(String("success"))
+    o8.digest_of.append(String("jac"))
+    lay.outputs.append(o8^)
+    var o9 = FunctionOutputSpec(String("training_digest_"), 2, 5, FUNCTION_RANK_ANY, -1)
+    o9.by_entry = True
+    o9.digest_of.append(String("nit"))
+    o9.digest_of.append(String("nfev"))
+    o9.digest_of.append(String("message"))
+    lay.outputs.append(o9^)
     lay.nested_outputs = True
     lay.devices = 3
     lay.modes = 3
@@ -61398,6 +61457,7 @@ def _layout_368() -> FunctionLayout:
     lay.aux_count_index.append(8)
     lay.aux_count_slot.append(82)
     lay.entry_result = True
+    lay.has_digest = True
     lay.aux_keys_index.append(8)
     lay.aux_keys_slot.append(9)
     lay.aux_keys_length.append(83)
@@ -72112,6 +72172,7 @@ def _layout_448() -> FunctionLayout:
     lay.arrays.append(a0^)
     var o0 = FunctionOutputSpec(String("resampled"), 2, -1, FUNCTION_RANK_ANY, -1)
     o0.bound_dim = 2
+    o0.one_item_itself = True
     o0.per_item = 0
     o0.count_output = 1
     o0.count_at = 0
@@ -78694,6 +78755,7 @@ def _layout_504() -> FunctionLayout:
     a0.any_rank = True
     a0.list = True
     a0.min_text = String(SCHEMA_TEXT_FN_SIGNAL_WAVEREC_COEFFS_MIN)
+    a0.none_item_text = String(SCHEMA_TEXT_FN_SIGNAL_WAVEREC_COEFFS_NONE)
     lay.arrays.append(a0^)
     var o0 = FunctionOutputSpec(String("out"), 2, 0, FUNCTION_RANK_ANY, -1)
     o0.by_entry = True

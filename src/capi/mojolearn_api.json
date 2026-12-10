@@ -1,7 +1,7 @@
 {
   "generated": "tools/ops/gen_member_schema.py from core/schema/*.json; do not edit",
   "abi_version": 15,
-  "schema_hash": 432052863604396146,
+  "schema_hash": 438144394836903724,
   "package_version": "0.9.1",
   "value_kinds": {
     "int": 0,
@@ -233597,6 +233597,64 @@
           "rank": "any",
           "conditional": false,
           "entry": true
+        },
+        {
+          "name": "digest_",
+          "kind": "data",
+          "dtype": "TEXT",
+          "shape": null,
+          "rank": "any",
+          "conditional": false,
+          "entry": true,
+          "digest": [
+            "x",
+            "y",
+            "status_val",
+            "obj_val"
+          ]
+        },
+        {
+          "name": "training_digest_",
+          "kind": "data",
+          "dtype": "TEXT",
+          "shape": null,
+          "rank": "any",
+          "conditional": false,
+          "entry": true,
+          "digest": [
+            "iter",
+            "pri_res",
+            "dua_res",
+            "rho_estimate"
+          ]
+        },
+        {
+          "name": "info_digest_",
+          "kind": "data",
+          "dtype": "TEXT",
+          "shape": null,
+          "rank": "any",
+          "conditional": false,
+          "entry": true,
+          "digest": [
+            "status_val",
+            "obj_val"
+          ]
+        },
+        {
+          "name": "info_training_digest_",
+          "kind": "data",
+          "dtype": "TEXT",
+          "shape": null,
+          "rank": "any",
+          "conditional": false,
+          "entry": true,
+          "digest": [
+            "iter",
+            "pri_res",
+            "dua_res",
+            "rho_estimate"
+          ]
         }
       ],
       "takes_estimator": false,
@@ -233609,7 +233667,9 @@
         "doc": "The result of solve_qp, as osqp's results object.",
         "fields": [
           "x",
-          "y"
+          "y",
+          "digest_",
+          "training_digest_"
         ],
         "parts": [
           {
@@ -233623,7 +233683,9 @@
               "obj_val": "obj_val",
               "pri_res": "pri_res",
               "dua_res": "dua_res",
-              "rho_estimate": "rho_estimate"
+              "rho_estimate": "rho_estimate",
+              "digest_": "info_digest_",
+              "training_digest_": "info_training_digest_"
             }
           }
         ]
@@ -233983,6 +234045,38 @@
           "rank": "any",
           "conditional": false,
           "entry": true
+        },
+        {
+          "name": "digest_",
+          "kind": "data",
+          "dtype": "TEXT",
+          "shape": null,
+          "rank": "any",
+          "conditional": false,
+          "entry": true,
+          "digest": [
+            "x",
+            "fun",
+            "slack",
+            "con",
+            "status",
+            "success",
+            "ineqlin_marginals",
+            "eqlin_marginals"
+          ]
+        },
+        {
+          "name": "training_digest_",
+          "kind": "data",
+          "dtype": "TEXT",
+          "shape": null,
+          "rank": "any",
+          "conditional": false,
+          "entry": true,
+          "digest": [
+            "nit",
+            "message"
+          ]
         }
       ],
       "takes_estimator": false,
@@ -234001,7 +234095,9 @@
           "success",
           "status",
           "message",
-          "nit"
+          "nit",
+          "digest_",
+          "training_digest_"
         ],
         "parts": [
           {
@@ -234450,6 +234546,36 @@
           "rank": "any",
           "conditional": false,
           "entry": true
+        },
+        {
+          "name": "digest_",
+          "kind": "data",
+          "dtype": "TEXT",
+          "shape": null,
+          "rank": "any",
+          "conditional": false,
+          "entry": true,
+          "digest": [
+            "x",
+            "fun",
+            "status",
+            "success",
+            "jac"
+          ]
+        },
+        {
+          "name": "training_digest_",
+          "kind": "data",
+          "dtype": "TEXT",
+          "shape": null,
+          "rank": "any",
+          "conditional": false,
+          "entry": true,
+          "digest": [
+            "nit",
+            "nfev",
+            "message"
+          ]
         }
       ],
       "takes_estimator": true,
@@ -234467,7 +234593,9 @@
           "success",
           "message",
           "nit",
-          "nfev"
+          "nfev",
+          "digest_",
+          "training_digest_"
         ]
       },
       "python_required": [
@@ -248810,7 +248938,8 @@
           "shape": null,
           "rank": "any",
           "conditional": false,
-          "per_item": "arrays"
+          "per_item": "arrays",
+          "one_item_itself": true
         }
       ],
       "takes_estimator": false,

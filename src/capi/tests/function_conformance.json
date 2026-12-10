@@ -1,6 +1,6 @@
 {
   "generated": "tools/ops/gen_function_schema.py from core/schema/functions/*.json and capi/tests/function_conformance_<lane>.json; do not edit",
-  "schema_hash": 432052863604396146,
+  "schema_hash": 438144394836903724,
   "case_elements_max": 4096,
   "functions": [
     {
@@ -43103,7 +43103,11 @@
         "obj_val",
         "pri_res",
         "dua_res",
-        "rho_estimate"
+        "rho_estimate",
+        "digest_",
+        "training_digest_",
+        "info_digest_",
+        "info_training_digest_"
       ],
       "twice": true
     },
@@ -44015,7 +44019,9 @@
         "slack",
         "con",
         "ineqlin_marginals",
-        "eqlin_marginals"
+        "eqlin_marginals",
+        "digest_",
+        "training_digest_"
       ],
       "twice": true
     },
@@ -45051,7 +45057,9 @@
         "success",
         "message",
         "nit",
-        "nfev"
+        "nfev",
+        "digest_",
+        "training_digest_"
       ],
       "twice": true
     },

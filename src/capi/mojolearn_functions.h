@@ -7,7 +7,7 @@
 #define MOJOLEARN_FUNCTIONS_H
 
 #define MOJOLEARN_FUNCTION_COUNT 562
-#define MOJOLEARN_FUNCTION_SCHEMA_HASH 432052863604396146LL
+#define MOJOLEARN_FUNCTION_SCHEMA_HASH 438144394836903724LL
 
 #define MOJOLEARN_FN_REFINE "refine"
 /* refine: Re-rank candidate neighbors by exact distance (cuVS refine): the k nearest of each query's candidates, ties by row id.
@@ -4860,6 +4860,10 @@
  *   output pri_res              data   F32 [...]
  *   output dua_res              data   F32 [...]
  *   output rho_estimate         data   F32 [...]
+ *   output digest_              data   TEXT 
+ *   output training_digest_     data   TEXT 
+ *   output info_digest_         data   TEXT 
+ *   output info_training_digest_ data   TEXT 
  */
 
 #define MOJOLEARN_FN_OPTIMIZE_LINPROG "optimize.linprog"
@@ -4888,6 +4892,8 @@
  *   output con                  data   F64 [...]
  *   output ineqlin_marginals    data   F64 [...]
  *   output eqlin_marginals      data   F64 [...]
+ *   output digest_              data   TEXT 
+ *   output training_digest_     data   TEXT 
  */
 
 #define MOJOLEARN_FN_OPTIMIZE_MINIMIZE "optimize.minimize"
@@ -4918,6 +4924,8 @@
  *   output message              data   TEXT [...]
  *   output nit                  data   I32 [...]
  *   output nfev                 data   I32 [...]
+ *   output digest_              data   TEXT 
+ *   output training_digest_     data   TEXT 
  */
 
 #define MOJOLEARN_FN_PARALLEL_CLASSICAL_FIT_LOGISTIC "parallel_classical.fit_logistic"
