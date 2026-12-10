@@ -454,6 +454,28 @@ def test_a_named_block_sends_every_declared_array():
     assert '\tarrs_, keys_ = appendNamedArray(arrs_, keys_, "y_train", yTrain)\n' in text
     assert "\tarrs_, keys_ = appendArrayEntries(arrs_, keys_, fitParamsArrays)\n" in text
     assert "namedArrays(fitParamsArrays)" not in text
+    assert go_template.unused_parameters(text) == []
+
+
+def test_a_named_parameter_the_body_never_reads_fails_generation():
+    import pytest
+
+    dropped = "\n".join([
+        "// Fit takes xTrain; the \"X_train\" key alone is not a use",
+        "func (e *Conf) Fit(xTrain map[string]Array, fitParamsArrays map[string]Array, opts ...CallOption) error {",
+        "\tarrs_, keys_ := namedArrays(fitParamsArrays) // xTrain",
+        '\tkeys_ = append(keys_, "xTrain")',
+        "\treturn e.base().callAdmit(m, arrs_, keys_, opts)",
+        "}",
+        "func pair(a, b Array) (Array, error) { return a, nil }",
+        "func keep(Array, error) {}",
+        "func (e *Conf) Name() string { return \"x\" }"])
+    assert go_template.unused_parameters(dropped) == [(2, "Fit", "xTrain"), (7, "pair", "b")]
+    with pytest.raises(go_template.UnusedParameter, match=r"line 2 Fit\(\.\.\. xTrain \.\.\.\)"):
+        go_template.no_unused_parameters("estimators_generated.go", dropped)
+    used = dropped.replace("namedArrays(fitParamsArrays)", "appendArrayEntries(nil, nil, fitParamsArrays, xTrain)")
+    used = used.replace("return a, nil", "return a, b")
+    assert go_template.no_unused_parameters("estimators_generated.go", used) == used
 
 
 def test_arguments_are_scoped_per_wrapper_not_per_type():
