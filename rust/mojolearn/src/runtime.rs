@@ -2481,6 +2481,15 @@ fn or_null<T>(v: &[T]) -> *const T {
     }
 }
 
+/// A writable buffer's pointer, NULL when it is empty (a sized-first answer of 0 elements: nothing to write).
+fn or_null_mut<T>(v: &mut [T]) -> *mut T {
+    if v.is_empty() {
+        ptr::null_mut()
+    } else {
+        v.as_mut_ptr()
+    }
+}
+
 fn joined(parts: impl Iterator<Item = impl AsRef<str>>, what: &str) -> Result<CString> {
     let mut text = String::new();
     for (i, p) in parts.enumerate() {
@@ -2729,6 +2738,17 @@ impl<'v> Packed<'v> {
     }
     fn handles(&self) -> *const *const i64 {
         or_null(&self.handles)
+    }
+    /// lane thin8-g1 (core8 / capi-root2): a value that travels only through the calls taking `handles` (ESTIMATOR,
+    /// ESTIMATOR_LIST, TENSORS, BYTES, TREE), so a fit or a partial step goes through mojolearn_member_call_named
+    /// (mojolearn_member_fit has no `handles`). A scan of the few keywords, once per fit.
+    fn takes_handles(&self) -> bool {
+        self.kinds.iter().any(|k| {
+            let kind = k & 127;
+            (sys::MOJOLEARN_VALUE_ESTIMATOR..=sys::MOJOLEARN_VALUE_TENSORS).contains(&kind)
+                || kind == sys::MOJOLEARN_VALUE_BYTES
+                || kind == sys::MOJOLEARN_VALUE_TREE
+        })
     }
 }
 
@@ -2985,6 +3005,9 @@ pub enum ParamValue {
     /// Datetimes (ABI 11, MOJOLEARN_VALUE_DATETIMES; ProphetForecaster's `changepoints`), their nanoseconds since 1970
     /// as the core converts them (ABI 15, lane forms-a: mojolearn_estimator_get_param_times).
     DateTimes(DateTimes),
+    /// A nested value (MOJOLEARN_VALUE_TREE: a param_grid, param groups), as a caller sends one (lane thin8-g1:
+    /// mojolearn_estimator_get_param_tree; [`Value::List`], [`Value::Tuple`], [`Value::Map`] and their leaves).
+    Tree(Value),
     /// A value of a kind this crate does not name (its `MOJOLEARN_VALUE_*` word and element count).
     Other {
         /// Its `MOJOLEARN_VALUE_*` kind.
@@ -3621,6 +3644,13 @@ impl Estimator {
             Some(o) => Packed::params(&o.keywords)?,
             None => Packed::empty(),
         };
+        if out.data.is_null() && packed.takes_handles() {
+            // lane thin8-g1 (core8 / capi-root2): a fit or a partial step whose keywords hold ESTIMATOR / TREE / BYTES
+            // values (they travel through `handles`): ONE mojolearn_member_call_named, which takes both ops
+            if let Some(o) = options {
+                return self.fit_arrays(info, x, yarg, o, packed);
+            }
+        }
         // ABI 15: a whole fit (and a partial step) asks for its warnings (MOJOLEARN_CALL_NOTICES; MOJOLEARN_NOTICED read
         // by collect_warnings) and marks a matrix y (YArg::fit_dtype)
         let flags = (if partial { sys::MOJOLEARN_OP_PARTIAL_FIT } else { 0 }) | sys::MOJOLEARN_CALL_NOTICES;
@@ -3676,7 +3706,9 @@ impl Estimator {
     pub(crate) fn fit_spec(&mut self, info: MethodInfo, x: View<'_>, y: Option<Target<'_>>, options: Option<&Options<'_>>) -> Result<()> {
         if let Some(o) = options {
             if !o.arrays.is_empty() {
-                return self.fit_arrays(info, x, y, o);
+                let yarg = Estimator::y_arg(&info, y)?;
+                let packed = Packed::params(&o.keywords)?;
+                return self.fit_arrays(info, x, yarg, o, packed);
             }
         }
         self.fit_raw(info, x, y, options, OutBuf::none())
@@ -3684,12 +3716,10 @@ impl Estimator {
 
     /// lane wire-gen2 (lack-a2 W9 / W10; contract A3.1 (b)): a fit given keyword arrays, through
     /// mojolearn_member_call_named with op FIT: the arrays in the array block under their keyword (a tuple's items in
-    /// order), the keywords as named values, no RESULT (the plain fit).
-    fn fit_arrays(&mut self, info: MethodInfo, x: View<'_>, y: Option<Target<'_>>, options: &Options<'_>) -> Result<()> {
-        let partial = info.op == sys::MOJOLEARN_OP_PARTIAL_FIT;
-        let yarg = Estimator::y_arg(&info, y)?;
+    /// order), the keywords as named values, no RESULT (the plain fit). lane thin8-g1: also a fit or a partial step
+    /// whose keywords hold handle values (fit_raw); a partial step's flags carry no query (the op says it).
+    fn fit_arrays(&mut self, info: MethodInfo, x: View<'_>, yarg: YArg, options: &Options<'_>, packed: Packed<'_>) -> Result<()> {
         let (w, w_len, w_dtype) = options.weights();
-        let packed = Packed::params(&options.keywords)?;
         let keys: Vec<CString> = options
             .arrays
             .iter()
@@ -3708,8 +3738,9 @@ impl Estimator {
             .collect();
         let shapes: Vec<*const i64> = extents.iter().map(|e| e.as_ptr()).collect();
         let n = ptrs.len() as i64;
-        // ABI 15: the fit asks for its warnings and marks a matrix y, as fit_raw
-        let flags = (if partial { sys::MOJOLEARN_OP_PARTIAL_FIT } else { 0 }) | sys::MOJOLEARN_CALL_NOTICES;
+        // ABI 15: the fit asks for its warnings and marks a matrix y, as fit_raw (lane thin8-g1: no query word: a
+        // partial step through call_named is told by its op, and the core refuses a query beside it)
+        let flags = sys::MOJOLEARN_CALL_NOTICES;
         let y_dtype = yarg.fit_dtype();
         let xp = x.pass();
         self.noticed.set(false);
@@ -3722,8 +3753,8 @@ impl Estimator {
                 sys::mojolearn_member_call_named(
                     family, state, info.op, xp.data(), x.rows, x.cols, xp.dtype(), yarg.data, yarg.rows, yarg.cols,
                     y_dtype, w, w_len, w_dtype, packed.n(), packed.keys(), packed.kinds(), packed.numbers(),
-                    packed.integers(), packed.texts(), packed.tuples(), packed.handles(), n, key_ptrs.as_ptr(),
-                    ptrs.as_ptr(), ranks.as_ptr(), shapes.as_ptr(), dtypes.as_ptr(), 0, ptr::null(), ptr::null(),
+                    packed.integers(), packed.texts(), packed.tuples(), packed.handles(), n, or_null(&key_ptrs),
+                    or_null(&ptrs), or_null(&ranks), or_null(&shapes), or_null(&dtypes), 0, ptr::null(), ptr::null(),
                     ptr::null(), ptr::null(), flags, ptr::null_mut(), ptr::null_mut(),
                 )
             }
@@ -4252,33 +4283,59 @@ impl Estimator {
     /// one X and its lengths y.)
     #[allow(dead_code)] // a target of the GENERATED wrappers
     pub(crate) fn call_ragged_bytes<B: AsRef<[u8]>>(&self, info: MethodInfo, items: &[B], options: Option<&Options<'_>>) -> Result<Outputs> {
-        let parts: Vec<(*const c_void, i64)> = items.iter().map(|b| (b.as_ref().as_ptr().cast::<c_void>(), b.as_ref().len() as i64)).collect();
-        self.call_ragged(info, &parts, sys::MOJOLEARN_DTYPE_U8, options)
+        let parts: Vec<(*const c_void, i64, i64)> = items
+            .iter()
+            .map(|b| (b.as_ref().as_ptr().cast::<c_void>(), b.as_ref().len() as i64, sys::MOJOLEARN_DTYPE_U8))
+            .collect();
+        self.call_ragged(info.op, info.flags(), c"X", &parts, options)
     }
 
     /// A RAGGED X of token-id sequences (an I64 X: decode_batch), as [`Estimator::call_ragged_bytes`].
     #[allow(dead_code)] // a target of the GENERATED wrappers
     pub(crate) fn call_ragged_ids<I: AsRef<[i64]>>(&self, info: MethodInfo, items: &[I], options: Option<&Options<'_>>) -> Result<Outputs> {
-        let parts: Vec<(*const c_void, i64)> = items.iter().map(|s| (s.as_ref().as_ptr().cast::<c_void>(), s.as_ref().len() as i64)).collect();
-        self.call_ragged(info, &parts, sys::MOJOLEARN_DTYPE_I64, options)
+        let parts: Vec<(*const c_void, i64, i64)> = items
+            .iter()
+            .map(|s| (s.as_ref().as_ptr().cast::<c_void>(), s.as_ref().len() as i64, sys::MOJOLEARN_DTYPE_I64))
+            .collect();
+        self.call_ragged(info.op, info.flags(), c"X", &parts, options)
     }
 
-    /// The ragged call: `parts` (each item's data and element count, borrowed from the caller's items for this call) as
-    /// the array block, every key "X", rank 1, dtype `dtype`; the RESULT read once.
-    fn call_ragged(&self, info: MethodInfo, parts: &[(*const c_void, i64)], dtype: i64, options: Option<&Options<'_>>) -> Result<Outputs> {
+    /// THE LABEL SETS (lane thin8-g1, after core8: MultiLabelBinarizer's fit / transform / fit_transform): `y` one
+    /// [`ArrayRef`] per sample (its labels: numbers, or a [`PackedText`]'s texts), each one entry of the call's array
+    /// list named "y" (a view: no copy, no join), no X and no y; the core joins them (their counts and labels) across
+    /// its workers. A fit's flags carry its fit output and ask its warnings; every output kept in the RESULT, read once.
+    /// (Deleted: the caller's flatten of the sets into one y and their counts X.)
+    #[allow(dead_code)] // a target of the GENERATED wrappers
+    pub(crate) fn call_label_sets(&mut self, info: MethodInfo, y: &[ArrayRef<'_>], options: Option<&Options<'_>>) -> Result<Outputs> {
+        let parts: Vec<(*const c_void, i64, i64)> = y
+            .iter()
+            .map(|a| (a.data, a.shape[..(a.rank.clamp(0, 8) as usize)].iter().product::<i64>(), a.dtype))
+            .collect();
+        if info.op != sys::MOJOLEARN_OP_FIT {
+            return self.call_ragged(info.op, info.flags(), c"y", &parts, options);
+        }
+        let flags = (info.fit_output & sys::MOJOLEARN_QUERY_MASK) | sys::MOJOLEARN_CALL_NOTICES;
+        self.noticed.set(false);
+        let outputs = self.call_ragged(info.op, flags, c"y", &parts, options)?;
+        self.collect_warnings()?;
+        Ok(outputs)
+    }
+
+    /// The ragged call: `parts` (each item's data, element count and dtype, borrowed from the caller's items for this
+    /// call) as the array block, every key `key`, rank 1; the RESULT read once.
+    fn call_ragged(&self, op: i64, flags: i64, key: &CStr, parts: &[(*const c_void, i64, i64)], options: Option<&Options<'_>>) -> Result<Outputs> {
         let n = parts.len();
-        let key = c"X";
         let keys: Vec<*const c_char> = vec![key.as_ptr(); n];
         let data: Vec<*const c_void> = parts.iter().map(|p| p.0).collect();
         let lengths: Vec<i64> = parts.iter().map(|p| p.1).collect();
         let shapes: Vec<*const i64> = lengths.iter().map(|l| l as *const i64).collect();
         let ranks = vec![1i64; n];
-        let dtypes = vec![dtype; n];
+        let dtypes: Vec<i64> = parts.iter().map(|p| p.2).collect();
         let packed = match options {
             Some(o) => Packed::params(&o.keywords)?,
             None => Packed::empty(),
         };
-        let (family, state, op, flags) = (self.family, self.state, info.op, info.flags());
+        let (family, state) = (self.family, self.state);
         let mut value = f64::NAN;
         let mut result = 0i64;
         let rc = self.locked(&packed.nested, || {
@@ -4328,7 +4385,8 @@ impl Estimator {
             }
         });
         let result = ResultHandle(result); // freed at the end, after the error text is read below
-        check("member_call_named", rc)?;
+        // (a fit's call asks its warnings: MOJOLEARN_NOTICED is success, read by collect_warnings; lane thin8-g1)
+        self.check_noticed("member_call_named", rc)?;
         if result.0 == 0 {
             return Ok(Outputs::default());
         }
@@ -5117,7 +5175,84 @@ impl Estimator {
             | sys::MOJOLEARN_VALUE_TEXTS => self.param_items(&k, kind, number)?,
             // ABI 15 (lane forms-a): the core converts a datetimes value into this crate's tick (nanoseconds)
             sys::MOJOLEARN_VALUE_DATETIMES => ParamValue::DateTimes(self.param_times(&k)?),
+            // lane thin8-g1 (core8, g2 #6): a NESTED value (a param_grid, param groups) whole
+            sys::MOJOLEARN_VALUE_TREE => ParamValue::Tree(self.param_tree(&k)?),
             other => ParamValue::Other { kind: other, count: integer },
+        })
+    }
+
+    /// A NESTED get_params()[key] (lane thin8-g1, after core8: mojolearn_estimator_get_param_tree): its nodes in the TREE
+    /// form a sent value has (one call for the sizes, one for the words, numbers and texts), read back into the
+    /// [`Value`] a caller sends (List / Tuple / Map / leaves; a nested estimator as given). No decision: the layout only.
+    fn param_tree(&self, key: &CStr) -> Result<Value> {
+        let state = self.state;
+        let (mut n, mut bytes) = (0i64, 0i64);
+        let rc = self.locked(&[], || {
+            // SAFETY: NUL-terminated key; words, doubles and texts_buf NULL to size first (the header: "may be NULL to
+            // size first"); n and bytes live locals.
+            unsafe {
+                sys::mojolearn_estimator_get_param_tree(state, key.as_ptr(), &mut n, ptr::null_mut(), ptr::null_mut(), ptr::null_mut(), 0, &mut bytes)
+            }
+        });
+        check("estimator_get_param_tree", rc)?;
+        let nodes = whole(n, "a nested value's node count")?;
+        let mut words = zeroed::<i64>(product(nodes, 2)?, "a nested value's words")?;
+        let mut nums = zeroed::<f64>(nodes, "a nested value's numbers")?;
+        let mut texts = zeroed::<u8>(whole(bytes, "a nested value's text bytes")?, "a nested value's texts")?;
+        let cap = word(texts.len(), "the texts' capacity")?;
+        let rc = self.locked(&[], || {
+            // SAFETY: words holds 2n int64, nums n f64 and texts `cap` bytes, as the sizing call answered; a short texts
+            // buffer is refused with nothing written.
+            unsafe {
+                sys::mojolearn_estimator_get_param_tree(state, key.as_ptr(), &mut n, or_null_mut(&mut words), or_null_mut(&mut nums), or_null_mut(&mut texts).cast::<c_char>(), cap, &mut bytes)
+            }
+        });
+        check("estimator_get_param_tree", rc)?;
+        let texts = texts_of(&texts);
+        let mut at = 0usize;
+        self.tree_value(&words, &nums, &texts, &mut at)
+    }
+
+    /// One node of a TREE read back (pre-order, its children after it; a DICT's entries a key node then its value).
+    fn tree_value(&self, words: &[i64], nums: &[f64], texts: &[String], at: &mut usize) -> Result<Value> {
+        let j = *at;
+        *at += 1;
+        let (Some(&head), Some(&exact)) = (words.get(2 * j), words.get(2 * j + 1)) else {
+            return Err(Error::adapter("RuntimeError", "mojolearn core: a nested value's nodes end early"));
+        };
+        let (kind, count) = (head & 255, usize::try_from(head >> 8).unwrap_or(0));
+        let number = nums.get(j).copied().unwrap_or(0.0);
+        let text = texts.get(j).cloned().unwrap_or_default();
+        let children = |n: usize, at: &mut usize| -> Result<Vec<Value>> {
+            (0..n).map(|_| self.tree_value(words, nums, texts, at)).collect() // driver-loop: over the node's children
+        };
+        Ok(match kind {
+            sys::MOJOLEARN_VALUE_INT => Value::Int(exact),
+            sys::MOJOLEARN_VALUE_FLOAT => Value::Float(number),
+            sys::MOJOLEARN_VALUE_BOOL => Value::Bool(number != 0.0),
+            sys::MOJOLEARN_VALUE_TEXT => Value::Text(text),
+            sys::MOJOLEARN_VALUE_ESTIMATOR => Value::Estimator(match exact {
+                sys::MOJOLEARN_HANDLE_DROP => Nested::Drop,
+                sys::MOJOLEARN_HANDLE_PASSTHROUGH => Nested::Passthrough,
+                handle => Nested::State(self.nested_ref(handle)),
+            }),
+            sys::MOJOLEARN_TREE_LIST => Value::List(children(count, at)?),
+            sys::MOJOLEARN_TREE_TUPLE => Value::Tuple(children(count, at)?),
+            sys::MOJOLEARN_TREE_DICT | sys::MOJOLEARN_TREE_RECORD => {
+                let pairs = children(product(count, 2)?, at)?;
+                let mut entries = Vec::with_capacity(count);
+                let mut it = pairs.into_iter();
+                while let (Some(k), Some(v)) = (it.next(), it.next()) {
+                    // driver-loop: over the entries (a key node, then its value)
+                    entries.push((if let Value::Text(t) = k { t } else { String::new() }, v));
+                }
+                if kind == sys::MOJOLEARN_TREE_RECORD { Value::Record(text, entries) } else { Value::Map(entries) }
+            }
+            sys::MOJOLEARN_TREE_BYTES => Value::ByteString(text.into_bytes()),
+            sys::MOJOLEARN_TREE_BIGINT => Value::BigInt(text),
+            sys::MOJOLEARN_TREE_ARRAY => Value::ArrayItem(usize::try_from(exact).unwrap_or(0)),
+            sys::MOJOLEARN_VALUE_NONE => Value::None,
+            _ => Value::Other(text),
         })
     }
 
@@ -6456,6 +6591,29 @@ fn read_notices(result: i64) -> Result<Vec<Warning>> {
 /// One field of a RESULT: a TEXT field (ABI 10, decision (a): *rows values, *cols its byte count, copied as stored) as
 /// its texts, a field whose value is Python's None (ABI 11, MOJOLEARN_DTYPE_NONE: nothing to copy) as None (the output
 /// is then absent, [`Outputs::get`] answers None), every other as an array.
+/// lane thin8-g1 (core8): WHICH VISIBLE OUTPUTS EXIST for a function call's values, as the call found them: the
+/// RESULT's form field "@present" (uint8, one byte per visible output in the function's order, 1 exists / 0 absent),
+/// which the core writes only when one is absent (empty: every output exists). Read by name once per call that kept a
+/// RESULT; an absent scalar is told from a real NaN by it, never guessed.
+fn present_of(result: i64) -> Result<Vec<u8>> {
+    let (mut rows, mut cols, mut dtype) = (0i64, 0i64, 0i64);
+    // SAFETY: dst NULL sizes the field; a RESULT without the field refuses (nothing written): every output exists.
+    let rc = unsafe { sys::mojolearn_result_get(result, c"@present".as_ptr(), ptr::null_mut(), 0, -1, &mut rows, &mut cols, &mut dtype) };
+    if rc != 0 {
+        return Ok(Vec::new());
+    }
+    let mut bytes = zeroed::<u8>(product(whole(rows, "@present's rows")?, whole(cols.max(1), "@present's count")?)?, "@present")?;
+    if !bytes.is_empty() {
+        let cap = word(bytes.len(), "@present's bytes")?;
+        // SAFETY: bytes holds `cap` writable bytes, the field's size as just answered, read as uint8.
+        let rc = unsafe {
+            sys::mojolearn_result_get(result, c"@present".as_ptr(), bytes.as_mut_ptr().cast::<c_void>(), cap, sys::MOJOLEARN_DTYPE_U8, &mut rows, &mut cols, &mut dtype)
+        };
+        check("result_get", rc)?;
+    }
+    Ok(bytes)
+}
+
 fn read_field(result: i64, name: &CStr) -> Result<Option<FunctionOutput>> {
     let (mut rows, mut cols, mut dtype) = (0i64, 0i64, 0i64);
     // SAFETY: dst NULL sizes the field; rows, cols and dtype live locals.
@@ -6818,8 +6976,16 @@ impl<'a> FunctionCall<'a> {
         // the RESULT's kept fields, read ONCE when an output needs them (each public field read once, nested by the
         // grammar: a nested output is one item of its name; lane adapters-thin, K1 / K3)
         let mut kept: Option<Outputs> = None;
+        // lane thin8-g1 (core8): the outputs the call found absent ("@present"; empty: every one exists)
+        let present = if result.0 != 0 { present_of(result.0)? } else { Vec::new() };
         let outputs = meta.outputs.iter().zip(buffers).zip(shapes_out).zip(&out_dtypes).zip(&given_dtypes);
-        for (((((name, kind), buffer), shape), &dtype), given) in outputs {
+        for (k, (((((name, kind), buffer), shape), &dtype), given)) in outputs.enumerate() {
+            if present.get(k) == Some(&0) {
+                if *kind == sys::MOJOLEARN_OUTPUT_KIND_SCALAR {
+                    scalars.next(); // (an absent scalar keeps its place in `values`)
+                }
+                continue; // absent for these values, as the core found it
+            }
             if given.is_some() {
                 continue; // out=: written into the caller's buffer
             }
