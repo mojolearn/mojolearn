@@ -132,6 +132,9 @@ const _SPARSE_ONE_BASED = Int64(1)
 # ABI 15 (MOJOLEARN_SPARSE_COUNTED): the descriptor carries its arrays' element counts in three words after the twelve
 # (`_Sparse`'s last three fields); the core refuses a short array in words before reading it
 const _SPARSE_COUNTED = Int64(8)
+# lane core12 (MOJOLEARN_SPARSE_STRIDED_PARTS): the three parts given as rank-1 strided descriptors (any dtype or
+# layout; the core admits each once). Used by the SparseArrays extension for parts of another eltype (lane del-g2)
+const _SPARSE_STRIDED_PARTS = Int64(16)
 const _VENDORS = (:cpu, :metal, :cuda, :hip)
 # the Python warning class of each MOJOLEARN_NOTICE_CATEGORY_* word (capi/mojolearn_estimators.h, 1 .. 8)
 const _NOTICE_CATEGORIES = (:UserWarning, :RuntimeWarning, :UndefinedMetricWarning, :DataConversionWarning,
