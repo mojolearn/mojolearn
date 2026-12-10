@@ -612,6 +612,13 @@ def _raise(what, rc):
     raise _exception(_text_of_error(what, rc))
 
 
+def _warn(found, stacklevel):
+    """Each (message, Python warning class) the core left, raised as Python's warning at the user's line (`stacklevel`
+    counted from the caller of this function). (lane py-thin: one loop for the nine copies of it.)"""
+    for message, category in found or ():  # driver-loop: over the call's notices (a few)
+        warnings.warn(message, category, stacklevel=stacklevel + 1)
+
+
 # ---- the column (ABI 7)
 
 
@@ -4590,11 +4597,7 @@ class _Estimator:
         fin.atexit = False  # at exit the process takes the core's table with it; no C call into a closing runtime
         d.update(_handle=state, _family=family, _finalizer=fin, _fitted=fitted, _cached=[], _grid_entries=None,
                  _lent=lent, _nested={})
-        mask = c_int64(0)
-        rc = _member_capabilities(family, state, byref(mask), None, None)
-        if rc:
-            _raise("member_capabilities", rc)
-        d["_mask"] = mask.value
+        self._read_mask()
         if "_lock" not in d:
             d["_lock"] = threading.RLock()  # one state, one thread (the core takes the process-wide lock itself)
 
@@ -4978,12 +4981,8 @@ class _Estimator:
                     _raise("fit", rc)
             self._fit_done()
             # (wire6 W6-2: rc MOJOLEARN_NOTICED is success with warnings to read, the partial step's channel)
-            noticed = bool(d["_mask"] & CAN_NOTICES) or rc == NOTICED
-            if noticed:
-                found = self._notices(h)
-        if noticed:
-            for text, category in found:
-                warnings.warn(text, category, stacklevel=3)
+            found = self._notices(h) if (d["_mask"] & CAN_NOTICES or rc == NOTICED) else ()
+        _warn(found, 3)  # (the user's line: _warn <- _fit <- the method <- the user)
         return self if out is None else out
 
     def _fit_done(self):
@@ -5067,8 +5066,7 @@ class _Estimator:
         d["_mask"] &= ~CALL_NOTICES  # (the mask keeps the kind's capabilities only)
         with d["_lock"]:
             found = self._notices(self._live())
-        for message, category in found:  # driver-loop: over the construction's warnings (one)
-            warnings.warn(message, category, stacklevel=stacklevel + 1)
+        _warn(found, stacklevel + 1)
 
     def _warn_noticed(self, h, rc, stacklevel):
         """adapters3 (wire6 W6-2): a call made with MOJOLEARN_CALL_NOTICES that answered MOJOLEARN_NOTICED (success,
@@ -5076,8 +5074,7 @@ class _Estimator:
         warning at the user's line (`stacklevel` counted from the caller of this method). Any other rc: nothing."""
         if rc != NOTICED:
             return
-        for message, category in self._notices(h):
-            warnings.warn(message, category, stacklevel=stacklevel + 1)
+        _warn(self._notices(h), stacklevel + 1)
 
     # (Deleted, lane thin4-core D1 g: `_ragged_out`, MultiLabelBinarizer.inverse_transform's labels cut by the per-row
     # counts; the core answers the list of tuples, core/member_result.mojo `member_result_cut_by`.)
@@ -5247,11 +5244,8 @@ class _Estimator:
                 self._fit_done()
             if d["_mask"] & CAN_NOTICES or rc == NOTICED:
                 found = self._notices(h)
-        for message, category in notes:
-            warnings.warn(message, category, stacklevel=3)
-        if found:
-            for message, category in found:
-                warnings.warn(message, category, stacklevel=3)
+        _warn(notes, 3)
+        _warn(found, 3)
         del block  # (the label sets' / ragged items' buffers, alive through the call above)
         if raw:
             return fields
@@ -5393,10 +5387,8 @@ class _Estimator:
             if d["_mask"] & CAN_NOTICES or rc == NOTICED:
                 found = self._notices(h)
         del keep, akeep, dkeep
-        for message, category in notes:
-            warnings.warn(message, category, stacklevel=4)
-        for message, category in (found or ()):
-            warnings.warn(message, category, stacklevel=4)
+        _warn(notes, 4)
+        _warn(found, 4)
         out = []
         returns_self = False
         for k, s in enumerate(specs):
@@ -5723,8 +5715,7 @@ class _Estimator:
                 _result_free(result.value)  # an offered method writes its one output into dst; a RESULT kept is freed
         if text is not None:
             raise _exception(text)
-        for message, category in notes:
-            warnings.warn(message, category, stacklevel=4)  # the user's line: _call <- _apply <- the method
+        _warn(notes, 4)  # the user's line: _call <- _apply <- the method
         self._warn_noticed(h, rc, 4)
 
     # ---- attributes by name
@@ -6014,8 +6005,7 @@ class _Estimator:
         # core's DeprecationWarning on the loaded state's notice channel; one C call when there is none)
         with obj.__dict__["_lock"]:
             found = obj._notices(obj._live())
-        for text, category in found:  # driver-loop: over the load's warnings (almost always none)
-            warnings.warn(text, category, stacklevel=2)
+        _warn(found, 2)  # (the load's warnings: almost always none)
         return obj
 
     # ---- scikit-learn's clone (ABI 10, mojolearn_estimator_clone)
@@ -6622,8 +6612,7 @@ def _function_call(f, arrays, values, outs=()):
         if result.value:
             _result_free(result.value)
     del keep, ins, held
-    for message, category in notes:
-        warnings.warn(message, category, stacklevel=3)
+    _warn(notes, 3)
     if per_key:
         return keyed
     if f.states or f.texts:
