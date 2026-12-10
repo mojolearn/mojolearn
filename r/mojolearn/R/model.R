@@ -138,13 +138,15 @@ centers <- function(model, ...) UseMethod("centers")
   paste0("of class ", paste(class(col), collapse = "/"))
 }
 
-# A numeric vector (or one-column matrix): type only; its length is the core's to compare with X.
+# A numeric or logical vector (or one-column matrix: R's idiom of a vector), AS R HOLDS IT: the glue describes it
+# (`ml_weights`) and the core converts it once and compares its length with X. (Lane last-g2: the `as.double` copy is
+# deleted.)
 .check_vector <- function(v, arg) {
   one_column <- is.null(dim(v)) || (length(dim(v)) == 2L && ncol(v) == 1L)
-  if (!is.numeric(v) || !one_column) {
+  if (!(is.numeric(v) || is.logical(v)) || inherits(v, "integer64") || !one_column) {
     stop(sprintf("%s must be a numeric vector", arg), call. = FALSE)
   }
-  as.double(as.vector(v))
+  v
 }
 
 # ---- R values -> the core's named values ---------------------------------------------------------------------
