@@ -1949,7 +1949,7 @@
      "refusal": {"text": "ValueError: betas must be a pair of floats"}},
 
     {"name": "p3nn2b_generator",
-     "fixture": "capi/tests/smoke_p3nn2b.h:74-127 n2b_generator: Generator(seed=0): uniform(shape=4) answers 4 float32 values (twice, two streams); state_dict's counter is then 2; normal(shape=2, std=-1) refused (the C named no words); dropout(X = 2 x 2 (1, 2, 3, 4), p=0.0) keeps every element at scale 1",
+     "fixture": "capi/tests/smoke_p3nn2b.h:74-127 n2b_generator: Generator(seed=0): uniform(shape=4) answers 4 float32 values (twice, two streams); state_dict's counter is then 2; normal(shape=2, std=-1) refused (the C named no words); dropout(X = 2 x 2 (1, 2, 3, 4), p=0.0) (Python's pair (y, key): y the RESULT's part \"0\", core/member_result.mojo `member_result_pair_dict`, lane thin4-core D1 f; lane fix-csmoke: the case named the unpaired field values) keeps every elementat scale 1",
      "estimator": "Generator",
      "construct": [{"param": "seed", "kind": "int", "value": 0}],
      "calls": [
@@ -1958,7 +1958,7 @@
        {"method": "state_dict", "expect": [{"of": "counter", "dtype": "I64", "values": [2]}]},
        {"method": "normal", "values": [{"key": "shape", "kind": "int", "integer": 2}, {"key": "std", "kind": "float", "number": -1.0}], "refusal": {"any": true}},
        {"method": "dropout", "values": [{"key": "p", "kind": "float", "number": 0.0}], "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 2, "data": [1.0, 2.0, 3.0, 4.0]}],
-        "expect": [{"of": "values", "dtype": "F32", "values": [1.0, 2.0, 3.0, 4.0]}]}
+        "expect": [{"of": "0", "dtype": "F32", "values": [1.0, 2.0, 3.0, 4.0]}]}
      ]},
 
     {"name": "p3nn2b_generator_negative_seed",
