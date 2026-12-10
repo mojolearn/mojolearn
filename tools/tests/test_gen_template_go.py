@@ -491,3 +491,13 @@ def test_label_sets_read_from_the_plan():
     assert "func (e *T) FitTransform(y []Array, opts ...CallOption) (Outputs, error) {" in text
     assert text.count("e.base().callLabelSets(") == 2
     assert "FitTransform(x Array" not in text
+
+
+def test_a_nested_constant_is_an_any_tree():
+    # lane thin9-g1 (api-fix: FAMILIES rows hold a null first item): a dict of lists holding None is one Go any tree,
+    # not "no Go form"; a non-finite leaf still has none
+    rows = {"value": {"gpt": [None, "byte", "note"], "mamba": [None, "", "x"]}}
+    assert go_template.const_value(rows) == (
+        "var", 'map[string]any{"gpt": []any{nil, "byte", "note"}, "mamba": []any{nil, "", "x"}}')
+    assert go_template.const_value({"value": [1, "a", None, 2.5]}) == ("var", '[]any{int64(1), "a", nil, float64(2.5)}')
+    assert go_template.const_value({"value": [float("nan"), "a"]}) is None

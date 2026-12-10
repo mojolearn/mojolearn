@@ -1360,8 +1360,7 @@ bool mc_files(McCase &c, const Node &files) {
     return true;
 }
 
-/// [mc_word_known]: the version-2 words this runner implements (tools/ops/conformance_cases.py V2_WORDS: every one;
-/// `framework` is known and SKIPPED, the reason in mc_do)
+/// [mc_word_known]: the version-2 words this runner implements (tools/ops/conformance_cases.py V2_WORDS: every one)
 bool mc_word_known(const std::string &word) {
     static const char *const known[] = {
         "ref", "refs", "dict", "array_value", "vector", "construct_lists", "from", "bits", "fill", "reshape",
