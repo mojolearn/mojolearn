@@ -400,6 +400,35 @@ def test_a_named_block_sends_every_declared_array():
     assert ("        for (k, a) in fit_params_arrays.iter() {\n            if keys_.contains(k) { continue; }"
             in text)
     assert "fit_params_arrays.iter().map(|(k, _)| *k)" not in text
+    assert rs.unused_parameters("impl Toy {\n" + text + "\n}") == []
+
+
+def test_a_named_parameter_the_body_never_reads_fails_generation():
+    """audit fix-cpp-args (2026-12-10): rustc only warns of an unused parameter and cargo does not fail on it, so the
+    template fails generation; a key literal "X_train" is no use, a format capture {n} is, `_x` and self are exempt."""
+    import pytest
+
+    dropped = "\n".join([
+        "impl Conf {",
+        "    /// fit takes x_train; the \"X_train\" key alone is not a use: fn fake(x_train: i32) {}",
+        "    pub fn fit<'a>(&mut self, x_train: ArrayRef<'a>, fit_params_arrays: &[(&str, ArrayRef<'_>)], "
+        "options: &Options<'_>) -> Result<()> {",
+        "        let keys_: Vec<&str> = vec![\"X_train\"]; // x_train",
+        "        let arrays_: Vec<Option<ArrayRef<'_>>> = fit_params_arrays.iter().map(|(_, a)| Some(*a)).collect();",
+        "        self.inner.call_admit(&keys_, &arrays_, options)",
+        "    }",
+        "    pub fn len(&self, _ignored: i64, n: f64) -> Result<usize> {",
+        "        Err(Error::adapter(\"RuntimeError\", format!(\"a length of {n}\")))",
+        "    }",
+        "    fn decl(&self, a: i64) -> i64;",
+        "}"])
+    assert rs.unused_parameters(dropped) == [(3, "fit", "x_train")]
+    with pytest.raises(rs.UnusedParameter, match=r"line 3 fit\(\.\.\. x_train \.\.\.\)"):
+        rs.no_unused_parameters("estimators.rs", dropped)
+    used = dropped.replace("vec![\"X_train\"];", "vec![\"X_train\"]; let _ = x_train;")
+    assert rs.no_unused_parameters("estimators.rs", used) == used
+    with pytest.raises(rs.UnusedParameter, match="does not close on its line"):
+        rs.unused_parameters("pub fn split(a: i64,\n    b: i64) -> i64 {\n    a + b\n}")
 
 
 def test_an_estimators_check_is_its_own_admit_method():
