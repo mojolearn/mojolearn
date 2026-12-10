@@ -8269,20 +8269,18 @@ def _iterimp(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
     # TRANSFORM in a split build), so this member names no box type of x_prep/meta_iterimp_run.mojo (rule b)
     if operation == MEMBER_OP_FIT:
         _drop_states(slot)
-        var head = List[Int](length=2, fill=0)  # the box's gil and has_member, written before the run (once per fit)
-        try:
-            seam_meta_iterimp_run(MEMBER_OP_FIT, Int(call), 0, False, Int(head.unsafe_ptr()))
-        except problem:
-            slot[].ii_gil = head[0]  # set before the run, as the direct form did
-            raise problem^
-        slot[].ii_gil = head[0]
+        # the box's gil is written into `ii_gil` itself before the run (as the direct form set it, a failed run
+        # included) and has_member into a stack word (audit seams: was a two-word List, a heap allocation per fit)
+        var supplied = 0
+        seam_meta_iterimp_run(MEMBER_OP_FIT, Int(call), 0, False, Int(UnsafePointer(to=slot[].ii_gil)),
+                              Int(UnsafePointer(to=supplied)))
         # the door's transform route: the member transform whenever an estimator was supplied (its steps may be
         # none: fewer than two kept features), else the ridge's (door `_transform` :1006)
-        slot[].ii_member = head[1] != 0
+        slot[].ii_member = supplied != 0
         slot[].fitted = True
         return
     seam_meta_iterimp_run(MEMBER_OP_TRANSFORM, Int(call), Int(UnsafePointer(to=slot[].ii_steps)), slot[].ii_member,
-                          0)
+                          0, 0)
 
 
 # (lane seams, 2026-12-10: `meta_iterimp_keep_result`, a RESULT STATE's keep of one handed MetaIterImpOut, is deleted:

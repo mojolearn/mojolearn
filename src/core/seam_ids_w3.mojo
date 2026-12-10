@@ -35,7 +35,8 @@ comptime SEAM_PREP_RFE_FIT = 642
 # member's ITERIMP kind (x_prep/meta_iterimp_run.mojo `meta_iterimp_fit` / `meta_iterimp_transform`), asked by the
 # META member (ensemble/ensemble_member.mojo `_iterimp`) once per such fit or transform; answered by the prep unit.
 #: addresses [the caller's MemberCall, the caller's List[IterImpHeldStep] (read: the borrowed steps of a TRANSFORM),
-#: the caller's Int[2] (FIT: assigned the box's gil and has_member words before the run)]; ints after the id
+#: the caller's Int (FIT: assigned the box's gil before the run), the caller's Int (FIT: assigned has_member 0 / 1
+#: before the run; audit seams: two words, was one Int[2] the caller allocated per fit)]; ints after the id
 #: [operation (MEMBER_OP_FIT / MEMBER_OP_TRANSFORM), has_member 0 / 1 (TRANSFORM)]; no answer word.
 comptime SEAM_PREP_ITERIMP_RUN = 643
 

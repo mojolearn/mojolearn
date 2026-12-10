@@ -9,7 +9,8 @@ from core.split_unit_map import SPLIT_UNIT_PREP
 from core.seam_ids_w3 import SEAM_PREP_ITERIMP_RUN
 
 
-def seam_meta_iterimp_run(operation: Int, call: Int, steps: Int, has_member: Bool, head: Int) raises:
-    var addresses: List[Int] = [call, steps, head]
+def seam_meta_iterimp_run(operation: Int, call: Int, steps: Int, has_member: Bool, gil_at: Int,
+                          member_at: Int) raises:
+    var addresses: List[Int] = [call, steps, gil_at, member_at]
     var ints: List[Int] = [operation, 1 if has_member else 0]
     _ = split_unit_seam(SPLIT_UNIT_PREP, SEAM_PREP_ITERIMP_RUN, addresses, ints^)

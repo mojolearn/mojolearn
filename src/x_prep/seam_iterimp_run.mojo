@@ -22,17 +22,19 @@ from x_prep.meta_iterimp_run import MetaIterImpFitBox, MetaIterImpApplyBox, meta
 
 
 @always_inline
-def seam_meta_iterimp_run(operation: Int, call: Int, steps: Int, has_member: Bool, head: Int) raises:
-    """`operation` MEMBER_OP_FIT: the FIT box at the call's `params` (the caller checked `param_count`); its `gil` and
-    `has_member` (1 / 0) are written into the caller's Int[2] at `head` first, then `meta_iterimp_fit`. Any other
-    operation (MEMBER_OP_TRANSFORM, the caller's only other one): `meta_iterimp_transform` over the TRANSFORM box and
-    the caller's List[IterImpHeldStep] at `steps` (read, borrowed), with `has_member`."""
+def seam_meta_iterimp_run(operation: Int, call: Int, steps: Int, has_member: Bool, gil_at: Int,
+                          member_at: Int) raises:
+    """`operation` MEMBER_OP_FIT: the FIT box at the call's `params` (the caller checked `param_count`); its `gil` is
+    written into the caller's Int at `gil_at` and its `has_member` (1 / 0) into the caller's Int at `member_at` first,
+    then `meta_iterimp_fit`. Any other operation (MEMBER_OP_TRANSFORM, the caller's only other one):
+    `meta_iterimp_transform` over the TRANSFORM box and the caller's List[IterImpHeldStep] at `steps` (read,
+    borrowed), with `has_member`. (Audit seams: two word addresses, so the caller keeps them on its stack or in its
+    slot; it allocated a two-word List per fit.)"""
     var c = MutPointer[MemberCall, MutUntrackedOrigin](unsafe_from_address=call)
     if operation == MEMBER_OP_FIT:
         var box = MutPointer[MetaIterImpFitBox, MutUntrackedOrigin](unsafe_from_address=c[].params)
-        var words = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=head)
-        words[0] = box[].gil
-        words[1] = 1 if box[].has_member else 0
+        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=gil_at)[] = box[].gil
+        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=member_at)[] = 1 if box[].has_member else 0
         meta_iterimp_fit(c, box)
         return
     var apply = MutPointer[MetaIterImpApplyBox, MutUntrackedOrigin](unsafe_from_address=c[].params)

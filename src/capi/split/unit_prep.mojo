@@ -140,9 +140,9 @@ def _seam(aa: Int, na: Int, pp: Int, np: Int, result: Int) raises:
         var call_at = MutPointer[MemberCall, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 0))
         if split_int(pp, np, 1) == MEMBER_OP_FIT:
             var box = MutPointer[MetaIterImpFitBox, MutUntrackedOrigin](unsafe_from_address=call_at[].params)
-            var head = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 2))
-            head[0] = box[].gil
-            head[1] = 1 if box[].has_member else 0
+            MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 2))[] = box[].gil
+            MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 3))[] = (
+                1 if box[].has_member else 0)
             meta_iterimp_fit(call_at, box)
         else:
             var apply = MutPointer[MetaIterImpApplyBox, MutUntrackedOrigin](unsafe_from_address=call_at[].params)
