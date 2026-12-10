@@ -1456,14 +1456,14 @@ def _pandas_pieces(column, feature, keep, pieces):
 
 
 def _pandas_numeric(dtype):
-    """Whether a pandas column keeps the matrix path (numpy lays the frame out, as before): every dtype but text.
-    Arrow-backed, string, object and text-category columns are the table's."""
+    """Whether a pandas column keeps the matrix path (numpy lays the frame out, as before): a plain numeric dtype.
+    Arrow-backed, string, object and category columns are the table's (lane caps2-adapt, item 2: a Categorical of
+    numbers too, as its codes and categories: the core reads a category column whose categories are numbers as those
+    numbers for every family, core/admission_table.mojo; was laid out here through numpy's asarray of the frame)."""
     if getattr(dtype, "pyarrow_dtype", None) is not None or getattr(dtype, "storage", None) is not None:
         return False
-    categories = getattr(dtype, "categories", None)
-    if categories is not None:
-        return (getattr(categories.dtype, "kind", "O") not in "OUS"
-                and getattr(categories.dtype, "storage", None) is None)
+    if getattr(dtype, "categories", None) is not None:
+        return False
     return getattr(dtype, "kind", "O") not in "OUS"
 
 

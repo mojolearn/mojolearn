@@ -573,3 +573,18 @@ def test_an_arrow_text_or_dictionary_y_is_refused_in_words():
     x = _arrow_x(rows=4, cols=2)
     with pytest.raises(TypeError, match="Arrow"):
         ml.Ridge().fit(x, pa.array([1, 2, 1, 2]).dictionary_encode())
+
+
+@pytest.mark.parametrize("form", ["category", "object"])
+def test_a_pandas_column_of_numbers_as_category_or_object_answers_as_its_numbers(form):
+    # lane caps2-adapt (item 2): such a column goes to the core as the table column it is (CODES / CELLS) and is read as
+    # its numbers by every family; the frame answers as its float32 array does
+    pd = pytest.importorskip("pandas")
+    x, y = _arrow_x(), _arrow_y()
+    codes = np.array([i % 4 for i in range(x.shape[0])], dtype=np.int64)
+    plain = x.copy()
+    plain[:, 0] = codes
+    frame = pd.DataFrame({"c": pd.Series(codes).astype(form), "f1": x[:, 1], "f2": x[:, 2], "f3": x[:, 3]})
+    want = ml.Ridge(alpha=1.0).fit(plain, y)
+    got = ml.Ridge(alpha=1.0).fit(frame, y)
+    assert as_bytes(got.coef_) == as_bytes(want.coef_)

@@ -121,9 +121,9 @@ def test_predict_maps_unseen_values_through_the_stored_map():
     np.testing.assert_array_equal(got, rows)
 
 
-# Not marked: every column here is numeric (integer codes in a category column), so the frame reaches the core as a
-# numeric matrix today. Doubt (not run): if numpy.asarray of this frame gives an object array on some pandas, the
-# test fails with the missing capability above.
+# Not marked: every column here is numeric (integer values in a category column). Lane caps2-adapt (item 2): the
+# category columns reach the core as CODES pieces (their codes and numeric categories), which the core reads as the
+# numbers they are for every family; was a numeric matrix laid out by numpy.asarray of the frame here.
 @_gci_needs_pandas
 def test_numeric_category_column_and_numeric_feature():
     cat, num, y = _gci_data()
