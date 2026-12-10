@@ -2050,7 +2050,7 @@ def slot_lines(e, m):
     if x is not None and x.get("optional"):
         extra.append("x_optional=True")
     if x is not None and x.get("dtype") == "given":
-        # (lane py-thin, core10 M3: only "given" is read, `_x_given_in`; a C64 X and an x-form method's X are their
+        # (lane py-thin, core10 M3: only "given" is read, by `_x_in`: never a table; a C64 X and an x-form method's X are their
         # descriptors like any X, every sizing call with X is mojolearn_member_output_form_x: the "C64" xdtype and the
         # `xform` word deleted)
         extra.append("xdtype=%r" % x["dtype"])
@@ -2846,8 +2846,8 @@ def function_signature(f):
                 expr = "_flat(%s)" % expr
             if arrays[name].get("as_bytes"):
                 expr = "_as_bytes(%s, %r)" % (expr, arrays[name].get("as_bytes_text") or "")
-            if arrays[name].get("none_item_text"):
-                expr = "_no_none_items(%s, %r)" % (expr, arrays[name]["none_item_text"])
+            # (lane last-py, core11 R7: "none_item_text" is the core's; the `_no_none_items` wrap is deleted and a None
+            # item travels as NULL data, `_function_call`)
             arr_exprs.append((name, expr))
         else:
             p = params[name]
@@ -2873,14 +2873,19 @@ def function_signature(f):
 def star_list(f):
     """The ARRAY LIST the Python function takes as *args (scikit-learn's train_test_split(*arrays), resample(*arrays):
     the old package's signatures), or None: a plain (not named) list array that is the LAST positional argument (the
-    entries after it, if any, keyword-only)."""
+    entries after it, if any, keyword-only). A NAMED list is *args too when a per-item output of it answers ONE
+    unnamed item as itself (the manifest's "one_item_itself": resample(*arrays), scikit-learn's form; lane core11 item
+    3): its items then go unnamed, each keyed by the list's name, and the core answers them as an unnamed list's."""
     arrays = {a["name"]: a for a in f["arrays"]}
     positional = [s for s in f["signature"] if not s["keyword_only"]]
     if not positional:
         return None
     last = positional[-1]
     a = arrays.get(last["name"]) if last["array"] else None
-    if a is None or not a.get("list") or a.get("named") or a.get("part_of") or a.get("python_shards"):
+    if a is None or not a.get("list") or a.get("part_of") or a.get("python_shards"):
+        return None
+    if a.get("named") and not any(o.get("per_item") == last["name"] and o.get("one_item_itself")
+                                  for o in f["outputs"]):
         return None
     if a.get("python_list"):
         # lane deleted-api-audit (the manifest's "python_list"): the old signature took this list as ONE positional
@@ -3011,7 +3016,11 @@ def function_lines(f, def_name=None):
     # ABI 11 (lane W2-GEN): each array's dtypes (passed as they are: U8, U32, I8, C64, C128, BF16 where named), the
     # ARRAY LISTs ("list" / "named"), the list / per-item outputs and the sparse outputs
     dtypes = {a["name"]: tuple(a["dtypes"]) for a in f["arrays"] if a.get("dtypes")}
-    lists = {a["name"]: ("named" if a.get("named") else "list") for a in f["arrays"] if a.get("list")}
+    # (lane last-py, core11 item 3: a named list Python takes as *args, resample(*arrays), goes as a plain list: each
+    # item keyed by the list's name, unnamed)
+    star = star_list(f)
+    lists = {a["name"]: ("named" if a.get("named") and a["name"] != star else "list")
+             for a in f["arrays"] if a.get("list")}
     dd = f.get("python_dict_data") if isinstance(f.get("python_dict_data"), dict) else None
     if dd:
         # lane thin5-core (D3; was the `_per_key` wrapper): a dict of arrays goes as named items, the core loops the keys
@@ -3122,9 +3131,11 @@ def function_lines(f, def_name=None):
         doc += wrap(p["doc"], "        ")
     names = ", ".join(o["name"] for o in f["outputs"])
     if star_list(f):
-        per = [o["name"] for o in f["outputs"] if o.get("per_item") == star_list(f)]
+        per = [o for o in f["outputs"] if o.get("per_item") == star_list(f)]
+        # (lane last-py: "one array gives its result alone" is the core's answer, the manifest's "one_item_itself")
         returned = ("a list: for each array its %s, in order%s" % (
-            ", ".join(per), "; one array gives its result alone" if len(per) == 1 else ""))
+            ", ".join(o["name"] for o in per),
+            "; one array gives its result alone" if any(o.get("one_item_itself") for o in per) else ""))
     elif len(f["outputs"]) == 1:
         returned = "its output"
     elif f.get("result_object"):
@@ -3229,7 +3240,7 @@ def functions_py(plans):
             "from ._runtime import _record_type  # noqa: F401",
             # lane parity-wiring round 2 (parity-large-a W-b): a record argument's fields as its C-only parts
             "from ._runtime import _part_of, _whole_of  # noqa: F401",
-            "from ._runtime import _flat, _as_bytes, _no_none_items  # noqa: F401",
+            "from ._runtime import _flat, _as_bytes  # noqa: F401",
             # lane old-python-core r2 F2 (python_shards): a list of shards of arrays as the flat ARRAY LIST
             "from ._runtime import _shards_flat  # noqa: F401",
             # lane wiring-core: an argument laid out by the manifest's forms
@@ -3488,7 +3499,11 @@ def main_py(plans):
            "        return 0",
            "    if argv[0] != 'coordinator':",
            "        raise ValueError(CV_USAGE)",
-           "    given = {'host': '0.0.0.0', 'port': 7777, 'chained': False}",
+           # (lane last-py, adapters-last item 5: host '0.0.0.0' and chained False were copies of the core's own defaults
+           # (core/schema/cross_vendor.json Coordinator) and the "requires --workers, --shards and --steps" check a
+           # copy of the core's required-parameter refusal: deleted, the core applies both. The port 7777 stays: the
+           # command's own default, where the class requires a port (FOR the next core lane in lane last-py's RESULT))
+           "    given = {'port': 7777}",
            "    at = 1",
            "    while at < len(argv):",
            "        option = argv[at]",
@@ -3507,8 +3522,6 @@ def main_py(plans):
            "            raise ValueError('unknown coordinator option ' + option)",
            "        name = CV_OPTIONS[option]",
            "        given[name] = value if name in ('host', 'log_path') else int(value)",
-           "    if 'workers' not in given or 'logical_shards' not in given or 'steps' not in given:",
-           "        raise ValueError('coordinator requires --workers, --shards and --steps')",
            "    from ._generated_estimators import Coordinator",
            "    rows = Coordinator(**given).run()",
            "    print('AGREED on %d steps across %d workers' % (len(rows.step), given['workers']))",

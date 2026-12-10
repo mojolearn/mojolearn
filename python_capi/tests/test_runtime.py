@@ -548,9 +548,12 @@ def test_arrays_the_core_converts_are_described_never_copied():
     for a in (np.asarray([[True, False]]), np.zeros((3, 4))[:, ::2], np.asarray(["2020-01-01"], "datetime64[D]")):
         found = rt._array_in(a, "X")
         assert found.dtype & rt.LAYOUT_STRIDED and not found.copied
-    # the readers that take no descriptor (a dst, a sparse part, a method's array block) keep the dense pointer
-    dense = rt._array_in(X, "X", (rt._CORE_REALS, (1, 2)))
+    # the two readers that take no descriptor (a dst, a sparse part) keep the dense pointer (lane last-py, core11 R3:
+    # a method's array block is described now, `_array_in` has no dense argument)
+    dense = rt._dense_in(X, rt._CORE_REALS, (1, 2), "X")
     assert dense.dtype == rt.DTYPE_F64 and dense.addr == X.__array_interface__["data"][0]
+    block = rt._function_array(X, "X")[0]
+    assert block.dtype & rt.LAYOUT_STRIDED and not block.copied
     d = rt._strided_in(np.asarray(["2020-01-01"], "datetime64[s]"), "t").keep[0]
     assert d.dtype == rt._W["DTYPE_DATETIME"] and d.unit == 7 and d.rank == 1
 

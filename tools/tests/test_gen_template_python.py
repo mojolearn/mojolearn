@@ -308,6 +308,33 @@ def test_function_lists_dtypes_list_outputs_sparse_and_out():
     assert "(('ys', out),)" in text  # out= is the caller's dst, never a named value
 
 
+def test_a_named_list_answered_one_item_itself_is_star_args():
+    # lane last-py (core11 item 3): resample(*arrays): a NAMED list whose per-item output answers ONE unnamed item as
+    # itself ("one_item_itself") is Python's *args, sent as a plain list (each item keyed by the list's name)
+    arrays = [{"name": "arrays", "optional": True, "list": True, "named": True, "dtypes": ["F32"]}]
+    out = {"name": "resampled", "kind": "data", "per_item": "arrays", "one_item_itself": True}
+    text = pt.functions_py(manifest(estimator(), functions=[function("r", arrays=arrays, outputs=[out],
+                                                                     params=[param("replace", True)])]))
+    compile(text, "_generated_functions.py", "exec")
+    assert "def r(*arrays, replace=" in text
+    assert "star='arrays'" in text and "lists={'arrays': 'list'}" in text
+    assert "one array gives its result alone" in text
+    # without "one_item_itself" a named list stays the dict of named arrays
+    del out["one_item_itself"]
+    text = pt.functions_py(manifest(estimator(), functions=[function("r", arrays=arrays, outputs=[out])]))
+    assert "def r(*arrays" not in text and "lists={'arrays': 'named'}" in text
+
+
+def test_none_item_text_is_the_core_s():
+    # lane last-py (core11 R7): no `_no_none_items` wrap; the None item goes to the core, which refuses it in its words
+    arrays = [{"name": "coeffs", "optional": False, "list": True, "dtypes": ["F64"],
+               "none_item_text": "ValueError: a detail coefficient of None is not available"}]
+    text = pt.functions_py(manifest(estimator(), functions=[function("w", arrays=arrays,
+                                                                     outputs=[{"name": "y", "kind": "data"}])]))
+    compile(text, "_generated_functions.py", "exec")
+    assert "_no_none_items" not in text and "detail coefficient" not in text
+
+
 def test_a_required_c_only_part_is_left_never_raised():
     f = function(arrays=[{"name": "x", "optional": False}, {"name": "ext", "optional": False, "part_of": "x"}])
     functions, left = pt.python_functions(manifest(estimator(), functions=[f]), set())

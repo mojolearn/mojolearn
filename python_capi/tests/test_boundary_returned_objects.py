@@ -295,6 +295,10 @@ def test_multilabel_binarizer_takes_label_sets():
     assert np.asarray(mlb.transform([[4, 1]])).tolist() == [[1, 0, 0]]
     texts = ml.MultiLabelBinarizer().fit_transform([["a", "b"], ["c"], ["b", "c"]])
     assert np.asarray(texts).tolist() == [[1, 1, 0], [0, 0, 1], [0, 1, 1]]
+    # lane last-py (core11 R3 / R6): a Python set or tuple sample is listed, an empty sample has no label (its dtype
+    # never read), a numpy sample of another int dtype is described and converted by the core
+    mixed = ml.MultiLabelBinarizer().fit_transform([{1, 2}, set(), (3,), np.asarray([2], dtype=np.int16)])
+    assert np.asarray(mixed).tolist() == [[1, 1, 0], [0, 0, 0], [0, 0, 1], [0, 1, 0]]
 
 
 def test_sequential_add_with_arguments_is_the_layer_method():
