@@ -421,7 +421,14 @@ struct DeviceCacheState(Movable):
         var removed = List[ArenaStoreEntry]()
         try:
             while address in table[].first:  # driver-loop: over the entries put from one address (one per length)
-                removed.append(table[].unlink(table[].first[address]))
+                # (the dictionary read raises its own typed key error and `unlink` a plain Error: one try block takes
+                # one error type, so the read has its own; compile round 2026-12-10)
+                var index = -1
+                try:
+                    index = table[].first[address]
+                except:
+                    break
+                removed.append(table[].unlink(index))
         finally:
             self.lock.release()
         return removed^

@@ -360,16 +360,19 @@ def column_forward_available(abi_version: Int) -> Bool:
     library serves). False in the CPU library. Once per question; the open is kept."""
     comptime if MEMBER_ROUTE_COLUMN_HOST:
         return False
-    var slot = _SLOT.get_or_create_ptr()
-    var lock = rebind[_WordPtr](slot[].lock.unsafe_ptr())
-    shared_slot_lock(lock)
-    var ok = True
-    try:
-        _ensure_open(slot, abi_version, COLUMN_FORWARD_CPU)
+    try:  # (the slot's first creation may raise: a capability question then answers False; compile round 2026-12-10)
+        var slot = _SLOT.get_or_create_ptr()
+        var lock = rebind[_WordPtr](slot[].lock.unsafe_ptr())
+        shared_slot_lock(lock)
+        var ok = True
+        try:
+            _ensure_open(slot, abi_version, COLUMN_FORWARD_CPU)
+        except:
+            ok = False
+        shared_slot_unlock(lock)
+        return ok
     except:
-        ok = False
-    shared_slot_unlock(lock)
-    return ok
+        return False
 
 
 def column_forward_identical_available(abi_version: Int) -> Bool:
@@ -377,16 +380,19 @@ def column_forward_identical_available(abi_version: Int) -> Bool:
     `identical` too, forwarded). False in the CPU library and in an identical library. Once per question."""
     comptime if MEMBER_ROUTE_COLUMN_HOST or MEMBER_ROUTE_MODE != 0:
         return False
-    var slot = _SLOT.get_or_create_ptr()
-    var lock = rebind[_WordPtr](slot[].lock.unsafe_ptr())
-    shared_slot_lock(lock)
-    var ok = True
-    try:
-        _ensure_open(slot, abi_version, COLUMN_FORWARD_IDENTICAL)
+    try:  # (the slot's first creation may raise: a capability question then answers False; compile round 2026-12-10)
+        var slot = _SLOT.get_or_create_ptr()
+        var lock = rebind[_WordPtr](slot[].lock.unsafe_ptr())
+        shared_slot_lock(lock)
+        var ok = True
+        try:
+            _ensure_open(slot, abi_version, COLUMN_FORWARD_IDENTICAL)
+        except:
+            ok = False
+        shared_slot_unlock(lock)
+        return ok
     except:
-        ok = False
-    shared_slot_unlock(lock)
-    return ok
+        return False
 
 
 def column_forward_named_cpu(n: Int, keys: Int, kinds: Int, texts: Int) -> Bool:

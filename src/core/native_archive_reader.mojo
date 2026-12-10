@@ -2321,7 +2321,7 @@ def _ivf_lists_ordered(offsets: NativeArchiveDecoded, indices: NativeArchiveDeco
             raise Error("ValueError: model list_offsets goes back at IVF list " + String(l))
     if n <= 0:
         return
-    var raw = indices.layout.payload
+    var raw = indices.layout.payload.copy()  # (ArchiveSpan is not implicitly copyable)
     if indices.layout.fortran and len(indices.layout.shape) >= 2:
         raise Error("ValueError: model list_indices is not one vector of row ids")
     if raw.size < 4 * n:

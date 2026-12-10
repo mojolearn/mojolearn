@@ -180,7 +180,7 @@ def _input_names(plan: MemberPlan, record: MemberSchemaRecord, state: Int, e: Sc
     var given = _rule_given_names(e, m.name, keys, values)
     if not given and not generate:
         return List[String]()
-    return _rule_input_names(given, d)
+    return _rule_input_names(given, d, record.feature_names)  # (the fit's kept names: the rule's third argument)
 
 
 # (lane wire-core: lane lack-a's `_masked_names` body is gone, folded into the one MASKED rule of

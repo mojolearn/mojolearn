@@ -277,8 +277,9 @@ def _rbf_unpiped(
         grid_dim=(blocks, 1, 1), block_dim=(SCAN_TPB, 1, 1),
     )
     # the partials fold on the device into slot SCAN_BLOCKS: one word home
+    var part_at = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=Int(part.value().unsafe_ptr()))  # untracked: the kernel's two arguments are two places of ONE buffer (the partials and their fold slot), which a tracked origin refuses as aliasing
     ctx.enqueue_function[min_partials_kernel](
-        part.value().unsafe_ptr() + SCAN_BLOCKS, part.value().unsafe_ptr(),
+        part_at + SCAN_BLOCKS, part_at,
         Int32(blocks), grid_dim=(1, 1, 1), block_dim=(SCAN_TPB, 1, 1),
     )
     _rbf_gemm(ctx, dz, dx, dw, m, q, d)
@@ -370,8 +371,9 @@ def rbf_sampler_fit_transform_resident(
                             grid_dim=(blocks, 1, 1), block_dim=(SCAN_TPB, 1, 1),
                         )
                         # the partials fold on the device into slot SCAN_BLOCKS: one word home
+                        var part_at = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=Int(part.value().unsafe_ptr()))  # untracked: the kernel's two arguments are two places of ONE buffer (the partials and their fold slot), which a tracked origin refuses as aliasing
                         ctx.enqueue_function[min_partials_kernel](
-                            part.value().unsafe_ptr() + SCAN_BLOCKS, part.value().unsafe_ptr(),
+                            part_at + SCAN_BLOCKS, part_at,
                             Int32(blocks), grid_dim=(1, 1, 1), block_dim=(SCAN_TPB, 1, 1),
                         )
                         var tsub = part.value().create_sub_buffer[DType.int32](SCAN_BLOCKS, 1)

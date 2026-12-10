@@ -83,7 +83,7 @@ def _buffer_address(b: DeviceBuffer[DType.float32]) -> Int:
     return Int(b.unsafe_ptr())
 
 
-def _key_of(address: Int) -> Int:
+def _key_of(address: Int) raises -> Int:
     """The context key recorded for `address`, or -1 (never a key: a handle address is positive). Takes the table's
     lock (called under a pool's lock: the one lock order)."""
     var t = _POOL_KEYS.get_or_create_ptr()
@@ -98,7 +98,7 @@ def _key_of(address: Int) -> Int:
     return key
 
 
-def _record(address: Int, key: Int):
+def _record(address: Int, key: Int) raises:
     """Record (or replace) `address` -> `key`; the oldest entry is dropped past POOL_KEYS_CAP."""
     var t = _POOL_KEYS.get_or_create_ptr()
     var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](t[].lock.unsafe_ptr())
@@ -119,7 +119,7 @@ def _record(address: Int, key: Int):
     shared_slot_unlock(lock)
 
 
-def _forget(address: Int):
+def _forget(address: Int) raises:
     """Drop `address`'s entry (an evicted buffer: freed after the locks)."""
     var t = _POOL_KEYS.get_or_create_ptr()
     var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](t[].lock.unsafe_ptr())

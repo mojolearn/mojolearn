@@ -1725,7 +1725,7 @@ def _method_order(record: MemberSchemaRecord, operation: Int, query: Int) raises
 comptime _Y_READ_BITS = 2 | 4 | 16 | 2048 | 8192 | 32768
 
 
-def _result_in_output_order(entry: MemberStatePtr, op: Int, method_query: Int, mut kept: List[ResultArray]):
+def _result_in_output_order(entry: MemberStatePtr, op: Int, method_query: Int, mut kept: List[ResultArray]) raises:
     """THE RESULT IN THE MANIFEST'S OUTPUT ORDER (lane core8; thin6-g2b J6: Julia `_shape_result`'s sort, MATLAB
     result_value's reorder): a method call's RESULT fields are moved, stably, so each output the schema lists comes in
     the method's outputs order (an output's own field, then its split / dotted fields "<name>.<...>" in their order);
