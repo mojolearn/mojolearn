@@ -222,10 +222,41 @@ def numberWord (s : String) : Option Float :=
   | "-inf" | "-infinity" => some (-(1.0 / 0.0))
   | w => if w.isEmpty then Option.none else some (parseFloat w)
 
-/-- A case value of `kind`, or none when the value is no such kind (that case is LEFT, counted skipped). -/
+/-- A record value as the Lean value Python's would be (lane thin9-g3, for a nested case value: a dict, a tree): null
+None, a bool, an int, a float, a text, a list of them, an object a map of text keys. -/
+partial def jValue : J → Value
+  | .null => .none
+  | .bool b => .bool b
+  | .int i => .int (Int64.ofInt i)
+  | .num f => .float f
+  | .str s => .text s
+  | .arr xs => .list (xs.map jValue)
+  | .obj kv => .map (kv.map fun (k, v) => (Value.text k, jValue v))
+
+/-- A numeric dict's key ("3", "0.5") as the number it names: a whole one an int, else a float. -/
+def numberKey (k : String) : Value :=
+  match k.toInt? with
+  | some i => .int (Int64.ofInt i)
+  | Option.none => .float (parseFloat k)
+
+/-- Hex text ("0a1f") as bytes (a case's byte strings). -/
+def hexBytes (s : String) : ByteArray := Id.run do
+  let cs := s.toList.toArray
+  let mut b := ByteArray.empty
+  for i in [0:cs.size / 2] do
+    b := b.push (hexVal cs[2 * i]! * 16 + hexVal cs[2 * i + 1]!).toUInt8
+  return b
+
+/-- A case value of `kind`, or none when the value is no such kind (that case is LEFT, counted skipped). (Lane thin9-g3:
+`bytes` {bytes: [hex]}, `dict` an object of text keys, `numeric_dict` an object of number keys and `tree` any nested
+value are read too: they were LEFT.) -/
 def caseValue (kind : String) (v : J) : Option Value :=
   match kind, v with
   | "None", _ | "none", _ => some .none
+  | "bytes", .obj _ => some (.bytes ((v.get "bytes").items.map fun h => hexBytes h.text))
+  | "dict", .obj kv => some (.map (kv.map fun (k, x) => (Value.text k, jValue x)))
+  | "numeric_dict", .obj kv => some (.map (kv.map fun (k, x) => (numberKey k, jValue x)))
+  | "tree", x => some (.tree (jValue x))
   | "int", .int i => some (.int (Int64.ofInt i))
   | "int", .num f => if f == f.floor then some (.int f.toInt64) else Option.none
   | "int", .str s => (s.trimAscii.copy.toInt?).map fun i => Value.int (Int64.ofInt i)
