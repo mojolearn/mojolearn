@@ -600,6 +600,103 @@ static void roc_case(void) {
     OK(mojolearn_result_free(result)); /* a second free: a no-op */
 }
 
+/* ---- ENTRY-OMITTED OUTPUTS and the singular matrix's warning (audit owed-py) ---------------------------------- */
+
+/* the presence byte of visible output `name` in the RESULT's "@present" (1 when the RESULT has no such field: every
+   output exists); -1 when the function has no output of that name */
+static int64_t present_byte(int64_t function, int64_t result, const char *name) {
+    int64_t kind = -1, at = -1;
+    int64_t k = output_index(function, name, &kind, &at);
+    if (k < 0) return -1;
+    int64_t rank = -1, shape[MOJOLEARN_FUNCTION_RANK_MAX] = {0};
+    if (mojolearn_result_shape(result, "@present", &rank, shape) != 0) return 1;
+    unsigned char bytes[64];
+    int64_t rows = 0, cols = 0, dtype = -1;
+    if (rank != 1 || shape[0] <= k || shape[0] > 64
+        || mojolearn_result_get(result, "@present", bytes, shape[0], MOJOLEARN_DTYPE_U8, &rows, &cols, &dtype) != 0)
+        return -1;
+    return bytes[k];
+}
+
+/* The schema's "entry_omits" (src/core/schema/functions/decomposition.json lu_factor's a, signal.json lfilter's zf):
+   an output the entry writes for some calls only is absent in "@present" when the entry's RESULT holds no such field
+   (core/function_call.mojo FunctionOutputSpec.entry_may_omit), never a missing field read as absent by an adapter's
+   catch-all. And the singular factor's RuntimeWarning, a RESULT notice every adapter raises (x_decomp/fn_entry.mojo
+   `_singular_notice`; the old package's words, bindings/linalg_decomp_native_unpack.mojo `_singular_warning` at
+   e8b04101e1^, scipy.linalg.lu_factor's). Expectations from scipy's definition, never from our output. */
+static void omits_case(void) {
+    /* lu_factor([[1, 2], [2, 4]]): partial pivoting takes row 2 (2, 4); L21 = 0.5, U22 = 2 - 0.5 * 4 = 0 exactly: the
+       second diagonal is zero, "Diagonal number 2 is exactly zero. Singular matrix.", RuntimeWarning (category 2); a
+       singular factor is a plain pair (pair 0), so the float32 A is not kept: 'a' absent */
+    static const char *const LU_KEYS[] = {"a"};
+    static const int64_t LU_ROWS[] = {2};
+    static const int64_t LU_COLS[] = {2};
+    static const int64_t LU_F64[] = {MOJOLEARN_DTYPE_F64};
+    static const double LU_A[] = {1.0, 2.0, 2.0, 4.0};
+    const void *lu_arrays[] = {LU_A};
+    int64_t function = -1;
+    OK(mojolearn_function_find("lu_factor", &function));
+    if (function >= 0) {
+        ranked_arrays r;
+        ranked(1, LU_ROWS, LU_COLS, &r);
+        double values[64];
+        int64_t result = 0;
+        OK(mojolearn_function_call(function, 0, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 1, LU_KEYS, lu_arrays,
+                                   r.ranks, r.shapes, LU_F64, 0, NULL, NULL, NULL, NULL, values, 64, &result));
+        CHECK(result != 0, "lu_factor kept no RESULT");
+        if (result != 0) {
+            double singular = -1.0;
+            int64_t rows = 0, cols = 0, dtype = -1;
+            OK(mojolearn_result_get(result, "singular", &singular, (int64_t)sizeof singular, MOJOLEARN_DTYPE_F64, &rows,
+                                    &cols, &dtype));
+            CHECK(singular == 2.0, "lu_factor([[1, 2], [2, 4]]): singular %g, expected 2", singular);
+            CHECK(present_byte(function, result, "a") == 0, "lu_factor of a singular matrix: 'a' is not absent in "
+                  "\"@present\" (byte %lld; the schema's entry_omits)", (long long)present_byte(function, result, "a"));
+            CHECK(present_byte(function, result, "lu") == 1, "lu_factor: 'lu' is not present (byte %lld)",
+                  (long long)present_byte(function, result, "lu"));
+            REFUSED(mojolearn_result_get(result, "a", NULL, 0, -1, &rows, &cols, &dtype), "lu_factor's absent 'a'");
+            char text[256] = "";
+            int64_t category = -9, length = -9;
+            OK(mojolearn_result_notice(result, 0, &category, text, (int64_t)sizeof text, &length));
+            CHECK(category == 2 && strcmp(text, "Diagonal number 2 is exactly zero. Singular matrix.") == 0,
+                  "lu_factor's singular warning: category %lld \"%s\", expected 2 (RuntimeWarning) \"Diagonal number 2 "
+                  "is exactly zero. Singular matrix.\"", (long long)category, text);
+            OK(mojolearn_result_free(result));
+        }
+    }
+    /* lfilter([1], [1], [1, 2, 3]) without zi: y = x, and no final states (scipy returns y alone): 'zf' absent */
+    static const char *const LF_KEYS[] = {"b", "a", "x"};
+    static const int64_t LF_ROWS[] = {1, 1, 3};
+    static const int64_t LF_COLS[] = {0, 0, 0};
+    static const int64_t LF_DTYPES[] = {MOJOLEARN_DTYPE_F64, MOJOLEARN_DTYPE_F64, MOJOLEARN_DTYPE_F32};
+    static const double LF_ONE[] = {1.0};
+    static const float LF_X[] = {1.0f, 2.0f, 3.0f};
+    const void *lf_arrays[] = {LF_ONE, LF_ONE, LF_X};
+    function = -1;
+    OK(mojolearn_function_find("signal.lfilter", &function));
+    if (function >= 0) {
+        ranked_arrays r;
+        ranked(3, LF_ROWS, LF_COLS, &r);
+        double values[64];
+        int64_t result = 0;
+        OK(mojolearn_function_call(function, 0, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 3, LF_KEYS, lf_arrays,
+                                   r.ranks, r.shapes, LF_DTYPES, 0, NULL, NULL, NULL, NULL, values, 64, &result));
+        CHECK(result != 0, "lfilter kept no RESULT");
+        if (result != 0) {
+            CHECK(present_byte(function, result, "zf") == 0, "lfilter without zi: 'zf' is not absent in \"@present\" "
+                  "(byte %lld; the schema's entry_omits)", (long long)present_byte(function, result, "zf"));
+            CHECK(present_byte(function, result, "y") == 1, "lfilter: 'y' is not present (byte %lld)",
+                  (long long)present_byte(function, result, "y"));
+            float y[3] = {0.0f, 0.0f, 0.0f};
+            int64_t rows = 0, cols = 0, dtype = -1;
+            OK(mojolearn_result_get(result, "y", y, (int64_t)sizeof y, MOJOLEARN_DTYPE_F32, &rows, &cols, &dtype));
+            CHECK(y[0] == 1.0f && y[1] == 2.0f && y[2] == 3.0f, "lfilter([1], [1], x): y %g %g %g, expected x", y[0],
+                  y[1], y[2]);
+            OK(mojolearn_result_free(result));
+        }
+    }
+}
+
 /* ---- ESTIMATOR CASES (interface version 13, lane wire-core applying lane P1a's W3 / W4; the struct before the
  * generated include is lane wire-gen's form, docs/plans/WIRE_WAVE1_CONTRACT.md B6). Per case: the make (by name, with
  * its construct values) twice, A and B; both fitted on the prefit arrays (n_prefit >= 0; keys "X" / "y"); the function
@@ -873,8 +970,9 @@ int main(int argc, char **argv) {
     setvbuf(stdout, NULL, _IOLBF, 0);
     const char *part = argc > 1 ? argv[1] : NULL;
     /* lane AUDIT-W2-CAPI: a part name that matches none ran nothing and printed PASS: refused */
-    if (part && strcmp(part, "surface") && strcmp(part, "r2") && strcmp(part, "roc") && strcmp(part, "generated")) {
-        fprintf(stderr, "function_smoke: FAIL: no part named '%s' (surface, r2, roc, generated)\n", part);
+    if (part && strcmp(part, "surface") && strcmp(part, "r2") && strcmp(part, "roc") && strcmp(part, "omits")
+        && strcmp(part, "generated")) {
+        fprintf(stderr, "function_smoke: FAIL: no part named '%s' (surface, r2, roc, omits, generated)\n", part);
         return 2;
     }
     CHECK(mojolearn_core_abi_version() == MOJOLEARN_CORE_ABI_VERSION, "library ABI %lld, header %d",
@@ -882,6 +980,7 @@ int main(int argc, char **argv) {
     if (!part || !strcmp(part, "surface")) surface_case();
     if (!part || !strcmp(part, "r2")) r2_case();
     if (!part || !strcmp(part, "roc")) roc_case();
+    if (!part || !strcmp(part, "omits")) omits_case();  /* (audit owed-py: entry_omits and the singular warning) */
     /* EVERY capi/tests/function_conformance_<lane>.json (the generator writes them all, as the X records' "cases" and
        "estimator_cases", into the one case file capi/tests/conformance.cases; lane thin2-core: read at startup by
        function_cases_load.h, the generated function_conformance.h deleted): one replay each, with the ABI 11 case

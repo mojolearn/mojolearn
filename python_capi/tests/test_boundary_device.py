@@ -45,13 +45,30 @@ class _CupyLike:
 
 
 class _DlpackCudaLike:
-    """Exports DLPack reporting kDLCUDA (2), no host buffer; its pointer must never be read."""
+    """Exports DLPack reporting kDLCUDA (2), no host buffer; its pointer must never be read. (lane owed-py: a class
+    that is no array library's own is never asked its device either: `asked` counts the calls of its Python
+    `__dlpack_device__`, which must stay 0)"""
+    asked = 0
 
     def __dlpack__(self, *args, **kwargs):
         raise RuntimeError("not called: a refusal reads no device pointer")
 
     def __dlpack_device__(self):
+        type(self).asked += 1
         return (2, 0)
+
+
+class _PosingAsPandas:
+    """lane owed-py (audit fix-py): a caller's class that declares pandas' module and DataFrame's name; numpy would call
+    its `__array__`, which must never run (`called` stays 0): admission is by exact type identity, not by a module
+    string."""
+    __module__ = "pandas.core.frame"
+    __qualname__ = "DataFrame"
+    called = 0
+
+    def __array__(self, *args, **kwargs):
+        type(self).called += 1
+        return np.ones((4, 3), dtype=np.float32)
 
 
 class _HostWithPythonDlpack(array.array):
@@ -77,6 +94,18 @@ def test_a_device_array_given_to_an_estimator_is_refused_naming_the_device(make)
     message = str(caught.value)
     assert "X" in message and "device" in message.lower(), message
     assert "not a number" not in message, message
+    assert _DlpackCudaLike.asked == 0  # (lane owed-py: a caller's protocol method is never called)
+
+
+def test_a_class_posing_as_an_array_library_is_refused_without_its_hooks():
+    # lane owed-py (audit fix-py): `_library_of` admits a library's own class by identity; the poser's `__array__`
+    # never runs and the refusal names the argument and the native alternatives
+    with pytest.raises(TypeError) as caught:
+        ml.Ridge().fit(_PosingAsPandas(), _Y4)
+    assert "X" in str(caught.value) and "numpy" in str(caught.value), str(caught.value)
+    assert _PosingAsPandas.called == 0
+    assert rt._library_of(_PosingAsPandas) is None and not rt._library_array(_PosingAsPandas)
+    assert rt._library_of(np.ndarray) == "numpy"
 
 
 def test_the_refusal_names_the_argument():

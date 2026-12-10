@@ -326,6 +326,28 @@ def test_a_named_list_answered_one_item_itself_is_star_args():
     assert "def r(*arrays" not in text and "lists={'arrays': 'named'}" in text
 
 
+def test_owed_py_forms_render_valid_python():
+    # audit owed-py: the lane's function forms render as valid Python: "core_unknown" (**_unknown sent as named values;
+    # a function with NO other value too, whose values tuple needs its trailing comma), "entry_omits" (omits=),
+    # "python_unpack" (a plain tuple laid out as its arrays by exact type) and "python_kept"'s Returns words
+    y = {"name": "y", "kind": "data", "entry": True}
+    zf = {"name": "zf", "kind": "data", "entry": True, "entry_omits": True}
+    bare = function("u", outputs=[y], core_unknown=True)
+    lf = function("lf", arrays=[inp("x", shape="[...]")], outputs=[y, zf], params=[param("axis", -1)],
+                  core_unknown=True)
+    ls = function("ls", arrays=[inp("lu", optional=True), inp("piv", optional=True), inp("b")],
+                  params=[param("lu_and_piv", None)], outputs=[y],
+                  python_unpack={"param": "lu_and_piv", "arrays": ["lu", "piv"]})
+    kp = function("kp", arrays=[inp("a")], outputs=[dict(y, name="lu"), dict(y, name="piv"), dict(zf, name="a")],
+                  python_kept={"name": "LUPair", "tuple": ["lu", "piv"]})
+    text = pt.functions_py(manifest(estimator(), functions=[bare, lf, ls, kp]))
+    compile(text, "_generated_functions.py", "exec")
+    assert "**_unknown" in text and "*_unknown_values(_unknown)," in text
+    assert "omits=('zf',)" in text and "omits=('a',)" in text
+    assert "if type(lu_and_piv) is tuple or type(lu_and_piv) is list:" in text
+    assert "the tuple (lu, piv), the other outputs its attributes" in text
+
+
 def test_none_item_text_is_the_core_s():
     # lane last-py (core11 R7): no `_no_none_items` wrap; the None item goes to the core, which refuses it in its words
     arrays = [{"name": "coeffs", "optional": False, "list": True, "dtypes": ["F64"],
