@@ -826,6 +826,15 @@ fn close(got: f64, want: f64, tol: f64, rtol: f64, absolute: bool) -> bool {
     (got - want).abs() <= tol + rtol * want.abs()
 }
 
+/// lane fix-convc-audit: a TEXT output's values, each NUL-ended (a tail without its NUL is one more value)
+fn text_values(t: &[u8]) -> Vec<&[u8]> {
+    let mut v: Vec<&[u8]> = t.split(|&b| b == 0).collect();
+    if t.last().map_or(true, |&b| b == 0) {
+        v.pop();
+    }
+    v
+}
+
 fn first_text(t: &[u8]) -> String {
     String::from_utf8_lossy(t.split(|&b| b == 0).next().unwrap_or(&[])).into_owned()
 }
@@ -1009,6 +1018,33 @@ fn expect(c: &mut Case<'_>, sname: &str, x: &Node) {
             c.fail(format!("{what}: shape {:?} differs from the expected shape {want:?}", f.shape));
         }
     }
+    if f.is_text && (x.has("at") || x.has("count")) {
+        // lane fix-convc-audit (the C runner's TEXT rules, src/capi/tests/member_cases_run.h): a TEXT output's values
+        // are its NUL-ended strings (a tail without its NUL one more), never a numeric view, which a TEXT field does not
+        // have: `count` counts them, `at` selects them for `text` (WaveletPacket.get_level's paths, woe_binning's dtype)
+        let values = text_values(&f.text);
+        if x.has("count") && Some(values.len() as i64) != x.get("count").int() {
+            c.fail(format!("{what}: {} elements, expected {:?}", values.len(), x.get("count").int()));
+        }
+        if x.has("at") {
+            let want = x.get("text").text().map(case_text);
+            for p in x.get("at").items() {
+                let k = p.int().unwrap_or(-1);
+                match usize::try_from(k).ok().and_then(|i| values.get(i)) {
+                    None => c.fail(format!("{what}: value {k} is outside its text")),
+                    Some(got) => {
+                        let got = String::from_utf8_lossy(got).into_owned();
+                        if let Some(want) = &want {
+                            if got != *want {
+                                c.fail(format!("{what}[{k}]: text\n  got:  {got}\n  want: {want}"));
+                            }
+                        }
+                    }
+                }
+            }
+            return;
+        }
+    }
     if let Some(want) = x.get("text").text() {
         let want = case_text(want);
         if !f.is_text || first_text(&f.text) != want {
@@ -1116,7 +1152,7 @@ fn expect(c: &mut Case<'_>, sname: &str, x: &Node) {
             c.fail(format!("{what}[{i}] = {e:e} is not NaN"));
         }
     }
-    if x.has("count") && Some(n as i64) != x.get("count").int() {
+    if !f.is_text && x.has("count") && Some(n as i64) != x.get("count").int() {
         c.fail(format!("{what}: {n} elements, expected {:?}", x.get("count").int()));
     }
     if x.has("distinct") {
