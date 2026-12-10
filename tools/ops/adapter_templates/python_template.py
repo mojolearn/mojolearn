@@ -2161,9 +2161,6 @@ def _class_body(e):
     types = special_types(params)
     if types:
         out.append("    _VALUE_TYPES = {%s}" % ", ".join("%r: %r" % kv for kv in types.items()))
-    if e.get("closed_text"):
-        # lane wiring-core (parity-main G12 W1): the words a closed object refuses every later call in
-        out.append("    _CLOSED_TEXT = %r" % e["closed_text"])
     if e.get("sklearn_tags"):
         # lane old-python-core: the class's scikit-learn tags that differ from the defaults (runtime __sklearn_tags__)
         out.append("    _SKLEARN_TAGS = %s" % py_value(dict(sorted(e["sklearn_tags"].items()))))
@@ -3013,9 +3010,9 @@ def function_lines(f, def_name=None):
     # P3-F9 SN 5: numeric_mode, vendor, runtime_report, ...) is returned as the Python value it encodes, as the old
     # package's function returns it ('identical', a dict), never as an array of byte values
     json_outputs = tuple(o["name"] for o in f["outputs"] if o.get("text") in ("json", "json_tuple"))
-    # ABI 11 (lane W2-GEN): each array's dtypes (passed as they are: U8, U32, I8, C64, C128, BF16 where named), the
-    # ARRAY LISTs ("list" / "named"), the list / per-item outputs and the sparse outputs
-    dtypes = {a["name"]: tuple(a["dtypes"]) for a in f["arrays"] if a.get("dtypes")}
+    # ABI 11 (lane W2-GEN): the ARRAY LISTs ("list" / "named"), the list / per-item outputs and the sparse outputs.
+    # (core12, last-py N3: each array's dtypes are no longer emitted: every array is described and the core admits
+    # the dtypes the array takes; the runtime's `accept` tables went with the BF16 branches)
     # (lane last-py, core11 item 3: a named list Python takes as *args, resample(*arrays), goes as a plain list: each
     # item keyed by the list's name, unnamed)
     star = star_list(f)
@@ -3043,8 +3040,6 @@ def function_lines(f, def_name=None):
         extra_sizes = ()
     sparse_outputs = tuple(o["name"] for o in f["outputs"] if o.get("sparse"))
     extra = []
-    if dtypes:
-        extra.append("dtypes=%s" % py_value(dtypes))
     if lists:
         extra.append("lists=%s" % py_value(lists))
     if list_outputs:
@@ -3440,6 +3435,10 @@ def main_py(plans):
         specs[path] = params
     commands = [(c, p) for c, p in CLI_COMMANDS if p in specs]
     selectors = [s for s in CLI_SELECTORS if s[1] in specs]
+    # lane del-py (core12 last-py N4): the coordinator command's own defaults (the port) are the schema's
+    # "command_default" of Coordinator's params, never a number written here
+    coordinator = next((e for e in _plans_of(plans)["estimators"] if e.get("name") == "Coordinator"), {})
+    cv_given = {p["name"]: p["command_default"] for p in coordinator.get("params") or [] if "command_default" in p}
     out = [HEAD, REGEN, '"""python -m mojolearn: the verify commands of the core (core-verify-commands W-VC4).',
            "",
            "`verify [--lanes L] [--units U] [--quick] [--repeats N] [--smoke] [--json] [--json-out PATH]` runs every lane (--all,",
@@ -3501,9 +3500,9 @@ def main_py(plans):
            "        raise ValueError(CV_USAGE)",
            # (lane last-py, adapters-last item 5: host '0.0.0.0' and chained False were copies of the core's own defaults
            # (core/schema/cross_vendor.json Coordinator) and the "requires --workers, --shards and --steps" check a
-           # copy of the core's required-parameter refusal: deleted, the core applies both. The port 7777 stays: the
-           # command's own default, where the class requires a port (FOR the next core lane in lane last-py's RESULT))
-           "    given = {'port': 7777}",
+           # copy of the core's required-parameter refusal: deleted, the core applies both. The port is the command's
+           # own default, read from the schema's "command_default" (core12 last-py N4; `cv_given` above))
+           "    given = %s" % py_value(cv_given),
            "    at = 1",
            "    while at < len(argv):",
            "        option = argv[at]",

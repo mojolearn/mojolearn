@@ -91,7 +91,7 @@ def test_close_is_idempotent_and_a_closed_estimator_refuses():
     m.close()
     assert m._handle == 0
     m.close()  # twice: nothing to free
-    with pytest.raises(ValueError, match="was closed"):
+    with pytest.raises(RuntimeError, match="has been closed"):  # the core's words (core12)
         m.fit(X)
     with kmeans() as k:
         k.fit(X)

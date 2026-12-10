@@ -57,7 +57,7 @@ def test_a_closed_index_refuses_every_later_search():
     index, x = _fitted("sqeuclidean")
     with DistributedIVFIndex.from_index(index, devices=_devices()) as model:
         model.search(x[:2])
-    with pytest.raises(ValueError, match="DistributedIVFIndex was closed"):
+    with pytest.raises(RuntimeError, match="this DistributedIVFIndex has been closed"):  # the core's words (core12)
         model.search(x[:2])
     model.close()   # a second close is safe
     with pytest.raises(ValueError, match="closed"):

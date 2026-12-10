@@ -127,8 +127,9 @@ LAYOUT_COLUMN_MAJOR = 256
 LAYOUT_SPARSE = 1024
 SPARSE_CSR, SPARSE_CSC, SPARSE_COO = 1, 2, 3
 SPARSE_CANONICAL = 2
-#: ABI 15 (lane old-python-core r2 F11): the descriptor carries its arrays' counts (three words after the twelve)
-SPARSE_COUNTED = 8
+#: core12 (capi/mojolearn_core.h MOJOLEARN_SPARSE_STRIDED_PARTS): the descriptor's parts are rank-1 strided descriptors
+#: (replaces this adapter's SPARSE_COUNTED 8: the core counts the parts from their extents)
+SPARSE_STRIDED_PARTS = 16
 OP_FIT = 3
 OP_TRANSFORM = 9
 OP_PARTIAL_FIT = 11
@@ -369,6 +370,7 @@ _result_form_c = _C["mojolearn_result_form"]  # lane adapters-thin
 _array_contiguous = _C["mojolearn_array_contiguous"]  # thin-core audit
 _result_name = _C["mojolearn_result_name"]
 _estimator_class = _C["mojolearn_estimator_class"]
+_estimator_closed_text = _C["mojolearn_estimator_closed_text"]  # core12: a class's words after close
 _last_error = _C["mojolearn_core_last_error"]
 _core_column = _C["mojolearn_core_column"]
 _member_free = _C["mojolearn_member_free"]
@@ -566,11 +568,7 @@ def _exception(text):
     elif word == "KeyError":
         cls = _CoreKeyError
     elif word in _EXCEPTION_CLASSES:
-        cls = _EXCEPTION_CLASSES[word]  # lane parity: UnsupportedModel, GradcheckError
-    elif word == "ValueError" and message.split("\n", 1)[0].endswith("cannot be imported:"):
-        # (lane old-python-core) an import refused construct by construct is the package's UnsupportedModel (a
-        # ValueError), with its problems, as the core's text documents (autograd/import_refusal.mojo)
-        cls = UnsupportedModel
+        cls = _EXCEPTION_CLASSES[word]  # lane parity: UnsupportedModel (the core's own word), GradcheckError
     else:
         cls = getattr(builtins, word, None) if word else None
         if not (isinstance(cls, type) and issubclass(cls, Exception)):
@@ -750,9 +748,9 @@ _NO_IN = _In(None, 0, 0, DTYPE_F32, None, False, 0)
 
 def _dense_in(obj, accept, ndims, arg):
     """An array by its DENSE POINTER (an accepted dtype, native order, C or Fortran order, a rank of `ndims`), or None.
-    Only for the two readers that take no strided descriptor: a dst the core writes in place (`_dst_in`) and a sparse
-    matrix's parts (`_sparse_in`). (lane last-py, core11 R2 / R3: a method's array block, its label sets and a
-    "given" X are strided descriptors now; the core admits each.)"""
+    Only for the one reader that takes no strided descriptor: a dst the core writes in place (`_dst_in`). (lane
+    last-py, core11 R2 / R3: a method's array block, its label sets and a "given" X are strided descriptors now;
+    core12: a sparse matrix's parts too, `_sparse_in`.)"""
     ai = getattr(obj, "__array_interface__", None)
     if ai is not None:
         return _interface_in(obj, ai, accept, ndims, arg)
@@ -834,12 +832,8 @@ def _buffer_in(obj, accept, ndims, arg):
 
 
 _CORE_REALS = (DTYPE_F32, DTYPE_F64, DTYPE_I32, DTYPE_I64)
-#: a function array's manifest dtype names -> the header's dtype words (ABI 11 adds U8, BF16, U32, I8, C64, C128 and
-#: TEXT arrays); an array of no stated dtypes takes the four core reals, as before
-_DTYPE_NAMES = {"F32": DTYPE_F32, "F64": DTYPE_F64, "I32": DTYPE_I32, "I64": DTYPE_I64, "U8": DTYPE_U8,
-                "BF16": DTYPE_BF16, "U32": DTYPE_U32, "I8": DTYPE_I8, "C64": DTYPE_C64, "C128": DTYPE_C128,
-                # adapters4 (genfix5 G5-2): an array that takes float16 (Sequential's apply_gradients grads) by pointer
-                "F16": DTYPE_F16}
+# (core12 last-py N3: `_DTYPE_NAMES` and `_accept_of` deleted: every function array is described; the core admits
+# the dtypes each array takes)
 
 
 # ---- ABI 14 (lane wire5-gen; core-admission rows 1-3, WIRE_MOVE_CONTRACT.md A2): THE STRIDED DESCRIPTOR. An array the
@@ -860,7 +854,10 @@ _STRIDED_CODES = {("f", 4): DTYPE_F32, ("f", 8): DTYPE_F64, ("i", 4): DTYPE_I32,
                   ("u", 1): DTYPE_U8, ("u", 4): DTYPE_U32, ("i", 1): DTYPE_I8, ("c", 8): DTYPE_C64,
                   ("c", 16): DTYPE_C128, ("f", 2): _W["DTYPE_F16"], ("b", 1): _W["DTYPE_BOOL"],
                   ("i", 2): _W["DTYPE_I16"], ("u", 2): _W["DTYPE_U16"], ("u", 8): _W["DTYPE_U64"],
-                  ("M", 8): _W["DTYPE_DATETIME"]}
+                  ("M", 8): _W["DTYPE_DATETIME"],
+                  # core12 (last-py N3): bfloat16, ml_dtypes' 2-byte void typestr (`_strided_in` admits the void kind
+                  # only for a dtype named bfloat16) and this package's own Array of bfloat16 words
+                  ("V", 2): DTYPE_BF16}
 #: a buffer-protocol format -> the same (kind, size) key
 _BUFFER_KINDS = {"f": ("f", 4), "d": ("f", 8), "e": ("f", 2), "?": ("b", 1), "b": ("i", 1), "B": ("u", 1),
                  "h": ("i", 2), "H": ("u", 2), "i": ("i", 4), "I": ("u", 4), "q": ("i", 8), "Q": ("u", 8),
@@ -920,8 +917,16 @@ def _strided_in(obj, arg):
         data = ai.get("data")
         if not isinstance(data, tuple) or ai.get("mask") is not None:
             raise TypeError("%s publishes no data pointer (a masked or object-backed array)" % arg)
-        return _describe(obj, data[0] + ai.get("offset", 0), ai["typestr"], tuple(ai["shape"]), ai.get("strides"),
-                         arg)
+        typestr = ai["typestr"]
+        if typestr[1] == "V":
+            # core12 (last-py N3): a void element is read only as bfloat16 (ml_dtypes' dtype); any other record type
+            # is refused in `_describe`'s words. One compare per array argument.
+            if getattr(getattr(obj, "dtype", None), "name", None) != "bfloat16":
+                raise TypeError("%s holds elements of type %s, which the core does not read (numbers, bools or "
+                                "datetimes)" % (arg, typestr))
+        elif type(obj) is Array and typestr == _TYPESTR[DTYPE_BF16]:
+            typestr = "|V2"  # this package's own Array of bfloat16 words ("<u2": no Array holds uint16)
+        return _describe(obj, data[0] + ai.get("offset", 0), typestr, tuple(ai["shape"]), ai.get("strides"), arg)
     if _has_buffer(obj):
         mv = memoryview(obj)
         fmt = mv.format.lstrip("@=<>!")
@@ -1012,14 +1017,11 @@ def _has_buffer(obj):
 class _Sparse(ctypes.Structure):
     _fields_ = [("layout", c_int64), ("rows", c_int64), ("cols", c_int64), ("nnz", c_int64), ("data", c_void_p),
                 ("data_dtype", c_int64), ("indices", c_void_p), ("index_dtype", c_int64), ("pointers", c_void_p),
-                ("pointer_dtype", c_int64), ("flags", c_int64), ("reserved", c_int64),
-                # MOJOLEARN_SPARSE_COUNTED (lane old-python-core r2 F11): the lent arrays' element counts, which the core
-                # checks against the shape and nnz before it reads them (core/sparse_counts.mojo, the old door's words)
-                ("pointer_count", c_int64), ("index_count", c_int64), ("data_count", c_int64)]
+                ("pointer_dtype", c_int64), ("flags", c_int64), ("reserved", c_int64)]
+    # (core12: twelve words; the three COUNTED words went with SPARSE_STRIDED_PARTS, whose parts carry their extents)
 
 
 _SPARSE_LAYOUTS = {"csr": SPARSE_CSR, "csc": SPARSE_CSC, "coo": SPARSE_COO}
-_INDEX_DTYPES = (DTYPE_I32, DTYPE_I64)
 
 
 #: UNPACK only (old-python-core r2 F14): the sparse formats the descriptor has no layout for, BSR, DIA, DOK and LIL, which
@@ -1050,10 +1052,10 @@ def _sparse_native(X):
 
 
 def _sparse_in(X, layout, arg="X"):
-    """One sparse matrix as the core's descriptor: its data (float32 / float64 / int32 / int64 by pointer), its index
-    arrays (int32 / int64 by pointer) and its shape. ABI 14 (lane adapters2; NOT_IN_CORE row 2): the descriptor takes
-    its parts by pointer and no strided form, so a part of another dtype or layout is refused in words (never
-    converted here, never handed as a strided descriptor the sparse reader would misread). A BSR / DIA / DOK / LIL
+    """One sparse matrix as the core's descriptor: its three parts (data, minor indices, major pointers / COO rows)
+    each as its rank-1 strided descriptor, with MOJOLEARN_SPARSE_STRIDED_PARTS (core12, last-py N2;
+    core/sparse_strided_parts.mojo): the core admits each part once (by pointer when dense in a dtype it reads, else
+    converted there) and counts it from its extent, so no part is refused or copied here. A BSR / DIA / DOK / LIL
     matrix comes in as the CSR of its own `tocsr()` (`_sparse_native`; `layout` is then SPARSE_CSR); the descriptor
     keeps that CSR alive with the call."""
     X = _sparse_native(X)
@@ -1062,25 +1064,19 @@ def _sparse_in(X, layout, arg="X"):
     if pins is not None:
         pins.append(X)
     rows, cols = (int(s) for s in X.shape)
-    data = _dense_in(X.data, _CORE_REALS, (1,), arg + ".data")
+    data = _strided_in(X.data, arg + ".data")
     if layout == SPARSE_COO:
         coords = getattr(X, "coords", None)
         row, col = (coords[0], coords[1]) if coords is not None else (X.row, X.col)
-        minor = _dense_in(col, _INDEX_DTYPES, (1,), arg + ".col")
-        major = _dense_in(row, _INDEX_DTYPES, (1,), arg + ".row")
+        minor = _strided_in(col, arg + ".col")
+        major = _strided_in(row, arg + ".row")
     else:
-        minor = _dense_in(X.indices, _INDEX_DTYPES, (1,), arg + ".indices")
-        major = _dense_in(X.indptr, _INDEX_DTYPES, (1,), arg + ".indptr")
-    # (lane last-py: the parts by their dense pointer directly; was `_array_in(..., dense)`, whose strided fallback
-    # built a descriptor only to refuse it here)
-    if data is None or minor is None or major is None:
-        raise TypeError("%s: a sparse matrix's data are float32, float64, int32 or int64 and its indices int32 or "
-                        "int64, contiguous: the core's sparse descriptor takes them as they are" % arg)
-    # SPARSE_COUNTED: each lent array's element count (a vector's rows), so the core refuses a short one in the old
-    # door's words before reading it (lane old-python-core r2 F11)
-    d = _Sparse(layout, rows, cols, int(X.nnz), data.addr, data.dtype, minor.addr, minor.dtype, major.addr,
-                major.dtype, (SPARSE_CANONICAL if getattr(X, "has_canonical_format", False) else 0) | SPARSE_COUNTED,
-                0, major.rows, minor.rows, data.rows)
+        minor = _strided_in(X.indices, arg + ".indices")
+        major = _strided_in(X.indptr, arg + ".indptr")
+    # (core12: the dtype words are unread with STRIDED_PARTS; the parts' counts are their extents, so SPARSE_COUNTED and
+    # the three count words are no longer sent)
+    d = _Sparse(layout, rows, cols, int(X.nnz), data.addr, 0, minor.addr, 0, major.addr, 0,
+                (SPARSE_CANONICAL if getattr(X, "has_canonical_format", False) else 0) | SPARSE_STRIDED_PARTS, 0)
     return _In(ctypes.addressof(d), rows, cols, LAYOUT_SPARSE, (d, data.keep, minor.keep, major.keep, X),
                data.copied or minor.copied or major.copied, 2)
 
@@ -2400,8 +2396,9 @@ def _pack_tree(named, key, value, arrays=None):
     laid out pre-order: per node two int64 words (its kind | (its child count << 8); an INT's exact value, an
     ESTIMATOR's handle or an ARRAY's position in the call's array block), one double (a FLOAT's / BOOL's value) and one
     NUL-ended text (a TEXT's). A dict's children are its entries, each a key node then its value node. `arrays` (a list)
-    receives the arrays the value holds, in order, for the call's array block; None: an array inside is refused (the
-    call has no block). The core reads every node: JSON text, grid checks and group lifting are the core's. Layout
+    receives the arrays the value holds, in order, for the call's array block; None: an array inside goes as an ARRAY
+    node of no item (-1), which the core refuses in its words (the call has no block). The core reads every node: JSON
+    text, grid checks and group lifting are the core's. Layout
     only: one walk of the value (`_tree_layout`, the one value-tree packer digest(value) uses too)."""
     return _push_tree(named, key, *_tree_layout(value, key, arrays, False))
 
@@ -2469,11 +2466,15 @@ def _tree_layout(value, key, arrays, digest):
                 node(x)
         elif (isinstance(v, np_items) if digest else (hasattr(v, "__array_interface__") or _has_buffer(v))):
             # (a call's bytes have the buffer protocol: an item here, as before; digest's bytes are no numpy item)
-            if arrays is None:
-                raise TypeError("%s: an array inside a nested value is not taken by this call" % key.decode())
-            # every array leaf is an item, passed as it is (a bool array with MOJOLEARN_DTYPE_BOOL; any layout described)
-            kind, exact = _W["TREE_ARRAY"], len(arrays)
-            arrays.append(v)
+            # every array leaf is an item, passed as it is (a bool array with MOJOLEARN_DTYPE_BOOL; any layout described).
+            # core12 (last-g3 5): a call with no block (a function's values) sends the ARRAY node with no item (-1); the
+            # core's reader of the value refuses an ARRAY node in its words (was this adapter's TypeError)
+            kind = _W["TREE_ARRAY"]
+            if arrays is not None:
+                exact = len(arrays)
+                arrays.append(v)
+            else:
+                exact = -1
         elif isinstance(v, (bytes, bytearray)):
             # (digest: the RAW bytes with their length, word 2 = count + 1; the core writes their hex: lane thin3-core)
             kind, texts[j] = (_TREE_BYTES, bytes(v)) if digest else (_STR_KIND, bytes(v))
@@ -3289,8 +3290,9 @@ def _block_arrays(specs, given, named_keys=None):
             addrs[k], ranks[k], dtypes[k], shapes[k] = found.addr, 2, found.dtype, ctypes.addressof(ext)
             continue
         inout = s[1] == _ARRAY_INOUT_ROLE
-        accept = tuple(_ANY_TYPECODE.values()) if inout else (_accept_of(s[2]) if s[2] else _CORE_REALS)
-        found, rank, shape = _function_array(a, name, accept, block=True)
+        # (core12 last-py N3: no accept table; the `block=True` keyword, which `_function_array` no longer took since
+        # core11 R3 and would have raised TypeError, goes with it)
+        found, rank, shape = _function_array(a, name)
         ext = (c_int64 * max(len(shape), 1))(*shape)
         keep.append((found, ext))
         addrs[k] = found.addr
@@ -4556,12 +4558,9 @@ class _Estimator:
     def _live(self):
         h = self.__dict__.get("_handle", 0)
         if h == _FREED:
-            # (lane wiring-core, parity-main G12 W1: a class's own closed words, the manifest's "closed_text":
-            # ImportedTreeModel's "RuntimeError: this ImportedTreeModel has been closed")
-            text = getattr(type(self), "_CLOSED_TEXT", None)
-            if text:
-                raise _exception(text)
-            raise ValueError("this %s was closed (close()): make it again" % self._NAME)
+            # core12: the class's words after close are the core's (mojolearn_estimator_closed_text; asked only on
+            # this refusal path, never on a live call)
+            raise _exception(_text_answer(_estimator_closed_text, "estimator_closed_text", (self._NAME_B,)))
         return h
 
     def close(self):
@@ -5310,26 +5309,28 @@ class _Estimator:
                     declared = {s[0] for s in specs}
                     tree = None
                     for k, s in enumerate(specs):
-                        name, kind = s[0], s[1]
-                        if s[4]:
-                            fields[name] = _list_fields(result.value, "output")
-                        elif (len(s) > 5 and s[5]) or (len(s) > 6 and s[6] in _NAMES_FORMS):
+                        name, kind, per = s[0], s[1], s[4]
+                        if not per and ((len(s) > 5 and s[5]) or (len(s) > 6 and s[6] in _NAMES_FORMS)):
                             # lane wire-gen2 (nn-cnn W3): the member names the fields (a state_dict): every field
                             # the RESULT gives that is no other declared output and no notice, in the RESULT's order
                             # (lane adapt2, "names_dict": every field, its TEXT field `name` the order)
                             fields[name] = {n: v for n, v in _result_fields(result.value).items()
                                             if n not in declared or n == name}
-                        elif kind in ("data", "tensors", "state") and name in present:
+                        elif not per and kind in ("data", "tensors", "state") and name in present:
                             fields[name] = _result_field(result.value, name)
-                        elif kind == "data":
+                        elif per or kind == "data":
                             # glue (lane thin5-core, D3; was the template's `_contain` wrap): an output the core answers
                             # nested (a container: Session.shape's tuple, learning_rates' list), read by the one nested
-                            # reader, once, only when a declared field is not a plain one (no cost for any other call)
+                            # reader, once, only when a declared field is not a plain one (no cost for any other call).
+                            # core12 (last-py N1): a per-output list is the core's one LIST named after the output
+                            # ("<name>.<k>" in "@nesting", core/member_result.mojo), read here too
                             if tree is None:
                                 read = _result_form(result.value)
                                 tree = _nest_flat(_result_fields(result.value, read)) if read[2] else {}
                             if isinstance(tree, dict) and name in tree:
                                 fields[name] = tree[name]
+                            elif per:
+                                fields[name] = []  # no item: the RESULT has no "<name>" list (was `_list_fields`' [])
             finally:
                 if result.value:
                     _result_free(result.value)
@@ -6127,7 +6128,7 @@ class _Function:
     and kinds, and its thread word."""
 
     __slots__ = ("path", "types", "id", "out_names", "out_kinds", "refused", "result_object", "result_type",
-                 "json_outputs", "accept", "lists", "list_outputs", "sparse_outputs", "star",
+                 "json_outputs", "lists", "list_outputs", "sparse_outputs", "star",
                  # lane wire-gen (docs/plans/WIRE_WAVE1_CONTRACT.md G2): the result class, decoded texts, json_text
                  # params, state outputs
                  "result_class", "texts", "json_text", "states", "ints_exact",
@@ -6145,12 +6146,11 @@ class _Function:
                  # first `_Function`): whether each output is a plain dst-written array, decided once in `resolve`
                  "plain")
 
-    def __init__(self, path, types, result_object=False, json_outputs=(), dtypes=None, lists=None,
+    def __init__(self, path, types, result_object=False, json_outputs=(), lists=None,
                  list_outputs=None, sparse_outputs=(), star=None, result_class=None, texts=None, json_text=(),
                  states=None, ints_exact=(), follows=None, by_key=(), nested_outputs=(), python_result=None,
                  forms=None, fn_forms=None, sizes_outputs=()):
-        """ABI 11 (lane W2-GEN): `dtypes` {array: its manifest dtype names} (the dtypes passed by pointer as they are;
-        an array not named takes the four core reals); `lists` {array: "list" | "named"} (an ARRAY LIST: the caller
+        """ABI 11 (lane W2-GEN): `lists` {array: "list" | "named"} (an ARRAY LIST: the caller
         gives a sequence of arrays, or a dict of them for "named"; the key is repeated once per item, or
         "<array>.<name>"); `list_outputs` {output: the prefix of its fields} (lane adapters-thin: "<output>.", the core's
         "<output>.<i>" fields of a list, per-item or split_by output); `sizes_outputs` the outputs the core cuts by and
@@ -6162,7 +6162,6 @@ class _Function:
         self.result_object = result_object
         # the outputs whose U8 bytes are a JSON document (the manifest's output "text": "json"): returned decoded
         self.json_outputs = frozenset(json_outputs)
-        self.accept = {k: _accept_of(names) for k, names in (dtypes or {}).items()}
         self.lists = dict(lists or {})
         self.list_outputs = dict(list_outputs or {})
         self.sparse_outputs = frozenset(sparse_outputs)
@@ -6232,35 +6231,16 @@ class _Function:
         return self
 
 
-def _accept_of(names):
-    """The dtype words a function array is passed in as it is, from its manifest dtype names: an array that takes a
-    core real takes all four by pointer, as before ABI 11 (the core reads them), plus the new dtypes it names; an
-    array of new dtypes only (a complex-only argument) takes those, so a real input is converted once into them."""
-    codes = tuple(_DTYPE_NAMES[n] for n in names if n in _DTYPE_NAMES)
-    if not codes or any(c in _CORE_REALS for c in codes):
-        return _CORE_REALS + tuple(c for c in codes if c not in _CORE_REALS)
-    return codes
-
-
-def _function_array(a, key, accept=_CORE_REALS):
+def _function_array(a, key):
     """One array of a function or of a method's array block as the core takes it: (_In, rank, shape). A number is
     rank 0; text labels one TEXT buffer; a sparse matrix its descriptor. Any other array, of any rank, is its strided
     descriptor: the core admits a dense one by pointer and converts any other once (a function's in
     core/function_call.mojo `_strided_views`; a method block's entry and a label set's sample in
     core/member_array_block.mojo `_admit_entry` / core/member_call_forms.mojo `member_call_label_sets`, lane core11 R3).
     (lane py-thin, core10 M3: the rank > 2 dense branches deleted; lane last-py, core11 R3: the `block` argument and
-    its dense-pointer / memoryview / numpy-copy tail deleted.) A bfloat16 array (ml_dtypes' dtype, which numpy has
-    not) is passed by pointer as BF16 where the array takes it (`accept`)."""
-    if DTYPE_BF16 in accept and getattr(getattr(a, "dtype", None), "name", None) == "bfloat16" \
-            and hasattr(a, "__array_interface__"):
-        if not a.flags.c_contiguous:
-            raise ValueError("%s: a bfloat16 array is passed by pointer in C order (not converted here)" % key)
-        return (_In(a.__array_interface__["data"][0], a.shape[0] if a.ndim else 1, 1, DTYPE_BF16, a, False, a.ndim),
-                a.ndim, tuple(a.shape))
-    if DTYPE_BF16 in accept and isinstance(a, Array) and a.typestr == _TYPESTR[DTYPE_BF16]:
-        # glue (doors-device-audit): this package's own Array of bfloat16 bits ("<u2", always C-contiguous) by pointer
-        # as BF16, where the array takes it (array_reduce: the Array's reductions, as the old door took "<u2")
-        return (_In(a.address, a.shape[0] if a.ndim else 1, 1, DTYPE_BF16, a, False, a.ndim), a.ndim, tuple(a.shape))
+    its dense-pointer / memoryview / numpy-copy tail deleted.) A bfloat16 array (ml_dtypes' dtype, or this package's
+    own Array of bfloat16 words) is described as BF16 like any other array (`_strided_in`); the core takes it where the
+    array takes BF16 and lays any layout out once (core12, last-py N3: the two BF16 branches here deleted)."""
     if _is_int(a) or _is_real(a) or _is_bool(a):
         code = DTYPE_I64 if (_is_int(a) and not _is_bool(a)) else DTYPE_F64
         cell = (c_int64 if code == DTYPE_I64 else c_double)(a)
@@ -6336,7 +6316,6 @@ def _function_call(f, arrays, values, outs=()):
             # (lane wiring-core, parity-main G08 W1: a dict or result object given for the array is read at its field:
             # woe_binning's result given as woe_transform's binning, as origin/main read `_binning`; layout only)
             a = a[fr] if isinstance(a, dict) else getattr(a, fr)
-        accept = f.accept.get(key, _CORE_REALS)
         form = f.lists.get(key)
         if form == "per_key":
             # glue (lane thin5-core, D3; was `_per_key`): a dict of arrays goes as its named items "<array>.<key>"; the
@@ -6369,7 +6348,7 @@ def _function_call(f, arrays, values, outs=()):
                 # is an entry with NULL data; the core refuses it in the list's words (`function_list_none_items`)
                 found, rank, shape = _NO_IN, 0, ()
             else:
-                found, rank, shape = _function_array(item, item_key, accept)
+                found, rank, shape = _function_array(item, item_key)
             akeys.append(item_key.encode("utf-8"))
             ins.append(found)
             ranks.append(rank)
@@ -6872,25 +6851,6 @@ def _nested_output(result, name):
     Python numbers, a mapping a dict). Only this output's fields are read. Layout only."""
     made = _nest_flat(_result_fields(result, None, name))
     return made.get(name) if isinstance(made, dict) else made
-
-
-def _list_fields(result, prefix):
-    """A METHOD's list output (`_named`'s variadic output spec): its fields "<prefix><i>" in index order, as a list; a
-    named list's per-item fields ("<prefix><item name>") as a dict {name: value} in the RESULT's order. (lane last-py:
-    a function's list outputs are the core's nested answer now, `_nested_output`; this reader stays for the method form
-    only, core10 K-designs: the member RESULT declares no "@nesting" for it yet.)"""
-    indexed, named = [], {}
-    for name in _result_names(result):
-        if not name.startswith(prefix):
-            continue
-        rest = name[len(prefix):]
-        if rest.isdigit():
-            indexed.append((int(rest), name))
-        else:
-            named[rest] = _result_field(result, name)
-    if named and not indexed:
-        return named
-    return [_result_field(result, name) for _i, name in sorted(indexed)]
 
 
 #: a sparse output's parts (CSR), field NAME.<part>
