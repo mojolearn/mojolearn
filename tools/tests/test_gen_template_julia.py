@@ -50,8 +50,11 @@ def estimator(name="Est", methods=None, params=None, attributes=None, **kw):
 
 def manifest(estimators, functions=None, **kw):
     m = {"schema_hash": 7, "abi_version": 11, "package_version": "0.9.2",
-         "value_kinds": {"None": 0, "int": 1, "float": 2, "array": 6, "integers": 11, "texts": 12},
-         "value_flags": {"lent": 256, "strided": 64}, "inputs": {"y": 1}, "outputs": {"rows": 0, "result": 3}, "roles": {"values": 0},
+         # (every word src/runtime.jl reads by name: render's runtime_names_check fails a manifest without one)
+         "value_kinds": {"None": 0, "int": 1, "float": 2, "array": 6, "integers": 11, "texts": 12, "bool": 3,
+                         "str": 4, "tuple": 5, "list": 5, "dict": 7, "estimator": 8, "estimator_list": 9},
+         "value_flags": {"lent": 256, "strided": 64}, "inputs": {"y": 1, "sparse": 4096},
+         "outputs": {"rows": 0, "result": 3, "scalar": 2}, "roles": {"values": 0},
          "estimator_list_words": {"drop": -1, "passthrough": -2}, "classes_labels": -1,
          "estimators": estimators, "functions": functions or [], "constants": []}
     m.update(kw)
@@ -97,6 +100,42 @@ def test_two_core_methods_of_one_julia_name_fail_generation_and_public_taken_kee
     offered, _ = jt.julia_offered(plans)
     names = [jt.method_name(m) for m in offered[0]["offered_methods"] if not m.get("julia_hidden")]
     assert names.count("forward") == 1 and "forward_tensor" in names
+    # (audit) two core methods that would take one Julia generic on one type fail GENERATION, naming both
+    a = method("score_a", python_name="score_both")
+    b = method("score_b", python_name="score_both")
+    try:
+        render(manifest([estimator(methods=[fit(), a, b])]))
+    except ValueError as why:
+        assert "score_a" in str(why) and "score_b" in str(why)
+    else:
+        raise AssertionError("two core methods of one Julia generic rendered")
+
+
+def test_generic_of_names_every_method_whose_julia_name_is_not_its_core_name():
+    # (audit) the member-case runner called a method by its core name and SKIPPED MCMC's fit (run!): the generated
+    # table gives the Julia function of every renamed method; a method of its own name (or name!) is not listed
+    run = fit(python_name="run")
+    text = estimators_text(manifest([estimator(methods=[run, method("predict")])]))
+    assert 'const _GENERIC_OF = Dict{Tuple{String,String},Any}(("Est", "fit") => run!)' in text
+
+
+def test_runtime_names_check_fails_a_name_the_package_does_not_define():
+    # (audit) src/runtime.jl read _VALUE_STRIDED and nothing defined it (UndefVarError at every construction): every
+    # constant-like name of the runtime's code, and every manifest-table word it reads, must exist, or generation fails
+    man = manifest([estimator()])
+    plans = jt.plan.build_plans(man)
+    files = render(man)
+    runtime = {"src/runtime.jl": 'f(x) = x | _VALUE_STRIDED | _VALUE.array  # _NOT_CODE in a comment\n"_NOR_IN_TEXT"\n'}
+    jt.runtime_names_check(plans, files, runtime)
+    for bad, word in (("g(x) = x | _VALUE_UNDEFINED_WORD\n", "_VALUE_UNDEFINED_WORD"),
+                      ("g(x) = _OUTPUT.no_such_output\n", "no_such_output"),
+                      ("const _VALUE_STR = Int64(99)\n", "_VALUE_STR")):
+        try:
+            jt.runtime_names_check(plans, files, {"src/runtime.jl": bad})
+        except ValueError as why:
+            assert word in str(why), why
+        else:
+            raise AssertionError("runtime text %r passed" % bad)
 
 
 def test_model_fields_carry_lent_and_no_estimator_name_list():

@@ -66,6 +66,8 @@ offered without a fit) and `julia_method_reason` (this runtime's forms, read fro
 with a manifest method (`julia_call`, `julia_method_reason`, `method_types`, `slot_keywords`) make its plan first.
 """
 import json
+import re
+from pathlib import Path
 
 from adapter_templates import names
 from adapter_templates import plan
@@ -544,6 +546,7 @@ def julia_offered(plans):
         estimators.append(dict(e, offered_methods=list(e["methods"])))
     out = []
     seen = {}
+    named_seen = {}
     top_constants = {identifier(c["name"], "constant") for c in plans["constants"] if not c["module"]}
     for e in estimators:
         jname = identifier(e["name"], "estimator")
@@ -558,6 +561,12 @@ def julia_offered(plans):
             except Refused as why:
                 left.append((e["name"], None, "Julia: %s" % why))
                 continue
+            # (audit: two entries of one class and one constructor name would define one `ctor(::Type{cls}; ...)`
+            # twice: precompilation refuses the module; generation fails here instead)
+            if (named[0], ctor) in named_seen:
+                raise ValueError("julia_template: %s and %s are both the Julia constructor %s(::Type{%s}; ...)"
+                                 % (named_seen[(named[0], ctor)], e["name"], ctor, named[0]))
+            named_seen[(named[0], ctor)] = e["name"]
             out.append(dict(e, julia_name=None, named_ctor=(named[0], ctor), named_core=named[1],
                             offered_methods=[], offered_attributes=[]))
             continue
@@ -633,11 +642,16 @@ def julia_offered(plans):
         # one Julia name on one type either overwrite each other (the same signature: precompilation refuses the
         # module) or one silently takes the other's calls (different arities); a manifest that would do so fails
         # GENERATION here, naming both, never the package load
+        # (audit: a protocol method takes its Base function's place in the same table: two methods of one protocol on
+        # one type, Base.getindex twice, overwrite each other as two generics of one name do)
         generic = {}
         for m in keep:
-            if m.get("protocol") or m.get("julia_hidden"):
+            if m.get("julia_hidden"):
                 continue
-            g = ("Base." if m.get("julia_base") else "") + method_name(m)
+            if m.get("protocol"):
+                g = PROTOCOLS[m["protocol"]][0]
+            else:
+                g = ("Base." if m.get("julia_base") else "") + method_name(m)
             if g in generic:
                 raise ValueError("julia_template: %s: the core methods %s and %s are both offered as the Julia method "
                                  "%s(model::%s, ...): one would overwrite the other (give one its core name: plan "
@@ -763,6 +777,61 @@ def constant_doc(c):
     return " ".join([doc_line(c["doc"])] + renamed_doc(c["name"], "constant"))
 
 
+#: the named word tables of src/constants_generated.jl: (the Julia constant, the plans' "words" key)
+WORD_TABLES = (("_VALUE", "value_kinds"), ("_INPUT", "inputs"), ("_OUTPUT", "outputs"), ("_ROLE", "roles"),
+               ("_LIST_WORDS", "estimator_list_words_stated"))
+#: the hand-written files whose names the generated files must define (`runtime_names_check`)
+RUNTIME_FILES = ("src/runtime.jl", "src/Mojolearn.jl")
+REPO = Path(__file__).resolve().parents[3]
+# a Julia string ("""...""", "...") or char literal, or a comment (#= ... =#, # ...), matched left to right so that a
+# `#` inside a string is the string's and a quote inside a comment the comment's
+_JULIA_NOT_CODE = re.compile(r'"""[\s\S]*?"""|"(?:[^"\\\n]|\\.)*"|\'(?:[^\'\\\n]|\\.)\'|#=[\s\S]*?=#|#[^\n]*')
+# a constant-like name: a leading-underscore upper-case word (_VALUE_STRIDED, _OP_FIT, _DTYPE_F32), MOJOLEARN_* and
+# SCHEMA_HASH; not after a `.` (a field) and not a mixed-case type (_Method)
+_JULIA_CONSTANT = re.compile(r"(?<![\w.])(_[A-Z][A-Z0-9_]*|MOJOLEARN_[A-Z0-9_]+|SCHEMA_HASH)(?![\w(])")
+_JULIA_WORD_FIELD = re.compile(r"(?<![\w.])(%s)\.([A-Za-z_]\w*)" % "|".join(jl for jl, _ in WORD_TABLES))
+_JULIA_RUNTIME_WORD = re.compile(r"(?m)^const _VALUE_([A-Z0-9_]+) = Int64\((-?\d+)\)")
+
+
+def julia_code(text):
+    """Julia source with its strings, char literals and comments blanked (their names are prose, not references)."""
+    return _JULIA_NOT_CODE.sub(lambda m: '""' if m.group(0)[:1] in "\"'" else " ", text)
+
+
+def runtime_names_check(plans, files, runtime_texts=None):
+    """GENERATION FAILS (lane fix-julia-r audit, 2026-12-10) when the hand-written runtime names a constant that neither
+    it nor the generated files define, or a word of a manifest table the manifest lacks. Round 5: src/runtime.jl read
+    `_VALUE_STRIDED` and nothing defined it, so every construction threw UndefVarError at run time; a check of one name
+    finds only that one. Here every constant-like name the runtime's CODE uses (`_JULIA_CONSTANT`, its strings and
+    comments blanked) must be assigned somewhere in the package, every `_VALUE.x` / `_INPUT.x` / `_OUTPUT.x` /
+    `_ROLE.x` / `_LIST_WORDS.x` field it reads must be a key of the manifest's table, and every `const _VALUE_<X> =
+    Int64(n)` the runtime writes by hand for a manifest value kind or flag must equal the manifest's word.
+    `runtime_texts`: {path: text} in place of the package's files (a test)."""
+    if runtime_texts is None:
+        runtime_texts = {p: (REPO / PKG / p).read_text(encoding="utf-8") for p in RUNTIME_FILES}
+    code = {p: julia_code(t) for p, t in runtime_texts.items()}
+    every = "\n".join(list(code.values()) + [julia_code(t) for t in files.values()])
+    defined = set(re.findall(r"(?<![\w.])(_[A-Z][A-Z0-9_]*|MOJOLEARN_[A-Z0-9_]+|SCHEMA_HASH)\s*(?:::[^=\n]*)?=(?!=)",
+                             every))
+    problems = []
+    for path, text in sorted(code.items()):
+        for name in sorted(set(_JULIA_CONSTANT.findall(text)) - defined):
+            problems.append("%s names %s, which neither it nor the generated files define" % (path, name))
+        tables = {jl: plans["words"][key] or {} for jl, key in WORD_TABLES}
+        for table, key in sorted(set(_JULIA_WORD_FIELD.findall(text))):
+            if key not in tables[table]:
+                problems.append("%s reads %s.%s: the manifest's table has no word %s" % (path, table, key, key))
+        stated = plans["words"]["stated"]
+        manifest_words = dict(stated.get("value_flags") or {}, **(stated.get("value_kinds") or {}))
+        for name, value in _JULIA_RUNTIME_WORD.findall(runtime_texts[path]):
+            word = manifest_words.get(name.lower())
+            if word is not None and int(word) != int(value):
+                problems.append("%s: _VALUE_%s = %s, the manifest's %s is %s" % (path, name, value, name.lower(), word))
+    if problems:
+        raise ValueError("julia_template: the runtime and the manifest disagree (fix the template's emitter or the "
+                         "runtime, never a generated file):\n  " + "\n  ".join(problems))
+
+
 def constants_jl(plans):
     functions, _ = julia_functions(plans)
     constants, left = julia_constants(plans, functions)
@@ -777,11 +846,7 @@ def constants_jl(plans):
             "built from the same (checked when the package loads).\"\"\"",
             "const SCHEMA_HASH = %d" % words["schema_hash"],
             "const _ABI_VERSION = %d" % words["abi_version"],
-            "const _VALUE = %s" % named_words(words["value_kinds"]),
-            "const _INPUT = %s" % named_words(words["inputs"]),
-            "const _OUTPUT = %s" % named_words(words["outputs"]),
-            "const _ROLE = %s" % named_words(words["roles"]),
-            "const _LIST_WORDS = %s" % named_words(words["estimator_list_words_stated"]),
+            ] + ["const %s = %s" % (jl, named_words(words[key])) for jl, key in WORD_TABLES] + [
             "# ABI 11 (decision (q)): the LENT flag or-ed into an ARRAY / INTEGERS value's kind at construction and",
             "# set_params! (0: a manifest without it), and the Mojolearn version the package was generated for",
             "const _VALUE_LENT = Int64(%d)" % int(words["value_lent"]),
@@ -1447,6 +1512,24 @@ def estimators_jl(plans):
     out += body
     out.append("# every slot, read once by __init__ (src/Mojolearn.jl)")
     out.append("const _METHODS = _Method[%s]" % ", ".join(slots))
+    # lane fix-julia-r audit: the Julia function of every offered method whose name is not its core name (+ "!" for a
+    # fit): MCMC's fit is `run!`, a reserved word's method takes "_", a Base name extends Base's function, a protocol
+    # is Base's (`:call`: the model itself). Data only (no call of the package reads it): the member-case runner
+    # (test/member_cases.jl `mc_method`) calls a case's method by this table, never skips it for its name
+    renamed = []
+    for e in estimators:
+        for m in e["offered_methods"]:
+            if m.get("julia_hidden"):
+                continue
+            if m.get("protocol"):
+                f = PROTOCOLS[m["protocol"]][0]
+                f = ":call" if f == "(model)" else f
+            else:
+                f = ("Base." if m.get("julia_base") else "") + method_name(m)
+                if f in (m["name"], m["name"] + "!"):
+                    continue
+            renamed.append("(%s, %s) => %s" % (jl_string(e["name"]), jl_string(m["name"]), f))
+    out.append("const _GENERIC_OF = Dict{Tuple{String,String},Any}(%s)" % ", ".join(renamed))
     # (lane W2-GEN: no estimator-name list: the class of a model the core hands back is the core's answer,
     # mojolearn_estimator_class)
     out.append("# the model fields the name rule kept attributes off (MODEL_FIELDS); src/Mojolearn.jl compares them with")
@@ -1776,6 +1859,8 @@ def render(manifest, conformance, function_conformance=None):
     gen_adapters.py hands it over (its cases inline); None renders no function case. The manifest is read once, by
     plan.build_plans; everything below renders plans."""
     plans = plan.build_plans(manifest, conformance, function_conformance)
-    return {PKG + "/src/constants_generated.jl": constants_jl(plans),
-            PKG + "/src/estimators_generated.jl": estimators_jl(plans),
-            PKG + "/src/functions_generated.jl": functions_jl(plans)}
+    files = {PKG + "/src/constants_generated.jl": constants_jl(plans),
+             PKG + "/src/estimators_generated.jl": estimators_jl(plans),
+             PKG + "/src/functions_generated.jl": functions_jl(plans)}
+    runtime_names_check(plans, files)
+    return files
