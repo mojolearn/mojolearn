@@ -577,21 +577,14 @@ end
 end
 
 function m = case_fit(c, m, X, y, extra)
-% EVERY FIT OF A CASE: the case's X-less partial fit first (before_fit), then the fit with the case's fit keywords
-% and `extra` (name-value pairs)
+% EVERY FIT OF A CASE: the case's X-less partial fit first (before_fit: the entry's before_fit_method, AutoARIMA's
+% 'search', called by its name; lane last-g2: was a scan of the methods for the PARTIAL_FIT op and the no-X bit), then
+% the fit with the case's fit keywords and `extra` (name-value pairs)
 if ~isempty(c.before_fit)
     s = mojolearn.Model.schema_of(c.estimator);
-    I = mojolearn.Model.consts().inputs;
-    done = false;
-    for k = 1:numel(s.method_names)
-        core = mojolearn.Model.core_method(c.estimator, s.method_names{k});
-        if core(1) == mojolearn.Model.OP_PARTIAL_FIT && bitand(core(3), I.no_x)
-            m.apply(s.method_names{k});
-            done = true;
-            break;
-        end
-    end
-    check(done, 'its case runs an X-less partial fit first, and MATLAB offers none');
+    check(any(strcmp(s.method_names, c.before_fit)), ...
+          sprintf('its case runs %s first, and MATLAB does not offer it', c.before_fit));
+    m.apply(c.before_fit);
 end
 args = [{'X', X, 'y', y}, reshape(c.fit_keywords.', 1, []), extra];
 m.apply('fit', args{:});
@@ -2897,8 +2890,8 @@ for k = 1:numel(R.E)  % driver-loop: over the estimator records (once per sessio
     end
     c.construct = construct;
     c.fit_keywords = fit_kw;
-    c.before_fit = g(e, 'before_fit', '');
-    if isempty(c.before_fit), c.before_fit = ''; end
+    c.before_fit = '';
+    if ~isempty(g(e, 'before_fit', '')), c.before_fit = g(e, 'before_fit_method', ''); end
     c.unknown_keyword = g(e, 'unknown_keyword', '');
     c.labels = isequal(g(e, 'labels', false), true);
     c.targets = g(e, 'targets', 0);

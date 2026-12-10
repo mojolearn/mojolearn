@@ -105,8 +105,8 @@ const _TREE_BYTES = Int64(24)
 const _TREE_BIGINT = Int64(25)
 const _TREE_RECORD = Int64(26)
 const _TREE_OTHER = Int64(27)
-# (MOJOLEARN_VALUE_BASE1: or-ed into a TREE (explicit folds: their rows count from 1) or a value of positions; the core
-# shifts them once. ABI 15, lane adapters-thin K7: the core recognises explicit folds in a TREE; no folds words here)
+# (MOJOLEARN_VALUE_BASE1: or-ed into a TREE (explicit folds: their rows count from 1) or model[i]'s index (`_From1`);
+# the core shifts them once. ABI 15, lane adapters-thin K7: the core recognises explicit folds in a TREE; no folds words here)
 const _VALUE_BASE1 = Int64(512)
 # (MOJOLEARN_VALUE_BOOLS, lane wiring-rows: or-ed into INTEGERS, a boolean mask's 0 / 1; never shifted by BASE1)
 const _VALUE_BOOLS = Int64(128)
@@ -585,13 +585,13 @@ function set_attribute!(m::Estimator{N}, name::AbstractString, value) where {N}
     h = _live(m)
     a = _array_arg(value, String(name))
     d = a.data
-    # (a dense Vector is the core's 1 x n row, as a rank-1 descriptor reads; a described value's shape is its own)
-    rows, cols = a.rank == 1 ? (Int64(1), a.rows) : (a.rows, a.cols)
+    # (described: the core reads the shape from the descriptor, a rank-1 value as its 1 x n row; lane last-g2: the
+    # dense Vector's 1 x n words here deleted with the dense path)
     _serially(m) do
         GC.@preserve d begin
             _check("estimator_set_attribute",
                    ccall(_fp_estimator_set_attribute[], Int64, (Cstring, Int64, Cstring, Ptr{Cvoid}, Int64, Int64, Int64),
-                         String(N), h, name, _ptr(a), rows, cols, a.dtype))
+                         String(N), h, name, _ptr(a), a.rows, a.cols, a.dtype))
         end
     end
     return m
@@ -625,8 +625,8 @@ _param_names(::Type) = ()
 _tree_params(::Type) = ()
 _attribute_names(::Type) = ()
 _methods(::Type) = ()
-# lane W2-GEN: the names of an estimator's parameters that are positions (the library applies the base: `_model`,
-# `_base1!`); its "compose" attributes. (thin6-g2: `_positions`, the attributes `_from0` mapped, and `_model_file`, the
+# lane W2-GEN: the names of an estimator's parameters that are positions (the library applies the base: `_model`;
+# read here by set_params!'s lending and by the test runners); its "compose" attributes. (thin6-g2: `_positions`, the attributes `_from0` mapped, and `_model_file`, the
 # adapter's model-file refusal, are deleted: the core refuses a save or load of a class without model files.)
 _position_params(::Type) = ()
 const _NO_COMPOSES = Dict{String,Tuple{Vector{Pair{Symbol,String}},Vector{Pair{Symbol,String}}}}()
@@ -1035,15 +1035,21 @@ function _with_named(f, v::_Named)
     end
 end
 
-# The named values of keywords: a value not given (`_UNSET`) is not sent; `nothing` is sent as None. `positions`: the
-# names whose values are positions (counted from 1 here, sent as given with MOJOLEARN_VALUE_BASE1: `_base1!`).
-function _keywords(kwargs, types::Dict{String,String}, positions = ())
+# The named values of keywords: a value not given (`_UNSET`) is not sent; `nothing` is sent as None. A keyword of
+# positions goes as given, from 1: the core takes a 1-based state's method positions from its base (lane last-g2, core11
+# `_call_named_body`; deleted: the `positions` argument and its per-value MOJOLEARN_VALUE_BASE1 mark, `_base1!`).
+# `_From1`: `model[i]`'s index (below).
+function _keywords(kwargs, types::Dict{String,String})
     v = _Named()
     for (k, x) in pairs(kwargs)
         x isa _Unset && continue
         key = String(k)
-        _pack!(v, key, x, get(types, key, ""))
-        key in positions && _base1!(v, x)
+        if x isa _From1
+            _pack!(v, key, x.i, get(types, key, ""))
+            v.kinds[end] |= _VALUE_BASE1
+        else
+            _pack!(v, key, x, get(types, key, ""))
+        end
     end
     return v
 end
@@ -1082,15 +1088,15 @@ end
 # is made with mojolearn_estimator_index_base(state, 1) (`_model`) and every function call sends "__index_base__" 1, so
 # positions arrive 1-based, and "no position" is the core's -1 in every base (Andrew, 2026-12-09, decided item 4):
 # read as written (thin6-g2: `_from0`, its map of the none to `nothing`, is deleted). In: a value of positions is sent
-# as given with MOJOLEARN_VALUE_BASE1 (`_base1!`; -1: the core's none). A Bool (a mask) is not a position and is passed
-# as it is.
+# as given, from 1 (-1: the core's none); the core takes the positions of a construction, set_params!, a method's
+# keywords and a function's values from the base (lane last-g2: the per-value MOJOLEARN_VALUE_BASE1 mark of a method
+# keyword, `_base1!`, deleted). A Bool (a mask) is not a position and is passed as it is.
 
-# The value just packed for `key` is 1-based positions: MOJOLEARN_VALUE_BASE1 on its kind (a Bool or a Bool mask
-# never: it is no position). The core takes 1 off once.
-function _base1!(v::_Named, x)
-    (x isa Bool || x isa AbstractArray{Bool} || x === nothing) && return v
-    v.kinds[end] |= _VALUE_BASE1
-    return v
+# `model[i]`'s index i, given from 1 and sent with MOJOLEARN_VALUE_BASE1 (the core takes 1 off once; 0 and below are
+# refused in its words): the getitem keyword (ParameterGrid's `ind`) is not a param the schema marks positions, so the
+# core's base does not reach it (lane last-g2: was `i - 1` here, an index shifted in the adapter)
+struct _From1
+    i::Int64
 end
 
 # ---- construction
@@ -1377,21 +1383,18 @@ end
 
 # ---- arrays (THE COPY RULE; ABI 14, lane adapters2: core-admission rows 1-3)
 #
-# An array is passed BY POINTER, never copied here, when the core reads it as it is: a matrix of Float32, Float64,
-# Int32 or Int64 whose memory is dense, column-major (a Matrix, a unit-stride view of whole columns) with
-# MOJOLEARN_LAYOUT_COLUMN_MAJOR or row-major (a PermutedDimsArray(M, (2, 1)), a transpose of a Matrix) as it is; a dense
-# Vector of an accepted eltype. ANY OTHER array (another eltype: Bool, Float16, Int8, Int16, UInt16, UInt32, UInt64,
-# complex; a strided view, a rank the argument does not take, a rank-3 X) is DESCRIBED (`_describe`): its address,
-# dtype word, rank, extents and byte strides in one mojolearn_strided, passed where the dense pointer goes with
-# MOJOLEARN_LAYOUT_STRIDED. The core refuses a rank in its words and converts once. An array with no strided memory of
+# Every array is DESCRIBED (`_describe`), never copied here: its address, dtype word, rank, extents and byte strides in
+# one mojolearn_strided, passed where the array goes with MOJOLEARN_LAYOUT_STRIDED. The core takes a dense one of a
+# dtype it reads by pointer (a Matrix column-major, a PermutedDimsArray(M, (2, 1)) row-major, a dense Vector), converts
+# any other (another eltype: Bool, Float16, Int8, Int16, UInt16, UInt32, UInt64, complex; a strided view) once, and
+# refuses a rank in its words (lane last-g2: the dense pointer beside it deleted). An array with no strided memory of
 # its own (a range, a BitArray, a lazy or sparse matrix without the extension) is laid out once by `collect` (its own
 # eltype: that is its layout, as numpy.asarray is a Python list's). A Julia DateTime array is described as it is:
 # MOJOLEARN_DTYPE_DATETIME milliseconds from Rata Die day 0 (MOJOLEARN_STRIDED_EPOCH_RATA_DIE); the core shifts the
 # epoch once (lane adapters-cost round 2: `_ns` deleted). (Deleted: the Float64 / Int64 / row-major copies, the
 # "must be a matrix" refusals, the rank-3 permuting copy.)
 
-const _CoreReal = Union{Float32,Float64,Int32,Int64}
-
+# (the sparse extension's dtype words of its vectors)
 _code(::Type{Float32}) = _DTYPE_F32
 _code(::Type{Float64}) = _DTYPE_F64
 _code(::Type{Int32}) = _DTYPE_I32
@@ -1461,7 +1464,8 @@ function _described(A::AbstractArray, arg::AbstractString)
     N = ndims(A)
     rows = N >= 1 ? Int64(size(A, 1)) : Int64(1)
     cols = N >= 3 ? Int64(size(A, 2) * size(A, 3)) : N >= 2 ? Int64(size(A, 2)) : Int64(1)
-    return _Arr(d, rows, cols, _LAYOUT_STRIDED, false, Int64(N))
+    # (copied: `_describe` laid the array out once, so the descriptor is not of the caller's memory: `_inout`)
+    return _Arr(d, rows, cols, _LAYOUT_STRIDED, d.keep !== A, Int64(N))
 end
 
 function _type(code::Integer)
@@ -1484,10 +1488,7 @@ struct _Arr
 end
 _Arr(data, rows, cols, dtype, copied) = _Arr(data, rows, cols, dtype, copied, Int64(2))
 const _NO_ARR = _Arr(nothing, 0, 0, _DTYPE_F32, false, 0)
-const _CORE_CODES = (_DTYPE_F32, _DTYPE_F64, _DTYPE_I32, _DTYPE_I64)
-# the dtypes a "given" X travels in as it is (the manifest's input dtype "given": the member reads the caller's dtype)
-const _GIVEN_CODES = (_DTYPE_F32, _DTYPE_F64, _DTYPE_I32, _DTYPE_I64, _DTYPE_U8, _DTYPE_U32, _DTYPE_I8, _DTYPE_C64,
-                      _DTYPE_C128)
+const _CORE_CODES = (_DTYPE_F32, _DTYPE_F64, _DTYPE_I32, _DTYPE_I64)  # (an output's: `_form_array`, attributes)
 
 _data_ptr(::Nothing) = C_NULL
 _data_ptr(A::Array) = Ptr{Cvoid}(pointer(A))
@@ -1515,37 +1516,20 @@ end
 # it is asked of its parent here, without raising; its pointer is its parent's (_data_ptr).
 _strides(X::PermutedDimsArray) = _strides(parent(X)) === nothing ? nothing : strides(X)
 
-# An array argument: by its dense pointer when the core reads it as it is (an eltype word in `accept`, a rank in `ranks`,
-# dense memory: a vector of stride 1; a matrix column-major (MOJOLEARN_LAYOUT_COLUMN_MAJOR, for the four core reals and
-# complex64, the header's words) or row-major), else DESCRIBED (`_described`: the core refuses the rank in its words and
-# converts once). A number is a rank-0 array and a Tuple its elements (their layout); any other value has no memory to
-# describe and is refused here.
-function _array_arg(A, arg::AbstractString; accept = _CORE_CODES, ranks = (1, 2))
+# An array argument: DESCRIBED, always (`_described`; lane last-g2, py-thin's one form): the core admits a dense array of
+# a dtype it reads BY POINTER from the descriptor (a column-major matrix with its layout bit, as the old dense pointer
+# went), converts any other once, and refuses a rank or a dtype in its words. A number is a rank-0 array and a Tuple its
+# elements (their layout); any other value has no memory to describe and is refused here. (Deleted, lane last-g2: the
+# dense-pointer branch beside the describer, its `accept` dtypes and `ranks`, which core11 made unnecessary: X of any
+# rank, y, sample_weight, a block entry, a label set and a function array are all admitted from their descriptor.)
+function _array_arg(A, arg::AbstractString)
     A isa Number && (A = fill(A))
     A isa Tuple && (A = collect(A))
     A isa AbstractArray || throw(ArgumentError("$arg must be an array; got $(typeof(A))"))
-    N = ndims(A)
-    code = _dword(eltype(A))
-    if N in ranks && code in accept
-        s = _strides(A)
-        if s !== nothing
-            if N == 1 && (s[1] == 1 || length(A) <= 1)
-                return _Arr(A, Int64(length(A)), Int64(1), code, false, Int64(1))
-            elseif N == 2
-                rows, cols = Int64(size(A, 1)), Int64(size(A, 2))
-                if (s[2] == 1 || cols <= 1) && (s[1] == cols || rows <= 1)
-                    return _Arr(A, rows, cols, code, false, Int64(2))
-                elseif (code in _CORE_CODES || code == _DTYPE_C64) && (s[1] == 1 || rows <= 1) &&
-                       (s[2] == rows || cols <= 1)
-                    return _Arr(A, rows, cols, code | _LAYOUT_COLUMN_MAJOR, false, Int64(2))
-                end
-            end
-        end
-    end
     return _described(A, arg)
 end
 
-_weights_arg(w) = _array_arg(w, "sample_weight"; accept = (_DTYPE_F32, _DTYPE_F64), ranks = (1,))
+_weights_arg(w) = _array_arg(w, "sample_weight")
 
 # A SPARSE X (ABI 10, decision (g); capi/mojolearn_core.h `mojolearn_sparse`): one borrowed descriptor of twelve 8-byte
 # words (fifteen with MOJOLEARN_SPARSE_COUNTED, ABI 15: the extension always sets it and the three counts), passed where the dense pointer goes with x_dtype MOJOLEARN_LAYOUT_SPARSE. Julia's standard sparse matrix is
@@ -1748,8 +1732,9 @@ function _x_arg(X, s)
         end
         return _Arr(hold, d.rows, d.cols, _LAYOUT_SPARSE, false, Int64(2))
     end
-    accept = s.x_dtype === :given ? _GIVEN_CODES : s.x_dtype === :C64 ? (_DTYPE_C64,) : _CORE_CODES
-    return _array_arg(X, "X"; accept = accept, ranks = s.x_dtype === :given ? (1, 2) : (2,))
+    # (lane last-g2: X described in every dtype and rank; the core reads the method's dtypes ("given", C64, the core reals)
+    # and ranks from its schema. Deleted: the accepted dtypes and ranks chosen here by `s.x_dtype`)
+    return _array_arg(X, "X")
 end
 
 # The SIZING ask's MOJOLEARN_X_STEPS(t) word (mojolearn_member_output_form has no X): t a rank-3 X's second extent, read
@@ -1764,9 +1749,13 @@ _steps_word(xa::_Arr) = xa.rank == 3 && xa.data isa _Desc ? Int64(xa.data.words[
 # 1 x n Matrix, a row-major PermutedDimsArray of a Float32 Array); before, X was never written and copy=false was
 # silently ignored for the caller's X. scikit-learn's copy=False is "do inplace scaling" where the input allows, so this
 # is the fix. A column-major Float32 Matrix (rows, cols > 1), any other dtype, or copy=true: unchanged (not written).
+# Lane last-g2 (py-thin's `_call` rule): X is always described, so the mark is "the caller's own memory, described,
+# not laid out here"; the core alone decides whether to write it (a float32 X it admits by pointer, C-dense; a column-major
+# or converted X is never written: core/member_host_door.mojo `_write_back`, capi `_call_named_body`). (Deleted: the
+# float32 / Array / PermutedDimsArray tests here, a dtype and layout decision.)
 _inout(xa::_Arr, op::Int64) =
-    (op == _OP_TRANSFORM || op == _OP_INVERSE_TRANSFORM) && xa.dtype == _DTYPE_F32 && !xa.copied &&
-    (xa.data isa Array{Float32} || (xa.data isa PermutedDimsArray && parent(xa.data) isa Array{Float32})) ? _Arr(xa.data, xa.rows, xa.cols, xa.dtype | _ARRAY_INOUT, false, xa.rank) : xa
+    (op == _OP_TRANSFORM || op == _OP_INVERSE_TRANSFORM) && xa.dtype == _LAYOUT_STRIDED && !xa.copied ?
+    _Arr(xa.data, xa.rows, xa.cols, xa.dtype | _ARRAY_INOUT, false, xa.rank) : xa
 
 
 # ---- y AS THE CALLER HOLDS IT (ABI 14, lane adapters2; core-labels-out rows 4-7: capi/mojolearn_core.h
@@ -1793,7 +1782,7 @@ function _y_arg(y)
                                  all(e -> e isa _TextLabel || _missing_label(e), y) && any(e -> e isa _TextLabel, y)))
         return _text_labels_arg(y)
     end
-    return _array_arg(y, "y"; ranks = (1,))
+    return _array_arg(y, "y")
 end
 
 # The packed TEXT buffer of `labels` (the one copy the C library's text form needs: each value's UTF-8 bytes and a
@@ -1850,12 +1839,12 @@ mutable struct _Method
     # model from an operation that is not a fit, thin6-g2b)
     call::Symbol
     # (lane thin8-g2: `outputs`, the order a RESULT's fields were sorted into, is deleted: the core keeps that order)
-    position_params::Vector{String} # the keywords that are positions (thin6-g2: `positions`, the outputs `_from0`
-                                    # mapped, is deleted)
+    position_params::Vector{String} # the keywords that are positions: the test runners' list (the core shifts them
+                                    # by the state's base, lane last-g2; thin6-g2: `positions` deleted)
     result_object::Vector{String}   # Python's result object: these attributes are read and returned after the call
     # (lane adapters-thin K6: `nested` deleted: a "nested_result" RESULT arrives with dotted names, nested by
     # `_result_value`)
-    x_dtype::Symbol                # :given (X in its own dtype; a DateTime X as nanoseconds), :C64, or :core
+    # (lane last-g2: `x_dtype`, the dtypes `_x_arg` chose X's pointer by, deleted: X is always described)
     # lane wire-gen (ABI 13): a method of the RICH form (`_call_rich`: C54 array block, C55 outputs, C59 admit), or
     # nothing (every other method keeps its form)
     rich::Any
@@ -1872,12 +1861,12 @@ mutable struct _Method
     xform::Bool
 end
 _Method(estimator, name, shape, types; call::Symbol = :core,
-        position_params = String[], result_object = String[], x_dtype::Symbol = :core,
+        position_params = String[], result_object = String[],
         rich = nothing, sparse_out::Bool = false, rich_kw = nothing, array_kw = String[], x_table::Bool = false,
         xform::Bool = false) =
     _Method(estimator, name, shape, types, 0, 0, 0, 0, -1, 0, -1, "mojolearn: the package is not loaded", call,
             String[p for p in position_params],
-            String[a for a in result_object], x_dtype, rich, sparse_out, rich_kw, String[a for a in array_kw],
+            String[a for a in result_object], rich, sparse_out, rich_kw, String[a for a in array_kw],
             x_table, xform)
 
 # lane wire-gen2 (C60 "output" "same" / "csr"): a sparse X's answer from the RESULT's fields (data; indices / indptr /
@@ -2028,7 +2017,7 @@ function _call_rich(m::Estimator, s::_Method, args::Tuple, kwargs, r::_Rich = s.
     if y !== nothing
         ya = _y_arg(y)
     end
-    kw = _keywords(given, s.types, s.position_params)
+    kw = _keywords(given, s.types)
     nout = length(r.outputs)
     words = zeros(Int64, 2 * max(nout, 1))
     dsts = Ptr{Cvoid}[C_NULL for _ in 1:nout]
@@ -2235,7 +2224,7 @@ function _fit!(m::Estimator, s::_Method, X, y, w, kwargs)
     ya = _y_arg(y)
     classes = ya.data === nothing ? Int64(0) : _CLASSES_GIVEN
     wa = w === nothing ? _NO_ARR : _weights_arg(w)
-    kw = _keywords(kwargs, s.types, s.position_params)
+    kw = _keywords(kwargs, s.types)
     # (adapters3, wire6 W6-2: a partial step asks for its warnings; ABI 15, lane old-python-core r2: a WHOLE fit too,
     # so an (n, 1) matrix y for a vector-y method raises its DataConversionWarning; `noticed` set when it left some)
     if s.fit_output == 0 && any(e -> e !== nothing, kw.handles)
@@ -2302,7 +2291,7 @@ function _fit_result!(m::Estimator, s::_Method, X, y, w, kwargs)
     xa = _x_arg(X, s)
     ya = _y_arg(y)
     wa = w === nothing ? _NO_ARR : _weights_arg(w)
-    out = _call!(m, h, _OP_FIT, s.fit_output, xa, ya, wa, _keywords(kwargs, s.types, s.position_params),
+    out = _call!(m, h, _OP_FIT, s.fit_output, xa, ya, wa, _keywords(kwargs, s.types),
                  nothing, 0, 0, nothing, true)
     _after_fit!(m)
     return out
@@ -2384,7 +2373,7 @@ function _apply(m::Estimator, s::_Method, X, y, w, kwargs)
     h = _live(m)
     xa = _inout(_x_arg(X, s), s.op)
     flags = s.query >= 0 ? s.query + 1 : Int64(0)
-    kw = _keywords(s.call === :names ? _names_keywords(kwargs) : kwargs, s.types, s.position_params)
+    kw = _keywords(s.call === :names ? _names_keywords(kwargs) : kwargs, s.types)
     # (lane thin8-g2, core9 item 3: a y the C method does not read, KMeans.score(X, y=None), is sent too: every member
     # entry ignores it as Python does. Deleted: the input-mask test here.)
     ya = _y_arg(y)
@@ -2484,13 +2473,14 @@ _result_object(m::Estimator, s::_Method, _) =
     NamedTuple{Tuple(Symbol.(s.result_object))}(Tuple(attribute(m, a) for a in s.result_object))
 
 # THE PROTOCOL METHODS (the manifest's "protocol": Python's __len__, __iter__, __getitem__) in Julia's own protocol:
-# Base.length, Base.iterate and Base.getindex (generated per estimator). Julia counts from 1, Python (and the core) from
-# 0: model[i] asks for candidate i - 1. A ParameterGrid / ParameterSampler answers a candidate as the positions of its
-# values in each grid entry's list (`choices`), turned back into a Dict of the caller's values (`_grid_candidate`).
+# Base.length, Base.iterate and Base.getindex (generated per estimator). Julia counts from 1: model[i] sends i as given
+# with MOJOLEARN_VALUE_BASE1 (`_From1`) and the core takes 1 off. A ParameterGrid / ParameterSampler answers a candidate
+# as the positions of its values in each grid entry's list (`choices`), turned back into a Dict of the caller's values
+# (`_grid_candidate`).
 _protocol_length(m::Estimator, s::_Method) = Int(_apply(m, s, nothing, nothing, nothing, NamedTuple()))
 
 function _protocol_getindex(m::Estimator, s::_Method, i::Integer)
-    r = _apply(m, s, nothing, nothing, nothing, (ind = Int64(i) - 1,))
+    r = _apply(m, s, nothing, nothing, nothing, (ind = _From1(Int64(i)),))
     grid = _grid_of(m)
     return grid === nothing ? r : _grid_candidate(grid, vec(r.choices))
 end
@@ -3509,29 +3499,22 @@ function _resolve!(f::_Function)
     return f
 end
 
-# One array of a function as the core takes it: (data, rank, shape, dtype). A number is rank 0; a vector rank 1; a
-# matrix rank 2 by the copy rule above (column-major as it is); an array of rank above 2 is ROW-MAJOR for the core: a
-# PermutedDimsArray(A, (N, ..., 1)) over a dense Array of an accepted eltype is passed as its parent, any other is
-# copied once (permutedims). Other eltypes are copied once into Float64 (Int64 for integers).
+# One array of a function (or of a method's array block) as the core takes it: (data, rank, shape, dtype). A number is
+# a rank-0 array; every array is DESCRIBED as Julia holds it (`_describe`), the core admits a dense one by pointer and
+# converts any other once.
 # A bfloat16 eltype: Base has none to name, so it is recognised by its name and size (Core.BFloat16 of Julia 1.11 and
 # later, or BFloat16s.BFloat16): a 2-byte bits type named BFloat16. No package is a dependency for it.
 _is_bf16(::Type{T}) where {T} = isbitstype(T) && sizeof(T) == 2 && nameof(T) === :BFloat16
 _is_bf16(::Any) = false
 
-# ABI 14 (lane adapters2; core-admission rows 1-3): by pointer when the core reads it as it is (a number of a core real;
-# a dense Vector or Matrix of an element type the core takes: the four reals, UInt8, UInt32, Int8, complex, bfloat16;
-# above rank 2 a PermutedDimsArray(A, (N, ..., 1)) over a dense Array, the row-major form), else DESCRIBED (`_describe`:
-# any other element type or layout, a DateTime array in nanoseconds; the core converts once and refuses a dtype the
-# function does not take in its words). A vector of text labels is the TEXT form (one packing copy). (Deleted: the
-# Float64 / Int64 / ComplexF64 / permuting copies.)
-const _POINTER_CODES = (_DTYPE_F32, _DTYPE_F64, _DTYPE_I32, _DTYPE_I64, _DTYPE_U8, _DTYPE_U32, _DTYPE_I8, _DTYPE_C64,
-                        _DTYPE_C128, _DTYPE_BF16)
+# ABI 14 (lane adapters2; core-admission rows 1-3), lane last-g2 (core11 py-thin R3: a block entry and a label set are
+# admitted from their descriptor): DESCRIBED (`_describe`: any element type, layout and rank, a DateTime array as Rata
+# Die milliseconds; the core takes a dense one by pointer, converts any other once and refuses a dtype the function does
+# not take in its words). A vector of text labels is the TEXT form (one packing copy). (Deleted: the Float64 / Int64 /
+# ComplexF64 / permuting copies; lane last-g2: the dense pointers beside the describer, `_POINTER_CODES`, a core real
+# number's one-element array and the PermutedDimsArray parent of rank above 2.)
 function _function_array(a, key::AbstractString)
-    if a isa Number
-        code = _dword(typeof(a))
-        code in _CORE_CODES && return (typeof(a)[a], Int64(0), Int64[], code)
-        a = fill(a)
-    end
+    a isa Number && (a = fill(a))
     a isa Tuple && (a = collect(a))
     if a isa AbstractVector && !(eltype(a) <: Number) && !(eltype(a) <: Dates.DateTime) && !isempty(a) &&
        all(e -> e isa _TextLabel, a)
@@ -3545,15 +3528,6 @@ function _function_array(a, key::AbstractString)
     N = ndims(a)
     N > _RANK_MAX && throw(ArgumentError("$key: an array has at most $_RANK_MAX dimensions"))
     shape = Int64[size(a)...]
-    code = _dword(eltype(a))
-    if code in _POINTER_CODES
-        if N <= 2
-            x = _array_arg(a, key; accept = _POINTER_CODES, ranks = (1, 2))
-            return (x.data, Int64(N), shape, x.dtype)
-        elseif a isa PermutedDimsArray && parent(a) isa Array && typeof(a).parameters[3] == Tuple(N:-1:1)
-            return (parent(a), Int64(N), shape, code)
-        end
-    end
     return (_describe(a, key), Int64(N), shape, _LAYOUT_STRIDED)
 end
 
@@ -3657,7 +3631,13 @@ function _function_call(f::_Function, arrays::NamedTuple, values::NamedTuple, ex
             # an ARRAY LIST (feature 9): the key once per item, in order; a named list: "<key>.<name>" per item
             items = a isa AbstractDict || a isa NamedTuple ? collect(pairs(a)) : collect(a)
             for item in items
-                if item isa Pair
+                if item === nothing
+                    # lane last-g2 (core11 R7, schema "none_item_text"): a `nothing` item goes as an entry with no data
+                    # (rank 1 of 0 elements, nothing read); the core refuses it in the list's words (waverec's
+                    # coefficients) or reads it as its spec says. (Was: refused here as no array, an adapter's words)
+                    push!(akeys, key); push!(adata, nothing); push!(aranks, 1); push!(ashapes, Int64[0])
+                    push!(adtypes, _DTYPE_F64)
+                elseif item isa Pair
                     push_array!(key in f.named ? "$key.$(first(item))" : key, last(item))
                 else
                     push_array!(key, item)

@@ -1133,8 +1133,7 @@ def slot_keywords(e, m):
         out.append("result_object = %s" % jl_strings(m["result_object_attributes"]))
     # (lane adapters-thin K6: no "nested" keyword: a nested_result RESULT arrives with dotted names, read nested)
     x = next((i for i in m["inputs"] if i["name"] == "X"), None)
-    if x is not None and x["dtype"] in ("given", "C64"):
-        out.append("x_dtype = :%s" % x["dtype"])
+    # (lane last-g2: no `x_dtype`: the runtime describes every X and the core reads the method's dtypes)
     if m.get("x_table"):
         # lane forms-c (plan TABLE_FORM, method key x_table): X may be a table (a NamedTuple of column vectors), sent
         # as one mojolearn_table with MOJOLEARN_X_TABLE (src/runtime.jl `_table_arg`); any other method refuses one

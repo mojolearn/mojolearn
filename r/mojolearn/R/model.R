@@ -90,7 +90,8 @@ centers <- function(model, ...) UseMethod("centers")
     # MOJOLEARN_FEATURES_VECTOR); the core reads it in the method's vector form (one row or one column) and refuses
     # it, in its words, for a method that takes none, as Python's 1-D X. (Deleted: R's own refusal of every vector X,
     # a difference from Python the inventory found.)
-    if ((is.double(X) || is.integer(X) || is.logical(X)) && is.null(dim(X)) && !inherits(X, "integer64") &&
+    if ((is.double(X) || is.integer(X) || is.logical(X) || is.complex(X)) && is.null(dim(X)) &&
+        !inherits(X, "integer64") &&
         !is.factor(X)) {
       return(X)
     }
@@ -100,8 +101,10 @@ centers <- function(model, ...) UseMethod("centers")
   if (inherits(X, "integer64")) {
     stop(sprintf("%s is a bit64::integer64 matrix: convert it with as.double() first", arg), call. = FALSE)
   }
-  if (!(is.double(X) || is.integer(X) || is.logical(X))) {
-    stop(sprintf("%s must be numeric (double, integer or logical); got storage mode '%s'%s",
+  # (lane last-g2: a complex X goes too, R's Rcomplex pairs described as C128 by the glue; the core takes it for a
+  # method of complex X and refuses it for any other in its words. Was refused here for every estimator)
+  if (!(is.double(X) || is.integer(X) || is.logical(X) || is.complex(X))) {
+    stop(sprintf("%s must be numeric (double, integer, logical or complex); got storage mode '%s'%s",
                  arg, storage.mode(X), if (is.character(X)) ": encode text as numbers first" else ""), call. = FALSE)
   }
   # the core takes R's column-major doubles as they are (one cast in the core, ABI 5), and an integer or logical
@@ -117,7 +120,9 @@ centers <- function(model, ...) UseMethod("centers")
 .ml_x3 <- function(X) {
   if (is.null(X) || isS4(X) || length(dim(X)) < 3L) return(list(X = X, steps = 0))
   d <- dim(X)
-  if (!is.numeric(X) && !is.logical(X)) stop(sprintf("X of rank %d must be numeric", length(d)), call. = FALSE)
+  if (!is.numeric(X) && !is.logical(X) && !is.complex(X)) {
+    stop(sprintf("X of rank %d must be numeric", length(d)), call. = FALSE)
+  }
   if (length(d) > 3L) return(list(X = X, steps = 0))  # (thin5-g2: no steps word: the core reads the descriptor)
   # lane adapters-cost: the array AS R HOLDS IT (the glue's ml_x describes it to the core, which converts it once; the
   # aperm copy into the X3 columns is gone). An integer or logical array goes as R's int32 too (lane old-python-core r3
@@ -138,13 +143,15 @@ centers <- function(model, ...) UseMethod("centers")
   paste0("of class ", paste(class(col), collapse = "/"))
 }
 
-# A numeric vector (or one-column matrix): type only; its length is the core's to compare with X.
+# A numeric or logical vector (or one-column matrix: R's idiom of a vector), AS R HOLDS IT: the glue describes it
+# (`ml_weights`) and the core converts it once and compares its length with X. (Lane last-g2: the `as.double` copy is
+# deleted.)
 .check_vector <- function(v, arg) {
   one_column <- is.null(dim(v)) || (length(dim(v)) == 2L && ncol(v) == 1L)
-  if (!is.numeric(v) || !one_column) {
+  if (!(is.numeric(v) || is.logical(v)) || inherits(v, "integer64") || !one_column) {
     stop(sprintf("%s must be a numeric vector", arg), call. = FALSE)
   }
-  as.double(as.vector(v))
+  v
 }
 
 # ---- R values -> the core's named values ---------------------------------------------------------------------
@@ -175,21 +182,21 @@ centers <- function(model, ...) UseMethod("centers")
   (.ml_is_model(v[[2L]]) || identical(v[[2L]], "drop") || identical(v[[2L]], "passthrough"))
 
 .ml_values <- function(estimator, params, types = .ml_spec(estimator)$values,
-                       readings = .ml_spec(estimator)$readings,
-                       pos_params = .ml_spec(estimator)$position_params) {
+                       readings = .ml_spec(estimator)$readings) {
   # POSITIONS GIVEN IN (orchestrator decision, audit-a3-r; lane wiring-core: no adapter shifts an index): a parameter
-  # whose integers are positions (the manifest's "positions": a GBDT's categorical_features column indices; a method
-  # keyword or a function value marked so, `pos_params`; a value carrying attr "ml_base1") is sent AS GIVEN, from 1,
-  # with MOJOLEARN_VALUE_BASE1 or-ed into its kind below: the core takes 1 off once (a logical mask is not positions
-  # and goes unflagged). "No position" is the core's -1 in every base (decided item 4): given as -1; R's NA is not
-  # mapped (thin6-g2: the NA -> 0 map is deleted)
+  # whose integers are positions (the manifest's "positions": a GBDT's categorical_features column indices) is sent AS
+  # GIVEN, from 1, and the core takes it from the base: a construction's by "__index_base__", set_params' and a method's
+  # keywords by the state's base (lane last-g2, core11 `_call_named_body`), a function's by "__index_base__". Only a
+  # value carrying attr "ml_base1" (`x[[i]]`'s index: no param the schema marks positions) gets MOJOLEARN_VALUE_BASE1
+  # or-ed into its kind below; the core takes 1 off once. "No position" is the core's -1 in every base (decided item 4):
+  # given as -1; R's NA is not mapped (thin6-g2: the NA -> 0 map is deleted). (Deleted, lane last-g2: `pos_params`, the
+  # per-value BASE1 mark of a method keyword of positions, which core11 would shift twice.)
   # (lane adapters-thin K7 row 35: a delivered value sent as the named block only, `.ml_delivered_value`)
   if (length(params) > 0L) params <- params[!vapply(params, inherits, logical(1), "mojolearn_unsent")]
   base1 <- character(0)
   for (key in names(params)) {
     p <- params[[key]]
-    if ((key %in% pos_params || isTRUE(attr(p, "ml_base1"))) && !is.logical(p) &&
-        (is.numeric(p) || inherits(p, "integer64"))) {
+    if (isTRUE(attr(p, "ml_base1")) && !is.logical(p) && (is.numeric(p) || inherits(p, "integer64"))) {
       attr(p, "ml_base1") <- NULL
       params[[key]] <- p
       base1 <- c(base1, key)
@@ -603,7 +610,7 @@ centers <- function(model, ...) UseMethod("centers")
 # once (-1 "no position" kept) and the state answers its positions from 1. (Deleted: the construction's position
 # marks, MOJOLEARN_VALUE_BASE1 per position param.)
 .ml_construct_values <- function(estimator, params) {
-  .ml_lend(.ml_values(estimator, c(params, list(`__index_base__` = 1L)), pos_params = character(0)))
+  .ml_lend(.ml_values(estimator, c(params, list(`__index_base__` = 1L))))
 }
 
 # A new native state of the model's estimator from its named values (the core's NEW by name).
@@ -916,7 +923,7 @@ held_params <- function(model) if (is.null(model$held)) NULL else model$held$par
   kw <- NULL
   if (length(given) > 0L) {
     v <- .ml_values(model$estimator, given, if (is.null(meth$params)) character(0) else meth$params,
-                    readings = rich$readings, pos_params = meth$position_params)
+                    readings = rich$readings)
     kw <- unname(v[c("keys", "kinds", "numbers", "integers", "bits", "texts", "tuples", "handles")])
   }
   outs <- rich$outputs
@@ -1153,8 +1160,8 @@ is_live <- function(model) {
   if (is.null(types) || is.na(types["classes"])) types <- c(if (is.null(types)) character(0) else types,
                                                             classes = "array|list")
   types <- c(types, feature_names_by_name = "texts")
-  # (lane W2-GEN: the method's own position keywords, from 1 in R)
-  v <- .ml_values(model$estimator, extra, types, pos_params = meth$position_params)
+  # (the method's own position keywords go from 1, unmarked: the core takes them from the state's base, lane last-g2)
+  v <- .ml_values(model$estimator, extra, types)
   # (lane thin8-g2: the nested models' states too, the 8th part: a fit given models as keywords goes through
   # mojolearn_member_call_named, the entry that carries handles; mojolearn_member_fit takes the first 7)
   unname(v[c("keys", "kinds", "numbers", "integers", "bits", "texts", "tuples", "handles")])
@@ -1448,7 +1455,7 @@ is_live <- function(model) {
   kw <- NULL
   if (length(keywords) > 0L) {
     types <- if (is.null(meth$params)) character(0) else meth$params
-    v <- .ml_values(model$estimator, keywords, types, readings = NULL, pos_params = meth$position_params)
+    v <- .ml_values(model$estimator, keywords, types, readings = NULL)
     kw <- unname(v[c("keys", "kinds", "numbers", "integers", "bits", "texts", "tuples", "handles")])
   }
   flags <- (if (m[[7L]] >= 0L) m[[7L]] + 1 else 0) + steps * 65536
@@ -1484,8 +1491,7 @@ is_live <- function(model) {
     if (call == "names") types <- c(if (is.null(types)) character(0) else types[names(types) != "input_features"],
                                     input_features = "texts|None")
     types <- c(types, feature_names_by_name = "texts")  # (the reserved names keyword, `.ml_apply`)
-    v <- .ml_values(model$estimator, keywords, if (is.null(types)) character(0) else types, readings = NULL,
-                    pos_params = meth$position_params)
+    v <- .ml_values(model$estimator, keywords, if (is.null(types)) character(0) else types, readings = NULL)
     kw <- unname(v[c("keys", "kinds", "numbers", "integers", "bits", "texts", "tuples", "handles")])
   }
   form <- m[[4L]]
@@ -1920,7 +1926,7 @@ set_params <- function(model, ...) {
   # (ABI 11: a new ARRAY / INTEGERS value is lent, `.ml_lend`; ABI 14: a param_grid is a TREE value like any other)
   # (lane thin8-g2, core9 item 3: the core takes a 1-based state's position params in its base at set_params too, a
   # lent one copied; deleted: their MOJOLEARN_VALUE_BASE1 marks here)
-  v <- .ml_lend(.ml_values(model$estimator, new, pos_params = character(0)))
+  v <- .ml_lend(.ml_values(model$estimator, new))
   if (is_live(model)) {
     # R values are not shared: the fit is copied into a state of its own (save, restore), then set in place there
     copy <- mojolearn_restore_state(mojolearn_save_state(model))
@@ -2050,7 +2056,11 @@ print.mojolearn_model <- function(x, ...) {
 # integers), its shape and whether it is column-major. R is column-major: a vector is rank 1, a matrix rank 2 passed
 # as R holds it (MOJOLEARN_LAYOUT_COLUMN_MAJOR: the core reads it once, no copy here); an array of rank above 2 as R
 # holds it too (the glue's one strided descriptor; lane thin8-g2).
+# An ARRAY LIST's NULL item (`.ml_array_lists`): the glue's form "none", an entry with no data (rank 1, 0 elements)
+.ml_none_item <- structure(list(), class = "mojolearn_none_item")
+
 .ml_function_array <- function(a) {
+  if (inherits(a, "mojolearn_none_item")) return(list(NULL, 0L, FALSE, "none"))
   # lane forms-c (ABI 15): a data frame given as an array (a fit's eval_set X) is THE TABLE X (`.ml_table`; the glue's
   # form "table": rank 2, rows x cols, MOJOLEARN_X_TABLE); the core refuses a table given as any other array in words
   if (is.data.frame(a)) return(list(.ml_table(a, "an array argument"), as.integer(dim(a)), FALSE, "table"))
@@ -2142,8 +2152,7 @@ print.mojolearn_model <- function(x, ...) {
   given <- c(values, extra, list(`__index_base__` = 1L))
   info <- .ml_fn_spec(path)
   types <- info$values
-  v <- .ml_values(path, given, if (is.null(types)) character(0) else types, readings = NULL,
-                  pos_params = character(0))
+  v <- .ml_values(path, given, if (is.null(types)) character(0) else types, readings = NULL)
   # lane W2-GEN (feature 9): an ARRAY LIST argument is an R list of arrays: its key once per item, in order (a
   # "named" list: each item keyed "<list>.<name>" by the list's names); the case replay may give the repeated keys
   # itself (a list of arrays of one name each)
@@ -2268,6 +2277,9 @@ check_result_object <- function(result, ...) {
     a <- arrays[[i]]
     if (key %in% lists && is.list(a) && !is.data.frame(a)) {
       item_keys <- if (key %in% named && !is.null(names(a))) paste0(key, ".", names(a)) else rep(key, length(a))
+      # (lane last-g2, core11 R7, schema "none_item_text": a NULL item goes as an entry with no data,
+      # `.ml_function_array`'s form "none"; the core refuses it in the list's words or reads it as its spec says)
+      a <- lapply(a, function(e) if (is.null(e)) .ml_none_item else e)
       out <- c(out, stats::setNames(unname(a), item_keys))
     } else {
       out <- c(out, stats::setNames(list(a), key))

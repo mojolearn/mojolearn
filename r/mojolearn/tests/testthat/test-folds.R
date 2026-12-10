@@ -3,8 +3,7 @@
 # folds and shifts their rows once (no folds detection or folds words here). Layout only (no library call).
 
 test_that("a cv given as folds is packed as a TREE with the BASE1 flag", {
-  v <- mojolearn:::.ml_values("KFold", list(cv = list(list(1:3, 4:5))), types = NULL, readings = NULL,
-                              pos_params = character(0))
+  v <- mojolearn:::.ml_values("KFold", list(cv = list(list(1:3, 4:5))), types = NULL, readings = NULL)
   expect_equal(v$kinds[[1L]], 16L + 512L)
   words <- v$tuples[[1L]][[1L]]
   # pre-order: the LIST of 1 pair (20 | 1 << 8), the pair (20 | 2 << 8), the train side (20 | 3 << 8), its 3 INT nodes,
