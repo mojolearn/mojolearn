@@ -3223,26 +3223,8 @@ LAYOUT_DEVICE = _W["LAYOUT_DEVICE"]
 _DEVICE_ARRAY_WORDS = _W["DEVICE_ARRAY_WORDS"]
 #: DLPack's device types (dlpack.h DLDeviceType): host memory is no device array
 _DL_HOST = frozenset((1, 3, 11))  # kDLCPU, kDLCUDAHost, kDLROCMHost (lane interchange: the core's host types)
-#: DLPack device type -> MOJOLEARN_VENDOR_* (kDLCUDA 2, kDLMetal 8, kDLROCM 10); any other device type is sent as its
-#: own number and refused by the core in words ("an unknown device")
-_DL_VENDOR = {2: 2, 8: 1, 10: 3, 13: 2}  # (13: kDLCUDAManaged)
-#: DLPack (code, bits) -> MOJOLEARN_DTYPE_* (kDLInt 0, kDLUInt 1, kDLFloat 2, kDLBfloat 4); any other is sent as 255
-#: and refused by the core in words ("not one this method takes")
-_DL_DTYPE = {(2, 32): 0, (2, 64): 1, (2, 16): 6, (4, 16): 7, (0, 8): 10, (0, 32): 2, (0, 64): 3, (1, 8): 4, (1, 32): 9}
-
-
-class _DLDevice(ctypes.Structure):
-    _fields_ = [("device_type", ctypes.c_int32), ("device_id", ctypes.c_int32)]
-
-
-class _DLDataType(ctypes.Structure):
-    _fields_ = [("code", ctypes.c_uint8), ("bits", ctypes.c_uint8), ("lanes", ctypes.c_uint16)]
-
-
-class _DLTensor(ctypes.Structure):
-    """dlpack.h DLTensor (the first member of DLManagedTensor, which a "dltensor" capsule points to)."""
-    _fields_ = [("data", c_void_p), ("device", _DLDevice), ("ndim", ctypes.c_int32), ("dtype", _DLDataType),
-                ("shape", POINTER(c_int64)), ("strides", POINTER(c_int64)), ("byte_offset", ctypes.c_uint64)]
+# (Deleted, lane interchange: `_DL_VENDOR`, `_DL_DTYPE`, `_DLDevice`, `_DLDataType`, `_DLTensor`: the DLPack layout read
+# in Python. The core reads it: core/dlpack_in.mojo `dlpack_dtype`, `dlpack_describe`.)
 
 
 class _DeviceArray:
