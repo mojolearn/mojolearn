@@ -124,6 +124,16 @@ def test_save_load_refusal_column_and_files():
                                           {"match": "prefix", "text": "b", "column": "gpu"}]
 
 
+def test_a_dict_construct_value_takes_its_items_under_dict():
+    # section 8.1: {"param", "kind": "dict", "dict": {...}, "numeric_keys"?}, as a call value's (lane cases-fix)
+    case = _case(construct=[{"param": "alpha", "kind": "dict", "dict": {"0": 1.0, "1": 2.0}, "numeric_keys": True}])
+    (n,) = _records(case)[0]["construct"]
+    assert n["kind"] == "dict" and n["dict_keys"] == ["0", "1"] and n["dict_numbers"] == [1.0, 2.0]
+    assert n["numeric_keys"] is True and n["value"] is None
+    with pytest.raises(cc.MemberCaseError, match="kind: dict, dict"):
+        _records(_case(construct=[{"param": "alpha", "kind": "dict", "value": {"a": 1.0}}]))
+
+
 @pytest.mark.parametrize("change, words", [
     (dict(estimator="Nope"), "not in the manifest"),
     (dict(construct=[{"param": "beta", "kind": "float", "value": 1.0}]), "beta is no parameter"),
@@ -291,6 +301,18 @@ def test_function_call_states_result_and_relations():
     assert fn["expect"][2]["ref_apply"] == "sum" and fn["expect"][3]["ref_at"] == [-1]
     assert {"function", "states", "result", "training_digest", "get_param", "absent", "ref_apply", "ref_scale",
             "less_than", "at", "ref_at", "reshape"} <= set(rec["words"])
+
+
+def test_a_taken_state_s_arrays_go_to_the_block():
+    # a state taken by `states` has the core's class: its calls are not checked by name, and every array but X / y /
+    # sample_weight is a block array (lane cases-fix: Program.run's arrays, DistributedProgram.fit's targets)
+    case = {"name": "c", "fixture": "f", "estimator": "Meta",
+            "calls": [{"method": "spawn", "states": [{"of": "child", "as": "$child"}]},
+                      {"method": "run", "on": "$child",
+                       "arrays": [{"key": "arrays", "dtype": "F32", "rows": 1, "cols": 2, "data": [1, 2]},
+                                  {"key": "X", "dtype": "F32", "rows": 1, "cols": 2, "data": [1, 2]}]}]}
+    run = _v2(case)["calls"][1]
+    assert [a["to"] for a in run["arrays"]] == ["block", "x"]
 
 
 def test_make_of_a_named_constructor_takes_its_class_and_make_only():

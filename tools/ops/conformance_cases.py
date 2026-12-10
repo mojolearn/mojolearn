@@ -208,7 +208,9 @@ REFUSAL_MATCHES = ("text", "prefix", "contains", "not_contains", "any")
 VALUE_KEYS = {"key", "kind", "number", "integer", "text", "tuple", "texts", "integers", "ref",
               "refs", "names", "dict", "numeric_keys", "cols", "from"}
 ARRAY_KEYS = {"key", "dtype", "rows", "cols", "shape", "data", "ref", "bits", "fill"}
-CONSTRUCT_KEYS = {"param", "kind", "value", "cols", "ref", "refs", "names", "numeric_keys"}
+#: "dict" (with "numeric_keys"): a dict construct value's items, as a call value gives them (section 8.1:
+#: `{"key" | "param", "kind": "dict", "dict": {...}}`; lane cases-fix, 2026-12-09: the construct side lacked the word)
+CONSTRUCT_KEYS = {"param", "kind", "value", "cols", "ref", "refs", "names", "dict", "numeric_keys"}
 FILE_ENTRY_KEYS = {"name", "text", "hex"}
 NAME_RE = re.compile(r"^[a-z0-9_]+$")
 STATE_RE = re.compile(r"^\$[A-Za-z0-9_]+$")
@@ -396,12 +398,15 @@ def _construct(case, items, params, lenient, call=None):
         if kind not in CONSTRUCT_KINDS:
             case.fail("a construct value is {param, kind (%s), value, cols}" % " / ".join(CONSTRUCT_KINDS), call)
         if kind == "dict":
+            # section 8.1: the items under "dict", as a call value's (never under "value")
+            if set(c) - {"param", "kind", "dict", "numeric_keys"}:
+                case.fail("construct %s is {param, kind: dict, dict, numeric_keys}" % c["param"], call)
             n = {"param": c["param"], "kind": "dict", "value": None, "cols": 0}
-            n.update(_dict(case, value, c.get("numeric_keys", False), "construct " + c["param"], call))
+            n.update(_dict(case, c.get("dict"), c.get("numeric_keys", False), "construct " + c["param"], call))
             out.append(n)
             continue
-        if ("names" in c or "numeric_keys" in c) and kind != "dict":
-            case.fail("construct %s: names / numeric_keys belong to refs / a dict" % c["param"], call)
+        if ("names" in c or "numeric_keys" in c or "dict" in c) and kind != "dict":
+            case.fail("construct %s: names / dict / numeric_keys belong to refs / a dict" % c["param"], call)
         cols = c.get("cols", 0)
         if kind == "array" and (cols == 0 or "cols" not in c):
             # version 2: a 1-D construct array (cols 0): `value` the flat list (cr_construct_values' vector form)
@@ -617,7 +622,10 @@ def _arrays(case, items, method, call, lenient=False, function=None):
             to = "block"
         elif key in DIRECT and (method is None or key in inputs):
             to = DIRECT[key]
-        elif lenient:
+        elif lenient or method is None:
+            # method None: a state whose class is the core's answer (taken by `states`), whose calls are not checked
+            # by name (lane cases-fix, 2026-12-09: Program.run's `arrays`, DistributedProgram.fit's `targets`); every
+            # array but X / y / sample_weight is a block array, as the manifest would declare it
             to = "block"
         else:
             case.fail("array %s is neither an array the method declares (%s) nor one of its inputs X / y / "
