@@ -6701,9 +6701,14 @@ def _function_call(f, arrays, values, outs=()):
                 if f.result_type is not None:
                     keyed = {k: f.result_type(*[part.get(n) for n in f.out_names]) for k, part in keyed.items()}
         scalar = 0
+        # lane fix-py-conf: the outputs that do not exist for these values (the RESULT's "@present", which the core
+        # adds only when one is absent: signal.butter's b / a for output='sos', optimize.minimize's jac) are None, never
+        # read: reading one raised the core's "the result has no field" KeyError
+        present = _present_of(result.value, no) if result.value and not per_key else None
         for k in range(no if not per_key else 0):
+            gone = present is not None and not present[k]
             if f.out_kinds[k] == OUTPUT_KIND_SCALAR:
-                if s_dtypes[k] >= 0:
+                if s_dtypes[k] >= 0 and not gone:
                     # (lane wiring-core, parity-main G02 W10: an I64 scalar is Python's int, as the old functions
                     # returned it; the value word holds it exactly below 2**53)
                     # (lane thin6-core, item 1: a flag the core answers MOJOLEARN_DTYPE_BOOL is Python's bool; was
@@ -6711,6 +6716,8 @@ def _function_call(f, arrays, values, outs=()):
                     outputs[k] = int(values_out[scalar]) if s_dtypes[k] == DTYPE_I64 else (
                         values_out[scalar] != 0.0 if s_dtypes[k] == _W["DTYPE_BOOL"] else values_out[scalar])
                 scalar += 1
+            elif gone:
+                continue  # (lane fix-py-conf: absent for these values: None)
             elif dsts[k] is not None:
                 outputs[k] = dsts[k] if (s_ranks[k] or f.out_names[k] in given) else dsts[k][0]
             elif f.out_names[k] in f.sizes_outputs:
@@ -6923,6 +6930,28 @@ def _result_bytes(result, name):
         if rc:
             _raise("result_get", rc)
     return buf.raw[:n]
+
+
+_PRESENT_KEY = b"@present"
+
+
+def _present_of(result, n):
+    """The RESULT's "@present" form field (one byte per visible output, 1 exists / 0 absent; capi
+    `_function_present`) as a bytes object, or None when the RESULT has none (every output exists). One probe per
+    call that answered a RESULT (lane fix-py-conf)."""
+    rows, cols, dtype = c_int64(), c_int64(), c_int64()
+    if _result_get(result, _PRESENT_KEY, None, 0, -1, byref(rows), byref(cols), byref(dtype)):
+        return None
+    count = max(rows.value * cols.value, 0)
+    buf = ctypes.create_string_buffer(max(count, n, 1))
+    for k in range(count, max(count, n)):  # driver-loop: over the outputs @present does not cover (none: exist)
+        buf[k] = b"\x01"
+    if count:
+        rc = _result_get(result, _PRESENT_KEY, ctypes.addressof(buf), count, -1, byref(rows), byref(cols),
+                         byref(dtype))
+        if rc:
+            _raise("result_get", rc)
+    return buf.raw
 
 
 def _result_field(result, name):
