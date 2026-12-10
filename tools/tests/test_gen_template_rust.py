@@ -358,3 +358,32 @@ def test_identifiers_pass_the_name_check_and_an_illegal_row_fails_it():
     bad = check.check_identifiers("rust", [("est:Toy", "method", "match", "match"),
                                            ("est:Toy", "method", "a", "same"), ("est:Toy", "method", "b", "same")])
     assert len(bad) == 2 and "reserved" in bad[0] and "collides" in bad[1]
+
+
+# lane thin8-g1: an estimator's check(X, *, method=None) admit method (Sequential / CausalLM) is offered on the type:
+# the core routes it to the state's check; the shared rule still reads it as the top-level function
+CHECK_METHOD = {"name": "check", "op": "TRANSFORM", "call": "admit", "inputs": [], "positional": ["X"], "query": 127,
+                "params": [{"name": "method", "value": "str|None", "default": None, "keyword_only": True,
+                            "stage": "call", "doc": "The method to check."}],
+                "arrays": [{"name": "X", "role": "input", "dtypes": ["F32", "F64"], "rank": [1, 8],
+                            "optional": False, "variadic": False}],
+                "output": {"form": "result", "dtype": None, "shape": None, "role": "values"},
+                "outputs": [{"name": "value", "kind": "data", "dtype": "U8", "shape": None, "role": "values",
+                             "rank": [1, 1], "text": "json"}], "fit_output": None}
+
+
+def test_an_estimators_check_is_its_own_admit_method():
+    mp = rs.plan.method_plan(CHECK_METHOD)
+    assert rs.plan.method_left_reason(mp) is not None
+    assert rs.method_kind(mp)[0] == "admit"
+
+
+def test_label_sets_take_y_as_one_array_per_sample():
+    """lane thin8-g1 (core8): MultiLabelBinarizer's y is the samples' label sets, sent as the array list (no flatten)."""
+    ragged = {"python_ragged": {"y": {"counts": "X", "values": "y"}}}
+    xy = [{"name": "X", "shape": "[n,1]"}, {"name": "y", "dtype": "I32", "shape": "[m]", "class_codes": True,
+                                            "labels": True}]
+    text = text_of(estimator([fit(inputs=xy, **ragged), method("transform", op="TRANSFORM", inputs=xy, **ragged)]))
+    assert "pub fn fit(&mut self, y: &[ArrayRef<'_>]) -> Result<()> {" in text
+    assert "pub fn transform(&mut self, y: &[ArrayRef<'_>]) -> Result<Outputs> {" in text
+    assert text.count("call_label_sets(") == 2

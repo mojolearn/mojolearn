@@ -147,6 +147,8 @@ MODEL_MEMBERS = {
     "read_param_times",
     # thin4-g1: the ragged X's call and the list form's in-place call
     "call_ragged", "list_into",
+    # lane thin8-g1: the label sets' call (MultiLabelBinarizer's y as an array list), the class's words after close
+    "call_label_sets", "closed_text",
     # lane A3-CPP (ABI 10): the runtime's new members, and each class's python_class
     "save_bytes", "set_params", "get_param", "shaped_attribute", "estimators_attribute", "call_result", "call_pair",
     "adopt", "python_class",
@@ -439,6 +441,10 @@ PROTOCOL_NAMES = {"len": "size", "iter": "items", "getitem": "at", "call": "oper
                   # audit doors-data D: Python's obj[key] = value (WaveletPacket's node edit): a named method, its two
                   # keywords by name (C++ has no assignment through operator[] without a proxy object)
                   "setitem": "set_item"}
+# lane thin8-g1 (core8 / capi-root2 FOR THE LANGUAGE LANES): an estimator's check(X, *, method=None) is ITS OWN admit
+# method now (CausalLM / ParallelCausalLM / Sequential: mojolearn_member_call_named routes it to the core check of the
+# state, `_causal_check_call`), so C++ offers it on the class; the top-level check(estimator, X) function stays
+CPP_RULES = dict(plan.OFFER_RULES, check_is_function=False)
 
 
 def cpp_method_reason(m):
@@ -449,7 +455,7 @@ def cpp_method_reason(m):
     if m.get("c_pending"):
         return "C path: %s" % m["c_pending"]
     if m["call_form"] == "admit":
-        return plan.method_left_reason(m)  # lane wire-gen (C59): Model::call_admit
+        return plan.method_left_reason(m, CPP_RULES)  # lane wire-gen (C59): Model::call_admit
     if any(i.get("scalar") for i in m["inputs"]):
         return "takes a scalar argument (%s): its C encoding is open (spec C23, Q4)" % ", ".join(
             i["name"] for i in m["inputs"] if i.get("scalar"))
@@ -939,6 +945,35 @@ def method_lines(e, cls, m, form, names):
     return lines
 
 
+def label_sets(m):
+    """lane thin8-g1 (core8, THE LABEL SETS): a method whose y is the samples' label sets (manifest "python_ragged"
+    {"y": {"counts": "X", "values": "y"}}: MultiLabelBinarizer's fit / transform / fit_transform): the core takes them as
+    the call's array list of entries named "y" (core/member_call_forms.mojo `member_call_label_sets`) and joins them."""
+    return m.get("python_ragged") == {"y": {"counts": "X", "values": "y"}}
+
+
+def label_sets_lines(cls, m, name, shown_name, form, lit):
+    """A label-sets method (`label_sets`): y one Input per sample (a std::vector of numbers or of std::string each,
+    viewed / packed once by Input), ONE call (Model::call_label_sets: the entries named "y" in the array block, no X, no
+    y); a plain fit returns the model, any other form every output by name. (Deleted, lane thin8-g1: the caller's
+    flatten of the sets into one y and their counts X.)"""
+    out = ["    /// %s(y): %s; y: the samples' label sets, one Input per sample (a std::vector of numbers or of "
+           "std::string), sent as the call's array list (the core joins them)." % (
+               shown_name, "fits the model in place and returns it" if form == "fit"
+               else "answers every output by name (Outputs)")]
+    out += keyword_doc(m)
+    if form == "fit":
+        out += ["    %s &%s(const std::vector<Input> &y, const Keywords &keywords = Keywords()) {" % (cls, name),
+                "        call_label_sets(%s, y, keywords);" % lit,
+                "        return *this;",
+                "    }"]
+    else:
+        out += ["    Outputs %s(const std::vector<Input> &y, const Keywords &keywords = Keywords()) {" % name,
+                "        return call_label_sets(%s, y, keywords);" % lit,
+                "    }"]
+    return out
+
+
 def _method_lines(e, cls, m, form, names):
     name = method_name(m)
     claim("class %s" % cls, names, name, "method %s" % m["name"])
@@ -972,6 +1007,8 @@ def _method_lines(e, cls, m, form, names):
                 "        return call_names(input_features, keywords);",
                 "    }"]
     lit = method_literal(m, form)
+    if label_sets(m):
+        return label_sets_lines(cls, m, name, shown_name, form, lit)
     y = input_of(m, "y")
     labels_y = y is not None and y.get("class_codes")
     labels_doc = ("; y is the class labels, numbers (float, double, int32 or int64) or text (std::vector<std::string>, "
@@ -1579,6 +1616,9 @@ def class_lines(e, top, left_classes=None):
             out.append("    void save(const std::string &path) = delete;")
             out.append("    SavedModel save() { return Model::save(); }")
     out.append("    explicit %s(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }" % cls)
+    if e.get("closed_text"):
+        # lane thin8-g1 (core9): the class's refusal after reset() in Python's words (manifest "closed_text")
+        out.append("    const char *closed_text() const noexcept override { return %s; }" % cstr(e["closed_text"]))
     for ce, method in e.get("cpp_constructors") or []:
         # lane wire-gen (C56): Python's classmethod constructor, made by the ENTRY's name (its own params and checks)
         try:

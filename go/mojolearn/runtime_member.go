@@ -135,13 +135,78 @@ func (m *Model) CallMethod(method string, x, y Array, opts ...CallOption) (Outpu
 	if err != nil {
 		return nil, math.NaN(), err
 	}
-	// a FIT answering outputs (fit_transform, fit_predict, a fit with an array block): the flags' query field is its
-	// fit output and it asks for its warnings, as callKeep's fit; any other method its query + 1
+	result, value, err := m.callNamed(md, xv, yv, wv, p, b, &p.pin, true)
+	if err != nil {
+		return nil, math.NaN(), err
+	}
+	if result == 0 {
+		return Outputs{}, value, nil
+	}
+	defer C.mojolearn_result_free(result)
+	out, err := resultOutputs(result, nil)
+	if err != nil {
+		return nil, math.NaN(), err
+	}
+	out, err = withNotices(out, result, m)
+	return out, value, err
+}
+
+// callLabelSets is THE LABEL SETS call (lane thin8-g1, after core8: MultiLabelBinarizer's Fit / Transform /
+// FitTransform): y one Array per sample (its labels: a Vector of numbers or Labels), each one entry of the call's ARRAY
+// BLOCK named "y" (KeywordArrays: a view, pinned, no copy), no X and no y; the core joins them (their counts and
+// labels) across its workers. ONE call (callNamed: a fit's warnings read); every output kept by name, read once.
+// (Deleted: the caller's flatten of the sets into one y and their counts X.)
+func (m *Model) callLabelSets(md *methodInfo, y []Array, opts []CallOption) (Outputs, error) {
+	if m == nil {
+		return nil, nilModel()
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if err := m.live(); err != nil {
+		return nil, err
+	}
+	_, keys, values, err := splitCall(md, opts)
+	if err != nil {
+		return nil, err
+	}
+	p, err := pack(keys, values)
+	if err != nil {
+		return nil, err
+	}
+	defer p.free()
+	b, err := blockOf([]CallOption{KeywordArrays("y", y...)}, &p.pin)
+	if err != nil {
+		return nil, err
+	}
+	none := arrayView{absent: true}
+	result, _, err := m.callNamed(md, none, none, none, p, b, &p.pin, true)
+	if err != nil || result == 0 {
+		return Outputs{}, err
+	}
+	defer C.mojolearn_result_free(result)
+	out, err := resultOutputs(result, nil)
+	if err != nil {
+		return nil, err
+	}
+	return withNotices(out, result, m)
+}
+
+// callNamed is THE ONE mojolearn_member_call_named of a fit or a method given its packed values and its array block
+// (lane thin8-g1: was written out twice, in fitArrays and CallMethod): a FIT's flags carry its fit output and ask its
+// warnings (read here after a successful fit), a PARTIAL step's carry no query (the core takes the step here, its op
+// says it; capi-root2 / core8), any other method's its query + 1. keep: a RESULT asked (its handle answered; the
+// caller frees it), else none. The caller holds m.mu; every buffer is pinned on pin. Once per call.
+func (m *Model) callNamed(md *methodInfo, xv, yv, wv arrayView, p *packed, b arrayBlock, pin *runtime.Pinner,
+	keep bool) (C.int64_t, float64, error) {
 	flags := md.queryFlags()
 	do := m.do
 	yword := C.int64_t(yv.dtype)
-	if md.op == opFit {
-		flags = C.int64_t(md.fitOutput) | C.MOJOLEARN_CALL_NOTICES
+	fit := md.op == opFit || md.op == opPartialFit
+	if fit {
+		flags = C.MOJOLEARN_CALL_NOTICES
+		if md.op == opFit {
+			flags |= C.int64_t(md.fitOutput)
+		}
 		m.noticed = false
 		do = m.doNoticed
 		yword = yFitWord(yv)
@@ -149,10 +214,14 @@ func (m *Model) CallMethod(method string, x, y Array, opts ...CallOption) (Outpu
 	family := C.int64_t(m.family)
 	state := C.int64_t(m.state.Load())
 	na := C.int64_t(len(b.ptrs))
-	xs := xStrided(xv, &p.pin) // (a rank-3 X as ONE strided descriptor)
+	xs := xStrided(xv, pin) // (a rank-3 X as ONE strided descriptor)
 	value := C.double(math.NaN())
 	var result C.int64_t
-	err = do("call_named", func() C.int64_t {
+	var resultPtr *C.int64_t
+	if keep {
+		resultPtr = &result
+	}
+	err := do("call_named", func() C.int64_t {
 		var kPtr **C.char
 		var aPtr *unsafe.Pointer
 		var rPtr, dPtr *C.int64_t
@@ -164,31 +233,17 @@ func (m *Model) CallMethod(method string, x, y Array, opts ...CallOption) (Outpu
 			C.int64_t(xv.cols), C.int64_t(xs.dtype), yv.ptr, C.int64_t(yv.rows), C.int64_t(yv.cols), yword, wv.ptr,
 			C.int64_t(wv.rows*wv.cols), C.int64_t(wv.dtype), p.n(), p.keysPtr(), p.kindsPtr(), p.numbersPtr(),
 			p.integersPtr(), p.textsPtr(), p.tuplesPtr(), p.handlesPtr(), na, kPtr, aPtr, rPtr, sPtr, dPtr, 0, nil,
-			nil, nil, nil, flags, &value, &result)
+			nil, nil, nil, flags, &value, resultPtr)
 	})
+	if err == nil && fit {
+		m.fitted = true
+		err = m.readWarnings(state)
+	}
 	if err != nil {
 		if result != 0 {
 			C.mojolearn_result_free(result)
 		}
-		return nil, math.NaN(), err
+		return 0, math.NaN(), err
 	}
-	if md.op == opFit {
-		m.fitted = true
-		if err := m.readWarnings(state); err != nil {
-			if result != 0 {
-				C.mojolearn_result_free(result)
-			}
-			return nil, math.NaN(), err
-		}
-	}
-	if result == 0 {
-		return Outputs{}, float64(value), nil
-	}
-	defer C.mojolearn_result_free(result)
-	out, err := resultOutputs(result, nil)
-	if err != nil {
-		return nil, math.NaN(), err
-	}
-	out, err = withNotices(out, result, m)
-	return out, float64(value), err
+	return result, float64(value), nil
 }

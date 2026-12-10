@@ -114,6 +114,8 @@ RUNTIME_NAMES = {"ArrayData", "ArrayElement", "DateTimes", "PACKAGE_VERSION", "S
                  "StateRef", "Target", "TextLabels", "Value", "Vendor", "View", "Warning", "WarningCategory",
                  # lane forms-a (wave 4): the float32 buffer shared with the core (lane thin6-g1: Item deleted)
                  "SharedF32",
+                 # lane thin8-g1: a described method input of any element type, bfloat16 elements
+                 "Bf16", "Described",
                  # lane forms-c: THE TABLE X (runtime.rs; exported at the crate root by src/lib.rs)
                  "Table", "TableColumn", "CodeElement"}
 #: the methods every generated estimator struct has (a manifest method or attribute may not take one)
@@ -763,6 +765,19 @@ def x_input(m):
     return next((i for i in m["inputs"] if i["name"] == "X"), None)
 
 
+def label_sets(m):
+    """lane thin8-g1 (core8, THE LABEL SETS): a method whose y is the samples' label sets (manifest "python_ragged"
+    {"y": {"counts": "X", "values": "y"}}: MultiLabelBinarizer's fit / transform / fit_transform), sent as the call's
+    array list of entries named "y" (core/member_call_forms.mojo `member_call_label_sets`)."""
+    return m.get("python_ragged") == {"y": {"counts": "X", "values": "y"}}
+
+
+# lane thin8-g1 (core8 / capi-root2 FOR THE LANGUAGE LANES): an estimator's check(X, *, method=None) is ITS OWN admit
+# method now (CausalLM / ParallelCausalLM / Sequential: mojolearn_member_call_named routes it to the core check of the
+# state), so Rust offers it on the type; the top-level check(estimator, X) function stays
+RUST_RULES = dict(plan.OFFER_RULES, check_is_function=False)
+
+
 def method_kind(m):
     """(kind, detail, None) for a method the Rust adapter offers, or (None, None, reason) (lane A3-RUST: every form the
     header serves; what it leaves out names the header's missing word). kind: fit, partial, fit_rows, fit_result, rows,
@@ -774,7 +789,7 @@ def method_kind(m):
     m = _method_of(m)
     if m["call_form"] == "admit":
         # lane wire-gen (C59): Estimator::call_admit (the array block, a dst per tensor / int / state output, a RESULT)
-        reason = plan.method_left_reason(m)
+        reason = plan.method_left_reason(m, RUST_RULES)
         return (None, None, reason) if reason else ("admit", None, None)
     form = m["output"]["form"]
     names = [i["name"] for i in m["inputs"]]
@@ -1361,6 +1376,22 @@ def method_rs_lines(e, m, kind, detail, cell, names):
                 "        self.inner.get_feature_names_out(input_features)",
                 "    }",
                 ""]
+    if label_sets(m):
+        # lane thin8-g1 (core8, THE LABEL SETS): y the samples' label sets, one ArrayRef each, sent as the call's array
+        # list named "y" (Estimator::call_label_sets; deleted: the caller's flatten into one y and their counts X)
+        fit = m["op"] == "FIT" and not m.get("fit_output")
+        ret, tail = ("()", ".map(|_| ())") if fit else ("Outputs", "")
+        head = ("    /// `%s` of the Python class: y the samples' label sets, one [`ArrayRef`] each (numbers, or a "
+                "[`PackedText`]'s texts; the core joins them) -> %s." % (
+                    public, "the estimator, fitted in place" if fit else "its named outputs ([`Outputs`])"))
+        out = [head, "    pub fn %s(&mut self, y: &[ArrayRef<'_>]) -> Result<%s> {" % (name, ret),
+               "        self.inner.call_label_sets(%s.get()?, y, None)%s" % (cell, tail), "    }", ""]
+        if keywords:
+            with_ = names.take(name + "_with", "method %s" % m["name"])
+            out += [head, "    ///", "    /// With [`Options`]: the method's keywords."] + keywords_doc(m, "    ") + [
+                "    pub fn %s<'a>(&mut self, y: &[ArrayRef<'_>], options: &Options<'a>) -> Result<%s> {" % (with_, ret),
+                "        self.inner.call_label_sets(%s.get()?, y, Some(options))%s" % (cell, tail), "    }", ""]
+        return out
     if kind == "result" and m.get("ragged"):
         # thin4-g1 (after thin3-core row 31, plan "ragged"): a RAGGED X taken as the caller's items (byte strings for a
         # U8 X, token-id sequences for an I64 X), each one entry of the call's array list named "X" (no join, no

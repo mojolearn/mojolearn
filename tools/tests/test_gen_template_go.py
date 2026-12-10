@@ -447,3 +447,32 @@ def test_arguments_are_scoped_per_wrapper_not_per_type():
     # pooled into one type scope, the two are reported: the check compares names only within one emitted scope
     pooled = [("args:type:Conv", "param", "X", "x"), ("args:type:Conv", "param", "x", "x")]
     assert len(check_adapter_names.check_identifiers("go", pooled)) == 1
+
+
+# lane thin8-g1: an estimator's check(X, *, method=None) admit method (Sequential / CausalLM) is offered on the type:
+# the core routes it to the state's check; the shared rule still reads it as the top-level function
+CHECK_METHOD = {"name": "check", "op": "TRANSFORM", "call": "admit", "inputs": [], "positional": ["X"], "query": 127,
+                "params": [{"name": "method", "value": "str|None", "default": None, "keyword_only": True,
+                            "stage": "call", "doc": "The method to check."}],
+                "arrays": [{"name": "X", "role": "input", "dtypes": ["F32", "F64"], "rank": [1, 8],
+                            "optional": False, "variadic": False}],
+                "output": {"form": "result", "dtype": None, "shape": None, "role": "values"},
+                "outputs": [{"name": "value", "kind": "data", "dtype": "U8", "shape": None, "role": "values",
+                             "rank": [1, 1], "text": "json"}], "fit_output": None}
+
+
+def test_an_estimators_check_is_its_own_admit_method():
+    mp = plan.method_plan(CHECK_METHOD)
+    assert plan.method_left_reason(mp) is not None
+    assert go_template.go_offer_reason(mp) is None
+
+
+def test_label_sets_take_y_as_one_array_per_sample():
+    """lane thin8-g1 (core8): MultiLabelBinarizer's y is the samples' label sets, sent as the array block (no flatten)."""
+    ragged = {"python_ragged": {"y": {"counts": "X", "values": "y"}}, "positional": ["X", "y"]}
+    xy = [x_input(shape="[n,1]"), x_input(name="y", dtype="I32", shape="[m]", class_codes=True, labels=True)]
+    est = estimator(methods=[method(inputs=xy, **ragged), method("transform", "TRANSFORM", "rows", inputs=xy, **ragged)])
+    text = render(manifest([est]))[ESTIMATORS]
+    assert "func (e *T) Fit(y []Array, opts ...CallOption) (*T, error) {" in text
+    assert "func (e *T) Transform(y []Array, opts ...CallOption) (Outputs, error) {" in text
+    assert text.count("e.base().callLabelSets(") == 2

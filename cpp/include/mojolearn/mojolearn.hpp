@@ -2101,6 +2101,19 @@ public:
     const double *const *tuples() const noexcept { return tuples_.empty() ? nullptr : tuples_.data(); }
     const std::int64_t *const *handles() const noexcept { return handles_.empty() ? nullptr : handles_.data(); }
 
+    /// lane thin8-g1 (core8 / capi-root2): true when a value travels only through the calls that take `handles`
+    /// (ESTIMATOR, ESTIMATOR_LIST, TENSORS, BYTES, TREE: capi/mojolearn_core.h), so a fit or a partial step goes through
+    /// mojolearn_member_call_named (mojolearn_member_fit has no `handles`). A scan of the few keywords, once per fit.
+    bool takes_handles() const noexcept {
+        for (const std::int64_t k : kinds_) {  // small-loop(the call's keywords)
+            const std::int64_t kind = k & 127;
+            if ((kind >= MOJOLEARN_VALUE_ESTIMATOR && kind <= MOJOLEARN_VALUE_TENSORS) ||
+                kind == MOJOLEARN_VALUE_BYTES || kind == MOJOLEARN_VALUE_TREE)
+                return true;
+        }
+        return false;
+    }
+
 private:
     bool lend_ = false;
     std::vector<const char *> keys_;
@@ -3247,6 +3260,23 @@ public:
         case MOJOLEARN_VALUE_ESTIMATOR_LIST:
             read_param_items(key, v);
             break;
+        case MOJOLEARN_VALUE_TREE: {
+            // lane thin8-g1 (core8, g2 #6): a NESTED value (a param_grid, param groups) whole, in the TREE form this
+            // Value holds a sent one (integer_ nodes, handles_ their two words, numbers_ one double each, text_ one
+            // NUL-ended text each): mojolearn_estimator_get_param_tree sized, then filled; nothing decoded here
+            std::int64_t nodes = 0, bytes = 0;
+            detail::check(mojolearn_estimator_get_param_tree(state_, key, &nodes, nullptr, nullptr, nullptr, 0, &bytes),
+                          "estimator_get_param_tree");
+            v.handles_.assign(static_cast<std::size_t>(2 * nodes), 0);
+            v.numbers_.assign(static_cast<std::size_t>(nodes), 0.0);
+            v.text_.assign(static_cast<std::size_t>(bytes), '\0');
+            detail::check(mojolearn_estimator_get_param_tree(state_, key, &nodes, v.handles_.data(), v.numbers_.data(),
+                                                             bytes ? &v.text_[0] : nullptr, bytes, &bytes),
+                          "estimator_get_param_tree");
+            v.integer_ = nodes;
+            v.has_text_ = true;
+            break;
+        }
         default:
             break;
         }
@@ -3963,6 +3993,16 @@ protected:
         return out;
     }
 
+    /// THE LABEL SETS (lane thin8-g1, after core8: MultiLabelBinarizer's fit / transform / fit_transform): `y` one Input
+    /// per sample (its labels: numbers, or texts packed once by Input), each one entry of the call's ARRAY LIST named "y",
+    /// no X and no y; the core joins them (its counts and labels) across its workers. ONE call (call_result's: a fit's
+    /// warnings read, every output kept by name). Each sample's labels are borrowed for the call (Input views them).
+    Outputs call_label_sets(const detail::Method &m, const std::vector<Input> &y, const Keywords &keywords) {
+        Keywords with = keywords;
+        for (const Input &labels : y) with.array("y", labels);  // driver-loop: over the samples (one view each)
+        return call_result(m, Input(), Input(), Input(), with);
+    }
+
     /// A RAGGED X (thin4-g1, after thin3-core row 31: the manifest's "ragged", a tokenizer's encode_batch / decode_batch
     /// / train): the caller's items (byte strings for a U8 X, token-id sequences for an I64 X), each one entry of the
     /// call's ARRAY LIST named "X" (a rank-1 view of the caller's bytes: no copy, no join), no X and no y; the core joins
@@ -3976,35 +4016,14 @@ protected:
         using Item = typename Items::value_type::value_type;
         static_assert(sizeof(Item) == 1 || std::is_same<Item, std::int64_t>::value,
                       "a ragged X's items are byte strings or int64 ids");
-        require();
-        const std::size_t n = items.size();
-        std::vector<const char *> keys(n, "X");
-        std::vector<const void *> data(n);
-        constexpr std::int64_t item_dtype = sizeof(Item) == 1 ? MOJOLEARN_DTYPE_U8 : MOJOLEARN_DTYPE_I64;
-        std::vector<std::int64_t> lengths(n), ranks(n, 1), dtypes(n, item_dtype);
-        std::vector<const std::int64_t *> shapes(n);
-        for (std::size_t k = 0; k < n; ++k) {  // driver-loop: over the call's items (one descriptor each, no copy)
-            data[k] = items[k].data();
-            lengths[k] = static_cast<std::int64_t>(items[k].size());
-            shapes[k] = &lengths[k];
+        // (lane thin8-g1: the one call is call_result's, every item a rank-1 Input view in the array block under "X"; was
+        // its own mojolearn_member_call_named here; a FIT's (a tokenizer's train) warnings are now read as every fit's)
+        Keywords with = keywords;
+        for (const auto &item : items) {  // driver-loop: over the call's items (one view each, no copy)
+            using E = typename std::conditional<sizeof(Item) == 1, std::uint8_t, std::int64_t>::type;
+            with.array("X", Input(reinterpret_cast<const E *>(item.data()), {static_cast<std::int64_t>(item.size())}));
         }
-        Outputs out;
-        {
-            const detail::Pack kw = detail::pack(keywords, extra);
-            double value = std::numeric_limits<double>::quiet_NaN();
-            detail::ResultGuard kept;
-            detail::check(mojolearn_member_call_named(
-                              family_, state_, m.op, nullptr, 0, 0, MOJOLEARN_DTYPE_F32, nullptr, 0, 0,
-                              MOJOLEARN_DTYPE_F32, nullptr, 0, MOJOLEARN_DTYPE_F32, kw.size(), kw.keys(), kw.kinds(),
-                              kw.numbers(), kw.integers(), kw.texts(), kw.tuples(), kw.handles(),
-                              static_cast<std::int64_t>(n), n ? keys.data() : nullptr, n ? data.data() : nullptr,
-                              n ? ranks.data() : nullptr, n ? shapes.data() : nullptr, n ? dtypes.data() : nullptr, 0,
-                              nullptr, nullptr, nullptr, nullptr, detail::query_flags(m), &value, &kept.handle),
-                          "call");
-            out = detail::read_result(kept.handle);
-        }
-        detail::report(out.warnings());
-        return out;
+        return call_result(m, Input(), Input(), Input(), with, extra);
     }
 
     /// A method of TWO array outputs (kneighbors' distances and indices, a GP's mean and var, PLS's x_scores and
@@ -4098,10 +4117,16 @@ private:
 
     void require() const {
         if (state_ == 0) {
+            // lane thin8-g1 (core9): a class that states its words after close (manifest "closed_text") refuses in them
+            if (const char *closed = closed_text()) throw Error(closed);
             throw Error("ValueError: mojolearn: this " + std::string(estimator_) +
                         " model is empty (moved from or reset): it has no core state");
         }
     }
+
+    /// The class's refusal after reset() in Python's words (manifest "closed_text"), or nullptr: a generated class that
+    /// states them overrides it. Read on the refusal path only.
+    virtual const char *closed_text() const noexcept { return nullptr; }
 
     /// y AS THE CALLER HOLDS IT (ABI 14, lane adapters2; core-labels-out row 4): MOJOLEARN_CLASSES_GIVEN, so the core
     /// routes it by the method's schema (labels encoded, targets cast, a y taken as given kept) and refuses in its words.
@@ -4374,9 +4399,15 @@ private:
         flags |= MOJOLEARN_CALL_NOTICES;
         const std::int64_t y_word = y_fit_word(y);
         const detail::XView x(X);
-        if (!keywords.arrays().empty() && !out) {
+        if ((!keywords.arrays().empty() || kw.takes_handles()) && !out) {
             // lane wire-gen2 (lack-a2 W9 / W10; contract A3.1 (b)): the fit's keyword arrays in the array block of
-            // mojolearn_member_call_named, op FIT, no RESULT (the plain fit); each array's view as given
+            // mojolearn_member_call_named, op FIT, no RESULT (the plain fit); each array's view as given. lane thin8-g1
+            // (core8 / capi-root2): a fit or a PARTIAL step whose keywords hold ESTIMATOR / TREE / BYTES values (they
+            // travel through `handles`) goes this way too: the core takes both ops here (a partial step: no query, no
+            // block; the classes word is the core's MOJOLEARN_CLASSES_GIVEN route, as this adapter passes it)
+            const bool partial = (flags & MOJOLEARN_QUERY_MASK) == MOJOLEARN_OP_PARTIAL_FIT;
+            const std::int64_t op = partial ? MOJOLEARN_OP_PARTIAL_FIT : m.op;
+            if (partial) flags &= ~static_cast<std::int64_t>(MOJOLEARN_QUERY_MASK);
             const auto &given = keywords.arrays();
             const std::size_t n = given.size();
             std::vector<const char *> akeys(n);
@@ -4400,11 +4431,12 @@ private:
                 ashapes[k] = &extents[2 * k];
             }
             detail::check(noticed(mojolearn_member_call_named(
-                              family_, state_, m.op, x.data, X.rows(), X.cols(), x.dtype, y_given(y), y.rows(),
+                              family_, state_, op, x.data, X.rows(), X.cols(), x.dtype, y_given(y), y.rows(),
                               y.cols(), y_word, w.data(), w.size(), w.dtype(), kw.size(), kw.keys(), kw.kinds(),
                               kw.numbers(), kw.integers(), kw.texts(), kw.tuples(), kw.handles(),
-                              static_cast<std::int64_t>(n), akeys.data(), aptrs.data(), aranks.data(), ashapes.data(),
-                              adtypes.data(), 0, nullptr, nullptr, nullptr, nullptr, flags, nullptr, nullptr),
+                              static_cast<std::int64_t>(n), n ? akeys.data() : nullptr, n ? aptrs.data() : nullptr,
+                              n ? aranks.data() : nullptr, n ? ashapes.data() : nullptr, n ? adtypes.data() : nullptr,
+                              0, nullptr, nullptr, nullptr, nullptr, flags, nullptr, nullptr),
                                   flags),
                           "call_named");
             read_notices();
@@ -4646,11 +4678,11 @@ public:
         return *this;
     }
 
-    /// fit(X, y, sample_weight, keywords): a y the estimator's fit does not take is not passed (scikit-learn's y=None).
+    /// fit(X, y, sample_weight, keywords): y as given; a y the estimator's fit does not read is ignored by the core
+    /// (scikit-learn's y=None). (lane thin8-g1: the adapter's test of the method's inputs deleted, capi-root2 J1)
     Estimator &fit(const Input &X, const Input &y = Input(), const Input &sample_weight = Input(),
                    const Keywords &keywords = Keywords()) {
-        const detail::Method m = method("fit");
-        fit_with(m, X, (m.inputs & MOJOLEARN_INPUT_Y) != 0 ? y : Input(), sample_weight, keywords);
+        fit_with(method("fit"), X, y, sample_weight, keywords);
         return *this;
     }
 
@@ -5183,6 +5215,16 @@ private:
             visible->is_text = field.is_text;
             visible->states = std::move(field.states);
             visible->tree = std::move(field.tree);  // lane adapters-thin: a nested output (its fields "<name>.<...>")
+        }
+        // lane thin8-g1 (core8): WHICH VISIBLE OUTPUTS EXIST for these values, as the call found them: the RESULT's form
+        // field "@present" (uint8, one byte per visible output in this function's order; present only when one is
+        // absent), read by name once per call that kept a RESULT. The sizing ask's dtype -1 told it before the call;
+        // this is the core's answer after it (an absent scalar is told from a real NaN). No guess here.
+        // (the one by-name word reader, result_words: empty when the field is absent)
+        const std::vector<std::int64_t> present = n > 0 ? result_words(kept.handle, "@present")
+                                                        : std::vector<std::int64_t>();
+        for (std::size_t k = 0; k < n && k < present.size(); ++k) {  // small-loop(the visible outputs)
+            if (present[k] == 0) result.entries_[k].present = false;
         }
         return result;
     }

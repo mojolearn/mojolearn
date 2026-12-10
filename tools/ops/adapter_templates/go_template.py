@@ -138,11 +138,13 @@ RUNTIME_NAMES = {
     # lane g1-size2 (runtime_params.go: the generic shell; runtime_mixins.go's types are MIXIN_NAMES, below; runtime.go
     # estimatorWrapper's index). (Deleted: wrapper, baseOf, setParamTable.)
     "bound", "wrapAs", "restoreAs", "loadAs", "loadFileAs", "infoByClass", "infoByClassOnce",
+    # lane thin8-g1: the "@present" read of a function's RESULT
+    "presentOf",
 }
 # The methods every estimator type has from the embedded *Model (and Clone, which each type declares), and the
 # embedded field itself: a generated method or accessor of the same name would hide or clash with it.
 MODEL_MEMBERS = {"Model", "Close", "Digest", "TrainingDigest", "NumericModeUsed", "VendorUsed", "Warnings",
-                 "Attribute", "AttributeShape", "Estimators", "WithEstimatorName", "Param", "SetParams", "Save",
+                 "Attribute", "AttributeShape", "AttributeDType", "Estimators", "WithEstimatorName", "Param", "SetParams", "Save",
                  "MarshalBinary", "WriteFile", "Clone", "EstimatorName", "base", "bind",
                  "TypedEstimators", "CloneEstimator"}
 # The language's protocol of Python's container methods (manifest "protocol", W1C-GEN section 3 (5)): Go's
@@ -349,6 +351,19 @@ def accessor_name(a):
     return go_name(pascal(a["name"]), "attribute")
 
 
+# lane thin8-g1 (core8 / capi-root2 FOR THE LANGUAGE LANES): an estimator's check(X, *, method=None) is ITS OWN admit
+# method now (CausalLM / ParallelCausalLM / Sequential: mojolearn_member_call_named routes it to the core check of the
+# state), so Go offers it on the type (Check); the top-level Check(estimator, X) function stays
+GO_RULES = dict(plan.OFFER_RULES, check_is_function=False)
+
+
+def label_sets(m):
+    """lane thin8-g1 (core8, THE LABEL SETS): a method whose y is the samples' label sets (manifest "python_ragged"
+    {"y": {"counts": "X", "values": "y"}}: MultiLabelBinarizer's fit / transform / fit_transform), sent as the call's
+    array block of entries named "y" (core/member_call_forms.mojo `member_call_label_sets`)."""
+    return m.get("python_ragged") == {"y": {"counts": "X", "values": "y"}}
+
+
 def go_offer_reason(m):
     """Why Go does not offer the method, or None. offer.py's rules (method_reason) less what this runtime serves: a
     method without X; partial_fit's classes, exog and lengths (KEYWORD_INPUTS, call options); a rank-3 X (a Tensor);
@@ -359,9 +374,9 @@ def go_offer_reason(m):
         return "C path: %s" % m["c_pending"]
     if m["call_form"] == "admit":
         # lane wire-gen (C59): Model.callAdmit (runtime_admit.go) takes every C55 output kind the shared offer offers
-        return plan.method_left_reason(m)
+        return plan.method_left_reason(m, GO_RULES)
     if any(i.get("scalar") for i in m["inputs"]):
-        return plan.method_left_reason(m)
+        return plan.method_left_reason(m, GO_RULES)
     other = [i["name"] for i in m["inputs"] if i["name"] not in GO_INPUTS]
     if other:
         return "takes %s: the runtime has no form for it in this pass" % ", ".join(other)
@@ -938,6 +953,26 @@ def method_go(t, m, var, call_options, record=None):
                  "\treturn e.%s()" % builder,
                  "}", ""]
         return lines
+    if label_sets(m):
+        # lane thin8-g1 (core8, THE LABEL SETS): y the samples' label sets, one Array each, sent as the call's array
+        # block named "y" (Model.callLabelSets; deleted: the caller's flatten into one y and their counts X)
+        fit = m["op"] == "FIT" and not m.get("fit_output")
+        lines = ["// %s runs the Python method %s on y, the samples' label sets (one Array per sample: a Vector of "
+                 "numbers or Labels; the core joins them) and %s.%s" % (
+                     go, m["public"], "fits the model in place" if fit else
+                     "returns its outputs by name, each read once from the core's RESULT", opts)]
+        if fit:
+            lines += ["func (e *%s) %s(y []Array, opts ...CallOption) (*%s, error) {" % (t, go, t),
+                      "\tif _, err := e.base().callLabelSets(%s, y, opts); err != nil {" % var,
+                      "\t\treturn nil, err",
+                      "\t}",
+                      "\treturn e, nil",
+                      "}", ""]
+        else:
+            lines += ["func (e *%s) %s(y []Array, opts ...CallOption) (Outputs, error) {" % (t, go),
+                      "\treturn e.base().callLabelSets(%s, y, opts)" % var,
+                      "}", ""]
+        return lines
     parts = tuple_outputs(m)
     if parts is not None:
         return tuple_method_go(t, m, var, go, parts, formals, x_arg, y_arg, on, opts)
@@ -1467,6 +1502,8 @@ def method_mixin(m):
     method_go would write."""
     if m.get("protocol") or m.get("result_object") or m.get("hidden") or tuple_outputs(m) is not None:
         return None
+    if label_sets(m):
+        return None  # lane thin8-g1: y the samples' label sets, a form of its own (method_go)
     if m.get("x_rank4") or m.get("fit_keywords_of"):
         return None  # a doc of its own (method_forms_doc), kept on its method
     if m.get("python_name") and m["python_name"] != m["name"]:
@@ -1802,10 +1839,12 @@ def estimator_go(names, e):
         # the mixin methods' data, consecutive (gofmt: single-line var declarations need no blank line between them)
         out += mixin_vars + [""]
     fit = next((var for m, var in method_vars if m["name"] == "fit"), fit_var)
+    # lane thin8-g1 (core9): the class's words after Close (manifest "closed_text", Python's), when it states them
+    closed = (", closed: %s" % go_str(e["closed_text"])) if e.get("closed_text") else ""
     out.append("var %s = &estimatorInfo{name: %s, params: %s, wrap: wrapAs[%s], fit: %s, methods: []*methodInfo{%s}, "
-               "attributes: []string{%s}}" % (
+               "attributes: []string{%s}%s}" % (
                    info, go_str(e["name"]), struct, t, fit or "nil", ", ".join(var for _, var in method_vars),
-                   ", ".join(go_str(a["name"]) for a in e["attributes"])))
+                   ", ".join(go_str(a["name"]) for a in e["attributes"]), closed))
     out.append("")
     # lane g1-size2: the struct (the embedded *Model, then each mixin, one per line: gofmt's form of embedded fields)
     # and its bind (runtime_params.go `bound`: fills the struct from a model, one positional literal in the struct's
