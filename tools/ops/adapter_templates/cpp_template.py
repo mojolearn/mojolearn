@@ -1955,8 +1955,8 @@ def estimators_hpp(plans, top, left_classes=None):
            "// python3 tools/ops/gen_member_schema.py && python3 tools/ops/gen_adapters.py --lang cpp.", "//"]
     out += plan.header_lines(left, "//")
     out += ["#ifndef MOJOLEARN_CPP_ESTIMATORS_HPP", "#define MOJOLEARN_CPP_ESTIMATORS_HPP", "",
-            "#include <cstdint>", "#include <optional>", "#include <string>", "#include <string_view>",
-            "#include <vector>", "",
+            "#include <algorithm>", "#include <cstdint>", "#include <optional>", "#include <string>",
+            "#include <string_view>", "#include <vector>", "",
             '#include "mojolearn.hpp"', "", "namespace mojolearn {", "",
             "namespace generated {",
             "/// The estimator schema and C API version these wrappers were generated from (capi/mojolearn_api.json).",
@@ -1990,7 +1990,171 @@ def estimators_hpp(plans, top, left_classes=None):
             out.append("// LEFT: %s: %s" % (e["name"], comment(why)))
         out.append("")
     out += ["} // namespace mojolearn", "", "#endif // MOJOLEARN_CPP_ESTIMATORS_HPP"]
-    return "\n".join(out) + "\n"
+    return no_unused_parameters(OUT_ESTIMATORS, "\n".join(out) + "\n")
+
+
+class UnusedParameter(Exception):
+    """A generated function names a parameter its body never reads (lane fix-cpp-args, 2026-12-10: the conformal fit
+    took X_train and y_train and sent only fit_params_arrays, the caller's data dropped without a word). Generation
+    FAILS naming the function and the parameter: every parameter is sent under its core name, or written unnamed with
+    the comment Python's reason gives (`/* y: ignored, as Python ignores it */`). Not a Refused (nothing catches it)."""
+
+
+#: a C++ string or character literal (its contents are not code: a key "X_train" is not a use of X_train)
+_CPP_LITERAL = re.compile(r'"(?:\\.|[^"\\])*"|\'(?:\\.|[^\'\\])*\'')
+#: a line whose first word opens a statement or a declaration that is not a function definition
+_NOT_A_DEFINITION = {"if", "for", "while", "switch", "catch", "return", "else", "do", "case", "throw", "using",
+                     "typedef", "static_assert", "namespace", "class", "struct", "enum", "union", "friend", "#"}
+#: the head of a function definition: an optional template header, the return type and qualifiers (no `=`, no
+#: parenthesis, no brace), the function's name (operator() and operator[] included), its opening parenthesis
+_DEFINITION_HEAD = re.compile(r"\s*(?:template\s*<[^()]*?>\s*)?[^()=;{}]*?\b(operator\s*(?:\(\s*\)|\[\s*\]|[^\w\s(]+)"
+                              r"|[A-Za-z_~]\w*)\s*\(")
+
+
+def _code_only(line):
+    """`line` as code: its string and character literals emptied, its /* */ and // comments removed. One scan from
+    the left (an apostrophe in a comment, Python's, opens no literal; a // in a string opens no comment)."""
+    out, k, n = [], 0, len(line)
+    while k < n:
+        two = line[k:k + 2]
+        if two == "//":
+            break
+        if two == "/*":
+            end = line.find("*/", k + 2)
+            out.append(" ")
+            k = n if end < 0 else end + 2
+            continue
+        if line[k] in "\"'":
+            lit = _CPP_LITERAL.match(line, k)
+            if lit:
+                out.append(line[k] * 2)
+                k = lit.end()
+                continue
+        out.append(line[k])
+        k += 1
+    return "".join(out)
+
+
+def _closing(text, start, opening, closing):
+    """The index of the bracket closing the one at text[start], or -1 when it does not close in `text`."""
+    depth = 0
+    for k in range(start, len(text)):
+        if text[k] == opening:
+            depth += 1
+        elif text[k] == closing:
+            depth -= 1
+            if depth == 0:
+                return k
+    return -1
+
+
+def _parameter_names(params):
+    """The NAMED parameters of a parameter list's text (code only): split at the top-level commas, each one's
+    default cut; an unnamed one (`const Input &`, `double`, `std::int64_t`) gives no name."""
+    parts, depth, cur = [], 0, ""
+    for ch in params:
+        if ch in "([{<":
+            depth += 1
+        elif ch in ")]}>":
+            depth -= 1
+        if ch == "," and depth == 0:
+            parts.append(cur)
+            cur = ""
+        else:
+            cur += ch
+    parts.append(cur)
+    names = []
+    for part in parts:
+        depth, cut = 0, len(part)
+        for k, ch in enumerate(part):
+            if ch in "([{<":
+                depth += 1
+            elif ch in ")]}>":
+                depth -= 1
+            elif ch == "=" and depth == 0:
+                cut = k
+                break
+        decl = part[:cut].strip()
+        found = re.search(r"([A-Za-z_]\w*)\s*(?:\[[^\]]*\])?\s*$", decl)
+        if not decl or decl == "void" or not found:
+            continue
+        before = decl[:found.start()].rstrip()
+        if not before or before.endswith("::") or set(before.split()) <= {"const", "volatile"} or found.group(1) in {
+                "int", "long", "short", "char", "double", "float", "bool", "unsigned", "signed"}:
+            continue  # (a type alone: an unnamed parameter)
+        names.append(found.group(1))
+    return names
+
+
+def unused_parameters(text):
+    """Every (line number, function, parameter) of `text`'s function definitions whose body (the initializer list
+    included) never names a parameter of its own, read from the emitted text itself: a definition is one line opening
+    with its head and parameter list and its body's `{`; the body runs to its matching `}`. String literals and
+    comments are not uses."""
+    lines = text.split("\n")
+    code = [_code_only(line) for line in lines]
+    found = []
+    i = 0
+    # (one pass over the emitted lines, at generation: a body found is skipped whole, so the scan is serial by nature)
+    while i < len(lines):
+        line = code[i]
+        first = re.match(r"\s*(#|\w+)", line)
+        head = _DEFINITION_HEAD.match(line) if first else None
+        if head is None or first.group(1) in _NOT_A_DEFINITION:
+            i += 1
+            continue
+        open_ = head.end() - 1
+        close = _closing(line, open_, "(", ")")
+        rest = line[close + 1:] if close >= 0 else ""
+        # (the body's `{`: the first one outside parentheses, past an initializer list's Model("X", {...}))
+        brace, depth = -1, 0
+        for k, ch in enumerate(rest):
+            if ch == "(":
+                depth += 1
+            elif ch == ")":
+                depth -= 1
+            elif ch == "{" and depth == 0:
+                brace = k
+                break
+        if close < 0 or brace < 0 or rest[:brace].strip().startswith(("=", ";")) or ";" in rest[:brace]:
+            i += 1
+            continue
+        # the body: from the parameter list's end to the `}` matching the body's `{`, over the lines it takes
+        body, depth, j = rest[:brace], 0, i
+        segment = rest[brace:]
+        while True:
+            for k, ch in enumerate(segment):
+                if ch == "{":
+                    depth += 1
+                elif ch == "}":
+                    depth -= 1
+                    if depth == 0:
+                        body += segment[:k + 1]
+                        break
+            else:
+                body += segment + "\n"
+                j += 1
+                if j >= len(lines):
+                    break
+                segment = code[j]
+                continue
+            break
+        for name in _parameter_names(line[open_ + 1:close]):
+            if not re.search(r"\b%s\b" % re.escape(name), body):
+                found.append((i + 1, head.group(1), name))
+        i = j + 1
+    return found
+
+
+def no_unused_parameters(path, text):
+    """`text` when no function it defines names a parameter its body does not use; else generation FAILS
+    (UnusedParameter), naming each one."""
+    unused = unused_parameters(text)
+    if unused:
+        raise UnusedParameter("cpp_template: %s: %d named parameter(s) the generated body never sends: %s. Send each "
+                              "under its core name, or write it unnamed with the reason Python ignores it" % (
+                                  path, len(unused), "; ".join("line %d %s(... %s ...)" % u for u in unused[:20])))
+    return text
 
 
 # ---- functions ----------------------------------------------------------------------------------------------------
@@ -2373,7 +2537,7 @@ def functions_hpp(plans, top, scopes, left_functions=None):
                     "    params_.result_class = Value(result_class);", "    return check(Input(), {}, params_);", "}"]
     out += verify_hpp(plans["verify"], top)
     out += ["", "} // namespace mojolearn", "", "#endif // MOJOLEARN_CPP_FUNCTIONS_HPP"]
-    return "\n".join(out) + "\n"
+    return no_unused_parameters(OUT_FUNCTIONS, "\n".join(out) + "\n")
 
 
 def verify_hpp(verify, top):
