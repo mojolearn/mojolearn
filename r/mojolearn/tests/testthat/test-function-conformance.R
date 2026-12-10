@@ -65,8 +65,13 @@ fc_call <- function(path, arrays, values, extra = list()) {
 # within `tolerance` (absolute; an infinite expectation must be met exactly, a NaN one by a NaN), or the same bits for
 # tolerance 0
 fc_close <- function(got, want, tolerance) {
-  if (tolerance == 0) return(identical(got, want))
   if (length(got) != length(want)) return(FALSE)
+  # (lane mrun2-g2, cases2: a "nan" expectation matches any NaN, its sign and payload not the case's, as
+  # function_smoke.c compares; R's NA is a NaN payload too)
+  if (tolerance == 0) {
+    nan <- is.nan(want)
+    return(all(is.na(got[nan])) && identical(got[!nan], want[!nan]))
+  }
   ok <- ifelse(is.nan(want), is.nan(got), ifelse(is.infinite(want), got == want, abs(got - want) <= tolerance))
   all(!is.na(ok) & ok)
 }
@@ -108,6 +113,13 @@ for (fc in function_conformance$functions) local({
         if (!is.null(x$text)) {
           expect_true(is.character(o), info = sprintf("%s (%s): %s is no TEXT", fc$path, case$source, x$name))
           expect_identical(if (length(o) == 0L) "" else o[[1L]], x$text)
+          next
+        }
+        if (!is.null(x[["contains"]])) {
+          # lane mrun2-g2 (cases2: function_smoke.c's econtains): the TEXT output (its values one per line, as the C
+          # runner reads the NULs between them) holds the substring
+          expect_true(is.character(o) && grepl(x[["contains"]], paste(o, collapse = "\n"), fixed = TRUE),
+                      info = sprintf("%s (%s): %s lacks \"%s\"", fc$path, case$source, x$name, x[["contains"]]))
           next
         }
         expect_true(fc_type_ok(o, x$dtype),

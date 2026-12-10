@@ -311,6 +311,8 @@ mlc_function_case <- function(c, positions) {
     if (x$name %in% positions) vals <- ifelse(vals >= 0, vals + 1, vals)
     out <- list(name = x$name, values = vals, tolerance = mlc_elem(if (is.null(x$tolerance)) 0 else x$tolerance))
     if (!is.null(x$text)) out$text <- x$text
+    # lane mrun2-g2 (cases2: function_smoke.c's econtains): a substring the TEXT output holds
+    if (!is.null(x[["contains"]])) out$contains <- x[["contains"]]
     if (!is.null(x$dtype)) out$dtype <- x$dtype
     if (!is.null(x$shape)) out$shape <- as.integer(unlist(x$shape))
     out

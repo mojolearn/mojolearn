@@ -251,6 +251,8 @@ function function_case(c, positions)
                        for v in get(x, "values", Any[])]
         nt = (name = x["name"], values = vals, tolerance = Float64(get(x, "tolerance", 0)))
         get(x, "text", nothing) isa AbstractString && (nt = merge(nt, (text = x["text"],)))
+        # lane mrun2-g2 (cases2: function_smoke.c's econtains): a substring the TEXT output holds
+        get(x, "contains", nothing) isa AbstractString && (nt = merge(nt, (contains = x["contains"],)))
         get(x, "dtype", nothing) isa AbstractString && (nt = merge(nt, (dtype = x["dtype"],)))
         get(x, "shape", nothing) isa AbstractVector && (nt = merge(nt, (shape = Int64[n for n in x["shape"]],)))
         push!(expect, nt)
@@ -1187,6 +1189,15 @@ end
                 hasproperty(x, :shape) && out isa AbstractArray && @test collect(size(out)) == x.shape
                 if hasproperty(x, :text)
                     @test (out isa AbstractString ? out : first(out)) == x.text
+                    continue
+                end
+                if hasproperty(x, :contains)
+                    # lane mrun2-g2 (cases2: function_smoke.c's econtains): the TEXT output (its values one per line,
+                    # as the C runner reads the NULs between them) holds the substring
+                    text = out isa AbstractString ? out : out isa AbstractArray ? join(String.(out), '\n') : nothing
+                    good = text !== nothing && occursin(x.contains, text)
+                    good || @error "function output lacks the text" entry.path x.name x.contains c.source
+                    @test good
                     continue
                 end
                 a = rowmajor(out)

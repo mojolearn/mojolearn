@@ -1,38 +1,49 @@
 # SPDX-License-Identifier: Apache-2.0
 #
-# THE MEMBER CASE INTERPRETER of the Julia runner (lane mrun-g2, 2026-12-09; the form: docs/plans/CONFORMANCE_MEMBER_CASES.md;
-# the records: tools/ops/conformance_cases.py `member_records`; the reference: src/capi/tests/member_cases_run.h, whose
-# function each function below names in brackets). Included by runtests.jl after its helpers (_RECORDS, COLUMN,
-# named_values, case_value, rowmajor, _served, _NUMBER_WORDS).
+# THE MEMBER CASE INTERPRETER of the Julia runner (lane mrun-g2, 2026-12-09; case form version 2: lane mrun2-g2; the
+# form: docs/plans/CONFORMANCE_MEMBER_CASES.md sections 1-5 and 8; the records: tools/ops/conformance_cases.py
+# `member_records`; the reference: src/capi/tests/member_cases_run.h, whose function each function below names in
+# brackets). Included by runtests.jl after its helpers (_RECORDS, COLUMN, case_value, rowmajor, function_slot, _served,
+# _NUMBER_WORDS).
 #
 # Each M record of the case file is ONE CASE: make the case's estimator by name through the package's own constructor
 # (`Estimator{:Name}(; construct...)`), then each call in order through the PUBLIC API: the method's Julia function
 # (`fit!`, `predict`, `forward`, ...), `attribute`, `save_model` / `model_format` / `load_model`, `clone_model`,
-# `set_params!`, `fitted_digest`. A call's inputs are literal (the record's values and arrays, row-major) or named
+# `set_params!`, `fitted_digest`, `training_digest`, a public function (`_function_call` of its generated slot, what
+# every generated function file calls), a handle attribute's models (`_state_attribute`, what `attribute` calls for a
+# state attribute) and get_params()[key] read as the core answers it (`_get_param`: kind, number, integer, handle,
+# text). A call's inputs are literal (the record's values and arrays, row-major; version 2: estimator lists, dicts,
+# array values, values read from earlier outputs, arrays as IEEE words or from a fill rule or reshaped) or named
 # earlier results ("$k": a state; "$k.field": an output, passed as the adapter answered it). After the call, the
-# refusal that applies on this library's column (exact text, prefix, substring, a text lacking a substring, or any) or
-# else every expectation that applies, with the C runner's meanings (values within tolerance + rtol * |want|, 0 the
-# same float64 bits; abs; text; contains / not_contains; dtype; shape; same_as / differs_from; finite; range;
-# rows_sum; monotone; in_set). There is NO per-case code.
+# refusal that applies on this library's column (exact text, prefix, substring, a text lacking a substring, or any;
+# version 2: every phrase of a list; or_served lets the call be served) or else every expectation that applies, with
+# the C runner's meanings (section 5 and 8.4: selections at / row / col, apply, relations to another output's view).
+# There is NO per-case code.
+#
+# VERSION 2 WORDS: a record lists the version-2 words its case uses ("words"); this runner FAILS a case naming a word
+# it does not know (MC_WORDS, never passed by ignoring a key) and SKIPS one naming a word Julia cannot run
+# (MC_WORDS_CANNOT, with the reason).
 #
 # What Julia cannot run is SKIPPED with the case's name and the reason (never passed): an estimator or a method the
-# package does not offer (no constructor / no function of that name: a call by an unknown name cannot be written), an
-# array of dtype BF16 (no BFloat16 element type in Base), a fit's `classes` word other than "none" / "labels" (Julia's
-# fit! takes the caller's labels and sends the class word itself).
+# package does not offer (no constructor / no function of that name: a call by an unknown name cannot be written), a
+# public function the package does not offer, an array of dtype BF16 (no BFloat16 element type in Base), a fit's
+# `classes` word other than "none" / "labels" (Julia's fit! takes the caller's labels and sends the class word
+# itself), a framework make (MC_WORDS_CANNOT).
 #
-# Positions: a Julia state counts from 1 (mojolearn_estimator_index_base 1). A value of a keyword the method or the
-# constructor marks a position is sent from 1 (+1 to each value >= 0; -1, the core's none, as it is), as the function
-# cases do; an expectation the record marks `"positions": true` is compared from 1 the same way (the generator owes
-# that mark: lane mrun-g2 RESULT, FOR tools/ops/conformance_cases.py).
+# Positions: a Julia state counts from 1 (mojolearn_estimator_index_base 1). A value of a keyword the method, the
+# function or the constructor marks a position is sent from 1 (+1 to each value >= 0; -1, the core's none, as it is),
+# as the function cases do; an expectation the record marks `"positions": true` is compared from 1 the same way: its
+# values, in_set, not_in and partition (lane cases2's note).
 #
-# OWNERSHIP: every state a case makes (its make, a load, a clone, a make call) is closed at the case's end
-# (`close`, idempotent; the collector would free it later otherwise), as mc_case_free frees them; every input array
-# is a Julia array the case's slots and locals keep alive to its end.
+# OWNERSHIP: every state a case makes (its make, a load, a clone, a make call, a handle attribute's models, a state
+# taken from an output) is closed at the case's end (`close`, idempotent; the collector would free it later otherwise),
+# as mc_case_free frees them; every input array is a Julia array the case's slots and locals keep alive to its end.
 #
 # Serial by nature: one case at a time in one process (the cases share one library load and its process state; a case
 # is a handful of small calls), as the C runner.
 
-using Mojolearn: fitted_digest, save_model, load_model, model_format, clone_model, set_params!, attribute
+using Mojolearn: fitted_digest, training_digest, save_model, load_model, model_format, clone_model, set_params!,
+                 attribute, MojolearnTensor
 
 # a call this runner cannot make in Julia: the case is SKIPPED with `why`
 struct McSkip <: Exception
@@ -51,11 +62,15 @@ end
 struct McAnswer           # a method's answer as the adapter returns it: one value, or a NamedTuple of named outputs
     value::Any
 end
-struct McFields           # an attribute ("<name>"), a digest ("digest"), a save ("format", "length"; its bytes)
+struct McFields           # an attribute ("<name>"), a digest ("digest"), a save ("format", "length"; its bytes), get_param's
     names::Vector{String}
     values::Vector{Any}
     bytes::Union{Nothing,Vector{UInt8}}
     cls::String
+end
+struct McResult           # version 2 `result`: a handle attribute's RESULT (its handles and "family") and its models
+    value::NamedTuple
+    models::Vector{Any}
 end
 
 mutable struct McCase
@@ -65,7 +80,20 @@ mutable struct McCase
     op::String
     slots::Dict{String,Any}
     fails::Vector{String}
+    owned::Vector{Any}        # models the case owns outside its slots (a RESULT's models not taken), closed at its end
 end
+
+# [mc_word_known] the version-2 words this runner implements (tools/ops/conformance_cases.py V2_WORDS), and the ones
+# Julia cannot run (the case is SKIPPED with the reason)
+const MC_WORDS = Set(["ref", "refs", "dict", "array_value", "vector", "construct_lists", "from", "bits", "fill",
+                      "reshape", "function", "result", "states", "training_digest", "get_param", "ctor", "make_only",
+                      "at", "row", "col", "apply", "nan", "absent", "count", "partition", "distinct", "not_in",
+                      "less_than", "at_most", "ratio_to", "shape_any", "ref_at", "ref_row", "ref_col", "ref_apply",
+                      "ref_scale", "ref_shift", "ref_plus", "ref_minus", "case_dir_expect", "or_served",
+                      "contains_all", "hex"])
+const MC_WORDS_CANNOT = Dict(
+    "framework" => "a framework make (mojolearn_estimator_new_framework: parsnip's model and mode) has no Julia entry: " *
+                   "the framework is R's tidymodels; Julia's package offers no constructor by a framework's names")
 
 # [mc_fail]
 function mc_fail(c::McCase, msg::AbstractString)
@@ -105,7 +133,7 @@ mc_base1(v::AbstractArray) = map(mc_base1, v)
 mc_base1(v::Tuple) = map(mc_base1, v)
 mc_base1(v) = v
 
-# ---- reading an output: the adapter's answer as data [mc_field, mc_element]
+# ---- reading an output: the adapter's answer as data [mc_field, mc_element, mc_word]
 
 const MC_DTYPE_WORDS = Dict{Type,String}(Float32 => "F32", Float64 => "F64", Int32 => "I32", Int64 => "I64",
                                          UInt8 => "U8", UInt32 => "U32", Int8 => "I8", ComplexF32 => "C64",
@@ -113,51 +141,92 @@ const MC_DTYPE_WORDS = Dict{Type,String}(Float32 => "F32", Float64 => "F64", Int
                                          UInt16 => "U16", UInt64 => "U64")
 
 # one output read as data: its dtype word, extents, elements as float64 in the core's row-major order (a complex
-# element its (re, im) parts), its texts (a TEXT output), and the value itself (an input of a later call)
+# element its (re, im) parts), each element's stored word (version 2 `bits`: its bytes as an unsigned integer, `size`
+# bytes; a complex element's parts), its texts (a TEXT output), and the value itself (an input of a later call)
 struct McField
     dtype::String
     shape::Vector{Int}
     values::Vector{Float64}
     texts::Union{Nothing,Vector{String}}
     raw::Any
+    words::Vector{UInt64}
+    size::Int
 end
+McField(dtype, shape, values, texts, raw) = McField(dtype, shape, values, texts, raw, UInt64[], 0)
 
 mc_flat(x::AbstractArray) = ndims(x) <= 1 ? vec(collect(x)) : vec(permutedims(x, ndims(x):-1:1))
+
+# the stored word of one element (its bytes as an unsigned integer of its size) and that size
+mc_bits_of(e::Complex) = (mc_bits_of(real(e))[1], mc_bits_of(imag(e))[1])
+mc_bits_of(e::Bool) = (UInt64(e),)
+mc_bits_of(e::Union{Float16,Int16,UInt16}) = (UInt64(reinterpret(UInt16, e)),)
+mc_bits_of(e::Union{Float32,Int32,UInt32}) = (UInt64(reinterpret(UInt32, e)),)
+mc_bits_of(e::Union{Float64,Int64,UInt64}) = (reinterpret(UInt64, e),)
+mc_bits_of(e::Union{Int8,UInt8}) = (UInt64(reinterpret(UInt8, e)),)
+mc_bits_of(e) = ()
+mc_size_of(T::Type) = T <: Complex ? sizeof(T) ÷ 2 : (isbitstype(T) ? sizeof(T) : 0)
+
+function mc_stored_words(flat::AbstractVector)
+    out = UInt64[]
+    for e in flat  # driver-loop: over a checked output's elements (a case's few, once per expectation)
+        append!(out, mc_bits_of(e))
+    end
+    return out
+end
 
 function mc_field(x)
     x === nothing && return McField("NONE", Int[], Float64[], nothing, x)
     x isa AbstractString && return McField("TEXT", Int[], Float64[], String[x], x)
-    x isa Number && return McField(get(MC_DTYPE_WORDS, typeof(x), string(typeof(x))), Int[], rowmajor(x), nothing, x)
+    # (version 2 `from` / `states`: a session tensor is its id, an I64, as the core answers it)
+    x isa MojolearnTensor && return McField("I64", Int[], Float64[x.id], nothing, x, UInt64[reinterpret(UInt64, x.id)], 8)
+    if x isa AbstractArray && !isempty(x) && all(e -> e isa MojolearnTensor, x)
+        ids = Int64[e.id for e in mc_flat(x)]
+        return McField("I64", collect(size(x)), Float64.(ids), nothing, x, UInt64[reinterpret(UInt64, i) for i in ids], 8)
+    end
+    if x isa Number
+        return McField(get(MC_DTYPE_WORDS, typeof(x), string(typeof(x))), Int[], rowmajor(x), nothing, x,
+                       mc_stored_words([x]), mc_size_of(typeof(x)))
+    end
     if x isa AbstractArray{<:Number}
-        return McField(get(MC_DTYPE_WORDS, eltype(x), string(eltype(x))), collect(size(x)), rowmajor(x), nothing, x)
+        return McField(get(MC_DTYPE_WORDS, eltype(x), string(eltype(x))), collect(size(x)), rowmajor(x), nothing, x,
+                       mc_stored_words(mc_flat(x)), mc_size_of(eltype(x)))
     end
     if x isa AbstractArray && !isempty(x) && all(e -> e isa AbstractString, x)
         return McField("TEXT", collect(size(x)), Float64[], String[e for e in mc_flat(x)], x)
     end
-    # (a model, a tensor handle, a nested answer: no elements; an expectation of its data fails by its checks)
+    # (a model, a nested answer: no elements; an expectation of its data fails by its checks)
     return McField(string(typeof(x)), Int[], Float64[], nothing, x)
 end
 
-# [mc_read] output `name` of slot `s` ("" its one output): a McField, or nothing with the reason recorded. A method's
-# answer of several outputs is a NamedTuple (by name); an answer of one output is that output ("", its manifest name
-# and "value" read it, as the C runner's one public field and its *value)
-function mc_read(c::McCase, s, name::AbstractString)
-    if s isa McAnswer
-        v = s.value
-        if v isa NamedTuple
+# the named outputs of an answer: a NamedTuple (several outputs, or a RESULT's fields), else nothing (one output)
+mc_outputs(s::McAnswer) = s.value isa NamedTuple ? s.value : nothing
+mc_outputs(s::McResult) = s.value
+mc_outputs(s) = nothing
+
+# [mc_read, mc_read_quiet] output `name` of slot `s` ("" its one output): a McField, or nothing with the reason recorded
+# (`quiet`: nothing recorded, the `absent` check). A method's answer of several outputs is a NamedTuple (by name); an
+# answer of one output is that output ("", its manifest name and "value" read it, as the C runner's one public field
+# and its *value). An output the adapter answers as `nothing` is absent (the runtime's @present: never answered).
+function mc_read(c::McCase, s, name::AbstractString; quiet::Bool = false)
+    fail(msg) = quiet ? nothing : mc_fail(c, msg)
+    if s isa McAnswer || s isa McResult
+        v = mc_outputs(s)
+        if v !== nothing
             if isempty(name)
-                length(v) == 1 && return mc_field(v[1])
-                return mc_fail(c, "the call answers $(length(v)) outputs ($(join(keys(v), ", "))): the expectation names one (of)")
+                length(v) == 1 && return v[1] === nothing ? fail("the call answers no output") : mc_field(v[1])
+                return fail("the call answers $(length(v)) outputs ($(join(keys(v), ", "))): the expectation names one (of)")
             end
-            haskey(v, Symbol(name)) && return mc_field(getproperty(v, Symbol(name)))
-            return mc_fail(c, "no output $name (the call answers $(join(keys(v), ", ")))")
+            haskey(v, Symbol(name)) && getproperty(v, Symbol(name)) !== nothing &&
+                return mc_field(getproperty(v, Symbol(name)))
+            return fail("no output $name (the call answers $(join(keys(v), ", ")))")
         end
-        return mc_field(v)
+        s.value === nothing && return fail("the call answers no output $(isempty(name) ? "(its one)" : name)")
+        return mc_field(s.value)
     elseif s isa McFields
         i = isempty(name) ? 1 : findfirst(==(name), s.names)
         i === nothing || isempty(s.values) || return mc_field(s.values[i])
     end
-    return mc_fail(c, "the call holds no output $(isempty(name) ? "(its one)" : name)")
+    return fail("the call holds no output $(isempty(name) ? "(its one)" : name)")
 end
 
 # [mc_read_ref] "$k" or "$k.field" of an earlier call
@@ -169,18 +238,77 @@ function mc_read_ref(c::McCase, ref::AbstractString)
     return mc_read(c, s, dot === nothing ? "" : ref[nextind(ref, dot):end])
 end
 
-# ---- inputs: values, arrays [mc_values, mc_arrays]
+# ---- inputs: values, arrays [mc_values_h, mc_construct, mc_arrays]
 
-# the record's values (normalized: key, kind, number, integer, text, tuple, texts, integers, ref) as keyword pairs;
-# `positions` the keys the method marks positions (sent from 1)
+# a state of the case named `ref`, or a McBroken
+function mc_state_of(c::McCase, ref, what)
+    s = get(c.slots, ref, nothing)
+    s isa McState || throw(McBroken("$what: $ref is no state of this case"))
+    return s.model
+end
+
+# version 2 `refs` [mc_ref_handles, mc_joined]: an estimator list as Julia holds one (`_estimator_list`): its models and
+# the words "drop" / "passthrough", each name => item when the list is named
+function mc_refs(c::McCase, refs, names, what)
+    items = Any[r in ("drop", "passthrough") ? String(r) : mc_state_of(c, r, what) for r in refs]
+    isempty(names) && return items
+    return Any[String(n) => e for (n, e) in zip(names, items)]
+end
+
+# version 2 `dict` [mc_value_dict]: a Dict as Julia holds one: text keys (or numbers, numeric_keys) to numbers, a text
+# value where dict_texts holds one
+function mc_dict(v)
+    keys_, numbers, texts = v["dict_keys"], v["dict_numbers"], v["dict_texts"]
+    vals = Any[!isempty(t) ? String(t) : mc_num(x) for (x, t) in zip(numbers, texts)]
+    if get(v, "numeric_keys", false) === true
+        return Dict{Float64,Any}(parse(Float64, String(k)) => e for (k, e) in zip(keys_, vals))
+    end
+    all(e -> e isa Float64, vals) && return Dict{String,Float64}(String(k) => e for (k, e) in zip(keys_, vals))
+    return Dict{String,Any}(String(k) => e for (k, e) in zip(keys_, vals))
+end
+
+# version 2 `array_value`: MOJOLEARN_VALUE_ARRAY's row-major elements as a Julia Matrix (cols > 0) or Vector (cols 0)
+function mc_array_value(tuple, cols::Integer)
+    data = Float64[mc_num(x) for x in tuple]
+    cols == 0 && return data
+    return permutedims(reshape(data, Int(cols), length(data) ÷ Int(cols)))
+end
+
+# version 2 `from`: a value read from an earlier output (int / float: its first element; integers: its elements as
+# Int64; tensors: the session tensors, as the adapter answered them, else by their ids)
+function mc_from(c::McCase, v)
+    ref, kind = String(v["from"]), v["kind"]
+    f = mc_read_ref(c, ref)
+    f === nothing && throw(McBroken("value $(v["key"]): $ref cannot be read"))
+    if kind == "tensors"
+        f.raw isa MojolearnTensor && return MojolearnTensor[f.raw]
+        f.raw isa AbstractArray && all(e -> e isa MojolearnTensor, f.raw) && return MojolearnTensor[e for e in f.raw]
+        return MojolearnTensor[MojolearnTensor(nothing, Int64(x)) for x in f.values]
+    end
+    # (an int64 output read as its exact words [mc_word], never through a double)
+    ints = f.dtype == "I64" && f.size == 8 ? Int64[reinterpret(Int64, u) for u in f.words] :
+           Int64[trunc(Int64, x) for x in f.values]
+    kind == "integers" && return ints
+    isempty(f.values) && throw(McBroken("value $(v["key"]): $ref holds no element"))
+    return kind == "int" ? ints[1] : f.values[1]
+end
+
+# [mc_values_h] the record's values (normalized: key, kind, number, integer, text, tuple, texts, integers, ref; version
+# 2: refs / names, dict_*, cols, from) as keyword pairs; `positions` the keys the method marks positions (sent from 1)
 function mc_values(c::McCase, list, positions = String[])
     out = Pair{Symbol,Any}[]
     for v in list
         key, kind = String(v["key"]), v["kind"]
+        if get(v, "from", nothing) isa AbstractString
+            value = mc_from(c, v)
+            push!(out, Symbol(key) => (key in positions ? mc_base1(value) : value))
+            continue
+        end
         if kind == "estimator"
-            s = get(c.slots, v["ref"], nothing)
-            s isa McState || throw(McBroken("value $key: $(v["ref"]) is no state of this case"))
-            push!(out, Symbol(key) => s.model)
+            push!(out, Symbol(key) => mc_state_of(c, v["ref"], "value $key"))
+            continue
+        elseif kind == "estimators"
+            push!(out, Symbol(key) => mc_refs(c, v["refs"], v["names"], "value $key"))
             continue
         end
         value = if kind == "int"
@@ -199,10 +327,34 @@ function mc_values(c::McCase, list, positions = String[])
             Int64[x for x in v["integers"]]
         elseif kind == "texts"
             String[mc_text(t) for t in v["texts"]]
+        elseif kind == "dict"
+            mc_dict(v)
+        elseif kind == "array"
+            mc_array_value(v["tuple"], get(v, "cols", 0))
         else
             throw(McBroken("a value of kind $kind this runner does not know"))
         end
         push!(out, Symbol(key) => (key in positions ? mc_base1(value) : value))
+    end
+    return out
+end
+
+# [mc_construct] the construct values (the E records' form; version 2: estimator / estimators refs, dict, a 1-D array,
+# integers, texts) as keyword pairs; `positions` the parameters the constructor marks positions (sent from 1)
+function mc_construct(c::McCase, list, positions = String[])
+    out = Pair{Symbol,Any}[]
+    for e in (list === nothing ? Any[] : list)
+        param, kind = String(e["param"]), e["kind"]
+        value = if kind == "estimator"
+            mc_state_of(c, e["ref"], "construct $param")
+        elseif kind == "estimators"
+            mc_refs(c, e["refs"], e["names"], "construct $param")
+        elseif kind == "dict"
+            mc_dict(e)
+        else
+            mc_text(case_value(kind, get(e, "value", nothing)))
+        end
+        push!(out, Symbol(param) => (param in positions ? mc_base1(value) : value))
     end
     return out
 end
@@ -220,14 +372,93 @@ function mc_shaped(data::AbstractVector, shape::Vector{Int})
     return PermutedDimsArray(reshape(data, reverse(shape)...), Tuple(n:-1:1))
 end
 
-# one array of the record: literal (its dtype's Julia element type, row-major data, BF16 data are bits: no Julia
-# type), or "$k.field" (the earlier output as the adapter answered it, its own dtype and shape)
+# one element of a real or integer dtype from float64 d (a float dtype) or int64 w (an integer dtype) [mc_store]
+mc_store(::Type{T}, d::Float64, w::Int64) where {T<:AbstractFloat} = T(d)
+mc_store(::Type{Bool}, d::Float64, w::Int64) = (w % UInt8) != 0x00
+mc_store(::Type{T}, d::Float64, w::Int64) where {T<:Integer} = w % T
+
+# version 2 `bits` [mc_bits_bytes]: each word (2 x the part's byte size hexadecimal digits, most significant first) as
+# the element's bytes
+function mc_from_bits(::Type{T}, words, key) where {T}
+    P = T <: Complex ? real(T) : T
+    U = Dict(1 => UInt8, 2 => UInt16, 4 => UInt32, 8 => UInt64)[sizeof(P)]
+    parts = P[]
+    for w in words  # driver-loop: over the case's literal words (data the record carries)
+        s = String(w)
+        length(s) == 2 * sizeof(P) || throw(McBroken("array $key: a bits word of $(length(s)) digits, its dtype takes $(2 * sizeof(P))"))
+        u = parse(UInt64, s; base = 16) % U
+        push!(parts, P === Bool ? u != 0 : reinterpret(P, u))
+    end
+    T <: Complex || return parts
+    return T[complex(parts[i], parts[i+1]) for i in 1:2:length(parts)]
+end
+
+# version 2 `fill` [mc_fill_bytes] (docs/plans/CONFORMANCE_MEMBER_CASES.md 8.2): n elements of T generated by the rule.
+# Every operation is its own statement (rounded on its own: no fused multiply-add), so every language makes the same
+# words; then each is stored as a literal element of T.
+function mc_fill(::Type{T}, fill, n::Int, key) where {T}
+    rule = fill["rule"]
+    real_ = T <: AbstractFloat
+    start, step, stop = mc_num(fill["start"]), mc_num(fill["step"]), mc_num(fill["stop"])
+    lo, hi = mc_num(fill["lo"]), mc_num(fill["hi"])
+    vals, times = fill["values"], Int(fill["times"])
+    x = Int64(fill["seed"])
+    d = 0.0
+    if rule == "linspace" && n > 1
+        span = stop - start
+        d = span / Float64(n - 1)
+    end
+    out = Vector{T}(undef, n)
+    for i in 0:n-1  # driver-loop: over a generated array's elements (the rule's own definition, element by element)
+        v, w = 0.0, Int64(0)
+        if rule == "arange"
+            p = Float64(i) * step
+            v = start + p
+        elseif rule == "linspace"
+            p = Float64(i) * d
+            v = (i == n - 1 && n > 1) ? stop : start + p
+        elseif rule == "lcg"
+            x = (Int64(48271) * x) % Int64(2147483647)   # exact in Int64
+            if real_
+                u = Float64(x) / 2147483647.0
+                span = hi - lo
+                p = span * u
+                v = lo + p
+            else
+                ilo, ihi = trunc(Int64, lo), trunc(Int64, hi)
+                w = ilo + x % (ihi - ilo + 1)
+                v = Float64(w)
+            end
+        elseif rule == "tile" && !isempty(vals)
+            v = mc_num(vals[i % length(vals) + 1])
+        elseif rule == "repeat" && !isempty(vals) && times > 0
+            v = mc_num(vals[(i ÷ times) % length(vals) + 1])
+        else
+            throw(McBroken("array $key: its fill could not be read (rule $rule)"))
+        end
+        if rule != "lcg" || real_
+            w = isfinite(v) ? trunc(Int64, v) : Int64(0)
+        end
+        out[i+1] = mc_store(T, v, w)
+    end
+    return out
+end
+
+# [mc_arrays] one array of the record: literal (its dtype's Julia element type, row-major data, BF16 data are bits: no
+# Julia type; version 2: IEEE words `bits` or a `fill` rule), or "$k.field" (the earlier output as the adapter
+# answered it, its own dtype and shape; version 2 `reshape`: its elements under another shape)
 function mc_array(c::McCase, a)
     ref = a["ref"]
     if ref isa AbstractString && !isempty(ref)
         f = mc_read_ref(c, ref)
         f === nothing && throw(McBroken("array $(a["key"]): $ref cannot be read"))
-        return f.raw
+        shape = Int[e for e in get(a, "shape", Any[])]
+        isempty(shape) && return f.raw
+        f.raw isa AbstractArray || throw(McBroken("array $(a["key"]): $ref is no array to reshape"))
+        flat = mc_flat(f.raw)
+        prod(shape) == length(flat) ||
+            throw(McBroken("array $(a["key"]): $ref holds $(length(flat)) elements, the reshape asks $(prod(shape))"))
+        return mc_shaped(flat, shape)
     end
     dtype, d = a["dtype"], a["data"]
     shape = Int[e for e in a["shape"]]
@@ -235,7 +466,11 @@ function mc_array(c::McCase, a)
     dtype == "BF16" && throw(McSkip("array $(a["key"]) is BF16: Julia's Base has no BFloat16 element type to pass"))
     T = get(MC_ARRAY_TYPES, dtype, nothing)
     T === nothing && throw(McBroken("array $(a["key"]): a dtype this runner does not know ($dtype)"))
-    data = if T <: Complex
+    data = if haskey(a, "bits")
+        mc_from_bits(T, a["bits"], a["key"])
+    elseif haskey(a, "fill")
+        mc_fill(T, a["fill"], prod(shape; init = 1), a["key"])
+    elseif T <: Complex
         T[complex(mc_num(d[i]), mc_num(d[i+1])) for i in 1:2:length(d)]
     elseif T === Bool
         Bool[x != 0 for x in d]
@@ -316,17 +551,90 @@ function mc_method(c::McCase, on::McState, method::String, call)
     return f(on.model, args...; kw...)
 end
 
-# [mc_make] a state of `cls` by the package's constructor; construct values as the E records' (positions from 1)
+# version 2 `function` [mc_function]: a public function by path through its generated slot (`_function_call`, what the
+# generated function file calls) with every array by its key (an array list's repeated key: its items in order) and
+# the values by keyword; its outputs by name (a NamedTuple; one output named by its name)
+function mc_public_function(c::McCase, path::String, call)
+    f = function_slot(path)
+    f === nothing && throw(McSkip("function $path is not offered in Julia (functions_generated.jl's NOT OFFERED list)"))
+    values = mc_values(c, call["values"], String[p for p in f.position_params])
+    order, items = String[], Dict{String,Vector{Any}}()
+    for a in call["arrays"]
+        k = String(a["key"])
+        haskey(items, k) || (push!(order, k); items[k] = Any[])
+        push!(items[k], mc_array(c, a))
+    end
+    arrays = (; (Symbol(k) => (length(items[k]) == 1 ? items[k][1] : items[k]) for k in order)...)
+    got = Mojolearn._function_call(f, arrays, (; values...), ())
+    length(f.out_names) == 1 && return NamedTuple{(Symbol(f.out_names[1]),)}((got,))
+    return got isa NamedTuple ? got : NamedTuple{(Symbol(f.out_names[1]),)}((got,))
+end
+
+# version 2 `result`: a handle attribute's RESULT (mojolearn_estimator_result) through `_state_attribute`, the reader
+# `attribute` calls for a state attribute: its states as models (owned: closed at the case's end), answered as the
+# RESULT's fields (the attribute's name: the handles; "family": their families) beside the models
+function mc_result(c::McCase, on::McState, name::String)
+    got = Mojolearn._state_attribute(on.model, Mojolearn._live(on.model), name)
+    models = Any[m for m in (got isa AbstractVector ? got : Any[got])]
+    append!(c.owned, models)
+    handles = Int64[getfield(m, :handle) for m in models]
+    families = Int64[getfield(m, :family) for m in models]
+    return McResult(NamedTuple{(Symbol(name), :family)}((handles, families)), models)
+end
+
+# version 2 `get_param`: get_params()[key] as the core answers it (mojolearn_estimator_get_param, the text buffer
+# protocol of `_get_params`): kind, number, integer, handle (numbers) and text
+function mc_get_param(on::McState, key::String)
+    m = on.model
+    h = Mojolearn._live(m)
+    kind, number, integer, handle = Ref{Int64}(-1), Ref{Float64}(0.0), Ref{Int64}(0), Ref{Int64}(0)
+    len = Ref{Int64}(-1)
+    buf = Vector{UInt8}(undef, Mojolearn._TEXT_FIRST)
+    Mojolearn._serially(m) do
+        rc = Mojolearn._get_param(h, key, kind, number, integer, buf, len, handle)
+        if rc != 0 && len[] >= length(buf)
+            resize!(buf, len[] + 1)
+            rc = Mojolearn._get_param(h, key, kind, number, integer, buf, len, handle)
+        end
+        Mojolearn._check("estimator_get_param", rc)
+    end
+    text = len[] > 0 ? String(buf[1:len[]]) : ""
+    return McFields(["kind", "number", "integer", "handle", "text"],
+                    Any[Float64(kind[]), number[], Float64(integer[]), Float64(handle[]), text], nothing, on.cls)
+end
+
+# a model of the class the core answers for state `h` (version 2 `states`, `ctor`): owned by the model from here on
+function mc_adopt(h::Int64, family::Int64)
+    cls = Mojolearn._state_class_name(h)
+    return McState(Mojolearn._model(Estimator{cls}, h, family, Pair{Symbol,Any}[]), String(cls))
+end
+
+# [mc_make] a state of `cls` by the package's constructor; construct values as the E records' (positions from 1).
+# Version 2 `ctor`: a named constructor ("SCVI.load") makes a state of the class the core answers (the entry's name
+# goes to the construction, `_construct`'s `entry`; the model is re-made of the core's class around the same state).
 function mc_make(c::McCase, cls::AbstractString, construct)
+    if occursin('.', cls)
+        owner = Symbol(split(cls, '.')[1])
+        hasmethod(Estimator{owner}, Tuple{}) ||
+            throw(McSkip("named constructor $cls: its class $owner is not offered in Julia"))
+        T = Estimator{owner}
+        params = mc_construct(c, construct, String[String(p) for p in Mojolearn._position_params(T)])
+        # the generated function of the named constructor (`from_checkpoint(Estimator{:X}; ...)`: its entry's types)
+        # where Julia has one, else the construction by the entry's name
+        ctor = Symbol(split(cls, '.')[2])
+        f = isdefined(Mojolearn, ctor) ? getproperty(Mojolearn, ctor) : nothing
+        m = f isa Function && hasmethod(f, Tuple{Type{T}}) ? f(T; params...) :
+            Mojolearn._construct(T, (; params...), (); entry = String(cls))
+        core = String(Mojolearn._state_class_name(getfield(m, :handle)))
+        core == String(owner) && return McState(m, core)
+        h, family = getfield(m, :handle), getfield(m, :family)
+        setfield!(m, :handle, Int64(0))     # (the state passes to the model of the core's class: freed once, by it)
+        return mc_adopt(h, family)
+    end
     _served(cls) || throw(McSkip("estimator $cls is not offered in Julia (no constructor in estimators_generated.jl)"))
     T = Estimator{Symbol(cls)}
-    positions = String[String(p) for p in Mojolearn._position_params(T)]
-    params = Pair{Symbol,Any}[]
-    for (k, v) in named_values(construct)
-        v = mc_text(v)
-        push!(params, k => (String(k) in positions ? mc_base1(v) : v))
-    end
-    return T(; params...)
+    params = mc_construct(c, construct, String[String(p) for p in Mojolearn._position_params(T)])
+    return McState(T(; params...), String(cls))
 end
 
 # f() and its error: (answer, nothing) or (nothing, err); a McSkip or a McBroken passes through
@@ -350,8 +658,12 @@ function mc_refusal_here(list)
     return nothing
 end
 
-# [mc_check_refusal] the error against refusal `r` (match text / prefix / contains / not_contains / any). Only the
-# core's refusal (a MojolearnError) counts: any other error is the runner's or the adapter's, and fails.
+# [mc_or_served] version 2: the refusal lets the call be served (then its expectations are checked)
+mc_or_served(r) = r !== nothing && get(r, "or_served", false) === true
+
+# [mc_check_refusal] the error against refusal `r` (match text / prefix / contains / not_contains / any; version 2
+# `contains_all`: every phrase of "also" in the words too). Only the core's refusal (a MojolearnError) counts: any
+# other error is the runner's or the adapter's, and fails.
 function mc_check_refusal(c::McCase, err, r)
     match, want = r["match"], String(r["text"])
     err === nothing && return mc_fail(c, "was not refused (expected $match \"$want\")")
@@ -364,11 +676,14 @@ function mc_check_refusal(c::McCase, err, r)
            match == "contains" ? occursin(want, got) :
            match == "not_contains" ? (!isempty(got) && !occursin(want, got)) :
            match == "any" ? !isempty(got) : false
+    for p in get(r, "also", Any[])
+        good && (good = occursin(String(p), got))
+    end
     good || mc_fail(c, "refused with\n  got:  $got\n  want ($match): $want")
     return nothing
 end
 
-# ---- the expectations [mc_close, mc_expect]
+# ---- the expectations [mc_close, mc_view_of, mc_other_side, mc_expect]
 
 function mc_close(got::Float64, want::Float64, tol::Float64, rtol::Float64, absolute::Bool)
     if absolute
@@ -382,76 +697,269 @@ end
 
 mc_joined(f::McField) = f.texts === nothing ? nothing : join(f.texts, '\n') * '\n'
 
+# version 2 [mc_view]: a side of an expectation: its elements, rows x cols, and each one's flat index in the output
+mutable struct McView
+    v::Vector{Float64}
+    rows::Int
+    cols::Int
+    idx::Vector{Int}
+end
+
+# [mc_view_of] the view of field f under the expectation's `<prefix>at / row / col / apply` (prefix "" or "ref_"):
+# rows x cols are a rank-2 output's extents, else rows the first axis and cols the rest (rank 0 / 1: cols 1). nothing
+# (recorded) when an index is outside the output.
+function mc_view_of(c::McCase, f::McField, x, prefix::String, what::String)
+    n = length(f.values)
+    rows = !isempty(f.shape) && f.shape[1] > 0 ? f.shape[1] : n
+    cols = rows > 0 ? max(n ÷ rows, 1) : 1
+    w = McView(copy(f.values), rows, cols, collect(0:n-1))
+    at, row, col = get(x, prefix * "at", nothing), get(x, prefix * "row", nothing), get(x, prefix * "col", nothing)
+    if at !== nothing || row !== nothing || col !== nothing
+        rr = row === nothing ? 0 : Int(row)
+        cc = col === nothing ? 0 : Int(col)
+        rr < 0 && (rr += w.rows)
+        cc < 0 && (cc += w.cols)
+        if (row !== nothing && !(0 <= rr < w.rows)) || (col !== nothing && !(0 <= cc < w.cols))
+            return mc_fail(c, "$what: $(prefix)row / $(prefix)col outside its $(w.rows) x $(w.cols)")
+        end
+        m = at !== nothing ? length(at) : (row !== nothing && col !== nothing ? 1 : (row !== nothing ? w.cols : w.rows))
+        idx = Int[]
+        for i in 0:m-1
+            flat = if at !== nothing
+                k = Int(at[i+1])
+                k < 0 ? k + n : k
+            elseif row !== nothing && col !== nothing
+                rr * w.cols + cc
+            elseif row !== nothing
+                rr * w.cols + i
+            else
+                i * w.cols + cc
+            end
+            0 <= flat < n || return mc_fail(c, "$what: element $flat is outside its $n")
+            push!(idx, flat)
+        end
+        w = McView(f.values[idx .+ 1], m, 1, idx)
+    end
+    apply = get(x, prefix * "apply", nothing)
+    (apply === nothing || isempty(apply)) && return w
+    if apply in ("exp", "log", "sqrt", "neg", "abs")
+        # (log / sqrt of a negative element: NaN, as C's libm answers; Julia's would throw a DomainError)
+        op = apply == "exp" ? exp : apply == "log" ? (e -> e < 0 ? NaN : log(e)) :
+             apply == "sqrt" ? (e -> e < 0 ? NaN : sqrt(e)) : apply == "neg" ? (-) : abs
+        w.v = Float64[op(e) for e in w.v]
+        return w
+    end
+    if apply == "sort_rows"
+        for i in 0:w.rows-1
+            r = i*w.cols+1:(i+1)*w.cols
+            w.v[r] = sort(w.v[r])
+        end
+        return w
+    end
+    if apply == "transpose"
+        t = similar(w.v)
+        for i in 0:w.rows-1, j in 0:w.cols-1
+            t[j*w.rows+i+1] = w.v[i*w.cols+j+1]
+        end
+        w.v, w.rows, w.cols = t, w.cols, w.rows
+        return w
+    end
+    # the reductions: one element (sum, mean, count, count_nonzero) or one a row (sum_rows, argmax_rows)
+    per_row = apply in ("sum_rows", "argmax_rows")
+    m, span = per_row ? (w.rows, w.cols) : (1, length(w.v))
+    out = Float64[]
+    for i in 0:m-1
+        p = w.v[i*span+1:i*span+span]
+        acc, best = 0.0, 1
+        for j in 1:span
+            if apply == "argmax_rows"
+                p[j] > p[best] && (best = j)
+            elseif apply == "count_nonzero"
+                acc += p[j] != 0.0 ? 1.0 : 0.0
+            else
+                acc += p[j]
+            end
+        end
+        push!(out, apply == "argmax_rows" ? Float64(best - 1) : apply == "count" ? Float64(span) :
+                   apply == "mean" ? (span > 0 ? acc / Float64(span) : NaN) : acc)
+    end
+    return McView(out, m, 1, collect(0:m-1))
+end
+
+# [mc_other_side] the other side of a relation: the reference read, its ref_* view, then ref_scale / ref_shift and
+# ref_plus / ref_minus element by element (a one-element side broadcast); nothing (recorded) on a problem
+function mc_other_side(c::McCase, x, ref::AbstractString, what::String)
+    g = mc_read_ref(c, ref)
+    g === nothing && return nothing
+    w = mc_view_of(c, g, x, "ref_", what)
+    w === nothing && return nothing
+    haskey(x, "ref_scale") && (w.v = Float64[mc_num(x["ref_scale"]) * e for e in w.v])
+    haskey(x, "ref_shift") && (w.v = Float64[e + mc_num(x["ref_shift"]) for e in w.v])
+    for (key, minus) in (("ref_plus", false), ("ref_minus", true))
+        haskey(x, key) || continue
+        h = mc_read_ref(c, x[key])
+        h === nothing && return nothing
+        (length(h.values) == length(w.v) || length(h.values) == 1) ||
+            return mc_fail(c, "$what: $(x[key]) holds $(length(h.values)) elements, the other side $(length(w.v))")
+        for i in eachindex(w.v)
+            d = h.values[length(h.values) == 1 ? 1 : i]
+            w.v[i] = minus ? w.v[i] - d : w.v[i] + d
+        end
+    end
+    return w
+end
+
+# [mc_expect] one expectation `x` of the call's output (slot s)
 function mc_expect(c::McCase, s, x)
     here = mc_column(x["column"])
     here === nothing && return mc_fail(c, "an expectation's column word this runner does not know: $(x["column"])")
     here || return nothing
     of = String(x["of"])
+    what = isempty(of) ? "its output" : of
+    if get(x, "absent", false) === true
+        # version 2 `absent`: the call answers no output of that name
+        mc_read(c, s, of; quiet = true) === nothing || mc_fail(c, "$what: answered, expected absent")
+        return nothing
+    end
     tol, rtol, absolute = mc_num(x["tolerance"]), mc_num(x["rtol"]), x["abs"] === true
     shift = get(x, "positions", false) === true
     want_of(v) = (w = mc_num(v); shift ? mc_base1(w) : w)
-    what = isempty(of) ? "its output" : of
     f = mc_read(c, s, of)
     f === nothing && return nothing
     if haskey(x, "dtype") && f.dtype != x["dtype"]
         mc_fail(c, "$what: dtype $(f.dtype), expected $(x["dtype"])")
     end
-    if haskey(x, "shape") && f.shape != Int[e for e in x["shape"]]
-        mc_fail(c, "$what: shape $(f.shape) differs from the expected shape $(x["shape"])")
+    if haskey(x, "shape")
+        want = Int[e for e in x["shape"]]
+        # (version 2 `shape_any`: an expected extent -1 matches any)
+        length(f.shape) == length(want) && all(want[k] < 0 || f.shape[k] == want[k] for k in eachindex(want)) ||
+            mc_fail(c, "$what: shape $(f.shape) differs from the expected shape $want")
     end
-    if haskey(x, "text") && (f.texts === nothing || isempty(f.texts) || f.texts[1] != x["text"])
-        mc_fail(c, "$what: text\n  got:  $(f.texts === nothing || isempty(f.texts) ? "(no text)" : f.texts[1])\n  want: $(x["text"])")
+    if haskey(x, "text")
+        want = mc_text(x["text"])  # (version 2 `case_dir_expect`)
+        (f.texts === nothing || isempty(f.texts) || f.texts[1] != want) &&
+            mc_fail(c, "$what: text\n  got:  $(f.texts === nothing || isempty(f.texts) ? "(no text)" : f.texts[1])\n  want: $want")
     end
     for (key, neg) in (("contains", false), ("not_contains", true))
         haskey(x, key) || continue
         t = mc_joined(f)
         for p in x[key]
-            has = t !== nothing && occursin(p, t)
-            has == neg && mc_fail(c, "$what: the text $(neg ? "holds" : "lacks") \"$p\": $(t === nothing ? "(no text)" :
-                                                                                        first(t, 600))")
+            phrase = mc_text(p)
+            has = t !== nothing && occursin(phrase, t)
+            has == neg && mc_fail(c, "$what: the text $(neg ? "holds" : "lacks") \"$phrase\": " *
+                                     "$(t === nothing ? "(no text)" : first(t, 600))")
         end
     end
+    w = mc_view_of(c, f, x, "", what)
+    w === nothing && return nothing
+    v, n = w.v, length(w.v)
     if haskey(x, "values")
-        want = Float64[want_of(v) for v in x["values"]]
-        length(f.values) == length(want) ||
-            mc_fail(c, "$what: $(length(f.values)) elements, expected $(length(want))")
-        for i in 1:min(length(f.values), length(want))
-            mc_close(f.values[i], want[i], tol, rtol, absolute) ||
-                mc_fail(c, "$what[$(i - 1)] = $(f.values[i]), expected $(want[i]) (tolerance $tol, rtol $rtol" *
+        want = Float64[want_of(e) for e in x["values"]]
+        n == length(want) || mc_fail(c, "$what: $n elements, expected $(length(want))")
+        for i in 1:min(n, length(want))
+            mc_close(v[i], want[i], tol, rtol, absolute) ||
+                mc_fail(c, "$what[$(i - 1)] = $(v[i]), expected $(want[i]) (tolerance $tol, rtol $rtol" *
                            "$(absolute ? ", sign-free" : ""))")
+        end
+    end
+    if haskey(x, "bits")
+        # version 2 `bits`: the selected elements' stored words (a complex output: its parts)
+        words = x["bits"]
+        n == length(words) || mc_fail(c, "$what: $n elements, expected $(length(words)) words")
+        for i in 1:min(n, length(words))
+            word = String(words[i])
+            k = w.idx[i] + 1
+            good = f.size > 0 && length(word) == 2 * f.size && k <= length(f.words) &&
+                   parse(UInt64, word; base = 16) == f.words[k]
+            good || mc_fail(c, "$what[$(i - 1)]: stored word differs from $word")
         end
     end
     for (key, differ) in (("same_as", false), ("differs_from", true))
         haskey(x, key) || continue
-        g = mc_read_ref(c, x[key])
-        g === nothing && continue
-        same = length(g.values) == length(f.values) && (f.texts === nothing) == (g.texts === nothing)
-        same && f.texts !== nothing && (same = f.texts == g.texts)
-        if same && f.texts === nothing
-            for i in eachindex(f.values)
-                mc_close(f.values[i], g.values[i], differ ? 0.0 : tol, differ ? 0.0 : rtol, absolute) ||
-                    (same = false; break)
+        ref = String(x[key])
+        if f.texts !== nothing && !haskey(x, "ref_apply") && !haskey(x, "at")
+            # a TEXT output against another: value for value
+            g = mc_read_ref(c, ref)
+            g === nothing && continue
+            same = g.texts !== nothing && g.texts == f.texts
+            same == differ && mc_fail(c, "$what $(differ ? "is the same as" : "differs from") $ref")
+            continue
+        end
+        o = mc_other_side(c, x, ref, what)
+        o === nothing && continue
+        same = length(o.v) == n || length(o.v) == 1 || n == 1
+        for i in 1:max(n, length(o.v))
+            same || break
+            same = mc_close(v[n == 1 ? 1 : i], o.v[length(o.v) == 1 ? 1 : i], differ ? 0.0 : tol, differ ? 0.0 : rtol,
+                            absolute)
+        end
+        same == differ && mc_fail(c, "$what $(differ ? "is the same as" : "differs from") $ref")
+    end
+    for (which, key) in enumerate(("less_than", "at_most", "ratio_to"))
+        # version 2 relations: less_than (<), at_most (<= + tolerance), ratio_to (got / other = ratio)
+        haskey(x, key) || continue
+        ref = String(x[key])
+        o = mc_other_side(c, x, ref, what)
+        o === nothing && continue
+        if length(o.v) != n && length(o.v) != 1 && n != 1
+            mc_fail(c, "$what: $n elements against $ref's $(length(o.v))")
+            continue
+        end
+        ratio = haskey(x, "ratio") ? mc_num(x["ratio"]) : 0.0
+        for i in 1:max(n, length(o.v))
+            a, b = v[n == 1 ? 1 : i], o.v[length(o.v) == 1 ? 1 : i]
+            good = which == 1 ? a < b : which == 2 ? a <= b + tol : abs(a / b - ratio) <= tol + rtol * abs(ratio)
+            if !good
+                mc_fail(c, "$what[$(i - 1)] = $a is not $key $ref ($b$(which == 3 ? ", ratio" : ""))")
+                break
             end
         end
-        same == differ && mc_fail(c, "$what $(differ ? "is the same as" : "differs from") $(x[key])")
     end
     if haskey(x, "finite")
-        i = findfirst(v -> !isfinite(v), f.values)
-        i === nothing || mc_fail(c, "$what[$(i - 1)] = $(f.values[i]) is not finite")
+        i = findfirst(e -> !isfinite(e), v)
+        i === nothing || mc_fail(c, "$what[$(i - 1)] = $(v[i]) is not finite")
+    end
+    if get(x, "nan", false) === true
+        i = findfirst(e -> !isnan(e), v)
+        i === nothing || mc_fail(c, "$what[$(i - 1)] = $(v[i]) is not NaN")
+    end
+    haskey(x, "count") && n != x["count"] && mc_fail(c, "$what: $n elements, expected $(x["count"])")
+    if get(x, "distinct", false) === true
+        pairs_ = [(i, j) for i in 1:n for j in i+1:n]
+        k = findfirst(ij -> v[ij[1]] == v[ij[2]], pairs_)
+        if k !== nothing
+            i, j = pairs_[k]
+            mc_fail(c, "$what[$(i - 1)] = $what[$(j - 1)] = $(v[i]): not distinct")
+        end
+    end
+    if haskey(x, "partition")
+        # the same grouping as the labels: equal here iff equal there (labels up to renaming)
+        labels = Float64[want_of(e) for e in x["partition"]]
+        if n != length(labels)
+            mc_fail(c, "$what: $n elements, the partition $(length(labels))")
+        else
+            pairs_ = [(a, b) for a in 1:n for b in a+1:n]
+            k = findfirst(ab -> (v[ab[1]] == v[ab[2]]) != (labels[ab[1]] == labels[ab[2]]), pairs_)
+            if k !== nothing
+                a, b = pairs_[k]
+                mc_fail(c, "$what: elements $(a - 1) and $(b - 1) are $(v[a] == v[b] ? "together" : "apart"), " *
+                           "the partition has them $(labels[a] == labels[b] ? "together" : "apart")")
+            end
+        end
     end
     if haskey(x, "range")
         lo, hi = mc_num(x["range"][1]), mc_num(x["range"][2])
-        i = findfirst(v -> !(v >= lo && v <= hi), f.values)
-        i === nothing || mc_fail(c, "$what[$(i - 1)] = $(f.values[i]) is outside [$lo, $hi]")
+        i = findfirst(e -> !(e >= lo && e <= hi), v)
+        i === nothing || mc_fail(c, "$what[$(i - 1)] = $(v[i]) is outside [$lo, $hi]")
     end
     if haskey(x, "rows_sum")
         want = mc_num(x["rows_sum"])
-        rows = length(f.shape) == 2 ? f.shape[1] : 1
-        cols = rows > 0 && !isempty(f.values) ? length(f.values) ÷ rows : 0
+        rows = length(f.shape) == 2 && n == length(f.values) ? f.shape[1] : 1
+        cols = rows > 0 && n > 0 ? n ÷ rows : 0
         for i in 0:rows-1
             sum_i = 0.0
             for j in 1:cols
-                sum_i += f.values[i * cols + j]
+                sum_i += v[i * cols + j]
             end
             abs(sum_i - want) <= tol + rtol * abs(want) ||
                 mc_fail(c, "$what row $i sums to $sum_i, expected $want (tolerance $tol, rtol $rtol)")
@@ -459,24 +967,65 @@ function mc_expect(c::McCase, s, x)
     end
     if haskey(x, "monotone")
         up = x["monotone"] == "up"
-        i = findfirst(k -> up ? f.values[k] < f.values[k-1] : f.values[k] > f.values[k-1], 2:length(f.values))
+        i = findfirst(k -> up ? v[k] < v[k-1] : v[k] > v[k-1], 2:n)
         i === nothing || mc_fail(c, "$what is not monotone $(x["monotone"]) at $i")
     end
-    if haskey(x, "in_set")
-        set = Float64[want_of(v) for v in x["in_set"]]
-        i = findfirst(v -> !any(w -> mc_close(v, w, tol, rtol, absolute), set), f.values)
-        i === nothing || mc_fail(c, "$what[$(i - 1)] = $(f.values[i]) is in none of the expected values")
+    for (key, negate) in (("in_set", false), ("not_in", true))
+        # in_set: every element is one of these; not_in (version 2): none is
+        haskey(x, key) || continue
+        set = Float64[want_of(e) for e in x[key]]
+        i = findfirst(e -> any(t -> mc_close(e, t, tol, rtol, absolute), set) == negate, v)
+        i === nothing || mc_fail(c, "$what[$(i - 1)] = $(v[i]) is $(negate ? "one of" : "in none of") the expected values")
     end
     return nothing
 end
 
-# ---- one call of the case [mc_call]
+# ---- one call of the case [mc_call, mc_take_states]
+
+# [mc_take_states] version 2 `states`: each {of, at, as} of the call's answer taken as a state of the case: a RESULT's
+# model (its handle and family); a model (or a list of them) the adapter answered; else the output's int64 words: with
+# a "family" output handle = of[at], family = family[at]; else the pairs family = of[2 at], handle = of[2 at + 1]
+function mc_take_states(c::McCase, answer, list)
+    for t in list
+        of, at, as = String(t["of"]), Int(t["at"]), String(t["as"])
+        if answer isa McResult
+            k = something(findfirst(==(Symbol(of)), keys(answer.value)), 0)
+            if k == 1 && at < length(answer.models)
+                m = answer.models[at+1]
+                filter!(e -> e !== m, c.owned)
+                c.slots[as] = McState(m, String(Mojolearn._estimator_name(m)))
+                continue
+            end
+        end
+        f = mc_read(c, answer, of)
+        f === nothing && continue
+        raw = f.raw
+        if raw isa Estimator && at == 0
+            c.slots[as] = McState(raw, String(Mojolearn._estimator_name(raw)))
+            continue
+        elseif raw isa AbstractVector && at < length(raw) && raw[at+1] isa Estimator
+            c.slots[as] = McState(raw[at+1], String(Mojolearn._estimator_name(raw[at+1])))
+            continue
+        end
+        fam = mc_read(c, answer, "family"; quiet = true)
+        words = f.size == 8 ? Int64[reinterpret(Int64, u) for u in f.words] : Int64[Int64(e) for e in f.values]
+        family, state = Int64(-1), Int64(0)
+        if fam !== nothing && at < length(words) && at < length(fam.values)
+            state, family = words[at+1], Int64(fam.values[at+1])
+        elseif fam === nothing && 2 * at + 1 < length(words)
+            family, state = words[2*at+1], words[2*at+2]
+        end
+        state == 0 && (mc_fail(c, "states: $of holds no state at $at"); continue)
+        c.slots[as] = mc_adopt(state, family)
+    end
+    return nothing
+end
 
 function mc_call(c::McCase, call)
     op, name, on_name, as = String(call["op"]), String(call["name"]), String(call["on"]), String(call["as"])
     c.op = op
     on = nothing
-    if op != "make" && op != "load"
+    if !(op in ("make", "load", "function"))
         on = get(c.slots, on_name, nothing)
         on isa McState || return mc_fail(c, "on $on_name: no such state (refused, or never made)")
     end
@@ -487,6 +1036,14 @@ function mc_call(c::McCase, call)
         answer, err = mc_try(() -> McFields([name], Any[attribute(on.model, name)], nothing, ""))
     elseif op == "digest"
         answer, err = mc_try(() -> McFields(["digest"], Any[fitted_digest(on.model)], nothing, ""))
+    elseif op == "training_digest"
+        answer, err = mc_try(() -> McFields(["digest"], Any[training_digest(on.model)], nothing, ""))
+    elseif op == "get_param"
+        answer, err = mc_try(() -> mc_get_param(on, name))
+    elseif op == "function"
+        answer, err = mc_try(() -> McAnswer(mc_public_function(c, name, call)))
+    elseif op == "result"
+        answer, err = mc_try(() -> mc_result(c, on, name))
     elseif op == "save"
         answer, err = mc_try() do
             bytes = save_model(on.model)
@@ -499,7 +1056,9 @@ function mc_call(c::McCase, call)
         _served(blob.cls) || throw(McSkip("estimator $(blob.cls) is not offered in Julia (load_model takes its type)"))
         answer, err = mc_try(() -> McState(load_model(Estimator{Symbol(blob.cls)}, blob.bytes), blob.cls))
     elseif op == "make"
-        answer, err = mc_try(() -> McState(mc_make(c, name, call["construct"]), name))
+        get(call, "framework", nothing) === nothing ||
+            throw(McSkip("word framework: $(MC_WORDS_CANNOT["framework"])"))
+        answer, err = mc_try(() -> mc_make(c, name, call["construct"]))
     elseif op == "clone"
         answer, err = mc_try(() -> McState(clone_model(on.model), on.cls))
     elseif op == "set_params"
@@ -510,6 +1069,7 @@ function mc_call(c::McCase, call)
     # a state made by this call is the case's (closed at its end, refused calls after it or not)
     answer isa McState && (c.slots[isempty(as) ? "#$(c.call)" : as] = answer)
     refusal = mc_refusal_here(call["refusal"])
+    err === nothing && mc_or_served(refusal) && (refusal = nothing)   # version 2: served, so checked
     if refusal !== nothing
         mc_check_refusal(c, err, refusal)
     elseif err !== nothing
@@ -518,6 +1078,7 @@ function mc_call(c::McCase, call)
         for x in call["expect"]
             mc_expect(c, answer, x)
         end
+        haskey(call, "states") && mc_take_states(c, answer, call["states"])   # version 2
     end
     # any other answer is kept under `as` (an input or a reference of later calls)
     if !(answer isa McState) && answer !== nothing && !isempty(as) && err === nothing && refusal === nothing
@@ -533,7 +1094,9 @@ function mc_files(c::McCase, files)
         path = joinpath(mc_case_dir(), String(f["name"]))
         try
             mkpath(dirname(path))
-            write(path, String(f["text"]))
+            hex = get(f, "hex", nothing)
+            # (version 2 `hex`: the file's bytes)
+            hex isa AbstractString ? write(path, hex2bytes(String(hex))) : write(path, String(f["text"]))
         catch err
             mc_fail(c, "the case's file $path could not be written: $(sprint(showerror, err))")
             return false
@@ -547,26 +1110,41 @@ function mc_case_free(c::McCase)
     for s in values(c.slots)
         s isa McState && s.model isa Estimator && close(s.model)
     end
+    for m in c.owned
+        m isa Estimator && close(m)
+    end
     empty!(c.slots)
+    empty!(c.owned)
     return nothing
 end
 
 # one M record: (case, :replayed | :column (another column's) | the reason it is SKIPPED)
 function mc_run_case(r)
-    c = McCase(String(r["lane"]), String(r["name"]), -1, "make", Dict{String,Any}(), String[])
+    c = McCase(String(r["lane"]), String(r["name"]), -1, "make", Dict{String,Any}(), String[], Any[])
     here = mc_column(r["column"])
     if here === nothing
         mc_fail(c, "a column word this runner does not know: $(r["column"])")
         return c, :replayed
     end
     here || return c, :column
+    # version 2 [mc_word_known]: every word the case uses is one this runner implements (a partly updated runner never
+    # passes a case by ignoring a key); a word Julia cannot run SKIPS the case with the reason
+    for w in get(r, "words", Any[])
+        word = String(w)
+        haskey(MC_WORDS_CANNOT, word) && return c, "word $word: $(MC_WORDS_CANNOT[word])"
+        if !(word in MC_WORDS)
+            mc_fail(c, "a word this runner does not implement: $word")
+            return c, :replayed
+        end
+    end
     try
         mc_files(c, r["files"]) || return c, :replayed
         est = r["estimator"]
         if est !== nothing
-            model, err = mc_try(() -> mc_make(c, est, r["construct"]))
-            model === nothing || (c.slots["\$self"] = McState(model, est))
+            made, err = mc_try(() -> mc_make(c, est, r["construct"]))
+            made === nothing || (c.slots["\$self"] = made)
             refusal = mc_refusal_here(r["refusal"])
+            err === nothing && mc_or_served(refusal) && (refusal = nothing)   # version 2
             if refusal !== nothing
                 mc_check_refusal(c, err, refusal)
                 return c, :replayed
