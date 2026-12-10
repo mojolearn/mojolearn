@@ -25,6 +25,8 @@ from . import _generated_estimators as _estimators
 from . import _generated_functions as _functions
 from ._runtime import (Array, LibraryError, MojolearnError, NotFittedError, UndefinedMetricWarning, column,
                        core_text, core_version, estimator_names, load_model,
+                       # lane core9 (mrun-py PRODUCT GAP 1): a model file's format tag (mojolearn_model_format)
+                       model_format,
                        # lane old-python-core's ask (via verify-in-core): the old package's public ROCm refusal
                        RocmRuntimeConflict,
                        # lane doors-device (P1): the resident scope as a context manager over resident_open / _close
@@ -36,7 +38,8 @@ __version__ = _constants.__version__
 _runtime._resolve_all(_estimators._METHODS, _functions._FUNCTIONS)
 
 _public = ["Array", "LibraryError", "MojolearnError", "NotFittedError", "UndefinedMetricWarning", "column",
-           "core_text", "core_version", "estimator_names", "load_model", "RocmRuntimeConflict", "resident",
+           "core_text", "core_version", "estimator_names", "load_model", "model_format", "RocmRuntimeConflict",
+           "resident",
            "__version__"]
 
 # the estimators, and the maker functions of those made by a module-level function (the manifest's python_def:
