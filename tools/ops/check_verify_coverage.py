@@ -21,6 +21,7 @@ executes is stale and fails too, as does one for a name the manifest no longer h
           VERIFY_UNCOVERED <kind> <name>: <the generator's why>
           VERIFY_EXEMPT_STALE <name>: executed by <n> lane(s); remove its exemption
           VERIFY_EXEMPT_UNKNOWN <name>: no estimator or function of the manifest
+          VERIFY_EXEMPT_DANGLING <name>: covered-by <x> names no lane of the table and no row a lane executes
           VERIFY_EXEMPT_BAD <line>: <what is wrong>
         then `check_verify_coverage: <rows> rows, <executed> executed by a lane, <exempt> exempt, <n> problems`;
         exit 1 on any finding (2: the table is missing: run python3 tools/ops/gen_verify_table.py)
@@ -88,18 +89,37 @@ def read_exempt(path):
     return exempt, problems
 
 
+def lane_names(rows):
+    """The names of every lane that executes some row (the table's `lanes` cells: name[arms] joined by '; ')."""
+    names = set()
+    for row in rows.values():
+        for word in row["lanes"].split("; ") if row["lanes"] else []:
+            names.add(word.split("[", 1)[0])
+    return names
+
+
 def problems_of(rows, exempt):
-    """The findings (module note), in table order then exemption order."""
+    """The findings (module note), in table order then exemption order. Audit verify-cover2: a covered-by exemption
+    names a lane that executes some row, or a row some lane executes; one naming neither (a lane renamed or removed,
+    a row no lane runs) is VERIFY_EXEMPT_DANGLING, so the claim "covered under another name" is checked, not taken."""
     out = []
     for name, row in rows.items():
         if row["covered"] == 0 and name not in exempt:
             out.append("VERIFY_UNCOVERED %s %s: %s" % (row["kind"], name, row["why"]))
-    for name in exempt:
+    lanes = None
+    for name, (cls, _reason) in exempt.items():
         row = rows.get(name)
         if row is None:
             out.append("VERIFY_EXEMPT_UNKNOWN %s: no estimator or function of the manifest" % name)
         elif row["covered"] > 0:
             out.append("VERIFY_EXEMPT_STALE %s: executed by %d lane(s); remove its exemption" % (name, row["covered"]))
+        elif cls.startswith("covered-by:"):
+            target = cls.split(":", 1)[1]
+            if lanes is None:
+                lanes = lane_names(rows)  # once, for the first covered-by exemption
+            if target not in lanes and not (target in rows and rows[target]["covered"] > 0):
+                out.append("VERIFY_EXEMPT_DANGLING %s: covered-by %s names no lane of the table and no row a lane "
+                           "executes" % (name, target))
     return out
 
 
