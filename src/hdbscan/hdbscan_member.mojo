@@ -74,7 +74,6 @@ derived word): a query's `device` that names the other side is refused in the do
 (core/function_device.mojo `function_device_member`, core/function_device_fitted.mojo). Bits: the same kernels, the
 same requests and the same order as the door: a C fit and a Python fit of the same column give the same bits.
 """
-from std.sys.info import size_of
 from std.memory import unsafe_memcpy
 from core.hostptr import read_f32
 from core.device_route import DEVICE_CPU, DEVICE_GPU, DEVICE_INSTALL, device_gpu_absent
@@ -108,7 +107,8 @@ from core.member_families import MEMBER_FAMILY_HDBSCAN
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_fixed_call import native_descriptor_call_fixed
 from core.native_descriptor_call import native_descriptor_report
-from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
+from core.shared_slot import shared_slot_lock, shared_slot_unlock
+from core.member_store import MemberStore
 
 comptime HDBSCAN_MEMBER_KIND = 0
 comptime HDBSCAN_MEMBER_WORDS = 10
@@ -174,8 +174,7 @@ comptime _Words = MutPointer[Float64, MutUntrackedOrigin]
 
 
 struct HdbscanMemberSlot(Copyable, Movable, Defaultable):
-    var generation: Int
-    var live: Bool
+    # the store's words (generation, live) are the cell's (core/member_store.mojo, lane store-rollout 2026-12-10)
     var options: List[Float64]
     var rows: Int
     var clusters: Int
@@ -213,8 +212,6 @@ struct HdbscanMemberSlot(Copyable, Movable, Defaultable):
     var notices: List[Float64]
 
     def __init__(out self):
-        self.generation = 0
-        self.live = False
         self.options = List[Float64]()
         self.rows = 0
         self.clusters = 0
@@ -242,9 +239,7 @@ struct HdbscanMemberSlot(Copyable, Movable, Defaultable):
         self.notices = List[Float64]()
 
     def __init__(out self, *, copy: Self):
-        # Only empty slots are copied (the store's chunk fill): the scratch is never duplicated.
-        self.generation = copy.generation
-        self.live = copy.live
+        # Only empty slots are copied (the store's chunk fill, core/member_store.mojo): the scratch is never duplicated.
         self.options = copy.options.copy()
         self.rows = copy.rows
         self.clusters = copy.clusters
@@ -302,81 +297,26 @@ struct HdbscanMemberSlot(Copyable, Movable, Defaultable):
         self.notices = List[Float64]()
 
 
-struct HdbscanMemberStore(Defaultable, Movable):
-    var synchronization: List[Int64]
-    var chunks: List[List[HdbscanMemberSlot]]
-    var free: List[Int]
-    var count: Int
-
-    def __init__(out self):
-        # Side-effect-free even when the process slot's initializers race.
-        self.synchronization = List[Int64](length=2, fill=0)
-        self.chunks = List[List[HdbscanMemberSlot]]()
-        self.free = List[Int]()
-        self.count = 0
-
-
+# THE STORE (lane store-rollout, 2026-12-10): core/member_store.mojo, the process this file carried as
+# HdbscanMemberStore / _slot_address / _lookup and the store half of _mint (same lock, same handle words, same
+# refusals; FREE's cleared lists and plans are freed after the unlock; THE FIRST QUERY's snapshot race takes the same
+# word through `lock_word()`). V5: the store became MemberStoreTable[HdbscanMemberSlot] (generation / live moved from
+# the slot to the store's cell); name and version moved together.
 # V3 (audit lane XG, wave 6): the slot gained `pending_fit` / `pending_prediction`; a new name, so no image built
 # with the V2 layout ever shares this store.
 # V4 (lane M-HDB, pass 3): the slot gained THE C FORM's fields (`owned` ... `notices`); a new name again.
-comptime _STORE = SharedSlot[HdbscanMemberStore, "MojolearnHdbscanMemberStoreV4", 4]
+comptime _STORE = MemberStore[HdbscanMemberSlot, "MojolearnHdbscanMemberStoreV5", 5, "HDBSCAN", _CHUNK, _INDEX_SPAN]
 comptime _Slot = MutPointer[HdbscanMemberSlot, MutUntrackedOrigin]
 comptime _Call = MutPointer[MemberCall, MutUntrackedOrigin]
 
 
-def _slot_address(index: Int) raises -> Int:
-    # Under the store's lock. A chunk's buffer is allocated once and never grows.
-    var store = _STORE.get_or_create_ptr()
-    return Int(store[].chunks[index // _CHUNK].unsafe_ptr()) + (index % _CHUNK) * size_of[HdbscanMemberSlot]()
-
-
 def _mint(words: _Words, count: Int) raises -> Int:
-    var store = _STORE.get_or_create_ptr()
-    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
-    shared_slot_lock(lock)
-    try:
-        var index = -1
-        if len(store[].free) > 0:
-            index = store[].free.pop()
-        else:
-            if store[].count >= _INDEX_SPAN - 1:
-                raise Error("RuntimeError: mojolearn: too many live HDBSCAN member states")
-            if store[].count == len(store[].chunks) * _CHUNK:
-                store[].chunks.append(List[HdbscanMemberSlot](length=_CHUNK, fill=HdbscanMemberSlot()))
-            index = store[].count
-            store[].count += 1
-        var slot = _Slot(unsafe_from_address=_slot_address(index))
-        slot[].generation += 1
-        slot[].live = True
-        slot[].options = List[Float64](capacity=count)
-        for i in range(count):  # small-loop(the ten NEW words; eleven in THE C FORM)
-            slot[].options.append(words[i])
-        slot[].clear()
-        return slot[].generation * _INDEX_SPAN + index + 1
-    finally:
-        shared_slot_unlock(lock)
-
-
-def _lookup(handle: Int, release: Bool) raises -> Int:
-    """The slot address of a live handle; a released, foreign or made-up handle is refused."""
-    var store = _STORE.get_or_create_ptr()
-    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
-    shared_slot_lock(lock)
-    try:
-        var index = handle % _INDEX_SPAN - 1
-        if handle <= 0 or index < 0 or index >= store[].count:
-            raise Error("NotFittedError: this member state was released or never created")
-        var address = _slot_address(index)
-        var slot = _Slot(unsafe_from_address=address)
-        if not slot[].live or slot[].generation != handle // _INDEX_SPAN:
-            raise Error("NotFittedError: this member state was released or never created")
-        if release:
-            slot[].live = False
-            slot[].clear()
-            store[].free.append(index)
-        return address
-    finally:
-        shared_slot_unlock(lock)
+    """A new state holding the NEW words (built here, outside the store's lock; a default state is clear)."""
+    var state = HdbscanMemberSlot()
+    state.options = List[Float64](capacity=count)
+    for i in range(count):  # small-loop(the ten NEW words; eleven in THE C FORM)
+        state.options.append(words[i])
+    return _STORE.mint(state^)
 
 
 def _host(call: _Call) -> Bool:
@@ -673,8 +613,7 @@ def _query_run(slot: _Slot, entry: NativeDescriptorCall, host: Bool, request: Hd
                 HDBSCAN_QUERY_EVERY if owned else kind)
             made = driver.run(prepare)
             _ = prepare^
-        var store = _STORE.get_or_create_ptr()
-        var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
+        var lock = _STORE.lock_word()  # the store's lock word, as before (core/member_store.mojo)
         var spare = made
         shared_slot_lock(lock)
         if _snapshot_of(slot, owned) == 0 and not _prepared_of(slot, owned):
@@ -1089,10 +1028,10 @@ def _hdbscan_member(operation: Int, address: Int) raises -> Int:
         call[].state = _mint(words, count)
         return 0
     if operation == MEMBER_OP_FREE:
-        var held = _Slot(unsafe_from_address=_lookup(call[].state, False))
+        var held = _Slot(unsafe_from_address=_STORE.lookup(call[].state))
         _release_owned(held, call)  # THE C FORM's one snapshot, on the query entry (none: one compare)
         _release(held, call)
-        _ = _lookup(call[].state, True)
+        _ = _STORE.release(call[].state)  # the state's lists are freed here, after the store's unlock
         call[].state = 0
         return 0
     if operation == MEMBER_OP_OUTPUTS:
@@ -1106,7 +1045,7 @@ def _hdbscan_member(operation: Int, address: Int) raises -> Int:
             # THE C FORM: a membership query's width is the fitted state's n_clusters_ (its rows are the points', or
             # the fit's rows for all_points_membership_vectors), asked with the query (lane M-HDB SHARED NEED: the
             # sizing rule that asks the member)
-            var asked_slot = _Slot(unsafe_from_address=_lookup(call[].state, False))
+            var asked_slot = _Slot(unsafe_from_address=_STORE.lookup(call[].state))
             if not asked_slot[].fitted:
                 # the query's own not-fitted words (the door's: hdbscan/hdbscan_admit.mojo; audit lane AUDIT-P3-M-HDB:
                 # the member's generic NotFittedError text)
@@ -1117,7 +1056,7 @@ def _hdbscan_member(operation: Int, address: Int) raises -> Int:
             # all_points_membership_vectors (the fit's rows) and membership_vector (X's rows) in a RESULT
             call[].dst.rows = asked_slot[].rows if call[].block == HDB_QUERY_ALL_POINTS else call[].x.rows
         return 0
-    var slot = _Slot(unsafe_from_address=_lookup(call[].state, False))
+    var slot = _Slot(unsafe_from_address=_STORE.lookup(call[].state))
     if operation == MEMBER_OP_FIT:
         if _door_fit(call):
             _fit(slot, call)
