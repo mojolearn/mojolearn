@@ -274,7 +274,7 @@ def test_construct_refs_dict_vector_and_lists():
     case = {"name": "c", "fixture": "f", "estimator": "Meta",
             "construct": [{"param": "weights", "kind": "array", "value": [1, 2, 3]},
                           {"param": "cats", "kind": "integers", "value": [0, 2]},
-                          {"param": "options", "kind": "dict", "value": {"tol": 1e-3, "method": "lbfgs", "disp": True}}],
+                          {"param": "options", "kind": "dict", "dict": {"tol": 1e-3, "method": "lbfgs", "disp": True}}],
             "calls": [{"make": {"estimator": "Reg"}, "as": "$r"},
                       {"make": {"estimator": "Meta", "construct": [{"param": "estimator", "ref": "$r"},
                                                                    {"param": "estimators", "refs": ["$r", "drop"],
