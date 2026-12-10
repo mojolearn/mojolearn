@@ -3649,18 +3649,9 @@ def _torch_answer(value, tensors, torch=None):
     here."""
     if torch is None:
         torch = _torch_admitted()
-
-    def one(a):
-        if a is None or _library_of(type(a)) == "torch":  # (audit owed-py: exact type, not the declared module)
-            return a
-        if _np is not None:
-            return torch.from_numpy(_np.ascontiguousarray(a))
-        return torch.as_tensor(a)
-    if isinstance(value, tuple):
-        return tuple(one(a) for a in value)
-    if isinstance(value, list):
-        return [one(a) for a in value]
-    return one(value)
+    # lane interchange: the one output path of every PyTorch answer (`_same_type`: torch.from_dlpack over the core's
+    # output, no copy); was torch.from_numpy(numpy.ascontiguousarray(a)) here, torch.as_tensor without NumPy
+    return _same_type(value, "torch")
 
 
 # (Deleted, lane thin5-core D3: `_per_key`, `_chains`, `_unchain`, the bayes diagnostics' dict of arrays and (chain,
