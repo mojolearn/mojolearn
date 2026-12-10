@@ -32,10 +32,12 @@ static int64_t at_new_knn(int64_t *family, int64_t *state) {
                                          state);
 }
 
+/* lane fix-hand: fit_output 0 (no training-rows output; mojolearn_core.h FIT: "fit_output 0, or the operation ..."):
+   it was -1, which the C layer reads as an operation and refuses "fit_output -1 needs dst", so neither fit ran */
 static int64_t at_fit(int64_t family, int64_t state, const float *x, const double *y, int64_t outputs) {
     return mojolearn_member_fit(family, state, x, AT_N, AT_D, MOJOLEARN_DTYPE_F32, y, AT_N, outputs,
                                 MOJOLEARN_DTYPE_F64 | (outputs > 1 ? MOJOLEARN_LAYOUT_Y_MATRIX : 0), NULL, 0, -1,
-                                MOJOLEARN_CLASSES_LABELS, 0, -1, NULL, 0, 0, -1, 0, NULL, NULL, NULL, NULL, NULL, NULL);
+                                MOJOLEARN_CLASSES_LABELS, 0, 0, NULL, 0, 0, -1, 0, NULL, NULL, NULL, NULL, NULL, NULL);
 }
 
 static int64_t at_proba_result(int64_t family, int64_t state, const float *x, int64_t *result) {
