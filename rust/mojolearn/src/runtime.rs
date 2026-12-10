@@ -5596,8 +5596,10 @@ pub struct ArrayRef<'a> {
 }
 
 impl<'a> ArrayRef<'a> {
-    /// A row-major array of the given extents (refused when `data` does not hold their product, or above rank 8).
-    pub fn new<T: Element>(data: &'a [T], shape: &[usize]) -> Result<Self> {
+    /// THE ONE SHAPE READ of a borrowed array (lane thin8-g1: was three copies, in `new`, `of` and `bools`): `len`
+    /// elements at `data` as a row-major array of `shape` and `dtype` (refused when `len` is not their product, or
+    /// above rank 8).
+    fn shaped<T>(data: &'a [T], shape: &[usize], dtype: i64) -> Result<Self> {
         if shape.len() > 8 {
             return Err(Error::adapter("ValueError", format!("an array has at most 8 axes; this one has {}", shape.len())));
         }
@@ -5611,45 +5613,25 @@ impl<'a> ArrayRef<'a> {
             return Err(Error::adapter("ValueError", format!("{} elements are not an array of shape {shape:?}", data.len())));
         }
         // rank at most 8 (checked above): `as i64` is exact
-        Ok(ArrayRef { data: data.as_ptr().cast::<c_void>(), rank: shape.len() as i64, shape: extents, dtype: T::DTYPE, _borrow: PhantomData })
+        Ok(ArrayRef { data: data.as_ptr().cast::<c_void>(), rank: shape.len() as i64, shape: extents, dtype, _borrow: PhantomData })
+    }
+
+    /// A row-major array of the given extents (refused when `data` does not hold their product, or above rank 8).
+    pub fn new<T: Element>(data: &'a [T], shape: &[usize]) -> Result<Self> {
+        ArrayRef::shaped(data, shape, T::DTYPE)
     }
 
     /// ABI 11: a row-major array of any FUNCTION element type ([`ArrayElement`]: the four [`Element`]s, `u8`, `u32`,
-    /// `i8`, and complex64 / complex128 as `[f32; 2]` / `[f64; 2]` pairs), borrowed (no copy). A function that does not
-    /// take the type refuses it in the core's words.
+    /// `i8`, complex64 / complex128 as `[f32; 2]` / `[f64; 2]` pairs and bfloat16 as [`Bf16`]), borrowed (no copy). A
+    /// function that does not take the type refuses it in the core's words.
     pub fn of<T: ArrayElement>(data: &'a [T], shape: &[usize]) -> Result<Self> {
-        if shape.len() > 8 {
-            return Err(Error::adapter("ValueError", format!("an array has at most 8 axes; this one has {}", shape.len())));
-        }
-        let mut count = 1usize;
-        let mut extents = [0i64; 8];
-        for (slot, &e) in extents.iter_mut().zip(shape) {
-            count = product(count, e)?;
-            *slot = word(e, "an array's extent")?;
-        }
-        if count != data.len() {
-            return Err(Error::adapter("ValueError", format!("{} elements are not an array of shape {shape:?}", data.len())));
-        }
-        Ok(ArrayRef { data: data.as_ptr().cast::<c_void>(), rank: shape.len() as i64, shape: extents, dtype: T::ARRAY_DTYPE, _borrow: PhantomData })
+        ArrayRef::shaped(data, shape, T::ARRAY_DTYPE)
     }
 
     /// A row-major BOOL array, borrowed: a Rust `bool` is one byte 0 or 1, DESCRIBED at the call (ABI 14, lane
     /// adapters2; WIRE_MOVE_CONTRACT.md A5: MOJOLEARN_DTYPE_BOOL in a mojolearn_strided, `described`), never copied.
     pub fn bools(data: &'a [bool], shape: &[usize]) -> Result<Self> {
-        if shape.len() > 8 {
-            return Err(Error::adapter("ValueError", format!("an array has at most 8 axes; this one has {}", shape.len())));
-        }
-        let mut count = 1usize;
-        let mut extents = [0i64; 8];
-        for (slot, &e) in extents.iter_mut().zip(shape) {
-            count = product(count, e)?;
-            *slot = word(e, "an array's extent")?;
-        }
-        if count != data.len() {
-            return Err(Error::adapter("ValueError", format!("{} elements are not an array of shape {shape:?}", data.len())));
-        }
-        Ok(ArrayRef { data: data.as_ptr().cast::<c_void>(), rank: shape.len() as i64, shape: extents,
-                      dtype: sys::MOJOLEARN_DTYPE_BOOL, _borrow: PhantomData })
+        ArrayRef::shaped(data, shape, sys::MOJOLEARN_DTYPE_BOOL)
     }
 
     /// The pointer and dtype word a call passes for this array: its own for a dtype the core takes by pointer; for a
@@ -5660,17 +5642,26 @@ impl<'a> ArrayRef<'a> {
         if self.dtype != sys::MOJOLEARN_DTYPE_BOOL {
             return (self.data, self.dtype);
         }
+        descs.push(self.described());
+        let d = descs.last().map_or(ptr::null(), |d| ptr::addr_of!(*d).cast::<c_void>());
+        (d, sys::MOJOLEARN_LAYOUT_STRIDED)
+    }
+
+    /// THE ONE ROW-MAJOR DESCRIPTOR of this array (lane thin8-g1: was written out in `word_for` alone): its own bytes,
+    /// extents and BYTE strides (row-major), its dtype word as it is. Layout only.
+    fn described(&self) -> sys::mojolearn_strided {
         let r = (self.rank as usize).min(8);
         let (mut ext, mut st) = ([0i64; 8], [0i64; 8]);
-        let mut step = 1i64;
+        let mut step = element_size(self.dtype) as i64;
         for k in (0..r).rev() {
+            // driver-loop: over the axes (at most 8)
             ext[k] = self.shape[k];
             st[k] = step;
             step = step.saturating_mul(self.shape[k].max(1));
         }
-        descs.push(sys::mojolearn_strided {
+        sys::mojolearn_strided {
             data: self.data,
-            dtype: sys::MOJOLEARN_DTYPE_BOOL,
+            dtype: self.dtype,
             rank: self.rank,
             unit: -1,
             flags: 0,
@@ -5691,9 +5682,7 @@ impl<'a> ArrayRef<'a> {
             stride5: st[5],
             stride6: st[6],
             stride7: st[7],
-        });
-        let d = descs.last().map_or(ptr::null(), |d| ptr::addr_of!(*d).cast::<c_void>());
-        (d, sys::MOJOLEARN_LAYOUT_STRIDED)
+        }
     }
 
     /// lane adapt2 (an INOUT array of an admit method: an optimizer's params and grads, written IN PLACE by the core):
@@ -5715,8 +5704,52 @@ impl<'a> ArrayRef<'a> {
     }
 }
 
+/// One bfloat16 element as its raw 16 bits (MOJOLEARN_DTYPE_BF16; lane thin8-g1: an [`ArrayRef`] of them, as Go's
+/// BFloat16 and C++'s raw words, so a BF16 array reaches the core as given).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[repr(transparent)]
+pub struct Bf16(pub u16);
+
+/// lane thin8-g1 (mrun-g1 SKIPPED: a method's X, y and sample_weight took f32 / f64 / i32 / i64 only): an array of ANY
+/// element type the core takes ([`ArrayRef`]: u8, u32, i8, complex, [`Bf16`], bool, datetimes, the four reals) given as
+/// a method's X, y or sample_weight, DESCRIBED once (one row-major mojolearn_strided over the caller's own elements,
+/// MOJOLEARN_LAYOUT_STRIDED, any rank): the core reads it as it is and converts once or refuses the dtype in its words.
+/// The descriptor is held HERE (stable storage) and `View::from(&described)` borrows it for the call. Nothing copied.
+pub struct Described<'a> {
+    desc: sys::mojolearn_strided,
+    rows: i64,
+    cols: i64,
+    _borrow: PhantomData<&'a [u8]>,
+}
+
+impl<'a> Described<'a> {
+    /// The array described (rows its first extent, cols the product of the rest; a rank-0 value one row).
+    pub fn new(a: ArrayRef<'a>) -> Described<'a> {
+        let r = (a.rank as usize).min(8);
+        let rows = if r == 0 { 1 } else { a.shape[0] };
+        let cols = a.shape[1.min(r)..r].iter().product::<i64>();
+        Described { desc: a.described(), rows, cols, _borrow: PhantomData }
+    }
+}
+
+impl<'b, 'a: 'b> From<&'b Described<'a>> for View<'b> {
+    /// The descriptor where X, y or the weights go: dtype word MOJOLEARN_LAYOUT_STRIDED (the descriptor says the rank).
+    fn from(s: &'b Described<'a>) -> View<'b> {
+        View {
+            data: ptr::addr_of!(s.desc).cast::<c_void>(),
+            rows: s.rows,
+            cols: s.cols,
+            dtype: sys::MOJOLEARN_LAYOUT_STRIDED,
+            steps: 0,
+            matrix: false,
+            _borrow: PhantomData,
+        }
+    }
+}
+
 mod sealed_array {
     pub trait Sealed {}
+    impl Sealed for super::Bf16 {}
     impl Sealed for f32 {}
     impl Sealed for f64 {}
     impl Sealed for i32 {}
@@ -5761,6 +5794,9 @@ impl ArrayElement for [f32; 2] {
 }
 impl ArrayElement for [f64; 2] {
     const ARRAY_DTYPE: i64 = sys::MOJOLEARN_DTYPE_C128;
+}
+impl ArrayElement for Bf16 {
+    const ARRAY_DTYPE: i64 = sys::MOJOLEARN_DTYPE_BF16;
 }
 
 /// DATETIMES (ABI 11: a datetime X of a method whose X is "given", Prophet's ds; a function's datetime array): the

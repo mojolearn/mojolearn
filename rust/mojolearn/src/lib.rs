@@ -33,6 +33,8 @@ pub use runtime::{
     StateHandles,
     // lane forms-c: THE TABLE X (text and categorical columns)
     Table, TableColumn, CodeElement,
+    // lane thin8-g1: a method's X / y / weights of any element type (described), bfloat16 elements
+    Bf16, Described,
 };
 // adapters3 (item 4): an ndarray view of any strides, described for the core (the strided descriptor)
 #[cfg(feature = "ndarray")]
