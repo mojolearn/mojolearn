@@ -6269,16 +6269,14 @@ class _Function:
             self.refused = _text_of_error("function_describe", rc)
             return self
         names, kinds = [], []
-        for k in range(no.value):
-            length, kind, dtype, rank = c_int64(), c_int64(), c_int64(), c_int64()
-            _function_output(fid.value, k, None, 0, byref(length), byref(kind), byref(dtype), byref(rank))
-            buf = ctypes.create_string_buffer(length.value + 1)
-            rc = _function_output(fid.value, k, ctypes.addressof(buf), length.value + 1, byref(length), byref(kind),
-                                  byref(dtype), byref(rank))
-            if rc:
-                self.refused = _text_of_error("function_output", rc)
+        for k in range(no.value):  # driver-loop: over the function's outputs, once at import
+            kind, dtype, rank = c_int64(), c_int64(), c_int64()
+            try:
+                names.append(_text_answer(_function_output, "function_output", (fid.value, k),
+                                          (byref(kind), byref(dtype), byref(rank))))
+            except Exception as e:  # (the function is refused at its call, in the core's words)
+                self.refused = core_text(e)
                 return self
-            names.append(buf.raw[:length.value].decode("utf-8"))
             kinds.append(kind.value)
         self.id, self.out_names, self.out_kinds = fid.value, tuple(names), tuple(kinds)
         # lane adapters-cost: whether each output is a plain array the core writes into a dst (no JSON, list, sparse,
