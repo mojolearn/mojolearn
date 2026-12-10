@@ -146,7 +146,6 @@ The fitted state is OWNED here, in a process-wide store of fixed chunks (the
 linear member's form); the lock covers only mint, free and the handle lookup.
 Serial by nature here: the store's bookkeeping.
 """
-from std.sys.info import size_of
 from std.memory import unsafe_memcpy
 from core.entry_table import entry_ref_unresolved, EntryRef
 from core.host_parallel import host_parallelize
@@ -176,7 +175,7 @@ from core.member_class_weight import (
 )
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
-from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
+from core.member_store import MemberStore
 from x_linear.door_run import (
     ALGO_GLM, ALGO_HUBER, ALGO_BAYES, ALGO_ARD, ALGO_LARS, ALGO_QUANTILE, LINK_IDENTITY, LINK_EXP,
     ALGO_ENETCV, ALGO_LOGCV, ALGO_ISOTONIC, ALGO_ISOTONIC_PREDICT, ROWS_LRCV_PROBA, XlClassPrepRequest,
@@ -307,8 +306,7 @@ def xl_member_scalar_count(kind: Int) -> Int:
 
 
 struct XLinearMemberSlot(Copyable, Movable, Defaultable):
-    var generation: Int
-    var live: Bool
+    # the store's words (generation, live) are the cell's (core/member_store.mojo, lane store-rollout 2026-12-10)
     var params: List[Float64]
     var fitted: Bool
     var features: Int
@@ -358,8 +356,6 @@ struct XLinearMemberSlot(Copyable, Movable, Defaultable):
     var notices: List[Float64]
 
     def __init__(out self):
-        self.generation = 0
-        self.live = False
         self.params = List[Float64]()
         self.fitted = False
         self.features = 0
@@ -409,78 +405,22 @@ struct XLinearMemberSlot(Copyable, Movable, Defaultable):
         self.notices = List[Float64]()
 
 
-struct XLinearMemberStore(Defaultable, Movable):
-    var synchronization: List[Int64]
-    var chunks: List[List[XLinearMemberSlot]]
-    var free: List[Int]
-    var count: Int
-
-    def __init__(out self):
-        # Side-effect-free even when the process slot's initializers race.
-        self.synchronization = List[Int64](length=2, fill=0)
-        self.chunks = List[List[XLinearMemberSlot]]()
-        self.free = List[Int]()
-        self.count = 0
-
-
+# THE STORE (lane store-rollout, 2026-12-10): core/member_store.mojo, the process this file carried as
+# XLinearMemberStore / _slot_address / _lookup and the store half of _mint (same lock, same handle words, same
+# refusals; FREE's state is freed after the unlock). V6: the store became MemberStoreTable[XLinearMemberSlot]
+# (generation / live moved from the slot to the store's cell); name and version moved together.
 # V5 (hand-numbers, 2026-12-08): XLinearMemberSlot gained `bayes_sigma`, `x_scale`, which moved neither
 # (core/shared_slot.mojo THE RULE).
-comptime _STORE = SharedSlot[XLinearMemberStore, "MojolearnXLinearMemberStoreV5", 5]
+comptime _STORE = MemberStore[XLinearMemberSlot, "MojolearnXLinearMemberStoreV6", 6, "x_linear", _CHUNK, _INDEX_SPAN]
 comptime _SlotP = MutPointer[XLinearMemberSlot, MutUntrackedOrigin]
 comptime _CallP = MutPointer[MemberCall, MutUntrackedOrigin]
 
 
-def _slot_address(index: Int) raises -> Int:
-    # Under the store's lock; a chunk never grows, so the address stays valid.
-    var store = _STORE.get_or_create_ptr()
-    return Int(store[].chunks[index // _CHUNK].unsafe_ptr()) + (index % _CHUNK) * size_of[XLinearMemberSlot]()
-
-
 def _mint(var params: List[Float64]) raises -> Int:
-    var store = _STORE.get_or_create_ptr()
-    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
-    shared_slot_lock(lock)
-    try:
-        var index = -1
-        if len(store[].free) > 0:
-            index = store[].free.pop()
-        else:
-            if store[].count >= _INDEX_SPAN - 1:
-                raise Error("RuntimeError: mojolearn: too many live x_linear member states")
-            if store[].count == len(store[].chunks) * _CHUNK:
-                store[].chunks.append(List[XLinearMemberSlot](length=_CHUNK, fill=XLinearMemberSlot()))
-            index = store[].count
-            store[].count += 1
-        var slot = _SlotP(unsafe_from_address=_slot_address(index))
-        slot[].generation += 1
-        slot[].live = True
-        slot[].params = params^
-        slot[].forget()
-        return slot[].generation * _INDEX_SPAN + index + 1
-    finally:
-        shared_slot_unlock(lock)
-
-
-def _lookup(handle: Int, release: Bool) raises -> Int:
-    """The slot address of a live handle; a stale or foreign handle is refused."""
-    var store = _STORE.get_or_create_ptr()
-    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
-    shared_slot_lock(lock)
-    try:
-        var index = handle % _INDEX_SPAN - 1
-        if handle <= 0 or index < 0 or index >= store[].count:
-            raise Error("NotFittedError: this member state was released or never created")
-        var address = _slot_address(index)
-        var slot = _SlotP(unsafe_from_address=address)
-        if not slot[].live or slot[].generation != handle // _INDEX_SPAN:
-            raise Error("NotFittedError: this member state was released or never created")
-        if release:
-            slot[].live = False
-            slot[].forget()
-            store[].free.append(index)
-        return address
-    finally:
-        shared_slot_unlock(lock)
+    """A new state holding the parameter words (built here, outside the store's lock; a default state is forgotten)."""
+    var state = XLinearMemberSlot()
+    state.params = params^
+    return _STORE.mint(state^)
 
 
 def _kind(slot: _SlotP) -> Int:
@@ -2400,7 +2340,7 @@ def _xlinear_member(operation: Int, address: Int) raises -> Int:
             # RidgeCV takes weights on every cv (lane mf-split5: a weighted
             # integer cv runs the split path over KFold's folds, as the door).
             return _capabilities(named) | _reads_given(named, words, call[].param_count)
-        var asked = _SlotP(unsafe_from_address=_lookup(call[].state, False))
+        var asked = _SlotP(unsafe_from_address=_STORE.lookup(call[].state))
         var bits = _capabilities(_kind(asked))
         bits |= _reads_given(_kind(asked), _F64P(unsafe_from_address=Int(asked[].params.unsafe_ptr())),
                              len(asked[].params))
@@ -2445,7 +2385,7 @@ def _xlinear_member(operation: Int, address: Int) raises -> Int:
         call[].state = _mint(params^)
         return 0
     if operation == MEMBER_OP_FREE:
-        _ = _lookup(call[].state, True)
+        _ = _STORE.release(call[].state)  # the state's lists are freed here, after the store's unlock
         call[].state = 0
         return 0
     if operation == MEMBER_OP_OUTPUTS:
@@ -2454,7 +2394,7 @@ def _xlinear_member(operation: Int, address: Int) raises -> Int:
         var asked_kind = -1
         var classes = 0
         if call[].state != 0:
-            var held = _SlotP(unsafe_from_address=_lookup(call[].state, False))
+            var held = _SlotP(unsafe_from_address=_STORE.lookup(call[].state))
             asked_kind = _kind(held)
             classes = held[].classes
         elif call[].params and call[].param_count >= 1:
@@ -2487,7 +2427,7 @@ def _xlinear_member(operation: Int, address: Int) raises -> Int:
         elif asked_kind < 0 and op == MEMBER_OP_PREDICT:
             call[].out_dtype = MEMBER_DTYPE_UNSAID  # the kind decides (codes or values)
         return 0
-    var slot = _SlotP(unsafe_from_address=_lookup(call[].state, False))
+    var slot = _SlotP(unsafe_from_address=_STORE.lookup(call[].state))
     # MEMBER_X_FOLD_GIVEN (lane typed-core-L1 wave 4f): the caller's resident
     # DeviceRows fold is the kind's own door route (`_cls_fit`), not this one;
     # the flag is read only when a row index is given.
