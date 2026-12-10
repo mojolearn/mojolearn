@@ -557,11 +557,11 @@ def replayCase (t : IO.Ref Tally) (c : J) (fixtures : Array (String × Fixture))
     | .str s => s
     | _ => "xy"
   -- the X-less first stage (the C smoke's before_fit, MOJOLEARN_OP_PARTIAL_FIT): the case names its method
-  -- (the case states `before_fit` true for the C smoke, which runs op PARTIAL_FIT; a language calls the stage by its
+  -- (the case states `before_fit` "PARTIAL_FIT" for the C smoke, which runs that op; a language calls the stage by its
   -- method name, `before_fit_method`: the schema's conformance_before_fit, AutoARIMA's "search"; FOR the cases lane in
   -- thin9-g3-RESULT.md until the generator writes it)
   let before := (c.get "before_fit_method").text
-  if (c.get "before_fit").isTrue && before.isEmpty then
+  if !(c.get "before_fit").isNull && !((c.get "before_fit") matches .bool false) && before.isEmpty then
     skip t name "its first stage names no method in the case (`before_fit_method`)"
     return
   let fxName := match c.get "fixture" with
