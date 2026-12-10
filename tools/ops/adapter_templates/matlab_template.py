@@ -804,12 +804,17 @@ def rich_info(m, array_kw=False):
         held_by_text += ", 'unused', {%s}" % m_cellstr(unused)
     alias_from = [n for n, _ in m["input_aliases"]]
     alias_to = [t for _, t in m["input_aliases"]]
+    # lane matlab-mojo (fix-cpp-args audit finding, as C++ / Rust / Go / Julia / R): 'array_optional' marks the declared
+    # arrays that may be left out; Model.call_rich keeps a REQUIRED one that is not given as the one None slot, so the
+    # next array is never read in its position (the core reads conformal X_train / y_train / ... by POSITION)
     return ("struct('order', {%s}, 'alias_from', {%s}, 'alias_to', {%s}, 'array_names', {%s}, "
-            "'array_variadic', logical(%s), 'array_dtypes', {{%s}}, 'arrays_named', %s, 'ragged', %s, "
+            "'array_variadic', logical(%s), 'array_optional', logical(%s), 'array_dtypes', {{%s}}, 'arrays_named', %s, "
+            "'ragged', %s, "
             "'x_dtype', %s, 'out_names', {%s}, 'out_kinds', {%s}, 'out_classes', {%s}, 'out_texts', {%s}, "
             "'raw_fields', {%s}, 'held', {%s}%s)" % (
                 m_cellstr(order), m_cellstr(alias_from), m_cellstr(alias_to), m_cellstr([a["name"] for a in arrays]),
                 "[%s]" % ", ".join("1" if a["variadic"] else "0" for a in arrays) if arrays else "zeros(1, 0)",
+                "[%s]" % ", ".join("1" if a["optional"] else "0" for a in arrays) if arrays else "zeros(1, 0)",
                 ", ".join(m_cellstr(a["block_dtypes"]) for a in arrays),
                 "true" if m["arrays_named"] else "false", "true" if m["ragged"] else "false",
                 m_str(m["x_dtype"] or ""), m_cellstr([o["name"] for o in outs]),

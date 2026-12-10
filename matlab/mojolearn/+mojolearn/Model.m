@@ -2008,6 +2008,16 @@ classdef Model < handle
                 elseif ~isempty(v)
                     keys{end + 1} = name; %#ok<AGROW>
                     arrays{end + 1} = mojolearn.Model.rich_array(v, r.array_dtypes{a}); %#ok<AGROW>
+                elseif ~r.array_optional(a) && ~any(strcmp(name, {'X', 'sample_weight'}))
+                    % lane matlab-mojo (fix-cpp-args audit finding, as C++ / Rust / Go / Julia / R): a REQUIRED
+                    % declared array not given keeps its slot as the one None form ([]: mojolearn_mex ml_farray_of, no
+                    % data, rank 0): the core reads some blocks by POSITION (conformal X_train, y_train,
+                    % X_conformalize, y_conformalize), so leaving it out put the next array in its slot, read as the
+                    % wrong argument; a None slot is the core's "missing required argument" in its words. (X and
+                    % sample_weight go as the call's X and weights, never in the block; an absent OPTIONAL one is still
+                    % not given.) Was: left out.
+                    keys{end + 1} = name; %#ok<AGROW>
+                    arrays{end + 1} = []; %#ok<AGROW>
                 end
             end
             % the call's y: what the declared arrays left (lane mlb-fix: moved here from before the block)

@@ -406,3 +406,15 @@ def test_label_sets_are_one_positional_cell_of_block_entries_y():
     assert info.startswith("struct('order', {{'y'}}, ")
     assert "'array_names', {{'y'}}, 'array_variadic', " in info
     assert "'out_names', {{'transform'}}, 'out_kinds', {{'array'}}" in info  # (fixed at the merge: struct() cell values are double-braced)
+
+
+def test_rich_info_marks_optional_arrays():
+    # lane matlab-mojo (fix-cpp-args audit): the rich struct states which declared arrays are optional, so Model.m
+    # call_rich keeps a REQUIRED array that is not given as a None slot (the core reads conformal arrays by position)
+    arrays = [{"name": "X_train", "dtypes": ["F64"], "optional": False},
+              {"name": "y_train", "dtypes": ["F64"], "optional": False},
+              {"name": "fit_params_arrays", "dtypes": ["F64"], "optional": True, "variadic": True}]
+    fc = method("fit_conformalize", ("X",), op="FIT", outputs=[], arrays=arrays, call="admit")
+    mp = mt.plan.method_plan(fc)
+    info = mt.rich_info(mp)
+    assert "'array_optional', logical([0, 0, 1])" in info
