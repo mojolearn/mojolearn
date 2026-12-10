@@ -7,7 +7,7 @@ validate)` (`validate` False: pack only, never raise). Python-free; once per con
                       (a hook "with roles" takes every kind, so the C library resolves a handle given to it and nothing
                       is refused before the fit): the nuisance models (propensity_model, model_propensity,
                       model_regression, overall_model, models, cate_models: their classes and fields are read by the
-                      C admission, core/meta_admit_causal.mojo), DRLearner's model_final and featurizer (any value
+                      C admission, ensemble/meta_admit_causal.mojo), DRLearner's model_final and featurizer (any value
                       but None refused at fit), and the fit keywords groups and inference. Packs, when the parameter
                       has a pack word, the value's form: 0 None, 1 the str 'auto' (econml's spelling of the default),
                       2 anything else (the member refuses it at fit in the door's words, causal/causal_member.mojo).

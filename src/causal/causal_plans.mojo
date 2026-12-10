@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """THE CAUSAL FAMILY'S HAND-OFF OF ADMITTED SETTINGS (lane causal, E3a META-CAUSAL, 2026-12-07; docs/plans/
 C_LIBRARY_PASS3_SPEC.md 3.3, 3.5, 3.7 row CAUSAL): what the C admission of a causal estimator made by name
-(core/meta_admit_causal.mojo `meta_admit_causal`) decided from its named values, handed to the member's NEW
+(ensemble/meta_admit_causal.mojo `meta_admit_causal`) decided from its named values, handed to the member's NEW
 (causal/causal_member.mojo), which takes it into its state.
 
 WHY A HAND-OFF. A causal estimator fits Mojolearn's own LogisticRegression / LinearRegression / Ridge as the linear
@@ -34,7 +34,7 @@ only the plans it made.
 Cost (AGENTS.md "Care"): one locked append or pop per construction; nothing per call, fit or row. Serial by nature.
 """
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
-from causal.nuisance import LogitSpec, LinearSpec, REG_OLS
+from causal.causal_words import LogitSpec, LinearSpec, REG_OLS
 
 #: The classes of the CAUSAL family (core/schema/causal.json "kind").
 comptime CAUSAL_KIND_PROPENSITY = 0   # LogisticRegressionPropensityModel
@@ -45,7 +45,7 @@ comptime CAUSAL_KIND_S = 4            # SLearner
 comptime CAUSAL_KIND_T = 5            # TLearner
 comptime CAUSAL_KIND_X = 6            # XLearner
 
-#: THE NEW WORDS (the schema's "words"; every word after 0 is written by the admission, core/meta_admit_causal.mojo):
+#: THE NEW WORDS (the schema's "words"; every word after 0 is written by the admission, ensemble/meta_admit_causal.mojo):
 #: [0] the kind, [1] the admitted settings' handle (causal_plans_mint), then per class:
 comptime CAUSAL_W_KIND = 0
 comptime CAUSAL_W_STORE = 1

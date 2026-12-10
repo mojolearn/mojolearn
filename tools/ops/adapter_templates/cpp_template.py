@@ -25,7 +25,20 @@ fit output or score takes its array arguments in Python's positional order (X, y
 sample_weight)). A name the order holds that the method does not take as an input (Python's ignored y=None of a fit
 without y) is an UNNAMED parameter with a default: accepted as Python accepts it, never passed. A rows method (predict,
 transform, ...) takes X only (plus its Output overload): its optional y is Python's ignored y and a second Input
-parameter would make `transform(X, out)` ambiguous with the Output form.
+parameter would make `transform(X, out)` ambiguous with the Output form. Lane left-cpp (2026-12-10, `slots`): one argument per name in Python's
+order (a keyword Python takes by position, a keyword input or a tuple argument's keywords a `const Value &`; a name
+Python takes and never reads an unnamed Input), then the data inputs the order leaves out (Python's keyword-only X /
+sample_weight) as optional Inputs.
+
+NAMES THE RUNTIME MODEL HOLDS (audit left-cpp, MODEL_MEMBERS): the runtime Model's own C++ helpers take names no core
+method, attribute or constructor takes (release, member_family, estimator_name, runtime_vendor, runtime_numeric_mode,
+save_model, save_blob, ...), so the core's reset, save, load, family, estimator, vendor_used and numeric_mode_used are
+generated under their own names and nothing is hidden. A generated member of a MODEL_MEMBERS name is never hidden and
+never left out: generation FAILS (NameClash) naming both sides, and the runtime member is renamed. A method of the
+name `std` or `mojolearn` is offered (a name before `::` is looked up among namespaces and types only). A method whose Python
+name another method of the class holds as its core name (plan `public_taken`: Conv2d.forward_tensor, Python's forward on
+a tensor id) is offered by its core name. Python's `key in obj` (protocol "contains") is `bool contains(key)`; a rows
+output of a dtype no Matrix element holds (C64) is AnyArray in the core's dtype.
 
 OUTPUT SIZES are the core's (mojolearn_member_outputs, the two-call protocol): nothing here writes a width or a rows
 rule; a query method (predict_log_proba) and a fit output (KMeans.fit_transform) are offered and the core answers their
@@ -73,9 +86,10 @@ the method returns, Python's DecomposeResult), "compose" attributes (a struct of
 (mojolearn::none_t), "dtype_from_block" attributes (read as stored), "state" attributes (models of ITS class, read by
 mojolearn_estimator_class); "construct_input": "data" (a constructor taking the data, which fits); "kwargs" (a
 Params field `kwargs` passed through by name); "model_file" / "model_format" (has_model_file, file_format: a class
-without a model file has no mojolearn::load and no save(path)); the protocol "call" as operator(); a function
+without a model file has no mojolearn::load and no save_model(path)); the protocol "call" as operator(); a function
 parameter's "dst_of" (out=: a `const Output *`), array lists ("list" / "named"); the top-level "package_version".
-What C++ cannot express is LEFT with its reason (never a raise).
+What C++ cannot express is LEFT with its reason (never a raise), except a core name that meets a runtime Model
+member's name (NameClash, below): that FAILS generation, naming both sides.
 
 A RENDERER (lane plans, 2026-12-07): `render` turns the manifest into call plans once (plan.build_plans) and this
 module reads only plans: the shared reason and method rule, call forms, positional order as stated, held / delivered
@@ -125,7 +139,7 @@ RUNTIME_NAMES = {
     "Input", "Output", "Nested", "Value", "GridDict", "Grid", "Warning", "WarningHandler", "set_warning_handler",
     "Estimator", "Column", "column", "AnyArray", "Outputs", "TextLabels", "SavedModel", "detail", "generated",
     # lane A3-CPP (ABI 10): the sparse X, the model files
-    "SparseMatrix", "load", "load_bytes", "model_format",
+    "SparseMatrix", "load_bytes", "model_format",  # ("load" left: the generated code names only mojolearn::load<C>, qualified; CausalLM / SCVI / Sequential.load are offered)
     # lane forms-a: a function container output's item (contract K3 (c), kept this wave), the CSR record type
     "Item", "SparseResult",
     # lane adapters-thin (THE CORE FORMS): the one nested reader's value; an answer read a window at a time
@@ -134,13 +148,18 @@ RUNTIME_NAMES = {
     "Split",
     # lane forms-c: THE TABLE X (mojolearn.hpp)
     "Table", "TableColumn"}
-# The runtime Model's public and protected members: a generated method or accessor of the same name would hide them
+# The runtime Model's public and protected members: a generated method or accessor of the same name would hide them,
+# so generation FAILS on one (NameClash). Audit left-cpp (2026-12-10, orchestrator's decision): the members whose names
+# the core's own methods take were renamed in the runtime (reset -> release, family -> member_family, estimator ->
+# estimator_name, numeric_mode_used -> runtime_numeric_mode, vendor_used -> runtime_vendor, save(path) -> save_model,
+# save() -> save_blob); "load" left the list: the Model has no member load (mojolearn::load<C> is the namespace's)
 MODEL_MEMBERS = {
-    "valid", "handle", "family", "estimator", "reset", "fitted_digest", "warnings", "classes_text", "attribute",
+    "valid", "handle", "member_family", "estimator_name", "release", "fitted_digest", "warnings", "classes_text",
+    "attribute",
     # pass 3 wave 1 (W1C-GEN): the runtime methods the new C entries give (lane A3-CPP: now the runtime's)
-    "training_digest", "numeric_mode_used", "vendor_used", "save", "load", "clone", "attribute_shape", "result",
+    "training_digest", "runtime_numeric_mode", "runtime_vendor", "save_model", "clone", "attribute_shape", "result",
     "scalar_attribute", "integer_attribute", "texts_attribute", "text_attribute", "list_attribute", "flag_attribute",
-    "bytes_attribute", "save", "restore", "create", "rebind", "grid_value", "fit_with", "fit_output", "call_rows",
+    "bytes_attribute", "save_blob", "restore", "create", "rebind", "grid_value", "fit_with", "fit_output", "call_rows",
     "call_into", "call_scalar", "call_labels", "Params", "Model",
     # lane adapters-thin (THE CORE FORMS): the container attribute's nested read, a keyed state attribute, the list form
     "nested_attribute", "keyed_states", "call_list",
@@ -221,11 +240,48 @@ def free_argument(arg, taken):
     return arg
 
 
+class NameClash(Exception):
+    """A generated name meets the runtime Model's member of the same C++ name (MODEL_MEMBERS). Never a LEFT line and
+    never C++ name hiding (audit left-cpp, 2026-12-10, the orchestrator's decision after Andrew's review): generation
+    FAILS, naming both sides, and the fix is to rename the RUNTIME member (its helpers are C++-only, the core's names
+    are the shared API). Not a Refused (nothing catches it: gen_adapters.py stops)."""
+
+
 def claim(scope, names, name, what):
-    """Records `name` in a scope's names; two things of one name in one scope are refused."""
+    """Records `name` in a scope's names; two things of one name in one scope are refused. A name the runtime Model's
+    member holds (model_member_word) is a NameClash: generation fails."""
     if name in names:
+        if names[name] == model_member_word(name):
+            raise NameClash("cpp_template: %s %r in %s meets the runtime Model's member %s() of the same C++ name "
+                            "(cpp/include/mojolearn/mojolearn.hpp): rename the runtime member (and MODEL_MEMBERS), "
+                            "never hide it or leave the core's name out" % (what, name, scope, name))
         raise Refused("cpp_template: %s %r meets %s of the same C++ name in %s" % (what, name, names[name], scope))
     names[name] = what
+
+
+#: names held in a class scope only so that the declarations after them still name the namespace: a member FUNCTION of
+#: such a name is harmless (a name before `::` is looked up among namespaces and types only), so Session.std is offered
+#: (lane left-cpp)
+NAMESPACE_ONLY = {"std", "mojolearn"}
+
+
+def member_claim(scope, names, name, what):
+    """`claim` for a generated member FUNCTION: a name of NAMESPACE_ONLY is taken (lane left-cpp); a runtime Model
+    member's name fails generation (claim's NameClash); any other meeting is refused as `claim` refuses it."""
+    if name in NAMESPACE_ONLY and names.get(name) == reserved_word(name):
+        names[name] = what
+        return
+    claim(scope, names, name, what)
+
+
+def model_member_word(name):
+    """What a class scope's names table holds for the runtime Model's member `name` (class_lines)."""
+    return "the runtime Model's member %s" % name
+
+
+def reserved_word(name):
+    """What a scope's names table holds for a name the generated code uses (scope_names, class_lines)."""
+    return "the name %s, which the generated code uses" % name
 
 
 # ---- literals -------------------------------------------------------------------------------------------------------
@@ -442,7 +498,10 @@ DTYPE_WORDS = {"F32": "MOJOLEARN_DTYPE_F32", "F64": "MOJOLEARN_DTYPE_F64", "I32"
 PROTOCOL_NAMES = {"len": "size", "iter": "items", "getitem": "at", "call": "operator()",
                   # audit doors-data D: Python's obj[key] = value (WaveletPacket's node edit): a named method, its two
                   # keywords by name (C++ has no assignment through operator[] without a proxy object)
-                  "setitem": "set_item"}
+                  "setitem": "set_item",
+                  # lane left-cpp (2026-12-10): Python's `key in obj` (Checkpoint, SafetensorsFile, HFConfig): C++'s
+                  # contains(key) (std::map::contains), a bool; before, the method was left out
+                  "contains": "contains"}
 # lane thin8-g1 (core8 / capi-root2 FOR THE LANGUAGE LANES): an estimator's check(X, *, method=None) is ITS OWN admit
 # method now (CausalLM / ParallelCausalLM / Sequential: mojolearn_member_call_named routes it to the core check of the
 # state, `_causal_check_call`), so C++ offers it on the class; the top-level check(estimator, X) function stays
@@ -674,6 +733,12 @@ def element_of(e, m):
     return ELEMENT[out["dtype"]]
 
 
+def matrix_element(e, m):
+    """True when a rows output has a Matrix element type (`element_of`); False when its dtype has none (C64, C128, U8,
+    ...: the method answers AnyArray in the core's dtype, lane left-cpp)."""
+    return (m["output"].get("role") == "class_codes" and fit_takes_labels(e)) or m["output"].get("dtype") in ELEMENT
+
+
 def keyword_doc(m):
     """The method's keyword parameters (passed by name in `keywords`), one doc line."""
     if not m.get("params"):
@@ -693,11 +758,69 @@ def positional(m):
     # a keyword input (exog, lengths, classes: offer.KEYWORD_INPUTS) the order does not hold goes after it (W2-GEN T-CR)
     order = list(order) + [i["name"] for i in m["inputs"]
                            if i["name"] in plan.KEYWORD_INPUTS and i["name"] not in order]
-    missing = [i["name"] for i in m["inputs"] if i["name"] not in order]
-    if missing:
-        raise Refused("cpp_template: method %s's positional order %s leaves out its input(s) %s"
-                      % (m["name"], order, ", ".join(missing)))
-    return order
+    # lane left-cpp (2026-12-10): a data input the order leaves out is KEYWORD-ONLY in Python (the meta-learners'
+    # fit(Y, T, *, X=None, sample_weight=None), python_template.py `late_inputs`): C++, which has no keyword-only
+    # arguments, takes it after the order as an optional Input, in X, y, sample_weight order. Before, the whole method was
+    # left out (DRLearner / SLearner / TLearner / XLearner had no fit)
+    return order + [n for n in INPUT_ORDER if n not in order and input_of(m, n) is not None]
+
+
+def slots(m):
+    """THE C++ ARGUMENT SLOTS of a method in Python's order (lane left-cpp, 2026-12-10): [(kind, name)] with kind
+    "input" (X, y or sample_weight, an Input), "ignored" (a name Python takes and never reads: an unnamed Input with a
+    default, never passed; plan `unused`), or "value" (a keyword Python takes by position, a keyword input or an item
+    of a tuple argument: a `const Value &` sent by its name). One slot per name: a name of the positional order that
+    python_positional repeats is not written twice (before, ARIMA.forecast took exog twice and sent it twice, and the
+    Theta family's fit took a `Value y_` beside its Input y). Python's ONE tuple argument holding several keywords
+    (manifest "python_tuple_keyword": the recurrent step's state = (h_0, c_0)) is one Value per keyword, sent by its
+    name (Python's adapter splits it the same way). A declared array or keyword the order holds that Python does not
+    take by position travels by name in `keywords`."""
+    inputs = {i["name"] for i in m["inputs"]}
+    tuple_kw = {p: list(ks) for p, ks in (m.get("python_tuple_keyword") or {}).items() if isinstance(ks, list)}
+    unused = set(m.get("unused") or [])
+    params = {q["name"] for q in m.get("params") or []}
+    arrays = {a["name"] for a in m.get("arrays") or []}
+    by_position = list(m["python_positional"])
+    aliases = m.get("python_input_alias") or {}
+    order = positional(m)
+    out = []
+    for name in order:
+        if name in aliases:
+            # (compile round 2026-12-10: Python's other name of an input, PLSRegression.fit's deprecated Y for y, is
+            # skipped as plan.unused_names says every template but Python's does)
+            continue
+        if name in plan.KEYWORD_INPUTS and name in inputs:
+            # lane A3-CPP (ABI 10): a partial fit's `classes` travels as its keyword; W2-GEN T-CR (ABI 11): exog and
+            # lengths too (Value::array / Value::integers / Value::texts), borrowed for the call; None is not sent
+            out.append(("value", name))
+        elif name in tuple_kw:
+            out += [("value", k) for k in tuple_kw[name]]
+        elif name in INPUT_ORDER:
+            # (an X / y / sample_weight the method does not take: Python's ignored y=None of a fit without y)
+            out.append(("input" if name in inputs else "ignored", name))
+        elif name in inputs:
+            raise Refused("cpp_template: %s's positional argument %s is an input C++ does not pass" % (m["name"], name))
+        elif name in unused:
+            # (the forecasters' X_future: Python takes it and never reads it)
+            out.append(("ignored", name))
+        elif name in by_position:
+            # (a keyword or keyword array Python takes by position: in its place, sent by name)
+            out.append(("value", name))
+        elif name in arrays or name in params:
+            # adapters5 (genfix4 G4-4: Sequential.predict / predict_proba, X then lengths, dtype, graph): a declared
+            # array or keyword of the positional order travels by name in `keywords` (as Rust's Options and Go's
+            # CallOption carry it)
+            continue
+        else:
+            raise Refused("cpp_template: %s's positional argument %s has no C++ form" % (m["name"], name))
+    written = {n for _kind, n in out} | set(order)
+    for kw in by_position:
+        # W2-GEN T-CR: the keywords Python takes BY POSITION after the inputs (offer.positional_keywords: MCMC's run)
+        if kw in written or kw in inputs or kw in INPUT_ORDER or kw in unused:
+            continue
+        out += [("value", k) for k in tuple_kw[kw]] if kw in tuple_kw else [("value", kw)]
+        written.add(kw)
+    return out
 
 
 def signature(m):
@@ -710,53 +833,30 @@ def signature(m):
     (MOJOLEARN_CLASSES_LABELS)."""
     inputs = {i["name"]: i for i in m["inputs"]}
     params, given, optional_seen, extra = [], {}, False, []
-    taken = {"keywords"}
-    for name in positional(m):
-        if name in (m.get("python_input_alias") or {}):
-            # (compile round 2026-12-10: Python's other name of an input, PLSRegression.fit's deprecated Y for y, is
-            # skipped as plan.unused_names says every template but Python's does; before, the whole method was left
-            # out of C++: PLSRegression had no fit)
-            continue
-        if name in plan.KEYWORD_INPUTS and name in inputs:
-            # lane A3-CPP (ABI 10): a partial fit's `classes` (Python's classes=, labels: numbers, INTEGERS or TEXTS)
-            # travels as its keyword; W2-GEN T-CR (ABI 11): exog and lengths too (Value::array / Value::integers /
-            # Value::texts), borrowed for the call (detail::Named); None (unset) is not sent
-            arg = cpp_name(name, "argument")
-            params.append("const Value &%s = Value()" % arg)
-            optional_seen = True
-            extra.append((name, arg))
+    # the argument rule (function_lines; lane adapter-fix): a Value argument's name escaped, never refused, past the
+    # other arguments, X / y / sample_weight and the names the signature and body use (SCOPE_RESERVED)
+    taken = {"keywords", "out"} | set(INPUT_ORDER) | SCOPE_RESERVED
+    # (lane left-cpp: one pass over `slots`, Python's order with one slot per name; a Value keeps Python's default,
+    # None: not sent, the core's default applies, and a required one left unset is refused by the core in its words)
+    for kind, name in slots(m):
+        if kind == "value":
+            arg = free_argument(cpp_name(name, "argument"), taken)
             taken.add(arg)
+            params.append("const Value &%s = Value()" % arg)
+            extra.append((name, arg))
+            optional_seen = True
             continue
-        if name not in INPUT_ORDER and name not in inputs and (
-                name in {a["name"] for a in m.get("arrays") or []} or
-                name in {q["name"] for q in m.get("params") or []}):
-            # adapters5 (genfix4 G4-4: Sequential.predict / predict_proba, X then lengths, dtype, graph): a declared
-            # array or keyword of the positional order travels by name in `keywords` (as Rust's Options and Go's
-            # CallOption carry it); before, the whole method was left out of C++
-            continue
-        if name not in INPUT_ORDER:
-            raise Refused("cpp_template: %s's positional argument %s has no C++ form" % (m["name"], name))
-        i = inputs.get(name)
-        if i is None:
+        if kind == "ignored":
             params.append("const Input & /* %s: ignored, as Python ignores it */ = Input()" % name)
             optional_seen = True
             continue
+        i = inputs[name]
         if i.get("optional") or optional_seen:
             params.append("const Input &%s = Input()" % name)
             optional_seen = True
         else:
             params.append("const Input &%s" % name)
         given[name] = name
-        taken.add(name)
-    # W2-GEN T-CR: the keywords Python takes BY POSITION after the inputs (offer.positional_keywords: MCMC's run), as
-    # `const Value &` arguments with Python's default (None: not sent, the core's default applies)
-    for kw in m["python_positional"]:
-        # the argument rule (function_lines; lane adapter-fix): escaped, never refused, past the other arguments,
-        # X / y / sample_weight and the names the signature and body use (SCOPE_RESERVED)
-        arg = free_argument(cpp_name(kw, "argument"), taken | set(INPUT_ORDER) | SCOPE_RESERVED | {"out"})
-        taken.add(arg)
-        params.append("const Value &%s = Value()" % arg)
-        extra.append((kw, arg))
     params.append("const Keywords &keywords = Keywords()")
     args = [given.get(n, "Input()") for n in INPUT_ORDER]
     named = "{%s}" % ", ".join("{%s, &%s}" % (cstr(k), a) for k, a in extra) if extra else ""
@@ -795,17 +895,17 @@ def value_args(m):
     """(the `const Value &` parameters, the detail::Named list) of a rows method's keyword arguments: its keyword
     inputs (offer.KEYWORD_INPUTS) in its order, then the keywords Python takes by position (offer.positional_keywords)."""
     params, extra = [], []
-    for name in positional(m):
-        if name in plan.KEYWORD_INPUTS and input_of(m, name) is not None:
-            arg = cpp_name(name, "argument")
-            params.append("const Value &%s = Value()" % arg)
-            extra.append((name, arg))
-    for kw in m["python_positional"]:
+    taken = {"X", "y", "sample_weight", "out", "keywords"} | SCOPE_RESERVED
+    # (lane left-cpp: the Value slots of `slots`, one per name, in Python's order; before, a keyword input the
+    # positional order and python_positional both hold was taken twice)
+    for kind, name in slots(m):
+        if kind != "value":
+            continue
         # the argument rule (function_lines; lane adapter-fix): escaped, never refused
-        arg = free_argument(cpp_name(kw, "argument"), {"X", "y", "sample_weight", "out", "keywords"} | SCOPE_RESERVED
-                            | {a for _, a in extra})
+        arg = free_argument(cpp_name(name, "argument"), taken)
+        taken.add(arg)
         params.append("const Value &%s = Value()" % arg)
-        extra.append((kw, arg))
+        extra.append((name, arg))
     named = "{%s}" % ", ".join("{%s, &%s}" % (cstr(k), a) for k, a in extra) if extra else ""
     return params, named
 
@@ -929,6 +1029,26 @@ def admit_lines(cls, m, name, shown_name):
     return doc + ["    AdmitResult %s(%s) {" % (name, sig)] + body + ["        return %s;" % call, "    }"]
 
 
+def contains_lines(m, name, shown_name):
+    """Lane left-cpp (2026-12-10): Python's `key in obj` (protocol "contains": Checkpoint, SafetensorsFile, HFConfig;
+    an admit method of one text value and one int output) as C++'s `bool contains(key)`: the key one Value borrowed for
+    the call (detail::Named, as at(ind) lends its index), the core's 0 / 1 as a bool. Nothing else is done here."""
+    values = [q for q in m.get("params") or [] if not q.get("keyword_only")]
+    outs = m.get("outputs") or []
+    if len(values) != 1 or len(outs) != 1 or outs[0].get("kind") != "int" or m.get("arrays"):
+        raise Refused("cpp_template: %s (protocol contains) is not one key and one int answer" % m["name"])
+    key = values[0]["name"]
+    arg = free_argument(cpp_name(key, "argument"), {"keywords", "key_", "method_"} | SCOPE_RESERVED)
+    return ["    /// %s(%s): Python's `%s in obj` (__contains__): true when it holds it (the core answers, and refuses a "
+            "bad key in Python's words)." % (shown_name, key, key),
+            "    bool %s(std::string %s, const Keywords &keywords = Keywords()) {" % (name, arg),
+            "        static const detail::Method method_ = detail::method_of(python_class, %s);" % cstr(m["name"]),
+            "        const Value key_(std::move(%s));" % arg,
+            "        return call_admit(method_, std::vector<Input>(), std::vector<std::string>(), {%s}, keywords, "
+            "{{%s, &key_}}).words[0] != 0;" % (cstr("int"), cstr(key)),
+            "    }"]
+
+
 def method_forms_doc(m):
     """lane forms-a round 2 (lane wiring-core's method keys, read from the method plan): the doc lines of what the
     caller hands over; the runtime adds nothing (an Input of shape {n, c, h, w} already is n rows of c*h*w)."""
@@ -952,6 +1072,10 @@ def method_lines(e, cls, m, form, names):
     lines = _method_lines(e, cls, m, form, names)
     if m.get("protocol") is None and method_name(m) != m["public"]:
         lines = ["    /// %s" % name_rule.renamed_doc(m["public"], method_name(m))] + lines
+    if m.get("public_taken"):
+        # lane left-cpp (plan `public_taken`, cpp_offered): offered by its core name
+        lines = ["    /// Python's %s for this form of its argument (Python picks it by the argument's type; %s() is the "
+                 "other form): offered here by its core name." % (m.get("python_name"), m.get("python_name"))] + lines
     return lines
 
 
@@ -984,7 +1108,12 @@ def label_sets_lines(cls, m, name, shown_name, form, lit):
 
 def _method_lines(e, cls, m, form, names):
     name = method_name(m)
-    claim("class %s" % cls, names, name, "method %s" % m["name"])
+    # (Session.std: member_claim; a runtime Model member's name fails generation, NameClash)
+    member_claim("class %s" % cls, names, name, "method %s" % m["name"])
+    return _method_body(e, cls, m, form, names, name)
+
+
+def _method_body(e, cls, m, form, names, name):
     shown_name = m["public"]
     if form == "admit" and m["hidden"]:
         # lane adapt2 (nn2b2 W2, offer.hidden): the adapter's own call (bind_params runs through Model::bind_held; an
@@ -1003,6 +1132,8 @@ def _method_lines(e, cls, m, form, names):
                       "        return t_.empty() ? std::string() : t_[0];",
                       "    }"]
         return lines
+    if form == "admit" and m.get("protocol") == "contains":
+        return contains_lines(m, name, shown_name)
     if form == "admit":
         return admit_lines(cls, m, name, shown_name)
     if form == "names":
@@ -1023,7 +1154,9 @@ def _method_lines(e, cls, m, form, names):
                   "TextLabels), encoded by the core")
     params, (X, yy, w), named = signature(m)
     extra = with_extra(named)
-    shown = ", ".join(positional(m) + m["python_positional"]) if form != "rows" else "X"
+    # (lane left-cpp: the arguments as written, one per name: was the order and python_positional joined, run(rng_key,
+    # rng_key))
+    shown = ", ".join(n for _kind, n in slots(m)) if form != "rows" else "X"
     out = []
     if m.get("result_object"):
         # W2-GEN T-CR: the method returns Python's result object (STL fit's DecomposeResult): the fit, then a struct of
@@ -1180,8 +1313,11 @@ def _method_lines(e, cls, m, form, names):
                           "(a keyword argument or a dtype from the block)" % (e["name"], m["name"]))
         if sb:
             out.append("    /// %s" % plan.split_doc(sb, split + "()", "whole"))
-        if m["output_dtype_from_block"]:
-            # adapters4 (genfix4 G4-4): the model's own dtype (the core's OUTPUTS answer), never a fixed float32
+        if m["output_dtype_from_block"] or not matrix_element(e, m):
+            # adapters4 (genfix4 G4-4): the model's own dtype (the core's OUTPUTS answer), never a fixed float32; lane
+            # left-cpp (2026-12-10): an output whose dtype no Matrix element holds (RealSHT's C64 coefficients,
+            # std::complex<float> through AnyArray::data; with pairs=True the core answers F32) is read the same way:
+            # AnyArray in the dtype the core answers for the call. Before, the method was left out
             out.append("    AnyArray %s(%sconst Keywords &keywords = Keywords()) {" % (name, lead))
             out.append("        return call_rows_any(%s, %s, keywords%s%s);" % (lit, x_arg, y_arg, kextra))
         else:
@@ -1365,7 +1501,9 @@ def attribute_form(a):
 
 def attribute_lines(cls, a, form, element, names):
     name = cpp_name(a["name"], "attribute")
-    claim("class %s" % cls, names, name, "attribute %s" % a["name"])
+    # (ModelPlan.family, HostForest.estimator: their own names, the runtime's are member_family / estimator_name; a
+    # runtime Model member's name fails generation, NameClash)
+    member_claim("class %s" % cls, names, name, "attribute %s" % a["name"])
     out = ["    /// %s: %s%s" % (a["name"], comment(a.get("doc", "")), renamed_note(a["name"], name))]
     key = cstr(a["name"])
     if form == "class_value":
@@ -1470,6 +1608,12 @@ def cpp_offered(plans):
             continue
         offered_methods = []
         for m in full["methods"]:
+            if m.get("public_taken"):
+                # lane left-cpp (2026-12-10, plan `public_taken`): Python's one name for two core methods (Conv2d's
+                # forward on arrays and forward_tensor on a tape tensor id, both Python's `forward`, chosen by the
+                # argument's type): C++ offers the second by its core name, forward_tensor (its docs say so). Before,
+                # it was left out (its C++ name met the first's)
+                m = dict(m, public=m["name"])
             why = cpp_method_reason(m)
             if why:
                 left.append((full["name"], m["name"], why))
@@ -1534,8 +1678,8 @@ def lazy_lines(cls, m, lazy, names):
 def class_lines(e, top, left_classes=None):
     cls = cpp_name(e["name"], "estimator")
     claim("namespace mojolearn", top, cls, "estimator %s" % e["name"])
-    names = {n: "the name %s, which the generated code uses" % n for n in SCOPE_RESERVED}
-    names.update({n: "the runtime Model's member %s" % n for n in MODEL_MEMBERS})
+    names = {n: reserved_word(n) for n in SCOPE_RESERVED}
+    names.update({n: model_member_word(n) for n in MODEL_MEMBERS})
     names[cls] = "the class's own name"
     required = any(p.get("required") for p in e["params"])
     grids = [p for p in e["params"] if reading(p) == "param_grid"]
@@ -1622,18 +1766,21 @@ def class_lines(e, top, left_classes=None):
     out.append(consts)
     if e["model_file"] is not None:
         if not e.get("model_file"):
-            # Python has no save for it: no model-file save here either (the block form, SavedModel, stays)
-            out.append("    /// No model file for this class (Python has no save): save() gives the block form only.")
+            # Python has no model file for it: no model-file save here either (the block form, save_blob(), stays,
+            # inherited). Audit left-cpp: the runtime's forms are save_model / save_blob now, so a class with Python's
+            # own save (Program.save(path), SCVI.save) offers it beside them, nothing hidden and no forwarding member
+            out.append("    /// No model file for this class: save_blob() gives the block form only.")
             out.append("    std::vector<unsigned char> save_bytes() = delete;")
-            out.append("    void save(const std::string &path) = delete;")
-            out.append("    SavedModel save() { return Model::save(); }")
+            out.append("    void save_model(const std::string &path) = delete;")
     out.append("    explicit %s(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }" % cls)
     # lane del-g1 (core12): no "closed_text" override: Model::require() asks mojolearn_estimator_closed_text
     for ce, method in e.get("cpp_constructors") or []:
         # lane wire-gen (C56): Python's classmethod constructor, made by the ENTRY's name (its own params and checks)
         try:
             ident = cpp_name(method, "constructor")
-            claim("class %s" % cls, names, ident, "constructor %s" % ce["name"])
+            # (CausalLM.load, SCVI.load, Sequential.load: "load" is no Model member, so offered; a runtime Model
+            # member's name fails generation, NameClash)
+            member_claim("class %s" % cls, names, ident, "constructor %s" % ce["name"])
         except Refused as why:
             out.append("    // LEFT: %s: %s" % (ce["name"], comment(why)))
             continue
@@ -2605,7 +2752,13 @@ def identifiers(plans):
         for m, _form in e["cpp_methods"]:
             if m.get("protocol") is None:
                 add("class:" + cls, "method", m["public"], lambda m=m: method_name(m))
-            for kw in m["python_positional"]:
+            try:
+                # (lane left-cpp: the Value arguments as `signature` writes them, one per name: python_positional less
+                # the inputs, plus a tuple argument's keywords)
+                values = [n for kind, n in slots(m) if kind == "value"]
+            except (Refused, KeyError):
+                values = []
+            for kw in values:
                 add("fn:%s::%s" % (cls, m["public"]), "param", kw, lambda kw=kw: cpp_name(kw, "argument"))
         for a, _form, _element in e["cpp_attributes"]:
             add("class:" + cls, "attribute", a["name"], lambda a=a: cpp_name(a["name"], "attribute"))

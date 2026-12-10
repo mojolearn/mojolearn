@@ -110,7 +110,7 @@ def test_model_file_words_and_lending_params():
                   model_file=False, model_format=None)
     text = header(e)
     assert "static constexpr bool has_model_file = false;" in text
-    assert "void save(const std::string &path) = delete;" in text
+    assert "void save_model(const std::string &path) = delete;" in text
     # lane thin6-g1 (decided item 7): one line per typed field, its doc on the line; pack() one call over the fields
     assert "        std::optional<Value> dictionary;  ///< array, default None: D." in text
     assert ('detail::Pack pack() const { return detail::pack_fields<Params>(*this, true, '
@@ -469,3 +469,125 @@ def test_label_sets_read_from_the_plan_and_keep_the_core_words():
     if "core_inputs" in mp:
         assert cpp.inputs_mask(mp) == cpp.inputs_mask(ft)  # (the raw method: its manifest inputs)
         assert "MOJOLEARN_INPUT_NO_X" not in cpp.inputs_mask(mp)
+
+
+# ---- lane left-cpp (2026-12-10): every method the C++ wrappers used to leave out gets its C++ form ----------------------
+
+def _param(name, keyword_only=False, required=False, value="array|None"):
+    return {"name": name, "value": value, "default": None, "keyword_only": keyword_only, "required": required,
+            "doc": name + "."}
+
+
+def test_keyword_only_data_inputs_follow_the_positional_order():
+    # the meta-learners' fit(Y, T, *, X=None, sample_weight=None): the order names y and T only; X and sample_weight
+    # are Python's keyword-only inputs, here optional Inputs after it (before: the fit was LEFT)
+    inputs = [{"name": n, "shape": "[n,d]" if n == "X" else "[n]", "optional": True} for n in ("X", "y", "sample_weight")]
+    m = fit(inputs=inputs, python_positional=["y", "T"], params=[_param("T", required=True)])
+    m["positional"] = ["y", "T"]
+    text = header(estimator([m]))
+    assert ("Toy &fit(const Input &y = Input(), const Value &T = Value(), const Input &X = Input(), "
+            "const Input &sample_weight = Input(), const Keywords &keywords = Keywords())") in text
+    assert ', X, y, sample_weight, keywords, 0, {{"T", &T}})' in text
+    assert "LEFT" not in text
+
+
+def test_one_slot_per_name_of_the_positional_order():
+    # ARIMA.forecast(steps, exog): before, exog was taken (and sent) twice and the Theta fit took a `Value y_`
+    m = method("forecast", inputs=[{"name": "exog", "shape": "[n,k]", "optional": True}], form="result",
+               outputs=[{"name": "mean", "kind": "array", "dtype": "F64", "shape": "[h]"}],
+               python_positional=["steps", "exog"], params=[_param("steps", value="int")])
+    m["positional"] = ["steps", "exog"]
+    y = fit(inputs=[{"name": "y", "shape": "[n]"}], python_positional=["y", "X"])
+    y["positional"] = ["y", "X"]
+    text = header(estimator([y, m]))
+    assert "forecast(const Value &steps = Value(), const Value &exog = Value(), const Keywords &keywords" in text
+    assert '{{"steps", &steps}, {"exog", &exog}}' in text
+    assert "exog_" not in text and "const Value &y_" not in text and "const Value &X_" not in text
+    assert "Toy &fit(const Input &y, const Input & /* X: ignored, as Python ignores it */ = Input(), " \
+           "const Keywords &keywords = Keywords())" in text
+
+
+def test_unused_names_and_tuple_keywords_have_their_slots():
+    # the forecasters' X_future (taken, never read) and the recurrent step's state = (h_0, c_0): before, both LEFT
+    forecast = method("forecast", op="FIT", form="rows", inputs=[{"name": "y", "shape": "[n]"}], fit_output="PREDICT",
+                      python_positional=["y", "h", "X", "X_future"], unused=["X", "X_future"],
+                      params=[_param("h", value="int", required=True)])
+    forecast["positional"] = ["y", "h", "X", "X_future"]
+    step = method("step", form="result", outputs=[{"name": n, "kind": "data", "dtype": "F32"} for n in ("s", "h_n")],
+                  python_positional=["state", "lengths"], python_tuple_keyword={"state": ["h_0", "c_0"]},
+                  params=[_param("h_0", True), _param("c_0", True), _param("lengths")])
+    step["positional"] = ["X", "state", "lengths"]
+    text = header(estimator([fit(), forecast, step]))
+    assert "const Input & /* X_future: ignored, as Python ignores it */ = Input()" in text
+    assert ("Outputs step(const Input &X, const Value &h_0 = Value(), const Value &c_0 = Value(), "
+            "const Value &lengths = Value(), const Keywords &keywords = Keywords())") in text
+    assert '{{"h_0", &h_0}, {"c_0", &c_0}, {"lengths", &lengths}}' in text
+    assert "LEFT" not in text
+
+
+def test_complex_rows_are_read_in_the_cores_dtype():
+    # RealSHT's C64 coefficients: AnyArray in the dtype the core answers (std::complex<float> through data<T>())
+    call = method("__call__", op="TRANSFORM", protocol="call")
+    call["output"]["dtype"] = "C64"
+    text = header(estimator([fit(), call]))
+    assert "AnyArray operator()(const Input &X, const Keywords &keywords = Keywords())" in text
+    assert "LEFT" not in text
+
+
+def test_core_names_the_runtime_once_held_are_offered_and_nothing_is_hidden():
+    # audit left-cpp (orchestrator's decision): Sobol.reset, Program.save, ModelPlan.family, Session.std keep the
+    # core's names; the runtime's own helpers are release / save_model / save_blob / member_family ..., so nothing is
+    # hidden and no Model:: qualification is offered
+    outs = [{"name": "n", "kind": "data", "dtype": "I64"}]
+    reset = method("reset", inputs=[], form="result", outputs=outs)
+    save = method("save", inputs=[], form="result", outputs=outs)
+    std = method("std", inputs=[], form="result", outputs=outs)
+    attrs = [{"name": "family", "doc": "F.", "dtype": "F64", "rank": 1, "shape": "[k]"}]
+    text = header(estimator([fit(), reset, save, std], attrs, model_file=False, model_format=None))
+    assert "Outputs reset(" in text and "Outputs save(" in text and "Outputs std(" in text
+    assert "Matrix<T> family() { return attribute<T>(\"family\"); }" in text
+    assert "void save_model(const std::string &path) = delete;" in text
+    assert not any(q in text for q in ("Model::reset", "Model::save", "Model::family", "hides"))
+    assert "LEFT" not in text
+    for runtime in ("release", "member_family", "estimator_name", "runtime_vendor", "runtime_numeric_mode",
+                    "save_model", "save_blob"):
+        assert runtime in cpp.MODEL_MEMBERS
+    for core in ("reset", "save", "load", "family", "estimator", "vendor_used", "numeric_mode_used"):
+        assert core not in cpp.MODEL_MEMBERS
+
+
+def test_a_core_name_meeting_a_runtime_model_member_fails_generation():
+    # never hidden, never LEFT: generation stops, naming both sides (rename the runtime member)
+    import pytest
+    outs = [{"name": "n", "kind": "data", "dtype": "I64"}]
+    for clash in (method("release", inputs=[], form="result", outputs=outs),
+                  method("save_blob", inputs=[], form="result", outputs=outs)):
+        with pytest.raises(cpp.NameClash, match="runtime Model's member %s" % clash["name"]):
+            header(estimator([fit(), clash]))
+    attrs = [{"name": "member_family", "doc": "F.", "dtype": "F64", "rank": 1, "shape": "[k]"}]
+    with pytest.raises(cpp.NameClash, match="attribute member_family 'member_family' in class Toy meets the runtime Model's member member_family"):
+        header(estimator([fit()], attrs))
+    assert not issubclass(cpp.NameClash, cpp.Refused)
+
+
+def test_a_python_name_two_core_methods_share_takes_the_core_name():
+    # Conv2d.forward (arrays) and forward_tensor (Python's forward on a tape tensor id)
+    outs = [{"name": "y", "kind": "data", "dtype": "F32"}]
+    forward = method("forward", form="result", outputs=outs)
+    tensor = method("forward_tensor", form="result", outputs=outs, python_name="forward")
+    text = header(estimator([fit(), forward, tensor]))
+    assert "Outputs forward(" in text and "Outputs forward_tensor(" in text
+    assert "Python's forward for this form of its argument" in text
+    assert "LEFT" not in text
+    assert cpp.plan.build_plans(manifest([estimator([fit(), forward, tensor])]))["estimators"][0]["methods"][2][
+        "public_taken"]
+
+
+def test_contains_protocol_is_a_bool():
+    m = method("contains", inputs=[], form="result", protocol="contains", call="admit",
+               outputs=[{"name": "found", "kind": "int", "dtype": "I64"}],
+               params=[_param("name", value="str", required=True)])
+    m["positional"] = ["name"]
+    text = header(estimator([fit(), m]))
+    assert "bool contains(std::string name, const Keywords &keywords = Keywords())" in text
+    assert '{{"name", &key_}}).words[0] != 0;' in text

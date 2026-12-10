@@ -1104,6 +1104,8 @@ def method_plan(m):
     plan = _over(m, {
         "name": m.get("name", ""),
         "public": m.get("python_name", m.get("name", "")),
+        # lane left-cpp: True when another method of the class holds `public` as its core name (set by estimator_plan)
+        "public_taken": False,
         "op": m.get("op"),
         "call": m.get("call"),
         "c_pending": m.get("c_pending"),
@@ -1318,9 +1320,15 @@ def estimator_plan(e):
                                    if q.get("python_dict_lift")), None)})
     rc = e.get("result_class")
     methods = [method_plan(m) for m in e.get("methods") or []]
+    own_names = {mp["name"] for mp in methods}
     for mp in methods:
         # the fit a class that takes its data at construction runs there (no fit method of its own)
         mp["constructor_fit"] = mp["name"] == "fit" and e.get("construct_input") == "data"
+        # lane left-cpp (2026-12-10): Python's ONE method name serving two core methods (Conv2d.forward on arrays and,
+        # its python_name "forward", forward_tensor on a tape tensor id): the method whose public name another method of
+        # the class holds as its own core name. A language without Python's dispatch on the argument's type offers it
+        # by its core name (forward_tensor) instead of leaving it out; read by the C++ template (cpp_offered)
+        mp["public_taken"] = mp["public"] != mp["name"] and mp["public"] in own_names
     json_answers = []
     for mp in methods:
         # an attribute Python builds from a hidden method's JSON document: (attribute, method)

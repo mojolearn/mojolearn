@@ -20,9 +20,9 @@ Propensity: one all-zero covariate, 3 treated of 8, no penalty: the fitted proba
 from std.math import log, sqrt
 from checks.native_tests.testsuite_cases import require
 from causal.common import F64P, F32P, U8P, ptr64, ptr32, fixed_sum, fixed_prefix, CAUSAL_CHUNK
-from causal.nuisance import LogitSpec
+from causal.causal_words import LogitSpec, EST_ATE, EST_ATT, W_HORVITZ_THOMPSON, W_HAJEK, W_STABILIZED
 from causal.propensity import propensity_predict, crump_alpha, trim_mask, overlap
-from causal.ipw import ipw, EST_ATE, EST_ATT, W_HORVITZ_THOMPSON, W_HAJEK, W_STABILIZED
+from causal.ipw import ipw
 
 
 def _near(a: Float64, b: Float64, tol: Float64) -> Bool:

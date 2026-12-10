@@ -31,7 +31,8 @@ from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorErr
 from core.native_descriptor_call import native_descriptor_words, native_descriptor_report
 from causal.common import F64P, F32P, U8P
 from causal.request import WordReader, DOP_PREDICT, DOP_TRIM, DOP_OVERLAP, DOP_CURVE, DOP_SCORE
-from causal.propensity import propensity_predict, crump_alpha, trim_mask, overlap, TRIM_CRUMP
+from causal.propensity import propensity_predict, crump_alpha, trim_mask, overlap
+from causal.causal_words import TRIM_CRUMP
 from causal.uplift import Curve, curve, perfect_uplift, perfect_qini, uplift_auc, qini_auc
 from causal.native_abi import CAUSAL_OP_DEVICE_RUN
 

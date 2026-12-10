@@ -38,7 +38,8 @@ from causal.bodies import (
     w64, dr_pseudo_row, dr_estimates, dr_spread_row, dr_errors, DRS_PHI, DRS_N1, DRS_A, DRS_SQ, DRS_SQ2, DRS_ATE,
     DRS_ATT, DRS_ATE_SE, DRS_ATT_SE, DRS_COUNT,
 )
-from causal.nuisance import LogitSpec, LinearSpec, REG_OLS, logit_fit, logit_proba, linear_fit, linear_predict
+from causal.causal_words import LogitSpec, LinearSpec, REG_OLS
+from causal.nuisance import logit_fit, logit_proba, linear_fit, linear_predict
 from causal.propensity import clip_into
 from causal.folds import rows_matching
 

@@ -15,7 +15,7 @@ linear family's members, the fn-causal-uplift lane's): S's effect is 1/2; T's an
 """
 from checks.native_tests.testsuite_cases import require
 from causal.common import F32P, F64P, ptr32, ptr64
-from causal.nuisance import LogitSpec, LinearSpec, REG_OLS
+from causal.causal_words import LogitSpec, LinearSpec, REG_OLS
 from causal.meta import META_S, META_T, META_X, meta_impute, meta_effect
 from causal.uplift import curve, perfect_uplift, perfect_qini, auc, uplift_auc, qini_auc
 

@@ -53,13 +53,13 @@ void mojolearn_cpp_header_check(mojolearn::Estimator &e, const std::vector<float
     (void)text;
     (void)viewed;
     (void)e.call_text("predict", in);
-    const mojolearn::SavedModel saved = e.save();
+    const mojolearn::SavedModel saved = e.save_blob();
     e.restore(saved);
     // ABI 10 (lane A3-CPP): digests, the column used, params, clone, model files, shapes, handle-valued attributes,
     // RESULT outputs, the INTEGERS / TEXTS values, a sparse X
     (void)e.training_digest();
-    (void)e.numeric_mode_used();
-    (void)e.vendor_used();
+    (void)e.runtime_numeric_mode();
+    (void)e.runtime_vendor();
     e.set_params(mojolearn::Keywords{{"ints", mojolearn::Value::integers({1, 2, 3})},
                                      {"texts", mojolearn::Value::texts({"a", "b"})}});
     (void)e.get_param("n_clusters").items();
@@ -67,7 +67,7 @@ void mojolearn_cpp_header_check(mojolearn::Estimator &e, const std::vector<float
     mojolearn::KMeans typed = twin.clone<mojolearn::KMeans>();
     (void)typed;
     const std::vector<unsigned char> bytes = e.save_bytes();
-    e.save(std::string("model.npz"));
+    e.save_model(std::string("model.npz"));
     (void)mojolearn::model_format(bytes);
     mojolearn::KMeans loaded = mojolearn::load_bytes<mojolearn::KMeans>(bytes);
     mojolearn::Estimator any = mojolearn::load("model.npz", "KMeans");
