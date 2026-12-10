@@ -6751,15 +6751,22 @@ def record_lines_json(doc):
     def rows(items):
         return [text + ("," if k + 1 < len(items) else "") for k, text in enumerate(items)]
 
+    def entry(key, value):
+        # audit json-compact: the one-entry object's text without its braces, so a key is converted exactly as
+        # json.dumps converts it in a whole object (an int, float, bool or None key becomes its quoted string; was
+        # one(key), which wrote an int key unquoted: not JSON)
+        return one({key: value})[1:-1]
+
     lines = ["{"]
     keys = list(doc.items())
     for k, (key, value) in enumerate(keys):  # driver-loop: over the document's top-level keys (a generator)
         tail = "," if k + 1 < len(keys) else ""
-        head = one(key) + ":"
-        if isinstance(value, list) and value:
+        head = entry(key, None)[:-len("null")]
+        # a tuple is a JSON array to json.dumps too (audit json-compact: was list only, so a tuple value fell to one line)
+        if isinstance(value, (list, tuple)) and value:
             lines += [head + "["] + rows([one(x) for x in value]) + ["]" + tail]
         elif isinstance(value, dict) and value:
-            lines += [head + "{"] + rows([one(sk) + ":" + one(sv) for sk, sv in value.items()]) + ["}" + tail]
+            lines += [head + "{"] + rows([entry(sk, sv) for sk, sv in value.items()]) + ["}" + tail]
         else:
             lines.append(head + one(value) + tail)
     lines.append("}")

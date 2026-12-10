@@ -65,9 +65,7 @@ PATTERNS = (
 def _grep(regex, paths, no_index=False, root=ROOT):
     """The matching lines. `git grep` exits 1 for no match and 2 or more for a
     broken invocation, and the two must never be confused."""
-    # --text (lane json-compact): .gitattributes marks the generated files -diff, which git grep would otherwise answer
-    # with "Binary file X matches" instead of the line
-    cmd = ["git", "-C", root, "grep", "--text", "-nE"]
+    cmd = ["git", "-C", root, "grep", "-nE"]
     if no_index:
         cmd.append("--no-index")
     cmd += ["-e", regex, "--"] + list(paths)
