@@ -1308,6 +1308,27 @@ static int64_t ml_value_rows(const mxArray *v, const int64_t *shaped, const char
     return (int64_t)m;
 }
 
+/* lane thin8-g2 (mrun-g2's MATLAB gap: an ARRAY / INTEGERS matrix value was transposed here into a row-major copy): a
+ * MATRIX value AS MATLAB HOLDS IT, one column-major mojolearn_strided (`ml_strided_col`, the gateway's one describer)
+ * with MOJOLEARN_VALUE_STRIDED or-ed into its kind; the core admits and converts it once. 1 when described; 0 for a
+ * vector, one row or one column (their one order: the encodings below) or a class with no descriptor dtype. The
+ * descriptor is mxMalloc'd for this command (no MEX value is lent). */
+static int ml_value_described(const mxArray *v, const int64_t *shaped, const char *key, int64_t kind, ml_named *out,
+                              int64_t i) {
+    int64_t cols = 0;
+    int64_t m = ml_value_rows(v, shaped, key, &cols);
+    int64_t dt = ml_class_dtype(mxGetClassID(v));
+    if (cols <= 1 || m <= 1 || dt < 0 || mxIsLogical(v)) return 0;
+    mojolearn_strided *st = (mojolearn_strided *)mxMalloc(sizeof *st);
+    int64_t ext[2] = {m, cols};
+    ml_strided_col(st, mxGetData(v), dt, 2, ext, mxGetElementSize(v));
+    out->kinds[i] = kind | MOJOLEARN_VALUE_STRIDED;
+    out->tuples[i] = (const double *)(const void *)st;
+    out->numbers[i] = (double)cols;
+    out->integers[i] = (int64_t)mxGetNumberOfElements(v);
+    return 1;
+}
+
 /* A numeric array's elements ROW-MAJOR as float64 (the ARRAY / NUMBERS encoding: a vector as it is, a matrix
  * transposed once); *cols its columns (0: a vector); `shaped` as ml_value_rows. */
 static double *ml_row_major_doubles(const mxArray *v, const int64_t *shaped, const char *key, int64_t *cols) {
@@ -1745,10 +1766,13 @@ static void ml_value_of(const mxArray *v, const char *key, const char *marking, 
                         int64_t i) {
     ml_value_of_given(v, key, types, out, i);
     if (marking != NULL && ml_type_has(marking, "positions") && !mxIsLogical(v)) {
-        int64_t k = out->kinds[i];
+        /* (lane thin8-g2: a described matrix is marked too, its STRIDED flag kept. A double scalar is FLOAT | UNTYPED
+         * since K7 row 25 and goes unmarked: the core refuses BASE1 beside UNTYPED today, thin8-g2-RESULT "FOR
+         * core9" 6) */
+        int64_t k = out->kinds[i] & ~(int64_t)MOJOLEARN_VALUE_STRIDED;
         if (k == MOJOLEARN_VALUE_INT || k == MOJOLEARN_VALUE_INTEGERS || k == MOJOLEARN_VALUE_NUMBERS ||
             k == MOJOLEARN_VALUE_ARRAY || k == MOJOLEARN_VALUE_FLOAT) {
-            out->kinds[i] = k | MOJOLEARN_VALUE_BASE1;
+            out->kinds[i] |= MOJOLEARN_VALUE_BASE1;
         }
     }
 }
@@ -2040,6 +2064,7 @@ static void ml_value_of_given(const mxArray *v, const char *key, const char *typ
     }
     if ((ml_is_integer_class(cls) && (listy || ml_type_has(types, "integers"))) ||
         (ml_type_has(types, "integers") && !listy)) {
+        if (ml_value_described(v, shaped, key, MOJOLEARN_VALUE_INTEGERS, out, i)) return;  /* (a matrix: thin8-g2) */
         int64_t cols = 0;
         out->kinds[i] = MOJOLEARN_VALUE_INTEGERS;
         out->tuples[i] = (const double *)(const void *)ml_row_major_int64(v, shaped, key, &cols);
@@ -2048,6 +2073,7 @@ static void ml_value_of_given(const mxArray *v, const char *key, const char *typ
         return;
     }
     if (ml_type_has(types, "array")) {
+        if (ml_value_described(v, shaped, key, MOJOLEARN_VALUE_ARRAY, out, i)) return;  /* (a matrix: thin8-g2) */
         int64_t cols = 0;
         out->kinds[i] = MOJOLEARN_VALUE_ARRAY;
         out->tuples[i] = ml_row_major_doubles(v, shaped, key, &cols);
@@ -4045,8 +4071,31 @@ static void cmd_function_call(ML_ARGS) {
                                                v.handles, (int64_t)na, akeys, adata, aranks, ashapes, adtypes, n_out,
                                                (void *const *)dsts, dranks, dshapes, ddtypes, values, n_out, &result));
     g_held_result = result;  /* freed by any later error of this command (ml_release_held) */
+    /* lane thin8-g2 (core8; capi/mojolearn_core.h mojolearn_function_call "@present"): which visible outputs exist for
+     * these values, one byte per output in mojolearn_function_output's order, kept by the core only when one is absent
+     * (a RESULT is then always made). Read by name: a RESULT without the field (its shape refused) has every output. An
+     * absent output is [] (its scalar's NaN and its dst's bytes are not read). Once per call. */
+    unsigned char *present = NULL;
+    if (result != 0) {
+        int64_t prank = 0, pshape[ML_RANK_MAX];
+        if (ml_result_shape(result, "@present", &prank, pshape) == 0) {
+            int64_t prows = 0, pcols = 0, pdtype = 0;
+            present = (unsigned char *)mxMalloc(no);
+            memset(present, 1, no);
+            int64_t prc = ml_result_get(result, "@present", present, (int64_t)no, MOJOLEARN_DTYPE_U8, &prows, &pcols,
+                                        &pdtype);
+            if (prc != 0) ml_raise_core_freeing("result_get", prc, result);
+        }
+    }
     int64_t scalar = 0;
     for (int64_t k = 0; k < n_out; k++) {
+        if (present != NULL && present[k] == 0) {
+            if (okind[k] == MOJOLEARN_OUTPUT_KIND_SCALAR) scalar++;
+            mxArray *unread = mxGetCell(outs, (mwIndex)k);  /* (an absent output's dst, never written: freed once) */
+            if (unread != NULL) mxDestroyArray(unread);
+            mxSetCell(outs, (mwIndex)k, mxCreateDoubleMatrix(0, 0, mxREAL));  /* absent for these values: [] */
+            continue;
+        }
         if (okind[k] == MOJOLEARN_OUTPUT_KIND_SCALAR) {
             double x = values[scalar++];
             /* thin6-g2 (thin6-core M3): a scalar flag output is answered as MOJOLEARN_DTYPE_BOOL, its value word 0 / 1:
