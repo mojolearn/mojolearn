@@ -43,6 +43,8 @@ from core.member_abi import (
     MEMBER_U16, MEMBER_U32, MEMBER_U64,
 )
 from core.member_abi import member_keeps_label_dtype  # lane caps2-core: `table_label_word`
+# lane interchange: a fixed-size list (a matrix in one buffer) goes through the one strided admission
+from core.admission_array import admission_array, ADMIT_ACCEPT_CORE_REALS, ADMIT_RANK_2
 
 comptime _AT_U8P = MutPointer[UInt8, MutUntrackedOrigin]
 comptime _AT_I64P = MutPointer[Int64, MutUntrackedOrigin]
@@ -55,6 +57,7 @@ comptime _AT_SCHEMA_FORMAT = 0
 comptime _AT_SCHEMA_DICTIONARY = 6
 comptime _AT_SCHEMA_RELEASE = 7
 comptime _AT_ARRAY_LENGTH = 0
+comptime _AT_ARRAY_NULL_COUNT = 1
 comptime _AT_ARRAY_OFFSET = 2
 comptime _AT_ARRAY_N_BUFFERS = 3
 comptime _AT_ARRAY_BUFFERS = 5
@@ -152,9 +155,11 @@ struct ArrowPiece(Copyable, Movable):
     var bits: Bool
     var column: Int
     var start: Int
+    # lane interchange: the ArrowArray's null_count (-1: not computed by the producer), read for the zero-copy rule only
+    var nulls: Int
 
     def __init__(out self, rows: Int, offset: Int, validity: Int, data: Int, format: ArrowFormat,
-                 column: Int, start: Int):
+                 column: Int, start: Int, nulls: Int):
         self.rows = rows
         self.offset = offset
         self.validity = validity
@@ -164,6 +169,13 @@ struct ArrowPiece(Copyable, Movable):
         self.bits = format.bits
         self.column = column
         self.start = start
+        self.nulls = nulls
+
+    def clean(self) -> Bool:
+        """No null in this piece: no validity bitmap, or the producer's null_count says 0 (the Arrow C data interface
+        lets a producer give a bitmap with no null in it). A null_count of -1 (not computed) is not read as clean: the
+        piece is written by `arrow_table_write`, which reads its bitmap."""
+        return self.validity == 0 or self.nulls == 0
 
 
 struct ArrowTablePlan(Movable):
@@ -326,13 +338,16 @@ struct TableArray(Copyable, Movable):
     """A numeric table admitted as one array (`table_numeric_array`): `address` its C-order elements in the caller's
     `held` words, `rows` x `cols` (`rank` 1: one column, `cols` 1), `dtype` the MEMBER_* code written (float64,
     float32 or int64) and `source` the MEMBER_* code of the columns' promoted dtype before it was widened (the label
-    dtype a classifier answers in: capi `_strided_in`'s `held.y_source` rule)."""
+    dtype a classifier answers in: capi `_strided_in`'s `held.y_source` rule). `borrowed` (lane interchange): the
+    address is the Arrow values buffer itself (`_by_pointer`), nothing was written into `held`; the buffer is the
+    producer's and read-only (Arrow's contract), so an entry written in place still refuses a table."""
     var address: Int
     var rows: Int
     var cols: Int
     var rank: Int
     var dtype: Int
     var source: Int
+    var borrowed: Bool
 
 
 def _arrow_member_code(letter: String, itemsize: Int) -> Int:
@@ -359,6 +374,15 @@ def table_numeric_array(name: String, descriptor: Int, accept: Int, mut held: Li
     float32-only array is written float32 here, with no second cast). Refused in words: a piece that is not an Arrow column, a
     dictionary, text, temporal or nested column (by its format), a released export, pieces that do not cover each
     column's rows. Once per call that gives such a table; nothing here runs for any other array."""
+    var listed = List[Int64]()
+    if arrow_fixed_list_strided(name, descriptor, listed):
+        # lane interchange: a FIXED-SIZE LIST of numbers (a matrix in one buffer: "+w:<n>") is the strided array it is,
+        # admitted by the one strided admission (by pointer when the reader takes its dtype, else converted once): the
+        # same words a strided matrix of the same values gives
+        var a = admission_array(Int(listed.unsafe_ptr()), accept if accept != 0 else ADMIT_ACCEPT_CORE_REALS,
+                                ADMIT_RANK_2, name, True, False, held)
+        _ = len(listed)
+        return TableArray(a.address, a.rows, a.cols, 2, a.dtype & 255, Int(listed[1]), not a.copied)
     var plan = _table_plan(name, descriptor)
     var rows = plan.rows
     var cols = plan.cols
@@ -366,12 +390,165 @@ def table_numeric_array(name: String, descriptor: Int, accept: Int, mut held: Li
     var letter = String("f")
     var width = 8
     var dtype = _table_written(plan, accept, letter, width)
+    if _by_pointer(plan, accept, source, dtype):
+        # lane interchange: ONE null-free chunk of one column in a dtype the reader takes as it is: the values buffer
+        # itself (no copy), as a dense strided array of that dtype is taken by pointer (core/admission_array.mojo rule
+        # 2), so the same values give the same words either way
+        var p = plan.pieces[0].copy()
+        return TableArray(p.data + p.offset * p.itemsize, rows, 1, 1, source, source, True)
     var count = rows * cols
     held = List[UInt64](unsafe_uninit_length=max((count * width + 7) // 8, 1))
     var address = Int(held.unsafe_ptr())
     if count > 0:
         arrow_table_write(plan, address, letter, width, name)
-    return TableArray(address, rows, cols, plan.rank, dtype, source)
+    return TableArray(address, rows, cols, plan.rank, dtype, source, False)
+
+
+def _format_fixed_list(address: Int) -> Int:
+    """The list size N of an Arrow format "+w:N" (a fixed-size list) at `address`, -1 for any other format."""
+    if address == 0:
+        return -1
+    var p = _AT_U8P(unsafe_from_address=address)
+    if Int(p[0]) != 43 or Int(p[1]) != 119 or Int(p[2]) != 58:  # "+w:"
+        return -1
+    var n = 0
+    var i = 3
+    while Int(p[i]) != 0:  # small-loop(the digits of a format string)
+        var c = Int(p[i])
+        if c < 48 or c > 57 or i > 20:
+            return -1
+        n = n * 10 + (c - 48)
+        i += 1
+    return n if i > 3 else -1
+
+
+def _member_of_format(format: ArrowFormat) -> Int:
+    """The MOJOLEARN_DTYPE_* of a primitive Arrow format (the strided descriptor's word), -1 for a boolean (bits)."""
+    if format.bits:
+        return -1
+    if format.letter == "f":
+        return MEMBER_F64 if format.itemsize == 8 else (MEMBER_F32 if format.itemsize == 4 else MEMBER_F16)
+    return _arrow_member_code(format.letter, format.itemsize)
+
+
+def arrow_fixed_list_strided(name: String, descriptor: Int, mut words: List[Int64]) raises -> Bool:
+    """Lane interchange (brief 2b, "X as a fixed-size-list"): when the `mojolearn_table` at `descriptor` is ONE Arrow
+    piece of a FIXED-SIZE LIST ("+w:N") of numbers, `words` becomes the rank-2 `mojolearn_strided` of its values (rows x
+    N, C order: the list's own layout, its child's values from (child offset + parent offset x N), no copy) and the
+    answer is True; any other table answers False (nothing read beyond the first piece's format). Refused in words: a
+    list or its values holding a null (a matrix has no missing row or cell here: give its rows as a struct of columns,
+    whose float nulls are NaN), a boolean or non-numeric value type, several chunks (rechunk it to one), a list size
+    that does not match the table's columns. Once per table given as an array or X."""
+    if descriptor == 0:
+        return False
+    var t = _AT_I64P(unsafe_from_address=descriptor)
+    var rows = Int(t[0])
+    var cols = Int(t[1])
+    var n_pieces = Int(t[2])
+    var pieces = Int(t[3])
+    if n_pieces < 1 or pieces == 0:
+        return False
+    var w = _AT_I64P(unsafe_from_address=pieces)
+    if Int(w[0]) != ARROW_TABLE_COLUMN_ARROW or Int(w[4]) == 0 or Int(w[5]) == 0:
+        return False
+    var s = _AT_I64P(unsafe_from_address=Int(w[5]))
+    var size = _format_fixed_list(Int(s[_AT_SCHEMA_FORMAT]))
+    if size < 0:
+        return False
+    var what = name + " (an Arrow fixed-size list)"
+    if n_pieces != 1:
+        raise Error("ValueError: mojolearn: " + what + " in " + String(n_pieces) + " chunks: a matrix is read from one "
+                    + "chunk (combine its chunks first: pyarrow combine_chunks(), Polars rechunk())")
+    var a = _AT_I64P(unsafe_from_address=Int(w[4]))
+    if Int(s[_AT_SCHEMA_RELEASE]) == 0 or Int(a[_AT_ARRAY_RELEASE]) == 0:
+        raise Error("TypeError: mojolearn: " + what + "'s Arrow export is already released")
+    if size != cols or Int(a[_AT_ARRAY_LENGTH]) != rows:
+        raise Error("ValueError: mojolearn core: " + what + " of " + String(Int(a[_AT_ARRAY_LENGTH])) + " rows of "
+                    + String(size) + " values where its table says " + String(rows) + " x " + String(cols))
+    if Int(s[4]) != 1 or Int(a[4]) != 1:
+        raise Error("ValueError: mojolearn core: " + what + " without its one child array")
+    var parent_nulls = Int(a[_AT_ARRAY_NULL_COUNT])
+    var parent_validity = Int(_AT_I64P(unsafe_from_address=Int(a[_AT_ARRAY_BUFFERS]))[0]) if Int(a[_AT_ARRAY_N_BUFFERS]) > 0 else 0
+    var child_schema = Int(_AT_I64P(unsafe_from_address=Int(s[5]))[0])
+    var child = Int(_AT_I64P(unsafe_from_address=Int(a[6]))[0])
+    var c = _AT_I64P(unsafe_from_address=child)
+    var cs = _AT_I64P(unsafe_from_address=child_schema)
+    var format = arrow_format(Int(cs[_AT_SCHEMA_FORMAT]))
+    var dtype = _member_of_format(format) if format.valid() else -1
+    if dtype < 0 or Int(cs[_AT_SCHEMA_DICTIONARY]) != 0:
+        raise Error("TypeError: mojolearn: " + what + " of '" + arrow_text(Int(cs[_AT_SCHEMA_FORMAT]), 16)
+                    + "' values: a matrix is read from integer or floating values (booleans are bits: give a struct "
+                    + "of columns)")
+    var child_nulls = Int(c[_AT_ARRAY_NULL_COUNT])
+    var child_buffers = _AT_I64P(unsafe_from_address=Int(c[_AT_ARRAY_BUFFERS]))
+    var child_validity = Int(child_buffers[0])
+    if (parent_validity != 0 and parent_nulls != 0) or (child_validity != 0 and child_nulls != 0):
+        raise Error("ValueError: mojolearn: " + what + " holds a missing row or value (or does not count its nulls): "
+                    + "give the matrix as a struct of columns, where a missing float is NaN")
+    var values = Int(child_buffers[1])
+    var offset = Int(c[_AT_ARRAY_OFFSET]) + Int(a[_AT_ARRAY_OFFSET]) * size
+    words = List[Int64](length=22, fill=Int64(0))
+    words[0] = Int64(values + offset * format.itemsize)
+    words[1] = Int64(dtype)
+    words[2] = 2
+    words[6] = Int64(rows)
+    words[7] = Int64(size)
+    words[14] = Int64(size * format.itemsize)
+    words[15] = Int64(format.itemsize)
+    return True
+
+
+def arrow_column_strided(descriptor: Int, mut words: List[Int64]) -> Bool:
+    """Lane interchange: when the `mojolearn_table` at `descriptor` is ONE column in ONE Arrow piece of integer or
+    floating values with no null (`ArrowPiece.clean`'s rule: no bitmap, or null_count 0), `words` becomes the rank-2
+    `mojolearn_strided` (rows x 1) of its values (no copy) and the answer is True; any other table False (its own
+    admission reads it, refusals included). Words only, once per table X."""
+    if descriptor == 0:
+        return False
+    var t = _AT_I64P(unsafe_from_address=descriptor)
+    var rows = Int(t[0])
+    if Int(t[1]) != 1 or Int(t[2]) != 1 or Int(t[3]) == 0 or rows <= 0:
+        return False
+    var w = _AT_I64P(unsafe_from_address=Int(t[3]))
+    if Int(w[0]) != ARROW_TABLE_COLUMN_ARROW or Int(w[2]) != rows or Int(w[4]) == 0 or Int(w[5]) == 0:
+        return False
+    var s = _AT_I64P(unsafe_from_address=Int(w[5]))
+    var a = _AT_I64P(unsafe_from_address=Int(w[4]))
+    if Int(s[_AT_SCHEMA_RELEASE]) == 0 or Int(a[_AT_ARRAY_RELEASE]) == 0 or Int(s[_AT_SCHEMA_DICTIONARY]) != 0:
+        return False
+    var format = arrow_format(Int(s[_AT_SCHEMA_FORMAT]))
+    if not format.valid() or Int(a[_AT_ARRAY_N_BUFFERS]) != 2 or Int(a[_AT_ARRAY_LENGTH]) != rows:
+        return False
+    var dtype = _member_of_format(format)
+    var buffers = _AT_I64P(unsafe_from_address=Int(a[_AT_ARRAY_BUFFERS]))
+    var values = Int(buffers[1])
+    if dtype < 0 or values == 0 or (Int(buffers[0]) != 0 and Int(a[_AT_ARRAY_NULL_COUNT]) != 0):
+        return False
+    words = List[Int64](length=22, fill=Int64(0))
+    words[0] = Int64(values + Int(a[_AT_ARRAY_OFFSET]) * format.itemsize)
+    words[1] = Int64(dtype)
+    words[2] = 2
+    words[6] = Int64(rows)
+    words[7] = 1
+    words[14] = Int64(format.itemsize)
+    words[15] = Int64(format.itemsize)
+    return True
+
+
+def _by_pointer(plan: ArrowTablePlan, accept: Int, source: Int, dtype: Int) -> Bool:
+    """Lane interchange (DLPack and Arrow at the C boundary, brief 2b): whether a table given as an array is read BY
+    POINTER: one column in ONE piece with no null (`ArrowPiece.clean`), not bit-packed (a boolean column is bits: it is
+    written), in a dtype the reader takes as it is: one `accept` lists (bits 1 << MEMBER_*: the strided rule 2), or,
+    for a reader that names none (`accept` 0), the dtype the table would be written in anyway (float64, float32,
+    int64: then the copy would hold the same words). A chunked, null-holding, several-column or bit-packed table is
+    written once as before. Once per admitted table: a few compares."""
+    if plan.rank != 1 or len(plan.pieces) != 1 or plan.rows <= 0:
+        return False
+    if plan.pieces[0].bits or not plan.pieces[0].clean():
+        return False
+    if accept != 0:
+        return (accept & (1 << source)) != 0
+    return source == dtype
 
 
 #: core/member_present.mojo MEMBER_Y_MATRIX (capi MOJOLEARN_LAYOUT_Y_MATRIX): a y of several columns, restated so this
@@ -386,11 +563,23 @@ def table_label_word(descriptor: Int, accept: Int) raises -> Int:
     (`member_keeps_label_dtype`: bool, int8 / int16, uint8 .. uint64, float16; capi `_strided_in`'s `held.y_source`
     rule), else the dtype `table_numeric_array` writes under `accept`; with the y-matrix bit for several columns. Once
     per sizing call that names such a table."""
+    var listed = List[Int64]()
+    if arrow_fixed_list_strided("y", descriptor, listed):
+        # lane interchange: a fixed-size-list y (a y matrix) is admitted as the strided matrix it is: its own dtype where
+        # the reader takes it, else the strided rule's target (an integer to int64, a float to float64)
+        var own = Int(listed[1])
+        var taken = accept if accept != 0 else ADMIT_ACCEPT_CORE_REALS
+        if (taken & (1 << own)) != 0:
+            return own | _AT_Y_MATRIX
+        var floating = own == MEMBER_F16 or own == MEMBER_F32 or own == MEMBER_F64
+        return (MEMBER_F64 if floating else MEMBER_I64) | _AT_Y_MATRIX
     var plan = _table_plan("y", descriptor)
     var source = _arrow_member_code(plan.letter, plan.itemsize) if plan.itemsize > 0 else MEMBER_F64
     var letter = String("f")
     var width = 8
     var dtype = _table_written(plan, accept, letter, width)
+    if _by_pointer(plan, accept, source, dtype):
+        return source  # lane interchange: read by pointer in its own dtype (`table_numeric_array`), one column
     var word = source if (source != dtype and member_keeps_label_dtype(source)) else dtype
     return word | (_AT_Y_MATRIX if plan.cols > 1 else 0)
 
@@ -486,7 +675,7 @@ def _table_plan(name: String, descriptor: Int) raises -> ArrowTablePlan:
         if values == 0 and n > 0:
             raise Error("TypeError: mojolearn: " + what + " is an Arrow number array without its values buffer")
         plan.column_format(format)
-        plan.add(ArrowPiece(n, offset, validity, values, format, feature, start[feature]))
+        plan.add(ArrowPiece(n, offset, validity, values, format, feature, start[feature], Int(a[_AT_ARRAY_NULL_COUNT])))
         start[feature] += n
     for j in range(cols):  # small-loop(the table's columns)
         if start[j] != rows:
