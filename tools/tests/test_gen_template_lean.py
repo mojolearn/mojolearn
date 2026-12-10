@@ -128,6 +128,12 @@ def test_rich_methods_served():
     assert ('Runtime.callRich m.model 1 "encode" Option.none Option.none Option.none 3 X kwargs (#[]) '
             '#[("ids", 2)]') in text
     assert "def encode (m : Toy) (X : Array NDArray)" in text
+    # (lane del-g3, core12: a bytes / ids X that is not ragged goes as any X, form 0; forms 1 / 2 are gone)
+    for dt in ("U8", "I64"):
+        flat = method("decode", call="admit", inputs=[{"name": "X"}], form="result", x_dtype=dt,
+                      outputs=[{"name": "ids", "kind": "tensors"}])
+        flat_text, _ = offered_text(estimator([flat]))
+        assert 'Runtime.callRich m.model 0 "decode" (Option.some X) Option.none Option.none 0 #[] ' in flat_text
     # the kept arrays: not a value at NEW, the construction's block (one call); (lane adapters-thin, row 9) no lent
     # params list: every construction array is lent by the C file
     assert ('return ⟨← Runtime.constructWith "Toy" (Runtime.given p.toArgs kwargs) Option.none (#[]) '
