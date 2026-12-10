@@ -501,14 +501,16 @@ static const void *ml_x(SEXP X, ml_sparse_counted *sp, int64_t *rows, int64_t *c
         return d;
     }
     ml_matrix_shape(X, rows, cols);
+    /* A MATRIX X: one rank-2 strided descriptor of R's column-major doubles, or of its int32 (an integer or logical
+     * matrix, MOJOLEARN_STRIDED_INT_NA); the core takes the doubles by pointer with their column-major bit, as the
+     * dense pointer went, and casts once. (Deleted, lane last-g2: the dense REAL(X) pointer beside the describer.) */
+    int64_t ext[2] = {*rows, *cols};
+    *dtype = MOJOLEARN_LAYOUT_STRIDED;
     if (ints) {
-        /* an integer or logical matrix: one rank-2 strided descriptor of R's column-major int32 */
-        int64_t ext[2] = {*rows, *cols};
-        *dtype = MOJOLEARN_LAYOUT_STRIDED;
         return (const void *)ml_strided((const void *)(TYPEOF(X) == LGLSXP ? LOGICAL(X) : INTEGER(X)),
                                         MOJOLEARN_DTYPE_I32, MOJOLEARN_STRIDED_INT_NA, 2, ext, (int64_t)sizeof(int), 1);
     }
-    return (const void *)REAL(X);
+    return (const void *)ml_strided((const void *)REAL(X), MOJOLEARN_DTYPE_F64, 0, 2, ext, (int64_t)sizeof(double), 1);
 }
 
 static void *ml_alloc(int64_t count, size_t elem) {
@@ -1300,8 +1302,10 @@ static void ml_arrays_of(SEXP array_keys, SEXP arrays, ml_arrays *ab) {
             adtypes[i] = MOJOLEARN_DTYPE_TEXT;
         } else if (!strcmp(form, "int64")) {
             if (TYPEOF(data) != REALSXP) Rf_error("mojolearn: %s: an int64 array is a bit64::integer64 vector", akeys[i]);
-            adata[i] = (const void *)REAL(data);
-            adtypes[i] = MOJOLEARN_DTYPE_I64 | layout;
+            /* (described as R holds it, column-major: lane last-g2, the dense pointer deleted) */
+            adata[i] = (const void *)ml_strided((const void *)REAL(data), MOJOLEARN_DTYPE_I64, 0, aranks[i], extents,
+                                                (int64_t)sizeof(double), 1);
+            adtypes[i] = MOJOLEARN_LAYOUT_STRIDED;
         } else if (form[0] != '\0') {
             /* (lane thin8-g2, capi-root2 g2 #1 / R5: the "i64" form, a ragged X's ids made int64 here, is deleted: the
              * ids go as R holds them, double or int32, below, and the core casts them once in its parallel join) */
@@ -1376,11 +1380,12 @@ static void ml_arrays_of(SEXP array_keys, SEXP arrays, ml_arrays *ab) {
             } else {
                 Rf_error("mojolearn: %s: an array of form '%s' does not hold that R type", akeys[i], form);
             }
-            if (aranks[i] > 2 && strcmp(form, "datetime") != 0 && strcmp(form, "f32io") != 0 &&
-                Rf_asLogical(VECTOR_ELT(a, 2)) == TRUE) {
-                /* lane thin8-g2 (mrun-g2's R gap): a complex / raw / logical / int8 / uint32 array of rank above 2 AS
-                 * R HOLDS IT, column-major: its element pointer above, described once (`ml_strided`); R/model.R's
-                 * row-major aperm copy is deleted */
+            if (strcmp(form, "datetime") != 0 && strcmp(form, "f32io") != 0) {
+                /* lane thin8-g2 (mrun-g2's R gap): a complex / raw / logical / int8 / uint32 array AS R HOLDS IT,
+                 * column-major: its element pointer above, described once (`ml_strided`); R/model.R's row-major aperm
+                 * copy is deleted. Lane last-g2 (core11 py-thin R3: a block entry is admitted from its descriptor):
+                 * every rank, the dense pointer of rank 1 and 2 beside it deleted. ("f32io" stays a dense float32
+                 * buffer: the core writes it in place.) */
                 int64_t code = adtypes[i] & 255;
                 int64_t item = code == MOJOLEARN_DTYPE_C128 ? 16
                                : (code == MOJOLEARN_DTYPE_F64 || code == MOJOLEARN_DTYPE_C64) ? 8
@@ -1388,22 +1393,16 @@ static void ml_arrays_of(SEXP array_keys, SEXP arrays, ml_arrays *ab) {
                 adata[i] = (const void *)ml_strided(adata[i], code, 0, aranks[i], extents, item, 1);
                 adtypes[i] = MOJOLEARN_LAYOUT_STRIDED;
             }
-        } else if ((TYPEOF(data) == REALSXP || TYPEOF(data) == INTSXP) && aranks[i] > 2 &&
-                   Rf_asLogical(VECTOR_ELT(a, 2)) == TRUE) {
-            /* lane thin8-g2 (mrun-g2's R gap): an array of rank above 2 AS R HOLDS IT, column-major: one strided
-             * descriptor of R's doubles or int32 (`ml_strided`), the core converts it once. (Deleted: R/model.R
-             * `.ml_function_array`'s row-major aperm copy.) */
+        } else if (TYPEOF(data) == REALSXP || TYPEOF(data) == INTSXP) {
+            /* lane thin8-g2 (mrun-g2's R gap): an array AS R HOLDS IT, column-major: one strided descriptor of R's
+             * doubles or int32 (`ml_strided`), the core takes a dense one by pointer and converts any other once.
+             * (Deleted: R/model.R `.ml_function_array`'s row-major aperm copy; lane last-g2, core11 py-thin R3: the
+             * dense pointer of rank 1 and 2 beside the describer.) */
             int ints = TYPEOF(data) == INTSXP;
             adata[i] = (const void *)ml_strided(ints ? (const void *)INTEGER(data) : (const void *)REAL(data),
                                                 ints ? MOJOLEARN_DTYPE_I32 : MOJOLEARN_DTYPE_F64, 0, aranks[i], extents,
                                                 ints ? (int64_t)sizeof(int) : (int64_t)sizeof(double), 1);
             adtypes[i] = MOJOLEARN_LAYOUT_STRIDED;
-        } else if (TYPEOF(data) == REALSXP) {
-            adata[i] = REAL(data);
-            adtypes[i] = MOJOLEARN_DTYPE_F64 | layout;
-        } else if (TYPEOF(data) == INTSXP) {
-            adata[i] = INTEGER(data);
-            adtypes[i] = MOJOLEARN_DTYPE_I32 | layout;
         } else {
             Rf_error("mojolearn: %s: an array is a double or integer vector", akeys[i]);
         }
@@ -1770,8 +1769,8 @@ SEXP ml_call(SEXP state, SEXP op_, SEXP X, SEXP y, SEXP query_, SEXP weights, SE
        adapters2, rows 5, 7): the PRESENTED form (mojolearn_member_output_form): the labels in the fit's y dtype, or the
        TEXT labels in a RESULT field (CALL_FORM_RESULT), called through mojolearn_member_call_named */
     int64_t form[MOJOLEARN_X_FORM_WORDS] = {0};
-    /* thin5-g2: a method stating an x form, given a vector or an array, asks the form given X (`ml_form_x`); a matrix X
-       and every other method as before (one compare) */
+    /* thin5-g2: a method stating an x form asks the form given X (`ml_form_x`; lane last-g2: a matrix X too, now
+       described like every X; a sparse or table X as before); every other method as before (one compare) */
     int xform = Rf_asLogical(xform_) == TRUE && xv != NULL && (x_dtype & MOJOLEARN_LAYOUT_STRIDED) != 0;
     int to_dst;
     if (xform) {
