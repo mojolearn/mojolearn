@@ -68,15 +68,30 @@
 # the core's text unchanged. Built only on a refusal (the tryCatch costs nothing on success); one per public call.
 # A refusal's FIELD LINES (core/refusal_fields.mojo: one "\n@<name>: <value>" line per named value after the message,
 # an import refusal's `source`) are taken off the message and offered as fields of the condition (`e$source`).
+# Lane thin9-g2 (core10 M2): the repeated "@problem" lines ("<name>\t<op>\t<why>", op empty for a value;
+# autograd/import_refusal.mojo) collect in order into `e$problems`, a list of list(name, op (NULL for a value), why).
 .ml_condition <- function(msg, e = NULL) {
   if (inherits(e, "mojolearn_error") && identical(msg, conditionMessage(e))) return(e)
   fields <- list()
   at <- regexpr("\n@", msg, fixed = TRUE)
   if (at > 0L) {
+    problems <- list()
     for (line in strsplit(substring(msg, at + 1L), "\n", fixed = TRUE)[[1L]]) {  # (the refusal's few field lines)
       sep <- regexpr(": ", line, fixed = TRUE)
-      if (startsWith(line, "@") && sep > 0L) fields[[substring(line, 2L, sep - 1L)]] <- substring(line, sep + 2L)
+      if (!startsWith(line, "@") || sep <= 0L) next
+      name <- substring(line, 2L, sep - 1L)
+      value <- substring(line, sep + 2L)
+      if (identical(name, "problem")) {
+        p <- strsplit(value, "\t", fixed = TRUE)[[1L]]
+        if (length(p) >= 3L) {
+          problems[[length(problems) + 1L]] <- list(name = p[[1L]], op = if (nzchar(p[[2L]])) p[[2L]] else NULL,
+                                                    why = paste(p[-(1:2)], collapse = "\t"))
+        }
+      } else {
+        fields[[name]] <- value
+      }
     }
+    if (length(problems) > 0L) fields$problems <- problems
     msg <- substring(msg, 1L, at - 1L)
   }
   word <- regmatches(msg, regexpr("^[A-Z][A-Za-z0-9]*(Error|Exception|Warning|Interrupt)(?=: )", msg, perl = TRUE))
@@ -102,9 +117,12 @@
 # The warnings a RESULT carried, set by the glue on the object it returns (the attributes "ml_notices" and
 # "ml_notice_categories": src/mojolearn_glue.c `ml_result_notices`), raised in Python's order. Nothing when none.
 .ml_warn_result <- function(x) {
-  texts <- attr(x, "ml_notices", exact = TRUE)
-  if (is.null(texts)) return(invisible(NULL))
-  cats <- attr(x, "ml_notice_categories", exact = TRUE)
+  .ml_warn_all(attr(x, "ml_notices", exact = TRUE), attr(x, "ml_notice_categories", exact = TRUE))
+}
+
+# THE ONE WARNING LOOP (lane thin9-g2, py-thin's `_warn`): texts with their categories (NULL: none), raised in order;
+# a RESULT's (`.ml_warn_result`) and a state's (`.ml_warn_notices`, R/model.R) warnings both go through it.
+.ml_warn_all <- function(texts, cats) {
   for (i in seq_along(texts)) .ml_warn(texts[[i]], if (is.null(cats)) NA_integer_ else cats[[i]])
   invisible(NULL)
 }

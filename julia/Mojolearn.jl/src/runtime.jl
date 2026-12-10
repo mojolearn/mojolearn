@@ -399,41 +399,55 @@ end
 A refusal of the Mojolearn core: `kind` is the Python-style class word its text starts with (`:ValueError`,
 `:TypeError`, `:AttributeError`, `:NotImplementedError`, ...), `text` the core's message, which `showerror` prints,
 and `fields` the named values the refusal carries besides it (an import refusal's `source`, the path it was given),
-also read as properties: `e.source`.
+also read as properties: `e.source`. `problems`: an import refused construct by construct, each construct as
+`(name, op, why)` in graph order (`op` is `nothing` for a value); empty for any other refusal.
 """
 struct MojolearnError <: Exception
     kind::Symbol
     text::String
     fields::Dict{String,String}
+    problems::Vector{Tuple{String,Union{Nothing,String},String}}
 end
-MojolearnError(kind::Symbol, text::AbstractString) = MojolearnError(kind, String(text), Dict{String,String}())
+MojolearnError(kind::Symbol, text::AbstractString) =
+    MojolearnError(kind, String(text), Dict{String,String}(), Tuple{String,Union{Nothing,String},String}[])
 function MojolearnError(text::AbstractString)
-    message, fields = _refusal_fields(String(text))
-    return MojolearnError(_error_kind(message), message, fields)
+    message, fields, problems = _refusal_fields(String(text))
+    return MojolearnError(_error_kind(message), message, fields, problems)
 end
 Base.showerror(io::IO, e::MojolearnError) = print(io, e.text)
 function Base.getproperty(e::MojolearnError, s::Symbol)
-    (s === :kind || s === :text || s === :fields) && return getfield(e, s)
+    (s === :kind || s === :text || s === :fields || s === :problems) && return getfield(e, s)
     f = getfield(e, :fields)
     haskey(f, String(s)) || throw(ArgumentError("this refusal carries no field $s"))
     return f[String(s)]
 end
 Base.propertynames(e::MojolearnError, private::Bool = false) =
-    (:kind, :text, :fields, (Symbol(k) for k in keys(getfield(e, :fields)))...)
+    (:kind, :text, :fields, :problems, (Symbol(k) for k in keys(getfield(e, :fields)))...)
 
 # A refusal's FIELD LINES (core/refusal_fields.mojo): the text after the message is one "\n@<name>: <value>" line per
-# named value; the message is the text before the first of them, unchanged. Read on the refusal path only.
+# named value; the message is the text before the first of them, unchanged. Lane thin9-g2 (core10 M2): the repeated
+# "@problem" lines ("<name>\t<op>\t<why>", op empty for a value; autograd/import_refusal.mojo) collect in order into
+# the problems. Read on the refusal path only.
 function _refusal_fields(text::String)
     fields = Dict{String,String}()
+    problems = Tuple{String,Union{Nothing,String},String}[]
     at = findfirst("\n@", text)
-    at === nothing && return text, fields
+    at === nothing && return text, fields, problems
     for line in split(text[nextind(text, first(at)):end], '\n')
         startswith(line, "@") || continue
         sep = findfirst(": ", line)
         sep === nothing && continue
-        fields[String(line[2:prevind(line, first(sep))])] = String(line[nextind(line, last(sep)):end])
+        name = String(line[2:prevind(line, first(sep))])
+        value = String(line[nextind(line, last(sep)):end])
+        if name == "problem"
+            parts = split(value, '\t'; limit = 3)
+            length(parts) == 3 &&
+                push!(problems, (String(parts[1]), isempty(parts[2]) ? nothing : String(parts[2]), String(parts[3])))
+        else
+            fields[name] = value
+        end
     end
-    return text[1:prevind(text, first(at))], fields
+    return text[1:prevind(text, first(at))], fields, problems
 end
 
 function _error_kind(text::AbstractString)
@@ -459,6 +473,20 @@ function _core_text(what::AbstractString, rc::Int64)
 end
 
 @inline _check(what::AbstractString, rc::Int64) = rc == 0 ? nothing : throw(MojolearnError(_core_text(what, rc)))
+
+# THE TEXT BUFFER PROTOCOL ("length, then bytes"), read in ONE place (lane thin9-g2, py-thin's `_text_answer`: it
+# replaces the hand copies in the notices, the state class, the version, model_format, the RESULT's field names and
+# the model / state saves). `call(buf, cap, len)` makes the entry's call: first with (C_NULL, 0) to ask the length into
+# `len[]`, then once with `len[]` bytes (+ 1 for a text's NUL); each refusal raised in `what`'s words. `_sized_bytes`
+# answers the bytes (a model file, a state blob), `_text_answer` the text.
+function _sized_bytes(call, what::AbstractString, nul::Bool)
+    len = Ref{Int64}(0)
+    _check(what, call(C_NULL, 0, len))
+    buf = Vector{UInt8}(undef, max(len[] + Int64(nul), 1))
+    _check(what, call(buf, length(buf), len))
+    return resize!(buf, len[])
+end
+_text_answer(call, what::AbstractString) = String(_sized_bytes(call, what, true))
 
 # ---- Python's None, and "not given"
 #
@@ -2226,18 +2254,13 @@ function _warn_notices(m::Estimator)
                    m.family, m.handle, -1, C_NULL, 0, C_NULL, C_NULL, count)
         _check("estimator_notice", rc)
         for i in 0:count[]-1
-            len = Ref{Int64}(0)
             cat = Ref{Int64}(0)
-            rc = ccall(_fp_estimator_notice[], Int64,
-                       (Int64, Int64, Int64, Ptr{UInt8}, Int64, Ptr{Int64}, Ptr{Int64}, Ptr{Int64}),
-                       m.family, m.handle, i, C_NULL, 0, len, cat, C_NULL)
-            _check("estimator_notice", rc)
-            buf = Vector{UInt8}(undef, len[] + 1)
-            rc = ccall(_fp_estimator_notice[], Int64,
-                       (Int64, Int64, Int64, Ptr{UInt8}, Int64, Ptr{Int64}, Ptr{Int64}, Ptr{Int64}),
-                       m.family, m.handle, i, buf, len[] + 1, len, cat, C_NULL)
-            _check("estimator_notice", rc)
-            push!(found, (String(resize!(buf, len[])), cat[]))
+            text = _text_answer("estimator_notice") do buf, cap, len
+                ccall(_fp_estimator_notice[], Int64,
+                      (Int64, Int64, Int64, Ptr{UInt8}, Int64, Ptr{Int64}, Ptr{Int64}, Ptr{Int64}),
+                      m.family, m.handle, i, buf, cap, len, cat, C_NULL)
+            end
+            push!(found, (text, cat[]))
         end
     end
     return _emit_notices(found)
@@ -2711,15 +2734,9 @@ end
 
 # The class of a state the core made (ABI 11, mojolearn_estimator_class: THE TEXT BUFFER PROTOCOL, a NULL buffer asks the
 # length): the estimator's Python class name, as a Symbol (the model's type parameter). Called under the state's lock.
-function _state_class_name(h::Int64)
-    len = Ref{Int64}(0)
-    _check("estimator_class", ccall(_fp_estimator_class[], Int64, (Int64, Ptr{UInt8}, Int64, Ptr{Int64}), h, C_NULL, 0,
-                                    len))
-    buf = Vector{UInt8}(undef, len[] + 1)
-    _check("estimator_class", ccall(_fp_estimator_class[], Int64, (Int64, Ptr{UInt8}, Int64, Ptr{Int64}), h, buf,
-                                    length(buf), len))
-    return Symbol(String(resize!(buf, len[])))
-end
+_state_class_name(h::Int64) = Symbol(_text_answer("estimator_class") do buf, cap, len
+    ccall(_fp_estimator_class[], Int64, (Int64, Ptr{UInt8}, Int64, Ptr{Int64}), h, buf, cap, len)
+end)
 
 # lane wire-gen (ABI 13): an attribute's (or item's) bytes AS STORED (a text, a byte string), one copy
 function _raw_attribute(m::Estimator, est::String, h::Int64, name::AbstractString, item::Integer)
@@ -3077,12 +3094,8 @@ end
 
 The version of the Mojolearn package the loaded core library was generated with.
 """
-function mojolearn_version()
-    len = Ref{Int64}(0)
-    _check("core_version", ccall(_fp_core_version[], Int64, (Ptr{UInt8}, Int64, Ptr{Int64}), C_NULL, 0, len))
-    buf = Vector{UInt8}(undef, len[] + 1)
-    _check("core_version", ccall(_fp_core_version[], Int64, (Ptr{UInt8}, Int64, Ptr{Int64}), buf, length(buf), len))
-    return String(resize!(buf, len[]))
+mojolearn_version() = _text_answer("core_version") do buf, cap, len
+    ccall(_fp_core_version[], Int64, (Ptr{UInt8}, Int64, Ptr{Int64}), buf, cap, len)
 end
 
 # ---- clone (ABI 10, decision (e))
@@ -3117,15 +3130,11 @@ loads in Python, and one saved by Python loads here). With a path, the bytes are
 """
 function save_model(m::Estimator)
     h = _live(m)
-    len = Ref{Int64}(0)
     # the sizing call keeps the built file on the state until the copy call: the two are one operation of the state
     return _serially(m) do
-        _check("model_save", ccall(_fp_model_save[], Int64, (Int64, Int64, Ptr{UInt8}, Int64, Ptr{Int64}), m.family, h,
-                                   C_NULL, 0, len))
-        buf = Vector{UInt8}(undef, len[])
-        _check("model_save", ccall(_fp_model_save[], Int64, (Int64, Int64, Ptr{UInt8}, Int64, Ptr{Int64}), m.family, h,
-                                   buf, length(buf), len))
-        buf
+        _sized_bytes("model_save", false) do buf, cap, len
+            ccall(_fp_model_save[], Int64, (Int64, Int64, Ptr{UInt8}, Int64, Ptr{Int64}), m.family, h, buf, cap, len)
+        end
     end
 end
 save_model(path::AbstractString, m::Estimator) = (write(path, save_model(m)); path)
@@ -3187,16 +3196,10 @@ The format tag of a model file ("mojolearn-kmeans-1", ...), read without loading
 """
 function model_format(bytes::AbstractVector{UInt8})
     data = bytes isa Vector{UInt8} ? bytes : Vector{UInt8}(bytes)
-    len = Ref{Int64}(0)
-    buf = GC.@preserve data begin
-        _check("model_format", ccall(_fp_model_format[], Int64, (Ptr{UInt8}, Int64, Ptr{UInt8}, Int64, Ptr{Int64}),
-                                     data, length(data), C_NULL, 0, len))
-        b = Vector{UInt8}(undef, len[] + 1)
-        _check("model_format", ccall(_fp_model_format[], Int64, (Ptr{UInt8}, Int64, Ptr{UInt8}, Int64, Ptr{Int64}),
-                                     data, length(data), b, length(b), len))
-        b
+    return _text_answer("model_format") do buf, cap, len
+        ccall(_fp_model_format[], Int64, (Ptr{UInt8}, Int64, Ptr{UInt8}, Int64, Ptr{Int64}),
+              data, length(data), buf, cap, len)
     end
-    return String(resize!(buf, len[]))
 end
 model_format(path::AbstractString) = model_format(read(path))
 
@@ -3253,14 +3256,10 @@ every language; nothing is walked or exported here).
 """
 function save_state(m::Estimator{N}) where {N}
     h = _live(m)
-    len = Ref{Int64}(0)
     blob = _serially(m) do
-        _check("state_save", ccall(_fp_state_save[], Int64, (Int64, Int64, Ptr{UInt8}, Int64, Ptr{Int64}),
-                                   m.family, h, C_NULL, 0, len))
-        b = Vector{UInt8}(undef, max(len[], 1))
-        _check("state_save", ccall(_fp_state_save[], Int64, (Int64, Int64, Ptr{UInt8}, Int64, Ptr{Int64}),
-                                   m.family, h, b, len[], len))
-        resize!(b, len[])
+        _sized_bytes("state_save", false) do buf, cap, len
+            ccall(_fp_state_save[], Int64, (Int64, Int64, Ptr{UInt8}, Int64, Ptr{Int64}), m.family, h, buf, cap, len)
+        end
     end
     return SavedState(String(N), copy(m.params), m.fitted, blob)
 end
@@ -3873,13 +3872,9 @@ function _result_names(r::Int64)
     _check("result_count", ccall(_fp_result_count[], Int64, (Int64, Ptr{Int64}), r, count))
     names = String[]
     for i in 0:count[]-1
-        len = Ref{Int64}(0)
-        _check("result_name", ccall(_fp_result_name[], Int64, (Int64, Int64, Ptr{UInt8}, Int64, Ptr{Int64}), r, i,
-                                    C_NULL, 0, len))
-        buf = Vector{UInt8}(undef, len[] + 1)
-        _check("result_name", ccall(_fp_result_name[], Int64, (Int64, Int64, Ptr{UInt8}, Int64, Ptr{Int64}), r, i,
-                                    buf, length(buf), len))
-        push!(names, String(resize!(buf, len[])))
+        push!(names, _text_answer("result_name") do buf, cap, len
+            ccall(_fp_result_name[], Int64, (Int64, Int64, Ptr{UInt8}, Int64, Ptr{Int64}), r, i, buf, cap, len)
+        end)
     end
     return names
 end

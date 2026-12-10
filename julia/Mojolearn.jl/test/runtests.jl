@@ -712,7 +712,12 @@ end
     f = MojolearnError("UnsupportedModel: no reader\n  line two\n@source: /m/a.onnx")
     @test f.kind === :UnsupportedModel && f.text == "UnsupportedModel: no reader\n  line two"
     @test f.source == "/m/a.onnx" && f.fields == Dict("source" => "/m/a.onnx")
-    @test isempty(e.fields)
+    @test isempty(e.fields) && isempty(e.problems)
+    # (lane thin9-g2, core10 M2) an import refused construct by construct: its "@problem" lines in graph order
+    p = MojolearnError("ValueError: 2 nodes of m.onnx cannot be imported:\n  a (Foo): no lowering\n  w: a dtype\n" *
+                       "@problem: a\tFoo\tno lowering\n@problem: w\t\ta dtype\n@source: m.onnx")
+    @test p.problems == [("a", "Foo", "no lowering"), ("w", nothing, "a dtype")] && p.source == "m.onnx"
+    @test !haskey(p.fields, "problem")
     @test_throws MojolearnError KMeans(n_clusters = 2, bogus_name = 1)   # the core's TypeError words
     err = try
         KMeans(n_clusters = 2, bogus_name = 1)

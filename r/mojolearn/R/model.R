@@ -619,9 +619,8 @@ centers <- function(model, ...) UseMethod("centers")
 # raised as R warnings with the Python warning's words, in Python's order (mojolearn_estimator_notice).
 .ml_warn_notices <- function(state) {
   notes <- .Call(C_ml_notices, state)
-  # (each with its Python warning class: `.ml_warn`, R/frames.R)
-  for (i in seq_along(notes$text)) .ml_warn(notes$text[[i]], notes$category[[i]])
-  invisible(NULL)
+  # (each with its Python warning class: the one warning loop `.ml_warn_all`, R/frames.R)
+  .ml_warn_all(notes$text, notes$category)
 }
 
 # adapters3 (wire6 W6-2, the per-call notice channel): a method call's answer the glue marked "ml_noticed" (the call
