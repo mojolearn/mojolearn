@@ -1268,20 +1268,9 @@ static void ml_arrays_of(SEXP array_keys, SEXP arrays, ml_arrays *ab) {
             if (TYPEOF(data) != REALSXP) Rf_error("mojolearn: %s: an int64 array is a bit64::integer64 vector", akeys[i]);
             adata[i] = (const void *)REAL(data);
             adtypes[i] = MOJOLEARN_DTYPE_I64 | layout;
-        } else if (!strcmp(form, "i64")) {
-            /* thin4-g2 (thin3-core row 31): an item of a RAGGED X given as ids (R/model.R `.ml_call_rich`): R's numbers
-             * (double or integer) as int64 words once, as `ml_int64_tagged` made the joined X before (R has no int64
-             * vector; the core takes a ragged X's items in int64 exactly, core/member_call_forms.mojo
-             * member_call_ragged). R_alloc'd for this .Call. */
-            if (TYPEOF(data) != INTSXP && TYPEOF(data) != REALSXP) Rf_error("mojolearn: %s: ids are a numeric vector", akeys[i]);
-            R_xlen_t m = XLENGTH(data);
-            int64_t *ids = (int64_t *)ml_alloc((int64_t)(m > 0 ? m : 1), sizeof(int64_t));
-            const double *rv = TYPEOF(data) == REALSXP ? REAL(data) : NULL;
-            const int *iv = rv == NULL ? INTEGER(data) : NULL;  /* taken once */
-            for (R_xlen_t k = 0; k < m; k++) ids[k] = rv != NULL ? (int64_t)rv[k] : (int64_t)iv[k];  /* one conversion */
-            adata[i] = ids;
-            adtypes[i] = MOJOLEARN_DTYPE_I64;
         } else if (form[0] != '\0') {
+            /* (lane thin8-g2, capi-root2 g2 #1 / R5: the "i64" form, a ragged X's ids made int64 here, is deleted: the
+             * ids go as R holds them, double or int32, below, and the core casts them once in its parallel join) */
             /* ABI 11 (THE ONE dtype table; GEN's R glue need (d), lane AUDIT-W2-CAPI: the forms R/model.R
              * `.ml_function_array` tags reached the double / integer branches below, so a complex or raw array was
              * refused and a date-time went as float64 seconds * 1e9): each converted ONCE into the core's dtype */
@@ -1464,8 +1453,29 @@ static SEXP ml_function_call_body(int64_t id, ml_named *vp, ml_arrays *ab, SEXP 
                                                       n_out,
                                                       (void *const *)dsts, dranks, dshapes, ddtypes, values, n_out,
                                                       &result));
+    /* lane thin8-g2 (core8; capi/mojolearn_core.h mojolearn_function_call "@present"): which visible outputs exist
+     * for these values, one byte per output in mojolearn_function_output's order, kept by the core only when one is
+     * absent (a RESULT is then always made). Read by name: a RESULT without the field (its shape refused) has every
+     * output. An absent output stays NULL (its scalar's NaN and its dst's bytes are not read). Once per call. */
+    unsigned char *present = NULL;
+    if (result != 0) {
+        int64_t prank = 0, pshape[MOJOLEARN_FUNCTION_RANK_MAX];
+        if (mojolearn_result_shape(result, "@present", &prank, pshape) == 0) {
+            int64_t prows = 0, pcols = 0, pdtype = 0;
+            present = (unsigned char *)ml_alloc(n_out > 0 ? n_out : 1, 1);
+            memset(present, 1, (size_t)(n_out > 0 ? n_out : 1));
+            int64_t prc = mojolearn_result_get(result, "@present", present, n_out > 0 ? n_out : 1, MOJOLEARN_DTYPE_U8,
+                                               &prows, &pcols, &pdtype);
+            if (prc != 0) ml_raise_core_freeing("result_get", prc, result);
+        }
+    }
     int64_t scalar = 0;
     for (int64_t k = 0; k < n_out; k++) {
+        if (present != NULL && present[k] == 0) {
+            if (okind[k] == MOJOLEARN_OUTPUT_KIND_SCALAR) scalar++;
+            SET_VECTOR_ELT(out, (R_xlen_t)k, R_NilValue);  /* absent for these values: NULL */
+            continue;
+        }
         if (okind[k] == MOJOLEARN_OUTPUT_KIND_SCALAR) {
             double x = values[scalar++];
             /* thin6-g2 (thin6-core M3): a scalar flag output is answered as MOJOLEARN_DTYPE_BOOL, value word 0 / 1: R's
@@ -2697,6 +2707,37 @@ SEXP ml_get_param(SEXP state, SEXP key_) {
         for (int64_t k = 0; k < count; k++) tvd[k] = ticks[k] == INT64_MIN ? NA_REAL : (double)ticks[k];
         SET_VECTOR_ELT(out, 6, tv);
         UNPROTECT(2);
+        return out;
+    }
+    if (kind == MOJOLEARN_VALUE_TREE) {
+        /* lane thin8-g2 (core8 g2 #6; mojolearn_estimator_get_param_tree): a NESTED value (a param_grid, param groups)
+         * whole, in the TREE form a caller sends, sized by a first call: `integers` its 2n node words (as doubles: every
+         * word is a kind | count << 8 or an exact int / handle), `numbers` its n node numbers, `texts` its n node texts
+         * (a character vector). R/model.R `.ml_tree_value` decodes the nodes; nothing is decided here. */
+        int64_t n = 0, tlen = 0;
+        ML_CHECK("estimator_get_param_tree",
+                 mojolearn_estimator_get_param_tree(h->state, key, &n, NULL, NULL, NULL, 0, &tlen));
+        if (n < 1 || n > INT_MAX / 2 || tlen < 0) Rf_error("mojolearn: %s answered %lld nodes", key, (long long)n);
+        int64_t *words = (int64_t *)ml_alloc(2 * n, sizeof(int64_t));
+        char *tbuf = (char *)ml_alloc(tlen + 1, 1);
+        SEXP nv = PROTECT(Rf_allocVector(REALSXP, (R_xlen_t)n));
+        ML_CHECK("estimator_get_param_tree",
+                 mojolearn_estimator_get_param_tree(h->state, key, &n, words, REAL(nv), tbuf, tlen + 1, &tlen));
+        SEXP wv = PROTECT(Rf_allocVector(REALSXP, (R_xlen_t)(2 * n)));
+        double *wvd = REAL(wv);  /* taken once */
+        for (int64_t k = 0; k < 2 * n; k++) wvd[k] = (double)words[k];  /* small-loop(the value's node words) */
+        SEXP tv = PROTECT(Rf_allocVector(STRSXP, (R_xlen_t)n));
+        int64_t at = 0;
+        for (int64_t k = 0; k < n && at <= tlen; k++) {  /* small-loop(the value's node texts, NUL-ended back to back) */
+            int64_t len = 0;
+            while (at + len < tlen && tbuf[at + len] != '\0') len++;  /* small-loop(one node's text) */
+            SET_STRING_ELT(tv, (R_xlen_t)k, Rf_mkCharLenCE(tbuf + at, (int)len, CE_UTF8));
+            at += len + 1;
+        }
+        SET_VECTOR_ELT(out, 6, nv);
+        SET_VECTOR_ELT(out, 7, wv);
+        SET_VECTOR_ELT(out, 9, tv);
+        UNPROTECT(4);
         return out;
     }
     /* (ABI 11: `number` is an ARRAY's column count) */

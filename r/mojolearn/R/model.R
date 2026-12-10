@@ -831,9 +831,10 @@ held_params <- function(model) if (is.null(model$held)) NULL else model$held$par
   given[intersect(names(given), c("X", "y", "sample_weight"))] <- NULL
   steps <- 0
   # thin4-g2 (thin3-core row 31, core/member_call_forms.mojo member_call_ragged): a RAGGED X (lm1 G4: a list of texts,
-  # byte strings or id vectors) is the array block's entries named "X", one vector per item (raw bytes "u8", or ids
-  # "i64": the glue makes R's numbers int64 once), no y; the core joins them once. (Deleted: the join here and the
-  # items' lengths sent as y.)
+  # byte strings or id vectors) is the array block's entries named "X", one vector per item (raw bytes "u8", or ids as
+  # R holds them: lane thin8-g2, capi-root2 g2 #1 / R5: the core casts double / int32 ids to int64 once in its
+  # parallel join and refuses a non-whole id or R's NA in words; the glue's "i64" conversion is deleted), no y; the
+  # core joins them once. (Deleted: the join here and the items' lengths sent as y.)
   ragged <- list()
   if (!is.null(rich$ragged) && !is.null(X)) {
     items <- if (is.list(X)) X else as.list(X)
@@ -843,7 +844,8 @@ held_params <- function(model) if (is.null(model$held)) NULL else model$held$par
         list(b, as.integer(length(b)), FALSE, "u8")
       })
     } else {
-      lapply(items, function(s) list(if (is.integer(s)) s else as.double(s), as.integer(length(s)), FALSE, "i64"))
+      lapply(items, function(s) list(if (is.integer(s) || is.double(s)) s else as.double(s), as.integer(length(s)),
+                                     FALSE))
     }
     X <- NULL
   } else if (identical(rich$x_dtype, "U8") && !is.null(X)) {
@@ -1247,13 +1249,9 @@ is_live <- function(model) {
   if (is.null(fields)) return(NULL)
   f <- lapply(fields, .ml_function_output)
   attributes(f) <- c(attributes(f), attributes(fields)[grepl("^ml_", names(attributes(fields)))])
-  out <- .ml_result_read(f)
-  # lane W2-GEN: several outputs in Python's tuple order (the manifest's outputs; a field the core did not keep for
-  # these keywords is absent)
-  if (is.list(out) && !is.null(names(out)) && !is.null(meth$outputs) && length(out) > 1L) {
-    out <- out[c(intersect(meth$outputs, names(out)), setdiff(names(out), meth$outputs))]
-  }
-  out
+  # (several outputs arrive in Python's tuple order: lane thin8-g2, core8 g2b J6, the core keeps a RESULT's fields in
+  # the schema's output order, `_result_in_output_order`; deleted: the reorder by the manifest's outputs here)
+  .ml_result_read(f)
 }
 
 # THE ONE NESTED RESULT READER (ABI 15, lane adapters-thin K1; capi/mojolearn_core.h mojolearn_result_form, the
@@ -1804,7 +1802,69 @@ vendor_used <- function(model) .Call(C_ml_used, .ml_used_state(model))$vendor
   # (mojolearn_estimator_get_param_times in the glue), as R's date-time
   if (k == kinds[["datetimes"]]) return(.POSIXct(p$numbers, tz = "UTC"))
   if (k == kinds[["estimator"]] || k == kinds[["estimator_list"]]) return(params[[key]])
+  # lane thin8-g2 (core8 g2 #6): a NESTED value (a param_grid, param groups) whole, as the core holds it
+  if (k == 16L) return(.ml_tree_value(p, key, params))
   stop(sprintf("%s: a parameter value of kind %d, which this package does not read", key, k), call. = FALSE)
+}
+
+# A TREE get_param answered (the glue's `ml_get_param`: `integers` the node words, `numbers` the node numbers, `texts`
+# the node texts) as R's value, node by node in pre-order: a dict a named list, a list or tuple an unnamed list, an INT
+# an R integer (a double beyond R's integers), a FLOAT a double, a BOOL a logical, a TEXT a string, None NULL. A value
+# holding models is the one the R model was given (`params`), as a nested estimator is read. The structure walk only.
+.ml_tree_value <- function(p, key, params) {
+  vk <- .ml_value_kinds
+  words <- p$integers
+  numbers <- p$numbers
+  texts <- p$texts
+  if (any(words[seq(1L, length(words), by = 2L)] %% 256 == vk[["estimator"]])) return(params[[key]])
+  j <- 0L
+  node <- function() {  # driver-loop: over the value's nodes (its structure)
+    j <<- j + 1L
+    kind <- words[[2L * j - 1L]] %% 256
+    count <- words[[2L * j - 1L]] %/% 256
+    exact <- words[[2L * j]]
+    if (kind == vk[["None"]]) return(NULL)
+    if (kind == vk[["bool"]]) return(numbers[[j]] != 0)
+    if (kind == vk[["int"]]) {
+      # (an untyped FLOAT the core resolved to INT answers word 0 and its number)
+      x <- if (exact != 0) exact else numbers[[j]]
+      return(if (abs(x) <= .Machine$integer.max) as.integer(x) else x)
+    }
+    if (kind == vk[["float"]]) return(numbers[[j]])
+    if (kind == vk[["str"]]) return(texts[[j]])
+    if (kind == 22) {  # MOJOLEARN_TREE_DICT: each key node then its value node
+      out <- list()
+      for (i in seq_len(count)) {
+        name <- as.character(node())
+        out[name] <- list(node())
+      }
+      return(out)
+    }
+    if (kind == 20 || kind == 21) return(lapply(seq_len(count), function(i) node()))  # a LIST / TUPLE
+    stop(sprintf("%s: a nested value's node of kind %d, which this package does not read", key, kind), call. = FALSE)
+  }
+  node()
+}
+
+#' An unfitted copy of a model (scikit-learn's clone())
+#'
+#' A new, unfitted model with the same parameters: a model with a native state is cloned by the core
+#' (mojolearn_estimator_clone: nested models as the core cloned them, a construction's arrays kept); a model without
+#' one is its values (the next fit makes its state from them). `model` is not changed.
+#' @param model a mojolearn model.
+#' @return the new, unfitted model.
+clone_model <- function(model) {
+  if (!inherits(model, "mojolearn_model")) stop("model must be a mojolearn model", call. = FALSE)
+  out <- structure(list(estimator = model$estimator, params = model$params, state = NULL,
+                        n_features_in = NA_integer_, n_samples_fit = NA_integer_),
+                   class = c(.ml_spec(model$estimator)$r_class, "mojolearn_model"))
+  if (!is.null(model$held)) {
+    # (an optimizer's own copies of its held arrays, never shared: the clone's are its own)
+    out$held <- new.env(parent = emptyenv())
+    out$held$params <- model$held$params
+  }
+  if (is_live(model)) out$state <- .ml_classed(.Call(C_ml_clone, model$state))
+  out
 }
 
 #' The model's parameters as the core holds them (scikit-learn's get_params())

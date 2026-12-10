@@ -172,8 +172,8 @@ def test_g08_w4_config_answers_the_ordered_dict():
             in julia)
     r = (ROOT / "r" / "mojolearn" / "R" / "estimators_generated.R").read_text()
     r_block = r[r.index("  WarmupLinearLR = list("):r.index("  WarmupLinearLR.from_config = list(")]
-    assert ('config = list(output = "result", shape = NULL, query = 4L, call = "result", outputs = c(%s))'
-            % ", ".join('"%s"' % n for n in order)) in r_block
+    # (lane thin8-g2: no `outputs` order in R either)
+    assert 'config = list(output = "result", shape = NULL, query = 4L, call = "result")' in r_block
     matlab = (ROOT / "matlab" / "mojolearn" / "+mojolearn" / "+internal" / "ml_schema_data.m").read_text()
     start = matlab.index("s.name = 'WarmupLinearLR';")
     m_block = matlab[start:matlab.index("s.name = ", start + 1)]
