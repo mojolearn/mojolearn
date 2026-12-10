@@ -82,7 +82,7 @@ from std.memory import bitcast, unsafe_memcpy
 from std.math import floor, isinf, isnan
 from core.seed_none import seed_of_none, SEED_NONE_SPLITTER
 from std.os import getenv
-from core.member_abi import MEMBER_GIL_FREE
+from core.member_abi import MEMBER_GIL_FREE, MEMBER_STATE_LOCKED
 from core.member_abi import (
     MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64,
     MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_TRANSFORM, MEMBER_OP_SCORE, MEMBER_OP_OUTPUTS,
@@ -1519,7 +1519,15 @@ def split_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int,
             # of core/seed_none.mojo, its own entropy reader); the x_prep helpers read the call's words. A meta reading
             # this state's spec (`split_spec_of_handle`) reads words its calls never write. So its C calls take no
             # process lock.
-            word |= MEMBER_GIL_FREE
+            # MEMBER_STATE_LOCKED (lane lock-fix2, 2026-12-10; core/process_lock.mojo "TWO-STATE CALLS"): a SPLIT state
+            # is READ by other calls (`split_spec_of_handle`: a meta construction or set_params given cv=, the msel
+            # functions), while its own set_params REWRITES `record.words` / `keys` / `values`. With GIL_FREE alone
+            # the set_params took nothing, so a set_params on another thread could tear the words a construction was
+            # reading ("safe by one-state-one-thread" was assumed, not enforced). Now its own calls take the state's
+            # lock, and every call that names it as a value takes the process lock then this state's lock, so the two
+            # are serialised by the core. No state keeps a SPLIT handle (the meta copies the spec at admission), and a
+            # split call names no other state: the bit's condition holds. Two calls on two splitters still run at once.
+            word |= MEMBER_GIL_FREE | MEMBER_STATE_LOCKED
         if result:
             MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = word
         return 0

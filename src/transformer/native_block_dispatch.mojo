@@ -13,12 +13,12 @@ from transformer.transformer_binding_impl import (
     _transformer_run_session_backward, _transformer_run, _transformer_backward_run,
     _transformer_run_session_int15, INT15_ENTRY_ADDRS, INT15_ENTRY_PARAMS,
 )
-from core.shared_slot import SharedSlot
+from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
 from core.state_registry import StateRegistry
 from transformer.neural_entry_table import NEURAL_BLOCK_OPERATIONS, NEURAL_BLOCK_SESSION_CREATE, NEURAL_BLOCK_SESSION_CLOSE
 from transformer.transformer_block_session import transformer_block_session_word, transformer_block_session_of
 
-# 0 reserve, 1 release (caller GIL/lock held); 2 session fresh, 3 session
+# 0 reserve, 1 release (under THE BUSY LOCK below); 2 session fresh, 3 session
 # backward; 4 ephemeral fresh, 5 ephemeral backward; 11 session forward, 35
 # session int15 forward, 13 session close, 36 session create. Session
 # operations lead their integer vector with the session's registry handle word
@@ -37,19 +37,52 @@ comptime BLOCK_SESSIONS = StateRegistry[TransformerSession,
     ("MojolearnTransformerBlockSessionsIdenticalV1" if GLOBAL_NUMERIC_MODE == 1 else "MojolearnTransformerBlockSessionsFastV1")]
 
 
+#: THE BUSY LOCK (lane lock-fix2, 2026-12-10; the form of mamba/native_block_dispatch.mojo PREFILL_BUSY). Every busy
+#: transition of a block session (reserve op 0, release op 1, the execution ops' reserved test and close's busy test
+#: with its `closed` mark) takes this one lock word. Before, the reserve was an unlocked test-and-set "with the caller's
+#: GIL / lock held", safe only while every session was reached by one thread at a time (a state's own session, or the
+#: CausalLM model's kept set behind its CAS lease); the nn_block kinds are MEMBER_GIL_FREE, so two threads naming one
+#: session could both pass the test. Now the second gets "busy or closed" in words. Held for the word reads and
+#: writes only, never across device work: one uncontended lock pair per transition.
+struct _BlockBusy(Defaultable, Movable):
+    var lock: List[Int64]
+
+    def __init__(out self):
+        self.lock = List[Int64](length=1, fill=Int64(0))
+
+
+comptime BLOCK_BUSY = SharedSlot[_BlockBusy,
+    ("MojolearnTransformerBlockBusyIdenticalV1" if GLOBAL_NUMERIC_MODE == 1 else "MojolearnTransformerBlockBusyFastV1")]
+
+
+def _busy_word() raises -> MutPointer[Int64, MutUntrackedOrigin]:
+    var slot = BLOCK_BUSY.get_or_create_ptr()
+    return rebind[MutPointer[Int64, MutUntrackedOrigin]](slot[].lock.unsafe_ptr())
+
+
 def _transformer_block_session_operation(op: Int, session: Int, a: List[Int], words: List[Int]) raises -> Int:
     # `session` is the address of a leased registry owner; the caller holds
     # the lease through this call.
     var owner = MutPointer[TransformerSession, MutUntrackedOrigin](unsafe_from_address=session)
+    var word = _busy_word()
     if op == 0:
-        if owner[].busy or owner[].closed:
+        shared_slot_lock(word)
+        var refused = owner[].busy or owner[].closed
+        if not refused:
+            owner[].busy = True
+        shared_slot_unlock(word)
+        if refused:
             raise Error("transformer: session is busy or closed")
-        owner[].busy = True
         return 0
     if op == 1:
+        shared_slot_lock(word)
         owner[].busy = False
+        shared_slot_unlock(word)
         return 0
-    if not owner[].busy or owner[].closed:
+    shared_slot_lock(word)
+    var reserved = owner[].busy and not owner[].closed
+    shared_slot_unlock(word)
+    if not reserved:
         raise Error("transformer block native ABI: execution requires a reserved open session")
     var p = List[Int](capacity=len(words))
     for i in range(1, len(words)):  # small-loop(checked session operation scalar span)
@@ -180,11 +213,17 @@ def transformer_block_operation(op: Int, a: List[Int], words: List[Int], f: List
         var handle = transformer_block_session_of(words[0])
         var lease = BLOCK_SESSIONS.acquire(handle)
         var owner = MutPointer[TransformerSession, MutUntrackedOrigin](unsafe_from_address=Int(UnsafePointer(to=lease[])))
-        if owner[].busy:
+        # the busy test and the closed mark in one step under THE BUSY LOCK, so no reserve slips in between
+        var word = _busy_word()
+        shared_slot_lock(word)
+        var busy = owner[].busy
+        if not busy:
+            owner[].closed = True
+        shared_slot_unlock(word)
+        if busy:
             _ = lease
             # Refuses a busy session, as the Python close did; the handle stays.
             raise Error("transformer: session is busy or closed")
-        owner[].closed = True
         try:
             owner[].clear()
         except problem:
