@@ -28,12 +28,12 @@
         "expect": [{"of": "conf_int", "same_as": "$r._conf_int", "rtol": 1e-12}]}
      ]},
     {"name": "conv2d_padding_same_spelling",
-     "fixture": "core10-RESULT.md M9 (core/member_schema_run.mojo schema_attribute_given_text; capi attribute_info PRESENT_RESULT): Conv2d(padding='same').padding answers the given spelling 'same' (one rank-0 text field named as the attribute), not the resolved integers",
+     "fixture": "core10-RESULT.md M9 (core/member_schema_run.mojo schema_attribute_given_text; capi attribute_info PRESENT_RESULT): Conv2d(padding='same').padding answers the given spelling 'same' (one rank-0 text field named as the attribute), not the resolved integers. A container attribute is presented as MOJOLEARN_PRESENT_RESULT and read with mojolearn_estimator_result (capi/mojolearn_core.h ABI 15; lane fix-csmoke: the case read it with the plain attribute call, which answers the when_word's AttributeError)",
      "estimator": "Conv2d",
      "construct": [{"param": "in_channels", "kind": "int", "value": 1}, {"param": "out_channels", "kind": "int", "value": 1},
                    {"param": "kernel_size", "kind": "int", "value": 3}, {"param": "padding", "kind": "str", "value": "same"}],
      "calls": [
-       {"attribute": "padding", "expect": [{"text": "same"}]}
+       {"result": "padding", "expect": [{"of": "padding", "text": "same"}]}
      ]},
     {"name": "tokenizer_decode_ids_any_dtype",
      "fixture": "core10-RESULT.md item 4 (core/member_call_forms.mojo member_call_ids_x): BpeTokenizer.from_ranks_file(the committed rank file).decode of the ids [257, 32, 99] as int64, then as float64 and int32: the same text (\"the c\": one TEXT value, the schema's \"text\": \"utf8\" output form, core/member_host_door.mojo `_method_text_forms`, lane thin2-core row 32; lane fix-csmoke: the case counted the 5 bytes of the U8 form); float64 [257, 2.5] refused (element 1 is not a whole number)",
