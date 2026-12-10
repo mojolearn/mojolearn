@@ -145,7 +145,8 @@ def test_g10_w3_g11_w1_g16_w4_g08_w7_x_forms():
     # mojolearn_member_output_form_x, and no layout or reshape helper is called
     for gone in ("_row_of(", "_scalar_if(", "_column_of(", "_in_rank(", "_flat_column(", "_lead_rows(", "_in_shape("):
         assert gone not in text, gone
-    assert text.count("xform=True") == 4
+    # (py-thin, fixed at the merge: every call given X sizes through the core; no per-method `xform` mark is emitted)
+    assert "xform=" not in text
 
 
 def test_g17_w4_staged_rank3_and_g16_w5_split():
