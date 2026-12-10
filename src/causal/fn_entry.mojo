@@ -70,8 +70,8 @@ from core.member_schema_types import SchemaValue
 from core.member_state_table import member_state_find, member_state_mint, member_state_release
 from core.member_host_params import member_host_named_state
 from causal.common import F64P, F32P, any_not_binary, count_treated, any_outside_open_unit
-from causal.nuisance import LogitSpec
-from causal.propensity import propensity_fit, TRIM_NONE, TRIM_BOUNDS, TRIM_CRUMP
+from causal.causal_words import LogitSpec, TRIM_NONE, TRIM_BOUNDS, TRIM_CRUMP
+from causal.propensity import propensity_fit
 from causal.causal_plans import CAUSAL_KIND_PROPENSITY
 from causal.causal_member import causal_propensity_spec, causal_propensity_keep
 from causal.request import Words, DOP_PREDICT, DOP_TRIM, DOP_OVERLAP, DOP_CURVE, DOP_SCORE
