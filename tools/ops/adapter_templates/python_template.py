@@ -2386,6 +2386,17 @@ def _class_body(e):
                 "        return _Estimator.check(self, %s, method=method, **kwargs)" % ids]
     if "forward" in publics and "__call__" not in publics:
         out += ["", "    __call__ = forward"]
+    call_fn = e.get("python_call_function")
+    if isinstance(call_fn, str) and "." in call_fn and "__call__" not in publics:
+        # lane api-fix (api-parity2-b row 13; the manifest's estimator key "python_call_function": "<module>.<name>"):
+        # the object is callable as that module function with itself first (make_scorer's scorer(estimator, X, y,
+        # sample_weight=None) is model_selection.scorer_call(scorer, estimator, X, y, sample_weight)); the function's
+        # table looked up at the call (one dict read), nothing computed here
+        mod, fname = call_fn.rsplit(".", 1)
+        out += ["", "    def __call__(self, *args, **kwargs):",
+                '        """%s(self, *args, **kwargs)."""' % call_fn,
+                "        from ._generated_functions import FUNCTIONS",
+                "        return FUNCTIONS[%r][%r](self, *args, **kwargs)" % (mod, fname)]
     # lane deleted-api-audit (the manifest's "python_operators": {"__add__": "Sum", "__mul__": "Product"}): a SPEC
     # value Python spells with an operator (the old package's Kernel.__add__ / __mul__, bindings/mojolearn/_gp_impl.py
     # :127-131 at e8b04101e1^, scikit-learn's k1 + k2 and k1 * k2): the named class made from both operands; the core

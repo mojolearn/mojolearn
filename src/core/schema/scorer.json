@@ -11,6 +11,7 @@
       "role": "spec",
       "python": "bindings/mojolearn/model_selection.py",
       "python_def": "make_scorer",
+      "python_call_function": "model_selection.scorer_call",
       "doc": "Make a scorer from a supported Mojolearn metric function (scikit-learn's make_scorer).",
       "signature": ["score_func", "*", "response_method", "greater_is_better", "average", "multi_class", "normalize", "k", "zero_division", "beta", "pos_label", "numeric_mode", "sample_weight", "labels", "multioutput", "alpha", "power", "force_finite", "scale_by_half", "adjusted", "weights", "replace_undefined_by"],
       "words": 18,
