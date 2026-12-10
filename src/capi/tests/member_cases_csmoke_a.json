@@ -2613,6 +2613,60 @@
         "refusal": {"text": "ValueError: The growth factor must be > 1.0."}},
        {"method": "compile", "values": [{"key": "loss", "kind": "str", "text": "mse"}, {"key": "optimizer", "kind": "str", "text": "adam"}, {"key": "lr", "kind": "float", "number": 0.01}, {"key": "autocast", "kind": "str", "text": "float16"}, {"key": "grad_scaler", "kind": "bool", "integer": 1}, {"key": "init_scale", "kind": "float", "number": 65536.0}, {"key": "growth_factor", "kind": "float", "number": 2.0}, {"key": "backoff_factor", "kind": "float", "number": 1.0}, {"key": "growth_interval", "kind": "int", "integer": 2000}],
         "refusal": {"text": "ValueError: The backoff factor must be < 1.0."}}
-     ]}
+     ]},
+    {"name": "new_csp_csp_two_classes", "fixture": "capi/tests/smoke_new_csp.h:178-214 smoke_new_csp: CSP(n_components 2) on four epochs (2 channels x 4 times; labels 3, 3, 7, 7) by MNE's closed forms with the 7/8 unbiasing (module note): filters_ [0, sqrt(7/80); sqrt(7/40), 0], patterns_ [0, sqrt(80/7); sqrt(40/7), 0], eigenvalues_ [0.1, 0.8], all up to sign; mean_ 7/8 [0.5, 0.5], std_ 7/8 [0.4, 0.3]; transform the log band powers (the C read epochs 0 and 3; 1 and 2 are the same classes' by the same form). Tolerances as csp_close (1e-5 x (1 + |want|)); filters_' zeros 1e-6. (inverse_transform's two elements and the two-fit digest that may be refused stay in C)",
+     "estimator": "CSP", "construct": [{"param": "n_components", "kind": "int", "value": 2}],
+     "calls": [
+       {"method": "fit", "classes": -1, "arrays": [{"key": "X", "dtype": "F32", "shape": [4, 2, 4], "data": [2, -2, 2, -2, 1, 1, -1, -1, 2, -2, 2, -2, 1, 1, -1, -1, 1, 1, -1, -1, 3, -3, 3, -3, 1, 1, -1, -1, 3, -3, 3, -3]}, {"key": "y", "dtype": "F64", "rows": 4, "cols": 0, "data": [3, 3, 7, 7]}]},
+       {"attribute": "filters_", "expect": [{"abs": true, "tolerance": 1e-6, "rtol": 1e-5, "values": [0, 0.2958039891549808, 0.4183300132670378, 0]}]},
+       {"attribute": "patterns_", "expect": [{"abs": true, "tolerance": 1e-5, "rtol": 1e-5, "values": [0, 3.380617018914066, 2.390457218668787, 0]}]},
+       {"attribute": "mean_", "expect": [{"tolerance": 1e-5, "rtol": 1e-5, "values": [0.4375, 0.4375]}]},
+       {"attribute": "std_", "expect": [{"tolerance": 1e-5, "rtol": 1e-5, "values": [0.35, 0.2625]}]},
+       {"attribute": "eigenvalues_", "expect": [{"abs": true, "tolerance": 1e-5, "rtol": 1e-5, "values": [0.1, 0.8]}]},
+       {"method": "transform", "arrays": [{"key": "X", "dtype": "F32", "shape": [4, 2, 4], "data": [2, -2, 2, -2, 1, 1, -1, -1, 2, -2, 2, -2, 1, 1, -1, -1, 1, 1, -1, -1, 3, -3, 3, -3, 1, 1, -1, -1, 3, -3, 3, -3]}],
+        "expect": [{"abs": true, "tolerance": 1e-5, "rtol": 1e-5, "values": [-2.4361165255806614, -0.35667494393873245, -2.4361165255806614, -0.35667494393873245, -0.238891908282348, -1.7429693450207167, -0.238891908282348, -1.7429693450207167]}]}
+     ]},
+    {"name": "new_csp_csp_alternate", "fixture": "capi/tests/smoke_new_csp.h:241-265 smoke_new_csp: CSP(n_components 2, log False, component_order 'alternate'): filters_ [sqrt(7/40), 0; 0, sqrt(7/80)] up to sign; the standardized features (power - mean_) / std_: class 3 [1, -1], class 7 [-1, 1] (the C read epochs 0 and 3 to 1e-4)",
+     "estimator": "CSP", "construct": [{"param": "n_components", "kind": "int", "value": 2}, {"param": "log", "kind": "bool", "value": false}, {"param": "component_order", "kind": "str", "value": "alternate"}],
+     "calls": [
+       {"method": "fit", "classes": -1, "arrays": [{"key": "X", "dtype": "F32", "shape": [4, 2, 4], "data": [2, -2, 2, -2, 1, 1, -1, -1, 2, -2, 2, -2, 1, 1, -1, -1, 1, 1, -1, -1, 3, -3, 3, -3, 1, 1, -1, -1, 3, -3, 3, -3]}, {"key": "y", "dtype": "F64", "rows": 4, "cols": 0, "data": [3, 3, 7, 7]}]},
+       {"attribute": "filters_", "expect": [{"abs": true, "tolerance": 1e-6, "rtol": 1e-5, "values": [0.4183300132670378, 0, 0, 0.2958039891549808]}]},
+       {"method": "transform", "arrays": [{"key": "X", "dtype": "F32", "shape": [4, 2, 4], "data": [2, -2, 2, -2, 1, 1, -1, -1, 2, -2, 2, -2, 1, 1, -1, -1, 1, 1, -1, -1, 3, -3, 3, -3, 1, 1, -1, -1, 3, -3, 3, -3]}],
+        "expect": [{"tolerance": 1e-4, "values": [1, -1, 1, -1, -1, 1, -1, 1]}]}
+     ]},
+    {"name": "new_csp_csp_three_classes", "fixture": "capi/tests/smoke_new_csp.h:266-282 smoke_new_csp: CSP(n_components 2) on five epochs (labels 3, 3, 7, 7, 9): Pham's joint diagonalizer stays I, mutual-information order ch1 first: filters_ [0, sqrt(63/268); sqrt(63/148), 0] up to sign (1e-5)",
+     "estimator": "CSP", "construct": [{"param": "n_components", "kind": "int", "value": 2}],
+     "calls": [
+       {"method": "fit", "classes": -1, "arrays": [{"key": "X", "dtype": "F32", "shape": [5, 2, 4], "data": [2, -2, 2, -2, 1, 1, -1, -1, 2, -2, 2, -2, 1, 1, -1, -1, 1, 1, -1, -1, 3, -3, 3, -3, 1, 1, -1, -1, 3, -3, 3, -3, 1, 1, -1, -1, 1, -1, 1, -1]}, {"key": "y", "dtype": "F64", "rows": 5, "cols": 0, "data": [3, 3, 7, 7, 9]}]},
+       {"attribute": "filters_", "expect": [{"abs": true, "tolerance": 1e-5, "rtol": 1e-5, "values": [0, 0.48484495, 0.6524382, 0]}]}
+     ]},
+    {"name": "new_csp_csp_ledoit_wolf", "fixture": "capi/tests/smoke_new_csp.h:283-298 smoke_new_csp: CSP(reg 'ledoit_wolf', cov_est 'epoch') fits and its filters_ are read (served end to end; the values are the oracle fixtures')",
+     "estimator": "CSP", "construct": [{"param": "reg", "kind": "str", "value": "ledoit_wolf"}, {"param": "cov_est", "kind": "str", "value": "epoch"}],
+     "calls": [
+       {"method": "fit", "classes": -1, "arrays": [{"key": "X", "dtype": "F32", "shape": [4, 2, 4], "data": [2, -2, 2, -2, 1, 1, -1, -1, 2, -2, 2, -2, 1, 1, -1, -1, 1, 1, -1, -1, 3, -3, 3, -3, 1, 1, -1, -1, 3, -3, 3, -3]}, {"key": "y", "dtype": "F64", "rows": 4, "cols": 0, "data": [3, 3, 7, 7]}]},
+       {"attribute": "filters_"}
+     ]},
+    {"name": "new_csp_spoc", "fixture": "capi/tests/smoke_new_csp.h:299-319 smoke_new_csp: SPoC(n_components 2) on four epochs (ch0 = s [1,-1,1,-1], ch1 = [1,1,-1,-1], target y = s^2, float32 targets): filters_ [1/sqrt 10, 0; 0, sqrt(3/4)] up to sign; eigenvalues_ [0.757188, 0] (zeros 1e-6, the rest 1e-5 relative)",
+     "estimator": "SPoC", "construct": [{"param": "n_components", "kind": "int", "value": 2}],
+     "calls": [
+       {"method": "fit", "classes": 0, "arrays": [{"key": "X", "dtype": "F32", "shape": [4, 2, 4], "data": [1, -1, 1, -1, 1, 1, -1, -1, 2, -2, 2, -2, 1, 1, -1, -1, 3, -3, 3, -3, 1, 1, -1, -1, 4, -4, 4, -4, 1, 1, -1, -1]}, {"key": "y", "dtype": "F32", "rows": 4, "cols": 0, "data": [1, 4, 9, 16]}]},
+       {"attribute": "filters_", "expect": [{"abs": true, "tolerance": 1e-6, "rtol": 1e-5, "values": [0.31622776601683794, 0, 0, 0.8660254037844386]}]},
+       {"attribute": "eigenvalues_", "expect": [{"abs": true, "tolerance": 1e-6, "rtol": 1e-5, "values": [0.757188, 0]}]}
+     ]},
+    {"name": "new_csp_xdawn", "fixture": "capi/tests/smoke_new_csp.h:320-348 smoke_new_csp: Xdawn(nfilter 1) on classes 3 and 7: filters_ I up to sign; evokeds_ +-[2,-2,2,-2; 3,-3,3,-3] (the C read [0] and [4]); transform of epoch 0 +-[2,-2,2,-2; 1,1,-1,-1] (the C read [0] and [4]); all |values|, 1e-5 relative, filters_' zeros 1e-6",
+     "estimator": "Xdawn", "construct": [{"param": "nfilter", "kind": "int", "value": 1}],
+     "calls": [
+       {"method": "fit", "classes": -1, "arrays": [{"key": "X", "dtype": "F32", "shape": [4, 2, 4], "data": [2, -2, 2, -2, 1, 1, -1, -1, 2, -2, 2, -2, 1, 1, -1, -1, 1, 1, -1, -1, 3, -3, 3, -3, 1, 1, -1, -1, 3, -3, 3, -3]}, {"key": "y", "dtype": "F64", "rows": 4, "cols": 0, "data": [3, 3, 7, 7]}]},
+       {"attribute": "filters_", "expect": [{"abs": true, "tolerance": 1e-6, "rtol": 1e-5, "values": [1, 0, 0, 1]}]},
+       {"attribute": "evokeds_", "expect": [{"abs": true, "tolerance": 1e-5, "rtol": 1e-5, "values": [2, 2, 2, 2, 3, 3, 3, 3]}]},
+       {"method": "transform", "arrays": [{"key": "X", "dtype": "F32", "shape": [1, 2, 4], "data": [2, -2, 2, -2, 1, 1, -1, -1]}],
+        "expect": [{"abs": true, "tolerance": 1e-5, "rtol": 1e-5, "values": [2, 2, 2, 2, 1, 1, 1, 1]}]}
+     ]},
+    {"name": "new_csp_csp_n_components_float", "fixture": "capi/tests/smoke_new_csp.h:349-359 smoke_new_csp: CSP(n_components=1.5) refused at construction in MNE 1.13.2's words",
+     "estimator": "CSP", "construct": [{"param": "n_components", "kind": "float", "value": 1.5}],
+     "refusal": {"text": "TypeError: n_components must be an instance of int, got <class 'float'> instead."}},
+    {"name": "new_csp_csp_csp_space_log", "fixture": "capi/tests/smoke_new_csp.h:360-372 smoke_new_csp: CSP(transform_into='csp_space', log=True) refused at construction in MNE 1.13.2's words",
+     "estimator": "CSP", "construct": [{"param": "transform_into", "kind": "str", "value": "csp_space"}, {"param": "log", "kind": "bool", "value": true}],
+     "refusal": {"text": "TypeError: log must be an instance of None when transform_into is 'csp_space', got <class 'bool'> instead."}}
   ]
 }
