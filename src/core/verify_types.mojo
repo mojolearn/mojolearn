@@ -563,6 +563,14 @@ struct VerifyLane(Movable):
         self.param_reads = List[String]()  # lane fault-arms: empty, no allocation, for every other lane
         self.resident = False
 
+    def __init__(out self, var name: String, kind: Int, var expected: String, gpu_only: Bool, fixture: Int,
+                 fit_form: Int):
+        """An estimator lane with its fixture and fit form (lane verify-compact, 2026-12-10: the generated tables,
+        tools/ops/gen_verify_table.py `lane_lines`, give them here instead of two lines per lane)."""
+        self = Self(name^, kind, expected^, gpu_only)
+        self.fixture = fixture
+        self.fit_form = fit_form
+
     def builds(self) -> Bool:
         """The lane makes other states first, or hands its state a grid, or runs several calls, or writes its shard
         fixture, or runs a loopback peer, or remakes its state by set_params (run serially: module note of
