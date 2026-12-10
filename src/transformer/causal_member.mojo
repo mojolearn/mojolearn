@@ -105,6 +105,8 @@ from transformer.causal_lm_core import (
     causal_core_digest, causal_core_state_dict, causal_stream_snapshot, causal_stream_resume, causal_text_chunk,
     causal_text_ids, causal_core_place,
 )
+# lane nn-gaps2 (checks-c row 449): a decode state's layer counters and arithmetic profile, read and set
+from transformer.causal_lm_core import causal_state_layer_counters, causal_state_layer_profile, causal_state_layer_set
 from transformer.hf_tokenizer_core import (
     HfTokenizer, hf_tok_release, hf_tok_from_pretrained, hf_tok_encode, hf_tok_decode, hf_tok_decode_bytes,
     hf_tok_pretokenize, hf_tok_fingerprint, HfTokSettings, hf_tok_from_tokens, hf_tok_merge_pairs,
@@ -163,6 +165,9 @@ comptime LM_M_MODE = 14
 comptime LM_M_CHECK = 15
 #: CausalLMState's construction method (construct_with; lane lm3c)
 comptime LM_ST_LOAD_LAYERS = 0
+#: CausalLMState's layer reader and setter (lane nn-gaps2, checks-c row 449: the old layer objects' attributes)
+comptime LM_ST_LAYER_STATE = 1
+comptime LM_ST_SET_LAYER_STATE = 2
 #: CausalLM's added C forms (lane lm3c): `blocks` (one layer's block as an NN_BLOCK state)
 comptime LM_M_BLOCKS = 16
 #: GenerationStream's methods
@@ -1489,6 +1494,66 @@ def _load_layers(slot: _SlotPtr, v: LmCall) raises:
                                                                 arrays))
 
 
+def causal_layer_state_json(st: CausalCoreState, i: Int) raises -> List[UInt8]:
+    """Layer i of a decode state as the old package's layer object read it (lane nn-gaps2, checks-c row 449): its
+    counters by name (a transformer layer's cached_tokens; Mamba-1's absolute_position and profile_id; Mamba-2's
+    buffered_tokens) and, for a transformer layer, its arithmetic_profile (null: None), one JSON object."""
+    var names = List[String]()
+    var values = List[Int]()
+    causal_state_layer_counters(st, i, names, values)
+    var out = List[UInt8]()
+    out.append(UInt8(123))  # {
+    for k in range(len(names)):  # small-loop(a layer state's counters: one or two)
+        if k > 0:
+            out.append(UInt8(44))  # ,
+        json_escape_into(out, names[k])
+        out.append(UInt8(58))  # :
+        _ascii_into(out, String(values[k]))
+    if len(names) > 0 and names[0] == "cached_tokens":
+        var profile = causal_state_layer_profile(st, i)
+        out.append(UInt8(44))  # ,
+        json_escape_into(out, String("arithmetic_profile"))
+        out.append(UInt8(58))  # :
+        if profile.byte_length() == 0:
+            _ascii_into(out, String("null"))
+        else:
+            json_escape_into(out, profile)
+    out.append(UInt8(125))  # }
+    return out^
+
+
+def _ascii_into(mut out: List[UInt8], text: String):
+    """An ASCII text's bytes (a number, `null`) appended. Once per field."""
+    var view = text.as_bytes()
+    for j in range(len(view)):  # small-loop(one short token's bytes)
+        out.append(view[j])
+
+
+def _layer_state(slot: _SlotPtr, v: LmCall) raises:
+    """CausalLMState.layer_state(index): `causal_layer_state_json` as the "value" field. Once per call."""
+    var st = _state_heap(slot)
+    var i = v.int(0, "CausalLMState.layer_state: index must be an integer")
+    v.put(_json_field(String("value"), causal_layer_state_json(st[], i)))
+
+
+def _set_layer_state(slot: _SlotPtr, v: LmCall) raises:
+    """CausalLMState.set_layer_state(index, *, cached_tokens=None, arithmetic_profile=None): the old package's
+    `state.layers[index].cached_tokens = n` and `.arithmetic_profile = text` (transformer/causal_lm_core.mojo
+    `causal_state_layer_set`). A None leaves that field as it is; arithmetic_profile='' sets it back to None. Once per
+    call."""
+    var st = _state_heap(slot)
+    var i = v.int(0, "CausalLMState.set_layer_state: index must be an integer")
+    var cached_given = v.given(1)
+    var cached = 0
+    if cached_given:
+        cached = v.int(1, "CausalLMState: cached_tokens must be an integer")
+    var profile_given = v.given(2)
+    var profile = String("")
+    if profile_given:
+        profile = v.text(2, "arithmetic_profile")
+    causal_state_layer_set(st[], i, cached_given, cached, profile_given, profile^)
+
+
 def _new_heap_state(var st: CausalCoreState) -> Int:
     var p = alloc[CausalCoreState](1)
     p.unsafe_write(st^)
@@ -2337,6 +2402,10 @@ def _lm_causal_member(operation: Int, address: Int) raises -> Int:
         _plan_call(slot, call, query)
     elif kind == LM_CAUSAL_KIND_STATE and query == LM_ST_LOAD_LAYERS:
         _load_layers(slot, LmCall(call))
+    elif kind == LM_CAUSAL_KIND_STATE and query == LM_ST_LAYER_STATE:
+        _layer_state(slot, LmCall(call))
+    elif kind == LM_CAUSAL_KIND_STATE and query == LM_ST_SET_LAYER_STATE:
+        _set_layer_state(slot, LmCall(call))
     else:
         member_unsupported(lm_causal_kind_name(kind), operation)
     return 0

@@ -757,6 +757,16 @@ def _query_where(query: Int) -> String:
     return String("step_device") if query == Q_STEP_DEVICE else String("step_accumulated")
 
 
+def optim_grad_count_text(kind: Int, query: Int, grouped: Bool, given: Int, count: Int) -> String:
+    """The refusal of a gradient list whose length is not the parameter count. Lane nn-gaps2 (checks-c gap 7): a
+    grouped optimizer counts in the old door's words, "parameters across the groups" (e8b04101e1^
+    bindings/optimizer_native_router_door.mojo `_pg_slices` :1078-1079); an ungrouped one in
+    bindings/optimizer_public_door.mojo:712's, "parameter tensors". Built on the refusal path only."""
+    var what = String(" parameters across the groups") if grouped else String(" parameter tensors")
+    return ("ValueError: mojolearn." + optim_kind_name(kind) + "." + _query_where(query) + ": " + String(given)
+            + " gradients for " + String(count) + what)
+
+
 def _grads_label(a_count: Int, mb: Int) -> String:
     return String("grads") if a_count == 1 else "microbatch_grads[" + String(mb) + "]"
 
@@ -1358,8 +1368,7 @@ def _step_torch(slot: _SlotPtr, call: _CallPtr, query: Int) raises:
     else:
         var given = arr.count - J
         if given != J:
-            raise Error("ValueError: mojolearn." + optim_kind_name(slot[].kind) + "." + _query_where(query) + ": "
-                + String(given) + " gradients for " + String(J) + " parameter tensors")
+            raise Error(optim_grad_count_text(slot[].kind, query, slot[].grouped, given, J))
     _held_params(slot, arr, J, query)
     if slot[].grouped:
         # ONE clip over every group's gradients in group order (contract 3.5), in place; then each group's step
