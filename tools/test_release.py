@@ -207,6 +207,46 @@ def test_publish_refuses_before_any_external_action_without_both_gates(tmp_path,
     assert calls == []
 
 
+def _publish_ready(tmp_path, monkeypatch, publish):
+    monkeypatch.setattr(RC, "EVIDENCE", tmp_path / "evidence")
+    r = RC.Release(argparse.Namespace(version=VERSION, modes="", macos_libs="", publish=publish, only="", redo="",
+                                      plan=False, refreeze=False))
+    r.state["commit"] = COMMIT
+    r.state["manifest_sha256"] = "m" * 64
+    for step in ("native-checks", "audit", "smoke-macos", "candidate", "gate-nvidia", "gate-amd", "admit"):
+        r.state["steps"][step] = dict(status="done", line="fixture")
+    r.ledger = lambda: (True, [])
+    return r
+
+
+def test_pypi_publishes_the_same_manifest_to_testpypi_first_and_only_once(tmp_path, monkeypatch):
+    # audit cicd-eval (2026-12-10): v0.9.0's testpypi-rehearsal ran inside --publish pypi; restored
+    r = _publish_ready(tmp_path, monkeypatch, "pypi")
+    targets = []
+    r.gh_run = lambda workflow, inputs, log: targets.append((workflow, inputs["publish"], inputs["manifest_sha256"])) or "1"
+    r.step_publish()
+    assert targets == [("release-provenance.yml", "testpypi", "m" * 64), ("release-provenance.yml", "pypi", "m" * 64)]
+    targets.clear()
+    r.step_publish()   # the TestPyPI publish of this manifest is recorded: not repeated
+    assert targets == [("release-provenance.yml", "pypi", "m" * 64)]
+
+
+def test_a_testpypi_run_does_not_mark_the_pypi_steps_done(tmp_path, monkeypatch):
+    # audit cicd-eval: `--publish testpypi` marked publish / published / record done, and `--publish pypi` skipped them
+    r = _publish_ready(tmp_path, monkeypatch, "testpypi")
+    ran = []
+    for s in ("publish", "published", "record"):
+        setattr(r, "step_" + s, lambda s=s: ran.append((s, r.args.publish)) or "ok")
+    r.args.only = "publish,published,record"
+    r.go()
+    r.args.publish = "pypi"
+    r.go()
+    assert ran == [(s, t) for t in ("testpypi", "pypi") for s in ("publish", "published", "record")]
+    r.args.publish = None
+    r.go()   # done for PyPI stays done for a later run without --publish
+    assert len(ran) == 6
+
+
 # ---------------------------------------------------------------- the native checks (AGENTS.md "Correctness nets")
 # (audit of lane leftovers-tools, 2026-12-09: the old graph's native-checks step went with it; restored over
 # tools/release_native_checks.py poll, non-blocking)

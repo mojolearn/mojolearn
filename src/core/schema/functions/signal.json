@@ -22,7 +22,7 @@
       ],
       "outputs": [
         {"name": "y", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The filtered signal, float32, x's shape."},
-        {"name": "zf", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The final states (only when zi is given), zi's shape."}
+        {"name": "zf", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "entry_omits": true, "doc": "The final states (only when zi is given), zi's shape."}
       ],
       "conformance": {"refusal": {"param": "axis", "kind": "bool", "value": true, "text": "TypeError: mojolearn.signal.lfilter: axis must be an integer, not bool"}}
     },
@@ -44,7 +44,7 @@
       ],
       "outputs": [
         {"name": "y", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The filtered signal, float32."},
-        {"name": "zf", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The final states (only when zi is given)."}
+        {"name": "zf", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "entry_omits": true, "doc": "The final states (only when zi is given)."}
       ],
       "conformance": {"refusal": {"param": "axis", "kind": "float", "value": 0.5, "text": "TypeError: mojolearn.signal.sosfilt: axis must be an integer, got 0.5"}}
     },

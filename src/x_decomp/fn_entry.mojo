@@ -69,6 +69,8 @@ from core.entry_table import EntryRef
 from core.result_store import (
     ResultArray, result_mint, result_at, result_field, result_hold_device, result_device, result_release,
 )
+from core.result_store import result_notices_append  # lane owed-py: the singular matrix's RuntimeWarning
+from core.member_notice_text import MEMBER_NOTICE_CATEGORY_RUNTIME
 from x_decomp.descriptor_schema import XD_DEV_FREE
 from core.member_abi import MEMBER_F32, MEMBER_I32, MEMBER_I64
 from core.host_finite_scan import host_all_finite_f32_strided
@@ -238,6 +240,18 @@ def _resident_x(kit: DKit, b_address: Int, b: _Rhs, n: Int, da: Int, dlu: Int, d
     return ResultArray(String("x"), MEMBER_F32, 2, n, b.cols, x_words^)
 
 
+def _singular_notice(mut fields: List[ResultArray], singular: Int):
+    """lane owed-py: a factor with an exactly zero diagonal leaves the RuntimeWarning the old package raised for
+    lu_factor and solve (bindings/linalg_decomp_native_unpack.mojo `_singular_warning` at e8b04101e1^, scipy's words) on
+    the RESULT, every adapter's warning (mojolearn_result_notice); was only the field "singular", which no adapter
+    warned from. Nothing for a regular factor; once per call."""
+    if singular == 0:
+        return
+    var texts: List[String] = [String("Diagonal number ") + String(singular) + " is exactly zero. Singular matrix."]
+    var categories: List[Int] = [MEMBER_NOTICE_CATEGORY_RUNTIME]
+    result_notices_append(fields, texts, categories)
+
+
 def _lu_factor(a: _IntP, q: _IntP) raises -> Int:
     """`lu_factor_call` (bindings/linalg_decomp_native_pack.mojo:399-497): the resident route (LU_FAST_RESIDENT /
     IDN_LU_RESIDENT_PAIR) factors on the device, else the kit's factor; the RESULT keeps what Python's pair keeps
@@ -290,6 +304,7 @@ def _lu_factor(a: _IntP, q: _IntP) raises -> Int:
             unsafe_memcpy(dest=_F32P(unsafe_from_address=Int(a_words.unsafe_ptr())),
                           src=_F32P(unsafe_from_address=a[_A_IN0]), count=n * n)
             fields.append(ResultArray(String("a"), MEMBER_F32, 2, n, n, a_words^))
+        _singular_notice(fields, singular)  # lane owed-py
         var handle = result_mint(-1, fields^)
         if pair == DECOMP_FN_PAIR_RESIDENT:
             # lane care-spine (care-classical WIRING W1): the RESIDENT pair OWNS the factor's three device buffers (A,
@@ -447,6 +462,7 @@ def _solve(a: _IntP, q: _IntP) raises -> Int:
             var solved = ld_gesv_run(kit, am, bm)
             fields.append(_field(kit, solved[0], String("x"), b.vec))
             fields.append(_int_field(String("singular"), solved[1]))
+            _singular_notice(fields, solved[1])  # lane owed-py
             return result_mint(-1, fields^)
         var sf = kit.flags(DK_HAS_S_FLAGS)
         var qf = kit.flags(DK_HAS_QFIX_FLAGS)
@@ -491,7 +507,7 @@ def _solve(a: _IntP, q: _IntP) raises -> Int:
             fields.append(_int_field(String("singular"), singular))
             _ = len(lu_words)
             _ = len(piv_words)
-            return result_mint(-1, fields^)
+            return result_mint(-1, fields^)  # (resident: a regular factor only, no notice)
         var l = kit.borrow(lu_at, n, n)
         if not decomp_piv_valid(_I32P(unsafe_from_address=piv_at), n):
             raise Error("piv must hold one row index in [0, n) per row")
@@ -502,6 +518,7 @@ def _solve(a: _IntP, q: _IntP) raises -> Int:
         var x = ld_lu_solve_run(kit, l, piv_at, bm, 0, qfix_a if refine else -1)
         fields.append(_field(kit, x, String("x"), b.vec))
         fields.append(_int_field(String("singular"), singular))
+        _singular_notice(fields, singular)  # lane owed-py
         _ = len(lu_words)  # read by the kit through their addresses: named again past the last read
         _ = len(piv_words)
         return result_mint(-1, fields^)

@@ -582,10 +582,19 @@ PYTHON_ONLY_KEYS = {
     "python_dict_data": "Python's dict of arrays, one call per key",
     "python_bunch": "scipy's tuple-bunch result object",
     "python_class": "the estimator object Python answers for a JSON answer (others construct it from the fields)",
+    # lane owed-py (the old package's return forms)
+    "python_kept": "Python's tuple of outputs that keeps the call's RESULT alive (lu_factor's pair); other languages "
+                   "hold the RESULT handle themselves and pass it to lu_solve",
+    "python_unpack": "Python's plain (lu, piv) tuple given as lu_solve's lu_and_piv; other languages pass the arrays "
+                     "lu and piv by name",
+    "core_unknown": "Python's **kwargs sent for the core to refuse in its words; a typed language has no unknown "
+                    "keyword to send",
     # function output keys
     "python_in": "the output's place in Python's nested dict",
     # (lane thin6-core, item 1: "python_fields" moved to CORE_READ_KEYS: the core answers the mapping by name)
     "python_namedtuple": "Python's named tuple of a fixed-length output's values (scipy's ConfidenceInterval)",
+    "python_hidden": "an output Python's answer leaves out (solve's singular: numpy returns x; the warning carries "
+                     "it); other languages read the field",  # lane owed-py
     "none_when_result": "Python's None for a result word value (others read the word)",
     "result_word": "the output whose word Python's None reads",
     # (lane thin6-core, item 1: "python_nested" moved to CORE_READ_KEYS: the core answers the tuple of tuples)
@@ -619,6 +628,13 @@ RUNTIME_CARRIED_KEYS = {
                                 "as ARRAY by the value's own type, which is what named_value keeps"),
     "bools_mask": ("go, rust, cpp, lean, mojo", "a boolean array is sent with MOJOLEARN_VALUE_BOOLS by the runtime's "
                                                 "own Bools / bools value (no per-param text)"),
+    # audit owed-py (lane owed-py's schema "entry_omits", capi/mojolearn_core.h THE SIZING CALL): Python reads
+    # "@present" only for a function with such an output (care: one probe per call of it); every other runtime reads
+    # "@present" on each call that kept a RESULT, so it needs no per-output text
+    "entry_omits": ("julia, r, go, rust, cpp, matlab, lean, mojo",
+                    "the runtime reads the RESULT's \"@present\" on every call that kept a RESULT (an entry-omitted "
+                    "output is 0 there, absent) and reads an entry-made output (sized rank -1, dtype -1 too) from the "
+                    "RESULT by name"),
 }
 
 
