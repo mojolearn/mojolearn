@@ -2533,6 +2533,22 @@ for k = 1:numel(list)
     elseif isempty(fam) && 2 * at + 1 < numel(words)
         family = words(2 * at + 1);
         state = words(2 * at + 2);
+    elseif isempty(fam) && at == 0 && numel(words) == 1
+        % lane matlab-mojo (the C runner's rule, audit fix-conv-ab): one scalar handle (a function's state output the
+        % adapter did not adopt) is taken only from an exact int64, never a number read through a double, and only when
+        % it is a live state (it answers its class); its family is that of its class
+        if ~isa(raw, 'int64')
+            mc_fail(c, 'states: %s is a %s scalar, not an exact int64 state handle', of, class(raw));
+            continue;
+        end
+        state = words(1);
+        [cls, err] = mc_try(@() mojolearn.internal.mojolearn_mex('class', state));
+        if ~isempty(err) || isempty(cls)
+            mc_fail(c, 'states: %s = %d is not a live state handle (no class)', of, state);
+            continue;
+        end
+        d = mojolearn.internal.mojolearn_mex('describe', cls);
+        family = int64(d(1));
     end
     if state == 0
         mc_fail(c, 'states: %s holds no state at %d', of, at);

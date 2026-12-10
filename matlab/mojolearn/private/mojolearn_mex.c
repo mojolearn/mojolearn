@@ -4158,8 +4158,25 @@ static void cmd_function_call(ML_ARGS) {
             double x = values[scalar++];
             /* thin6-g2 (thin6-core M3): a scalar flag output is answered as MOJOLEARN_DTYPE_BOOL, its value word 0 / 1:
              * MATLAB's logical by that dtype word (Model.m's "bool_outputs" map of the manifest's list is deleted) */
-            if (sdtypes[k] == MOJOLEARN_DTYPE_BOOL) mxSetCell(outs, (mwIndex)k, mxCreateLogicalScalar(x != 0.0));
-            else if (sdtypes[k] >= 0) mxSetCell(outs, (mwIndex)k, ml_scalar(x));
+            if (sdtypes[k] == MOJOLEARN_DTYPE_BOOL) {
+                mxSetCell(outs, (mwIndex)k, mxCreateLogicalScalar(x != 0.0));
+                continue;
+            }
+            if (sdtypes[k] == MOJOLEARN_DTYPE_I64 && result != 0 &&
+                (x >= 9007199254740992.0 || x <= -9007199254740992.0)) {
+                /* lane matlab-mojo (the C runner's rule, audit fix-conv-ab): an int64 scalar past 2^53 (a state
+                 * handle, (generation << 32) | slot, of a function's "handle_family" output) has no exact double:
+                 * answered as the RESULT field's exact int64 word, which Model.m's function_forms adopts. A scalar a
+                 * double holds exactly keeps its double. */
+                int64_t w = 0, wrows = 0, wcols = 0, wdtype = 0;
+                if (ml_result_get(result, oname[k], &w, 8, MOJOLEARN_DTYPE_I64, &wrows, &wcols, &wdtype) == 0) {
+                    mxArray *e = mxCreateNumericMatrix(1, 1, mxINT64_CLASS, mxREAL);
+                    *(int64_t *)mxGetData(e) = w;
+                    mxSetCell(outs, (mwIndex)k, e);
+                    continue;
+                }
+            }
+            if (sdtypes[k] >= 0) mxSetCell(outs, (mwIndex)k, ml_scalar(x));
             continue;
         }
         int keyed = 0;
