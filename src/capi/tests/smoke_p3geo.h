@@ -188,10 +188,12 @@ static void p3geo_variogram_case(void) {
 static void p3geo_variogram_fit_case(void) {
     float lags[4] = {1.0f, 2.0f, 3.0f, 4.0f};
     float sv[4] = {0.5f, 0.8f, 0.9f, 0.95f};
-    double psill = 0, rng = 0, nugget = 0, sill = 0;
+    double sill = 0;
     /* lane csmoke2-b: range_ > 0, psill_ / nugget_ >= 0, n_iter_ >= 0, converged_ 0 / 1, one digest for two equal fits
-       and weights beside weight=True are the member cases csmoke_b.p3geo_variogram_fit_case_*; the relations between
-       the attributes stay here (FORM NEEDED CONCAT / ARITH) */
+       and weights beside weight=True are the member cases csmoke_b.p3geo_variogram_fit_case_*; lane conv-a:
+       variogram_model_parameters_ = [psill_, range_, nugget_] is member case p3geo_variogram_fit_case_parameters of
+       member_cases_conv_a.json (C recoverable at 5962180d95). FORM NEEDED: sill_ = psill_ + nugget_ ROUNDED IN
+       FLOAT32 (a version-2 ref_plus adds in float64) */
     {
         p3geo_named v = {0};
         p3geo_text(&v, "model", "exponential");
@@ -200,20 +202,11 @@ static void p3geo_variogram_fit_case(void) {
         OK(mojolearn_member_fit(family, state, lags, 4, 1, MOJOLEARN_DTYPE_F32, sv, 4, 1, MOJOLEARN_DTYPE_F32, NULL, 0,
                                 MOJOLEARN_DTYPE_F32, 0, 0, 0, NULL, 0, 0, 0, 0, NULL, NULL, NULL, NULL, NULL, NULL));
         int64_t r = 0, c = 0, t = -1;
-        OK(mojolearn_estimator_attribute(MOJOLEARN_EST_VARIOGRAMMODEL, state, "psill_", &psill, sizeof psill, -1, &r, &c,
-                                         &t));
-        OK(mojolearn_estimator_attribute(MOJOLEARN_EST_VARIOGRAMMODEL, state, "range_", &rng, sizeof rng, -1, &r, &c,
-                                         &t));
-        OK(mojolearn_estimator_attribute(MOJOLEARN_EST_VARIOGRAMMODEL, state, "nugget_", &nugget, sizeof nugget, -1, &r,
-                                         &c, &t));
         OK(mojolearn_estimator_attribute(MOJOLEARN_EST_VARIOGRAMMODEL, state, "sill_", &sill, sizeof sill, -1, &r, &c,
                                          &t));
         float params[3] = {-1, -1, -1};
         OK(mojolearn_estimator_attribute(MOJOLEARN_EST_VARIOGRAMMODEL, state, "variogram_model_parameters_", params,
                                          (int64_t)sizeof params, -1, &r, &c, &t));
-        CHECK((double)params[0] == psill && (double)params[1] == rng && (double)params[2] == nugget,
-              "variogram_model_parameters_ [%g, %g, %g] against psill_ %g range_ %g nugget_ %g", params[0], params[1],
-              params[2], psill, rng, nugget);
         CHECK(sill == (double)(params[0] + params[2]), "sill_ %g is not psill_ + nugget_ in float32 (%g)", sill,
               (double)(params[0] + params[2]));
         OK(mojolearn_member_free(family, state));

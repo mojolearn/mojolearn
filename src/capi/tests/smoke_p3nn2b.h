@@ -67,43 +67,9 @@ static int64_t n2b_field(int64_t result, const char *name, void *buf, int64_t wi
     return count;
 }
 
-/* Generator.oracle "uniform_unit": the first 4 of its 37 draws (float64 bit patterns of float32 values) */
-static const int64_t n2b_uniform_unit[4] = {4600860201170501632LL, 4606106240118947840LL, 4604801931028725760LL,
-                                            4603628914793775104LL};
-
-static void n2b_generator(void) {
-    int64_t family = -1, state = 0, result = 0;
-    const char *ckeys[1] = {"seed"};
-    int64_t ckinds[1] = {MOJOLEARN_VALUE_INT};
-    double cnum[1] = {0.0};
-    int64_t cint[1] = {0};
-    OK(n2b_new("Generator", 1, ckeys, ckinds, cnum, cint, &family, &state));
-    if (state == 0) return;
-    /* uniform(shape=4): stream 0, the fixture's first 4 draws exactly */
-    const char *ukeys[1] = {"shape"};
-    int64_t ukinds[1] = {MOJOLEARN_VALUE_INT};
-    double unum[1] = {4.0};
-    int64_t uint_[1] = {4};
-    OK(n2b_call(family, state, N2B_GEN_UNIFORM, NULL, 0, 0, 1, ukeys, ukinds, unum, uint_, &result));
-    float got[N2B_CAP];
-    int64_t n = n2b_field(result, "values", got, 4, MOJOLEARN_DTYPE_F32);
-    CHECK(n == 4, "Generator.uniform(4): %lld values", (long long)n);
-    int64_t bad = 0;
-    for (int64_t i = 0; i < 4 && n == 4; i++)
-        if ((double)got[i] != n2b_f64(n2b_uniform_unit[i])) bad++;
-    CHECK(bad == 0, "Generator.uniform(4): %lld of 4 draws differ from Generator.oracle uniform_unit", (long long)bad);
-    if (result) mojolearn_result_free(result);
-    /* the next call draws stream 1: another first value */
-    OK(n2b_call(family, state, N2B_GEN_UNIFORM, NULL, 0, 0, 1, ukeys, ukinds, unum, uint_, &result));
-    float again[N2B_CAP];
-    n = n2b_field(result, "values", again, 4, MOJOLEARN_DTYPE_F32);
-    CHECK(n == 4 && again[0] != got[0], "Generator.uniform: the second call drew the first call's stream");
-    if (result) mojolearn_result_free(result);
-    /* lane csmoke2-b: state_dict's counter, normal(std=-1), dropout(p=0) and Generator(seed=-1) are the member cases
-       csmoke_b.p3nn2b_generator and _generator_negative_seed; the oracle draws as float64 bit patterns (FORM NEEDED
-       BITS) and the second stream's other first value (FORM NEEDED ELEMENT) stay */
-    OK(mojolearn_member_free(family, state));
-}
+/* (lane conv-a: Generator.uniform's oracle draws as float32 bits words and the second stream's other first value,
+   and StepLR.lr_values' first / last rates, are member cases p3nn2b_* of member_cases_conv_a.json; C recoverable at
+   5962180d95) */
 
 /* lane nn2b2: checks/oracle_fixtures/training/WarmupLinearLR.oracle case "decay" (PEAK and LOW float64 bit patterns,
  * WARMUP 5, TOTAL 50, items 60, plain tolerance 1e-7): lr_values(60) at ten steps (t, the fixture's out value bits) */
@@ -139,37 +105,11 @@ static void n2b_warmup_linear_fixture(void) {
     OK(mojolearn_member_free(family, state));
 }
 
-static void n2b_schedules(void) {
-    int64_t family = -1, state = 0, result = 0;
-    const char *keys[3] = {"base_lr", "step_size", "gamma"};
-    int64_t kinds[3] = {MOJOLEARN_VALUE_FLOAT, MOJOLEARN_VALUE_INT, MOJOLEARN_VALUE_FLOAT};
-    double num[3] = {0.1, 30.0, 0.1};
-    int64_t ints[3] = {0, 30, 0};
-    OK(n2b_new("StepLR", 3, keys, kinds, num, ints, &family, &state));
-    if (state != 0) {
-        /* lane csmoke2-b: lr_at(1) / lr_at(31) against StepLR.oracle base, lr_at(0), StepLR(step_size=0) and
-           WarmupLinearLR.lr_at(4) == peak_lr are the member cases csmoke_b.p3nn2b_step_lr*, _warmup_linear_peak;
-           lr_values' first and last rates (FORM NEEDED ELEMENT) and the WarmupLinearLR oracle in bit patterns (FORM
-           NEEDED BITS) stay */
-        /* lr_values(31): 31 float32 rates, the last the step-31 rate */
-        const char *vkeys[1] = {"n"};
-        int64_t vkinds[1] = {MOJOLEARN_VALUE_INT};
-        double vnum[1] = {31.0};
-        int64_t vint[1] = {31};
-        OK(n2b_call(family, state, N2B_LR_VALUES, NULL, 0, 0, 1, vkeys, vkinds, vnum, vint, &result));
-        float values[N2B_CAP];
-        int64_t n = n2b_field(result, "values", values, 4, MOJOLEARN_DTYPE_F32);
-        CHECK(n == 31 && fabs((double)values[30] - 0.01) <= 1e-7 * 0.01 && fabs((double)values[0] - 0.1) <= 1e-7 * 0.1,
-              "StepLR.lr_values(31): %lld rates", (long long)n);
-        if (result) mojolearn_result_free(result);
-        OK(mojolearn_member_free(family, state));
-    }
-    n2b_warmup_linear_fixture();
-}
-
 static void smoke_p3nn2b(void) {
-    n2b_generator();
-    n2b_schedules();
+    /* FORM NEEDED (conv-a RESULT): the WarmupLinearLR oracle's construct values (peak_lr, min_lr) and its references are
+       float64 bit patterns compared within a tolerance: version 2 has no bits form for a construct value nor for a
+       toleranced reference; printing them as decimals by a program is a RUN OWED */
+    n2b_warmup_linear_fixture();
 }
 
 #endif /* MOJOLEARN_SMOKE_P3NN2B_H */

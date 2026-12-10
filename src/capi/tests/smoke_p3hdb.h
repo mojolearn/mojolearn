@@ -34,64 +34,6 @@ static int64_t p3hdb_new(int pd, const char *method, int64_t *family, int64_t *s
     return mojolearn_estimator_new_named("HDBSCAN", 4, keys, kinds, numbers, NULL, texts, NULL, family, state);
 }
 
-static int64_t p3hdb_fit(int64_t family, int64_t state, const float *x, int32_t *labels) {
-    return mojolearn_member_fit(family, state, x, P3HDB_ROWS, P3HDB_COLS, MOJOLEARN_DTYPE_F32, NULL, 0, 0,
-                                MOJOLEARN_DTYPE_F32, NULL, 0, MOJOLEARN_DTYPE_F32, 0, 0,
-                                labels ? MOJOLEARN_OP_PREDICT : 0, labels, labels ? P3HDB_ROWS : 0, labels ? 1 : 0,
-                                MOJOLEARN_DTYPE_I32, 0, NULL, NULL, NULL, NULL, NULL, NULL);
-}
-
-/* a rank-1 attribute of `n` elements of `dtype` (4-byte), copied as stored */
-static void p3hdb_vector(int64_t state, const char *attribute, void *dst, int64_t dtype) {
-    int64_t rows = 0, cols = 0, got = -1;
-    OK(mojolearn_estimator_attribute("HDBSCAN", state, attribute, NULL, 0, -1, &rows, &cols, &got));
-    CHECK(rows * cols == P3HDB_ROWS && got == dtype, "HDBSCAN.%s: %lld x %lld of dtype %lld", attribute,
-          (long long)rows, (long long)cols, (long long)got);
-    OK(mojolearn_estimator_attribute("HDBSCAN", state, attribute, dst, P3HDB_ROWS * 4, -1, &rows, &cols, &got));
-}
-
-static int64_t p3hdb_scalar(int64_t state, const char *attribute) {
-    int64_t v = -1, rows = 0, cols = 0, dtype = -1;
-    OK(mojolearn_estimator_attribute("HDBSCAN", state, attribute, &v, sizeof v, MOJOLEARN_DTYPE_I64, &rows, &cols,
-                                     &dtype));
-    return v;
-}
-
-/* the query word a call passes as its flags (mojolearn_estimator_method's *query + 1; 0 none) */
-static int64_t p3hdb_flags(const char *method) {
-    int64_t query = -1;
-    OK(mojolearn_estimator_method("HDBSCAN", method, 0, NULL, 0, NULL, NULL, NULL, NULL, NULL, NULL, NULL, &query));
-    return query >= 0 ? query + 1 : 0;
-}
-
-/* membership_vector(points, batch_size) or all_points_membership_vectors(batch_size) (x NULL) into dst rows x k */
-static int64_t p3hdb_membership(int64_t state, const float *x, int64_t rows, int64_t k, float *dst, int64_t batch) {
-    const char *method = x ? "membership_vector" : "all_points_membership_vectors";
-    const char *keys[1] = {"batch_size"};
-    int64_t kinds[1] = {MOJOLEARN_VALUE_INT};
-    double numbers[1] = {(double)batch};
-    void *dsts[1] = {dst};
-    int64_t ranks[1] = {2};
-    int64_t shape[2] = {rows, k};
-    const int64_t *shapes[1] = {shape};
-    int64_t dtypes[1] = {MOJOLEARN_DTYPE_F32};
-    return mojolearn_member_call_named(MOJOLEARN_FAMILY_HDBSCAN, state, MOJOLEARN_OP_TRANSFORM, x, x ? rows : 0,
-                                       x ? P3HDB_COLS : 0, MOJOLEARN_DTYPE_F32, NULL, 0, 0, MOJOLEARN_DTYPE_F32, NULL,
-                                       0, MOJOLEARN_DTYPE_F32, 1, keys, kinds, numbers, NULL, NULL, NULL, NULL, 0,
-                                       NULL, NULL, NULL, NULL, NULL, 1, dsts, ranks, shapes, dtypes,
-                                       p3hdb_flags(method), NULL, NULL);
-}
-
-/* every row's sum at most 1 (a membership row: soft_clustering's normalized, scaled form; each value's [0, 1] is the
-   member case csmoke_b.p3hdb_leaf_fit_and_queries) */
-static void p3hdb_rows_unit(const char *what, const float *v, int64_t rows, int64_t k) {
-    for (int64_t i = 0; i < rows; i++) {
-        double sum = 0.0;
-        for (int64_t j = 0; j < k; j++) sum += v[i * k + j];
-        CHECK(sum <= 1.0 + 1e-5, "%s row %lld sums to %g", what, (long long)i, sum);
-    }
-}
-
 /* THE STORED FIXTURE (audit lane AUDIT-P3-M-HDB): checks/oracle_fixtures/cluster/HDBSCAN.oracle case mcs5_msNone,
  * scikit-learn 1.9.1 sklearn.cluster.HDBSCAN(min_cluster_size=5, min_samples=None) on 92 x 2 float32 points (three
  * separated blobs and two far outliers; tools/oracle/gen_cluster.py `gen_hdbscan`). The three strings are the
@@ -179,43 +121,15 @@ static void p3hdb_oracle(void) {
 }
 
 static void smoke_p3hdb(void) {
-    const float *fx = MOJOLEARN_CONFORMANCE_X;
     int64_t family = -1, state = 0;
-    int32_t fitted[P3HDB_ROWS], labels[P3HDB_ROWS];
-
-    /* lane csmoke2-b: fit_predict = labels_, the attributes' dtypes / ranges / counts, approximate_predict's labels and
-     * strengths, device='tpu', the membership values in [0, 1], batch_size=0, 2-column and empty points, the snapshot
-     * after the membership queries, a short y, the second fit's same bytes, the column's own and other device, no
-     * prediction data, the unfitted queries, cluster_selection_method='bogus' and one row are the member cases
-     * csmoke_b.p3hdb_*. What stays here: the two groups split with one label each and n_outliers_ the count of noise
-     * labels (FORM NEEDED RELATION), each membership row summing to at most 1 (FORM NEEDED ROW-AT-MOST), the handle
-     * family, and the stored scikit-learn fixture (FORM NEEDED BITS / CANONICAL) */
+    /* lane csmoke2-b: the member cases csmoke_b.p3hdb_*; lane conv-a: the two groups split with one label each,
+     * n_outliers_ 0, and each membership row summing to at most 1 are member case p3hdb_groups_and_membership of
+     * member_cases_conv_a.json (C recoverable at 5962180d95). What stays here: the handle family (C interface) and the
+     * stored scikit-learn fixture (its X / labels / probabilities as decimal bit patterns: a version-2 `bits` form
+     * needs them printed once as hexadecimal words by a program, RUN OWED, never typed by hand) */
     OK(p3hdb_new(1, "leaf", &family, &state));
     CHECK(family == MOJOLEARN_FAMILY_HDBSCAN, "HDBSCAN's family %lld", (long long)family);
-    if (state == 0) return;
-    OK(p3hdb_fit(family, state, fx, fitted));
-    p3hdb_vector(state, "labels_", labels, MOJOLEARN_DTYPE_I32);
-    int64_t k = p3hdb_scalar(state, "n_clusters_");
-    int64_t outliers = p3hdb_scalar(state, "n_outliers_");
-    int64_t noise = 0;
-    for (int i = 0; i < P3HDB_ROWS; i++)
-        if (labels[i] < 0) noise++;
-    CHECK(outliers == noise, "n_outliers_ %lld, labels_ holds %lld noise points", (long long)outliers,
-          (long long)noise);
-    CHECK(labels[0] >= 0 && labels[6] >= 0 && labels[0] != labels[6], "the two groups split (%d, %d)", labels[0],
-          labels[6]);
-    for (int i = 1; i < 6; i++) {
-        CHECK(labels[i] == labels[0] && labels[6 + i] == labels[6], "group label of rows %d / %d", i, 6 + i);
-    }
-    /* membership_vector of the training rows and all_points_membership_vectors: unit rows */
-    if (k == 2) {
-        float soft[P3HDB_ROWS * 2], all[P3HDB_ROWS * 2];
-        OK(p3hdb_membership(state, fx, P3HDB_ROWS, 2, soft, 4096));
-        OK(p3hdb_membership(state, NULL, P3HDB_ROWS, 2, all, 5));
-        p3hdb_rows_unit("membership_vector", soft, P3HDB_ROWS, 2);
-        p3hdb_rows_unit("all_points_membership_vectors", all, P3HDB_ROWS, 2);
-    }
-    OK(mojolearn_member_free(family, state));
+    if (state != 0) OK(mojolearn_member_free(family, state));
     /* the stored scikit-learn fixture (audit lane AUDIT-P3-M-HDB) */
     p3hdb_oracle();
 }

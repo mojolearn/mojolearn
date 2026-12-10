@@ -397,78 +397,15 @@ static void nn1_sgd_case(void) {
 
 /* ---- one refusal per admission group, in the door's words */
 
-static void nn1_refusal_case(void) {
-    int64_t family = 0, state = 0;
-    OK(nn1_session(0, &family, &state));
-    if (state == 0) return;
-    float one[4] = {1.0f, 2.0f, 3.0f, 4.0f};
-    int64_t x = nn1_tensor(family, state, one, 2, 2, 0);
-    int64_t id = 0;
-    void *dsts[1] = {&id};
-    int64_t scalar_rank[1] = {0};
-    int64_t i64[1] = {MOJOLEARN_DTYPE_I64};
-    /* linear(x, x, None, 'gelu'): ops door:1502 */
-    {
-        int64_t kinds[4] = {MOJOLEARN_VALUE_INT, MOJOLEARN_VALUE_INT, MOJOLEARN_VALUE_NONE, MOJOLEARN_VALUE_TEXT};
-        double numbers[4] = {(double)x, (double)x, 0.0, 0.0};
-        int64_t integers[4] = {x, x, 0, 0};
-        const char *texts[4] = {NULL, NULL, NULL, "gelu"};
-        REFUSED(nn1_call(family, state, NN1_Q_LINEAR, 4, kinds, numbers, integers, texts, NULL, 0, NULL, NULL, NULL,
-                         NULL, 1, dsts, scalar_rank, NULL, i64, NULL, NULL),
-                "ValueError: activation must be None, 'relu', 'sigmoid', 'tanh' or 'softmax'");
-        CHECK(strstr(last_error(), "activation must be None") != NULL, "nn1 linear activation refusal: %s", last_error());
-    }
-    /* mse(x, x, 'none'): ops door:1661 */
-    {
-        int64_t kinds[3] = {MOJOLEARN_VALUE_INT, MOJOLEARN_VALUE_INT, MOJOLEARN_VALUE_TEXT};
-        double numbers[3] = {(double)x, (double)x, 0.0};
-        int64_t integers[3] = {x, x, 0};
-        const char *texts[3] = {NULL, NULL, "none"};
-        REFUSED(nn1_call(family, state, NN1_Q_MSE, 3, kinds, numbers, integers, texts, NULL, 0, NULL, NULL, NULL, NULL,
-                         1, dsts, scalar_rank, NULL, i64, NULL, NULL),
-                "ValueError: reduction must be 'mean' or 'sum'");
-        CHECK(strstr(last_error(), "reduction must be 'mean' or 'sum'") != NULL, "nn1 mse refusal: %s", last_error());
-    }
-    /* dropout(x, 1.0): ops door:1643 */
-    {
-        int64_t kinds[2] = {MOJOLEARN_VALUE_INT, MOJOLEARN_VALUE_FLOAT};
-        double numbers[2] = {(double)x, 1.0};
-        int64_t integers[2] = {x, 0};
-        REFUSED(nn1_call(family, state, NN1_Q_DROPOUT, 2, kinds, numbers, integers, NULL, NULL, 0, NULL, NULL, NULL,
-                         NULL, 1, dsts, scalar_rank, NULL, i64, NULL, NULL),
-                "ValueError: p must be in [0, 1)");
-        CHECK(strstr(last_error(), "p must be in [0, 1)") != NULL, "nn1 dropout refusal: %s", last_error());
-    }
-    /* layer_norm(x, x, x, 0.0): ops door:1600 */
-    {
-        int64_t kinds[4] = {MOJOLEARN_VALUE_INT, MOJOLEARN_VALUE_INT, MOJOLEARN_VALUE_INT, MOJOLEARN_VALUE_FLOAT};
-        double numbers[4] = {(double)x, (double)x, (double)x, 0.0};
-        int64_t integers[4] = {x, x, x, 0};
-        REFUSED(nn1_call(family, state, NN1_Q_LAYER_NORM, 4, kinds, numbers, integers, NULL, NULL, 0, NULL, NULL, NULL,
-                         NULL, 1, dsts, scalar_rank, NULL, i64, NULL, NULL),
-                "ValueError: eps must be positive");
-        CHECK(strstr(last_error(), "eps must be positive") != NULL, "nn1 layer_norm refusal: %s", last_error());
-    }
-    /* close, then any operation: ops door:818 */
-    OK(nn1_call(family, state, NN1_Q_CLOSE, 0, NULL, NULL, NULL, NULL, NULL, 0, NULL, NULL, NULL, NULL, 0, NULL, NULL,
-                NULL, NULL, NULL, NULL));
-    {
-        int64_t kinds[1] = {MOJOLEARN_VALUE_INT};
-        double numbers[1] = {(double)x};
-        int64_t integers[1] = {x};
-        double value = 0.0;
-        REFUSED(nn1_call(family, state, NN1_Q_SCALAR, 1, kinds, numbers, integers, NULL, NULL, 0, NULL, NULL, NULL, NULL,
-                         0, NULL, NULL, NULL, NULL, &value, NULL),
-                "ValueError: this session is closed");
-        CHECK(strstr(last_error(), "this session is closed") != NULL, "nn1 closed refusal: %s", last_error());
-    }
-    OK(mojolearn_member_free(family, state));
-}
+/* (lane conv-a: the refusals, one per admission group, and the closed session's, are member case p3nn1_refusal_case of
+   member_cases_conv_a.json, the tensor id passed as an INT value by version 2's `from`; C recoverable at 5962180d95.
+   predict / capture / sgd stay: their inputs and references are the oracle's bit patterns written as decimals (as
+   `bits` words they must be printed once by a program: RUN OWED), and the capture's program is a STATE-OUT of int64
+   pairs fed to a later call) */
 
 static void smoke_p3nn1(void) {
     nn1_predict_case();
     nn1_sgd_case();
-    nn1_refusal_case();
 }
 
 #endif /* MOJOLEARN_SMOKE_P3NN1_H */

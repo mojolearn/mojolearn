@@ -36,10 +36,7 @@ enum { LM1_CAP = 4096 };
 
 static const char *const LM1_RANKS = "src/checks/oracle_fixtures/tokenizer_lm1/ranks.tsv";
 static const char *const LM1_CORPUS = "src/checks/oracle_fixtures/tokenizer_lm1/corpus.txt";
-static const char *const LM1_WRITTEN = "build/capi/lm1_written_ranks.tsv";
 static const char *const LM1_CACHE = "build/capi/lm1-cache";
-static const char *const LM1_TEXT = "the cat sat on the mat";
-static const int64_t LM1_IDS[12] = {257, 32, 99, 259, 261, 32, 111, 110, 258, 32, 109, 259};
 
 /* a state by name from up to 4 named values (TEXT values in texts) */
 static int64_t lm1_new(const char *name, int64_t n, const char *const *keys, const int64_t *kinds,
@@ -174,84 +171,14 @@ static int lm1_same_ids(const int64_t *got, int64_t n, const int64_t *want, int6
     return 1;
 }
 
-static int64_t lm1_tokenizer_from(const char *path, int64_t *family) {
-    int64_t state = 0;
-    const char *keys[1] = {"ranks_file"};
-    int64_t kinds[1] = {MOJOLEARN_VALUE_TEXT};
-    double numbers[1] = {0.0};
-    int64_t integers[1] = {0};
-    const char *texts[1] = {path};
-    OK(lm1_new("BpeTokenizer", 1, keys, kinds, numbers, integers, texts, family, &state));
-    return state;
-}
+/* (lane conv-a: the BpeTokenizer checks over the committed vocabulary (vocabulary_source, the special token read as
+   text, encode_batch per document, from_ranks_file), the trainer's states, the corpus's batches and the adopted
+   parameters are member cases p3lm1_* / p3lm1b_* of member_cases_conv_a.json; C recoverable at 5962180d95) */
 
-/* ---- BpeTokenizer over the committed vocabulary */
-static void lm1_tokenizer(void) {
-    int64_t family = -1;
-    int64_t state = lm1_tokenizer_from(LM1_RANKS, &family);
-    if (!state) return;
-    /* (n_vocab 263, eot_token 262 and the identity's words over this rank file: the member case bpe_tokenizer_identity
-       of capi/tests/member_cases_proof.json, every language's runner; lane cases-m) */
-    char text[LM1_CAP];
-    lm1_text_attribute("BpeTokenizer", state, "vocabulary_source", text, LM1_CAP);
-    size_t len = strlen(text);
-    CHECK(text[0] == '/' && len > 9 && !strcmp(text + len - 9, "ranks.tsv"),
-          "vocabulary_source is the absolute rank file path: %s", text);
-
-    /* lane csmoke2-b: encode / encode(allow_endoftext=True) / decode / decode_bytes / the error policies / an id
-       outside n_vocab / decode_batch, BpeTokenizer() and a missing rank file are the member cases
-       csmoke_b.p3lm1_tokenizer_*; what stays: the special token read as text holds no 262 (FORM NEEDED NOT-IN),
-       encode_batch is the concatenation of encode per document (FORM NEEDED CONCAT) and from_ranks_file (FORM NEEDED
-       CTOR) */
-    int64_t ids[LM1_CAP];
-    int64_t n = lm1_encode(family, state, "the<|endoftext|>", 0, ids, LM1_CAP);
-    int has_eot = 0;
-    for (int64_t i = 0; i < n; i++) has_eot |= ids[i] == 262;
-    CHECK(n > 2 && !has_eot, "encode('the<|endoftext|>') reads the special token as text (%lld ids)", (long long)n);
-
-    /* encode_batch: each document alone (encode_batch(docs)[k] == encode(docs[k])) */
-    {
-        const char *joined = "the catsat on the mat";
-        int64_t lengths[2] = {7, 14};
-        int64_t result = 0;
-        OK(lm1_call(family, state, 2, joined, (int64_t)strlen(joined), MOJOLEARN_DTYPE_U8, lengths, 2, 0, NULL, NULL,
-                    NULL, NULL, NULL, &result));
-        int64_t all[LM1_CAP], counts[4];
-        int64_t n_all = result ? lm1_ints(result, "ids", all, LM1_CAP) : -1;
-        int64_t n_counts = result ? lm1_ints(result, "counts", counts, 4) : -1;
-        int64_t one[LM1_CAP], two[LM1_CAP];
-        int64_t n1 = lm1_encode(family, state, "the cat", 0, one, LM1_CAP);
-        int64_t n2 = lm1_encode(family, state, "sat on the mat", 0, two, LM1_CAP);
-        CHECK(n_counts == 2 && counts[0] == n1 && counts[1] == n2 && n_all == n1 + n2
-              && lm1_same_ids(all, n1, one, n1) && lm1_same_ids(all + n1, n2, two, n2),
-              "encode_batch equals encode per document (%lld ids, counts %lld)", (long long)n_all,
-              (long long)n_counts);
-        if (result) mojolearn_result_free(result);
-    }
-    OK(mojolearn_member_free(family, state));
-
-    /* from_ranks_file: the same table */
-    {
-        const char *keys[1] = {"path"};
-        int64_t kinds[1] = {MOJOLEARN_VALUE_TEXT};
-        double numbers[1] = {0.0};
-        int64_t integers[1] = {0};
-        const char *texts[1] = {LM1_RANKS};
-        int64_t again = 0;
-        OK(lm1_new("BpeTokenizer.from_ranks_file", 1, keys, kinds, numbers, integers, texts, &family, &again));
-        if (again) {
-            n = lm1_encode(family, again, LM1_TEXT, 0, ids, LM1_CAP);
-            CHECK(lm1_same_ids(ids, n, LM1_IDS, 12), "from_ranks_file: encode differs");
-            OK(mojolearn_member_free(family, again));
-        }
-    }
-}
-
-/* ---- BpeVocabularyTrainer -> TrainedBpeVocabulary -> BpeTokenizer */
+/* ---- BpeVocabularyTrainer -> TrainedBpeVocabulary -> BpeTokenizer: FORM NEEDED (conv-a RESULT): the trained
+   tokenizer's decode(encode(x)) round trip passes encode's ids (an earlier output of unknown count) as X of 1 x n */
 static void lm1_trainer(void) {
     int64_t family = -1, trainer = 0;
-    /* lane csmoke2-b: vocab_size=100, backend='python' and train([]) are the member cases csmoke_b.p3lm1_trainer_*;
-       the trained vocabulary is a STATE OUTPUT (FORM NEEDED STATE-OUT) */
     const char *keys[2] = {"vocab_size", "min_frequency"};
     int64_t kinds[2] = {MOJOLEARN_VALUE_INT, MOJOLEARN_VALUE_INT};
     double numbers[2] = {260.0, 1.0};
@@ -268,49 +195,18 @@ static void lm1_trainer(void) {
     if (result) mojolearn_result_free(result);
     OK(mojolearn_member_free(family, trainer));
     if (!vocab) return;
-    CHECK(lm1_int_attribute("TrainedBpeVocabulary", vocab, "n_tokens") == 260, "TrainedBpeVocabulary.n_tokens");
-    char ident[LM1_CAP], ident2[LM1_CAP], text[LM1_CAP];
-    lm1_text_attribute("TrainedBpeVocabulary", vocab, "identity", ident, LM1_CAP);
-    /* render_ranks: the canonical rank text, the 256 single bytes first */
-    OK(lm1_call(vfam, vocab, 0, NULL, 0, MOJOLEARN_DTYPE_U8, NULL, 0, 0, NULL, NULL, NULL, NULL, NULL, &result));
-    int64_t m = result ? lm1_bytes(result, "text", text, LM1_CAP) : -1;
-    CHECK(m > 0 && !strncmp(text, "0\t00\n1\t01\n", 10), "render_ranks starts with the single bytes");
-    if (result) mojolearn_result_free(result);
-    /* tokenizer(): the same identity; decode(encode(x)) == x */
+    /* tokenizer(): decode(encode(x)) == x */
     OK(lm1_call(vfam, vocab, 4, NULL, 0, MOJOLEARN_DTYPE_U8, NULL, 0, 0, NULL, NULL, NULL, NULL, NULL, &result));
     int64_t tfam = -1;
     int64_t tok = result ? lm1_state_output(result, "tokenizer", &tfam) : 0;
     if (result) mojolearn_result_free(result);
     if (tok) {
-        lm1_text_attribute("BpeTokenizer", tok, "identity", ident2, LM1_CAP);
-        CHECK(!strcmp(ident, ident2), "a trained vocabulary and its tokenizer have one identity");
         int64_t ids[LM1_CAP];
         int64_t n = lm1_encode(tfam, tok, "the dog sat on the log", 0, ids, LM1_CAP);
         char back[LM1_CAP];
-        m = lm1_decode(tfam, tok, ids, n, NULL, back, LM1_CAP);
+        (void)lm1_decode(tfam, tok, ids, n, NULL, back, LM1_CAP);
         CHECK(n > 0 && n < 22 && !strcmp(back, "the dog sat on the log"), "trained tokenizer round trip: '%s'", back);
         OK(mojolearn_member_free(tfam, tok));
-    }
-    /* write_ranks(path) then from_ranks_file(path): the same identity (build/capi holds the smoke's binary: it exists) */
-    {
-        const char *path = LM1_WRITTEN;
-        const char *pkeys[1] = {"path"};
-        int64_t pkinds[1] = {MOJOLEARN_VALUE_TEXT};
-        double pnumbers[1] = {0.0};
-        int64_t pintegers[1] = {0};
-        const char *ptexts[1] = {path};
-        OK(lm1_call(vfam, vocab, 2, NULL, 0, MOJOLEARN_DTYPE_U8, NULL, 0, 1, pkeys, pkinds, pnumbers, pintegers,
-                    ptexts, &result));
-        m = result ? lm1_bytes(result, "path", text, LM1_CAP) : -1;
-        CHECK(m > 0 && !strcmp(text, path), "write_ranks returns its path: '%s'", text);
-        if (result) mojolearn_result_free(result);
-        int64_t rfam = -1;
-        int64_t reread = lm1_tokenizer_from(path, &rfam);
-        if (reread) {
-            lm1_text_attribute("BpeTokenizer", reread, "identity", ident2, LM1_CAP);
-            CHECK(!strcmp(ident, ident2), "the written rank file has the trained vocabulary's identity");
-            OK(mojolearn_member_free(rfam, reread));
-        }
     }
     OK(mojolearn_member_free(vfam, vocab));
 }
@@ -353,8 +249,10 @@ static void lm1_corpus(void) {
     OK(lm1_function("lm_corpus.prepare", "corpus", 3, keys, kinds, numbers, integers, texts, &corpus));
     if (!corpus) return;
     const int64_t family = 70; /* MOJOLEARN_FAMILY_LM_TOKENIZER (docs/plans/C_LIBRARY_NN_SURFACE.md section 8) */
-    CHECK(lm1_int_attribute("TokenizedCorpus", corpus, "n_vocab") == 263, "TokenizedCorpus.n_vocab");
-    /* batches(1, 4): the ids of the module note */
+    /* FORM NEEDED (conv-a RESULT): tokenizer_for / require_vocabulary take data_schedule's TEXT as their model value
+       (no version-2 value reads a text from an earlier output); n_vocab, the batches' ids / prefetch / modulus, the
+       schedule's words and tokenizer() are member case p3lm1_corpus_batches */
+    /* batches(1, 4) */
     const char *bkeys[2] = {"batch", "length"};
     int64_t bkinds[2] = {MOJOLEARN_VALUE_INT, MOJOLEARN_VALUE_INT};
     double bnumbers[2] = {1.0, 4.0};
@@ -366,42 +264,10 @@ static void lm1_corpus(void) {
     int64_t batches = result ? lm1_state_output(result, "batches", &bfam) : 0;
     if (result) mojolearn_result_free(result);
     if (batches) {
-        CHECK(lm1_int_attribute("TokenBatches", batches, "modulus") == 23, "TokenBatches.modulus (28 - 0 - 4 - 1)");
-        static const int64_t step0[5] = {257, 32, 99, 259, 261};
-        static const int64_t step1[5] = {261, 32, 111, 110, 258};
-        const char *skeys[1] = {"step_index"};
-        int64_t skinds[1] = {MOJOLEARN_VALUE_INT};
-        double snumbers[1] = {0.0};
-        int64_t sintegers[1] = {0};
-        int64_t got[16];
-        OK(lm1_call(bfam, batches, 0, NULL, 0, MOJOLEARN_DTYPE_U8, NULL, 0, 1, skeys, skinds, snumbers, sintegers,
-                    NULL, &result));
-        int64_t n = result ? lm1_ints(result, "batch", got, 16) : -1;
-        CHECK(lm1_same_ids(got, n, step0, 5), "ids(0): %lld ids", (long long)n);
-        if (result) mojolearn_result_free(result);
-        snumbers[0] = 1.0;
-        sintegers[0] = 1;
-        OK(lm1_call(bfam, batches, 0, NULL, 0, MOJOLEARN_DTYPE_U8, NULL, 0, 1, skeys, skinds, snumbers, sintegers,
-                    NULL, &result));
-        n = result ? lm1_ints(result, "batch", got, 16) : -1;
-        CHECK(lm1_same_ids(got, n, step1, 5), "ids(1): %lld ids", (long long)n);
-        if (result) mojolearn_result_free(result);
-        /* prefetch(0, 2): both batches in order */
-        const char *pkeys[2] = {"start_step", "steps"};
-        int64_t pkinds[2] = {MOJOLEARN_VALUE_INT, MOJOLEARN_VALUE_INT};
-        double pnumbers[2] = {0.0, 2.0};
-        int64_t pintegers[2] = {0, 2};
-        OK(lm1_call(bfam, batches, 1, NULL, 0, MOJOLEARN_DTYPE_U8, NULL, 0, 2, pkeys, pkinds, pnumbers, pintegers,
-                    NULL, &result));
-        n = result ? lm1_ints(result, "batches", got, 16) : -1;
-        CHECK(n == 10 && lm1_same_ids(got, 5, step0, 5) && lm1_same_ids(got + 5, 5, step1, 5), "prefetch(0, 2)");
-        if (result) mojolearn_result_free(result);
-        /* data_schedule: the record, with the vocabulary's identity */
+        /* data_schedule: the record, with the vocabulary's identity (its words: the member case) */
         char schedule[LM1_CAP];
         OK(lm1_call(bfam, batches, 3, NULL, 0, MOJOLEARN_DTYPE_U8, NULL, 0, 0, NULL, NULL, NULL, NULL, NULL, &result));
         int64_t m = result ? lm1_bytes(result, "schedule", schedule, LM1_CAP) : -1;
-        CHECK(m > 0 && strstr(schedule, "\"schema\": \"mojolearn.byte-lm.tokens.v1\"") && strstr(schedule, "\"batch\": 1")
-              && strstr(schedule, "\"length\": 4") && strstr(schedule, "\"n_vocab\": 263"), "data_schedule: %s", schedule);
         if (result) mojolearn_result_free(result);
         /* tokenizer_for(schedule, ranks): a tokenizer checked against it */
         if (m > 0) {
@@ -433,15 +299,6 @@ static void lm1_corpus(void) {
             }
         }
         OK(mojolearn_member_free(bfam, batches));
-    }
-    /* tokenizer(): checked against the manifest */
-    OK(lm1_call(family, corpus, 0, NULL, 0, MOJOLEARN_DTYPE_U8, NULL, 0, 0, NULL, NULL, NULL, NULL, NULL, &result));
-    int64_t tfam = -1;
-    int64_t tok = result ? lm1_state_output(result, "tokenizer", &tfam) : 0;
-    if (result) mojolearn_result_free(result);
-    if (tok) {
-        CHECK(lm1_int_attribute("BpeTokenizer", tok, "n_vocab") == 263, "TokenizedCorpus.tokenizer().n_vocab");
-        OK(mojolearn_member_free(tfam, tok));
     }
     OK(mojolearn_member_free(family, corpus));
 }
@@ -566,48 +423,10 @@ static void lm1b_token_bytes(void) {
     }
 }
 
-/* the real parameters of the states a corpus adopts (get_params never answers a placeholder) */
-static void lm1b_adopted_params(void) {
-    const char *keys[3] = {"corpus", "vocab", "cache_dir"};
-    int64_t kinds[3] = {MOJOLEARN_VALUE_TEXT, MOJOLEARN_VALUE_TEXT, MOJOLEARN_VALUE_TEXT};
-    double numbers[3] = {0.0, 0.0, 0.0};
-    int64_t integers[3] = {0, 0, 0};
-    const char *texts[3] = {LM1_CORPUS, LM1_RANKS, LM1_CACHE};
-    int64_t corpus = 0;
-    OK(lm1_function("lm_corpus.prepare", "corpus", 3, keys, kinds, numbers, integers, texts, &corpus));
-    if (!corpus) return;
-    int64_t integer = 0;
-    char dir[LM1_CAP];
-    int64_t kind = lm1b_param(corpus, "tokens_dir", &integer, dir, LM1_CAP);
-    CHECK(kind == MOJOLEARN_VALUE_TEXT && dir[0] != 0, "TokenizedCorpus get_params tokens_dir: '%s'", dir);
-    const char *bkeys[2] = {"batch", "length"};
-    int64_t bkinds[2] = {MOJOLEARN_VALUE_INT, MOJOLEARN_VALUE_INT};
-    double bnumbers[2] = {1.0, 4.0};
-    int64_t bintegers[2] = {1, 4};
-    int64_t result = 0;
-    OK(lm1_call(70, corpus, 1, NULL, 0, MOJOLEARN_DTYPE_U8, NULL, 0, 2, bkeys, bkinds, bnumbers, bintegers, NULL,
-                &result));
-    int64_t bfam = -1;
-    int64_t batches = result ? lm1_state_output(result, "batches", &bfam) : 0;
-    if (result) mojolearn_result_free(result);
-    if (batches) {
-        char text[LM1_CAP];
-        kind = lm1b_param(batches, "length", &integer, text, LM1_CAP);
-        CHECK(kind == MOJOLEARN_VALUE_INT && integer == 4, "TokenBatches get_params length (kind %lld, %lld)",
-              (long long)kind, (long long)integer);
-        kind = lm1b_param(batches, "tokens_dir", &integer, text, LM1_CAP);
-        CHECK(kind == MOJOLEARN_VALUE_TEXT && !strcmp(text, dir), "TokenBatches get_params tokens_dir: '%s'", text);
-        OK(mojolearn_member_free(bfam, batches));
-    }
-    OK(mojolearn_member_free(70, corpus));
-}
-
 static void smoke_p3lm1(void) {
-    lm1_tokenizer();
     lm1_trainer();
     lm1_corpus();
     lm1b_token_bytes();
-    lm1b_adopted_params();
 }
 
 #endif /* MOJOLEARN_SMOKE_P3LM1_H */
