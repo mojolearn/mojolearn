@@ -33,6 +33,9 @@ enum Node {
     Null,
     Bool(bool),
     Int(i64),
+    /// An int beyond i64 (the format's ints have any size: Python's int, tools/ops/conformance_cases.py read_cases):
+    /// its digits, whole, and its nearest f64 (Python's float(int)), which `number` reads; `int` gives None.
+    Wide(String, f64),
     Float(f64),
     Str(String),
     Array(Vec<Node>),
@@ -82,7 +85,7 @@ impl Node {
     fn number(&self) -> Option<f64> {
         match self {
             Node::Int(i) => Some(*i as f64),
-            Node::Float(f) => Some(*f),
+            Node::Wide(_, f) | Node::Float(f) => Some(*f),
             _ => None,
         }
     }
@@ -105,6 +108,7 @@ impl Node {
             Node::Null => false,
             Node::Bool(b) => *b,
             Node::Int(i) => *i != 0,
+            Node::Wide(..) => true,
             Node::Float(f) => *f != 0.0,
             Node::Str(s) => !s.is_empty(),
             Node::Array(v) => !v.is_empty(),
@@ -156,7 +160,14 @@ fn parse(toks: &[&str], at: &mut usize) -> Result<Node, String> {
         "n" => Node::Null,
         "t" => Node::Bool(true),
         "f" => Node::Bool(false),
-        "i" => Node::Int(rest.parse().map_err(|_| format!("an int token {tok:?}"))?),
+        "i" => match rest.parse::<i64>() {
+            Ok(i) => Node::Int(i),
+            // an int beyond i64 (a scale of 2^121): held whole, never a parse stop
+            Err(e) if matches!(e.kind(), std::num::IntErrorKind::PosOverflow | std::num::IntErrorKind::NegOverflow) => {
+                Node::Wide(rest.to_owned(), rest.parse().map_err(|_| format!("an int token {tok:?}"))?)
+            }
+            Err(_) => return Err(format!("an int token {tok:?}")),
+        },
         "d" => Node::Float(match rest {
             "nan" => f64::NAN,
             "inf" => f64::INFINITY,

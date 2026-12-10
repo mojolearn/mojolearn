@@ -101,7 +101,7 @@ struct Node {
     /// A number's value (an int's too; true 1), 0 otherwise.
     double number() const {
         switch (kind()) {
-        case 'i': return static_cast<double>(r->nodes[i].integer);
+        case 'i': return r->nodes[i].number; /* read from the digits: an int beyond int64 stays its nearest double */
         case 'd': return r->nodes[i].number;
         case 't': return 1.0;
         default: return 0.0;
