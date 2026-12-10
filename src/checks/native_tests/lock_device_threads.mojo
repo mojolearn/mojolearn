@@ -10,7 +10,9 @@ words and the fitted model's model_sha256); then 8 units run across the host cor
 seed u % 2, each on its OWN state (one state, one thread stays the caller's rule), and every unit's dst words and
 digest must equal its seed's reference bit for bit. The member calls go through the same core bodies the C entries run
 (core/member_state_ops.mojo `member_state_new_named` / `member_state_fit`, core/member_abi.mojo `member_call`), minus the
-C root's lock wrapper: the check proves the family's own shared state is safe with no process lock at all.
+C root's lock wrapper: the check proves the family's own shared state is safe with no process lock at all. A case of a
+kind that is not fitted (`fit = False`: an imported model, made from its text) asks without a fit and compares the
+answer only; `features` sets the input's columns for a kind that reads a fixed count.
 
 Fault arm: give a family registry's step back early (core/registry_lock.mojo `RegistryHold.give` before the Dict
 insert in x_ann/resident.mojo or ivf/resident.mojo, or drop a store's `shared_slot_lock`), and units on one device race:
@@ -19,7 +21,7 @@ from std.atomic import Atomic, Ordering
 from checks.native_tests.testsuite_cases import check_cases, require
 from core.member_abi import MemberCall, MemberMatrix, MEMBER_F32, MEMBER_I32, MEMBER_GIL_FREE, member_call
 from core.member_schema import schema_find
-from core.member_schema_types import SchemaValue, SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT
+from core.member_schema_types import SchemaValue, SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_TEXT
 from core.member_state_ops import member_state_new_named, member_state_free, member_state_fit
 from core.member_state_table import member_state_find
 from core.model_sha256 import model_sha256_hex
@@ -44,6 +46,11 @@ struct LockDeviceCase(Copyable, Movable):
     var dst_cols: Int
     var dst_dtype: Int
     var y_kind: Int
+    #: the input's columns (LOCK_DEVICE_FEATURES unless the case sets it: an imported model reads its own count)
+    var features: Int
+    #: False: the kind is not fitted (an imported model: made from its text, then asked); the case's two seeds then
+    #: differ in the rows asked, not in a fit
+    var fit: Bool
 
     def __init__(out self, var name: String, operation: Int, dst_cols: Int, dst_dtype: Int, y_kind: Int):
         self.name = name^
@@ -53,6 +60,8 @@ struct LockDeviceCase(Copyable, Movable):
         self.dst_cols = dst_cols
         self.dst_dtype = dst_dtype
         self.y_kind = y_kind
+        self.features = LOCK_DEVICE_FEATURES
+        self.fit = True
 
     def int_param(mut self, var key: String, value: Int):
         self.keys.append(key^)
@@ -62,27 +71,33 @@ struct LockDeviceCase(Copyable, Movable):
         self.keys.append(key^)
         self.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, value, String("")))
 
+    def text_param(mut self, var key: String, value: String):
+        self.keys.append(key^)
+        self.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, value.copy()))
 
-def _rows(seed: Int) -> List[Float32]:
-    """LOCK_DEVICE_ROWS x LOCK_DEVICE_FEATURES float32 rows in [0, 4) from a fixed linear congruential generator, in
-    three loose groups (so a clusterer and a classifier both have something to find)."""
-    var n = LOCK_DEVICE_ROWS * LOCK_DEVICE_FEATURES
+
+def _rows(seed: Int, features: Int) -> List[Float32]:
+    """LOCK_DEVICE_ROWS x `features` float32 rows in [0, 4) from a fixed linear congruential generator, in three loose
+    groups (so a clusterer and a classifier both have something to find)."""
+    var n = LOCK_DEVICE_ROWS * features
     var values = List[Float32](length=n, fill=Float32(0.0))
     var s = UInt64(seed * 7919 + 17)
-    for i in range(n):  # small-loop: the fixed test rows (120 words)
+    for i in range(n):  # small-loop: the fixed test rows (at most a few hundred words)
         s = s * 6364136223846793005 + 1442695040888963407
-        var group = Float32((i // LOCK_DEVICE_FEATURES) % 3)
+        var group = Float32((i // features) % 3)
         values[i] = group + Float32(Float64(Int(s >> 40)) / 16777216.0)
     return values^
 
 
-def _y(x: List[Float32], kind: Int) -> List[Float32]:
+def _y(x: List[Float32], kind: Int, features: Int) -> List[Float32]:
     var y = List[Float32](length=LOCK_DEVICE_ROWS, fill=Float32(0.0))
     for r in range(LOCK_DEVICE_ROWS):  # small-loop: the fixed test targets (40 words)
         if kind == Y_CLASSES:
             y[r] = Float32(r % 3)
+        elif features >= 2:
+            y[r] = x[r * features] * Float32(2.0) - x[r * features + 1] + Float32(0.5)
         else:
-            y[r] = x[r * LOCK_DEVICE_FEATURES] * Float32(2.0) - x[r * LOCK_DEVICE_FEATURES + 1] + Float32(0.5)
+            y[r] = x[r * features] * Float32(2.0) + Float32(0.5)
     return y^
 
 
@@ -98,8 +113,9 @@ struct _Answer(Movable):
 def _run_once(case: LockDeviceCase, seed: Int) raises -> _Answer:
     """Make, fit, ask and free one state of `case` on seed `seed`'s inputs; its dst words (int32 answers as floats) and
     the fitted model's model_sha256."""
-    var x = _rows(seed)
-    var y = _y(x, case.y_kind)
+    var features = case.features
+    var x = _rows(seed, features)
+    var y = _y(x, case.y_kind, features)
     var handle = member_state_new_named(schema_find(case.name), case.keys, case.values)
     var family = member_state_find(handle)[].family
     var rows = LOCK_DEVICE_ROWS
@@ -109,26 +125,29 @@ def _run_once(case: LockDeviceCase, seed: Int) raises -> _Answer:
     var digest = String("")
     try:
         var entry = member_state_find(handle)
-        var call = MemberCall(entry[].plan.route, entry[].state)
-        call.x = MemberMatrix(Int(x.unsafe_ptr()), rows, LOCK_DEVICE_FEATURES, MEMBER_F32)
-        if case.y_kind != Y_NONE:
-            call.y = MemberMatrix(Int(y.unsafe_ptr()), rows, 1, MEMBER_F32)
-        else:
-            call.y = MemberMatrix()
-        call.weights = MemberMatrix()
-        call.classes = 3 if case.y_kind == Y_CLASSES else 0
-        call.flags = 0
-        call.fit_output = 0
-        member_state_fit(entry, call, 0, rows, LOCK_DEVICE_FEATURES, List[String](), List[SchemaValue]())
-        entry = member_state_find(handle)
+        if case.fit:
+            var call = MemberCall(entry[].plan.route, entry[].state)
+            call.x = MemberMatrix(Int(x.unsafe_ptr()), rows, features, MEMBER_F32)
+            if case.y_kind != Y_NONE:
+                call.y = MemberMatrix(Int(y.unsafe_ptr()), rows, 1, MEMBER_F32)
+            else:
+                call.y = MemberMatrix()
+            call.weights = MemberMatrix()
+            call.classes = 3 if case.y_kind == Y_CLASSES else 0
+            call.flags = 0
+            call.fit_output = 0
+            member_state_fit(entry, call, 0, rows, features, List[String](), List[SchemaValue]())
+            entry = member_state_find(handle)
         var ask = MemberCall(entry[].plan.route, entry[].state)
-        ask.x = MemberMatrix(Int(x.unsafe_ptr()), rows, LOCK_DEVICE_FEATURES, MEMBER_F32)
+        ask.x = MemberMatrix(Int(x.unsafe_ptr()), rows, features, MEMBER_F32)
         if case.dst_dtype == MEMBER_I32:
             ask.dst = MemberMatrix(Int(dsti.unsafe_ptr()), rows, cols, MEMBER_I32)
         else:
             ask.dst = MemberMatrix(Int(dst32.unsafe_ptr()), rows, cols, MEMBER_F32)
         _ = member_call(entry[].plan.member, case.operation, ask)
-        digest = model_sha256_hex(entry[].plan, entry[].record, entry[].state)
+        if case.fit:
+            # an imported model's bytes are its text (the same for every unit): only the answer is compared
+            digest = model_sha256_hex(entry[].plan, entry[].record, entry[].state)
     except error:
         member_state_free(family, handle)
         raise error^
