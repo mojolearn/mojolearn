@@ -1,0 +1,21 @@
+{
+  "source": "lane caps2-core (2026-12-10): resample.resample of a DATETIME_NS and a TEXT array (the old door's pandas datetime and object / text columns, e8b04101e1^ bindings/resample_pandas_pyapi_door.mojo: rows moved as given, dtype kept). Expectations are the definition on inputs whose draw is fixed whatever the seed: one row without replacement (row 0), or every row equal (any rows drawn give the same values); never our output.",
+  "cases": [
+    {"function": "resample.resample", "fixture": "one row, replace=False: row 0 of every array, a datetime64[ns] kept datetime (2020-01-01T00:00:00 = 1577836800 s), a float64 kept float64",
+     "values": [{"key": "replace", "kind": "bool", "number": 0.0}],
+     "arrays": [{"key": "arrays", "dtype": "DATETIME_NS", "rows": 1, "cols": 0, "data": [1577836800000000000]}, {"key": "arrays", "dtype": "F64", "rows": 1, "cols": 0, "data": [2.5]}],
+     "expect": [{"name": "resampled.0", "values": [1577836800000000000], "dtype": "DATETIME_NS", "tolerance": 0}, {"name": "resampled.1", "values": [2.5], "tolerance": 0}]},
+    {"function": "resample.resample", "fixture": "three equal datetimes, n_samples=4 with replacement: four of that datetime (rows past n, drawn again)",
+     "values": [{"key": "n_samples", "kind": "int", "integer": 4}, {"key": "random_state", "kind": "int", "integer": 3}],
+     "arrays": [{"key": "arrays", "dtype": "DATETIME_NS", "rows": 3, "cols": 0, "data": [86400000000000, 86400000000000, 86400000000000]}, {"key": "arrays", "dtype": "I32", "rows": 3, "cols": 0, "data": [7, 7, 7]}],
+     "expect": [{"name": "resampled.0", "values": [86400000000000, 86400000000000, 86400000000000, 86400000000000], "dtype": "DATETIME_NS", "shape": [4], "tolerance": 0}, {"name": "resampled.1", "values": [7, 7, 7, 7], "tolerance": 0}]},
+    {"function": "resample.resample", "fixture": "one text row, replace=False: row 0's value kept text, beside an int64 row",
+     "values": [{"key": "replace", "kind": "bool", "number": 0.0}],
+     "arrays": [{"key": "arrays", "dtype": "TEXT", "rows": 1, "cols": 4, "data": ["red"]}, {"key": "arrays", "dtype": "I64", "rows": 1, "cols": 0, "data": [9]}],
+     "expect": [{"name": "resampled.0", "text": "red", "tolerance": 0}, {"name": "resampled.1", "values": [9], "tolerance": 0}]},
+    {"function": "resample.resample", "fixture": "three equal text values of different width than the int column, n_samples=4 with replacement: four values 'ab' (the variable-width gather)",
+     "values": [{"key": "n_samples", "kind": "int", "integer": 4}, {"key": "random_state", "kind": "int", "integer": 5}],
+     "arrays": [{"key": "arrays", "dtype": "TEXT", "rows": 3, "cols": 9, "data": ["ab", "ab", "ab"]}, {"key": "arrays", "dtype": "F32", "rows": 3, "cols": 0, "data": [1.0, 1.0, 1.0]}],
+     "expect": [{"name": "resampled.0", "contains": "ab", "tolerance": 0}, {"name": "resampled.1", "values": [1.0, 1.0, 1.0, 1.0], "tolerance": 0}]}
+  ]
+}
