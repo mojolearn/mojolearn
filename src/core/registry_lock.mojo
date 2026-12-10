@@ -12,16 +12,11 @@ the lock order). The fix is per family: every process-wide registry a kind's mem
 held around exactly the registry's reads and writes, and the kind is marked MEMBER_GIL_FREE, so its C calls take no
 process-wide lock at all.
 
-ONE LOCK ORDER FOR THE CORE (never upward):
-  1. the adapter's per-state lock (outside the core; one state, one thread);
-  2. the process lock (core/process_lock.mojo, a public C entry; not taken at all for a GIL_FREE kind);
-  2b. a state's own lock (core/process_lock.mojo TWO-STATE CALLS: alone for a one-state call of a MEMBER_STATE_LOCKED
-     kind, or after the process lock in ascending handle order);
-  3. the device-work lock (core/device_work_lock.mojo, `member_call` / `function_call_body` / a published GPU entry);
-  4. a family registry lock (this module) or a store's spin word (core/shared_slot.mojo `shared_slot_lock`): a LEAF.
-A registry lock is held for one registry step (an insert, a pop, a lookup that copies a lease) and nothing is called
-under it that takes any lock of levels 2, 2b or 3, launches a kernel or waits on a device: no device work, no kernel, no
-member call, no process-lock take. So no path takes the locks out of order, and two registry locks are never nested.
+THE LOCK ORDER is the one table of core/process_lock.mojo (lane fix-locks, 2026-12-10): a registry lock is a LEAF
+(level 5, with the stores' spin words). A registry lock is held for one registry step (an insert, a pop, a lookup that
+copies a lease) and nothing is called under it that takes any lock of levels 1 to 3, opens a host split, launches a
+kernel or waits on a device: no device work, no kernel, no member call, no process-lock take (rule R4). So no path takes
+the locks out of order, and two registry locks are never nested.
 
 WHAT IT IS. A POSIX mutex in a heap buffer the registry owns (`RegistryLock.words`, sized once, never resized: its
 address never moves for the life of the registry, which is a process-lifetime named slot). A waiter BLOCKS (the holder

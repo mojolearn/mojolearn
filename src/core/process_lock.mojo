@@ -5,6 +5,53 @@ CORE inside its public entries, never by an adapter (lane lock-core,
 2026-12-09; Andrew's decision 5 of wave 6: "the process lock moves into the
 core", once, for every language).
 
+THE LOCK ORDER OF THE CORE (lane fix-locks, 2026-12-10: the one table; every other module's lock note points here).
+A thread that holds a lock of level L WAITS only for a lock of a DEEPER level (a larger number). A re-entrant lock
+taken again by its holder is one more level of the same hold, never a wait. Two locks of one level are never held
+together, except the state locks of level 2, taken after level 1 in ascending handle order.
+
+  level  lock                                   kind / re-entrant          taken at                      may wait under it for
+  0      the adapter's per-state lock           adapter's, re-entrant (Py) around one C call of a state  1, 2, 3, 4, 5
+         (Rust StateLock, Go Model.mu, Julia state_lock, Lean e->lock, Python's per-state RLock; outside the core)
+  1      THE PROCESS LOCK (this module)         pthread mutex; re-entrant  the C root's entries, a load,  2, 3, 4, 5
+                                                on its owner (owner word)  function_run, the verify, a
+                                                                           META construction
+  2      a STATE lock (this module, TWO-STATE   pthread mutex; re-entrant  a one-state call of a          3, 4, 5
+         CALLS; MEMBER_STATE_LOCKED kinds)                                 STATE_LOCKED kind (alone), or
+                                                                           after 1, ascending handles
+  3      the DEVICE-WORK lock                   owner word + yield spin;   member_call, function_call_    4, 5
+         (core/device_work_lock.mojo; own       re-entrant; LENT to the    body, a published GPU entry;
+         record, then device 0's for ROOT-0)    holder's split tasks       on the CPU column: the families
+                                                                           of member_family_host_context
+  4      a HOST SPLIT's join                    the runtime's wait         core/host_parallel.mojo         5 (in its tasks
+         (core/host_parallel.mojo)              (sync_parallelize)         `host_parallelize`              only)
+  5      a LEAF: a family registry lock         pthread mutex (registry)   one registry / store step       NOTHING
+         (core/registry_lock.mojo), a store's   or spin word; NOT
+         or slot's word (core/shared_slot.mojo  re-entrant
+         `shared_slot_lock`: the state table, member stores, pools, contexts' first creation, last error, launch
+         log, function plans, split units)
+
+THE RULES THAT MAKE THE TABLE HOLD (each one is where a deadlock would come from; checked by reading every take site,
+lane fix-locks, ~/mojolearn-evidence/briefs-20261210/fix-locks-RESULT.md):
+  R1 Levels 1 and 2 are taken ONLY at public entries (capi/mojolearn_core_capi.mojo, core/function_route.mojo
+     `function_run`, the verify): never in member code, never in a host split's TASK, never in a verify pool lane. A
+     task runs on another thread than its split's caller; the caller waits in the join (level 4) for the task, so a
+     task waiting for the caller's level-1 / level-2 lock would never return. (`function_run` is called by the C root
+     and the verify's function lanes on the verify's own thread only.)
+  R2 A holder of a level-2 state lock alone (a one-state call) never takes level 1: no public entry runs inside a
+     member body. So a two-state holder (level 1, then level 2 locks) never waits for a thread that waits for level 1.
+  R3 Level 3 is never taken above level 1 or 2 on the same thread: member_call takes it inside the entry's hold.
+     A thread that holds device 0's record takes no other record (core/device_work_lock.mojo ROOT-0 NESTING).
+  R4 A leaf (level 5) holds no wait: no split, no launch, no device wait, no member call, no take of levels 1-3, no
+     second leaf. One exception, once per family unit per process: the split build's unit word
+     (core/split_unit.mojo `split_unit_entry`) is held across that unit's dlopen and HELLO (libc's loader lock and
+     the unit's own entry, which takes no lock of this table).
+  R5 Every hold is given back on every path: `ProcessLockHold` / `ProcessLockScope` / `RegistryHold` /
+     `DeviceWorkHold` give back in their destructors and `__exit__` (a refusal's raise included); a leaf word is taken
+     and given in one try / finally, or with no raising statement between.
+  R6 A blocking lock (levels 1, 2, a registry) is never waited for while a spin word of level 5 is held, so a
+     spinner never spins against a sleeper.
+
 WHY. A member kind WITHOUT MEMBER_GIL_FREE (capi/mojolearn_core.h THREADS:
 "traced: its host state has its own locks" is what the bit says) touches
 host registries and arena state that are process-wide, not per family and
@@ -121,19 +168,11 @@ adapter's PER-STATE lock, which stays in every adapter that has threads.
 What leaves the adapters is only the process-wide lock and its per-call
 choice.
 
-LOCK ORDER (no deadlock): adapter per-state lock (outermost, before the C
-call) -> this process lock (at the core entry) -> the states' own locks of a
-MEMBER_STATE_LOCKED kind ("TWO-STATE CALLS" below: one alone, or several in
-ascending handle order after the process lock; a set_params of such a state
-takes the process lock first, since a move to another library loads there
-under it; lane core-audit2) -> the device-work lock
-(core/device_work_lock.mojo, inside member_call / function_call_body) -> a
-family registry lock (core/registry_lock.mojo, a leaf). The
-core never takes this lock below a device-work take, and never on a host
-split's task: the take sites are only the public entries, which no member
-code and no split task calls. A holder never changes its GIL state (the core
-touches no Python; ctypes released the GIL before the C call), so a Python
-waiter never blocks a holder.
+LOCK ORDER: the table at the top of this note (levels 0 to 5, rules R1-R6; a
+set_params of a MEMBER_STATE_LOCKED state takes this lock first, since a move
+to another library loads there under it; lane core-audit2). A holder never
+changes its GIL state (the core touches no Python; ctypes released the GIL
+before the C call), so a Python waiter never blocks a holder.
 
 COST (AGENTS.md "No refactor adds cost on a hot path"):
   * nothing per element, per row, per iteration or inside any kernel: one
