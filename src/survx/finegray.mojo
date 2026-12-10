@@ -47,6 +47,7 @@ from survival.common import F64P, tasks_for, sort_ids, segments
 from survival.scan import I8P, flag_starts, seg_scan
 from survival.w64 import WP64, IP32, BP8, wp, ip, bp
 from survx.common import largest_where, int_offsets
+from survx.common import as_i32 as _as_i32  # lane dedup-core: the one body
 
 
 struct FgRows(Movable):
@@ -244,22 +245,7 @@ def fg_rows_body(i: Int, dur: WP64, codes: WP64, wt: WP64, x: WP64, p: Int, caus
 # ================================================================ the host column
 
 
-def _as_i32(src: List[Int]) -> List[Int32]:
-    """The Int indices as the Int32 words both columns' bodies read, one task per chunk."""
-    var n = len(src)
-    var out = List[Int32](length=max(n, 1), fill=Int32(0))
-    var sp = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=Int(src.unsafe_ptr())).unsafe_origin_cast[
-        MutAnyOrigin]()
-    var op = ip(Int(out.unsafe_ptr()))
-    var units = tasks_for(n, n)
-    var chunk = host_predict_chunk(n, units)
-
-    def body(unit: Int) {imm chunk, imm n, imm sp, imm op}:
-        for i in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's words
-            op[i] = Int32(sp[i])
-
-    host_parallelize(body, units)
-    return out^
+# _as_i32: deleted by lane dedup-core (2026-12-10); the one body is survx/common.mojo `as_i32`, imported as `_as_i32`.
 
 
 def _as_int(src: List[Int32], n: Int) -> List[Int]:

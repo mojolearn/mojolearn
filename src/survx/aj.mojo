@@ -57,6 +57,7 @@ from survival.common import F64P, tasks_for, segments, normal_quantile, SURV_SCA
 from survival.scan import I8P, seg_scan
 from survival.w64 import WP64, IP32, wp, ip, w_last_at_or_before
 from survival.km import KmTable
+from survx.common import as_i32 as _as_i32  # lane dedup-core: the one body
 
 #: the event-table columns of `aj_table_rows` (time, removed, observed, observed_k, censored, entrance, at_risk)
 comptime AJ_TABLE_COLUMNS = 7
@@ -348,21 +349,7 @@ def aj_out_body(j: Int, given: Bool, timeline: WP64, ttp: WP64, t_count: Int, rf
 # ================================================================ the host column
 
 
-def _as_i32(src: List[Int]) -> List[Int32]:
-    var n = len(src)
-    var out = List[Int32](length=max(n, 1), fill=Int32(0))
-    var sp = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=Int(src.unsafe_ptr())).unsafe_origin_cast[
-        MutAnyOrigin]()
-    var op = ip(Int(out.unsafe_ptr()))
-    var units = tasks_for(n, n)
-    var chunk = host_predict_chunk(n, units)
-
-    def body(unit: Int) {imm chunk, imm n, imm sp, imm op}:
-        for i in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's words
-            op[i] = Int32(sp[i])
-
-    host_parallelize(body, units)
-    return out^
+# _as_i32: deleted by lane dedup-core (2026-12-10); the one body is survx/common.mojo `as_i32`, imported as `_as_i32`.
 
 
 def aj_fit(dur: F64P, codes: F64P, wt: F64P, entry: F64P, n: Int, has_entry: Bool, cause: Float64, timeline: F64P,
