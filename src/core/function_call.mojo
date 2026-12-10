@@ -943,9 +943,12 @@ def function_plan_make(id: Int, var params: SchemaEstimator, var layout: Functio
     # interface version 14 (lane core-params W8, applied by lane wire5-core): a function param marked "json_text" takes
     # a structured value whose JSON text the core writes (`function_call_body`). Decided here once per plan from the
     # params (no generator line needed): a function with none pays one Bool test per call
+    # lane fix-hand: a "tree_structure" param (digest's value, lane adapters-thin) sets it too: both readers of the
+    # flag (`function_call_body`'s TREE-to-structure-text step, capi `_function_keeps_tree`) test it first, so with
+    # json_text alone a TREE given to digest was never written as its structure text and every TREE hashed alike
     var json_params = False
     for j in range(len(params.params)):  # small-loop(the function's parameters, once per plan)
-        if params.params[j].json_text:
+        if params.params[j].json_text or params.params[j].tree_structure:
             json_params = True
     params.tree_params = json_params
     var what = "RuntimeError: mojolearn core: the call layout of " + layout.path + " "
@@ -1790,6 +1793,13 @@ def _admit_view(plan: FunctionPlan, i: Int, v: FunctionView, mut buffers: List[L
     var castable = complex_cast or (spec.cast >= 0 and (spec.cast_from & mask) != 0 and base != MEMBER_BF16
                                     and base != MEMBER_C64 and base != MEMBER_C128
                                     and (_is_float(spec.cast) or not float_source))
+    if spec.inplace and not takes and spec.dtype_text.byte_length() > 0:
+        # lane fix-hand: an in-place array (fft's out=) of a dtype the function does not take is refused in the
+        # function's own words (its schema dtype_text, Python's: "mojolearn.fft.fft: out has dtype code 12; ..."), as
+        # every other array of a wrong dtype is above; the C layer's words below are kept for a dtype it takes given
+        # in the wrong order, and for an array with no dtype_text. Refusal path only: one compare for a taken dtype
+        raise Error(_fill(spec.dtype_text, lay.name, spec.name).replace("{dtype}", String(base))
+            .replace("{dtype_name}", _dtype_name(base)))
     if spec.inplace and not (takes and not wrong_order):
         raise Error("TypeError: mojolearn core C API: " + lay.name + "(): " + spec.name + " is written in place;"
             + " give it row-major in a dtype the function takes as given (dtype code " + String(base) + " with"

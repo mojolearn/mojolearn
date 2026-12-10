@@ -3856,7 +3856,7 @@ def resize(image, output_shape, order=_FD_F_image_resize[0], mode=_FD_F_image_re
 
     Parameters
     ----------
-    image : array (labels)
+    image : array (labels/U8/U32)
     output_shape : list or tuple or array
         The output's lengths; one fewer than the image's axes keeps the last (channel) axis.
     order : int or None, default=None
@@ -3907,7 +3907,7 @@ def rescale(image, scale, order=_FD_F_image_rescale[0], mode=_FD_F_image_rescale
 
     Parameters
     ----------
-    image : array (labels)
+    image : array (labels/U8/U32)
     scale : int or float or list or tuple
         One factor for every spatial axis, or one per spatial axis (a one-item sequence is one factor, as Python
         reads it).
@@ -3948,7 +3948,7 @@ def zoom(input, zoom, output=_FD_F_image_zoom[0], order=_FD_F_image_zoom[1], mod
 
     Parameters
     ----------
-    input : array (labels)
+    input : array (labels/U8/U32)
     zoom : int or float or list or tuple
         The factor along each axis: a number for all, or a sequence of one per axis (a one-item sequence for a rank
         above 1 is refused, as scipy refuses it).
@@ -3984,7 +3984,7 @@ def map_coordinates(input, coordinates, output=_FD_F_image_map_coordinates[0], o
 
     Parameters
     ----------
-    input : array (labels)
+    input : array (labels/U8/U32)
     coordinates : array (labels)
     output : None or array, default=None
         Only None.
@@ -4016,7 +4016,7 @@ def spline_filter(input, order=_FD_F_image_spline_filter[0], output=_FD_F_image_
 
     Parameters
     ----------
-    input : array (labels)
+    input : array (labels/U8/U32)
     order : int, default=3
         Spline order 0 to 5; orders 0 and 1 return the input's values.
     output : None or array, default=None
@@ -4043,7 +4043,7 @@ def spline_filter1d(input, order=_FD_F_image_spline_filter1d[0], axis=_FD_F_imag
 
     Parameters
     ----------
-    input : array (labels)
+    input : array (labels/U8/U32)
     order : int, default=3
         Spline order 0 to 5.
     axis : int, default=-1
@@ -4072,7 +4072,7 @@ def resample_to_spacing(data, current_spacing, new_spacing, *, is_seg=_FD_F_imag
 
     Parameters
     ----------
-    data : array (labels)
+    data : array (labels/U8/U32)
     current_spacing : int or float or list or tuple
         The voxel size along each spatial axis: a number for all, or a sequence of one per spatial axis.
     new_spacing : int or float or list or tuple
@@ -4739,7 +4739,7 @@ def LanguageModelTrainer__parameter_registry(shape=_FD_F_LanguageModelTrainer_pa
 
 LanguageModelTrainer__parameter_registry.__name__ = LanguageModelTrainer__parameter_registry.__qualname__ = 'LanguageModelTrainer.parameter_registry'
 
-_F_lm_corpus_prepare = _Function('lm_corpus.prepare', {'vocab': 'str|tuple|estimator|None'}, result_object=True)
+_F_lm_corpus_prepare = _Function('lm_corpus.prepare', {'vocab': 'str|tuple|estimator|None'}, result_object=True, forms={'corpus': {'handle_family': 70}})
 _FD_F_lm_corpus_prepare = (None, None, 50256, 2, 10000000, (1 << 20), 16, None, None)
 
 
@@ -4778,7 +4778,7 @@ def prepare(corpus, *, vocab=_FD_F_lm_corpus_prepare[0], cache_dir=_FD_F_lm_corp
     """
     return _function_call(_F_lm_corpus_prepare, (), (('corpus', corpus, _REQUIRED), ('vocab', vocab, _FD_F_lm_corpus_prepare[0]), ('cache_dir', cache_dir, _FD_F_lm_corpus_prepare[1]), ('vocab_size', vocab_size, _FD_F_lm_corpus_prepare[2]), ('min_frequency', min_frequency, _FD_F_lm_corpus_prepare[3]), ('vocab_sample_bytes', vocab_sample_bytes, _FD_F_lm_corpus_prepare[4]), ('document_bytes', document_bytes, _FD_F_lm_corpus_prepare[5]), ('batch_documents', batch_documents, _FD_F_lm_corpus_prepare[6]), ('progress', progress, _FD_F_lm_corpus_prepare[7]), ('device', device, _FD_F_lm_corpus_prepare[8])))
 
-_F_lm_corpus_require_vocabulary = _Function('lm_corpus.require_vocabulary', {'model': 'dict|estimator'}, result_object=True)
+_F_lm_corpus_require_vocabulary = _Function('lm_corpus.require_vocabulary', {'model': 'dict|estimator'}, result_object=True, forms={'tokenizer': {'given_param': 'tokenizer', 'handle_family': 70}})
 
 
 def require_vocabulary(model, tokenizer):
@@ -4797,7 +4797,7 @@ def require_vocabulary(model, tokenizer):
     """
     return _function_call(_F_lm_corpus_require_vocabulary, (), (('model', model, _REQUIRED), ('tokenizer', tokenizer, _REQUIRED)))
 
-_F_lm_corpus_tokenizer_for = _Function('lm_corpus.tokenizer_for', {'model': 'dict|estimator', 'vocabulary': 'str|tuple|estimator'}, result_object=True)
+_F_lm_corpus_tokenizer_for = _Function('lm_corpus.tokenizer_for', {'model': 'dict|estimator', 'vocabulary': 'str|tuple|estimator'}, result_object=True, forms={'tokenizer': {'given_param': 'vocabulary', 'handle_family': 70}})
 
 
 def tokenizer_for(model, vocabulary):

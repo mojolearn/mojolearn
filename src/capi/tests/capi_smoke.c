@@ -309,8 +309,11 @@ static void forest_case(void) {
 
 /* lane SFIX-CORE: a NULL `want` (a case field the generator left 0) is a FAIL in words, never strcmp(.., NULL): the
    three exit-139 crashes of the 2026-12-06 smoke (HostGBDT, OrderedRMSE, ExperimentalTwoLevelFeatureFreq) were this
-   macro reading a whole-skip case's unknown_keyword 0 */
-#define EXPECT_TEXT(want)                                                                   \
+   macro reading a whole-skip case's unknown_keyword 0.
+   lane fix-hand (2026-12-10): `want` is the WHOLE recorded text, its class word first ("ValueError: ..."): the core
+   records a refusal that names no class with the old package's default class (capi/capi_error.mojo
+   `capi_error_classed`, CAPI_DEFAULT_CLASS), so a hand test's bare words never match */
+#define EXPECT_TEXT(want)                                                                 \
     do {                                                                                    \
         const char *want_ = (want);                                                         \
         CHECK(want_ != NULL, "refusal text: the case gives no expected text (got: %s)", last_error()); \
@@ -362,7 +365,7 @@ static void named_case(void) {
         OK(mojolearn_estimator_new_named(MOJOLEARN_EST_STANDARDSCALER, 1, k, kk, nn, NULL, NULL, NULL, &family, &state));
         REFUSED(mojolearn_member_fit(family, state, x, SN, SD, MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0, NULL, 0, MOJOLEARN_DTYPE_F32, 0, 0, 0,
                                      NULL, 0, 0, 0, 0, NULL, NULL, NULL, NULL, NULL, NULL), "StandardScaler(with_mean=1).fit");
-        EXPECT_TEXT("copy, with_mean and with_std must be bools");
+        EXPECT_TEXT("ValueError: copy, with_mean and with_std must be bools");
         OK(mojolearn_member_free(family, state));
         /* infinity in X is refused as Python refuses it (the scaler core's own test) */
         OK(mojolearn_estimator_new_named(MOJOLEARN_EST_STANDARDSCALER, 0, NULL, NULL, NULL, NULL, NULL, NULL, &family, &state));
@@ -398,7 +401,7 @@ static void named_case(void) {
         OK(mojolearn_estimator_new_named(MOJOLEARN_EST_KMEANS, 1, bk, bkk, bnn, NULL, bt, NULL, &family, &state));
         REFUSED(mojolearn_member_fit(family, state, kx, rows, KD, MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0, NULL, 0, MOJOLEARN_DTYPE_F32, 0, 0, 0,
                                      NULL, 0, 0, 0, 0, NULL, NULL, NULL, NULL, NULL, NULL), "KMeans(metric='cosine').fit");
-        EXPECT_TEXT("mojolearn: metric must be one of ['euclidean', 'l2_expanded', 'l2_sqrt_expanded'], got 'cosine'");
+        EXPECT_TEXT("ValueError: mojolearn: metric must be one of ['euclidean', 'l2_expanded', 'l2_sqrt_expanded'], got 'cosine'");
         OK(mojolearn_member_free(family, state));
     }
 
@@ -442,7 +445,7 @@ static void named_case(void) {
         OK(mojolearn_estimator_new_named(MOJOLEARN_EST_RIDGE, 1, k, kk, bnn, NULL, NULL, NULL, &family, &state));
         REFUSED(mojolearn_member_fit(family, state, rx, 3, 2, MOJOLEARN_DTYPE_F32, ry, 3, 1, MOJOLEARN_DTYPE_F32, NULL, 0, MOJOLEARN_DTYPE_F32, 0,
                                      0, 0, NULL, 0, 0, 0, 0, NULL, NULL, NULL, NULL, NULL, NULL), "Ridge(alpha=-1.0).fit");
-        EXPECT_TEXT("alpha must be non-negative, got -1.0");
+        EXPECT_TEXT("ValueError: alpha must be non-negative, got -1.0");
         OK(mojolearn_member_free(family, state));
     }
 
@@ -482,13 +485,13 @@ static void named_case(void) {
         double cnn[2] = {1, 0};
         REFUSED(mojolearn_estimator_new_named(MOJOLEARN_EST_RANDOMFORESTCLASSIFIER, 2, ck, ckk, cnn, NULL, NULL, NULL, &family, &state),
                 "RandomForestClassifier(oob_score=True, bootstrap=False)");
-        EXPECT_TEXT("oob_score=True requires bootstrap=True");   /* construct stage, as the Python constructor */
+        EXPECT_TEXT("ValueError: oob_score=True requires bootstrap=True");   /* construct stage, as the Python constructor */
         const char *rk[1] = {"max_samples"};
         int64_t rkk[1] = {MOJOLEARN_VALUE_FLOAT};
         double rnn[1] = {1.5};
         REFUSED(mojolearn_estimator_new_named(MOJOLEARN_EST_RANDOMFORESTREGRESSOR, 1, rk, rkk, rnn, NULL, NULL, NULL, &family, &state),
                 "RandomForestRegressor(max_samples=1.5)");
-        EXPECT_TEXT("max_samples=1.5 is outside (0, 1]");
+        EXPECT_TEXT("ValueError: max_samples=1.5 is outside (0, 1]");
     }
 }
 
@@ -889,7 +892,7 @@ static void core_admit_case(void) {
     REFUSED(mojolearn_member_fit(family, state, fx, n, d, MOJOLEARN_DTYPE_F32, bad, n, 1, MOJOLEARN_DTYPE_F64, NULL, 0,
                                  MOJOLEARN_DTYPE_F32, MOJOLEARN_CLASSES_LABELS, 0, 0, NULL, 0, 0, 0, 0, NULL, NULL, NULL,
                                  NULL, NULL, NULL), "a continuous label");
-    EXPECT_TEXT("Unknown label type: continuous. Maybe you are trying to fit a classifier, which expects discrete "
+    EXPECT_TEXT("ValueError: Unknown label type: continuous. Maybe you are trying to fit a classifier, which expects discrete "
                 "classes on a regression target with continuous values.");
     bad[3] = NAN;
     REFUSED(mojolearn_member_fit(family, state, fx, n, d, MOJOLEARN_DTYPE_F32, bad, n, 1, MOJOLEARN_DTYPE_F64, NULL, 0,
@@ -1030,7 +1033,7 @@ static void core_admit_case(void) {
         REFUSED(mojolearn_member_fit(family, state, fx, n, d, MOJOLEARN_DTYPE_F32, labels, n, 1, MOJOLEARN_DTYPE_F64, NULL,
                                      0, MOJOLEARN_DTYPE_F32, MOJOLEARN_CLASSES_LABELS, 0, 0, NULL, 0, 0, 0, 0, NULL, NULL,
                                      NULL, NULL, NULL, NULL), "RandomForestClassifier(max_features=2**53+1).fit");
-        EXPECT_TEXT("max_features=9007199254740993 is outside [1, 2]");
+        EXPECT_TEXT("ValueError: max_features=9007199254740993 is outside [1, 2]");
         OK(mojolearn_member_free(family, state));
     }
 }

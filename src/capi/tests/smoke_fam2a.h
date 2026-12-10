@@ -316,7 +316,7 @@ static void fam2a_weights_case(void) {
                                  n, 1, MOJOLEARN_DTYPE_F32, w, 0, MOJOLEARN_DTYPE_F32, 0, 0, 0, NULL, 0, 0, 0, 0, NULL, NULL,
                                  NULL, NULL, NULL, NULL),
             "SGDRegressor.fit with an empty sample_weight");
-    EXPECT_TEXT("sample_weight.shape == (0,), expected (12,)!");
+    EXPECT_TEXT("ValueError: sample_weight.shape == (0,), expected (12,)!");
     OK(mojolearn_member_free(family, state));
 }
 

@@ -50,7 +50,10 @@ the doors do.
 
 Fitted-state blocks (MEMBER_OP_EXPORT / MEMBER_OP_IMPORT), in index order:
   StandardScaler: 0 `MEMBER_BLOCK_SCALARS` float64 [n_features_in_, seen kind
-  (core/scaler_core.mojo SCALER_SEEN_*), seen scalar]; 1 `SCALER_BLOCK_STATS`
+  (core/scaler_core.mojo SCALER_SEEN_*), seen scalar, the fit's with_mean,
+  the fit's with_std] (five words exported; an import takes five, or the
+  first three of a state saved before the flags, which then takes the
+  state's own); 1 `SCALER_BLOCK_STATS`
   (MEMBER_BLOCK_FAMILY) float32 3 x features (mean_, var_, scale_); 2
   `SCALER_BLOCK_SEEN` float32 1 x features (the per-feature seen counts or
   weights; 1 x 0 for a scalar seen kind); 3 `SCALER_BLOCK_COUNTS` int64 1 x

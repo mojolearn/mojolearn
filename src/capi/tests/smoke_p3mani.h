@@ -396,7 +396,7 @@ static void p3m_tsne_case(void) {
     state = 0;
     OK(p3m_tsne(1, wide, 3, &family, &state));
     REFUSED(p3m_fit(family, state, NULL, MOJOLEARN_DTYPE_F32, 0), "TSNE init array of 3 columns");
-    EXPECT_TEXT("mojolearn TSNE: an init array must have shape (12, 2), got (12, 3)");
+    EXPECT_TEXT("ValueError: mojolearn TSNE: an init array must have shape (12, 2), got (12, 3)");
     OK(mojolearn_member_free(family, state));
 }
 

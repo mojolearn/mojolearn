@@ -190,7 +190,7 @@ static void svm_fp_save_walk(const char *est, int64_t family, int64_t state, int
                                              cols, dtype, classes);
         if (i == last) {
             REFUSED(rc, "the RESTORE of a fingerprint state without its fitted rows");
-            EXPECT_TEXT("member ABI: a fingerprint-kernel SVC state imports its fitted fingerprint rows (block "
+            EXPECT_TEXT("ValueError: member ABI: a fingerprint-kernel SVC state imports its fitted fingerprint rows (block "
                         "FAMILY+7, by name) before MEMBER_IMPORT_DONE; save does not store a model fitted with "
                         "kernel='tanimoto' or 'minmax': keep the fingerprints and call fit again");
         } else {

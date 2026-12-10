@@ -3052,6 +3052,15 @@ def member_host_call_result(plan: MemberPlan, record: MemberSchemaRecord, operat
     # a size, kept below as a rows x 0 field; 0 stays "not sized" and is refused. One compare for every other call
     var zero_width = ask.out_cols == MEMBER_COLS_ZERO_WIDTH and rows > 0 and method.size_rule != SCHEMA_SIZE_SQUARE
     if (rows <= 0 or ask.out_cols <= 0) and not zero_width:
+        # audit fix-hand: an UNFITTED state's OUTPUTS answers no columns (a k-NN classifier sizes predict_proba by its
+        # fitted classes; with a state and no fit it answers the call's 0), so its RESULT call was refused as "not
+        # sized" where Python refused it as not fitted: the state's own fitted check (its shape read, the export's
+        # words) is asked first and a NotFittedError stands. Refusal path only: nothing on a sized call
+        try:
+            _ = member_host_shape(plan, call.state, record.mask, record.kind, record.fitted_shape)
+        except error:
+            if String(error).startswith("NotFittedError"):
+                raise error^
         raise Error("NotImplementedError: mojolearn core C API: " + e.name + "." + method.name + "'s member does not "
             + "size this call's output (its OUTPUTS answers no rows for it): pass its dsts")
     var dtype = ask.out_dtype

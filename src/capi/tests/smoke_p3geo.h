@@ -435,13 +435,13 @@ static void p3geo_ordinary_case(void) {
     p3geo_array(&k0, "y", ys, 24);
     p3geo_array(&k0, "z", zs, 24);
     REFUSED(p3geo_new(MOJOLEARN_EST_ORDINARYKRIGING, &k0, &family, &state), "a scalar x");
-    EXPECT_TEXT("mojolearn: x must be 1-D, got 0-D shape ()");
+    EXPECT_TEXT("ValueError: mojolearn: x must be 1-D, got 0-D shape ()");
     p3geo_named k2 = {0};
     p3geo_put(&k2, "x", MOJOLEARN_VALUE_ARRAY, 2.0, 24, NULL, xs);
     p3geo_array(&k2, "y", ys, 12);
     p3geo_array(&k2, "z", zs, 12);
     REFUSED(p3geo_new(MOJOLEARN_EST_ORDINARYKRIGING, &k2, &family, &state), "a 2-D x");
-    EXPECT_TEXT("mojolearn: x must be 1-D, got 2-D shape (12, 2)");
+    EXPECT_TEXT("ValueError: mojolearn: x must be 1-D, got 2-D shape (12, 2)");
 }
 
 static void p3geo_moving_window_case(void) {

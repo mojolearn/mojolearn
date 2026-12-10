@@ -255,7 +255,7 @@ static void sp2_agglo_case(void) {
     REFUSED(sp2_call(f2, s2, MOJOLEARN_OP_FIT, MOJOLEARN_CONFORMANCE_X, SP2_N, SP2_D, MOJOLEARN_DTYPE_F32, small,
                      SP2_N - 1, 0, NULL), "a connectivity of another shape");
     char want[96];
-    snprintf(want, sizeof want, "Wrong shape for connectivity matrix when X has %d samples", SP2_N);
+    snprintf(want, sizeof want, "ValueError: Wrong shape for connectivity matrix when X has %d samples", SP2_N);
     EXPECT_TEXT(want);
     OK(mojolearn_member_free(f1, s1));
     OK(mojolearn_member_free(f2, s2));
