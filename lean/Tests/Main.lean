@@ -1167,9 +1167,9 @@ def mcRefs (c : MCase) (what : String) (refs names : J) : IO (Except String Valu
       | Option.none => return .error s!"{what}: refs: {ref} is no state of this case"
   return .ok (.estimators (names.items.map J.text) items)
 
-/-- Version 2 `dict` (mc_value_dict): a dict value as the adapter's map (the C file lays it out as MOJOLEARN_VALUE_DICT:
-text keys joined, a text value after the record separator; numeric keys as numbers). A dict_texts item that is not
-empty is a text value, every other value its number. -/
+/-- Version 2 `dict` (mc_value_dict): a dict value as the adapter's map (the C file sends it as ONE TREE, a DICT node of
+its (key, value) pairs; the core decodes it, lane del2 after core-audit3 C3). A dict_texts item that is not empty is a
+text value, every other value its number. -/
 def mcDict (v : J) : Value :=
   let keys := (v.get "dict_keys").items.map J.text
   let nums := (v.get "dict_numbers").items.map fun j => (j.number?).getD (0.0 / 0.0)

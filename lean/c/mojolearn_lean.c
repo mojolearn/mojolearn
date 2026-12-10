@@ -58,7 +58,7 @@
  * LANE ADAPTERS-THIN (2026-12-09, ABI 15; capi/mojolearn_core.h "lane adapters-thin"): THE CORE DECIDES. One nested
  * RESULT reader (ml_result_read: mojolearn_result_form, the public names, "@nesting") answers every RESULT: a list form
  * method answer, a container attribute (MOJOLEARN_PRESENT_RESULT), a function output the core cut or listed, a CSR. Every
- * construction ARRAY is LENT (no size rule), explicit folds and a dict holding None are TREE values, digest(value) is
+ * construction ARRAY is LENT (no size rule), explicit folds and every dict (lane del2) are TREE values, digest(value) is
  * ONE TREE (no structure encoder), a rank-3 X is its strided descriptor (no X_STEPS), a named estimator list goes with
  * the names given. Deleted: ml_lean_split, the structure encoder, the folds words, ml_reserved_field, the lent names.
  *
@@ -1460,76 +1460,8 @@ static const char *ml_tree_walk(ml_tree *t, b_lean_obj_arg v, const char *key) {
     }
 }
 
-/* The DICT encoding of a Value.map of scalar keys and values, or 0 when it is no such map (it then goes as a TREE).
- * -1: refused (t_err). */
-static int ml_pack_dict(ml_pack *pk, int64_t i, b_lean_obj_arg a, ml_scratch *sc, const char *key) {
-    size_t n = lean_array_size(a);
-    int text_keys = 1, num_keys = 1, text_values = 0;
-    for (size_t j = 0; j < n; j++) {
-        lean_object *p = lean_array_get_core(a, j);
-        unsigned kt = lean_obj_tag(lean_ctor_get(p, 0));
-        unsigned vt = lean_obj_tag(lean_ctor_get(p, 1));
-        if (kt != V_TEXT) text_keys = 0;
-        if (kt != V_INT && kt != V_FLOAT) num_keys = 0;
-        if (vt == V_TEXT) text_values = 1;
-        /* (lane adapters-thin, row 30: a dict holding None goes as a TREE, its None a NONE node; no NONE_NAN here) */
-        else if (vt != V_INT && vt != V_FLOAT && vt != V_BOOL) return 0;
-    }
-    if (n == 0 || (!text_keys && !num_keys) || (text_values && !text_keys)) return 0;
-    double *vals = (double *)ml_salloc(sc, (num_keys ? 2 : 1) * n * sizeof(double));
-    if (vals == NULL) return (ml_fail("out of memory"), -1);
-    double *values = num_keys ? vals + n : vals;
-    size_t tbytes = 2;
-    for (size_t j = 0; j < n; j++) {
-        lean_object *p = lean_array_get_core(a, j);
-        lean_object *k = lean_ctor_get(p, 0), *v = lean_ctor_get(p, 1);
-        if (text_keys) {
-            if (!ml_text_ok(lean_ctor_get(k, 0))) return (ml_fail("%s: a key holding a NUL byte", key), -1);
-            tbytes += lean_string_size(lean_ctor_get(k, 0)) + 1;
-        } else {
-            vals[j] = lean_obj_tag(k) == V_INT ? (double)(int64_t)lean_ctor_get_uint64(k, 0) : lean_ctor_get_float(k, 0);
-        }
-        switch (lean_obj_tag(v)) {
-            case V_INT: values[j] = (double)(int64_t)lean_ctor_get_uint64(v, 0); break;
-            case V_FLOAT: values[j] = lean_ctor_get_float(v, 0); break;
-            case V_BOOL: values[j] = lean_ctor_get_uint8(v, 0) ? 1.0 : 0.0; break;
-            default: {  /* a TEXT value: NaN in the numbers, its text after the record separator */
-                values[j] = NAN;
-                if (!ml_text_ok(lean_ctor_get(v, 0))) return (ml_fail("%s: a value holding a NUL byte", key), -1);
-                tbytes += lean_string_size(lean_ctor_get(v, 0)) + 1;
-            }
-        }
-    }
-    pk->kinds[i] = MOJOLEARN_VALUE_DICT;
-    pk->integers[i] = (int64_t)n;
-    pk->tuples[i] = vals;
-    if (text_keys) {
-        char *t = (char *)ml_salloc(sc, tbytes);
-        if (t == NULL) return (ml_fail("out of memory"), -1);
-        size_t off = 0;
-        for (size_t j = 0; j < n; j++) {
-            lean_object *s = lean_ctor_get(lean_ctor_get(lean_array_get_core(a, j), 0), 0);
-            if (j) t[off++] = ML_SEP;
-            memcpy(t + off, lean_string_cstr(s), lean_string_size(s) - 1);
-            off += lean_string_size(s) - 1;
-        }
-        if (text_values) {
-            t[off++] = '\x1e';
-            for (size_t j = 0; j < n; j++) {
-                lean_object *v = lean_ctor_get(lean_array_get_core(a, j), 1);
-                if (j) t[off++] = ML_SEP;
-                if (lean_obj_tag(v) == V_TEXT) {
-                    lean_object *s = lean_ctor_get(v, 0);
-                    memcpy(t + off, lean_string_cstr(s), lean_string_size(s) - 1);
-                    off += lean_string_size(s) - 1;
-                }
-            }
-        }
-        t[off] = '\0';
-        pk->texts[i] = t;
-    }
-    return 1;
-}
+/* (Deleted, lane del2 after core-audit3 C3: ml_pack_dict, 70 lines, the DICT encoding of a Value.map of scalar keys
+ * and values; every map goes as one TREE and the core decodes it.) */
 
 /* a non-empty Value.list / .tuple of tensors only (TENSORS) */
 static int ml_all_tensors(b_lean_obj_arg v) {
@@ -1702,18 +1634,15 @@ static const char *ml_pack_values(ml_pack *pk, b_lean_obj_arg pairs, int constru
                 }
                 break;
             }
-            case V_MAP: {
-                int d = ml_pack_dict(pk, (int64_t)i, lean_ctor_get(v, 0), sc, key);
-                if (d < 0) return t_err;
-                if (d > 0) break;
-                /* a map of nested values: one TREE */
-            }
-            /* fall through */
+            /* a map goes as ONE TREE like any nested value: the core decodes a flat dict of numbers / true / false
+             * under all-text or all-number keys as the DICT, and a text-valued one where a param reads a DICT (lane
+             * core-audit3 C3; deleted, lane del2: this file's ml_pack_dict, the DICT-or-TREE choice) */
+            case V_MAP:
             case V_TREE:
             case V_FOLDS:  /* (lane adapters-thin, rows 7, 8: explicit folds are a TREE; the core recognises them) */
             case V_LIST:
             case V_TUPLE: {
-                if (tag != V_MAP && ml_all_tensors(v)) {
+                if (ml_all_tensors(v)) {  /* (a LIST / TUPLE only) */
                     /* a list of session tensors: TENSORS, the count and the ids (ABI 13) */
                     lean_object *a = lean_ctor_get(v, 0);
                     size_t m = lean_array_size(a);
