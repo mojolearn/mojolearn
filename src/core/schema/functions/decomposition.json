@@ -5,6 +5,7 @@
   "functions": [
     {
       "name": "lu_factor",
+      "python_kept": {"name": "LUPair", "tuple": ["lu", "piv"]},
       "doc": "LU factorization of a square matrix with partial pivoting (scipy.linalg.lu_factor): lu holds the unit lower-triangular L (diagonal not stored) and U, piv the 0-based row interchanges. A zero pivot is kept; its diagonal number is the field singular (Python warns). The RESULT is Python's pair: pass its handle to lu_solve as lu_and_piv (it keeps what Python's pair keeps for lu_solve's refinement or device solve).",
       "signature": ["a", "*", "numeric_mode", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -30,6 +31,7 @@
     {
       "name": "lu_solve",
       "python_required": ["lu_and_piv"],
+      "python_unpack": {"param": "lu_and_piv", "arrays": ["lu", "piv"]},
       "doc": "Solve a x = b (trans 0) or a^T x = b (trans 1 or 2) from lu_factor's pair (scipy.linalg.lu_solve): lu_and_piv is lu_factor's RESULT handle (the same refinement or device solve as Python's lu_factor -> lu_solve chain); a plain (lu, piv) tuple is given as the arrays lu and piv (Python's plain tuple: no refinement). A zero pivot gives 0 in that component of x.",
       "signature": ["lu_and_piv", "b", "*", "lu", "piv", "trans", "numeric_mode", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -69,7 +71,7 @@
       ],
       "outputs": [
         {"name": "x", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The solution, of b's shape."},
-        {"name": "singular", "kind": "data", "dtype": "I64", "shape": "[...]", "entry": true, "doc": "0, or the first exactly zero diagonal's number (Python's RuntimeWarning); a rank-0 int64 field."}
+        {"name": "singular", "kind": "data", "dtype": "I64", "shape": "[...]", "entry": true, "python_hidden": true, "doc": "0, or the first exactly zero diagonal's number (Python's RuntimeWarning, the call's notice); a rank-0 int64 field. Python returns x alone (numpy.linalg.solve's form)."}
       ],
       "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
     },

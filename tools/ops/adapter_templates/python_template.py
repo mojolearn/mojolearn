@@ -100,8 +100,9 @@ PROTOCOLS = {"len": "__len__", "iter": "__iter__", "getitem": "__getitem__", "ca
 FUNCTION_OUTPUT_FORMS = ("split_ends", "state_family", "python_in", "result_word", "optional", "given_param",
                          "handle_family", "text", "python_namedtuple",
                          "python_hidden")  # (lane owed-py: an output Python's answer leaves out, solve's singular)
-#: (lane owed-py: "python_kept", a tuple of outputs keeping the call's RESULT: lu_factor's pair)
-FUNCTION_FORMS = ("python_zip", "python_bunch", "python_kept")
+#: (lane owed-py: "python_kept", a tuple of outputs keeping the call's RESULT: lu_factor's pair; "python_unpack", whose
+#: param given a kept tuple is sent as its RESULT handle: lu_solve's lu_and_piv)
+FUNCTION_FORMS = ("python_zip", "python_bunch", "python_kept", "python_unpack")
 # the operations whose call passes y (capi/mojolearn_core.h ABI 10: SCORE's y; a TRANSFORM's labels; a label
 # transformer's methods of y)
 Y_OPS = ("FIT", "PARTIAL_FIT", "SCORE", "TRANSFORM", "INVERSE_TRANSFORM")

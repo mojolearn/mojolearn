@@ -1004,6 +1004,12 @@ def same(got, want, tolerance):
     return True
 
 
+def _public_attrs(obj):
+    """An answer's instance attributes not starting with "_" (None when it has none)."""
+    d = {k: v for k, v in (getattr(obj, "__dict__", None) or {}).items() if not k.startswith("_")}
+    return d or None
+
+
 def same_twice(a, b):
     """Two answers of the same call are the same value (a process-state-free function answers the same bits twice):
     arrays of one dtype and shape with the same bytes; a TEXT, a number (the same float64 bits; NaN its own),
@@ -1017,8 +1023,10 @@ def same_twice(a, b):
     if isinstance(a, dict):
         return isinstance(b, dict) and list(a) == list(b) and all(same_twice(a[k], b[k]) for k in a)
     if isinstance(a, (list, tuple)):
+        # (lane owed-py: a kept answer's private `_held` RESULT is a new handle per call, like a state's: its public
+        # attributes are compared)
         return (isinstance(b, (list, tuple)) and len(a) == len(b) and all(same_twice(x, y) for x, y in zip(a, b))
-                and same_twice(getattr(a, "__dict__", None) or None, getattr(b, "__dict__", None) or None))
+                and same_twice(_public_attrs(a), _public_attrs(b)))
     if isinstance(a, (np.ndarray, np.generic)):
         x, y = np.asarray(a), np.asarray(b)
         if x.dtype != y.dtype or x.shape != y.shape:
@@ -1046,7 +1054,7 @@ def slot_of(path):
     return getattr(gf, "_F_" + "".join(ch if ch.isalnum() or ch == "_" else "_" for ch in path))
 
 
-def by_name(path, out):
+def by_name(path, out, wanted=()):
     """A function's return as {output name: value} for the expectations (lane A3-PYTHON: a function returns its
     outputs as the Python function does: one itself, several a tuple of those present, a result object by attribute):
     a tuple of every output is read by position; a shorter one holds the outputs present, in order."""
@@ -1073,9 +1081,21 @@ def by_name(path, out):
             d.setdefault(n, v)
         return d
     if isinstance(out, tuple):
-        return dict(zip(names, out))
-    if len(names) == 1:
-        return out
+        # (lane owed-py: a shorter tuple holds the outputs that exist for these values, in order: named by the outputs
+        # the case expects when they are as many, qr(mode='raw')'s (h, tau); was zipped from the first names)
+        present = [n for n in names if n in wanted]
+        return dict(zip(present if len(out) < len(names) and len(present) == len(out) else names, out))
+    bunch = slot.fn_forms.get("python_bunch")
+    if bunch and len(names) > 1:
+        # (lane owed-py: a tuple-bunch whose other fields do not exist for these values answers its one field itself,
+        # numpy's svd(compute_uv=False) S: that field is the one the case expects among the bunch's)
+        named = [n for n in bunch["tuple"] if n in wanted]
+        if len(named) == 1:
+            return {named[0]: out}
+    shown = [n for n in names if not slot.forms.get(n, {}).get("python_hidden")]
+    if len(names) == 1 or len(shown) == 1:
+        # (lane owed-py: one output Python shows, the others "python_hidden": solve's x)
+        return out if len(names) == 1 else {shown[0]: out}
     if isinstance(out, dict):
         return out
     if not isinstance(out, (str, bytes, list, int, float, complex, np.ndarray, np.generic)) and out is not None \
@@ -1112,12 +1132,20 @@ def test_function_cases(entry):
         if case.get("refusal"):
             refuses(lambda: call_function(fn, path, kwargs), case["refusal"])
             continue
-        out = by_name(path, call_function(fn, path, kwargs))
+        wanted = tuple(e["name"] for e in case.get("expect", []))
+        out = by_name(path, call_function(fn, path, kwargs), wanted)
         # a process-state function (the entry's twice false: set_numeric_profile answers the default it replaces) is
         # called once; the second call was made for every function and changed the process for the later cases
-        again = by_name(path, call_function(fn, path, kwargs)) if entry.get("twice") else None
+        again = by_name(path, call_function(fn, path, kwargs), wanted) if entry.get("twice") else None
         json_outputs = slot_of(path).json_outputs
         for expect in case.get("expect", []):
+            if slot_of(path).forms.get(expect["name"], {}).get("python_hidden"):
+                # lane owed-py (the manifest's "python_hidden": solve's singular): Python's answer leaves this output
+                # out (numpy's solve returns x; a singular matrix is the call's RuntimeWarning), so its expectation is
+                # LEFT with that reason, never passed silently; the other expectations of the case are checked
+                left.append("%s: %s is not in Python's answer (python_hidden)" % (case.get("source") or "",
+                                                                                  expect["name"]))
+                continue
             if isinstance(out, dict) and set(out) <= set(slot_of(path).out_names):
                 got = expected_of(out, expect["name"], path)
             elif isinstance(out, dict) and expect["name"] in out:

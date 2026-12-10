@@ -3115,6 +3115,49 @@ def _bunch_class(name, fields, methods=None):
     return cls
 
 
+class _HeldResult:
+    """Lane owed-py ("python_kept"): ONE RESULT handle a Python answer owns (lu_factor's pair keeps what lu_solve's
+    refinement or device solve reads: the core's RESULT, capi lu_solve "lu_and_piv is lu_factor's RESULT handle"),
+    freed once, when the answer dies. Not copied: a pickle or copy of the answer is its plain tuple (`_KeptResult`)."""
+    __slots__ = ("handle",)
+
+    def __init__(self, handle):
+        self.handle = handle
+
+    def __del__(self):
+        handle, self.handle = self.handle, 0
+        if handle:
+            try:
+                _result_free(handle)
+            except Exception:  # noqa: BLE001 (interpreter shutdown: the library may be gone; the process frees it)
+                pass
+
+
+class _KeptResult(tuple):
+    """Lane owed-py: the base of a "python_kept" answer: a tuple of its outputs (lu_factor's (lu, piv), as the old
+    package's _LUPair unpacked), the other outputs its attributes, the RESULT owned by `_held`. Given back to the
+    function that reads it (lu_solve's lu_and_piv) it is that RESULT handle (runtime `_function_call`). A pickle or a
+    copy is the plain tuple of its outputs (the handle is never copied: a plain pair solves without refinement)."""
+
+    def __reduce__(self):
+        return (tuple, (tuple(self),))
+
+
+_KEPT_CLASSES = {}
+#: the kept answer classes made so far (an exact type test: a caller's object never runs a hook here)
+_KEPT_TYPES = set()
+
+
+def _kept_class(name, fields):
+    """The "python_kept" class of `name` over `fields`, made once per name (its `_fields` name the tuple's items)."""
+    cls = _KEPT_CLASSES.get((name, fields))
+    if cls is None:
+        cls = type(name, (_KeptResult,), {"_fields": fields, "__module__": __name__})
+        _KEPT_CLASSES[(name, fields)] = cls
+        _KEPT_TYPES.add(cls)
+    return cls
+
+
 def _bunch_method(method, spec):
     """Lane old-python-core r2 F4: a tuple-bunch method that is ONE call of the core function spec["function"] over
     the bunch's own fields spec["arrays"] (lent as its first arrays, in order) and the arguments spec["carry"] the
@@ -6779,12 +6822,15 @@ class _Function:
                  "sizes_outputs",
                  # lane thin6-core (item 7, the read found it missing: `self.plain` below raised AttributeError at the
                  # first `_Function`): whether each output is a plain dst-written array, decided once in `resolve`
-                 "plain")
+                 "plain",
+                 # lane owed-py: the outputs the entry writes for some calls only (the manifest's "entry_omits"), and
+                 # whether the call reads "@present" for them (decided once in `resolve`)
+                 "omits", "omit_at")
 
     def __init__(self, path, types, result_object=False, json_outputs=(), lists=None,
                  list_outputs=None, sparse_outputs=(), star=None, result_class=None, texts=None, json_text=(),
                  states=None, ints_exact=(), follows=None, by_key=(), nested_outputs=(), python_result=None,
-                 forms=None, fn_forms=None, sizes_outputs=()):
+                 forms=None, fn_forms=None, sizes_outputs=(), omits=()):
         """ABI 11 (lane W2-GEN): `lists` {array: "list" | "named"} (an ARRAY LIST: the caller
         gives a sequence of arrays, or a dict of them for "named"; the key is repeated once per item, or
         "<array>.<name>"); `list_outputs` {output: the prefix of its fields} (lane adapters-thin: "<output>.", the core's
@@ -6824,6 +6870,8 @@ class _Function:
         # own {"python_zip": [outputs]} (a list of tuples of those outputs' items)
         self.forms = dict(forms or {})
         self.fn_forms = dict(fn_forms or {})
+        self.omits = frozenset(omits)
+        self.omit_at = ()
         self.result_type = None
         self.id = -1
         self.out_names = ()
@@ -6863,6 +6911,8 @@ class _Function:
                            and n not in self.states and n not in self.by_key and n not in self.sizes_outputs
                            and n not in self.nested_outputs  # (lane thin6-core: the core nests it in the RESULT)
                            for n in names)
+        # lane owed-py: the positions of the outputs the entry may leave out (empty for almost every function)
+        self.omit_at = tuple(k for k, n in enumerate(names) if n in self.omits)
         if self.result_object and names:
             # the Python function returns one result object: its outputs as attributes (made once here)
             self.result_type = collections.namedtuple(re.sub(r"\W", "_", self.path) + "_result", names, rename=True)
@@ -6939,7 +6989,12 @@ def _function_call(f, arrays, values, outs=()):
         raise _exception(f.refused)
     given = {name: obj for name, obj in outs if obj is not None}
     named = _Named()
+    # lane owed-py ("python_unpack": lu_solve's lu_and_piv): a kept tuple (lu_factor's pair, `_kept_class`) given as that
+    # param is its RESULT handle, by exact type; only such a function pays the one test
+    unpack = f.fn_forms.get("python_unpack")
     for key, v, dflt in values:
+        if unpack is not None and key == unpack["param"] and type(v) in _KEPT_TYPES:
+            v = v._held.handle
         if v is not dflt:
             if key in f.ints_exact and isinstance(v, (list, tuple)) and v \
                     and all(_is_int(e) and not _is_bool(e) for e in v):
@@ -7091,6 +7146,14 @@ def _function_call(f, arrays, values, outs=()):
         # "@present". (audit fix-py-conf, CARE: the "@present" probe is made only for a NaN scalar, at most once per
         # call; it was made on every call that answered a RESULT, where the sizing already says which arrays exist)
         present = None
+        if f.omit_at and result.value and not per_key:
+            # lane owed-py (the manifest's "entry_omits": lfilter / sosfilt zf, rank_genes_groups pts_rest, lu_factor's
+            # a): the entry writes such an output for some calls only; the core marks it absent in "@present"
+            # (core/function_call.mojo FunctionOutputSpec.entry_may_omit). One probe per call of such a function only
+            present = _present_of(result.value, no) or b"\x01" * no
+            for k in f.omit_at:  # driver-loop: over the function's entry-omitted outputs (one to three)
+                if not present[k]:
+                    s_dtypes[k] = -1  # absent: not read below, left out of the answer as a `when` output is
         for k in range(no if not per_key else 0):
             gone = False
             if f.out_kinds[k] == OUTPUT_KIND_SCALAR and s_dtypes[k] >= 0 and result.value \
@@ -7136,13 +7199,20 @@ def _function_call(f, arrays, values, outs=()):
                     outputs[k] = _json.loads(_result_bytes(result.value, f.out_names[k]).rstrip(b"\0")
                                              .decode("utf-8"))
                 else:
-                    try:
-                        outputs[k] = _result_field(result.value, f.out_names[k])
-                    except _CoreKeyError:
-                        # (lane fix-py-conf: an output the call's RESULT does not hold is not answered for these
-                        # values, None, as "@present" says where the core adds it: linalg.svd's U for
-                        # compute_uv=False. Error path only: no probe when the field is there)
-                        outputs[k] = None
+                    # (lane owed-py, audit fix-py-conf: the catch-all that read a field the RESULT lacks as None is
+                    # deleted. An output that does not exist for these values is the core's statement: its sizing
+                    # dtype -1 (a "when"), or "@present" 0 for an entry-omitted one (above); any other missing field is
+                    # a core omission and raises the core's KeyError)
+                    outputs[k] = _result_field(result.value, f.out_names[k])
+        kept = f.fn_forms.get("python_kept")
+        if kept and result.value:
+            # lane owed-py ("python_kept": lu_factor's pair): the RESULT stays alive, owned by the answer from here on
+            # (freed once when it dies: `_HeldResult`), so lu_solve given the pair solves on what it keeps (the
+            # refinement's A, the device factor), as the old package's _LUPair did
+            held_result = _HeldResult(result.value)
+            result.value = 0
+        else:
+            held_result = None
     finally:
         if result.value:
             _result_free(result.value)
@@ -7209,6 +7279,8 @@ def _function_call(f, arrays, values, outs=()):
                 # the sentinel test deleted: the core answers the output absent, "@present" 0, read as None above)
                 drop.add(by[word])
             # (Deleted, lane thin6-core item 1: the "python_fields" dict; the core answers the mapping by name)
+            if form.get("python_hidden"):
+                drop.add(k)  # lane owed-py: Python's answer leaves it out (solve's singular: numpy returns x)
             nt = form.get("python_namedtuple")
             if nt and outputs[k] is not None:
                 # (lane old-python-core) a fixed-length output as Python's named tuple of floats (scipy's
@@ -7220,17 +7292,38 @@ def _function_call(f, arrays, values, outs=()):
         s_dtypes = [s_dtypes[k] for k in keep]
         names = tuple(names[k] for k in keep)
         no = len(keep)
+    if held_result is not None:
+        # lane owed-py ("python_kept" {"name", "tuple"}: lu_factor's pair, the old package's _LUPair): a tuple of these
+        # outputs (lu, piv) that owns the RESULT, the other present outputs its attributes (singular, pair, a)
+        spec = f.fn_forms["python_kept"]
+        by = {names[k]: outputs[k] for k in range(no)
+              if not (outputs[k] is None and s_dtypes[k] < 0)}
+        obj = _kept_class(spec["name"], tuple(spec["tuple"]))(by.get(n) for n in spec["tuple"])
+        for n, v in by.items():  # driver-loop: over the function's outputs (a handful)
+            if n not in spec["tuple"]:
+                obj.__dict__[n] = v.item() if getattr(v, "ndim", 1) == 0 else v
+        obj.__dict__["_held"] = held_result
+        return obj
     bunch = f.fn_forms.get("python_bunch")
     if bunch:
         # lane wiring-core (parity-main G08 W3, "python_bunch" {"name", "tuple"}): scipy's tuple-bunch result
         # (KstestResult): a tuple of the named fields, every output also an attribute, `_asdict()`; layout only
         values_by = {names[k]: (outputs[k].item() if getattr(outputs[k], "ndim", 1) == 0 else outputs[k])
                      for k in range(no)}
+        # lane owed-py (numpy's SVDResult / QRResult, the old package's linalg.svd / qr): the bunch is the answer only
+        # while all its fields exist for these values. When ONE of them is left, that one itself is the answer
+        # (svd(compute_uv=False) returns S, qr(mode='r') R; was a tuple of (None, S, None)); when none is, the plain
+        # tuple of the outputs that exist (qr(mode='raw')'s (h, tau)), below
+        absent = {names[k] for k in range(no) if outputs[k] is None and s_dtypes[k] < 0}
+        left = [n for n in bunch["tuple"] if n not in absent] if absent else bunch["tuple"]
+        if len(left) == 1 and len(bunch["tuple"]) > 1:
+            return values_by[left[0]]
+    if bunch and len(left) == len(bunch["tuple"]):
         methods = bunch.get("methods")
         cls = _bunch_class(bunch["name"], tuple(bunch["tuple"]), methods)
         obj = cls(*[values_by.get(n) for n in bunch["tuple"]])
         for n, v in values_by.items():
-            if n not in bunch["tuple"]:
+            if n not in bunch["tuple"] and n not in absent:  # (lane owed-py: an absent output is no attribute)
                 object.__setattr__(obj, n, v)
         if methods:
             # (lane old-python-core r2 F4) the call's own arguments a method passes again (TtestResult's
