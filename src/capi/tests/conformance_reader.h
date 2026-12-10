@@ -25,6 +25,7 @@
 #ifndef MOJOLEARN_CONFORMANCE_READER_H
 #define MOJOLEARN_CONFORMANCE_READER_H
 
+#include <errno.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -37,6 +38,7 @@ typedef struct {
     int64_t next;    /* the node after this one's subtree */
     int64_t integer;
     double number;
+    char *wide;      /* i beyond int64: its digits (integer then has no exact value; cr_int / cr_integer refuse it) */
     char *text;      /* s: the unescaped text; o: unused */
     char *key;       /* the key of an object's entry (NULL elsewhere) */
 } cr_node;
@@ -141,8 +143,13 @@ static int64_t cr_value(cr_record *r, char **at, char *end, const char *key, con
     switch (tok[0]) {
     /* an int of any size (the format's ints are Python's): `number` is its nearest double read from the digits (equal
        to (double)integer within int64), so an int beyond int64 (a scale of 2^121) compares whole as a number; strtoll
-       saturates `integer` there, which only int64 readers (counts, ids) take */
-    case 'i': r->nodes[me].integer = strtoll(tok + 1, NULL, 10); r->nodes[me].number = strtod(tok + 1, NULL); break;
+       saturates `integer` there, so the node keeps its digits in `wide` and the int64 readers refuse it in words */
+    case 'i':
+        errno = 0;
+        r->nodes[me].integer = strtoll(tok + 1, NULL, 10);
+        if (errno == ERANGE) r->nodes[me].wide = cr_unescape(tok + 1, len - 1);
+        r->nodes[me].number = strtod(tok + 1, NULL);
+        break;
     case 'd': r->nodes[me].number = strtod(tok + 1, NULL); break;
     case 's': r->nodes[me].text = cr_unescape(tok + 1, len - 1); r->nodes[me].count = (int64_t)strlen(r->nodes[me].text); break;
     case 'a': case 'o': {
@@ -278,8 +285,20 @@ static int64_t cr_get(const cr_record *r, int64_t node, const char *key) {
     return -1;
 }
 
+/* an 'i' node's int64. An int beyond int64 has no exact int64 (strtoll saturated it): a count, id, index, seed or
+   integer element read from it would be a clamped value, so the reader refuses it in words and stops (exit 2, as for
+   a malformed file); a number reader (cr_num / cr_number) takes its nearest double instead */
+static int64_t cr_exact_int(const cr_record *r, int64_t node) {
+    if (r->nodes[node].wide) {
+        fprintf(stderr, "conformance_reader: the stated integer %s is beyond int64; this reader has no exact int64 "
+                        "form of it\n", r->nodes[node].wide);
+        exit(2);
+    }
+    return r->nodes[node].integer;
+}
+
 static int64_t cr_int(const cr_record *r, int64_t node) {
-    return node < 0 ? 0 : (r->nodes[node].kind == 'i' ? r->nodes[node].integer : (int64_t)r->nodes[node].number);
+    return node < 0 ? 0 : (r->nodes[node].kind == 'i' ? cr_exact_int(r, node) : (int64_t)r->nodes[node].number);
 }
 static double cr_num(const cr_record *r, int64_t node) { return node < 0 ? 0.0 : r->nodes[node].number; }
 static const char *cr_str(const cr_record *r, int64_t node) {
@@ -289,6 +308,7 @@ static const char *cr_str(const cr_record *r, int64_t node) {
 static void cr_free(cr_record *r) {
     for (int64_t i = 0; i < r->n_nodes; i++) {
         free(r->nodes[i].text);
+        free(r->nodes[i].wide);
         free(r->nodes[i].key);
     }
     free(r->nodes);
@@ -321,7 +341,7 @@ static inline double cr_number(const cr_record *r, int64_t node) {
 static inline int64_t cr_integer(const cr_record *r, int64_t node) {
     if (node < 0) return 0;
     switch (r->nodes[node].kind) {
-    case 'i': return r->nodes[node].integer;
+    case 'i': return cr_exact_int(r, node);
     case 't': return 1;
     case 'f': return 0;
     default: return (int64_t)cr_number(r, node);
