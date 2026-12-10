@@ -170,7 +170,9 @@ struct CausalPlanStore(Defaultable, Movable):
         self.free = List[Int]()
 
 
-comptime _STORE = SharedSlot[CausalPlanStore, "MojolearnCausalNestedPlansV1", 2]
+# Name V2 with version 2 (lane lock-fix2, 2026-12-10): the name said V1 at version 2; they move together
+# (core/shared_slot.mojo THE RULE, tools/ops/check_hand_numbers.py). Layout unchanged.
+comptime _STORE = SharedSlot[CausalPlanStore, "MojolearnCausalNestedPlansV2", 2]
 #: the entry field of a handle (generation * _SPAN + index + 1): a handle stays below 2^53, exact in a float64 word
 comptime _SPAN = 1048576
 
