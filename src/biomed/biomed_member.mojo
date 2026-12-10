@@ -74,6 +74,7 @@ from survival.cox_tv import (
 # start-stop concordance (COX_OUT_TV_CINDEX)
 from combat.combat_work import CombatSpec
 from combat.combat import CombatModel, combat_fit, combat_transform_blocks, COMBAT_SCALAR_WORDS
+from combat.combat import combat_layout  # lane owed-core: the unfitted sizing reads the fit's own layout
 
 comptime BIOMED_KIND_COX_TV = 0
 comptime BIOMED_KIND_COMBAT = 1
@@ -575,13 +576,20 @@ def _biomed_member(operation: Int, address: Int) raises -> Int:
             # lane fix-csmoke (round 1: csmoke_a.biomed_combat_walk, cases2_biomed_combat_row_alone: fit_transform
             # refused "a ComBat member has no operation 8"): THE FIT OUTPUT's width before the fit, from the NEW words
             # and the coming table's columns: every column but the batch column and the covariate columns
-            # (combat/combat.mojo `_layout`: the features, in table order), float32. A layout the fit refuses (no
-            # feature column, a column given two roles) keeps its words at the fit
-            var width = call[].x.cols - 1 - Int(slot[].params[7]) - Int(slot[].params[8])
-            if width > 0:
-                call[].out_cols = width
-                call[].out_dtype = MEMBER_F32
-                return 0
+            # (combat/combat.mojo `combat_layout`: the features, in table order), float32. Lane owed-core
+            # (fix-csmoke-AUDIT doubt): the width is the fit's OWN layout of these columns, so a layout the fit
+            # refuses (a column given two roles, a role outside the table, no feature column) is refused HERE in
+            # ComBat's words; the count `cols - 1 - n_cat - n_cont` sized a duplicated role's table one column too
+            # narrow and the call was refused at the output buffer's check. Once per sizing: one pass over the columns
+            # owed-core audit: the fit's ORDER (combat/combat.mojo `combat_fit`: at least two subjects, then the finite
+            # scan, then the layout); the sizing knows the rows (not the data), so the subjects' words come first here
+            # too. One compare per sizing
+            if call[].x.rows < 2:
+                raise Error("ValueError: ComBat: at least two subjects are needed")
+            var layout = combat_layout(_combat_spec(slot), call[].x.cols)
+            call[].out_cols = len(layout.features)
+            call[].out_dtype = MEMBER_F32
+            return 0
         if not slot[].fitted:
             member_unsupported(_name(kind), operation)
         call[].out_cols = 1 if kind == BIOMED_KIND_COX_TV else Int(slot[].blocks[0][0])

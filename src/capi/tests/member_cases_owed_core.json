@@ -1,0 +1,62 @@
+{
+  "source": "lane owed-core (2026-12-10): the member cases of the core items owed by the audits of fix-round2, fix-conv-ab and fix-csmoke (briefs-20261210/owed-core.md). Item 1 (accuracy_score's continuous words) is in capi/tests/function_conformance_metrics.json; item 3 (the CPU route's work address) is a native check (checks/native_tests/lock_foreign_threads_check.mojo test_cpu_route_work_address): neither is a member call's answer.",
+  "cases": [
+    {"name": "classes_per_output_knn",
+     "fixture": "scikit-learn KNeighborsClassifier on a 2-D y (sklearn/neighbors/_classification.py: classes_ is a list, np.unique of each column): six rows in two groups, output 0 the labels 10 / 20 by group, output 1 the labels 1, 2, 3 within each group. classes_ answers one list per output (core/member_schema_run.mojo SCHEMA_ATTR_LABELS, the multi-output form a fit on class codes now answers too, lane owed-core item 2), n_classes_per_output_ the two counts",
+     "estimator": "KNeighborsClassifier", "construct": [{"param": "n_neighbors", "kind": "int", "value": 1}],
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 6, "cols": 1, "data": [0, 1, 2, 10, 11, 12]},
+                                    {"key": "y", "dtype": "F64", "rows": 6, "cols": 2, "data": [10, 1, 10, 2, 10, 3, 20, 1, 20, 2, 20, 3]}]},
+       {"attribute": "classes_", "expect": [{"of": "0", "values": [10, 20]}, {"of": "1", "values": [1, 2, 3]}]},
+       {"attribute": "n_classes_per_output_", "expect": [{"of": "n_classes_per_output_", "values": [2, 3]}]},
+       {"method": "predict", "arrays": [{"key": "X", "dtype": "F32", "rows": 6, "cols": 1, "data": [0, 1, 2, 10, 11, 12]}],
+        "expect": [{"values": [10, 1, 10, 2, 10, 3, 20, 1, 20, 2, 20, 3]}]}
+     ]},
+    {"name": "classes_per_output_knn_codes",
+     "fixture": "owed-core audit (item 2): the same k-NN fit on CLASS CODES (classes given, int32 y rows x 2): scikit-learn and the old package fit a 2-D integer y, each column's unique values its classes; the member refused it ('needs each output's class count'). The core encodes each output as labels (core/member_host_door.mojo, as MultiOutputClassifier reads several outputs of codes). Output 1 holds codes 0 and 2 only: its classes are [0, 2] (np.unique), not 0 .. 2",
+     "estimator": "KNeighborsClassifier", "construct": [{"param": "n_neighbors", "kind": "int", "value": 1}],
+     "calls": [
+       {"method": "fit", "classes": 3, "arrays": [{"key": "X", "dtype": "F32", "rows": 6, "cols": 1, "data": [0, 1, 2, 10, 11, 12]},
+                                    {"key": "y", "dtype": "I32", "rows": 6, "cols": 2, "data": [0, 0, 0, 2, 0, 0, 1, 2, 1, 0, 1, 2]}]},
+       {"attribute": "classes_", "expect": [{"of": "0", "values": [0, 1]}, {"of": "1", "values": [0, 2]}]},
+       {"attribute": "n_classes_per_output_", "expect": [{"of": "n_classes_per_output_", "values": [2, 2]}]},
+       {"method": "predict", "arrays": [{"key": "X", "dtype": "F32", "rows": 6, "cols": 1, "data": [0, 1, 2, 10, 11, 12]}],
+        "expect": [{"values": [0, 0, 0, 2, 0, 0, 1, 2, 1, 0, 1, 2]}]}
+     ]},
+    {"name": "classes_per_output_tree_codes",
+     "fixture": "owed-core audit (item 2): a DecisionTreeClassifier (the forest family's multi-output member) fit on class codes of two outputs (classes given): served as scikit-learn fits a 2-D integer y; every training row is its own pure leaf (distinct X), so predict answers y",
+     "estimator": "DecisionTreeClassifier", "construct": [{"param": "random_state", "kind": "int", "value": 0}],
+     "calls": [
+       {"method": "fit", "classes": 3, "arrays": [{"key": "X", "dtype": "F32", "rows": 6, "cols": 1, "data": [0, 1, 2, 10, 11, 12]},
+                                    {"key": "y", "dtype": "I32", "rows": 6, "cols": 2, "data": [0, 0, 0, 1, 0, 2, 1, 0, 1, 1, 1, 2]}]},
+       {"attribute": "classes_", "expect": [{"of": "0", "values": [0, 1]}, {"of": "1", "values": [0, 1, 2]}]},
+       {"method": "predict", "arrays": [{"key": "X", "dtype": "F32", "rows": 6, "cols": 1, "data": [0, 1, 2, 10, 11, 12]}],
+        "expect": [{"values": [0, 0, 0, 1, 0, 2, 1, 0, 1, 1, 1, 2]}]}
+     ]},
+    {"name": "cholesky_solve_b_no_column",
+     "fixture": "the old door's refusal (bindings/linalg_native_door.mojo:551-552, cholesky/cholesky_member.mojo `_solve`): a solve whose B has rows and no column (3 x 0) is refused 'B must have at least one column'; it answered 'a Cholesky member has no operation 8' from the RESULT path's sizing (lane owed-core item 4, fix-conv-ab-AUDIT doubt 1). A = the SPD matrix of fam2e_cholesky_solve_residual",
+     "estimator": "Cholesky", "construct": [{"param": "jitter", "kind": "float", "value": 0.0}],
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 3, "cols": 3, "data": [4.0, 2.0, 0.4, 2.0, 5.0, 1.0, 0.4, 1.0, 3.0]}]},
+       {"method": "solve", "arrays": [{"key": "X", "dtype": "F32", "shape": [3, 0], "data": []}],
+        "refusal": {"text": "ValueError: mojolearn Cholesky: B must have at least one column"}}
+     ]},
+    {"name": "cholesky_solve_b_no_column_wrong_rows",
+     "fixture": "owed-core audit: a B of the WRONG rows and no column (5 x 0 on a 3 x 3 factor) is refused for its rows first, the solve's and the old door's order (bindings/linalg_native_door.mojo:548-552, cholesky/cholesky_member.mojo `_solve_b_shape`); the sizing refused the column first",
+     "estimator": "Cholesky", "construct": [{"param": "jitter", "kind": "float", "value": 0.0}],
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 3, "cols": 3, "data": [4.0, 2.0, 0.4, 2.0, 5.0, 1.0, 0.4, 1.0, 3.0]}]},
+       {"method": "solve", "arrays": [{"key": "X", "dtype": "F32", "shape": [5, 0], "data": []}],
+        "refusal": {"text": "ValueError: mojolearn Cholesky: B has 5 rows, the factor is 3 x 3"}}
+     ]},
+    {"name": "combat_column_two_roles",
+     "fixture": "combat/combat.mojo `combat_layout`: a column named as the batch column and as a continuous covariate is refused in ComBat's words ('column 0 is given two roles ...') at fit_transform; the unfitted sizing counted cols - 1 - n_cat - n_cont and the call was refused at the output buffer's check instead (lane owed-core item 5, fix-csmoke-AUDIT doubt). The table of cases2_biomed_combat_row_alone",
+     "estimator": "ComBat",
+     "construct": [{"param": "batch_col", "kind": "int", "value": 0}, {"param": "continuous_cols", "kind": "numbers", "value": [0]}],
+     "calls": [
+       {"method": "fit_transform",
+        "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 4, "data": [1, 30, 1.0, 5.0, 1, 42, 1.6, 5.4, 1, 55, 2.1, 6.2, 1, 61, 2.4, 6.0, 1, 35, 1.1, 5.1, 1, 48, 1.9, 5.9, 2, 33, 2.2, 7.1, 2, 44, 2.9, 7.6, 2, 52, 3.1, 8.3, 2, 58, 3.6, 8.0, 2, 39, 2.5, 7.4, 2, 46, 3.0, 7.9]}],
+        "refusal": {"text": "ValueError: ComBat: column 0 is given two roles (batch_col, categorical_cols and continuous_cols name distinct columns)"}}
+     ]}
+  ]
+}
