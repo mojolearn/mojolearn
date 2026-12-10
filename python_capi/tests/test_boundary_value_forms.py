@@ -448,6 +448,19 @@ def test_resample_of_a_mixed_dtype_frame_is_its_rows():
         assert type(g) is type(e) and g == e
 
 
+def test_resample_of_one_array_is_that_array_and_of_none_is_none():
+    # scikit-learn's resample(*arrays): one array answers its resampled rows themselves, not a list of one (lane
+    # core11 "one_item_itself", answered by the core); two arrays a list in their order (the same rows)
+    x = np.arange(40, dtype=np.float64).reshape(20, 2)
+    one = ml.resample.resample(x, n_samples=7, random_state=3)
+    assert isinstance(one, np.ndarray) and one.shape == (7, 2) and one.dtype == x.dtype
+    pair = ml.resample.resample(x, x[:, 0].copy(), n_samples=7, random_state=3)
+    assert type(pair) is list and len(pair) == 2
+    assert np.array_equal(np.asarray(pair[0]), one) and np.array_equal(np.asarray(pair[1]), one[:, 0])
+    assert type(ml.resample.resample([1, 2, 3], n_samples=2, random_state=0)) is list  # a list given: a list back
+    assert ml.resample.resample(n_samples=2) is None
+
+
 @pytest.mark.parametrize("dtype", ["datetime64[s]", "timedelta64[ns]"])
 def test_resample_keeps_datetime_and_timedelta_arrays(dtype):
     n = 12

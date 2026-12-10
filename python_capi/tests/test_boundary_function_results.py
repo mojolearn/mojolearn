@@ -78,6 +78,28 @@ def test_solve_qp_answers_its_result_objects_and_leaves_the_inputs():
     assert [a.tobytes() for a in (P, q, A, l, u)] == keep
 
 
+def _is_digest(text):
+    return isinstance(text, str) and len(text) == 64 and all(c in "0123456789abcdef" for c in text)
+
+
+def test_optimize_results_carry_the_core_s_digests():
+    # lane core11 item 2: digest_ / training_digest_ are the core's TEXT outputs, read as fields of the result class
+    res = ml.optimize.linprog([-1.0, -2.0], A_ub=[[1.0, 1.0]], b_ub=[4.0], bounds=[(0, 3), (0, 3)])
+    assert _is_digest(res.digest_) and _is_digest(res.training_digest_) and res["digest_"] is res.digest_
+    P = np.array([[4.0, 1.0], [1.0, 2.0]], dtype=np.float32)
+    A = np.array([[1.0, 1.0], [1.0, 0.0], [0.0, 1.0]], dtype=np.float32)
+    qp = ml.optimize.solve_qp(P, np.ones(2, np.float32), A, np.array([1.0, 0.0, 0.0], np.float32),
+                              np.array([1.0, 0.7, 0.7], np.float32))
+    assert _is_digest(qp.digest_) and _is_digest(qp.training_digest_)
+    assert _is_digest(qp.info.digest_) and _is_digest(qp.info.training_digest_)
+
+
+def test_a_none_item_of_an_array_list_is_refused_by_the_core_in_its_words():
+    # lane core11 R7: the None item travels as no array (NULL data); the core refuses it in the list's words
+    with pytest.raises(ValueError, match="detail coefficient of None"):
+        ml.signal.waverec([np.ones(4), None], "haar")
+
+
 def test_solve_qp_refuses_a_list_of_text():
     P = np.eye(2, dtype=np.float32)
     with pytest.raises((TypeError, ValueError)):

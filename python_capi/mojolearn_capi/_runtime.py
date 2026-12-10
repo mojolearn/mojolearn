@@ -6484,8 +6484,12 @@ def _function_call(f, arrays, values, outs=()):
                 # its rows, a tuple of tuples, a dict by name): the one nested reader, by the output's name
                 outputs[k] = _nested_output(result.value, f.out_names[k])
             elif f.out_names[k] in f.list_outputs and result.value:
-                # ABI 11: a "list" / "per_item" output: its fields "<prefix><i>" (or a named item's name) in order
-                outputs[k] = _list_fields(result.value, f.list_outputs[f.out_names[k]])
+                # ABI 11: a "list" / "per_item" output: the core answers its items "<output>.<i>" with "<output>" a
+                # LIST in "@nesting" (a named list's items "<output>.<name>", a mapping; ONE unnamed item of a
+                # "one_item_itself" output the field "<output>" itself), read by the one nested reader. (lane last-py:
+                # `_list_fields`' index sort and list-or-dict choice no longer read for a function; core/function_call.mojo
+                # `_nest_outputs` decides both)
+                outputs[k] = _nested_output(result.value, f.out_names[k])
             elif f.out_names[k] in f.sparse_outputs and result.value:
                 outputs[k] = _sparse_fields(result.value, f.out_names[k])
             elif s_dtypes[k] >= 0 and result.value:
@@ -6631,15 +6635,21 @@ def _function_call(f, arrays, values, outs=()):
         return f.result_type(*outputs)
     if f.star is not None:
         # *arrays (scikit-learn's train_test_split / resample form): the per-item outputs item by item (train_0,
-        # test_0, train_1, test_1, ...); one per-item output of one array: that array itself (resample)
+        # test_0, train_1, test_1, ...)
         per = [outputs[k] for k in range(no) if f.out_names[k] in f.list_outputs and outputs[k] is not None]
         # (lane wiring-core, parity-main G14 W6: an item given as a Python list / tuple comes back a list, as
         # origin/main's resample returned it: `out.tolist()`; layout only)
         given_items = next((a for key, a in arrays if key == f.star), None) or ()
         as_list = [isinstance(x, (list, tuple)) and not hasattr(x, "__array_interface__") for x in given_items]
-        flat = [(o[i].tolist() if i < len(as_list) and as_list[i] and hasattr(o[i], "tolist") else o[i])
-                for i in range(min((len(o) for o in per), default=0)) for o in per]
-        return flat[0] if len(per) == 1 and len(flat) == 1 else flat
+        if not per:
+            return None  # no array given: the core answers no output (resample())
+        if len(per) == 1 and not isinstance(per[0], list):
+            # the core answered ONE item as itself (the manifest's "one_item_itself": resample(X) is X's rows; lane
+            # last-py, core11 item 3: was this adapter's "one output of one array" rule)
+            one = per[0]
+            return one.tolist() if as_list[:1] == [True] and hasattr(one, "tolist") else one
+        return [(o[i].tolist() if i < len(as_list) and as_list[i] and hasattr(o[i], "tolist") else o[i])
+                for i in range(min(len(o) for o in per)) for o in per]
     if no == 1:
         return outputs[0]
     # (lane wiring-core: an output marked "optional" keeps its place as None when absent: the *_backward tuples' bias
@@ -6865,8 +6875,10 @@ def _nested_output(result, name):
 
 
 def _list_fields(result, prefix):
-    """A "list" / "per_item" output (ABI 11): its fields "<prefix><i>" in index order, as a list; a named list's
-    per-item fields ("<prefix><item name>") as a dict {name: value} in the RESULT's order."""
+    """A METHOD's list output (`_named`'s variadic output spec): its fields "<prefix><i>" in index order, as a list; a
+    named list's per-item fields ("<prefix><item name>") as a dict {name: value} in the RESULT's order. (lane last-py:
+    a function's list outputs are the core's nested answer now, `_nested_output`; this reader stays for the method form
+    only, core10 K-designs: the member RESULT declares no "@nesting" for it yet.)"""
     indexed, named = [], {}
     for name in _result_names(result):
         if not name.startswith(prefix):

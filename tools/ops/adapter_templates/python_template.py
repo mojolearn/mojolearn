@@ -2873,14 +2873,19 @@ def function_signature(f):
 def star_list(f):
     """The ARRAY LIST the Python function takes as *args (scikit-learn's train_test_split(*arrays), resample(*arrays):
     the old package's signatures), or None: a plain (not named) list array that is the LAST positional argument (the
-    entries after it, if any, keyword-only)."""
+    entries after it, if any, keyword-only). A NAMED list is *args too when a per-item output of it answers ONE
+    unnamed item as itself (the manifest's "one_item_itself": resample(*arrays), scikit-learn's form; lane core11 item
+    3): its items then go unnamed, each keyed by the list's name, and the core answers them as an unnamed list's."""
     arrays = {a["name"]: a for a in f["arrays"]}
     positional = [s for s in f["signature"] if not s["keyword_only"]]
     if not positional:
         return None
     last = positional[-1]
     a = arrays.get(last["name"]) if last["array"] else None
-    if a is None or not a.get("list") or a.get("named") or a.get("part_of") or a.get("python_shards"):
+    if a is None or not a.get("list") or a.get("part_of") or a.get("python_shards"):
+        return None
+    if a.get("named") and not any(o.get("per_item") == last["name"] and o.get("one_item_itself")
+                                  for o in f["outputs"]):
         return None
     if a.get("python_list"):
         # lane deleted-api-audit (the manifest's "python_list"): the old signature took this list as ONE positional
@@ -3011,7 +3016,11 @@ def function_lines(f, def_name=None):
     # ABI 11 (lane W2-GEN): each array's dtypes (passed as they are: U8, U32, I8, C64, C128, BF16 where named), the
     # ARRAY LISTs ("list" / "named"), the list / per-item outputs and the sparse outputs
     dtypes = {a["name"]: tuple(a["dtypes"]) for a in f["arrays"] if a.get("dtypes")}
-    lists = {a["name"]: ("named" if a.get("named") else "list") for a in f["arrays"] if a.get("list")}
+    # (lane last-py, core11 item 3: a named list Python takes as *args, resample(*arrays), goes as a plain list: each
+    # item keyed by the list's name, unnamed)
+    star = star_list(f)
+    lists = {a["name"]: ("named" if a.get("named") and a["name"] != star else "list")
+             for a in f["arrays"] if a.get("list")}
     dd = f.get("python_dict_data") if isinstance(f.get("python_dict_data"), dict) else None
     if dd:
         # lane thin5-core (D3; was the `_per_key` wrapper): a dict of arrays goes as named items, the core loops the keys
@@ -3122,9 +3131,11 @@ def function_lines(f, def_name=None):
         doc += wrap(p["doc"], "        ")
     names = ", ".join(o["name"] for o in f["outputs"])
     if star_list(f):
-        per = [o["name"] for o in f["outputs"] if o.get("per_item") == star_list(f)]
+        per = [o for o in f["outputs"] if o.get("per_item") == star_list(f)]
+        # (lane last-py: "one array gives its result alone" is the core's answer, the manifest's "one_item_itself")
         returned = ("a list: for each array its %s, in order%s" % (
-            ", ".join(per), "; one array gives its result alone" if len(per) == 1 else ""))
+            ", ".join(o["name"] for o in per),
+            "; one array gives its result alone" if any(o.get("one_item_itself") for o in per) else ""))
     elif len(f["outputs"]) == 1:
         returned = "its output"
     elif f.get("result_object"):
