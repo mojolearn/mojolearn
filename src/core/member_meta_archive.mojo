@@ -109,9 +109,20 @@ A FOREIGN node whose library word is THIS library's (a file a GPU library saved,
 read here directly; a library this one neither is nor forwards to is refused in words naming it (install it beside
 this library). Version 2: version 1 files are refused in words (fit them again).
 
-NOT SERVED (refused in words): IterativeImputer (its C owner, core/meta_iterimp_owner.mojo, keeps its fit outside the
-member ABI: no EXPORT by index, no IMPORT); a nested state whose blocks live on the device (the walk copies host
-views); a param grid value that is an estimator.
+THE ITERATIVEIMPUTER (lane iterimp-save, 2026-12-10; was refused here "not saved to bytes yet"): its C owner
+(x_prep/meta_iterimp_owner.mojo, section THE SAVE) answers EXPORT by index and IMPORT like any META member: its own
+blocks (the initial imputer's statistics and fill, the kept / empty / indicator columns, the bounds, the built-in
+ridge's packed step words, the steps' features, neighbours and classes, then a head with the counts, the generator word
+and the posterior step as they are now) and, with a supplied estimator, META_BLOCK_NESTED: the step states, saved as
+CHILD MEMBERs through their own walk (`_iterimp_view`: the owner's steps, `seam_meta_iterimp_steps`, each on the
+supplied estimator's plan with its class count) and loaded on the plan the loaded imputer holds
+(`_iterimp_step_plan`: `seam_meta_iterimp_nested_plan`, the family and kind checked, the saved NEW words and class
+count). The supplied estimator's settings are the NAMED value as for every META (a foreign one by its library: THE
+FOREIGN CHILD); its step states are always this library's (the owner makes their plan on this library's route), so a
+FOREIGN mark under an imputer is refused. The loaded imputer transforms with the same bits as the saved one.
+
+NOT SERVED (refused in words): a nested state whose blocks live on the device (the walk copies host views); a param
+grid value that is an estimator.
 
 COPIES (Care): the save copies each exported block ONCE, straight into the growing file (as the plain save's ZIP
 framing copies each member once), plus the kept file into the caller's buffer at the copy call (the two-call protocol);
@@ -176,6 +187,8 @@ from core.column_forward import (
 )
 from core.seam_meta_foreign import seam_meta_plan_foreign
 from core.member_route_rule import member_route_column_name
+# lane iterimp-save (module note THE ITERATIVEIMPUTER): its step states through its owner's two reads
+from core.seam_verify import seam_meta_iterimp_steps, seam_meta_iterimp_nested_plan
 
 #: The format tag, also the file's first 16 bytes.
 comptime META_ARCHIVE_FORMAT = "mojolearn-meta-1"
@@ -218,6 +231,8 @@ def meta_class_format(name: String) -> String:
             or name == "MultiOutputClassifier" or name == "MultiOutputRegressor" or name == "BaggingClassifier"
             or name == "BaggingRegressor" or name == "AdaBoostClassifier" or name == "AdaBoostRegressor"
             or name == "GridSearchCV" or name == "RandomizedSearchCV" or name == "RFE"
+            # lane iterimp-save: the IterativeImputer's walk (module note THE ITERATIVEIMPUTER)
+            or name == "IterativeImputer"
             # leftovers2: the conformal classes and the explainers (their held estimator copies as NAMED nodes)
             or name == "SplitConformalRegressor" or name == "SplitConformalClassifier"
             or name == "CrossConformalRegressor" or name == "ConformalizedQuantileRegressor"
@@ -851,15 +866,10 @@ def _fits(index: Int) -> Bool:
 
 def meta_archive_save(plan: MemberPlan, record: MemberSchemaRecord, state: Int) raises -> List[UInt8]:
     """The "mojolearn-meta-1" bytes of the fitted META `state` made by name (module note). Refused in words: an
-    unfitted state (scikit-learn's NotFittedError words), an IterativeImputer (not served), anything the walk cannot
-    carry (module note). Once per save."""
-    # (lane lack-a2) the family is tested too: a non-META state reaches here through the check hand-over
-    # (`meta_handover_save_into`), and its kind word means nothing against META_ITERIMP
-    if plan.family == MEMBER_FAMILY_ENSEMBLE and plan.kind == META_ITERIMP:
-        raise Error("NotImplementedError: mojolearn core C API: an IterativeImputer is not saved to bytes yet: its C "
-            + "owner (core/meta_iterimp_owner.mojo) keeps its fit (initial imputer, kept columns, the ridge's run words, "
-            + "the step estimators) outside the member ABI's EXPORT by index and IMPORT, which the model file walks "
-            + "(lane META-SAVE RESULT: the owed walk)")
+    unfitted state (scikit-learn's NotFittedError words), anything the walk cannot carry (module note). Once per
+    save."""
+    # lane iterimp-save (2026-12-10): an IterativeImputer is saved by the same walk (module note THE ITERATIVEIMPUTER);
+    # its refusal here ("not saved to bytes yet") is gone
     var fitted = True
     if not record.fitted and not _held_family(plan.family):
         # (leftovers2) a held family is always saved with its walk: its fit lives in the member (conformalize, the
@@ -1257,8 +1267,6 @@ def _save_member(mut w: _Writer, plan: MemberPlan, state: Int, depth: Int) raise
     """MEMBER: the state's head (class, family, kind, classes, counts, NEW words) and its EXPORT-by-index walk; a META's
     nested states as CHILD MEMBERs in member order, recursively."""
     _depth(depth)
-    if plan.kind == META_ITERIMP and plan.family == MEMBER_FAMILY_ENSEMBLE:
-        raise Error("NotImplementedError: mojolearn core C API: an IterativeImputer state is not saved to bytes")
     var meta = plan.family == MEMBER_FAMILY_ENSEMBLE
     var class_name = w.class_of(plan.family, plan.kind)  # the schema scan once per distinct pair (lane care-members)
     w.text(class_name)
@@ -1267,7 +1275,11 @@ def _save_member(mut w: _Writer, plan: MemberPlan, state: Int, depth: Int) raise
     var view = MetaStateView()
     var classes = plan.classes
     if meta and state != 0:
-        view = seam_meta_state_view(state)  # the nested plans and states, copied once (refused when not fitted)
+        if plan.kind == META_ITERIMP:
+            # lane iterimp-save (module note THE ITERATIVEIMPUTER): its step states, from its own owner
+            view = _iterimp_view(state)
+        else:
+            view = seam_meta_state_view(state)  # the nested plans and states, copied once (refused when not fitted)
         classes = view.classes
     w.word(classes)
     w.ints(plan.class_counts)
@@ -1331,6 +1343,37 @@ def _save_member(mut w: _Writer, plan: MemberPlan, state: Int, depth: Int) raise
         var block = exported.dst
         w.word(_FORM_RAW)
         _save_view(w, block, plan, exported.block)
+
+
+def _iterimp_view(state: Int) raises -> MetaStateView:
+    """(lane iterimp-save; module note THE ITERATIVEIMPUTER) A fitted IterativeImputer's step states as a META's nested
+    view: each step's state and the plan transform calls it on (the supplied estimator's plan with the step's class
+    count, x_prep/meta_iterimp_owner.mojo `_held_steps`); none for the built-in ridge (its walk has no nested block).
+    The states stay the imputer's. Once per IterativeImputer node of a save."""
+    var steps = seam_meta_iterimp_steps(state)
+    var view = MetaStateView()
+    view.kind = META_ITERIMP
+    for u in range(len(steps.states)):  # small-loop(the imputation steps of one imputer, once per save)
+        var p = steps.plan.copy()
+        p.classes = len(steps.classes[u]) if u < len(steps.classes) else 0
+        view.plans.append(p^)
+        view.states.append(steps.states[u])
+    return view^
+
+
+def _iterimp_step_plan(held: MemberPlan, child: _Head) raises -> MemberPlan:
+    """(lane iterimp-save) The plan step state `child` of a loaded IterativeImputer is made on: `held`, the supplied
+    estimator's plan the imputer holds (`seam_meta_iterimp_nested_plan`, read once per imputer node by the caller:
+    refused in words for the built-in ridge), of the family and kind the file names (else refused in words), with the
+    saved NEW words and class count. Once per loaded step (a plan copy, no seam call)."""
+    var p = held.copy()
+    if child.family != p.family or child.kind != p.kind:
+        raise Error("ValueError: mojolearn: the model bytes hold an imputation step of member family "
+            + String(child.family) + " kind " + String(child.kind) + " where this IterativeImputer's estimator is "
+            + "family " + String(p.family) + " kind " + String(p.kind))
+    p.params = child.words.copy()
+    p.classes = child.classes
+    return p^
 
 
 def _shown(plan: MemberPlan) raises -> String:
@@ -1984,7 +2027,10 @@ def _load_member(mut r: _Reader, head: _Head, plan: MemberPlan, state: Int, dept
         raise Error("ValueError: mojolearn: the model bytes hold member family " + String(head.family) + " kind "
             + String(head.kind) + " where this estimator holds family " + String(plan.family) + " kind "
             + String(plan.kind))
-    var meta = plan.family == MEMBER_FAMILY_ENSEMBLE and plan.kind != META_ITERIMP
+    # lane iterimp-save: an IterativeImputer's step states are nested states too (module note THE ITERATIVEIMPUTER),
+    # made on the plan its owner holds; it has no plan store entry, so no nested words are set on it after
+    var iterimp = plan.family == MEMBER_FAMILY_ENSEMBLE and plan.kind == META_ITERIMP
+    var meta = plan.family == MEMBER_FAMILY_ENSEMBLE and not iterimp
     var count = r.count("a state's blocks", 8)
     if count < 1:
         raise Error("ValueError: mojolearn: the model bytes hold a state with no fitted block")
@@ -2006,7 +2052,7 @@ def _load_member(mut r: _Reader, head: _Head, plan: MemberPlan, state: Int, dept
         if last and len(counts) > 0:
             call.class_counts = Int(counts.unsafe_ptr())
         if form == _FORM_CHILDREN:
-            if not meta or name != META_BLOCK_NESTED or last:
+            if not (meta or iterimp) or name != META_BLOCK_NESTED or last:
                 # (never the last block: its IMPORT then only takes the handles or refuses before taking them, so a
                 # refusal below frees states the META does not hold)
                 raise Error("ValueError: mojolearn: the model bytes are malformed: nested states under block "
@@ -2016,8 +2062,17 @@ def _load_member(mut r: _Reader, head: _Head, plan: MemberPlan, state: Int, dept
             var handles = List[Int64](capacity=m)
             var plans = List[MemberPlan](capacity=m)
             try:
+                # audit iterimp-save (Care): an IterativeImputer's step plan read ONCE per imputer node through its
+                # seam (a split build's unit call), not once per step (steps = features x rounds)
+                var step_plan = MemberPlan()
+                if iterimp and m > 0:
+                    step_plan = seam_meta_iterimp_nested_plan(state)
                 for u in range(m):  # small-loop(the nested states of one META, in member order)
                     var mark = r.word("a nested state mark")  # version 2 (lane meta-rest)
+                    if mark == _MARK_FOREIGN and iterimp:
+                        # lane iterimp-save: an imputer's step states are always this library's (never written)
+                        raise Error("ValueError: mojolearn: the model bytes are malformed: an IterativeImputer's "
+                            + "imputation step is never another library's state")
                     if mark == _MARK_FOREIGN:
                         # THE FOREIGN CHILD: the fitted nested state its library loaded; the plan this META holds
                         # there keeps its words (they name this META's own copy in that library)
@@ -2038,6 +2093,14 @@ def _load_member(mut r: _Reader, head: _Head, plan: MemberPlan, state: Int, dept
                         # no state (a search fitted with refit=False): the META takes handle 0 there
                         handles.append(Int64(0))
                         plans.append(MemberPlan())
+                    elif iterimp:
+                        # lane iterimp-save: a step state on the plan the imputer holds, its saved words and classes
+                        var p = _iterimp_step_plan(step_plan, child)
+                        var made = member_call_of(p)
+                        _ = member_call(p.member, MEMBER_OP_NEW, made)
+                        handles.append(Int64(made.state))
+                        plans.append(p.copy())
+                        _load_member(sub, child, p, made.state, depth + 1)
                     else:
                         var p = seam_meta_state_nested_plan(state, u, child.family, child.kind)
                         if p.family != MEMBER_FAMILY_ENSEMBLE:

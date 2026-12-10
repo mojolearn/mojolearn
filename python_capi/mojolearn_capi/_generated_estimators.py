@@ -13798,12 +13798,15 @@ class IterativeImputer(_Estimator):
     _SKLEARN_TAGS = {'input_tags.allow_nan': True}
     _ATTRIBUTE_NAMES = ('n_features_in_', 'n_iter_', 'n_features_with_missing_', 'initial_imputer_', '_steps', '_fit_words', 'imputation_sequence_', 'numeric_mode_')
     _FIT = _M_IterativeImputer_fit
-    _MODEL_FILE = False
-    save = _Unavailable('the core writes no model file for IterativeImputer')
-    load = _Unavailable('the core writes no model file for IterativeImputer')
-    save_bytes = _Unavailable('the core writes no model file for IterativeImputer')
-    load_bytes = _Unavailable('the core writes no model file for IterativeImputer')
+    _MODEL_FILE = True
+    _MODEL_FORMAT = 'mojolearn-meta-1'
     feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
+
+    def model_sha256(self):
+        """The SHA-256 hex digest of the fitted model: the digest of the bytes its model file holds
+        (save writes the same bytes), so it identifies the exact model used for a prediction."""
+        return str(self._read_attribute(b'model_sha256')[0])
+
 
     def __init__(self, estimator=None, *, missing_values=(float('nan')), sample_posterior=False, max_iter=10, tol=0.001, n_nearest_features=None, initial_strategy='mean', fill_value=None, imputation_order='ascending', skip_complete=False, min_value=(-float('inf')), max_value=(float('inf')), verbose=0, random_state=None, add_indicator=False, keep_empty_features=False, device=None):
         self._construct((estimator, missing_values, sample_posterior, max_iter, tol, n_nearest_features, initial_strategy, fill_value, imputation_order, skip_complete, min_value, max_value, verbose, random_state, add_indicator, keep_empty_features, device), None, arrays=None, x=None, trees=None)

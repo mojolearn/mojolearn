@@ -75,6 +75,7 @@ from core.member_state_table import member_state_find, member_state_mint, member
 # nested state's free / failed construction and once per fit of a nested META that renews), never Ensemble's code
 from core.seam_meta import seam_meta_admit_release as meta_admit_release
 from core.seam_meta import seam_meta_admit_renew as meta_admit_renew
+from core.meta_words import META_EXPORT_RELEASE  # audit iterimp-save: THE NESTED ADOPTION of a carried fit
 from core.meta_words import meta_admit_renews  # lane untangle2-meta: its definition (meta_admit_named re-exported it)
 from core.result_store import ResultArray
 from core.host_parallel import host_parallelize
@@ -1692,6 +1693,16 @@ def _import(s: _StatePtr, call: _CallPtr) raises:
 
 def _export(s: _StatePtr, call: _CallPtr) raises:
     """A fitted attribute by name (module note); the index walk is THE WALK (`_export_walk`)."""
+    if call[].flags == META_EXPORT_RELEASE and call[].block == MEMBER_BLOCK_HELD:
+        # audit iterimp-save (2026-12-10; THE NESTED ADOPTION, core/meta_words.mojo, as a META member answers it): the
+        # held estimator_ / estimators_ change owner, nothing freed or copied. A set_params of a fitted state carries
+        # the walk's MEMBER_BLOCK_HELD into a new state that takes them OWNED (`_import`, est mode -1); the old state
+        # lets go of them before its FREE (and a refused carry's new state lets go of what it took, which are the old
+        # state's): core/member_host_params.mojo `_set_plain`, `_carry_release`. Before, both owned them, so the old
+        # state's FREE freed the states the new one predicts with. Once per carry
+        s[].own_est = False
+        s[].own_ests = False
+        return
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
         _export_walk(s, call)
         return

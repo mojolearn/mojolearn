@@ -472,7 +472,7 @@ package mojolearn
 // built from others.
 const abiVersion = 15
 
-const schemaHash int64 = 50314080706619741
+const schemaHash int64 = 1012841149609573240
 
 // PackageVersion is the Mojolearn version these wrappers were generated with (CoreVersion answers the loaded library's).
 const PackageVersion = "0.9.1"
@@ -4639,7 +4639,7 @@ var rFEInfo = &estimatorInfo{name: "RFE", params: RFEParams, wrap: wrapAs[RFE], 
 
 // IterativeImputer is Impute missing values by modeling each feature from the others, round by round.
 //
-// Make it with NewIterativeImputer; its parameters are the rows of IterativeImputerParams (a ParamTable), each given with Set(name, v), and one not given takes the core's default (SetParams takes them the same way). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewIterativeImputer checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreIterativeImputer makes it again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve IterativeImputer (no LoadIterativeImputer): its MarshalBinary and WriteFile are refused in the core's words. Its methods' keywords are given with Arg(name, v): GetFeatureNamesOut's by the rows of IterativeImputerGetFeatureNamesOutKeywords.
+// Make it with NewIterativeImputer; its parameters are the rows of IterativeImputerParams (a ParamTable), each given with Set(name, v), and one not given takes the core's default (SetParams takes them the same way). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewIterativeImputer checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreIterativeImputer makes it again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadIterativeImputer makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadIterativeImputerFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1. Its methods' keywords are given with Arg(name, v): GetFeatureNamesOut's by the rows of IterativeImputerGetFeatureNamesOutKeywords.
 //
 // The X of Fit, Transform, FitTransform may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type IterativeImputer struct {
@@ -4659,6 +4659,8 @@ func (e *IterativeImputer) bind(m *Model) {
 
 var NewIterativeImputer = newOf[IterativeImputer](iterativeImputerInfo)
 var RestoreIterativeImputer = restoreOf[IterativeImputer](iterativeImputerInfo)
+var LoadIterativeImputer = loadOf[IterativeImputer](iterativeImputerInfo)
+var LoadIterativeImputerFile = loadFileOf[IterativeImputer](iterativeImputerInfo)
 
 var IterativeImputerParams = ParamTable{{"estimator", ParamEstimator, "None", "A Mojolearn regressor, cloned for each step. None uses the built-in Bayesian ridge regression."}, {"missing_values", ParamFloat, "nan", "Value that marks a missing entry."}, {"sample_posterior", ParamBool, "False", "Draw each imputed value from the predictive normal distribution, truncated to ``[min_value, max_value]``, instead of using its mean."}, {"max_iter", ParamInt, "10", "Maximum number of imputation rounds."}, {"tol", ParamFloat, "0.001", "Stopping tolerance, relative to the largest absolute observed value."}, {"n_nearest_features", ParamInt, "None", "Number of other features used to predict each feature. None uses all of them. Must be an int ``>= 1``."}, {"initial_strategy", ParamStr, "'mean'", "Strategy of the initial SimpleImputer. One of 'mean', 'median', 'most_frequent', 'constant'."}, {"fill_value", ParamFloat, "None", "Constant for ``initial_strategy='constant'``."}, {"imputation_order", ParamStr, "'ascending'", "Order in which features are imputed in each round. One of 'ascending', 'descending', 'roman', 'arabic', 'random'."}, {"skip_complete", ParamBool, "False", "Skip features with no missing values in fit."}, {"min_value", ParamValue, "-inf", "Lower bound for imputed values: one value, or one per feature."}, {"max_value", ParamValue, "inf", "Upper bound for imputed values: one value, or one per feature."}, {"verbose", ParamInt, "0", "Accepted for scikit-learn compatibility."}, {"random_state", ParamInt, "None", "Seed for the random order, the feature draws and the posterior samples. None uses seed 0."}, {"add_indicator", ParamBool, "False", "Append missing-indicator columns (1.0 where missing)."}, {"keep_empty_features", ParamBool, "False", "Keep columns that had no observed values in fit."}, {"device", ParamStr, "None", "Where the computation runs. None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'."}}
 
