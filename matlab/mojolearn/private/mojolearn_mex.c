@@ -933,16 +933,34 @@ static const mojolearn_strided *ml_described_f32(const void *data, int64_t dtype
     return st->dtype == MOJOLEARN_DTYPE_F32 ? st : NULL;
 }
 
-/* X of a numeric or logical class the core does not take by its dense pointer, or of rank 3 (rows x steps x
- * features, MATLAB's column-major order): DESCRIBED (lane adapters-cost: was widened to float64 and, for rank 3,
- * reordered into the X3 columns here, a copy per call; the core converts once). rows and cols stay the call's sizing
- * words (cols = steps * features); ABI 15 (lane adapters-thin K7 row 22): a rank-3 X is ONE strided descriptor of rank
- * 3 for the fit and the call (the core reads its steps from it); only the SIZING ask, which has no X, carries
- * MOJOLEARN_X_STEPS(steps) and the per-step width (ml_step_width). */
-static void ml_x_described(const mxArray *data, const int64_t *ext, int rank, ml_xarg *x) {
-    int64_t dt = ml_class_dtype(mxGetClassID(data));
-    if (dt < 0) ml_fail("X of class %s is not read by the core", mxGetClassName(data));
-    ml_strided_col(&x->st, mxGetData(data), dt, rank, ext, mxGetElementSize(data));
+/* A complex single or double array's elements as interleaved (re, im) pairs in MATLAB's column-major order: MATLAB
+ * keeps the parts apart, the core reads C64 / C128 pairs, so the pairs are laid out ONCE (mxMalloc'd scratch of the
+ * command). *dt the pairs' dtype, *elem their bytes. The one interleave of the gateway (a function array and, lane
+ * last-g2, a complex X). */
+static unsigned char *ml_complex_pairs(const mxArray *a, const char *key, int64_t *dt, size_t *elem) {
+    int single = mxIsSingle(a);
+    if (!single && !mxIsDouble(a)) ml_fail("%s: a complex array is single or double", key);
+    size_t numel = mxGetNumberOfElements(a);
+    size_t part = single ? 4 : 8;
+    unsigned char *pairs = (unsigned char *)mxMalloc((numel ? numel : 1) * 2 * part);
+    const unsigned char *re = (const unsigned char *)mxGetData(a), *im = (const unsigned char *)mxGetImagData(a);
+    for (size_t i = 0; i < numel; i++) {  /* one interleave of the parts */
+        memcpy(pairs + i * 2 * part, re + i * part, part);
+        if (im) memcpy(pairs + i * 2 * part + part, im + i * part, part); else memset(pairs + i * 2 * part + part, 0, part);
+    }
+    *dt = single ? MOJOLEARN_DTYPE_C64 : MOJOLEARN_DTYPE_C128;
+    *elem = 2 * part;
+    return pairs;
+}
+
+/* X DESCRIBED, MATLAB's column-major order (lane adapters-cost: was widened to float64 and, for rank 3, reordered into
+ * the X3 columns here, a copy per call; the core converts once): `words` of dtype `dt`, `elem` bytes each. rows and
+ * cols stay the call's sizing words (cols = steps * features); ABI 15 (lane adapters-thin K7 row 22): a rank-3 X is ONE
+ * strided descriptor of rank 3 for the fit and the call (the core reads its steps from it); only the SIZING ask, which
+ * has no X, carries MOJOLEARN_X_STEPS(steps) and the per-step width (ml_step_width). (Lane last-g2: the words apart
+ * from the mxArray, so a complex X's laid-out pairs take the same body.) */
+static void ml_x_words(const void *words, int64_t dt, size_t elem, const int64_t *ext, int rank, ml_xarg *x) {
+    ml_strided_col(&x->st, words, dt, rank, ext, elem);
     x->data = (const void *)&x->st;
     x->rows = ext[0];
     /* (thin5-g2: cols the product of the other extents, at any rank; the same words for rank 1 .. 3) */
@@ -951,6 +969,13 @@ static void ml_x_described(const mxArray *data, const int64_t *ext, int rank, ml
     x->cols = rest;
     x->steps = rank == 3 ? ext[1] : 0;
     x->dtype = MOJOLEARN_LAYOUT_STRIDED;
+}
+
+/* A real numeric or logical X as MATLAB holds it (`ml_x_words` over its own data: no copy). */
+static void ml_x_described(const mxArray *data, const int64_t *ext, int rank, ml_xarg *x) {
+    int64_t dt = ml_class_dtype(mxGetClassID(data));
+    if (dt < 0) ml_fail("X of class %s is not read by the core", mxGetClassName(data));
+    ml_x_words(mxGetData(data), dt, mxGetElementSize(data), ext, rank, x);
 }
 
 /* ---- lane forms-c: THE TABLE X (capi/mojolearn_core.h "A TABLE X"; tools/ops/adapter_templates/plan.py TABLE_FORM).
@@ -1196,7 +1221,7 @@ static void ml_x_of(const mxArray *X, ml_xarg *x) {
         x->dtype = MOJOLEARN_DTYPE_DATETIME_NS | MOJOLEARN_LAYOUT_COLUMN_MAJOR;
         return;
     }
-    if (mxIsComplex(X)) ml_fail("X is real: a complex X is not taken by an estimator");
+    if (mxIsComplex(X) && mxIsSparse(X)) ml_fail("a sparse X is real (double or logical)");
     if (mxIsSparse(X)) {
         if (!mxIsDouble(X) && !mxIsLogical(X)) ml_fail("a sparse X is double or logical");
         mojolearn_sparse *sp = &x->spc.sp;
@@ -1235,6 +1260,16 @@ static void ml_x_of(const mxArray *X, ml_xarg *x) {
      * the describer, and the xform branch, the same descriptor.) */
     int64_t ext[8] = {0, 0, 0, 0, 0, 0, 0, 0};
     for (mwSize a = 0; a < nd; a++) ext[a] = (int64_t)d[a];  /* driver-loop: over X's axes (at most 8) */
+    if (mxIsComplex(X)) {
+        /* lane last-g2: a complex X as its interleaved pairs (`ml_complex_pairs`, MATLAB keeps the parts apart),
+         * DESCRIBED as C64 / C128; the core takes it for a method of complex X and refuses it for any other in its
+         * words. (Was: refused here for every estimator, "X is real".) */
+        int64_t dt = 0;
+        size_t elem = 0;
+        unsigned char *pairs = ml_complex_pairs(X, "X", &dt, &elem);
+        ml_x_words(pairs, dt, elem, ext, (int)nd, x);
+        return;
+    }
     ml_x_described(X, ext, (int)nd, x);
 }
 
@@ -1279,27 +1314,34 @@ static const void *ml_y_of(const mxArray *y, int64_t *rows, int64_t *cols, int64
     }
     int64_t dt = ml_dtype_as_is(y);
     if (dt < 0) {
-        *dtype = MOJOLEARN_DTYPE_F64 | MOJOLEARN_LAYOUT_COLUMN_MAJOR;
-        return ml_as_double(y);
+        /* lane last-g2: another integer class (int8 / uint8 / int16 / uint16 / uint32 / uint64) DESCRIBED as MATLAB
+         * holds it (a vector as rank 1, a matrix rank 2, column-major); the core converts it once and refuses a value
+         * out of range in its words. (Deleted: the widening copy to float64 here, `ml_as_double`, and its 2^53 check.)
+         * mxMalloc'd scratch of the command. */
+        int64_t cdt = ml_class_dtype(mxGetClassID(y));
+        if (cdt < 0) ml_fail("y of class %s is not read by the core", mxGetClassName(y));
+        mojolearn_strided *st = (mojolearn_strided *)mxMalloc(sizeof *st);
+        int64_t ext[2] = {*rows, *cols};
+        int64_t n = *rows * *cols;
+        int vec = *rows == 1 || *cols == 1;
+        ml_strided_col(st, mxGetData(y), cdt, vec ? 1 : 2, vec ? &n : ext, mxGetElementSize(y));
+        *dtype = MOJOLEARN_LAYOUT_STRIDED;
+        return (const void *)st;
     }
     *dtype = dt | MOJOLEARN_LAYOUT_COLUMN_MAJOR;
     return ml_data(y);
 }
 
-/* Sample weights: double / single by pointer (the core casts them once), any other numeric class widened to double. */
+/* Sample weights of any numeric or logical class DESCRIBED as a vector of their elements (lane adapters-cost: was
+ * widened to float64 here; the core takes double / single by pointer and converts any other once; lane last-g2: the
+ * double / single pointer beside the describer deleted). The descriptor is mxMalloc'd scratch, reclaimed when the
+ * command returns, as every scratch of a command. */
 static const void *ml_w_of(const mxArray *w, int64_t *n, int64_t *dtype) {
     *n = 0;
     *dtype = MOJOLEARN_DTYPE_F64;
     if (ml_is_none(w)) return NULL;
     if (mxIsComplex(w) || mxIsSparse(w) || (!mxIsNumeric(w) && !mxIsLogical(w))) ml_fail("sample_weight is numeric");
     *n = (int64_t)mxGetNumberOfElements(w);
-    if (mxIsDouble(w)) return ml_data(w);
-    if (mxIsSingle(w)) {
-        *dtype = MOJOLEARN_DTYPE_F32;
-        return ml_data(w);
-    }
-    /* any other class DESCRIBED as a vector (lane adapters-cost: was widened to float64 here; the core converts once).
-     * The descriptor is mxMalloc'd scratch, reclaimed when the command returns, as every scratch of a command. */
     int64_t dt = ml_class_dtype(mxGetClassID(w));
     if (dt < 0) ml_fail("sample_weight of class %s is not read by the core", mxGetClassName(w));
     mojolearn_strided *st = (mojolearn_strided *)mxMalloc(sizeof(mojolearn_strided));
@@ -3940,17 +3982,7 @@ static void ml_farray_of(const mxArray *a, int64_t declared, const char *key, ml
     const void *data = mxGetData(a);
     size_t elem;
     if (mxIsComplex(a)) {
-        int single = mxIsSingle(a);
-        if (!single && !mxIsDouble(a)) ml_fail("%s: a complex array is single or double", key);
-        size_t part = single ? 4 : 8;
-        unsigned char *pairs = (unsigned char *)mxMalloc((numel ? numel : 1) * 2 * part);
-        const unsigned char *re = (const unsigned char *)mxGetData(a), *im = (const unsigned char *)mxGetImagData(a);
-        for (size_t i = 0; i < numel; i++) {  /* one interleave of the parts */
-            memcpy(pairs + i * 2 * part, re + i * part, part);
-            if (im) memcpy(pairs + i * 2 * part + part, im + i * part, part); else memset(pairs + i * 2 * part + part, 0, part);
-        }
-        dt = single ? MOJOLEARN_DTYPE_C64 : MOJOLEARN_DTYPE_C128;
-        elem = 2 * part;
+        unsigned char *pairs = ml_complex_pairs(a, key, &dt, &elem);
         /* lane thin8-g2 (mrun-g2's MATLAB gap): the interleaved pairs in MATLAB's column-major order, DESCRIBED
          * (`ml_strided_col`, the gateway's one describer); the core converts once. (Deleted: the second reorder of the
          * pairs into row-major here; lane last-g2: the rank 0 / 1 pointer beside it.) */
