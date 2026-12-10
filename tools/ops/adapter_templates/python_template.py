@@ -98,8 +98,11 @@ PROTOCOLS = {"len": "__len__", "iter": "__iter__", "getitem": "__getitem__", "ca
 # (lane py-thin, core10 M12: "none_when_result" left this list: the core answers that output absent; "result_word"
 # stays, the word Python does not return)
 FUNCTION_OUTPUT_FORMS = ("split_ends", "state_family", "python_in", "result_word", "optional", "given_param",
-                         "handle_family", "text", "python_namedtuple")
-FUNCTION_FORMS = ("python_zip", "python_bunch")
+                         "handle_family", "text", "python_namedtuple",
+                         "python_hidden")  # (lane owed-py: an output Python's answer leaves out, solve's singular)
+#: (lane owed-py: "python_kept", a tuple of outputs keeping the call's RESULT: lu_factor's pair; "python_unpack", whose
+#: param given a kept tuple is sent as its RESULT handle: lu_solve's lu_and_piv)
+FUNCTION_FORMS = ("python_zip", "python_bunch", "python_kept", "python_unpack")
 # the operations whose call passes y (capi/mojolearn_core.h ABI 10: SCORE's y; a TRANSFORM's labels; a label
 # transformer's methods of y)
 Y_OPS = ("FIT", "PARTIAL_FIT", "SCORE", "TRANSFORM", "INVERSE_TRANSFORM")
@@ -1078,7 +1081,22 @@ def python_functions(plans, estimator_names):
             continue
         names[(f["module"], f["name"])] = f["path"]
         out.append(f)
-    return out, left
+    # lane owed-py (audit fix-py-conf: SmallByteLanguageModelTrainer.parameter_registry answered in
+    # "LanguageModelTrainer.parameter_registry()"'s words): a public alias's class-level method whose target class has
+    # the same method is that method in Python, where the alias IS the target class (`Alias = Target`); attaching the
+    # alias's def too replaced the target's. Listed with its reason, never silently dropped
+    aliases = {e["name"]: e["alias_of"] for e in _plans_of(plans)["estimators"]
+               if e.get("alias_of") and e.get("public_alias")}
+    own = {(f["class_method_of"], f["class_method"]) for f in out if f.get("class_method_of")}
+    kept = []
+    for f in out:
+        target = aliases.get(f.get("class_method_of"))
+        if target is not None and (target, f["class_method"]) in own:
+            left.append((f["path"], None, "Python: %s is the class %s itself; this is its %s" % (
+                f["class_method_of"], target, f["class_method"])))
+            continue
+        kept.append(f)
+    return kept, left
 
 
 def _deep_tuple(v):
@@ -3011,6 +3029,13 @@ def function_lines(f, def_name=None):
             values = [(n, "_shard_counts", "None") if n == hidden_p else (n, expr, dflt) for n, expr, dflt in values]
     if f.get("python_kwargs_ignored") and not any(s.startswith("**") for s in args):
         args = list(args) + ["**_ignored"]  # lane wiring-core (G02 W11): Python's ignored **kwargs, sent nowhere
+    unknown = bool(f.get("core_unknown")) and not any(s.startswith("**") for s in args)
+    if unknown:
+        # lane owed-py (the manifest's "core_unknown": clip_grad_norm_, cross_entropy): the core refuses an unknown
+        # keyword in its own words, so Python's def takes **_unknown and sends each as a named value (runtime
+        # `_unknown_values`); Python's own TypeError never answers first. Only a caller who passes one pays
+        args = [s for s in args] if not args or args[-1] != "*" else list(args[:-1])  # (a bare * needs a name after)
+        args.append("**_unknown")
     slot = function_slot(f)
     # the defaults in the signature's order of values (function_signature numbers them as it meets them)
     order = [s["name"] for s in f["signature"] if not s["array"]]
@@ -3056,7 +3081,12 @@ def function_lines(f, def_name=None):
     else:
         extra_sizes = ()
     sparse_outputs = tuple(o["name"] for o in f["outputs"] if o.get("sparse"))
+    # lane owed-py (manifest output "entry_omits"): the outputs the entry writes for some calls only; the runtime reads
+    # the RESULT's "@present" for them (once per call of such a function) and refuses any other field the RESULT lacks
+    omits = tuple(o["name"] for o in f["outputs"] if o.get("entry_omits"))
     extra = []
+    if omits:
+        extra.append("omits=%s" % py_value(omits))
     if lists:
         extra.append("lists=%s" % py_value(lists))
     if list_outputs:
@@ -3148,6 +3178,9 @@ def function_lines(f, def_name=None):
         returned = ("a list: for each array its %s, in order%s" % (
             ", ".join(o["name"] for o in per),
             "; one array gives its result alone" if any(o.get("one_item_itself") for o in per) else ""))
+    elif isinstance(f.get("python_kept"), dict):
+        # lane owed-py
+        returned = "the tuple (%s), the other outputs its attributes" % ", ".join(f["python_kept"]["tuple"])
     elif len(f["outputs"]) == 1:
         returned = "its output"
     elif f.get("result_object"):
@@ -3158,6 +3191,14 @@ def function_lines(f, def_name=None):
     # lane adapters-thin (row 6; plan.tree_filled): digest's one argument: a numeric array goes as it is, any other value
     # as ONE TREE of it (the core writes its structure text) and the arrays inside it as the items list
     pre = list(kw_pre)
+    pu = f.get("python_unpack") if isinstance(f.get("python_unpack"), dict) else None
+    if pu:
+        # lane owed-py (the manifest's "python_unpack"; the old package's lu_solve((lu, piv), b)): a plain tuple or list
+        # given as the param (by exact type: no hook of a caller's class runs) is its items as these arrays, the param
+        # then None; Python's own unpacking refuses a wrong length in its words. Anything else goes as the value (a kept
+        # pair: its RESULT handle, runtime `_function_call`). Layout only
+        pre.append("    if type(%s) is tuple or type(%s) is list:" % (pu["param"], pu["param"]))
+        pre.append("        (%s), %s = %s, None" % (", ".join(pu["arrays"]), pu["param"], pu["param"]))
     tf = f.get("tree_filled")
     if tf:
         source, structure, items = tf
@@ -3188,9 +3229,15 @@ def function_lines(f, def_name=None):
                  ("    return _as_class(_function_call(%s, (%s%s), (%s%s)%s), " + repr(f["python_class"]) + ")")
                  if f.get("python_class") else
                  "    return _function_call(%s, (%s%s), (%s%s)%s)")
+    values_text = ", ".join("(%r, %s, %s)" % v for v in values)
+    values_comma = "," if len(values) == 1 else ""
+    if unknown:
+        # (lane owed-py: the caller's unknown keywords after the function's own values, for the core to refuse)
+        values_text = values_text + (", " if values_text else "") + "*_unknown_values(_unknown)"
+        values_comma = ","  # (audit owed-py: `(*x)` alone is a SyntaxError; `(*x,)` and `(a, *x,)` are tuples)
     body = "\n".join(pre + [call_form]) % (
         slot, ", ".join("(%r, %s)" % a for a in arrays), "," if len(arrays) == 1 else "",
-        ", ".join("(%r, %s, %s)" % v for v in values), "," if len(values) == 1 else "",
+        values_text, values_comma,
         (", (%s,)" % ", ".join("(%r, %s)" % o for o in outs)) if outs else "")
     name = def_name or f["name"]
     rc = f.get("python_record_class") if isinstance(f.get("python_record_class"), dict) else None
@@ -3256,7 +3303,9 @@ def functions_py(plans):
             # lane old-python-core r2 F2 (python_shards): a list of shards of arrays as the flat ARRAY LIST
             "from ._runtime import _shards_flat  # noqa: F401",
             # lane wiring-core: an argument laid out by the manifest's forms
-            "from ._runtime import _arg_form  # noqa: F401", "",
+            "from ._runtime import _arg_form  # noqa: F401",
+            # lane owed-py (core_unknown): the caller's unknown keywords sent for the core to refuse in its words
+            "from ._runtime import _unknown_values  # noqa: F401", "",
             # the names NUMBERS writes for a non-finite default (astro.propagate_orbits has an infinite one)
             "_INF = float(\"inf\")", "_NAN = float(\"nan\")", ""]
     out += default_name_lines(plans, True)

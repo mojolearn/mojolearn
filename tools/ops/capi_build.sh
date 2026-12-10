@@ -138,6 +138,31 @@ else
     out_dir="$PWD/build/capi"
 fi
 out="$out_dir/$name.$ext"
+# THE VERIFY REUSE KEYS OF THIS LIBRARY (audit cicd-eval, 2026-12-10): tools/ops/capi_split.py keys from THIS tree and
+# the flags this build compiled with, written beside the library as $out_dir/$name.unit-keys.json with the sha256 of
+# the files it describes. tools/ops/core_verify_column.sh --reuse-unchanged reuses a unit's verdict only through these
+# keys (before, it keyed the verifier's own checkout, which need not be the tree, the flags or the defines the library
+# in --lib-dir was built from). A split build of chosen units (--split-args --units) leaves a directory whose units
+# come from different builds: it gets NO keys file (and loses an older one), so nothing in it is reused. A failure to
+# write the keys never fails the build: the library is only not reusable. Serial by nature (one stage and import walk,
+# seconds to a minute); after the library is complete.
+write_unit_keys() {  # write_unit_keys split|single
+    local keys="$out_dir/$name.unit-keys.json" libs
+    rm -f "$keys"
+    if [ "$1" = split ]; then
+        case " $split_args " in *" --units "*|*" --units="*)
+            echo "capi_build: no reuse keys for a build of chosen units ($out_dir holds units of other builds)"; return 0 ;;
+        esac
+        libs=(--library "$out" --library "$out_dir/units.json")
+    else
+        libs=(--library "$out")
+    fi
+    [ -f "$out_dir/libMojolearnMath.$ext" ] && libs+=(--library "$out_dir/libMojolearnMath.$ext")
+    python3 tools/ops/capi_split.py keys --target "$target" --mode "$mode" --flags="$flags" "${libs[@]}" \
+        --json "$keys.tmp" > /dev/null 2>&1 && mv "$keys.tmp" "$keys" \
+        && echo "capi_build: verify reuse keys -> $keys" \
+        || { rm -f "$keys.tmp"; echo "capi_build: WARNING: no verify reuse keys written (tools/ops/capi_split.py keys); this library is not reusable"; }
+}
 # the AMD identical machine-code audit (below, and per unit in capi_split.py) needs an LLVM disassembler that knows
 # amdgcn: refused BEFORE the compile, as the old build_sets.sh did (lane lost-mechanisms)
 if [ "$check" = 0 ] && [ "$mode" = identical ]; then
@@ -188,6 +213,7 @@ if [ "$split" = 1 ]; then
         && ${CC:-cc} -O2 -DMOJOLEARN_SELECT_MAIN -o "$out_dir/mojolearn_select" adapters/select/mojolearn_select.c -ldl \
         && python3 tools/ops/host_math.py audit "$out_dir/libmojolearn_select.$ext" > "$out_dir/libmojolearn_select.hostmath.json" \
         && python3 tools/ops/capi_wheel.py columns "$out_dir" || { echo "capi_build: the selector (its OWNED HOST MATH audit included) or columns.json beside the split library failed"; exit 1; }
+    write_unit_keys split
     echo "capi_build: PASS (split: $out_dir/libmojolearn_core*.$ext and its units, $out_dir/units.json)"
     exit 0
 fi
@@ -363,5 +389,6 @@ if [ $status = 0 ]; then
     # the columns file needs tomllib only for pack; `columns` reads nothing but the directory
     python3 tools/ops/capi_wheel.py columns build/capi || { echo "capi_build: build/capi/columns.json not written"; status=1; }
 fi
+[ $status = 0 ] && write_unit_keys single
 [ $status = 0 ] && echo "capi_build: PASS ($out)"
 exit $status

@@ -1582,7 +1582,11 @@ static SEXP ml_function_call_body(int64_t id, ml_named *vp, ml_arrays *ab, SEXP 
             UNPROTECT(2);
             continue;
         }
-        if (dsts[k] != NULL || sdtypes[k] < 0 || result == 0) continue;
+        /* (audit owed-py: an output that does not exist for these values is the sizing's rank 0 with dtype -1; rank -1
+         * with dtype -1 is an ENTRY-TYPED output, "dtype": "entry" (accuracy_score's score, the confusion matrices),
+         * which exists and is read from the RESULT below: was NULL here, as Python's reader was. An entry-omitted one,
+         * "entry_omits", is NULL by "@present" above) */
+        if (dsts[k] != NULL || (sdtypes[k] < 0 && sranks[k] >= 0) || result == 0) continue;
         {
             /* (lane adapters-thin K3: an output with no field of its own name, a nested output read from "ml_tree"
              * below or a sizes output the core left out, stays NULL here) */
