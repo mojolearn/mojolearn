@@ -23019,6 +23019,7 @@
     {
      "method": "fit",
      "on": "$r1",
+     "classes": -2,
      "arrays": [
       {
        "key": "X",
@@ -23191,6 +23192,7 @@
     {
      "method": "fit",
      "on": "$sel",
+     "classes": -2,
      "values": [
       {
        "key": "feature_importances",
@@ -54689,6 +54691,7 @@
     {
      "method": "fit",
      "on": "$a",
+     "classes": -2,
      "arrays": [
       {
        "key": "X",
@@ -54745,6 +54748,7 @@
     {
      "method": "fit",
      "on": "$b",
+     "classes": -2,
      "arrays": [
       {
        "key": "X",
