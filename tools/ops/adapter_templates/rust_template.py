@@ -765,11 +765,9 @@ def x_input(m):
     return next((i for i in m["inputs"] if i["name"] == "X"), None)
 
 
-def label_sets(m):
-    """lane thin8-g1 (core8, THE LABEL SETS): a method whose y is the samples' label sets (manifest "python_ragged"
-    {"y": {"counts": "X", "values": "y"}}: MultiLabelBinarizer's fit / transform / fit_transform), sent as the call's
-    array list of entries named "y" (core/member_call_forms.mojo `member_call_label_sets`)."""
-    return m.get("python_ragged") == {"y": {"counts": "X", "values": "y"}}
+# (Deleted, lane mlb-fix: `label_sets`, this template's own reading of the manifest's "python_ragged" (5 lines). The
+# plan says it: `label_sets` true and one variadic array "y", no inputs (plan.method_plan); method_kind and
+# method_rs_lines read it.)
 
 
 # lane thin8-g1 (core8 / capi-root2 FOR THE LANGUAGE LANES): an estimator's check(X, *, method=None) is ITS OWN admit
@@ -791,6 +789,10 @@ def method_kind(m):
         # lane wire-gen (C59): Estimator::call_admit (the array block, a dst per tensor / int / state output, a RESULT)
         reason = plan.method_left_reason(m, RUST_RULES)
         return (None, None, reason) if reason else ("admit", None, None)
+    if m["label_sets"]:
+        # lane mlb-fix: THE LABEL SETS (plan `label_sets`: no X, one variadic array "y"): Estimator::call_label_sets
+        # (method_rs_lines), whatever the output form; a plain fit keeps the kind "fit" (the registry's FITS lists it)
+        return ("fit" if m["op"] == "FIT" and m.get("fit_output") is None else "label_sets"), None, None
     form = m["output"]["form"]
     names = [i["name"] for i in m["inputs"]]
     other = [n for n in names if n not in RUST_INPUTS and not any(i["name"] == n and i.get("scalar")
@@ -1376,8 +1378,8 @@ def method_rs_lines(e, m, kind, detail, cell, names):
                 "        self.inner.get_feature_names_out(input_features)",
                 "    }",
                 ""]
-    if label_sets(m):
-        # lane thin8-g1 (core8, THE LABEL SETS): y the samples' label sets, one ArrayRef each, sent as the call's array
+    if m["label_sets"]:
+        # lane thin8-g1 (core8, THE LABEL SETS; lane mlb-fix: the plan's `label_sets`): y the samples' label sets, one ArrayRef each, sent as the call's array
         # list named "y" (Estimator::call_label_sets; deleted: the caller's flatten into one y and their counts X)
         fit = m["op"] == "FIT" and not m.get("fit_output")
         ret, tail = ("()", ".map(|_| ())") if fit else ("Outputs", "")
