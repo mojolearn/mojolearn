@@ -210,12 +210,12 @@
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
       ],
       "outputs": [
-        {"name": "b", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "output='ba': the numerator."},
-        {"name": "a", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "output='ba': the denominator."},
-        {"name": "z", "kind": "data", "dtype": "C128", "shape": "[...]", "entry": true, "doc": "output='zpk': the zeros, complex128 (n,) (Python: a list of complex)."},
-        {"name": "p", "kind": "data", "dtype": "C128", "shape": "[...]", "entry": true, "doc": "output='zpk': the poles, complex128 (n,) (Python: a list of complex)."},
-        {"name": "k", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "output='zpk': the gain (rank 0)."},
-        {"name": "sos", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "output='sos': (n_sections, 6)."}
+        {"name": "b", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "when": {"int": 58, "equals": 1}, "doc": "output='ba': the numerator."},
+        {"name": "a", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "when": {"int": 58, "equals": 1}, "doc": "output='ba': the denominator."},
+        {"name": "z", "kind": "data", "dtype": "C128", "shape": "[...]", "entry": true, "when": {"int": 58, "equals": 0}, "doc": "output='zpk': the zeros, complex128 (n,) (Python: a list of complex)."},
+        {"name": "p", "kind": "data", "dtype": "C128", "shape": "[...]", "entry": true, "when": {"int": 58, "equals": 0}, "doc": "output='zpk': the poles, complex128 (n,) (Python: a list of complex)."},
+        {"name": "k", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "when": {"int": 58, "equals": 0}, "doc": "output='zpk': the gain (rank 0)."},
+        {"name": "sos", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "when": {"int": 58, "equals": 2}, "doc": "output='sos': (n_sections, 6)."}
       ],
       "conformance": {"refusal": {"param": "output", "kind": "str", "value": "tf", "text": "ValueError: 'tf' is not a valid output form."}}
     },
@@ -239,12 +239,12 @@
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
       ],
       "outputs": [
-        {"name": "b", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "output='ba': the numerator."},
-        {"name": "a", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "output='ba': the denominator."},
-        {"name": "z", "kind": "data", "dtype": "C128", "shape": "[...]", "entry": true, "doc": "output='zpk': the zeros, complex128 (n,) (Python: a list of complex)."},
-        {"name": "p", "kind": "data", "dtype": "C128", "shape": "[...]", "entry": true, "doc": "output='zpk': the poles, complex128 (n,) (Python: a list of complex)."},
-        {"name": "k", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "output='zpk': the gain (rank 0)."},
-        {"name": "sos", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "output='sos': (n_sections, 6)."}
+        {"name": "b", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "when": {"int": 58, "equals": 1}, "doc": "output='ba': the numerator."},
+        {"name": "a", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "when": {"int": 58, "equals": 1}, "doc": "output='ba': the denominator."},
+        {"name": "z", "kind": "data", "dtype": "C128", "shape": "[...]", "entry": true, "when": {"int": 58, "equals": 0}, "doc": "output='zpk': the zeros, complex128 (n,) (Python: a list of complex)."},
+        {"name": "p", "kind": "data", "dtype": "C128", "shape": "[...]", "entry": true, "when": {"int": 58, "equals": 0}, "doc": "output='zpk': the poles, complex128 (n,) (Python: a list of complex)."},
+        {"name": "k", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "when": {"int": 58, "equals": 0}, "doc": "output='zpk': the gain (rank 0)."},
+        {"name": "sos", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "when": {"int": 58, "equals": 2}, "doc": "output='sos': (n_sections, 6)."}
       ],
       "conformance": {"refusal": {"param": "btype", "kind": "str", "value": "notch", "text": "ValueError: 'notch' is an invalid bandtype for filter."}, "verify": {"note": "lane coverage (2026-12-08): the core verify's lane, a second-order digital low-pass, 1 dB ripple, cutoff 0.5 (output 'ba')", "values": [{"key": "N", "kind": "int", "integer": 2}, {"key": "rp", "kind": "float", "number": 1.0}, {"key": "Wn", "kind": "float", "number": 0.5}]}}
     },
@@ -268,12 +268,12 @@
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
       ],
       "outputs": [
-        {"name": "b", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "output='ba': the numerator."},
-        {"name": "a", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "output='ba': the denominator."},
-        {"name": "z", "kind": "data", "dtype": "C128", "shape": "[...]", "entry": true, "doc": "output='zpk': the zeros, complex128 (n,) (Python: a list of complex)."},
-        {"name": "p", "kind": "data", "dtype": "C128", "shape": "[...]", "entry": true, "doc": "output='zpk': the poles, complex128 (n,) (Python: a list of complex)."},
-        {"name": "k", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "output='zpk': the gain (rank 0)."},
-        {"name": "sos", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "output='sos': (n_sections, 6)."}
+        {"name": "b", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "when": {"int": 58, "equals": 1}, "doc": "output='ba': the numerator."},
+        {"name": "a", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "when": {"int": 58, "equals": 1}, "doc": "output='ba': the denominator."},
+        {"name": "z", "kind": "data", "dtype": "C128", "shape": "[...]", "entry": true, "when": {"int": 58, "equals": 0}, "doc": "output='zpk': the zeros, complex128 (n,) (Python: a list of complex)."},
+        {"name": "p", "kind": "data", "dtype": "C128", "shape": "[...]", "entry": true, "when": {"int": 58, "equals": 0}, "doc": "output='zpk': the poles, complex128 (n,) (Python: a list of complex)."},
+        {"name": "k", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "when": {"int": 58, "equals": 0}, "doc": "output='zpk': the gain (rank 0)."},
+        {"name": "sos", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "when": {"int": 58, "equals": 2}, "doc": "output='sos': (n_sections, 6)."}
       ],
       "conformance": {"refusal": {"param": "N", "kind": "bool", "value": true, "text": "TypeError: mojolearn.signal.cheby2: N must be an integer, not bool"}, "verify": {"note": "lane coverage (2026-12-08): the core verify's lane, a second-order digital low-pass, 20 dB stop band, edge 0.5 (output 'ba')", "values": [{"key": "N", "kind": "int", "integer": 2}, {"key": "rs", "kind": "float", "number": 20.0}, {"key": "Wn", "kind": "float", "number": 0.5}]}}
     },

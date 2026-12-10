@@ -126,7 +126,7 @@
       ],
       "outputs": [
         {"name": "x", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The minimizer, (n,) or (B, n)."},
-        {"name": "jac", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The gradient at x, (n,) or (B, n): L-BFGS-B and SLSQP only (absent for Nelder-Mead, as in Python)."},
+        {"name": "jac", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "when": {"int": 79, "not": 1}, "doc": "The gradient at x, (n,) or (B, n): L-BFGS-B and SLSQP only (absent for Nelder-Mead, as in Python)."},
         {"name": "fun", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The objective at x: a scalar or (B,)."},
         {"name": "status", "kind": "data", "dtype": "I32", "shape": "[...]", "entry": true, "doc": "scipy's status: a scalar or (B,)."},
         {"name": "success", "kind": "data", "dtype": "U8", "shape": "[...]", "entry": true, "text": "bool", "doc": "Whether it converged (status 0), as a byte 0 / 1; a scalar or (B,)."},

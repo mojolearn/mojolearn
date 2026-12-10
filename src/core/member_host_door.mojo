@@ -3749,6 +3749,13 @@ def _x_optional(record: MemberSchemaRecord, operation: Int) raises -> Bool:
     return False
 
 
+#: The words of `member_host_outputs_sized`'s refusal of an output its call sizes (a query method whose schema size
+#: rule is neither base, scalar nor square: staged_predict, apply, sample_y, mahalanobis ...). core/
+#: member_present_entry.mojo `member_present_output_into` presents such an output as a RESULT of unknown width on the
+#: same words (audit fix-py-conf), as the fit-output ask does on `_WIDTH_AFTER_FIT`
+comptime MEMBER_NOT_SIZED_BEFORE_CALL = "is not sized before the call"
+
+
 def member_host_outputs_sized(plan: MemberPlan, record: MemberSchemaRecord, state: Int, operation: Int, query: Int,
                               rows: Int, features: Int, targets: Int, steps: Int = 0) raises -> List[Int]:
     """[rows, columns, dtype] of the output of (`operation`, `query`: -1 none) for a coming call of `rows` X rows,
@@ -3805,8 +3812,8 @@ def member_host_outputs_sized(plan: MemberPlan, record: MemberSchemaRecord, stat
             var square: List[Int] = [sq[0], sq[0], sq[1]]
             return square^
         if rule != SCHEMA_SIZE_BASE:
-            raise Error("NotImplementedError: mojolearn core C API: the output of " + e.name + "." + name + " is not "
-                + "sized before the call (its shape names a size the inputs do not give; c_pending: its member's OUTPUTS "
+            raise Error("NotImplementedError: mojolearn core C API: the output of " + e.name + "." + name + " "
+                + MEMBER_NOT_SIZED_BEFORE_CALL + " (its shape names a size the inputs do not give; c_pending: its member's OUTPUTS "
                 + "does not size it): pass its dst as its documented shape (capi/mojolearn_estimators.h) or read a RESULT")
         var base_answer = member_host_outputs(plan, record, state, sized_as, features, targets, 0, steps)
         # [cols, dtype, member rows] reordered in place into [rows, cols, dtype] (lane care-spine: one list per sizing

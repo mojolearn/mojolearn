@@ -345,9 +345,9 @@
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
       ],
       "outputs": [
-        {"name": "U", "kind": "data", "entry": true, "dtype": "F32", "doc": "U (absent with compute_uv=False)."},
+        {"name": "U", "kind": "data", "entry": true, "dtype": "F32", "when": {"int": 1, "equals": 1}, "doc": "U (absent with compute_uv=False)."},
         {"name": "S", "kind": "data", "entry": true, "dtype": "F32", "doc": "The singular values, descending."},
-        {"name": "Vh", "kind": "data", "entry": true, "dtype": "F32", "doc": "V transposed (absent with compute_uv=False)."}
+        {"name": "Vh", "kind": "data", "entry": true, "dtype": "F32", "when": {"int": 1, "equals": 1}, "doc": "V transposed (absent with compute_uv=False)."}
       ],
       "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
     },

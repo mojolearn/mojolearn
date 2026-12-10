@@ -2425,18 +2425,39 @@ def _text_spec_of(plan: FunctionPlan, key: String) -> Int:
     return -1
 
 
-def function_text_vectors(plan: FunctionPlan, array_keys: List[String], arrays: List[FunctionView]) -> Bool:
+def function_text_vectors(plan: FunctionPlan, array_keys: List[String], arrays: List[FunctionView],
+                          sizing: Bool = False) -> Bool:
     """Some TEXT array is given in the ABI's rank-1 form [values] (capi header: "rank 1 [values] or rank 2 [values,
-    bytes]"; every adapter's list of str, the member cases' TEXT arrays) for a "[m,t]" TEXT spec. One dtype compare per
-    array for every call; the spec scan only for such an array."""
+    bytes]"; every adapter's list of str, the member cases' TEXT arrays) for a "[m,t]" TEXT spec. `sizing`: the views
+    of a sizing question (`_text_vector`). One dtype compare per array for every call; the spec scan only for such an
+    array."""
     for i in range(len(arrays)):  # small-loop(the call's arrays: one compare each)
-        if (arrays[i].dtype & (FUNCTION_LAYOUT_COLUMN_MAJOR - 1)) == _FUNCTION_DTYPE_TEXT and arrays[i].rank == 1:
-            if i < len(array_keys) and _text_spec_of(plan, array_keys[i]) >= 0:
-                return True
+        if i < len(array_keys) and _text_vector(plan, array_keys[i], arrays[i], sizing):
+            return True
     return False
 
 
-def function_text_matrices(plan: FunctionPlan, array_keys: List[String], arrays: List[FunctionView]) -> List[FunctionView]:
+def _text_vector(plan: FunctionPlan, key: String, view: FunctionView, sizing: Bool) -> Bool:
+    """Whether `view` (the array given under `key`) is a TEXT array's rank-1 form [values] for a "[m,t]" TEXT spec:
+    a TEXT view of rank 1, or (audit fix-py-conf) a SIZING view of rank 1 (no data: mojolearn_function_outputs carries
+    no dtypes, so every view reads dtype 0) of a spec that takes TEXT only. The sizing refused what the call serves:
+    the Python runtime sizes every call first, and chem.read_smiles / morgan_fingerprint / path_fingerprint /
+    molecular_descriptors of a list of SMILES were refused "smiles must be 2-dimensional, got 1 dimensions" there,
+    while the C runners, which call without sizing, passed. One rank compare per array; the spec scan only for a
+    rank-1 TEXT view or a rank-1 sizing view."""
+    if view.rank != 1:
+        return False
+    var text = (view.dtype & (FUNCTION_LAYOUT_COLUMN_MAJOR - 1)) == _FUNCTION_DTYPE_TEXT
+    if not text and (not sizing or view.data != 0):
+        return False
+    var s = _text_spec_of(plan, key)
+    if s < 0:
+        return False
+    return text or plan.layout.arrays[s].dtypes == FUNCTION_DTYPE_TEXT
+
+
+def function_text_matrices(plan: FunctionPlan, array_keys: List[String], arrays: List[FunctionView],
+                           sizing: Bool = False) -> List[FunctionView]:
     """The call's arrays with each rank-1 TEXT array of a "[m,t]" spec given its canonical [values, bytes] form: t its
     bytes up to its values-th NUL (core/text_values.mojo `text_extent`, the read every rank-1 TEXT array takes; 0 for a
     sizing call's absent data). Fix-convc (2026-12-10): chem.read_smiles / morgan_fingerprint refused a list of SMILES
@@ -2444,10 +2465,8 @@ def function_text_matrices(plan: FunctionPlan, array_keys: List[String], arrays:
     give rank 1; the old package took a list of str). Once per call that gives such an array; no element copied."""
     var out = arrays.copy()
     for i in range(len(arrays)):  # small-loop(the call's arrays)
-        if (arrays[i].dtype & (FUNCTION_LAYOUT_COLUMN_MAJOR - 1)) != _FUNCTION_DTYPE_TEXT or arrays[i].rank != 1:
-            continue
-        if i >= len(array_keys) or _text_spec_of(plan, array_keys[i]) < 0:
-            continue
+        if i >= len(array_keys) or not _text_vector(plan, array_keys[i], arrays[i], sizing):
+            continue  # (audit fix-py-conf: `_text_vector`, a sizing view of a TEXT-only spec too)
         var view = FunctionView(arrays[i].data, arrays[i].rows, text_extent(arrays[i].data, arrays[i].rows),
                                 arrays[i].dtype)
         view.rank = 2
