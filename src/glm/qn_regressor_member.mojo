@@ -47,7 +47,6 @@ States minted here carry QN_REGRESSOR_MEMBER_TAG in their handle, so the
 family entry routes them here without a table read. The store's
 bookkeeping is serial by nature (the linear member's form).
 """
-from std.sys.info import size_of
 from std.memory import unsafe_memcpy
 from glm.logistic_native_api import QnFitRequest, QnQueryRequest, QnFoldStore
 from glm.qn_door_run import QnDoorFitRequest, QnDoorPredictRequest, qn_door_fit_run, qn_door_predict_run
@@ -65,7 +64,7 @@ from core.member_abi import MEMBER_X_FOLD_GIVEN, MEMBER_HOME_DEVICE
 from glm.linear_score_run import member_r2_score
 from core.device_route import DEVICE_GPU
 from core.member_fold_x import MemberFoldX, member_fold_x_open, member_fold_x_close, member_fold_take_view, member_fold_store_ready
-from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
+from core.member_store import MemberStore
 
 comptime _CHUNK = 256
 comptime _INDEX_SPAN = 16777216
@@ -80,8 +79,7 @@ comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
 
 
 struct QnRegressorMemberSlot(Copyable, Movable, Defaultable):
-    var generation: Int
-    var live: Bool
+    # the store's words (generation, live) are the cell's (core/member_store.mojo, lane store-rollout 2026-12-10)
     var params: List[Float64]
     var fitted: Bool
     var features: Int
@@ -93,8 +91,6 @@ struct QnRegressorMemberSlot(Copyable, Movable, Defaultable):
     var scalars: List[Float64]
 
     def __init__(out self):
-        self.generation = 0
-        self.live = False
         self.params = List[Float64]()
         self.fitted = False
         self.features = 0
@@ -112,21 +108,14 @@ struct QnRegressorMemberSlot(Copyable, Movable, Defaultable):
         self.scalars = List[Float64]()
 
 
-struct QnRegressorMemberStore(Defaultable, Movable):
-    var synchronization: List[Int64]
-    var chunks: List[List[QnRegressorMemberSlot]]
-    var free: List[Int]
-    var count: Int
-
-    def __init__(out self):
-        # Side-effect-free even when the process slot's initializers race.
-        self.synchronization = List[Int64](length=2, fill=0)
-        self.chunks = List[List[QnRegressorMemberSlot]]()
-        self.free = List[Int]()
-        self.count = 0
-
-
-comptime _STORE = SharedSlot[QnRegressorMemberStore, "MojolearnQnRegressorMemberStoreV2", 2]
+# THE STORE (lane store-rollout, 2026-12-10): core/member_store.mojo, the process this file carried as
+# QnRegressorMemberStore / _slot_address / _lookup and the store half of _mint (same lock, same handle words, same
+# refusals; FREE's state is freed after the unlock). A state handle is QN_REGRESSOR_MEMBER_TAG | the store's handle
+# (store handles stay below the tag bit); every call site passes the store `call[].state - QN_REGRESSOR_MEMBER_TAG`,
+# the untagged word of a tagged handle, and a word <= 0 (no tag) is refused as the old `_lookup` refused it. V3: the
+# store became MemberStoreTable[QnRegressorMemberSlot] (generation / live moved from the slot to the store's cell);
+# name and version moved together.
+comptime _STORE = MemberStore[QnRegressorMemberSlot, "MojolearnQnRegressorMemberStoreV3", 3, "QNRegressor", _CHUNK, _INDEX_SPAN]
 comptime _SlotP = MutPointer[QnRegressorMemberSlot, MutUntrackedOrigin]
 comptime _CallP = MutPointer[MemberCall, MutUntrackedOrigin]
 
@@ -143,58 +132,12 @@ def qn_regressor_member_owns(operation: Int, call: _CallP) -> Bool:
     return _F64P(unsafe_from_address=call[].params)[0] == Float64(QN_REGRESSOR_MEMBER_KIND)
 
 
-def _slot_address(index: Int) raises -> Int:
-    # Under the store's lock; a chunk never grows, so the address stays valid.
-    var store = _STORE.get_or_create_ptr()
-    return Int(store[].chunks[index // _CHUNK].unsafe_ptr()) + (index % _CHUNK) * size_of[QnRegressorMemberSlot]()
-
-
 def _mint(var params: List[Float64]) raises -> Int:
-    var store = _STORE.get_or_create_ptr()
-    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
-    shared_slot_lock(lock)
-    try:
-        var index = -1
-        if len(store[].free) > 0:
-            index = store[].free.pop()
-        else:
-            if store[].count >= _INDEX_SPAN - 1:
-                raise Error("RuntimeError: mojolearn: too many live QNRegressor member states")
-            if store[].count == len(store[].chunks) * _CHUNK:
-                store[].chunks.append(List[QnRegressorMemberSlot](length=_CHUNK, fill=QnRegressorMemberSlot()))
-            index = store[].count
-            store[].count += 1
-        var slot = _SlotP(unsafe_from_address=_slot_address(index))
-        slot[].generation += 1
-        slot[].live = True
-        slot[].params = params^
-        slot[].forget()
-        return QN_REGRESSOR_MEMBER_TAG | (slot[].generation * _INDEX_SPAN + index + 1)
-    finally:
-        shared_slot_unlock(lock)
-
-
-def _lookup(tagged: Int, release: Bool) raises -> Int:
-    """The slot address of a live handle; a stale or foreign handle is refused."""
-    var store = _STORE.get_or_create_ptr()
-    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
-    shared_slot_lock(lock)
-    try:
-        var handle = tagged & (QN_REGRESSOR_MEMBER_TAG - 1)
-        var index = handle % _INDEX_SPAN - 1
-        if (tagged & QN_REGRESSOR_MEMBER_TAG) == 0 or handle <= 0 or index < 0 or index >= store[].count:
-            raise Error("NotFittedError: this member state was released or never created")
-        var address = _slot_address(index)
-        var slot = _SlotP(unsafe_from_address=address)
-        if not slot[].live or slot[].generation != handle // _INDEX_SPAN:
-            raise Error("NotFittedError: this member state was released or never created")
-        if release:
-            slot[].live = False
-            slot[].forget()
-            store[].free.append(index)
-        return address
-    finally:
-        shared_slot_unlock(lock)
+    """A new handle (tagged QN_REGRESSOR_MEMBER_TAG) holding the parameter words (built here, outside the store's
+    lock; a default state is forgotten)."""
+    var state = QnRegressorMemberSlot()
+    state.params = params^
+    return QN_REGRESSOR_MEMBER_TAG | _STORE.mint(state^)
 
 
 def _capabilities(scored: Bool) -> Int:
@@ -401,7 +344,7 @@ def qn_regressor_member(operation: Int, address: Int) raises -> Int:
     var call = _CallP(unsafe_from_address=address)
     if operation == MEMBER_OP_CAPABILITIES:
         if call[].state != 0:
-            _ = _lookup(call[].state, False)
+            _ = _STORE.lookup(call[].state - QN_REGRESSOR_MEMBER_TAG)
         var bits = _capabilities(call[].route.has_fifth)
         # MEMBER_CAN_ROW_INDEX | MEMBER_CAN_SCOPE (lane vdf-scope-linear): the QN
         # entry of a GPU image reads THE FOLD X WORD (glm/estimator.mojo); `_fold_op`.
@@ -417,19 +360,19 @@ def qn_regressor_member(operation: Int, address: Int) raises -> Int:
         call[].state = _mint(params^)
         return 0
     if operation == MEMBER_OP_FREE:
-        _ = _lookup(call[].state, True)
+        _ = _STORE.release(call[].state - QN_REGRESSOR_MEMBER_TAG)  # the state is freed here, after the store's unlock
         call[].state = 0
         return 0
     if operation == MEMBER_OP_OUTPUTS:
         if call[].state != 0:
-            _ = _lookup(call[].state, False)
+            _ = _STORE.lookup(call[].state - QN_REGRESSOR_MEMBER_TAG)
         if call[].flags != MEMBER_OP_PREDICT:
             member_unsupported(_ESTIMATOR, call[].flags)
         call[].out_cols = 1
         call[].out_dtype = MEMBER_F32
         call[].classes = 0
         return 0
-    var slot = _SlotP(unsafe_from_address=_lookup(call[].state, False))
+    var slot = _SlotP(unsafe_from_address=_STORE.lookup(call[].state - QN_REGRESSOR_MEMBER_TAG))
     if (call[].row_index.rows > 0 and call[].column_index.rows == 0 and call[].route.device == DEVICE_GPU
             and (call[].flags & MEMBER_X_FOLD_GIVEN) == 0
             and (operation == MEMBER_OP_FIT or operation == MEMBER_OP_PREDICT or operation == MEMBER_OP_SCORE)):
