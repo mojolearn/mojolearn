@@ -109,6 +109,93 @@
        {"attribute": "offset_", "as": "$off"},
        {"method": "decision_function", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}],
         "expect": [{"count": 12, "same_as": "$ss", "ref_minus": "$off.offset_", "tolerance": 1e-6}]}
-     ]}
+     ]},
+    {"name": "fam2d_two_groups_minibatchkmeans", "fixture": "capi/tests/smoke_fam2d.h:305-318, :413-421 (5962180d95) fam2d_two_groups / fam2d_labels: MiniBatchKMeans(n_clusters 2, random_state 0, batch_size 6) fitted, then fit_predict's training labels split the fixture's two groups (rows 0-5 one label, rows 6-11 another) (version 2 partition)",
+     "estimator": "MiniBatchKMeans", "construct": [{"param": "n_clusters", "kind": "int", "value": 2}, {"param": "random_state", "kind": "int", "value": 0}, {"param": "batch_size", "kind": "int", "value": 6}],
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}]},
+       {"method": "fit_predict", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}],
+        "expect": [{"partition": [0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1]}]}
+     ]},
+    {"name": "fam2d_two_groups_bisectingkmeans", "fixture": "capi/tests/smoke_fam2d.h:305-318, :422-429 (5962180d95) fam2d_two_groups: BisectingKMeans(n_clusters 2, random_state 0): fit_predict's labels split the two groups (version 2 partition)",
+     "estimator": "BisectingKMeans", "construct": [{"param": "n_clusters", "kind": "int", "value": 2}, {"param": "random_state", "kind": "int", "value": 0}],
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}]},
+       {"method": "fit_predict", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}],
+        "expect": [{"partition": [0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1]}]}
+     ]},
+    {"name": "fam2d_two_groups_meanshift", "fixture": "capi/tests/smoke_fam2d.h:305-318, :430-437 (5962180d95) fam2d_two_groups: MeanShift(bandwidth 2.0) (the groups are 10 apart): fit_predict's labels split the two groups (version 2 partition)",
+     "estimator": "MeanShift", "construct": [{"param": "bandwidth", "kind": "float", "value": 2.0}],
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}]},
+       {"method": "fit_predict", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}],
+        "expect": [{"partition": [0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1]}]}
+     ]},
+    {"name": "fam2d_two_groups_gaussianmixture", "fixture": "capi/tests/smoke_fam2d.h:305-324, :455-464 (5962180d95) fam2d_two_groups / fam2d_predict: GaussianMixture(n_components 2, random_state 0) fitted: predict splits the two groups (version 2 partition)",
+     "estimator": "GaussianMixture", "construct": [{"param": "n_components", "kind": "int", "value": 2}, {"param": "random_state", "kind": "int", "value": 0}],
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}]},
+       {"method": "predict", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}],
+        "expect": [{"partition": [0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1]}]}
+     ]},
+    {"name": "fam2d_two_groups_gaussianmixture_diag", "fixture": "capi/tests/smoke_fam2d.h:305-324, :465-475 (5962180d95) fam2d_two_groups: GaussianMixture(n_components 2, covariance_type 'diag', random_state 0) (the option route) fitted: predict splits the two groups (version 2 partition)",
+     "estimator": "GaussianMixture", "construct": [{"param": "n_components", "kind": "int", "value": 2}, {"param": "covariance_type", "kind": "str", "value": "diag"}, {"param": "random_state", "kind": "int", "value": 0}],
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}]},
+       {"method": "predict", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}],
+        "expect": [{"partition": [0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1]}]}
+     ]},
+    {"name": "fam2d_two_groups_dbscan", "fixture": "capi/tests/smoke_fam2d.h:305-318, :493-502 (5962180d95) fam2d_two_groups: DBSCAN(eps 1.0, min_samples 2, prediction_data True): fit_predict's labels split the two groups (version 2 partition)",
+     "estimator": "DBSCAN", "construct": [{"param": "eps", "kind": "float", "value": 1.0}, {"param": "min_samples", "kind": "int", "value": 2}, {"param": "prediction_data", "kind": "bool", "value": true}],
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}]},
+       {"method": "fit_predict", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}],
+        "expect": [{"partition": [0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1]}]}
+     ]},
+    {"name": "fam2d_two_groups_agglomerative_single", "fixture": "capi/tests/smoke_fam2d.h:305-318, :508-517 (5962180d95) fam2d_two_groups: AgglomerativeClustering(n_clusters 2, linkage 'single', prediction_data True) (the solver route): fit_predict's labels split the two groups (version 2 partition)",
+     "estimator": "AgglomerativeClustering", "construct": [{"param": "n_clusters", "kind": "int", "value": 2}, {"param": "linkage", "kind": "str", "value": "single"}, {"param": "prediction_data", "kind": "bool", "value": true}],
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}]},
+       {"method": "fit_predict", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}],
+        "expect": [{"partition": [0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1]}]}
+     ]},
+    {"name": "fam2d_two_groups_agglomerative_ward", "fixture": "capi/tests/smoke_fam2d.h:305-318, :543-550 (5962180d95) fam2d_two_groups: AgglomerativeClustering() with every default (linkage 'ward', the x_cluster tree route, n_clusters 2): fit_predict's labels split the two groups (version 2 partition)",
+     "estimator": "AgglomerativeClustering",
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}]},
+       {"method": "fit_predict", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}],
+        "expect": [{"partition": [0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1]}]}
+     ]},
+    {"name": "fam2d_two_groups_spectralclustering", "fixture": "capi/tests/smoke_fam2d.h:305-318, :570-579 (5962180d95) fam2d_two_groups: SpectralClustering(n_clusters 2, affinity 'nearest_neighbors', n_neighbors 3, random_state 0): fit_predict's labels split the two groups (version 2 partition)",
+     "estimator": "SpectralClustering", "construct": [{"param": "n_clusters", "kind": "int", "value": 2}, {"param": "affinity", "kind": "str", "value": "nearest_neighbors"}, {"param": "n_neighbors", "kind": "int", "value": 3}, {"param": "random_state", "kind": "int", "value": 0}],
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}]},
+       {"method": "fit_predict", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}],
+        "expect": [{"partition": [0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1]}]}
+     ]},
+    {"name": "fam2d_neighbors_kneighborsregressor_group_ranges", "fixture": "capi/tests/smoke_fam2d.h:343-355 (5962180d95) smoke_fam2d_neighbors: KNeighborsRegressor(n_neighbors 3, weights 'distance') fitted on y = the row numbers (float32): each row's prediction (float32) stays in its group's y range, rows 0-5 in [0, 5], rows 6-11 in [6, 11] (version 2 at + range)",
+     "estimator": "KNeighborsRegressor", "construct": [{"param": "n_neighbors", "kind": "int", "value": 3}, {"param": "weights", "kind": "str", "value": "distance"}],
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}, {"key": "y", "dtype": "F32", "rows": 12, "cols": 0, "data": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]}]},
+       {"method": "predict", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}],
+        "expect": [{"count": 12}, {"at": [0, 1, 2, 3, 4, 5], "range": [0, 5]}, {"at": [6, 7, 8, 9, 10, 11], "range": [6, 11]}]}
+     ]},
+    {"name": "fam2d_mixture_density_kde_score_sum", "fixture": "capi/tests/smoke_fam2d.h:476-492 (5962180d95) smoke_fam2d_mixture_density: KernelDensity(bandwidth 0.5) fitted on the shared X: score (no y) is the sum of score_samples (float32) within 1e-3 (1 + |sum|) (version 2 ref_apply sum)",
+     "estimator": "KernelDensity", "construct": [{"param": "bandwidth", "kind": "float", "value": 0.5}],
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}]},
+       {"method": "score_samples", "as": "$dens", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}],
+        "expect": [{"count": 12}]},
+       {"method": "score", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}],
+        "expect": [{"same_as": "$dens", "ref_apply": "sum", "tolerance": 1e-3, "rtol": 1e-3}]}
+     ]},
+    {"name": "fam2d_hierarchy_ward_dense_bound", "fixture": "capi/tests/smoke_fam2d.h:551-569 (5962180d95) smoke_fam2d_hierarchy_spectral: AgglomerativeClustering() (ward, the tree route): a fit of 46,341 rows x 1 (zeros, 185 KB) is refused before the 8.0 GiB dense n x n matrix is allocated, in its words (version 2 fill tile [0])",
+     "estimator": "AgglomerativeClustering",
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "shape": [46341, 1], "fill": {"rule": "tile", "values": [0]}}],
+        "refusal": {"text": "mojolearn AgglomerativeClustering: n_rows=46341 > 46340; linkage='ward' builds its tree from the dense n x n float32 dissimilarity matrix (8.0 GiB at this n), whose 32-bit index overflows past that (x_cluster/device_ops.mojo agglo_merge refuses it by name too). Fit at most 46340 rows (a sample of X), or use a clustering that keeps no n x n matrix (KMeans, MiniBatchKMeans, BisectingKMeans or HDBSCAN)"}}
+     ]},
+    {"name": "fam2d_hdbscan_bare_make", "fixture": "capi/tests/smoke_fam2d.h:598-603 (5962180d95) smoke_fam2d: HDBSCAN() with no parameters constructs (a served class, not a refusal) (version 2 make_only)",
+     "estimator": "HDBSCAN"}
   ]
 }
