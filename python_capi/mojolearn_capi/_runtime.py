@@ -3372,31 +3372,8 @@ def _dlpack_in(obj, arg):
     return _In(ctypes.addressof(desc), rows, cols, int(info[0]), (view, keep), False, rank)
 
 
-def _dlpack_lent(obj, src, kind, ordinal):
-    """The _DeviceArray of `src`'s DLPack export (`src.__dlpack__()`, called only for an admitted class's object or,
-    in the tests, a NumPy array) on device (`kind`, `ordinal`); `obj` kept alive with it. Audit owed-py: split out of
-    `_device_array`, unchanged, so the 22 descriptor words are checked without a GPU from NumPy's own export."""
-    capsule = src.__dlpack__()
-    t = _DLTensor.from_address(_CAPSULE_POINTER(capsule, b"dltensor"))
-    rank = int(t.ndim)
-    shape = tuple(int(t.shape[a]) for a in range(rank))
-    item = (int(t.dtype.bits) * int(t.dtype.lanes)) // 8
-    if t.strides:
-        strides = tuple(int(t.strides[a]) * item for a in range(rank))
-    else:  # DLPack's NULL strides: C order
-        strides, step = [0] * rank, item
-        for a in range(rank - 1, -1, -1):
-            strides[a] = step
-            step *= shape[a]
-    dtype = _DL_DTYPE.get((int(t.dtype.code), int(t.dtype.bits)), 255) if int(t.dtype.lanes) == 1 else 255
-    desc = (c_int64 * _DEVICE_ARRAY_WORDS)()
-    desc[0] = (t.data or 0) + int(t.byte_offset)
-    desc[1], desc[2] = dtype, rank
-    desc[3], desc[4], desc[5] = _DL_VENDOR.get(int(kind), int(kind) + 1000), int(ordinal), 0
-    for a in range(rank):  # driver-loop: over the array's axes (at most eight; the core refuses more)
-        if a < 8:
-            desc[6 + a], desc[14 + a] = shape[a], strides[a]
-    return _DeviceArray(desc, rank, shape, dtype, (obj, src, capsule))
+# (Deleted, lane interchange: `_dlpack_lent`, the DLTensor read in Python (its dtype, vendor and stride tables). The
+# core reads the managed tensor: `_dlpack_described`, capi mojolearn_dlpack_describe.)
 
 
 def _program_output_specs(est):
