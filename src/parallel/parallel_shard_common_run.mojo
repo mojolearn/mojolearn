@@ -1,85 +1,38 @@
 # SPDX-License-Identifier: Apache-2.0
 """Typed parts of the parallel shard driver (RUN): the driver read shift, the numerical
-operation names, the dtype item table, and the process counters (injected transport faults and
-store tokens) and the trace records (`ShardTraceRecord`). The pool is a typed record of the process pool door."""
-from std.ffi import external_call
+operation names, the dtype item table, the driver negative control's switch and the trace records
+(`ShardTraceRecord`). The pool is a typed record of the process pool door."""
 from std.memory import unsafe_memcpy
 from std.os import getenv
 from core.shared_slot import SharedSlot
 from parallel.parallel_worker_request import WorkerRequest, worker_request_decode, WORKER_NO_HANDLE
 
 
-#: `ShardCounters.transport_fault` values: the transport negative control
-#: (`shard_map`) armed by `shard_faults_arm`.
-comptime SHARD_FAULT_NONE = 0
-comptime SHARD_FAULT_DROP_RESULT = 1
-comptime SHARD_FAULT_REVERSE_RESULTS = 2
-
-
+# (lane lock-fix2, 2026-12-10) DELETED, no caller in src, tools or the build lists (their only callers were the
+# deleted Python shard door and verifier switch): the transport negative control (SHARD_FAULT_*, `shard_faults_arm`,
+# `shard_transport_fault`, `shard_fault_mark`, `shard_faults_take`, `shard_fault_action`), the store-token counter
+# (`shard_store_token`) and `shard_sabotage_arm`, with the counters' `faults`, `stored_calls` and `transport_fault`
+# words: unlocked process words written by every caller. Recoverable at 7389456f98.
 struct ShardCounters(Defaultable, Movable):
-    #: transport faults the verifier's switch injected since the last take
-    var faults: Int
-    #: `shard_run_stored` calls made by this process (its store tokens)
-    var stored_calls: Int
-    #: THE NEGATIVE CONTROLS' SWITCHES (lane envgate-classical-deviceplan,
-    #: plan ENV_GATES_2026-11-15 (git history)). Before, `shard_read_shift` read
-    #: MOJOLEARN_PAR_DRIVER_SABOTAGE and MOJOLEARN_HOST_ALLOW_SABOTAGE with
-    #: two getenv per shard, and `shard_map` read MOJOLEARN_HOST_ALLOW_SABOTAGE
-    #: and MOJOLEARN_PAR_TRANSPORT_FAULT per numerical batch.
-    #: `transport_fault`: SHARD_FAULT_*, set only by `shard_faults_arm` (the
-    #: verifier's `transport_fault` and the tests call it through
-    #: `_native_parallel_shard('faults_arm', (fault,))`); no environment.
-    var transport_fault: Int
-    #: `driver_sabotage`: -1 until first read, then 0 or 1. Seeded once per
-    #: process from MOJOLEARN_PAR_DRIVER_SABOTAGE=1 and
-    #: MOJOLEARN_HOST_ALLOW_SABOTAGE=1 (tools/identity_break.py sets both in
-    #: the environment of the process it starts); `shard_sabotage_arm` sets
-    #: it inside a running process.
+    #: THE DRIVER NEGATIVE CONTROL'S SWITCH (lane envgate-classical-deviceplan,
+    #: plan ENV_GATES_2026-11-15 (git history)). `driver_sabotage`: -1 until
+    #: first read, then 0 or 1. Seeded once per process from
+    #: MOJOLEARN_PAR_DRIVER_SABOTAGE=1 and MOJOLEARN_HOST_ALLOW_SABOTAGE=1
+    #: (tools/identity_break.py sets both in the environment of the process it
+    #: starts). Concurrent first reads store the same word (an idempotent read
+    #: of the environment, an aligned Int): no lock needed.
     var driver_sabotage: Int
 
     def __init__(out self):
-        self.faults = 0
-        self.stored_calls = 0
-        self.transport_fault = SHARD_FAULT_NONE
         self.driver_sabotage = -1
 
 
-#: V2: the two switch words (lane envgate-classical-deviceplan).
-comptime SHARD_COUNTERS = SharedSlot[ShardCounters, "MojolearnParallelShardCountersV2", 2]
-
-
-def shard_faults_arm(fault: String) raises:
-    """Arm the transport negative control of `shard_map` for this process:
-    "drop_result" or "reverse_results" arms it, "" disarms it. The first
-    numerical batch of more than one result after arming is altered once
-    (`shard_fault_mark`); `shard_faults_take` reports it."""
-    var c = SHARD_COUNTERS.get_or_create_ptr()
-    if fault == "":
-        c[].transport_fault = SHARD_FAULT_NONE
-    elif fault == "drop_result":
-        c[].transport_fault = SHARD_FAULT_DROP_RESULT
-    elif fault == "reverse_results":
-        c[].transport_fault = SHARD_FAULT_REVERSE_RESULTS
-    else:
-        raise Error("ValueError: unknown transport fault " + fault)
-
-
-def shard_transport_fault() raises -> Int:
-    """The armed transport fault (SHARD_FAULT_*): one slot read, no
-    environment."""
-    return SHARD_COUNTERS.get_or_create_ptr()[].transport_fault
-
-
-def shard_sabotage_arm(on: Bool) raises:
-    """Set the driver read-shift negative control for this process (the
-    in-process form of MOJOLEARN_PAR_DRIVER_SABOTAGE=1 with
-    MOJOLEARN_HOST_ALLOW_SABOTAGE=1)."""
-    SHARD_COUNTERS.get_or_create_ptr()[].driver_sabotage = 1 if on else 0
+#: V3 (lane lock-fix2): the fault and token words removed; name and version move together.
+comptime SHARD_COUNTERS = SharedSlot[ShardCounters, "MojolearnParallelShardCountersV3", 3]
 
 
 def _driver_sabotage() -> Bool:
-    """The driver read-shift switch: the environment read once per process,
-    unless `shard_sabotage_arm` set it."""
+    """The driver read-shift switch: the environment read once per process."""
     try:
         var c = SHARD_COUNTERS.get_or_create_ptr()
         if c[].driver_sabotage < 0:
@@ -91,43 +44,17 @@ def _driver_sabotage() -> Bool:
         return False
 
 
-def shard_fault_mark() raises -> Bool:
-    """Record the one injected transport fault of a take window: True when
-    none was recorded yet (the caller injects it), else False."""
-    var c = SHARD_COUNTERS.get_or_create_ptr()
-    if c[].faults != 0:
-        return False
-    c[].faults = 1
-    return True
-
-
 def shard_read_shift(index: Int, first: Int, n_devices: Int) -> Int:
     """`_parallel_pool.driver_read_shift(index, first, devices)`: 1 for a
     shard on an owner above rank 0 (rank = index % n_devices) whose true
     start is above 0 when the driver sabotage switch is on
-    (`_driver_sabotage`: the environment once per process, or
-    `shard_sabotage_arm`), else 0. Per shard: one slot read, no getenv."""
+    (`_driver_sabotage`: the environment once per process), else 0. Per
+    shard: one slot read, no getenv."""
     if first < 1 or n_devices < 2 or index % n_devices == 0:
         return 0
     if _driver_sabotage():
         return 1
     return 0
-
-
-def shard_faults_take() raises -> Int:
-    """How many transport faults the verifier's switch injected since the
-    last take (`shard_map`), and zero."""
-    var c = SHARD_COUNTERS.get_or_create_ptr()
-    var n = c[].faults
-    c[].faults = 0
-    return n
-
-
-def shard_store_token() raises -> String:
-    """A token unique to this process and call (pid plus a counter)."""
-    var c = SHARD_COUNTERS.get_or_create_ptr()
-    c[].stored_calls += 1
-    return String("ss-") + String(Int(external_call["getpid", Int32]())) + "-" + String(c[].stored_calls)
 
 
 def shard_item(dtype: String) raises -> Tuple[String, Int]:
@@ -149,8 +76,8 @@ def shard_item(dtype: String) raises -> Tuple[String, Int]:
 
 # ------------------------------------------------- typed partition and join
 # (lane dw-parallel-arena, 2026-11-21) The shard bounds, the device-index
-# admission, the idle-pool rule, the batch checks, the transport negative
-# control's decision and the block copies of the join, over typed values.
+# admission, the idle-pool rule, the batch checks and the block copies of
+# the join, over typed values.
 # `bindings/parallel_shard_common_door.mojo` unpacks into these and packs.
 
 #: UNPACK hands a device index that is not an exact int as this value: it is
@@ -252,18 +179,6 @@ def shard_batch_admit(results: Int, requests: Int) raises:
 def shard_stores_admit(stored: Int, workers: Int) raises:
     if stored != workers:
         raise Error("ValueError: shard workers did not store the call's operands")
-
-
-def shard_fault_action(results: Int, requests: Int, numerical: Bool) raises -> Int:
-    """The transport fault to inject into this batch (SHARD_FAULT_*): the
-    armed one, once per take window, for a numerical batch of more than one
-    result. `numerical` is read only for such a batch."""
-    if results <= 1 or requests <= 0 or not numerical:
-        return SHARD_FAULT_NONE
-    var fault = shard_transport_fault()
-    if fault != SHARD_FAULT_NONE and shard_fault_mark():
-        return fault
-    return SHARD_FAULT_NONE
 
 
 def shard_wave_end(wave: Int, workers: Int, total: Int) -> Int:
@@ -394,16 +309,7 @@ def shard_worker_op_name(op: Int) -> String:
     return "unknown"
 
 
-def shard_worker_op_numerical(op: Int) -> Bool:
-    """True for an operation whose result is numerical (the batches the
-    transport negative control of `shard_map` may alter): every operation
-    but the identity round and the store / release / state bookkeeping."""
-    if op >= PARALLEL_FORECAST_WORKER_OPN_ARIMA_PREDICT_SHARD:
-        return op <= PARALLEL_FORECAST_WORKER_OPN_HW_FIT_SHARD
-    if op >= PARALLEL_SHARD_WORKER_OPN_RBF_ROWS and op <= PARALLEL_SHARD_WORKER_OPN_REFERENCE_SHARD:
-        return True
-    return (op == PARALLEL_SHARD_WORKER_OPN_IVF_SEARCH or op == PARALLEL_SHARD_WORKER_OPN_REFERENCE_QUERY
-            or op == PARALLEL_SHARD_WORKER_OPN_QUERY_ROWS)
+# (lane lock-fix2) `shard_worker_op_numerical` deleted with the transport negative control it served (no caller).
 
 
 def shard_request_words(op: Int) -> List[Int64]:
