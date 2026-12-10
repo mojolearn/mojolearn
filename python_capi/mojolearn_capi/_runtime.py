@@ -918,8 +918,10 @@ def _device_of(obj):
     tensor, a JAX array; exact type identity, never a module string): their CUDA interface is an attribute and their
     `__dlpack_device__` is library code (their `__dlpack__`, which would hand over the pointer, is never called). An
     object of any other type is never asked (lane owed-py, audit fix-py: a caller's `__dlpack_device__` /
-    `__cuda_array_interface__` property ran here): `_laid_out` refuses it in words naming the native alternatives."""
-    if _library_of(type(obj)) is None:
+    `__cuda_array_interface__` property ran here): `_laid_out` refuses it in words naming the native alternatives.
+    (audit owed-py: the device libraries' classes and a framework adapter's registered class, `_device_framework`, the
+    one admission `_on_device` and `_device_array` use too)"""
+    if _device_framework(type(obj)) is None:
         return None
     if hasattr(obj, "__cuda_array_interface__"):
         return "CUDA, __cuda_array_interface__"
@@ -3280,16 +3282,49 @@ class _DeviceArray:
         self.desc, self.rank, self.shape, self.dtype, self.keep = desc, rank, shape, dtype, keep
 
 
+#: audit owed-py: the array libraries whose OWN classes may hold device memory (`_library_of`, exact type identity)
+_DEVICE_LIBRARIES = frozenset(("torch", "cupy", "jax", "jaxlib", "tensorflow"))
+#: audit owed-py: {class: framework} a framework adapter registers for its own exact array class (mojolearn.adapters.max
+#: registers max.driver.Buffer as "max" beside its _DEVICE_FRAMEWORKS hooks); read by `_device_framework`
+_DEVICE_CLASSES = {}
+
+
+def _device_framework(t):
+    """The framework whose OWN class `t` is, when it may hold device memory: a class a framework adapter registered
+    (`_DEVICE_CLASSES`: MAX's Buffer) or one of `_DEVICE_LIBRARIES`' classes by exact type identity (`_library_of`:
+    PyTorch, CuPy, JAX, TensorFlow), else None. Audit owed-py (lane owed-py's open doubt): `_on_device` and
+    `_device_array` called ANY object's `__dlpack_device__` (a caller's hook) on run_torch's path; only these classes'
+    DLPack methods (library code) are called now, and an object of any other type takes the host route, where it is
+    refused in words without its hooks running. Two dict lookups per array per call (`_library_of` decides once per
+    class)."""
+    framework = _DEVICE_CLASSES.get(t)
+    if framework is not None:
+        return framework
+    root = _library_of(t)
+    return root if root in _DEVICE_LIBRARIES else None
+
+
 def _device_array(obj):
     """`obj` as a _DeviceArray when it lives on a device (DLPack's device is not host memory), else None (a host
-    array: the ordinary array path). Reads the layout through DLPack once; converts and copies nothing."""
-    probe = getattr(obj, "__dlpack_device__", None)
+    array: the ordinary array path; and any object that is not a device framework's own class, `_device_framework`,
+    whose hooks never run). Reads the layout through DLPack once; converts and copies nothing."""
+    t = type(obj)
+    if _device_framework(t) is None:
+        return None
+    probe = getattr(t, "__dlpack_device__", None)  # (the class's own method: library code)
     if probe is None:
         return None
-    kind, ordinal = probe()
+    kind, ordinal = probe(obj)
     if int(kind) in _DL_HOST:
         return None
-    src = obj.detach() if type(obj).__module__ == "torch" and hasattr(obj, "detach") else obj  # (a grad tensor)
+    src = obj.detach() if _library_of(t) == "torch" and hasattr(obj, "detach") else obj  # (a grad tensor)
+    return _dlpack_lent(obj, src, kind, ordinal)
+
+
+def _dlpack_lent(obj, src, kind, ordinal):
+    """The _DeviceArray of `src`'s DLPack export (`src.__dlpack__()`, called only for an admitted class's object or,
+    in the tests, a NumPy array) on device (`kind`, `ordinal`); `obj` kept alive with it. Audit owed-py: split out of
+    `_device_array`, unchanged, so the 22 descriptor words are checked without a GPU from NumPy's own export."""
     capsule = src.__dlpack__()
     t = _DLTensor.from_address(_CAPSULE_POINTER(capsule, b"dltensor"))
     rank = int(t.ndim)
@@ -3366,9 +3401,13 @@ _DEVICE_FRAMEWORKS = {"torch": (_torch_empty, _torch_synchronize)}
 
 
 def _on_device(a):
-    """Whether `a` lives on a device (its DLPack device is not host memory): one probe call."""
-    probe = getattr(a, "__dlpack_device__", None)
-    return probe is not None and int(probe()[0]) not in _DL_HOST
+    """Whether `a` lives on a device (its DLPack device is not host memory): one probe call, made only for a device
+    framework's own class (`_device_framework`, audit owed-py: was any object's `__dlpack_device__`)."""
+    t = type(a)
+    if _device_framework(t) is None:
+        return False
+    probe = getattr(t, "__dlpack_device__", None)
+    return probe is not None and int(probe(a)[0]) not in _DL_HOST
 
 
 #: Py_TPFLAGS_HEAPTYPE: a type made by a class statement (a user's), not a static extension type
@@ -3429,7 +3468,7 @@ def _torch_run(est, call, tensors):
     if first is None:
         torch = _torch_admitted()
         return _torch_answer(call(tensors), tensors, torch)
-    framework = type(first).__module__.split(".")[0]
+    framework = _device_framework(type(first))  # (audit owed-py: by exact type, never the class's declared module)
     if framework == "torch":
         _torch_admitted()
     hooks = _DEVICE_FRAMEWORKS.get(framework)

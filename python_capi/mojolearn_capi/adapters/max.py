@@ -90,6 +90,9 @@ def _max_synchronize(first):
 
 
 _runtime._DEVICE_FRAMEWORKS["max"] = (_max_empty, _max_synchronize)
+# audit owed-py: MAX's own Buffer class, by exact type, is the one class whose DLPack methods the runtime's device route
+# calls for MAX (`_runtime._device_framework`); any other object's hooks never run
+_runtime._DEVICE_CLASSES[_Buffer] = "max"
 __all__.append("run")
 
 
