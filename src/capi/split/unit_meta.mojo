@@ -59,6 +59,8 @@ from causal.meta_admit_causal import meta_admit_causal_release
 from ensemble.meta_admit_result import meta_fitted_clone
 from model_selection.meta_admit_search import meta_search_notices_keep
 from ensemble.ensemble_member import meta_state_view, meta_state_nested_plan, meta_state_nested_words
+from ensemble.ensemble_member import meta_plan_foreign  # lane meta-rest (core/seam_meta_foreign.mojo)
+from core.seam_ids_foreign import SEAM_META_PLAN_FOREIGN
 from parallel.parallel_member import parallel_member_attach
 from parallel.parallel_drive import par_twin_release_handle
 # audit verify-parts: core/seam_verify.mojo's two calls (ids core/seam_ids_verify.mojo)
@@ -144,6 +146,10 @@ def _seam(aa: Int, na: Int, pp: Int, np: Int) raises:
         var wait = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 1))
         _IntAt(unsafe_from_address=split_int(aa, na, 2))[] = cross_socket_open(host[], split_int(pp, np, 1), wait[],
             split_int(pp, np, 2) != 0)
+    elif seam == SEAM_META_PLAN_FOREIGN:
+        # lane meta-rest (core/seam_meta_foreign.mojo): once per META node of a clone, save or pickle
+        MutPointer[List[Int], MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 0))[] = (
+            meta_plan_foreign(split_int(pp, np, 1)))
     elif front_seam_meta_answer(seam, aa, na, pp, np):  # lane untangle-front: core/seam_capi_results.mojo (444)
         pass
     elif split_member_answer(seam, aa, na, pp, np):  # split-seams-b: core/seam_split.mojo

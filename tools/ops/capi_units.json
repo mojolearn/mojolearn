@@ -11,6 +11,7 @@
    "core/function_route_rows.mojo": "capi/split/front/core/function_route_rows.mojo",
    "core/seam_neural.mojo": "capi/split/front/core/seam_neural.mojo",
    "core/seam_nn_optim.mojo": "capi/split/front/core/seam_nn_optim.mojo",
+   "core/seam_meta_foreign.mojo": "capi/split/front/core/seam_meta_foreign.mojo",
    "core/seam_language.mojo": "capi/split/front/core/seam_language.mojo",
    "core/seam_lm_tok.mojo": "capi/split/front/core/seam_lm_tok.mojo",
    "core/seam_lm_verify.mojo": "capi/split/front/core/seam_lm_verify.mojo",
