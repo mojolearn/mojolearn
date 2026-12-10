@@ -55,6 +55,7 @@ family's parallel body (every host core on the CPU column, the device fill on a 
 """
 from std.sys.info import size_of
 from std.memory import bitcast
+from core.member_abi import MEMBER_GIL_FREE
 from core.member_abi import (
     MemberCall, MemberMatrix, MEMBER_F64, MEMBER_I64, MEMBER_F32,
     MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_TRANSFORM, MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT,
@@ -638,6 +639,11 @@ def randstream_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff:
     """The member entry of the RANDSTREAM family (schema `MEMBER_ABI`)."""
     try:
         var word = _randstream_member(operation, member_call_from_spans(operation, aa, na, np, nf))
+        if operation == MEMBER_OP_CAPABILITIES and word != 0:
+            # MEMBER_GIL_FREE (THE GIL RULE, core/member_abi.mojo; lane lock-device, 2026-12-09; was none): the store
+            # has its lock, the stream entries are API tables published once, a stream's counter is its state's own;
+            # no other state is reached. So its C calls take no process lock.
+            word |= MEMBER_GIL_FREE
         if result:
             MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = word
         return 0

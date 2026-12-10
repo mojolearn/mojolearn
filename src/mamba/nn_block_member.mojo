@@ -129,6 +129,7 @@ from std.math import isfinite, inf
 from std.memory import bitcast, unsafe_memcpy, alloc
 from std.sys.info import size_of
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
+from core.member_abi import MEMBER_GIL_FREE
 from core.member_abi import (
     MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I64,
     MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_TRANSFORM, MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT,
@@ -2848,6 +2849,14 @@ def nn_block_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: I
     """The member entry of the NN_BLOCK family (schema `MEMBER_ABI`)."""
     try:
         var word = _nn_block_member(operation, member_call_from_spans(operation, aa, na, np, nf))
+        if operation == MEMBER_OP_CAPABILITIES and word != 0:
+            # MEMBER_GIL_FREE (THE GIL RULE, core/member_abi.mojo; lane lock-device, 2026-12-09; was none): the store
+            # has its lock; a block's session is its own lease of the block-session registry (core/state_registry.mojo:
+            # lock word + ArcPointer leases; the busy word is the session's); the Mamba program cache, prefill word and
+            # GEMM workspaces (mamba/impl/mamba_block_program.mojo, native_block_dispatch.mojo, idn_gemm_ws.mojo) and
+            # the attention caches are under their lock words; the contexts are used under the device-work lock. No
+            # other state is reached. So its C calls take no process lock.
+            word |= MEMBER_GIL_FREE
         if result:
             MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = word
         return 0

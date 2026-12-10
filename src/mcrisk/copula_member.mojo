@@ -44,6 +44,7 @@ builds them), one output buffer for a RESULT method (the door allocates the retu
 request; the kernels are the family's (every host core, or the device). Nothing per observation here.
 """
 from std.sys.info import size_of
+from core.member_abi import MEMBER_GIL_FREE
 from core.member_abi import (
     MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64,
     MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_TRANSFORM, MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT,
@@ -413,6 +414,12 @@ def copula_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int
     """The member entry of the COPULA family (schema `MEMBER_ABI`)."""
     try:
         var word = _copula_member(operation, member_call_from_spans(operation, aa, na, np, nf))
+        if operation == MEMBER_OP_CAPABILITIES and word != 0:
+            # MEMBER_GIL_FREE (THE GIL RULE, core/member_abi.mojo; lane lock-device, 2026-12-09; was none): the store
+            # has its lock, the mcrisk entries are API tables published once, the context (mcrisk/device_run.mojo
+            # MCRISK_CONTEXT) is published once and used under the device-work lock. No other state is reached. So its
+            # C calls take no process lock.
+            word |= MEMBER_GIL_FREE
         if result:
             MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = word
         return 0

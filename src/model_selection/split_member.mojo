@@ -82,6 +82,7 @@ from std.memory import bitcast, unsafe_memcpy
 from std.math import floor, isinf, isnan
 from core.seed_none import seed_of_none, SEED_NONE_SPLITTER
 from std.os import getenv
+from core.member_abi import MEMBER_GIL_FREE
 from core.member_abi import (
     MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64,
     MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_TRANSFORM, MEMBER_OP_SCORE, MEMBER_OP_OUTPUTS,
@@ -1498,6 +1499,13 @@ def split_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int,
     """The member entry of the SPLIT family (schema `MEMBER_ABI`)."""
     try:
         var word = _split_member(operation, member_call_from_spans(operation, aa, na, np, nf))
+        if operation == MEMBER_OP_CAPABILITIES and word != 0:
+            # MEMBER_GIL_FREE (THE GIL RULE, core/member_abi.mojo; lane lock-device, 2026-12-09; was none): the store
+            # has its lock; a split reads its own words (an unseeded splitter's fresh seed comes from the splitter group
+            # of core/seed_none.mojo, its own entropy reader); the x_prep helpers read the call's words. A meta reading
+            # this state's spec (`split_spec_of_handle`) reads words its calls never write. So its C calls take no
+            # process lock.
+            word |= MEMBER_GIL_FREE
         if result:
             MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = word
         return 0
