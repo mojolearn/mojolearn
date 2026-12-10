@@ -129,14 +129,17 @@ def test_error_kinds_keep_the_core_text():
 
 
 def test_names_the_core_cannot_carry_are_refused():
-    # a dict's text keys and a list's names travel joined by the unit separator in one NUL-ended text
-    for bad in ("a\x1fb", "a\0b"):
-        with pytest.raises(ValueError, match="cannot carry"):
-            rt._pack(rt._Named(), b"class_weight", {bad: 1.0, "c": 2.0}, "")
+    # (lane fix-py: every dict is ONE TREE value since core-audit3 C3 / lane final-adapt, its keys NUL-ended texts of
+    # their own nodes: a unit separator in a key is carried, only a NUL cannot be; this test still said the deleted
+    # DICT form, keys joined by the unit separator)
+    with pytest.raises(ValueError, match="NUL"):
+        rt._pack(rt._Named(), b"class_weight", {"a\0b": 1.0, "c": 2.0}, "")
     with pytest.raises(ValueError, match="NUL"):
         rt._pack(rt._Named(), b"name", "a\0b", "")  # a plain text value: only a NUL cannot be carried
-    named = rt._pack(rt._Named(), b"class_weight", {"a": 1.0, "b": 2.0}, "")
-    assert named.texts == [b"a\x1fb"] and named.integers == [2]
+    named = rt._pack(rt._Named(), b"class_weight", {"a\x1fb": 1.0, "c": 2.0}, "")
+    assert named.kinds == [rt._TREE_KIND] and named.integers == [5]  # the root and two (key, value) entries
+    with pytest.raises(ValueError, match="cannot"):
+        rt._check_joined(b"estimators", ["a\x1fb"], "the name")  # a list's names ARE joined by the unit separator
 
 
 def test_core_refusals_raise_their_class():
@@ -400,15 +403,19 @@ class _FakeLibrary:
 
 
 def test_abi_version_is_read_first_and_a_missing_entry_is_named():
+    # (lane fix-py: the version is the runtime's own, RUNTIME_ABI, read from the module, not the ABI 10 literal this
+    # test was written at; round5: "assert 15 == 10")
     from mojolearn_capi import _generated_constants as K
-    assert rt._library_abi(rt._LIB) == K.ABI_VERSION == 10
+    abi = rt.RUNTIME_ABI
+    assert rt._library_abi(rt._LIB) == K.ABI_VERSION == abi
     with pytest.raises(rt.LibraryError) as info:
-        rt._library_abi(_FakeLibrary(9))
-    assert "version 9" in str(info.value) and "needs version 10" in str(info.value)
+        rt._library_abi(_FakeLibrary(abi - 1))
+    assert "version %d" % (abi - 1) in str(info.value) and "needs version %d" % abi in str(info.value)
     with pytest.raises(rt.LibraryError) as info:
-        rt._declare(_FakeLibrary(10), 10)  # reports 10, lacks every other entry: the first one is named
+        rt._declare(_FakeLibrary(abi), abi)  # reports the version, lacks every other entry: the first one is named
     text = str(info.value)
-    assert "reports C API version 10" in text and "mojolearn_core_schema_hash" in text
+    first = next(name for name in rt._SIGNATURES if not hasattr(_FakeLibrary(abi), name))
+    assert "reports C API version %d" % abi in text and ("has no %s," % first) in text  # the first one it lacks
 
 
 def test_core_version_numeric_mode_and_vendor_used():
@@ -474,7 +481,8 @@ def test_set_params_on_a_fitted_state_never_hides_a_bad_value():
     with pytest.raises(Exception) as info:
         m.set_params(device=other)
     assert "device" in rt.core_text(info.value) or other in rt.core_text(info.value)
-    assert m.get_params()["device"] is None and not m._pending and m._handle == handle
+    # (lane fix-py: `_pending` was deleted with ABI 14's pending set, core-params row 16: the core holds a waiting value)
+    assert m.get_params()["device"] is None and m._handle == handle
     assert np.array_equal(m.predict(X), want)
     m.fit(X)  # nothing pending: the next fit is an ordinary one
 
@@ -486,7 +494,7 @@ def test_an_attribute_change_goes_to_the_same_state():
     handle = s._handle
     s.copy = False
     s.fit(X)
-    assert s._handle == handle and s._core_param("copy") is False and not s._pending
+    assert s._handle == handle and s._core_param("copy") is False  # (`_pending` deleted with ABI 14's pending set)
 
 
 def test_named_members_of_a_list_parameter():
