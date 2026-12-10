@@ -13927,10 +13927,10 @@ def online_changepoint_detection(data, lam=_FD_F_signal_online_changepoint_detec
     return _function_call(_F_signal_online_changepoint_detection, (('data', data),), (('lam', lam, _FD_F_signal_online_changepoint_detection[0]), ('alpha', alpha, _FD_F_signal_online_changepoint_detection[1]), ('beta', beta, _FD_F_signal_online_changepoint_detection[2]), ('kappa', kappa, _FD_F_signal_online_changepoint_detection[3]), ('mu', mu, _FD_F_signal_online_changepoint_detection[4]), ('device', device, _FD_F_signal_online_changepoint_detection[5])))
 
 _F_signal_csd_array_multitaper = _Function('signal.csd_array_multitaper', {'ch_names': 'list|None', 'projs': 'list|None'})
-_FD_F_signal_csd_array_multitaper = (0.0, 0.0, _INF, None, None, None, None, None, False, True, None, None, 250, None)
+_FD_F_signal_csd_array_multitaper = (0.0, 0.0, _INF, None, None, None, None, None, False, True, None, None, 250, None, None)
 
 
-def csd_array_multitaper(X, sfreq, t0=_FD_F_signal_csd_array_multitaper[0], fmin=_FD_F_signal_csd_array_multitaper[1], fmax=_FD_F_signal_csd_array_multitaper[2], tmin=_FD_F_signal_csd_array_multitaper[3], tmax=_FD_F_signal_csd_array_multitaper[4], ch_names=_FD_F_signal_csd_array_multitaper[5], n_fft=_FD_F_signal_csd_array_multitaper[6], bandwidth=_FD_F_signal_csd_array_multitaper[7], adaptive=_FD_F_signal_csd_array_multitaper[8], low_bias=_FD_F_signal_csd_array_multitaper[9], projs=_FD_F_signal_csd_array_multitaper[10], n_jobs=_FD_F_signal_csd_array_multitaper[11], *, max_iter=_FD_F_signal_csd_array_multitaper[12], verbose=_FD_F_signal_csd_array_multitaper[13]):
+def csd_array_multitaper(X, sfreq, t0=_FD_F_signal_csd_array_multitaper[0], fmin=_FD_F_signal_csd_array_multitaper[1], fmax=_FD_F_signal_csd_array_multitaper[2], tmin=_FD_F_signal_csd_array_multitaper[3], tmax=_FD_F_signal_csd_array_multitaper[4], ch_names=_FD_F_signal_csd_array_multitaper[5], n_fft=_FD_F_signal_csd_array_multitaper[6], bandwidth=_FD_F_signal_csd_array_multitaper[7], adaptive=_FD_F_signal_csd_array_multitaper[8], low_bias=_FD_F_signal_csd_array_multitaper[9], projs=_FD_F_signal_csd_array_multitaper[10], n_jobs=_FD_F_signal_csd_array_multitaper[11], *, max_iter=_FD_F_signal_csd_array_multitaper[12], verbose=_FD_F_signal_csd_array_multitaper[13], device=_FD_F_signal_csd_array_multitaper[14]):
     """The cross-spectral density of epochs by the multitaper method, as mne.time_frequency.csd_array_multitaper: every
     channel pair's cross-spectrum S_ij(f) = 2 / sum(lambda) sum_k lambda_k X_ik(f) conj(X_jk(f)) / sfreq, averaged
     over the epochs, with psd_array_multitaper's DPSS tapers (bandwidth in Hz; None: a half-bandwidth of 4; low_bias
@@ -13974,18 +13974,20 @@ def csd_array_multitaper(X, sfreq, t0=_FD_F_signal_csd_array_multitaper[0], fmin
         The most iterations of the adaptive weights (read with adaptive=True).
     verbose : bool or int or str or None, default=None
         Accepted for MNE compatibility; nothing is logged.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
 
     Returns
     -------
     a tuple of its outputs (csd_real, csd_imag, freqs, warnings); an output given only for some arguments is left out otherwise
     """
-    return _function_call(_F_signal_csd_array_multitaper, (('X', X),), (('sfreq', sfreq, _REQUIRED), ('t0', t0, _FD_F_signal_csd_array_multitaper[0]), ('fmin', fmin, _FD_F_signal_csd_array_multitaper[1]), ('fmax', fmax, _FD_F_signal_csd_array_multitaper[2]), ('tmin', tmin, _FD_F_signal_csd_array_multitaper[3]), ('tmax', tmax, _FD_F_signal_csd_array_multitaper[4]), ('ch_names', ch_names, _FD_F_signal_csd_array_multitaper[5]), ('n_fft', n_fft, _FD_F_signal_csd_array_multitaper[6]), ('bandwidth', bandwidth, _FD_F_signal_csd_array_multitaper[7]), ('adaptive', adaptive, _FD_F_signal_csd_array_multitaper[8]), ('low_bias', low_bias, _FD_F_signal_csd_array_multitaper[9]), ('projs', projs, _FD_F_signal_csd_array_multitaper[10]), ('n_jobs', n_jobs, _FD_F_signal_csd_array_multitaper[11]), ('max_iter', max_iter, _FD_F_signal_csd_array_multitaper[12]), ('verbose', verbose, _FD_F_signal_csd_array_multitaper[13])))
+    return _function_call(_F_signal_csd_array_multitaper, (('X', X),), (('sfreq', sfreq, _REQUIRED), ('t0', t0, _FD_F_signal_csd_array_multitaper[0]), ('fmin', fmin, _FD_F_signal_csd_array_multitaper[1]), ('fmax', fmax, _FD_F_signal_csd_array_multitaper[2]), ('tmin', tmin, _FD_F_signal_csd_array_multitaper[3]), ('tmax', tmax, _FD_F_signal_csd_array_multitaper[4]), ('ch_names', ch_names, _FD_F_signal_csd_array_multitaper[5]), ('n_fft', n_fft, _FD_F_signal_csd_array_multitaper[6]), ('bandwidth', bandwidth, _FD_F_signal_csd_array_multitaper[7]), ('adaptive', adaptive, _FD_F_signal_csd_array_multitaper[8]), ('low_bias', low_bias, _FD_F_signal_csd_array_multitaper[9]), ('projs', projs, _FD_F_signal_csd_array_multitaper[10]), ('n_jobs', n_jobs, _FD_F_signal_csd_array_multitaper[11]), ('max_iter', max_iter, _FD_F_signal_csd_array_multitaper[12]), ('verbose', verbose, _FD_F_signal_csd_array_multitaper[13]), ('device', device, _FD_F_signal_csd_array_multitaper[14])))
 
 _F_signal_coherence_multitaper = _Function('signal.coherence_multitaper', {})
-_FD_F_signal_coherence_multitaper = (0.0, 0.0, 1e+308, None, None, None, True)
+_FD_F_signal_coherence_multitaper = (0.0, 0.0, 1e+308, None, None, None, True, None)
 
 
-def coherence_multitaper(X, sfreq, t0=_FD_F_signal_coherence_multitaper[0], fmin=_FD_F_signal_coherence_multitaper[1], fmax=_FD_F_signal_coherence_multitaper[2], tmin=_FD_F_signal_coherence_multitaper[3], tmax=_FD_F_signal_coherence_multitaper[4], bandwidth=_FD_F_signal_coherence_multitaper[5], low_bias=_FD_F_signal_coherence_multitaper[6]):
+def coherence_multitaper(X, sfreq, t0=_FD_F_signal_coherence_multitaper[0], fmin=_FD_F_signal_coherence_multitaper[1], fmax=_FD_F_signal_coherence_multitaper[2], tmin=_FD_F_signal_coherence_multitaper[3], tmax=_FD_F_signal_coherence_multitaper[4], bandwidth=_FD_F_signal_coherence_multitaper[5], low_bias=_FD_F_signal_coherence_multitaper[6], *, device=_FD_F_signal_coherence_multitaper[7]):
     """The coherence |S_ij(f)| / sqrt(S_ii(f) S_jj(f)) between every pair of channels from their multitaper
     cross-spectral density over the epochs (csd_array_multitaper's estimate; mne-connectivity's 'coh' in multitaper
     mode), between 0 and 1, 1 on the diagonal. Returns (frequencies, channels, channels) and the frequencies.
@@ -14010,18 +14012,20 @@ def coherence_multitaper(X, sfreq, t0=_FD_F_signal_coherence_multitaper[0], fmin
         The frequency bandwidth of the tapers in Hz (None: half-bandwidth 4).
     low_bias : bool, default=True
         Keep only the tapers with a concentration ratio above 0.9.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
 
     Returns
     -------
     a tuple of its outputs (coherence, freqs, warnings); an output given only for some arguments is left out otherwise
     """
-    return _function_call(_F_signal_coherence_multitaper, (('X', X),), (('sfreq', sfreq, _REQUIRED), ('t0', t0, _FD_F_signal_coherence_multitaper[0]), ('fmin', fmin, _FD_F_signal_coherence_multitaper[1]), ('fmax', fmax, _FD_F_signal_coherence_multitaper[2]), ('tmin', tmin, _FD_F_signal_coherence_multitaper[3]), ('tmax', tmax, _FD_F_signal_coherence_multitaper[4]), ('bandwidth', bandwidth, _FD_F_signal_coherence_multitaper[5]), ('low_bias', low_bias, _FD_F_signal_coherence_multitaper[6])))
+    return _function_call(_F_signal_coherence_multitaper, (('X', X),), (('sfreq', sfreq, _REQUIRED), ('t0', t0, _FD_F_signal_coherence_multitaper[0]), ('fmin', fmin, _FD_F_signal_coherence_multitaper[1]), ('fmax', fmax, _FD_F_signal_coherence_multitaper[2]), ('tmin', tmin, _FD_F_signal_coherence_multitaper[3]), ('tmax', tmax, _FD_F_signal_coherence_multitaper[4]), ('bandwidth', bandwidth, _FD_F_signal_coherence_multitaper[5]), ('low_bias', low_bias, _FD_F_signal_coherence_multitaper[6]), ('device', device, _FD_F_signal_coherence_multitaper[7])))
 
 _F_signal_tfr_array_multitaper = _Function('signal.tfr_array_multitaper', {'n_cycles': 'float|list|tuple|array'})
-_FD_F_signal_tfr_array_multitaper = (7.0, True, 4.0, True, 1, 'complex', None, None)
+_FD_F_signal_tfr_array_multitaper = (7.0, True, 4.0, True, 1, 'complex', None, None, None)
 
 
-def tfr_array_multitaper(data, sfreq, freqs, n_cycles=_FD_F_signal_tfr_array_multitaper[0], zero_mean=_FD_F_signal_tfr_array_multitaper[1], time_bandwidth=_FD_F_signal_tfr_array_multitaper[2], use_fft=_FD_F_signal_tfr_array_multitaper[3], decim=_FD_F_signal_tfr_array_multitaper[4], output=_FD_F_signal_tfr_array_multitaper[5], n_jobs=_FD_F_signal_tfr_array_multitaper[6], *, verbose=_FD_F_signal_tfr_array_multitaper[7]):
+def tfr_array_multitaper(data, sfreq, freqs, n_cycles=_FD_F_signal_tfr_array_multitaper[0], zero_mean=_FD_F_signal_tfr_array_multitaper[1], time_bandwidth=_FD_F_signal_tfr_array_multitaper[2], use_fft=_FD_F_signal_tfr_array_multitaper[3], decim=_FD_F_signal_tfr_array_multitaper[4], output=_FD_F_signal_tfr_array_multitaper[5], n_jobs=_FD_F_signal_tfr_array_multitaper[6], *, verbose=_FD_F_signal_tfr_array_multitaper[7], device=_FD_F_signal_tfr_array_multitaper[8]):
     """The multitaper time-frequency representation of epochs, as mne.time_frequency.tfr_array_multitaper: each signal
     is convolved with tapered complex wavelets (n_cycles / f seconds long, floor(time_bandwidth - 1) DPSS tapers) at
     every frequency in freqs, keeping every decim-th time point. output 'complex' (the default; complex64) and
@@ -14055,18 +14059,20 @@ def tfr_array_multitaper(data, sfreq, freqs, n_cycles=_FD_F_signal_tfr_array_mul
         Accepted for MNE compatibility; the work always runs across every core (or on the device).
     verbose : bool or int or str or None, default=None
         Accepted for MNE compatibility; nothing is logged.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
 
     Returns
     -------
     a tuple of its outputs (complex, phase, power, avg_power, itc, avg_power_itc); an output given only for some arguments is left out otherwise
     """
-    return _function_call(_F_signal_tfr_array_multitaper, (('data', data), ('freqs', freqs)), (('sfreq', sfreq, _REQUIRED), ('n_cycles', n_cycles, _FD_F_signal_tfr_array_multitaper[0]), ('zero_mean', zero_mean, _FD_F_signal_tfr_array_multitaper[1]), ('time_bandwidth', time_bandwidth, _FD_F_signal_tfr_array_multitaper[2]), ('use_fft', use_fft, _FD_F_signal_tfr_array_multitaper[3]), ('decim', decim, _FD_F_signal_tfr_array_multitaper[4]), ('output', output, _FD_F_signal_tfr_array_multitaper[5]), ('n_jobs', n_jobs, _FD_F_signal_tfr_array_multitaper[6]), ('verbose', verbose, _FD_F_signal_tfr_array_multitaper[7])))
+    return _function_call(_F_signal_tfr_array_multitaper, (('data', data), ('freqs', freqs)), (('sfreq', sfreq, _REQUIRED), ('n_cycles', n_cycles, _FD_F_signal_tfr_array_multitaper[0]), ('zero_mean', zero_mean, _FD_F_signal_tfr_array_multitaper[1]), ('time_bandwidth', time_bandwidth, _FD_F_signal_tfr_array_multitaper[2]), ('use_fft', use_fft, _FD_F_signal_tfr_array_multitaper[3]), ('decim', decim, _FD_F_signal_tfr_array_multitaper[4]), ('output', output, _FD_F_signal_tfr_array_multitaper[5]), ('n_jobs', n_jobs, _FD_F_signal_tfr_array_multitaper[6]), ('verbose', verbose, _FD_F_signal_tfr_array_multitaper[7]), ('device', device, _FD_F_signal_tfr_array_multitaper[8])))
 
 _F_signal_multitaper_jackknife = _Function('signal.multitaper_jackknife', {})
-_FD_F_signal_multitaper_jackknife = (0.0, 1e+308, None, True, 'length', 0.05)
+_FD_F_signal_multitaper_jackknife = (0.0, 1e+308, None, True, 'length', 0.05, None)
 
 
-def multitaper_jackknife(x, sfreq, fmin=_FD_F_signal_multitaper_jackknife[0], fmax=_FD_F_signal_multitaper_jackknife[1], bandwidth=_FD_F_signal_multitaper_jackknife[2], low_bias=_FD_F_signal_multitaper_jackknife[3], normalization=_FD_F_signal_multitaper_jackknife[4], alpha=_FD_F_signal_multitaper_jackknife[5]):
+def multitaper_jackknife(x, sfreq, fmin=_FD_F_signal_multitaper_jackknife[0], fmax=_FD_F_signal_multitaper_jackknife[1], bandwidth=_FD_F_signal_multitaper_jackknife[2], low_bias=_FD_F_signal_multitaper_jackknife[3], normalization=_FD_F_signal_multitaper_jackknife[4], alpha=_FD_F_signal_multitaper_jackknife[5], *, device=_FD_F_signal_multitaper_jackknife[6]):
     """Jackknife variance and confidence interval of the multitaper PSD: psd_array_multitaper's estimate, the variance
     of its log from the K leave-one-taper-out estimates (nitime's jackknifed_sdf_variance: (K - 1)^2 / (K (K - 0.5))
     sum_i (log S_i - mean)^2) and the interval PSD exp(-+ t sqrt(var)), t Student's quantile at 1 - alpha / 2 with K
@@ -14091,18 +14097,20 @@ def multitaper_jackknife(x, sfreq, fmin=_FD_F_signal_multitaper_jackknife[0], fm
         'length' or 'full' (the PSD divided by sfreq).
     alpha : float, default=0.05
         One minus the confidence level of the interval.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
 
     Returns
     -------
     a tuple of its outputs (psd, variance, lower, upper, freqs); an output given only for some arguments is left out otherwise
     """
-    return _function_call(_F_signal_multitaper_jackknife, (('x', x),), (('sfreq', sfreq, _REQUIRED), ('fmin', fmin, _FD_F_signal_multitaper_jackknife[0]), ('fmax', fmax, _FD_F_signal_multitaper_jackknife[1]), ('bandwidth', bandwidth, _FD_F_signal_multitaper_jackknife[2]), ('low_bias', low_bias, _FD_F_signal_multitaper_jackknife[3]), ('normalization', normalization, _FD_F_signal_multitaper_jackknife[4]), ('alpha', alpha, _FD_F_signal_multitaper_jackknife[5])))
+    return _function_call(_F_signal_multitaper_jackknife, (('x', x),), (('sfreq', sfreq, _REQUIRED), ('fmin', fmin, _FD_F_signal_multitaper_jackknife[0]), ('fmax', fmax, _FD_F_signal_multitaper_jackknife[1]), ('bandwidth', bandwidth, _FD_F_signal_multitaper_jackknife[2]), ('low_bias', low_bias, _FD_F_signal_multitaper_jackknife[3]), ('normalization', normalization, _FD_F_signal_multitaper_jackknife[4]), ('alpha', alpha, _FD_F_signal_multitaper_jackknife[5]), ('device', device, _FD_F_signal_multitaper_jackknife[6])))
 
 _F_signal_covariances = _Function('signal.covariances', {})
-_FD_F_signal_covariances = ('cov',)
+_FD_F_signal_covariances = ('cov', None)
 
 
-def covariances(X, estimator=_FD_F_signal_covariances[0]):
+def covariances(X, estimator=_FD_F_signal_covariances[0], *, device=_FD_F_signal_covariances[1]):
     """The covariance matrix of every epoch, as pyriemann.utils.covariance.covariances: estimator 'cov' (numpy's
     np.cov: centred, divisor T - 1; the default), 'scm' (X X' / T, not centred), 'lwf' and 'oas' (scikit-learn's
     Ledoit-Wolf and OAS shrinkage of the centred epoch) or 'corr' (np.corrcoef). Returns (epochs, channels,
@@ -14113,18 +14121,20 @@ def covariances(X, estimator=_FD_F_signal_covariances[0]):
     X : array (F32)
     estimator : str, default='cov'
         'cov', 'scm', 'lwf', 'oas' or 'corr'.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
 
     Returns
     -------
     its output
     """
-    return _function_call(_F_signal_covariances, (('X', X),), (('estimator', estimator, _FD_F_signal_covariances[0]),))
+    return _function_call(_F_signal_covariances, (('X', X),), (('estimator', estimator, _FD_F_signal_covariances[0]), ('device', device, _FD_F_signal_covariances[1])))
 
 _F_signal_dpss = _Function('signal.dpss', {})
-_FD_F_signal_dpss = (None, True, None, False)
+_FD_F_signal_dpss = (None, True, None, False, None)
 
 
-def dpss(M, NW, Kmax=_FD_F_signal_dpss[0], sym=_FD_F_signal_dpss[1], norm=_FD_F_signal_dpss[2], return_ratios=_FD_F_signal_dpss[3]):
+def dpss(M, NW, Kmax=_FD_F_signal_dpss[0], sym=_FD_F_signal_dpss[1], norm=_FD_F_signal_dpss[2], return_ratios=_FD_F_signal_dpss[3], *, device=_FD_F_signal_dpss[4]):
     """Discrete prolate spheroidal (Slepian) sequences, as scipy.signal.windows.dpss: the Kmax tapers of length M whose
     energy is most concentrated in the band [-NW/M, NW/M], most concentrated first. With Kmax None one taper is
     returned (a 1-D array). norm: 2 gives unit-energy tapers; 'approximate' and 'subsample' scale the largest value
@@ -14146,18 +14156,20 @@ def dpss(M, NW, Kmax=_FD_F_signal_dpss[0], sym=_FD_F_signal_dpss[1], norm=_FD_F_
         2, 'approximate' or 'subsample' (None: 'approximate' without Kmax, 2 with it).
     return_ratios : bool, default=False
         Also return the concentration ratio of each taper.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
 
     Returns
     -------
     a tuple of its outputs (window, windows, ratios); an output given only for some arguments is left out otherwise
     """
-    return _function_call(_F_signal_dpss, (), (('M', M, _REQUIRED), ('NW', NW, _REQUIRED), ('Kmax', Kmax, _FD_F_signal_dpss[0]), ('sym', sym, _FD_F_signal_dpss[1]), ('norm', norm, _FD_F_signal_dpss[2]), ('return_ratios', return_ratios, _FD_F_signal_dpss[3])))
+    return _function_call(_F_signal_dpss, (), (('M', M, _REQUIRED), ('NW', NW, _REQUIRED), ('Kmax', Kmax, _FD_F_signal_dpss[0]), ('sym', sym, _FD_F_signal_dpss[1]), ('norm', norm, _FD_F_signal_dpss[2]), ('return_ratios', return_ratios, _FD_F_signal_dpss[3]), ('device', device, _FD_F_signal_dpss[4])))
 
 _F_signal_lombscargle = _Function('signal.lombscargle', {})
-_FD_F_signal_lombscargle = (False, 'power', False, 'angular')
+_FD_F_signal_lombscargle = (False, 'power', False, 'angular', None)
 
 
-def lombscargle(x, y, freqs, precenter=_FD_F_signal_lombscargle[0], normalize=_FD_F_signal_lombscargle[1], *, weights=None, floating_mean=_FD_F_signal_lombscargle[2], frequency_unit=_FD_F_signal_lombscargle[3]):
+def lombscargle(x, y, freqs, precenter=_FD_F_signal_lombscargle[0], normalize=_FD_F_signal_lombscargle[1], *, weights=None, floating_mean=_FD_F_signal_lombscargle[2], frequency_unit=_FD_F_signal_lombscargle[3], device=_FD_F_signal_lombscargle[4]):
     """The generalized Lomb-Scargle periodogram of observations y at irregular times x, as scipy.signal.lombscargle,
     with optional weights and a fitted (floating) mean. FREQUENCY UNITS: freqs are ANGULAR frequencies by default
     (radians per unit of x, SciPy's convention: pass 2*pi*f for a frequency f in cycles per unit of x);
@@ -14180,18 +14192,20 @@ def lombscargle(x, y, freqs, precenter=_FD_F_signal_lombscargle[0], normalize=_F
         Fit a constant offset with the sinusoid at every frequency (the generalized periodogram).
     frequency_unit : str, default='angular'
         'angular' (radians per unit of x; SciPy's default) or 'cycles' (cycles per unit of x).
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
 
     Returns
     -------
     a tuple of its outputs (pgram, amplitude); an output given only for some arguments is left out otherwise
     """
-    return _function_call(_F_signal_lombscargle, (('x', x), ('y', y), ('freqs', freqs), ('weights', weights)), (('precenter', precenter, _FD_F_signal_lombscargle[0]), ('normalize', normalize, _FD_F_signal_lombscargle[1]), ('floating_mean', floating_mean, _FD_F_signal_lombscargle[2]), ('frequency_unit', frequency_unit, _FD_F_signal_lombscargle[3])))
+    return _function_call(_F_signal_lombscargle, (('x', x), ('y', y), ('freqs', freqs), ('weights', weights)), (('precenter', precenter, _FD_F_signal_lombscargle[0]), ('normalize', normalize, _FD_F_signal_lombscargle[1]), ('floating_mean', floating_mean, _FD_F_signal_lombscargle[2]), ('frequency_unit', frequency_unit, _FD_F_signal_lombscargle[3]), ('device', device, _FD_F_signal_lombscargle[4])))
 
 _F_signal_lombscargle_model = _Function('signal.lombscargle_model', {})
-_FD_F_signal_lombscargle_model = (False, True, 'angular')
+_FD_F_signal_lombscargle_model = (False, True, 'angular', None)
 
 
-def lombscargle_model(x, y, frequency, x_fit, *, weights=None, precenter=_FD_F_signal_lombscargle_model[0], floating_mean=_FD_F_signal_lombscargle_model[1], frequency_unit=_FD_F_signal_lombscargle_model[2]):
+def lombscargle_model(x, y, frequency, x_fit, *, weights=None, precenter=_FD_F_signal_lombscargle_model[0], floating_mean=_FD_F_signal_lombscargle_model[1], frequency_unit=_FD_F_signal_lombscargle_model[2], device=_FD_F_signal_lombscargle_model[3]):
     """The best-fit sinusoid (plus offset) of the Lomb-Scargle fit at one frequency, evaluated at the times x_fit, as
     astropy's LombScargle.model: a cos(w t - tau) + b sin(w t - tau) + c, with the offset c fitted when
     floating_mean is True and the mean of y added back when precenter is True. frequency is angular (radians per
@@ -14212,18 +14226,20 @@ def lombscargle_model(x, y, frequency, x_fit, *, weights=None, precenter=_FD_F_s
         Fit a constant offset (astropy's fit_mean, default True).
     frequency_unit : str, default='angular'
         'angular' (default) or 'cycles'.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
 
     Returns
     -------
     its output
     """
-    return _function_call(_F_signal_lombscargle_model, (('x', x), ('y', y), ('x_fit', x_fit), ('weights', weights)), (('frequency', frequency, _REQUIRED), ('precenter', precenter, _FD_F_signal_lombscargle_model[0]), ('floating_mean', floating_mean, _FD_F_signal_lombscargle_model[1]), ('frequency_unit', frequency_unit, _FD_F_signal_lombscargle_model[2])))
+    return _function_call(_F_signal_lombscargle_model, (('x', x), ('y', y), ('x_fit', x_fit), ('weights', weights)), (('frequency', frequency, _REQUIRED), ('precenter', precenter, _FD_F_signal_lombscargle_model[0]), ('floating_mean', floating_mean, _FD_F_signal_lombscargle_model[1]), ('frequency_unit', frequency_unit, _FD_F_signal_lombscargle_model[2]), ('device', device, _FD_F_signal_lombscargle_model[3])))
 
 _F_signal_lombscargle_false_alarm_probability = _Function('signal.lombscargle_false_alarm_probability', {})
-_FD_F_signal_lombscargle_false_alarm_probability = ('baluev', 'standard', 'angular')
+_FD_F_signal_lombscargle_false_alarm_probability = ('baluev', 'standard', 'angular', None)
 
 
-def lombscargle_false_alarm_probability(power, x, fmax, *, dy=None, method=_FD_F_signal_lombscargle_false_alarm_probability[0], normalization=_FD_F_signal_lombscargle_false_alarm_probability[1], frequency_unit=_FD_F_signal_lombscargle_false_alarm_probability[2]):
+def lombscargle_false_alarm_probability(power, x, fmax, *, dy=None, method=_FD_F_signal_lombscargle_false_alarm_probability[0], normalization=_FD_F_signal_lombscargle_false_alarm_probability[1], frequency_unit=_FD_F_signal_lombscargle_false_alarm_probability[2], device=_FD_F_signal_lombscargle_false_alarm_probability[3]):
     """The false-alarm probability of Lomb-Scargle peak heights, as astropy's LombScargle.false_alarm_probability with
     normalization 'standard' (lombscargle(..., normalize=True, floating_mean=True)): the probability that noise
     alone gives a peak this high anywhere up to fmax. method: 'baluev' (default, a tight upper bound), 'davies',
@@ -14243,18 +14259,20 @@ def lombscargle_false_alarm_probability(power, x, fmax, *, dy=None, method=_FD_F
         The normalization of power: 'standard'.
     frequency_unit : str, default='angular'
         'angular' (default) or 'cycles': the unit of fmax.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
 
     Returns
     -------
     its output
     """
-    return _function_call(_F_signal_lombscargle_false_alarm_probability, (('power', power), ('x', x), ('dy', dy)), (('fmax', fmax, _REQUIRED), ('method', method, _FD_F_signal_lombscargle_false_alarm_probability[0]), ('normalization', normalization, _FD_F_signal_lombscargle_false_alarm_probability[1]), ('frequency_unit', frequency_unit, _FD_F_signal_lombscargle_false_alarm_probability[2])))
+    return _function_call(_F_signal_lombscargle_false_alarm_probability, (('power', power), ('x', x), ('dy', dy)), (('fmax', fmax, _REQUIRED), ('method', method, _FD_F_signal_lombscargle_false_alarm_probability[0]), ('normalization', normalization, _FD_F_signal_lombscargle_false_alarm_probability[1]), ('frequency_unit', frequency_unit, _FD_F_signal_lombscargle_false_alarm_probability[2]), ('device', device, _FD_F_signal_lombscargle_false_alarm_probability[3])))
 
 _F_signal_psd_array_multitaper = _Function('signal.psd_array_multitaper', {})
-_FD_F_signal_psd_array_multitaper = (0.0, _INF, None, False, True, 'length', True, 'power', None, 150, None)
+_FD_F_signal_psd_array_multitaper = (0.0, _INF, None, False, True, 'length', True, 'power', None, 150, None, None)
 
 
-def psd_array_multitaper(x, sfreq, fmin=_FD_F_signal_psd_array_multitaper[0], fmax=_FD_F_signal_psd_array_multitaper[1], bandwidth=_FD_F_signal_psd_array_multitaper[2], adaptive=_FD_F_signal_psd_array_multitaper[3], low_bias=_FD_F_signal_psd_array_multitaper[4], normalization=_FD_F_signal_psd_array_multitaper[5], remove_dc=_FD_F_signal_psd_array_multitaper[6], output=_FD_F_signal_psd_array_multitaper[7], n_jobs=_FD_F_signal_psd_array_multitaper[8], *, max_iter=_FD_F_signal_psd_array_multitaper[9], verbose=_FD_F_signal_psd_array_multitaper[10]):
+def psd_array_multitaper(x, sfreq, fmin=_FD_F_signal_psd_array_multitaper[0], fmax=_FD_F_signal_psd_array_multitaper[1], bandwidth=_FD_F_signal_psd_array_multitaper[2], adaptive=_FD_F_signal_psd_array_multitaper[3], low_bias=_FD_F_signal_psd_array_multitaper[4], normalization=_FD_F_signal_psd_array_multitaper[5], remove_dc=_FD_F_signal_psd_array_multitaper[6], output=_FD_F_signal_psd_array_multitaper[7], n_jobs=_FD_F_signal_psd_array_multitaper[8], *, max_iter=_FD_F_signal_psd_array_multitaper[9], verbose=_FD_F_signal_psd_array_multitaper[10], device=_FD_F_signal_psd_array_multitaper[11]):
     """The multitaper power spectral density of signals, as mne.time_frequency.psd_array_multitaper: several Slepian
     (DPSS) tapers give nearly independent estimates that are combined, which suits short, noisy segments such as EEG
     epochs. x is (signals, times) (epochs x channels flattened); bandwidth is the full frequency bandwidth in Hz
@@ -14290,18 +14308,20 @@ def psd_array_multitaper(x, sfreq, fmin=_FD_F_signal_psd_array_multitaper[0], fm
         The most iterations of the adaptive weights.
     verbose : bool or int or str or None, default=None
         Accepted for MNE compatibility; nothing is logged.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
 
     Returns
     -------
     a tuple of its outputs (psd, spectra, freqs, weights, warnings); an output given only for some arguments is left out otherwise
     """
-    return _function_call(_F_signal_psd_array_multitaper, (('x', x),), (('sfreq', sfreq, _REQUIRED), ('fmin', fmin, _FD_F_signal_psd_array_multitaper[0]), ('fmax', fmax, _FD_F_signal_psd_array_multitaper[1]), ('bandwidth', bandwidth, _FD_F_signal_psd_array_multitaper[2]), ('adaptive', adaptive, _FD_F_signal_psd_array_multitaper[3]), ('low_bias', low_bias, _FD_F_signal_psd_array_multitaper[4]), ('normalization', normalization, _FD_F_signal_psd_array_multitaper[5]), ('remove_dc', remove_dc, _FD_F_signal_psd_array_multitaper[6]), ('output', output, _FD_F_signal_psd_array_multitaper[7]), ('n_jobs', n_jobs, _FD_F_signal_psd_array_multitaper[8]), ('max_iter', max_iter, _FD_F_signal_psd_array_multitaper[9]), ('verbose', verbose, _FD_F_signal_psd_array_multitaper[10])))
+    return _function_call(_F_signal_psd_array_multitaper, (('x', x),), (('sfreq', sfreq, _REQUIRED), ('fmin', fmin, _FD_F_signal_psd_array_multitaper[0]), ('fmax', fmax, _FD_F_signal_psd_array_multitaper[1]), ('bandwidth', bandwidth, _FD_F_signal_psd_array_multitaper[2]), ('adaptive', adaptive, _FD_F_signal_psd_array_multitaper[3]), ('low_bias', low_bias, _FD_F_signal_psd_array_multitaper[4]), ('normalization', normalization, _FD_F_signal_psd_array_multitaper[5]), ('remove_dc', remove_dc, _FD_F_signal_psd_array_multitaper[6]), ('output', output, _FD_F_signal_psd_array_multitaper[7]), ('n_jobs', n_jobs, _FD_F_signal_psd_array_multitaper[8]), ('max_iter', max_iter, _FD_F_signal_psd_array_multitaper[9]), ('verbose', verbose, _FD_F_signal_psd_array_multitaper[10]), ('device', device, _FD_F_signal_psd_array_multitaper[11])))
 
 _F_signal_multitaper_ftest = _Function('signal.multitaper_ftest', {})
-_FD_F_signal_multitaper_ftest = (0.0, _INF, None, True, True)
+_FD_F_signal_multitaper_ftest = (0.0, _INF, None, True, True, None)
 
 
-def multitaper_ftest(x, sfreq, fmin=_FD_F_signal_multitaper_ftest[0], fmax=_FD_F_signal_multitaper_ftest[1], bandwidth=_FD_F_signal_multitaper_ftest[2], low_bias=_FD_F_signal_multitaper_ftest[3], remove_dc=_FD_F_signal_multitaper_ftest[4]):
+def multitaper_ftest(x, sfreq, fmin=_FD_F_signal_multitaper_ftest[0], fmax=_FD_F_signal_multitaper_ftest[1], bandwidth=_FD_F_signal_multitaper_ftest[2], low_bias=_FD_F_signal_multitaper_ftest[3], remove_dc=_FD_F_signal_multitaper_ftest[4], *, device=_FD_F_signal_multitaper_ftest[5]):
     """Thomson's harmonic F-test for line components (sinusoids in coloured noise) from the multitaper spectra, with
     psd_array_multitaper's tapers and frequency range: at each frequency the F statistic (2 and 2K-2 degrees of
     freedom; large values mark a line) and the line's complex amplitude as (real, imaginary). Example: fstat, amp,
@@ -14322,12 +14342,14 @@ def multitaper_ftest(x, sfreq, fmin=_FD_F_signal_multitaper_ftest[0], fmax=_FD_F
         Keep only the tapers with a concentration ratio above 0.9.
     remove_dc : bool, default=True
         Subtract each signal's mean first.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
 
     Returns
     -------
     a tuple of its outputs (f_statistic, amplitude, freqs); an output given only for some arguments is left out otherwise
     """
-    return _function_call(_F_signal_multitaper_ftest, (('x', x),), (('sfreq', sfreq, _REQUIRED), ('fmin', fmin, _FD_F_signal_multitaper_ftest[0]), ('fmax', fmax, _FD_F_signal_multitaper_ftest[1]), ('bandwidth', bandwidth, _FD_F_signal_multitaper_ftest[2]), ('low_bias', low_bias, _FD_F_signal_multitaper_ftest[3]), ('remove_dc', remove_dc, _FD_F_signal_multitaper_ftest[4])))
+    return _function_call(_F_signal_multitaper_ftest, (('x', x),), (('sfreq', sfreq, _REQUIRED), ('fmin', fmin, _FD_F_signal_multitaper_ftest[0]), ('fmax', fmax, _FD_F_signal_multitaper_ftest[1]), ('bandwidth', bandwidth, _FD_F_signal_multitaper_ftest[2]), ('low_bias', low_bias, _FD_F_signal_multitaper_ftest[3]), ('remove_dc', remove_dc, _FD_F_signal_multitaper_ftest[4]), ('device', device, _FD_F_signal_multitaper_ftest[5])))
 
 _F_adapters_single_cell_single_cell_plan = _Function('adapters.single_cell.single_cell_plan', {}, json_outputs=('value',), json_text=('arguments', 'contents'))
 

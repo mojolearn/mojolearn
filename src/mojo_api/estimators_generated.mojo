@@ -927,7 +927,7 @@ from mojo_api.member import (
 from std.memory import ArcPointer
 
 #: The schema these structs were generated from (mojolearn_core_schema_hash of the core built with them).
-comptime MOJO_API_SCHEMA_HASH = 1088780903118538677
+comptime MOJO_API_SCHEMA_HASH = 50314080706619741
 
 #: The Mojolearn version these structs were generated with (the manifest's package_version).
 comptime MOJO_API_PACKAGE_VERSION = "0.9.1"
@@ -16785,7 +16785,7 @@ struct LinearSVR(Movable):
 
     var member: Member
 
-    def __init__(out self, *, epsilon: Float64 = 0.0, penalty: String = "l1", loss: String = "epsilon_insensitive", C: Float64 = 1.0, fit_intercept: Bool = True, penalized_intercept: Bool = False, tol: Float64 = 0.0001, max_iter: Int = 1000, linesearch_max_iter: Int = 100, lbfgs_memory: Int = 5, verbose: Optional[Value] = None, numeric_mode: Optional[String] = None) raises:
+    def __init__(out self, *, epsilon: Float64 = 0.0, penalty: String = "l1", loss: String = "epsilon_insensitive", C: Float64 = 1.0, fit_intercept: Bool = True, penalized_intercept: Bool = False, tol: Float64 = 0.0001, max_iter: Int = 1000, linesearch_max_iter: Int = 100, lbfgs_memory: Int = 5, verbose: Optional[Value] = None, random_state: Optional[Int] = None, numeric_mode: Optional[String] = None) raises:
         """Linear support vector regression (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: verbose=0; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -16801,6 +16801,7 @@ struct LinearSVR(Movable):
         put(keys, values, "lbfgs_memory", named_int(lbfgs_memory))
         if verbose:
             put(keys, values, "verbose", verbose.value().named())
+        put(keys, values, "random_state", named_opt_int(random_state))
         put(keys, values, "numeric_mode", named_opt_text(numeric_mode))
         self.member = Member(String("LinearSVR"), keys^, values^)
 

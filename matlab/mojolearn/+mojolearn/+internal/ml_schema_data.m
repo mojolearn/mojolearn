@@ -6602,9 +6602,10 @@ s.role = 'regressor';
 s.family = 'LINEAR_SVM';
 s.construct_input = '';
 s.param_names = {'epsilon', 'penalty', 'loss', 'C', 'fit_intercept', 'penalized_intercept', 'tol', 'max_iter', ...
-    'linesearch_max_iter', 'lbfgs_memory', 'verbose', 'numeric_mode'};
-s.param_types = {'float', 'str', 'str', 'float', 'bool', 'bool', 'float', 'int', 'int', 'int', 'int|bool', 'str|None'};
-s.readings = {'', '', '', '', '', '', '', '', '', '', '', ''};
+    'linesearch_max_iter', 'lbfgs_memory', 'verbose', 'random_state', 'numeric_mode'};
+s.param_types = {'float', 'str', 'str', 'float', 'bool', 'bool', 'float', 'int', 'int', 'int', 'int|bool', 'int|None', ...
+    'str|None'};
+s.readings = {'', '', '', '', '', '', '', '', '', '', '', '', ''};
 s.attributes = {'coef_', 'intercept_', 'n_iter_', 'objective_', 'retcode_', 'n_features_in_', 'input_copied_'};
 s.states = cell(1, 0);
 s.as_names = {'n_iter_', 'retcode_'};

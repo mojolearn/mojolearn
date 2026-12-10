@@ -45,6 +45,12 @@ pub const MOJOLEARN_SIZE_FIT_OUTPUT: i64 = 281474976710656;
 /// (MOJOLEARN_INPUT_Y_VECTOR) raises a DataConversionWarning (MOJOLEARN_NOTICE_CATEGORY_DATA_CONVERSION), answered by
 /// mojolearn_estimator_notice before the family's own fit warnings, which follow it.
 pub const MOJOLEARN_CALL_NOTICES: i64 = 2305843009213693952;
+/// Lane fix-py: answered in mojolearn_member_capabilities' *mask for a STATE (state != 0; never a capability, never a
+/// call flag) whose class has no set_params (a specification class: a GP kernel, a copula, a random stream, a session,
+/// ...; core/member_host_door.mojo `member_host_set_params_refusal`, the one rule): mojolearn_estimator_set_params
+/// refuses it in Python's words ("'<Class>' object has no attribute 'set_params'"). A language whose objects answer
+/// whether a method exists (Python's hasattr) reads the bit from the mask it asks once after a construction. Bit 59.
+pub const MOJOLEARN_STATE_NO_SET_PARAMS: i64 = 576460752303423488;
 /// Lane core12: or-ed into mojolearn_member_call's flags by a caller that hands a dst it did NOT size with
 /// mojolearn_member_output_form: the core sizes the answer inside the call (the form entry's own sizing; one C call
 /// fewer) and refuses a dst whose rows x cols are not the answer's ("ValueError: mojolearn core C API:
@@ -681,6 +687,13 @@ pub const MOJOLEARN_VALUE_TEXTS: i64 = 12;
 pub const MOJOLEARN_VALUE_DATETIMES: i64 = 13;
 /// `#define MOJOLEARN_VALUE_CALLABLE` of the header.
 pub const MOJOLEARN_VALUE_CALLABLE: i64 = 14;
+/// Lane fix-py: AN OBJECT OF THE CALLER'S LANGUAGE that is no value the core reads (not a number, text, bool, none,
+/// list, array, dict, nested value, callable or estimator: a Python object of another class, a subclass of int / float
+/// / str whose hooks an adapter never runs). texts[i] a NUL-ended description naming its type ("<Seed object, a
+/// subclass of int>"), never its repr (a repr is the caller's code). The core refuses it AT THE PARAMETER'S STAGE, in
+/// order with every other refusal (an unknown name first, an earlier stage's refusal first), as a TypeError naming the
+/// parameter; an adapter never refuses it itself.
+pub const MOJOLEARN_VALUE_OBJECT: i64 = 18;
 /// ABI 14 (lane core-params, core/member_param_tree.mojo): A NESTED VALUE of the caller's language (a list / tuple /
 /// dict of scalars, lists and dicts: a param_grid, a (host, port) pair, a list of commit dicts, a checkpoint dict, a
 /// check's data, torch's param groups), laid out pre-order as n NODES: integers[i] n; handles[i] the address of 2n int64
@@ -689,7 +702,10 @@ pub const MOJOLEARN_VALUE_CALLABLE: i64 = 14;
 /// texts[i] n NUL-ended UTF-8 texts back to back (a TEXT node's text, "" for any other). Node kinds:
 /// MOJOLEARN_VALUE_INT 0, _FLOAT 1, _BOOL 2, _TEXT 3, _NONE 4, _ESTIMATOR 8, MOJOLEARN_TREE_LIST 20, MOJOLEARN_TREE_TUPLE
 /// 21, MOJOLEARN_TREE_DICT 22 (its child count ENTRIES follow, each a key node then its value node), MOJOLEARN_TREE_ARRAY
-/// 23. Borrowed for the call; it travels through the calls that take `handles` (mojolearn_estimator_new_with_handles /
+/// 23. THE NODE WORD, ONE LAYOUT (fix-py audit, 2026-12-10): bits 0-7 the kind, bits 8 and up the child count (0 for a
+/// leaf); MOJOLEARN_VALUE_UNTYPED (bit 10) is read on a LEAF's word only (it is or-ed into a FLOAT leaf, whose count is
+/// 0); on a container node (LIST, TUPLE, DICT, RECORD) bit 10 is bit 2 of its count and is never read as a flag.
+/// Borrowed for the call; it travels through the calls that take `handles` (mojolearn_estimator_new_with_handles /
 /// _new_with_block / _new_framework, _set_params, mojolearn_member_call_named, mojolearn_function_call). The core reads
 /// it: a "json_text" param gets its JSON text, a param_grid its candidates, a param-groups param its ParamGroup states.
 /// An adapter only lays its value out.
@@ -1123,7 +1139,7 @@ pub const MOJOLEARN_VERIFY_OUTCOME_UNSTABLE: i64 = 5;
 /// `#define MOJOLEARN_ESTIMATOR_COUNT` of the header.
 pub const MOJOLEARN_ESTIMATOR_COUNT: i64 = 435;
 /// the schema hash (mojolearn_core_schema_hash() of a library built from the same schema)
-pub const MOJOLEARN_SCHEMA_HASH: i64 = 1088780903118538677;
+pub const MOJOLEARN_SCHEMA_HASH: i64 = 50314080706619741;
 /// the fit notices of a state (core/member_notices.mojo): the codes of MOJOLEARN_BLOCK_NOTICES' triples
 /// [code, a, b]; mojolearn_estimator_notice gives each warning's category and text (core/member_notice_text
 /// .mojo, the Python door's words)
@@ -2881,7 +2897,7 @@ pub const MOJOLEARN_EST_LINEARSVR_FAMILY: i64 = MOJOLEARN_FAMILY_LINEAR_SVM;
 /// `#define MOJOLEARN_EST_LINEARSVR_KIND` of the header.
 pub const MOJOLEARN_EST_LINEARSVR_KIND: i64 = 1;
 /// `#define MOJOLEARN_EST_LINEARSVR_PARAMS` of the header.
-pub const MOJOLEARN_EST_LINEARSVR_PARAMS: i64 = 12;
+pub const MOJOLEARN_EST_LINEARSVR_PARAMS: i64 = 13;
 /// `#define MOJOLEARN_EST_LINEARSVR_DEVICES` of the header.
 pub const MOJOLEARN_EST_LINEARSVR_DEVICES: i64 = 3;
 /// `#define MOJOLEARN_EST_LINEARSVR_MODES` of the header.

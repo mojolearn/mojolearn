@@ -4,7 +4,7 @@
 \title{Linear support vector regression}
 \description{Linear support vector regression. The estimator LinearSVR of the mojolearn core.}
 \usage{
-linear_svr(..., epsilon = 0.0, penalty = "l1", loss = "epsilon_insensitive", C = 1.0, fit_intercept = TRUE, penalized_intercept = FALSE, tol = 0.0001, max_iter = 1000, linesearch_max_iter = 100, lbfgs_memory = 5, verbose = 0, numeric_mode = NULL)
+linear_svr(..., epsilon = 0.0, penalty = "l1", loss = "epsilon_insensitive", C = 1.0, fit_intercept = TRUE, penalized_intercept = FALSE, tol = 0.0001, max_iter = 1000, linesearch_max_iter = 100, lbfgs_memory = 5, verbose = 0, random_state = NULL, numeric_mode = NULL)
 }
 \arguments{
 \item{epsilon}{Width of the insensitive zone, finite and >= 0 (default 0.0).}
@@ -18,6 +18,7 @@ linear_svr(..., epsilon = 0.0, penalty = "l1", loss = "epsilon_insensitive", C =
 \item{linesearch_max_iter}{Maximum number of line-search steps per iteration (default 100).}
 \item{lbfgs_memory}{Number of past updates kept by L-BFGS (default 5).}
 \item{verbose}{Accepted for scikit-learn compatibility; ignored (default 0).}
+\item{random_state}{Accepted for scikit-learn compatibility; the solver draws no random numbers, so it has no effect (default NULL).}
 \item{numeric_mode}{The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()) (default NULL).}
 \item{...}{nothing positional: the parameters after it are given by name.}
 }

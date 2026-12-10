@@ -53,7 +53,7 @@ from core.function_call import (
 
 comptime FUNCTION_SCHEMA_COUNT = 562
 # The schema hash (tools/ops/gen_member_schema.py `schema_hash`: the manifest covers the functions).
-comptime FUNCTION_SCHEMA_HASH = 1088780903118538677
+comptime FUNCTION_SCHEMA_HASH = 50314080706619741
 # The table index of each function (by its public path).
 comptime FUNCTION_INDEX_REFINE = 0
 comptime FUNCTION_INDEX_KNN_GRAPH = 1
@@ -14271,6 +14271,13 @@ comptime SCHEMA_TEXT_FNSIGNALCSDARRAYMULTITAPER_MAX_ITER_KIND7: StaticString = "
 comptime SCHEMA_TEXT_FNSIGNALCSDARRAYMULTITAPER_VERBOSE_KIND5: StaticString = "TypeError: {estimator}: verbose takes bool or int or str or None, not a tuple of numbers; got {repr}"
 comptime SCHEMA_TEXT_FNSIGNALCSDARRAYMULTITAPER_VERBOSE_KIND6: StaticString = "TypeError: {estimator}: verbose takes bool or int or str or None, not an array"
 comptime SCHEMA_TEXT_FNSIGNALCSDARRAYMULTITAPER_VERBOSE_KIND7: StaticString = "TypeError: {estimator}: verbose takes bool or int or str or None, not a dict"
+comptime SCHEMA_TEXT_FNSIGNALCSDARRAYMULTITAPER_DEVICE_KIND0: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
+comptime SCHEMA_TEXT_FNSIGNALCSDARRAYMULTITAPER_DEVICE_KIND1: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
+comptime SCHEMA_TEXT_FNSIGNALCSDARRAYMULTITAPER_DEVICE_KIND2: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
+comptime SCHEMA_TEXT_FNSIGNALCSDARRAYMULTITAPER_DEVICE_KIND5: StaticString = "TypeError: {estimator}: device takes str or None, not a tuple of numbers; got {repr}"
+comptime SCHEMA_TEXT_FNSIGNALCSDARRAYMULTITAPER_DEVICE_KIND6: StaticString = "TypeError: {estimator}: device takes str or None, not an array"
+comptime SCHEMA_TEXT_FNSIGNALCSDARRAYMULTITAPER_DEVICE_KIND7: StaticString = "TypeError: {estimator}: device takes str or None, not a dict"
+comptime SCHEMA_TEXT_FNSIGNALCSDARRAYMULTITAPER_DEVICE_ENUM: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
 comptime SCHEMA_TEXT_FN_SIGNAL_CSD_ARRAY_MULTITAPER_X_FINITE_TEXT: StaticString = "ValueError: {fn}(): {name} must be finite"
 comptime SCHEMA_TEXT_FNSIGNALCOHERENCEMULTITAPER_SFREQ_KIND3: StaticString = "TypeError: coherence_multitaper: sfreq must be a real number, got {repr}"
 comptime SCHEMA_TEXT_FNSIGNALCOHERENCEMULTITAPER_SFREQ_KIND4: StaticString = "TypeError: coherence_multitaper: sfreq must be a real number, got None"
@@ -14309,6 +14316,13 @@ comptime SCHEMA_TEXT_FNSIGNALCOHERENCEMULTITAPER_BANDWIDTH_LOW: StaticString = "
 comptime SCHEMA_TEXT_FNSIGNALCOHERENCEMULTITAPER_LOW_BIAS_KIND5: StaticString = "TypeError: {estimator}: low_bias takes bool, not a tuple of numbers; got {repr}"
 comptime SCHEMA_TEXT_FNSIGNALCOHERENCEMULTITAPER_LOW_BIAS_KIND6: StaticString = "TypeError: {estimator}: low_bias takes bool, not an array"
 comptime SCHEMA_TEXT_FNSIGNALCOHERENCEMULTITAPER_LOW_BIAS_KIND7: StaticString = "TypeError: {estimator}: low_bias takes bool, not a dict"
+comptime SCHEMA_TEXT_FNSIGNALCOHERENCEMULTITAPER_DEVICE_KIND0: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
+comptime SCHEMA_TEXT_FNSIGNALCOHERENCEMULTITAPER_DEVICE_KIND1: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
+comptime SCHEMA_TEXT_FNSIGNALCOHERENCEMULTITAPER_DEVICE_KIND2: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
+comptime SCHEMA_TEXT_FNSIGNALCOHERENCEMULTITAPER_DEVICE_KIND5: StaticString = "TypeError: {estimator}: device takes str or None, not a tuple of numbers; got {repr}"
+comptime SCHEMA_TEXT_FNSIGNALCOHERENCEMULTITAPER_DEVICE_KIND6: StaticString = "TypeError: {estimator}: device takes str or None, not an array"
+comptime SCHEMA_TEXT_FNSIGNALCOHERENCEMULTITAPER_DEVICE_KIND7: StaticString = "TypeError: {estimator}: device takes str or None, not a dict"
+comptime SCHEMA_TEXT_FNSIGNALCOHERENCEMULTITAPER_DEVICE_ENUM: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
 comptime SCHEMA_TEXT_FN_SIGNAL_COHERENCE_MULTITAPER_X_FINITE_TEXT: StaticString = "ValueError: {fn}(): {name} must be finite"
 comptime SCHEMA_TEXT_FNSIGNALTFRARRAYMULTITAPER_SFREQ_KIND3: StaticString = "TypeError: tfr_array_multitaper: sfreq must be a real number, got {repr}"
 comptime SCHEMA_TEXT_FNSIGNALTFRARRAYMULTITAPER_SFREQ_KIND4: StaticString = "TypeError: tfr_array_multitaper: sfreq must be a real number, got None"
@@ -14352,6 +14366,13 @@ comptime SCHEMA_TEXT_FNSIGNALTFRARRAYMULTITAPER_N_JOBS_KIND7: StaticString = "Ty
 comptime SCHEMA_TEXT_FNSIGNALTFRARRAYMULTITAPER_VERBOSE_KIND5: StaticString = "TypeError: {estimator}: verbose takes bool or int or str or None, not a tuple of numbers; got {repr}"
 comptime SCHEMA_TEXT_FNSIGNALTFRARRAYMULTITAPER_VERBOSE_KIND6: StaticString = "TypeError: {estimator}: verbose takes bool or int or str or None, not an array"
 comptime SCHEMA_TEXT_FNSIGNALTFRARRAYMULTITAPER_VERBOSE_KIND7: StaticString = "TypeError: {estimator}: verbose takes bool or int or str or None, not a dict"
+comptime SCHEMA_TEXT_FNSIGNALTFRARRAYMULTITAPER_DEVICE_KIND0: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
+comptime SCHEMA_TEXT_FNSIGNALTFRARRAYMULTITAPER_DEVICE_KIND1: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
+comptime SCHEMA_TEXT_FNSIGNALTFRARRAYMULTITAPER_DEVICE_KIND2: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
+comptime SCHEMA_TEXT_FNSIGNALTFRARRAYMULTITAPER_DEVICE_KIND5: StaticString = "TypeError: {estimator}: device takes str or None, not a tuple of numbers; got {repr}"
+comptime SCHEMA_TEXT_FNSIGNALTFRARRAYMULTITAPER_DEVICE_KIND6: StaticString = "TypeError: {estimator}: device takes str or None, not an array"
+comptime SCHEMA_TEXT_FNSIGNALTFRARRAYMULTITAPER_DEVICE_KIND7: StaticString = "TypeError: {estimator}: device takes str or None, not a dict"
+comptime SCHEMA_TEXT_FNSIGNALTFRARRAYMULTITAPER_DEVICE_ENUM: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
 comptime SCHEMA_TEXT_FN_SIGNAL_TFR_ARRAY_MULTITAPER_DATA_FINITE_TEXT: StaticString = "ValueError: {fn}(): {name} must be finite"
 comptime SCHEMA_TEXT_FN_SIGNAL_TFR_ARRAY_MULTITAPER_FREQS_FINITE_TEXT: StaticString = "ValueError: {fn}(): {name} must be finite"
 comptime SCHEMA_TEXT_FNSIGNALMULTITAPERJACKKNIFE_SFREQ_KIND3: StaticString = "TypeError: multitaper_jackknife: sfreq must be a real number, got {repr}"
@@ -14389,6 +14410,13 @@ comptime SCHEMA_TEXT_FNSIGNALMULTITAPERJACKKNIFE_ALPHA_KIND6: StaticString = "Ty
 comptime SCHEMA_TEXT_FNSIGNALMULTITAPERJACKKNIFE_ALPHA_KIND7: StaticString = "TypeError: {estimator}: alpha takes float, not a dict"
 comptime SCHEMA_TEXT_FNSIGNALMULTITAPERJACKKNIFE_ALPHA_LOW: StaticString = "ValueError: multitaper_jackknife: alpha must be in (0, 1), got {repr}"
 comptime SCHEMA_TEXT_FNSIGNALMULTITAPERJACKKNIFE_ALPHA_HIGH: StaticString = "ValueError: multitaper_jackknife: alpha must be in (0, 1), got {repr}"
+comptime SCHEMA_TEXT_FNSIGNALMULTITAPERJACKKNIFE_DEVICE_KIND0: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
+comptime SCHEMA_TEXT_FNSIGNALMULTITAPERJACKKNIFE_DEVICE_KIND1: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
+comptime SCHEMA_TEXT_FNSIGNALMULTITAPERJACKKNIFE_DEVICE_KIND2: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
+comptime SCHEMA_TEXT_FNSIGNALMULTITAPERJACKKNIFE_DEVICE_KIND5: StaticString = "TypeError: {estimator}: device takes str or None, not a tuple of numbers; got {repr}"
+comptime SCHEMA_TEXT_FNSIGNALMULTITAPERJACKKNIFE_DEVICE_KIND6: StaticString = "TypeError: {estimator}: device takes str or None, not an array"
+comptime SCHEMA_TEXT_FNSIGNALMULTITAPERJACKKNIFE_DEVICE_KIND7: StaticString = "TypeError: {estimator}: device takes str or None, not a dict"
+comptime SCHEMA_TEXT_FNSIGNALMULTITAPERJACKKNIFE_DEVICE_ENUM: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
 comptime SCHEMA_TEXT_FN_SIGNAL_MULTITAPER_JACKKNIFE_X_FINITE_TEXT: StaticString = "ValueError: {fn}(): {name} must be finite"
 comptime SCHEMA_TEXT_FNSIGNALCOVARIANCES_ESTIMATOR_KIND0: StaticString = "ValueError: Unknown function name {repr}. Must be one of corr cov hub lwf mcd oas sch scm stu tyl"
 comptime SCHEMA_TEXT_FNSIGNALCOVARIANCES_ESTIMATOR_KIND1: StaticString = "ValueError: Unknown function name {repr}. Must be one of corr cov hub lwf mcd oas sch scm stu tyl"
@@ -14403,6 +14431,13 @@ comptime SCHEMA_TEXT_FNSIGNALCOVARIANCES_ESTIMATOR_REFUSED_HUB: StaticString = "
 comptime SCHEMA_TEXT_FNSIGNALCOVARIANCES_ESTIMATOR_REFUSED_STU: StaticString = "NotImplementedError: covariances: estimator='stu' is not served yet; use 'lwf', 'oas', 'cov', 'scm' or 'corr'"
 comptime SCHEMA_TEXT_FNSIGNALCOVARIANCES_ESTIMATOR_REFUSED_TYL: StaticString = "NotImplementedError: covariances: estimator='tyl' is not served yet; use 'lwf', 'oas', 'cov', 'scm' or 'corr'"
 comptime SCHEMA_TEXT_FNSIGNALCOVARIANCES_ESTIMATOR_ENUM: StaticString = "ValueError: Unknown function name {repr}. Must be one of corr cov hub lwf mcd oas sch scm stu tyl"
+comptime SCHEMA_TEXT_FNSIGNALCOVARIANCES_DEVICE_KIND0: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
+comptime SCHEMA_TEXT_FNSIGNALCOVARIANCES_DEVICE_KIND1: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
+comptime SCHEMA_TEXT_FNSIGNALCOVARIANCES_DEVICE_KIND2: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
+comptime SCHEMA_TEXT_FNSIGNALCOVARIANCES_DEVICE_KIND5: StaticString = "TypeError: {estimator}: device takes str or None, not a tuple of numbers; got {repr}"
+comptime SCHEMA_TEXT_FNSIGNALCOVARIANCES_DEVICE_KIND6: StaticString = "TypeError: {estimator}: device takes str or None, not an array"
+comptime SCHEMA_TEXT_FNSIGNALCOVARIANCES_DEVICE_KIND7: StaticString = "TypeError: {estimator}: device takes str or None, not a dict"
+comptime SCHEMA_TEXT_FNSIGNALCOVARIANCES_DEVICE_ENUM: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
 comptime SCHEMA_TEXT_FN_SIGNAL_COVARIANCES_X_FINITE_TEXT: StaticString = "ValueError: {fn}(): {name} must be finite"
 comptime SCHEMA_TEXT_FNSIGNALDPSS_M_KIND1: StaticString = "TypeError: 'float' object cannot be interpreted as an integer"
 comptime SCHEMA_TEXT_FNSIGNALDPSS_M_KIND3: StaticString = "TypeError: 'str' object cannot be interpreted as an integer"
@@ -14432,6 +14467,13 @@ comptime SCHEMA_TEXT_FNSIGNALDPSS_NORM_ENUM: StaticString = "ValueError: norm mu
 comptime SCHEMA_TEXT_FNSIGNALDPSS_RETURN_RATIOS_KIND5: StaticString = "TypeError: {estimator}: return_ratios takes bool, not a tuple of numbers; got {repr}"
 comptime SCHEMA_TEXT_FNSIGNALDPSS_RETURN_RATIOS_KIND6: StaticString = "TypeError: {estimator}: return_ratios takes bool, not an array"
 comptime SCHEMA_TEXT_FNSIGNALDPSS_RETURN_RATIOS_KIND7: StaticString = "TypeError: {estimator}: return_ratios takes bool, not a dict"
+comptime SCHEMA_TEXT_FNSIGNALDPSS_DEVICE_KIND0: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
+comptime SCHEMA_TEXT_FNSIGNALDPSS_DEVICE_KIND1: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
+comptime SCHEMA_TEXT_FNSIGNALDPSS_DEVICE_KIND2: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
+comptime SCHEMA_TEXT_FNSIGNALDPSS_DEVICE_KIND5: StaticString = "TypeError: {estimator}: device takes str or None, not a tuple of numbers; got {repr}"
+comptime SCHEMA_TEXT_FNSIGNALDPSS_DEVICE_KIND6: StaticString = "TypeError: {estimator}: device takes str or None, not an array"
+comptime SCHEMA_TEXT_FNSIGNALDPSS_DEVICE_KIND7: StaticString = "TypeError: {estimator}: device takes str or None, not a dict"
+comptime SCHEMA_TEXT_FNSIGNALDPSS_DEVICE_ENUM: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
 comptime SCHEMA_TEXT_FNSIGNALLOMBSCARGLE_PRECENTER_KIND5: StaticString = "TypeError: {estimator}: precenter takes bool, not a tuple of numbers; got {repr}"
 comptime SCHEMA_TEXT_FNSIGNALLOMBSCARGLE_PRECENTER_KIND6: StaticString = "TypeError: {estimator}: precenter takes bool, not an array"
 comptime SCHEMA_TEXT_FNSIGNALLOMBSCARGLE_PRECENTER_KIND7: StaticString = "TypeError: {estimator}: precenter takes bool, not a dict"
@@ -14452,6 +14494,13 @@ comptime SCHEMA_TEXT_FNSIGNALLOMBSCARGLE_FREQUENCY_UNIT_KIND5: StaticString = "T
 comptime SCHEMA_TEXT_FNSIGNALLOMBSCARGLE_FREQUENCY_UNIT_KIND6: StaticString = "TypeError: {estimator}: frequency_unit takes str, not an array"
 comptime SCHEMA_TEXT_FNSIGNALLOMBSCARGLE_FREQUENCY_UNIT_KIND7: StaticString = "TypeError: {estimator}: frequency_unit takes str, not a dict"
 comptime SCHEMA_TEXT_FNSIGNALLOMBSCARGLE_FREQUENCY_UNIT_ENUM: StaticString = "ValueError: lombscargle: frequency_unit must be 'angular' (radians per unit of x, SciPy's convention: pass 2*pi*f) or 'cycles' (cycles per unit of x, astropy's convention), got {repr}"
+comptime SCHEMA_TEXT_FNSIGNALLOMBSCARGLE_DEVICE_KIND0: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
+comptime SCHEMA_TEXT_FNSIGNALLOMBSCARGLE_DEVICE_KIND1: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
+comptime SCHEMA_TEXT_FNSIGNALLOMBSCARGLE_DEVICE_KIND2: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
+comptime SCHEMA_TEXT_FNSIGNALLOMBSCARGLE_DEVICE_KIND5: StaticString = "TypeError: {estimator}: device takes str or None, not a tuple of numbers; got {repr}"
+comptime SCHEMA_TEXT_FNSIGNALLOMBSCARGLE_DEVICE_KIND6: StaticString = "TypeError: {estimator}: device takes str or None, not an array"
+comptime SCHEMA_TEXT_FNSIGNALLOMBSCARGLE_DEVICE_KIND7: StaticString = "TypeError: {estimator}: device takes str or None, not a dict"
+comptime SCHEMA_TEXT_FNSIGNALLOMBSCARGLE_DEVICE_ENUM: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
 comptime SCHEMA_TEXT_FN_SIGNAL_LOMBSCARGLE_X_FINITE_TEXT: StaticString = "ValueError: {fn}(): {name} must be finite"
 comptime SCHEMA_TEXT_FN_SIGNAL_LOMBSCARGLE_X_SHAPE_TEXT: StaticString = "ValueError: Parameters x, y, weights must be 1-D arrays of equal non-zero length!"
 comptime SCHEMA_TEXT_FN_SIGNAL_LOMBSCARGLE_Y_FINITE_TEXT: StaticString = "ValueError: {fn}(): {name} must be finite"
@@ -14479,6 +14528,13 @@ comptime SCHEMA_TEXT_FNSIGNALLOMBSCARGLEMODEL_FREQUENCY_UNIT_KIND5: StaticString
 comptime SCHEMA_TEXT_FNSIGNALLOMBSCARGLEMODEL_FREQUENCY_UNIT_KIND6: StaticString = "TypeError: {estimator}: frequency_unit takes str, not an array"
 comptime SCHEMA_TEXT_FNSIGNALLOMBSCARGLEMODEL_FREQUENCY_UNIT_KIND7: StaticString = "TypeError: {estimator}: frequency_unit takes str, not a dict"
 comptime SCHEMA_TEXT_FNSIGNALLOMBSCARGLEMODEL_FREQUENCY_UNIT_ENUM: StaticString = "ValueError: lombscargle: frequency_unit must be 'angular' (radians per unit of x, SciPy's convention: pass 2*pi*f) or 'cycles' (cycles per unit of x, astropy's convention), got {repr}"
+comptime SCHEMA_TEXT_FNSIGNALLOMBSCARGLEMODEL_DEVICE_KIND0: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
+comptime SCHEMA_TEXT_FNSIGNALLOMBSCARGLEMODEL_DEVICE_KIND1: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
+comptime SCHEMA_TEXT_FNSIGNALLOMBSCARGLEMODEL_DEVICE_KIND2: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
+comptime SCHEMA_TEXT_FNSIGNALLOMBSCARGLEMODEL_DEVICE_KIND5: StaticString = "TypeError: {estimator}: device takes str or None, not a tuple of numbers; got {repr}"
+comptime SCHEMA_TEXT_FNSIGNALLOMBSCARGLEMODEL_DEVICE_KIND6: StaticString = "TypeError: {estimator}: device takes str or None, not an array"
+comptime SCHEMA_TEXT_FNSIGNALLOMBSCARGLEMODEL_DEVICE_KIND7: StaticString = "TypeError: {estimator}: device takes str or None, not a dict"
+comptime SCHEMA_TEXT_FNSIGNALLOMBSCARGLEMODEL_DEVICE_ENUM: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
 comptime SCHEMA_TEXT_FN_SIGNAL_LOMBSCARGLE_MODEL_X_SHAPE_TEXT: StaticString = "ValueError: Parameters x, y, weights must be 1-D arrays of equal non-zero length!"
 comptime SCHEMA_TEXT_FN_SIGNAL_LOMBSCARGLE_MODEL_Y_SHAPE_TEXT: StaticString = "ValueError: Parameters x, y, weights must be 1-D arrays of equal non-zero length!"
 comptime SCHEMA_TEXT_FN_SIGNAL_LOMBSCARGLE_MODEL_MISMATCH: StaticString = "ValueError: Parameters x, y, weights must be 1-D arrays of equal non-zero length!"
@@ -14516,6 +14572,13 @@ comptime SCHEMA_TEXT_FNSIGNALLOMBSCARGLEFALSEALARMPROBABILITY_FREQUENCY_UNIT_KIN
 comptime SCHEMA_TEXT_FNSIGNALLOMBSCARGLEFALSEALARMPROBABILITY_FREQUENCY_UNIT_KIND6: StaticString = "TypeError: {estimator}: frequency_unit takes str, not an array"
 comptime SCHEMA_TEXT_FNSIGNALLOMBSCARGLEFALSEALARMPROBABILITY_FREQUENCY_UNIT_KIND7: StaticString = "TypeError: {estimator}: frequency_unit takes str, not a dict"
 comptime SCHEMA_TEXT_FNSIGNALLOMBSCARGLEFALSEALARMPROBABILITY_FREQUENCY_UNIT_ENUM: StaticString = "ValueError: lombscargle: frequency_unit must be 'angular' (radians per unit of x, SciPy's convention: pass 2*pi*f) or 'cycles' (cycles per unit of x, astropy's convention), got {repr}"
+comptime SCHEMA_TEXT_FNSIGNALLOMBSCARGLEFALSEALARMPROBABILITY_DEVICE_KIND0: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
+comptime SCHEMA_TEXT_FNSIGNALLOMBSCARGLEFALSEALARMPROBABILITY_DEVICE_KIND1: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
+comptime SCHEMA_TEXT_FNSIGNALLOMBSCARGLEFALSEALARMPROBABILITY_DEVICE_KIND2: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
+comptime SCHEMA_TEXT_FNSIGNALLOMBSCARGLEFALSEALARMPROBABILITY_DEVICE_KIND5: StaticString = "TypeError: {estimator}: device takes str or None, not a tuple of numbers; got {repr}"
+comptime SCHEMA_TEXT_FNSIGNALLOMBSCARGLEFALSEALARMPROBABILITY_DEVICE_KIND6: StaticString = "TypeError: {estimator}: device takes str or None, not an array"
+comptime SCHEMA_TEXT_FNSIGNALLOMBSCARGLEFALSEALARMPROBABILITY_DEVICE_KIND7: StaticString = "TypeError: {estimator}: device takes str or None, not a dict"
+comptime SCHEMA_TEXT_FNSIGNALLOMBSCARGLEFALSEALARMPROBABILITY_DEVICE_ENUM: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
 comptime SCHEMA_TEXT_FNSIGNALPSDARRAYMULTITAPER_SFREQ_KIND3: StaticString = "TypeError: psd_array_multitaper: sfreq must be a real number, got {repr}"
 comptime SCHEMA_TEXT_FNSIGNALPSDARRAYMULTITAPER_SFREQ_KIND4: StaticString = "TypeError: psd_array_multitaper: sfreq must be a real number, got None"
 comptime SCHEMA_TEXT_FNSIGNALPSDARRAYMULTITAPER_SFREQ_KIND5: StaticString = "TypeError: psd_array_multitaper: sfreq must be a real number, got {repr}"
@@ -14572,6 +14635,13 @@ comptime SCHEMA_TEXT_FNSIGNALPSDARRAYMULTITAPER_MAX_ITER_KIND7: StaticString = "
 comptime SCHEMA_TEXT_FNSIGNALPSDARRAYMULTITAPER_VERBOSE_KIND5: StaticString = "TypeError: {estimator}: verbose takes bool or int or str or None, not a tuple of numbers; got {repr}"
 comptime SCHEMA_TEXT_FNSIGNALPSDARRAYMULTITAPER_VERBOSE_KIND6: StaticString = "TypeError: {estimator}: verbose takes bool or int or str or None, not an array"
 comptime SCHEMA_TEXT_FNSIGNALPSDARRAYMULTITAPER_VERBOSE_KIND7: StaticString = "TypeError: {estimator}: verbose takes bool or int or str or None, not a dict"
+comptime SCHEMA_TEXT_FNSIGNALPSDARRAYMULTITAPER_DEVICE_KIND0: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
+comptime SCHEMA_TEXT_FNSIGNALPSDARRAYMULTITAPER_DEVICE_KIND1: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
+comptime SCHEMA_TEXT_FNSIGNALPSDARRAYMULTITAPER_DEVICE_KIND2: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
+comptime SCHEMA_TEXT_FNSIGNALPSDARRAYMULTITAPER_DEVICE_KIND5: StaticString = "TypeError: {estimator}: device takes str or None, not a tuple of numbers; got {repr}"
+comptime SCHEMA_TEXT_FNSIGNALPSDARRAYMULTITAPER_DEVICE_KIND6: StaticString = "TypeError: {estimator}: device takes str or None, not an array"
+comptime SCHEMA_TEXT_FNSIGNALPSDARRAYMULTITAPER_DEVICE_KIND7: StaticString = "TypeError: {estimator}: device takes str or None, not a dict"
+comptime SCHEMA_TEXT_FNSIGNALPSDARRAYMULTITAPER_DEVICE_ENUM: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
 comptime SCHEMA_TEXT_FN_SIGNAL_PSD_ARRAY_MULTITAPER_X_FINITE_TEXT: StaticString = "ValueError: {fn}(): {name} must be finite"
 comptime SCHEMA_TEXT_FNSIGNALMULTITAPERFTEST_SFREQ_KIND3: StaticString = "TypeError: multitaper_ftest: sfreq must be a real number, got {repr}"
 comptime SCHEMA_TEXT_FNSIGNALMULTITAPERFTEST_SFREQ_KIND4: StaticString = "TypeError: multitaper_ftest: sfreq must be a real number, got None"
@@ -14598,6 +14668,13 @@ comptime SCHEMA_TEXT_FNSIGNALMULTITAPERFTEST_LOW_BIAS_KIND7: StaticString = "Typ
 comptime SCHEMA_TEXT_FNSIGNALMULTITAPERFTEST_REMOVE_DC_KIND5: StaticString = "TypeError: {estimator}: remove_dc takes bool, not a tuple of numbers; got {repr}"
 comptime SCHEMA_TEXT_FNSIGNALMULTITAPERFTEST_REMOVE_DC_KIND6: StaticString = "TypeError: {estimator}: remove_dc takes bool, not an array"
 comptime SCHEMA_TEXT_FNSIGNALMULTITAPERFTEST_REMOVE_DC_KIND7: StaticString = "TypeError: {estimator}: remove_dc takes bool, not a dict"
+comptime SCHEMA_TEXT_FNSIGNALMULTITAPERFTEST_DEVICE_KIND0: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
+comptime SCHEMA_TEXT_FNSIGNALMULTITAPERFTEST_DEVICE_KIND1: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
+comptime SCHEMA_TEXT_FNSIGNALMULTITAPERFTEST_DEVICE_KIND2: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
+comptime SCHEMA_TEXT_FNSIGNALMULTITAPERFTEST_DEVICE_KIND5: StaticString = "TypeError: {estimator}: device takes str or None, not a tuple of numbers; got {repr}"
+comptime SCHEMA_TEXT_FNSIGNALMULTITAPERFTEST_DEVICE_KIND6: StaticString = "TypeError: {estimator}: device takes str or None, not an array"
+comptime SCHEMA_TEXT_FNSIGNALMULTITAPERFTEST_DEVICE_KIND7: StaticString = "TypeError: {estimator}: device takes str or None, not a dict"
+comptime SCHEMA_TEXT_FNSIGNALMULTITAPERFTEST_DEVICE_ENUM: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
 comptime SCHEMA_TEXT_FN_SIGNAL_MULTITAPER_FTEST_X_FINITE_TEXT: StaticString = "ValueError: {fn}(): {name} must be finite"
 comptime SCHEMA_TEXT_FNADAPTERSSINGLECELLSINGLECELLPLAN_FUNCTION_KIND0: StaticString = "TypeError: single_cell_plan: function must be a str, got {repr}"
 comptime SCHEMA_TEXT_FNADAPTERSSINGLECELLSINGLECELLPLAN_FUNCTION_KIND1: StaticString = "TypeError: single_cell_plan: function must be a str, got {repr}"
@@ -79383,6 +79460,19 @@ def _params_508() -> SchemaEstimator:
     p14.stage = SCHEMA_STAGE_CONSTRUCT
     p14.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p14^)
+    # device
+    var p15 = SchemaParam("device", SCHEMA_DEVICE)
+    p15.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    p15.kind_texts[0] = String(SCHEMA_TEXT_FNSIGNALCSDARRAYMULTITAPER_DEVICE_KIND0)
+    p15.kind_texts[1] = String(SCHEMA_TEXT_FNSIGNALCSDARRAYMULTITAPER_DEVICE_KIND1)
+    p15.kind_texts[2] = String(SCHEMA_TEXT_FNSIGNALCSDARRAYMULTITAPER_DEVICE_KIND2)
+    p15.kind_texts[5] = String(SCHEMA_TEXT_FNSIGNALCSDARRAYMULTITAPER_DEVICE_KIND5)
+    p15.kind_texts[6] = String(SCHEMA_TEXT_FNSIGNALCSDARRAYMULTITAPER_DEVICE_KIND6)
+    p15.kind_texts[7] = String(SCHEMA_TEXT_FNSIGNALCSDARRAYMULTITAPER_DEVICE_KIND7)
+    p15.enum_text = String(SCHEMA_TEXT_FNSIGNALCSDARRAYMULTITAPER_DEVICE_ENUM)
+    p15.stage = SCHEMA_STAGE_CONSTRUCT
+    p15.value_stage = SCHEMA_STAGE_CONSTRUCT
+    e.params.append(p15^)
     return e^
 
 
@@ -79594,6 +79684,19 @@ def _params_509() -> SchemaEstimator:
     p7.stage = SCHEMA_STAGE_CONSTRUCT
     p7.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p7^)
+    # device
+    var p8 = SchemaParam("device", SCHEMA_DEVICE)
+    p8.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    p8.kind_texts[0] = String(SCHEMA_TEXT_FNSIGNALCOHERENCEMULTITAPER_DEVICE_KIND0)
+    p8.kind_texts[1] = String(SCHEMA_TEXT_FNSIGNALCOHERENCEMULTITAPER_DEVICE_KIND1)
+    p8.kind_texts[2] = String(SCHEMA_TEXT_FNSIGNALCOHERENCEMULTITAPER_DEVICE_KIND2)
+    p8.kind_texts[5] = String(SCHEMA_TEXT_FNSIGNALCOHERENCEMULTITAPER_DEVICE_KIND5)
+    p8.kind_texts[6] = String(SCHEMA_TEXT_FNSIGNALCOHERENCEMULTITAPER_DEVICE_KIND6)
+    p8.kind_texts[7] = String(SCHEMA_TEXT_FNSIGNALCOHERENCEMULTITAPER_DEVICE_KIND7)
+    p8.enum_text = String(SCHEMA_TEXT_FNSIGNALCOHERENCEMULTITAPER_DEVICE_ENUM)
+    p8.stage = SCHEMA_STAGE_CONSTRUCT
+    p8.value_stage = SCHEMA_STAGE_CONSTRUCT
+    e.params.append(p8^)
     return e^
 
 
@@ -79811,6 +79914,19 @@ def _params_510() -> SchemaEstimator:
     p8.stage = SCHEMA_STAGE_CONSTRUCT
     p8.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p8^)
+    # device
+    var p9 = SchemaParam("device", SCHEMA_DEVICE)
+    p9.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    p9.kind_texts[0] = String(SCHEMA_TEXT_FNSIGNALTFRARRAYMULTITAPER_DEVICE_KIND0)
+    p9.kind_texts[1] = String(SCHEMA_TEXT_FNSIGNALTFRARRAYMULTITAPER_DEVICE_KIND1)
+    p9.kind_texts[2] = String(SCHEMA_TEXT_FNSIGNALTFRARRAYMULTITAPER_DEVICE_KIND2)
+    p9.kind_texts[5] = String(SCHEMA_TEXT_FNSIGNALTFRARRAYMULTITAPER_DEVICE_KIND5)
+    p9.kind_texts[6] = String(SCHEMA_TEXT_FNSIGNALTFRARRAYMULTITAPER_DEVICE_KIND6)
+    p9.kind_texts[7] = String(SCHEMA_TEXT_FNSIGNALTFRARRAYMULTITAPER_DEVICE_KIND7)
+    p9.enum_text = String(SCHEMA_TEXT_FNSIGNALTFRARRAYMULTITAPER_DEVICE_ENUM)
+    p9.stage = SCHEMA_STAGE_CONSTRUCT
+    p9.value_stage = SCHEMA_STAGE_CONSTRUCT
+    e.params.append(p9^)
     return e^
 
 
@@ -80044,6 +80160,19 @@ def _params_511() -> SchemaEstimator:
     p6.stage = SCHEMA_STAGE_CONSTRUCT
     p6.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p6^)
+    # device
+    var p7 = SchemaParam("device", SCHEMA_DEVICE)
+    p7.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    p7.kind_texts[0] = String(SCHEMA_TEXT_FNSIGNALMULTITAPERJACKKNIFE_DEVICE_KIND0)
+    p7.kind_texts[1] = String(SCHEMA_TEXT_FNSIGNALMULTITAPERJACKKNIFE_DEVICE_KIND1)
+    p7.kind_texts[2] = String(SCHEMA_TEXT_FNSIGNALMULTITAPERJACKKNIFE_DEVICE_KIND2)
+    p7.kind_texts[5] = String(SCHEMA_TEXT_FNSIGNALMULTITAPERJACKKNIFE_DEVICE_KIND5)
+    p7.kind_texts[6] = String(SCHEMA_TEXT_FNSIGNALMULTITAPERJACKKNIFE_DEVICE_KIND6)
+    p7.kind_texts[7] = String(SCHEMA_TEXT_FNSIGNALMULTITAPERJACKKNIFE_DEVICE_KIND7)
+    p7.enum_text = String(SCHEMA_TEXT_FNSIGNALMULTITAPERJACKKNIFE_DEVICE_ENUM)
+    p7.stage = SCHEMA_STAGE_CONSTRUCT
+    p7.value_stage = SCHEMA_STAGE_CONSTRUCT
+    e.params.append(p7^)
     return e^
 
 
@@ -80139,6 +80268,19 @@ def _params_512() -> SchemaEstimator:
     p0.stage = SCHEMA_STAGE_CONSTRUCT
     p0.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p0^)
+    # device
+    var p1 = SchemaParam("device", SCHEMA_DEVICE)
+    p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    p1.kind_texts[0] = String(SCHEMA_TEXT_FNSIGNALCOVARIANCES_DEVICE_KIND0)
+    p1.kind_texts[1] = String(SCHEMA_TEXT_FNSIGNALCOVARIANCES_DEVICE_KIND1)
+    p1.kind_texts[2] = String(SCHEMA_TEXT_FNSIGNALCOVARIANCES_DEVICE_KIND2)
+    p1.kind_texts[5] = String(SCHEMA_TEXT_FNSIGNALCOVARIANCES_DEVICE_KIND5)
+    p1.kind_texts[6] = String(SCHEMA_TEXT_FNSIGNALCOVARIANCES_DEVICE_KIND6)
+    p1.kind_texts[7] = String(SCHEMA_TEXT_FNSIGNALCOVARIANCES_DEVICE_KIND7)
+    p1.enum_text = String(SCHEMA_TEXT_FNSIGNALCOVARIANCES_DEVICE_ENUM)
+    p1.stage = SCHEMA_STAGE_CONSTRUCT
+    p1.value_stage = SCHEMA_STAGE_CONSTRUCT
+    e.params.append(p1^)
     return e^
 
 
@@ -80276,6 +80418,19 @@ def _params_513() -> SchemaEstimator:
     p5.stage = SCHEMA_STAGE_CONSTRUCT
     p5.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p5^)
+    # device
+    var p6 = SchemaParam("device", SCHEMA_DEVICE)
+    p6.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    p6.kind_texts[0] = String(SCHEMA_TEXT_FNSIGNALDPSS_DEVICE_KIND0)
+    p6.kind_texts[1] = String(SCHEMA_TEXT_FNSIGNALDPSS_DEVICE_KIND1)
+    p6.kind_texts[2] = String(SCHEMA_TEXT_FNSIGNALDPSS_DEVICE_KIND2)
+    p6.kind_texts[5] = String(SCHEMA_TEXT_FNSIGNALDPSS_DEVICE_KIND5)
+    p6.kind_texts[6] = String(SCHEMA_TEXT_FNSIGNALDPSS_DEVICE_KIND6)
+    p6.kind_texts[7] = String(SCHEMA_TEXT_FNSIGNALDPSS_DEVICE_KIND7)
+    p6.enum_text = String(SCHEMA_TEXT_FNSIGNALDPSS_DEVICE_ENUM)
+    p6.stage = SCHEMA_STAGE_CONSTRUCT
+    p6.value_stage = SCHEMA_STAGE_CONSTRUCT
+    e.params.append(p6^)
     return e^
 
 
@@ -80392,6 +80547,19 @@ def _params_514() -> SchemaEstimator:
     p3.stage = SCHEMA_STAGE_CONSTRUCT
     p3.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p3^)
+    # device
+    var p4 = SchemaParam("device", SCHEMA_DEVICE)
+    p4.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    p4.kind_texts[0] = String(SCHEMA_TEXT_FNSIGNALLOMBSCARGLE_DEVICE_KIND0)
+    p4.kind_texts[1] = String(SCHEMA_TEXT_FNSIGNALLOMBSCARGLE_DEVICE_KIND1)
+    p4.kind_texts[2] = String(SCHEMA_TEXT_FNSIGNALLOMBSCARGLE_DEVICE_KIND2)
+    p4.kind_texts[5] = String(SCHEMA_TEXT_FNSIGNALLOMBSCARGLE_DEVICE_KIND5)
+    p4.kind_texts[6] = String(SCHEMA_TEXT_FNSIGNALLOMBSCARGLE_DEVICE_KIND6)
+    p4.kind_texts[7] = String(SCHEMA_TEXT_FNSIGNALLOMBSCARGLE_DEVICE_KIND7)
+    p4.enum_text = String(SCHEMA_TEXT_FNSIGNALLOMBSCARGLE_DEVICE_ENUM)
+    p4.stage = SCHEMA_STAGE_CONSTRUCT
+    p4.value_stage = SCHEMA_STAGE_CONSTRUCT
+    e.params.append(p4^)
     return e^
 
 
@@ -80520,6 +80688,19 @@ def _params_515() -> SchemaEstimator:
     p3.stage = SCHEMA_STAGE_CONSTRUCT
     p3.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p3^)
+    # device
+    var p4 = SchemaParam("device", SCHEMA_DEVICE)
+    p4.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    p4.kind_texts[0] = String(SCHEMA_TEXT_FNSIGNALLOMBSCARGLEMODEL_DEVICE_KIND0)
+    p4.kind_texts[1] = String(SCHEMA_TEXT_FNSIGNALLOMBSCARGLEMODEL_DEVICE_KIND1)
+    p4.kind_texts[2] = String(SCHEMA_TEXT_FNSIGNALLOMBSCARGLEMODEL_DEVICE_KIND2)
+    p4.kind_texts[5] = String(SCHEMA_TEXT_FNSIGNALLOMBSCARGLEMODEL_DEVICE_KIND5)
+    p4.kind_texts[6] = String(SCHEMA_TEXT_FNSIGNALLOMBSCARGLEMODEL_DEVICE_KIND6)
+    p4.kind_texts[7] = String(SCHEMA_TEXT_FNSIGNALLOMBSCARGLEMODEL_DEVICE_KIND7)
+    p4.enum_text = String(SCHEMA_TEXT_FNSIGNALLOMBSCARGLEMODEL_DEVICE_ENUM)
+    p4.stage = SCHEMA_STAGE_CONSTRUCT
+    p4.value_stage = SCHEMA_STAGE_CONSTRUCT
+    e.params.append(p4^)
     return e^
 
 
@@ -80658,6 +80839,19 @@ def _params_516() -> SchemaEstimator:
     p3.stage = SCHEMA_STAGE_CONSTRUCT
     p3.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p3^)
+    # device
+    var p4 = SchemaParam("device", SCHEMA_DEVICE)
+    p4.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    p4.kind_texts[0] = String(SCHEMA_TEXT_FNSIGNALLOMBSCARGLEFALSEALARMPROBABILITY_DEVICE_KIND0)
+    p4.kind_texts[1] = String(SCHEMA_TEXT_FNSIGNALLOMBSCARGLEFALSEALARMPROBABILITY_DEVICE_KIND1)
+    p4.kind_texts[2] = String(SCHEMA_TEXT_FNSIGNALLOMBSCARGLEFALSEALARMPROBABILITY_DEVICE_KIND2)
+    p4.kind_texts[5] = String(SCHEMA_TEXT_FNSIGNALLOMBSCARGLEFALSEALARMPROBABILITY_DEVICE_KIND5)
+    p4.kind_texts[6] = String(SCHEMA_TEXT_FNSIGNALLOMBSCARGLEFALSEALARMPROBABILITY_DEVICE_KIND6)
+    p4.kind_texts[7] = String(SCHEMA_TEXT_FNSIGNALLOMBSCARGLEFALSEALARMPROBABILITY_DEVICE_KIND7)
+    p4.enum_text = String(SCHEMA_TEXT_FNSIGNALLOMBSCARGLEFALSEALARMPROBABILITY_DEVICE_ENUM)
+    p4.stage = SCHEMA_STAGE_CONSTRUCT
+    p4.value_stage = SCHEMA_STAGE_CONSTRUCT
+    e.params.append(p4^)
     return e^
 
 
@@ -80877,6 +81071,19 @@ def _params_517() -> SchemaEstimator:
     p11.stage = SCHEMA_STAGE_CONSTRUCT
     p11.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p11^)
+    # device
+    var p12 = SchemaParam("device", SCHEMA_DEVICE)
+    p12.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    p12.kind_texts[0] = String(SCHEMA_TEXT_FNSIGNALPSDARRAYMULTITAPER_DEVICE_KIND0)
+    p12.kind_texts[1] = String(SCHEMA_TEXT_FNSIGNALPSDARRAYMULTITAPER_DEVICE_KIND1)
+    p12.kind_texts[2] = String(SCHEMA_TEXT_FNSIGNALPSDARRAYMULTITAPER_DEVICE_KIND2)
+    p12.kind_texts[5] = String(SCHEMA_TEXT_FNSIGNALPSDARRAYMULTITAPER_DEVICE_KIND5)
+    p12.kind_texts[6] = String(SCHEMA_TEXT_FNSIGNALPSDARRAYMULTITAPER_DEVICE_KIND6)
+    p12.kind_texts[7] = String(SCHEMA_TEXT_FNSIGNALPSDARRAYMULTITAPER_DEVICE_KIND7)
+    p12.enum_text = String(SCHEMA_TEXT_FNSIGNALPSDARRAYMULTITAPER_DEVICE_ENUM)
+    p12.stage = SCHEMA_STAGE_CONSTRUCT
+    p12.value_stage = SCHEMA_STAGE_CONSTRUCT
+    e.params.append(p12^)
     return e^
 
 
@@ -81040,6 +81247,19 @@ def _params_518() -> SchemaEstimator:
     p5.stage = SCHEMA_STAGE_CONSTRUCT
     p5.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p5^)
+    # device
+    var p6 = SchemaParam("device", SCHEMA_DEVICE)
+    p6.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    p6.kind_texts[0] = String(SCHEMA_TEXT_FNSIGNALMULTITAPERFTEST_DEVICE_KIND0)
+    p6.kind_texts[1] = String(SCHEMA_TEXT_FNSIGNALMULTITAPERFTEST_DEVICE_KIND1)
+    p6.kind_texts[2] = String(SCHEMA_TEXT_FNSIGNALMULTITAPERFTEST_DEVICE_KIND2)
+    p6.kind_texts[5] = String(SCHEMA_TEXT_FNSIGNALMULTITAPERFTEST_DEVICE_KIND5)
+    p6.kind_texts[6] = String(SCHEMA_TEXT_FNSIGNALMULTITAPERFTEST_DEVICE_KIND6)
+    p6.kind_texts[7] = String(SCHEMA_TEXT_FNSIGNALMULTITAPERFTEST_DEVICE_KIND7)
+    p6.enum_text = String(SCHEMA_TEXT_FNSIGNALMULTITAPERFTEST_DEVICE_ENUM)
+    p6.stage = SCHEMA_STAGE_CONSTRUCT
+    p6.value_stage = SCHEMA_STAGE_CONSTRUCT
+    e.params.append(p6^)
     return e^
 
 

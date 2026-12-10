@@ -48,7 +48,7 @@ from core.member_schema_hooks import schema_hooks_dispatch
 
 comptime SCHEMA_ESTIMATOR_COUNT = 435
 # The schema hash (tools/ops/gen_member_schema.py `schema_hash`; capi mojolearn_core_schema_hash).
-comptime SCHEMA_HASH = 1088780903118538677
+comptime SCHEMA_HASH = 50314080706619741
 # The package version (capi/VERSION.txt; lane P3-F9).
 comptime SCHEMA_PACKAGE_VERSION: StaticString = "0.9.1"
 # The fit flags an estimator or a union form ORs into a staged fit's call.flags (C19), read from the
@@ -9351,6 +9351,9 @@ comptime SCHEMA_TEXT_LINEARSVR_FIT_INTERCEPT_KIND7: StaticString = "TypeError: {
 comptime SCHEMA_TEXT_LINEARSVR_VERBOSE_KIND5: StaticString = "TypeError: {estimator}: verbose takes int or bool, not a tuple of numbers; got {repr}"
 comptime SCHEMA_TEXT_LINEARSVR_VERBOSE_KIND6: StaticString = "TypeError: {estimator}: verbose takes int or bool, not an array"
 comptime SCHEMA_TEXT_LINEARSVR_VERBOSE_KIND7: StaticString = "TypeError: {estimator}: verbose takes int or bool, not a dict"
+comptime SCHEMA_TEXT_LINEARSVR_RANDOM_STATE_KIND5: StaticString = "TypeError: {estimator}: random_state takes int or None, not a tuple of numbers; got {repr}"
+comptime SCHEMA_TEXT_LINEARSVR_RANDOM_STATE_KIND6: StaticString = "TypeError: {estimator}: random_state takes int or None, not an array"
+comptime SCHEMA_TEXT_LINEARSVR_RANDOM_STATE_KIND7: StaticString = "TypeError: {estimator}: random_state takes int or None, not a dict"
 comptime SCHEMA_TEXT_LINEARSVR_NUMERIC_MODE_KIND0: StaticString = "ValueError: numeric_mode must be fast, identical or None"
 comptime SCHEMA_TEXT_LINEARSVR_NUMERIC_MODE_KIND1: StaticString = "ValueError: numeric_mode must be fast, identical or None"
 comptime SCHEMA_TEXT_LINEARSVR_NUMERIC_MODE_KIND2: StaticString = "ValueError: numeric_mode must be fast, identical or None"
@@ -30768,12 +30771,7 @@ comptime SCHEMA_TEXT_KERNELPCA_KERNEL_KIND5: StaticString = "TypeError: {estimat
 comptime SCHEMA_TEXT_KERNELPCA_KERNEL_KIND6: StaticString = "TypeError: {estimator}: kernel takes str, not an array"
 comptime SCHEMA_TEXT_KERNELPCA_KERNEL_KIND7: StaticString = "TypeError: {estimator}: kernel takes str, not a dict"
 comptime SCHEMA_TEXT_KERNELPCA_KERNEL_ENUM: StaticString = "NotImplementedError: KernelPCA: kernel={repr} is not implemented"
-comptime SCHEMA_TEXT_KERNELPCA_FIT_INVERSE_TRANSFORM_KIND5: StaticString = "TypeError: {estimator}: fit_inverse_transform takes bool, not a tuple of numbers; got {repr}"
-comptime SCHEMA_TEXT_KERNELPCA_FIT_INVERSE_TRANSFORM_KIND6: StaticString = "TypeError: {estimator}: fit_inverse_transform takes bool, not an array"
-comptime SCHEMA_TEXT_KERNELPCA_FIT_INVERSE_TRANSFORM_KIND7: StaticString = "TypeError: {estimator}: fit_inverse_transform takes bool, not a dict"
 comptime SCHEMA_TEXT_KERNELPCA_FIT_INVERSE_TRANSFORM_REFUSE: StaticString = "NotImplementedError: KernelPCA: fit_inverse_transform=True is not implemented (the learned pre-image map that inverse_transform needs); construct KernelPCA with fit_inverse_transform=False"
-comptime SCHEMA_TEXT_KERNELPCA_KERNEL_PARAMS_KIND5: StaticString = "TypeError: {estimator}: kernel_params takes dict or None, not a tuple of numbers; got {repr}"
-comptime SCHEMA_TEXT_KERNELPCA_KERNEL_PARAMS_KIND6: StaticString = "TypeError: {estimator}: kernel_params takes dict or None, not an array"
 comptime SCHEMA_TEXT_KERNELPCA_KERNEL_PARAMS_REFUSE: StaticString = "NotImplementedError: KernelPCA: kernel_params is not implemented"
 comptime SCHEMA_TEXT_KERNELPCA_GAMMA_KIND3: StaticString = "ValueError: could not convert string to float: {repr}"
 comptime SCHEMA_TEXT_KERNELPCA_GAMMA_KIND5: StaticString = "TypeError: {estimator}: gamma takes float or None, not a tuple of numbers; got {repr}"
@@ -30796,9 +30794,6 @@ comptime SCHEMA_TEXT_KERNELPCA_COEF0_KIND4: StaticString = "TypeError: float() a
 comptime SCHEMA_TEXT_KERNELPCA_COEF0_KIND5: StaticString = "TypeError: {estimator}: coef0 takes float, not a tuple of numbers; got {repr}"
 comptime SCHEMA_TEXT_KERNELPCA_COEF0_KIND6: StaticString = "TypeError: {estimator}: coef0 takes float, not an array"
 comptime SCHEMA_TEXT_KERNELPCA_COEF0_KIND7: StaticString = "TypeError: {estimator}: coef0 takes float, not a dict"
-comptime SCHEMA_TEXT_KERNELPCA_REMOVE_ZERO_EIG_KIND5: StaticString = "TypeError: {estimator}: remove_zero_eig takes bool, not a tuple of numbers; got {repr}"
-comptime SCHEMA_TEXT_KERNELPCA_REMOVE_ZERO_EIG_KIND6: StaticString = "TypeError: {estimator}: remove_zero_eig takes bool, not an array"
-comptime SCHEMA_TEXT_KERNELPCA_REMOVE_ZERO_EIG_KIND7: StaticString = "TypeError: {estimator}: remove_zero_eig takes bool, not a dict"
 comptime SCHEMA_TEXT_KERNELPCA_ALPHA_KIND5: StaticString = "TypeError: {estimator}: alpha takes float, not a tuple of numbers; got {repr}"
 comptime SCHEMA_TEXT_KERNELPCA_ALPHA_KIND6: StaticString = "TypeError: {estimator}: alpha takes float, not an array"
 comptime SCHEMA_TEXT_KERNELPCA_ALPHA_KIND7: StaticString = "TypeError: {estimator}: alpha takes float, not a dict"
@@ -45788,8 +45783,8 @@ def _estimator_55() -> SchemaEstimator:
     p0.kind_texts[6] = String(SCHEMA_TEXT_QUADRATICDISCRIMINANTANALYSIS_DEVICE_KIND6)
     p0.kind_texts[7] = String(SCHEMA_TEXT_QUADRATICDISCRIMINANTANALYSIS_DEVICE_KIND7)
     p0.enum_text = String(SCHEMA_TEXT_QUADRATICDISCRIMINANTANALYSIS_DEVICE_ENUM)
-    p0.stage = SCHEMA_STAGE_FIT
-    p0.value_stage = SCHEMA_STAGE_FIT
+    p0.stage = SCHEMA_STAGE_CONSTRUCT
+    p0.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p0^)
     # covariance_estimator
     var p1 = SchemaParam("covariance_estimator", SCHEMA_REFUSE_UNLESS_DEFAULT)
@@ -47197,8 +47192,8 @@ def _estimator_62() -> SchemaEstimator:
     p5.kind_texts[6] = String(SCHEMA_TEXT_RFE_DEVICE_KIND6)
     p5.kind_texts[7] = String(SCHEMA_TEXT_RFE_DEVICE_KIND7)
     p5.enum_text = String(SCHEMA_TEXT_RFE_DEVICE_ENUM)
-    p5.stage = SCHEMA_STAGE_FIT
-    p5.value_stage = SCHEMA_STAGE_FIT
+    p5.stage = SCHEMA_STAGE_CONSTRUCT
+    p5.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p5^)
     var m0 = SchemaMethod("fit", 3, 0, 32779, 0, -1, 0)
     m0.options = 1
@@ -47566,8 +47561,8 @@ def _estimator_63() -> SchemaEstimator:
     p16.kind_texts[6] = String(SCHEMA_TEXT_ITERATIVEIMPUTER_DEVICE_KIND6)
     p16.kind_texts[7] = String(SCHEMA_TEXT_ITERATIVEIMPUTER_DEVICE_KIND7)
     p16.enum_text = String(SCHEMA_TEXT_ITERATIVEIMPUTER_DEVICE_ENUM)
-    p16.stage = SCHEMA_STAGE_FIT
-    p16.value_stage = SCHEMA_STAGE_FIT
+    p16.stage = SCHEMA_STAGE_CONSTRUCT
+    p16.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p16^)
     var m0 = SchemaMethod("fit", 3, 0, 34819, 0, -1, 0)
     m0.sparse_rule = 0
@@ -66949,6 +66944,7 @@ def _estimator_136() -> SchemaEstimator:
     m6.names_attribute = 0
     e.methods.append(m6^)
     var a0 = SchemaAttribute("cluster_centers_", 0, 64, 0, 2, 0)
+    a0.assignable = True
     e.attributes.append(a0^)
     var a1 = SchemaAttribute("labels_", 0, 65, 0, 1, 2)
     e.attributes.append(a1^)
@@ -67672,20 +67668,30 @@ def _estimator_140() -> SchemaEstimator:
     p10.stage = SCHEMA_STAGE_FIT
     p10.value_stage = SCHEMA_STAGE_FIT
     e.params.append(p10^)
-    # numeric_mode
-    var p11 = SchemaParam("numeric_mode", SCHEMA_MODE)
+    # random_state
+    var p11 = SchemaParam("random_state", SCHEMA_IGNORED)
     p11.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    p11.kind_texts[0] = String(SCHEMA_TEXT_LINEARSVR_NUMERIC_MODE_KIND0)
-    p11.kind_texts[1] = String(SCHEMA_TEXT_LINEARSVR_NUMERIC_MODE_KIND1)
-    p11.kind_texts[2] = String(SCHEMA_TEXT_LINEARSVR_NUMERIC_MODE_KIND2)
-    p11.kind_texts[5] = String(SCHEMA_TEXT_LINEARSVR_NUMERIC_MODE_KIND5)
-    p11.kind_texts[6] = String(SCHEMA_TEXT_LINEARSVR_NUMERIC_MODE_KIND6)
-    p11.kind_texts[7] = String(SCHEMA_TEXT_LINEARSVR_NUMERIC_MODE_KIND7)
-    p11.enum_text = String(SCHEMA_TEXT_LINEARSVR_NUMERIC_MODE_ENUM)
-    p11.stage = SCHEMA_STAGE_FIT_DATA
-    p11.value_stage = SCHEMA_STAGE_FIT_DATA
-    p11.fold = 2
+    p11.kind_texts[5] = String(SCHEMA_TEXT_LINEARSVR_RANDOM_STATE_KIND5)
+    p11.kind_texts[6] = String(SCHEMA_TEXT_LINEARSVR_RANDOM_STATE_KIND6)
+    p11.kind_texts[7] = String(SCHEMA_TEXT_LINEARSVR_RANDOM_STATE_KIND7)
+    p11.untyped_rule = 1
+    p11.stage = SCHEMA_STAGE_FIT
+    p11.value_stage = SCHEMA_STAGE_FIT
     e.params.append(p11^)
+    # numeric_mode
+    var p12 = SchemaParam("numeric_mode", SCHEMA_MODE)
+    p12.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    p12.kind_texts[0] = String(SCHEMA_TEXT_LINEARSVR_NUMERIC_MODE_KIND0)
+    p12.kind_texts[1] = String(SCHEMA_TEXT_LINEARSVR_NUMERIC_MODE_KIND1)
+    p12.kind_texts[2] = String(SCHEMA_TEXT_LINEARSVR_NUMERIC_MODE_KIND2)
+    p12.kind_texts[5] = String(SCHEMA_TEXT_LINEARSVR_NUMERIC_MODE_KIND5)
+    p12.kind_texts[6] = String(SCHEMA_TEXT_LINEARSVR_NUMERIC_MODE_KIND6)
+    p12.kind_texts[7] = String(SCHEMA_TEXT_LINEARSVR_NUMERIC_MODE_KIND7)
+    p12.enum_text = String(SCHEMA_TEXT_LINEARSVR_NUMERIC_MODE_ENUM)
+    p12.stage = SCHEMA_STAGE_FIT_DATA
+    p12.value_stage = SCHEMA_STAGE_FIT_DATA
+    p12.fold = 2
+    e.params.append(p12^)
     var m0 = SchemaMethod("fit", 3, 0, 32779, 0, -1, 0)
     m0.sparse_rule = 0
     e.methods.append(m0^)
@@ -79137,8 +79143,8 @@ def _estimator_189() -> SchemaEstimator:
     p0.kind_texts[6] = String(SCHEMA_TEXT_GAUSSIANNB_DEVICE_KIND6)
     p0.kind_texts[7] = String(SCHEMA_TEXT_GAUSSIANNB_DEVICE_KIND7)
     p0.enum_text = String(SCHEMA_TEXT_GAUSSIANNB_DEVICE_ENUM)
-    p0.stage = SCHEMA_STAGE_FIT
-    p0.value_stage = SCHEMA_STAGE_FIT
+    p0.stage = SCHEMA_STAGE_CONSTRUCT
+    p0.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p0^)
     # var_smoothing
     var p1 = SchemaParam("var_smoothing", SCHEMA_NUMBER)
@@ -79272,8 +79278,8 @@ def _estimator_190() -> SchemaEstimator:
     p0.kind_texts[6] = String(SCHEMA_TEXT_MULTINOMIALNB_DEVICE_KIND6)
     p0.kind_texts[7] = String(SCHEMA_TEXT_MULTINOMIALNB_DEVICE_KIND7)
     p0.enum_text = String(SCHEMA_TEXT_MULTINOMIALNB_DEVICE_ENUM)
-    p0.stage = SCHEMA_STAGE_FIT
-    p0.value_stage = SCHEMA_STAGE_FIT
+    p0.stage = SCHEMA_STAGE_CONSTRUCT
+    p0.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p0^)
     # alpha
     var p1 = SchemaParam("alpha", SCHEMA_NUMBER)
@@ -79426,8 +79432,8 @@ def _estimator_191() -> SchemaEstimator:
     p0.kind_texts[6] = String(SCHEMA_TEXT_BERNOULLINB_DEVICE_KIND6)
     p0.kind_texts[7] = String(SCHEMA_TEXT_BERNOULLINB_DEVICE_KIND7)
     p0.enum_text = String(SCHEMA_TEXT_BERNOULLINB_DEVICE_ENUM)
-    p0.stage = SCHEMA_STAGE_FIT
-    p0.value_stage = SCHEMA_STAGE_FIT
+    p0.stage = SCHEMA_STAGE_CONSTRUCT
+    p0.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p0^)
     # alpha
     var p1 = SchemaParam("alpha", SCHEMA_NUMBER)
@@ -79604,8 +79610,8 @@ def _estimator_192() -> SchemaEstimator:
     p0.kind_texts[6] = String(SCHEMA_TEXT_COMPLEMENTNB_DEVICE_KIND6)
     p0.kind_texts[7] = String(SCHEMA_TEXT_COMPLEMENTNB_DEVICE_KIND7)
     p0.enum_text = String(SCHEMA_TEXT_COMPLEMENTNB_DEVICE_ENUM)
-    p0.stage = SCHEMA_STAGE_FIT
-    p0.value_stage = SCHEMA_STAGE_FIT
+    p0.stage = SCHEMA_STAGE_CONSTRUCT
+    p0.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p0^)
     # alpha
     var p1 = SchemaParam("alpha", SCHEMA_NUMBER)
@@ -79771,8 +79777,8 @@ def _estimator_193() -> SchemaEstimator:
     p0.kind_texts[6] = String(SCHEMA_TEXT_CATEGORICALNB_DEVICE_KIND6)
     p0.kind_texts[7] = String(SCHEMA_TEXT_CATEGORICALNB_DEVICE_KIND7)
     p0.enum_text = String(SCHEMA_TEXT_CATEGORICALNB_DEVICE_ENUM)
-    p0.stage = SCHEMA_STAGE_FIT
-    p0.value_stage = SCHEMA_STAGE_FIT
+    p0.stage = SCHEMA_STAGE_CONSTRUCT
+    p0.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p0^)
     # alpha
     var p1 = SchemaParam("alpha", SCHEMA_NUMBER)
@@ -100982,7 +100988,7 @@ def _estimator_251() -> SchemaEstimator:
     m0.params.append(m0_p0^)
     m0.out_names.append("lr")
     m0.out_dtypes.append(1)
-    m0.out_ranks.append(1)
+    m0.out_ranks.append(0)
     m0.out_blocks.append(64)
     m0.out_roles.append(0)
     m0.size_rule = -1
@@ -101032,7 +101038,7 @@ def _estimator_251() -> SchemaEstimator:
     m2.params.append(m2_p0^)
     m2.out_names.append("bits")
     m2.out_dtypes.append(3)
-    m2.out_ranks.append(1)
+    m2.out_ranks.append(0)
     m2.out_blocks.append(66)
     m2.out_roles.append(0)
     m2.size_rule = -1
@@ -101148,7 +101154,7 @@ def _estimator_252() -> SchemaEstimator:
     m0.params.append(m0_p0^)
     m0.out_names.append("lr")
     m0.out_dtypes.append(1)
-    m0.out_ranks.append(1)
+    m0.out_ranks.append(0)
     m0.out_blocks.append(64)
     m0.out_roles.append(0)
     m0.size_rule = -1
@@ -101198,7 +101204,7 @@ def _estimator_252() -> SchemaEstimator:
     m2.params.append(m2_p0^)
     m2.out_names.append("bits")
     m2.out_dtypes.append(3)
-    m2.out_ranks.append(1)
+    m2.out_ranks.append(0)
     m2.out_blocks.append(66)
     m2.out_roles.append(0)
     m2.size_rule = -1
@@ -101386,7 +101392,7 @@ def _estimator_253() -> SchemaEstimator:
     m0.params.append(m0_p0^)
     m0.out_names.append("lr")
     m0.out_dtypes.append(1)
-    m0.out_ranks.append(1)
+    m0.out_ranks.append(0)
     m0.out_blocks.append(64)
     m0.out_roles.append(0)
     m0.size_rule = -1
@@ -101436,7 +101442,7 @@ def _estimator_253() -> SchemaEstimator:
     m2.params.append(m2_p0^)
     m2.out_names.append("bits")
     m2.out_dtypes.append(3)
-    m2.out_ranks.append(1)
+    m2.out_ranks.append(0)
     m2.out_blocks.append(66)
     m2.out_roles.append(0)
     m2.size_rule = -1
@@ -101584,7 +101590,7 @@ def _estimator_254() -> SchemaEstimator:
     m0.params.append(m0_p0^)
     m0.out_names.append("lr")
     m0.out_dtypes.append(1)
-    m0.out_ranks.append(1)
+    m0.out_ranks.append(0)
     m0.out_blocks.append(64)
     m0.out_roles.append(0)
     m0.size_rule = -1
@@ -101634,7 +101640,7 @@ def _estimator_254() -> SchemaEstimator:
     m2.params.append(m2_p0^)
     m2.out_names.append("bits")
     m2.out_dtypes.append(3)
-    m2.out_ranks.append(1)
+    m2.out_ranks.append(0)
     m2.out_blocks.append(66)
     m2.out_roles.append(0)
     m2.size_rule = -1
@@ -101802,7 +101808,7 @@ def _estimator_255() -> SchemaEstimator:
     m0.params.append(m0_p0^)
     m0.out_names.append("lr")
     m0.out_dtypes.append(1)
-    m0.out_ranks.append(1)
+    m0.out_ranks.append(0)
     m0.out_blocks.append(64)
     m0.out_roles.append(0)
     m0.size_rule = -1
@@ -101852,7 +101858,7 @@ def _estimator_255() -> SchemaEstimator:
     m2.params.append(m2_p0^)
     m2.out_names.append("bits")
     m2.out_dtypes.append(3)
-    m2.out_ranks.append(1)
+    m2.out_ranks.append(0)
     m2.out_blocks.append(66)
     m2.out_roles.append(0)
     m2.size_rule = -1
@@ -102020,7 +102026,7 @@ def _estimator_256() -> SchemaEstimator:
     m0.params.append(m0_p0^)
     m0.out_names.append("lr")
     m0.out_dtypes.append(1)
-    m0.out_ranks.append(1)
+    m0.out_ranks.append(0)
     m0.out_blocks.append(64)
     m0.out_roles.append(0)
     m0.size_rule = -1
@@ -102070,7 +102076,7 @@ def _estimator_256() -> SchemaEstimator:
     m2.params.append(m2_p0^)
     m2.out_names.append("bits")
     m2.out_dtypes.append(3)
-    m2.out_ranks.append(1)
+    m2.out_ranks.append(0)
     m2.out_blocks.append(66)
     m2.out_roles.append(0)
     m2.size_rule = -1
@@ -128261,8 +128267,8 @@ def _estimator_285() -> SchemaEstimator:
     p0.kind_texts[6] = String(SCHEMA_TEXT_BINARIZER_DEVICE_KIND6)
     p0.kind_texts[7] = String(SCHEMA_TEXT_BINARIZER_DEVICE_KIND7)
     p0.enum_text = String(SCHEMA_TEXT_BINARIZER_DEVICE_ENUM)
-    p0.stage = SCHEMA_STAGE_FIT
-    p0.value_stage = SCHEMA_STAGE_FIT
+    p0.stage = SCHEMA_STAGE_CONSTRUCT
+    p0.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p0^)
     # threshold
     var p1 = SchemaParam("threshold", SCHEMA_NUMBER)
@@ -128352,8 +128358,8 @@ def _estimator_286() -> SchemaEstimator:
     p0.kind_texts[6] = String(SCHEMA_TEXT_NORMALIZER_DEVICE_KIND6)
     p0.kind_texts[7] = String(SCHEMA_TEXT_NORMALIZER_DEVICE_KIND7)
     p0.enum_text = String(SCHEMA_TEXT_NORMALIZER_DEVICE_ENUM)
-    p0.stage = SCHEMA_STAGE_FIT
-    p0.value_stage = SCHEMA_STAGE_FIT
+    p0.stage = SCHEMA_STAGE_CONSTRUCT
+    p0.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p0^)
     # norm
     var p1 = SchemaParam("norm", SCHEMA_ENUM)
@@ -128450,8 +128456,8 @@ def _estimator_287() -> SchemaEstimator:
     p0.kind_texts[6] = String(SCHEMA_TEXT_POLYNOMIALFEATURES_DEVICE_KIND6)
     p0.kind_texts[7] = String(SCHEMA_TEXT_POLYNOMIALFEATURES_DEVICE_KIND7)
     p0.enum_text = String(SCHEMA_TEXT_POLYNOMIALFEATURES_DEVICE_ENUM)
-    p0.stage = SCHEMA_STAGE_FIT
-    p0.value_stage = SCHEMA_STAGE_FIT
+    p0.stage = SCHEMA_STAGE_CONSTRUCT
+    p0.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p0^)
     # order
     var p1 = SchemaParam("order", SCHEMA_ENUM)
@@ -128603,8 +128609,8 @@ def _estimator_288() -> SchemaEstimator:
     p0.kind_texts[6] = String(SCHEMA_TEXT_QUANTILETRANSFORMER_DEVICE_KIND6)
     p0.kind_texts[7] = String(SCHEMA_TEXT_QUANTILETRANSFORMER_DEVICE_KIND7)
     p0.enum_text = String(SCHEMA_TEXT_QUANTILETRANSFORMER_DEVICE_ENUM)
-    p0.stage = SCHEMA_STAGE_FIT
-    p0.value_stage = SCHEMA_STAGE_FIT
+    p0.stage = SCHEMA_STAGE_CONSTRUCT
+    p0.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p0^)
     # output_distribution
     var p1 = SchemaParam("output_distribution", SCHEMA_ENUM)
@@ -128780,8 +128786,8 @@ def _estimator_289() -> SchemaEstimator:
     p0.kind_texts[6] = String(SCHEMA_TEXT_POWERTRANSFORMER_DEVICE_KIND6)
     p0.kind_texts[7] = String(SCHEMA_TEXT_POWERTRANSFORMER_DEVICE_KIND7)
     p0.enum_text = String(SCHEMA_TEXT_POWERTRANSFORMER_DEVICE_ENUM)
-    p0.stage = SCHEMA_STAGE_FIT
-    p0.value_stage = SCHEMA_STAGE_FIT
+    p0.stage = SCHEMA_STAGE_CONSTRUCT
+    p0.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p0^)
     # method
     var p1 = SchemaParam("method", SCHEMA_ENUM)
@@ -128903,8 +128909,8 @@ def _estimator_290() -> SchemaEstimator:
     p0.kind_texts[6] = String(SCHEMA_TEXT_SIMPLEIMPUTER_DEVICE_KIND6)
     p0.kind_texts[7] = String(SCHEMA_TEXT_SIMPLEIMPUTER_DEVICE_KIND7)
     p0.enum_text = String(SCHEMA_TEXT_SIMPLEIMPUTER_DEVICE_ENUM)
-    p0.stage = SCHEMA_STAGE_FIT
-    p0.value_stage = SCHEMA_STAGE_FIT
+    p0.stage = SCHEMA_STAGE_CONSTRUCT
+    p0.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p0^)
     # strategy
     var p1 = SchemaParam("strategy", SCHEMA_ENUM)
@@ -129079,8 +129085,8 @@ def _estimator_291() -> SchemaEstimator:
     p0.kind_texts[6] = String(SCHEMA_TEXT_KBINSDISCRETIZER_DEVICE_KIND6)
     p0.kind_texts[7] = String(SCHEMA_TEXT_KBINSDISCRETIZER_DEVICE_KIND7)
     p0.enum_text = String(SCHEMA_TEXT_KBINSDISCRETIZER_DEVICE_ENUM)
-    p0.stage = SCHEMA_STAGE_FIT
-    p0.value_stage = SCHEMA_STAGE_FIT
+    p0.stage = SCHEMA_STAGE_CONSTRUCT
+    p0.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p0^)
     # encode
     var p1 = SchemaParam("encode", SCHEMA_ENUM)
@@ -129316,8 +129322,8 @@ def _estimator_292() -> SchemaEstimator:
     p0.kind_texts[6] = String(SCHEMA_TEXT_SPLINETRANSFORMER_DEVICE_KIND6)
     p0.kind_texts[7] = String(SCHEMA_TEXT_SPLINETRANSFORMER_DEVICE_KIND7)
     p0.enum_text = String(SCHEMA_TEXT_SPLINETRANSFORMER_DEVICE_ENUM)
-    p0.stage = SCHEMA_STAGE_FIT
-    p0.value_stage = SCHEMA_STAGE_FIT
+    p0.stage = SCHEMA_STAGE_CONSTRUCT
+    p0.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p0^)
     # extrapolation
     var p1 = SchemaParam("extrapolation", SCHEMA_UNION)
@@ -129565,8 +129571,8 @@ def _estimator_293() -> SchemaEstimator:
     p0.kind_texts[6] = String(SCHEMA_TEXT_ORDINALENCODER_DEVICE_KIND6)
     p0.kind_texts[7] = String(SCHEMA_TEXT_ORDINALENCODER_DEVICE_KIND7)
     p0.enum_text = String(SCHEMA_TEXT_ORDINALENCODER_DEVICE_ENUM)
-    p0.stage = SCHEMA_STAGE_FIT
-    p0.value_stage = SCHEMA_STAGE_FIT
+    p0.stage = SCHEMA_STAGE_CONSTRUCT
+    p0.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p0^)
     # min_frequency
     var p1 = SchemaParam("min_frequency", SCHEMA_UNION)
@@ -129853,8 +129859,8 @@ def _estimator_294() -> SchemaEstimator:
     p0.kind_texts[6] = String(SCHEMA_TEXT_ONEHOTENCODER_DEVICE_KIND6)
     p0.kind_texts[7] = String(SCHEMA_TEXT_ONEHOTENCODER_DEVICE_KIND7)
     p0.enum_text = String(SCHEMA_TEXT_ONEHOTENCODER_DEVICE_ENUM)
-    p0.stage = SCHEMA_STAGE_FIT
-    p0.value_stage = SCHEMA_STAGE_FIT
+    p0.stage = SCHEMA_STAGE_CONSTRUCT
+    p0.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p0^)
     # min_frequency
     var p1 = SchemaParam("min_frequency", SCHEMA_UNION)
@@ -130102,8 +130108,8 @@ def _estimator_295() -> SchemaEstimator:
     p0.kind_texts[6] = String(SCHEMA_TEXT_TARGETENCODER_DEVICE_KIND6)
     p0.kind_texts[7] = String(SCHEMA_TEXT_TARGETENCODER_DEVICE_KIND7)
     p0.enum_text = String(SCHEMA_TEXT_TARGETENCODER_DEVICE_ENUM)
-    p0.stage = SCHEMA_STAGE_FIT
-    p0.value_stage = SCHEMA_STAGE_FIT
+    p0.stage = SCHEMA_STAGE_CONSTRUCT
+    p0.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p0^)
     # categories
     var p1 = SchemaParam("categories", SCHEMA_HOOK)
@@ -130296,8 +130302,8 @@ def _estimator_296() -> SchemaEstimator:
     p0.kind_texts[6] = String(SCHEMA_TEXT_LOG1PTRANSFORMER_DEVICE_KIND6)
     p0.kind_texts[7] = String(SCHEMA_TEXT_LOG1PTRANSFORMER_DEVICE_KIND7)
     p0.enum_text = String(SCHEMA_TEXT_LOG1PTRANSFORMER_DEVICE_ENUM)
-    p0.stage = SCHEMA_STAGE_FIT
-    p0.value_stage = SCHEMA_STAGE_FIT
+    p0.stage = SCHEMA_STAGE_CONSTRUCT
+    p0.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p0^)
     # base
     var p1 = SchemaParam("base", SCHEMA_NUMBER)
@@ -130386,8 +130392,8 @@ def _estimator_297() -> SchemaEstimator:
     p0.kind_texts[6] = String(SCHEMA_TEXT_ARCSINHTRANSFORMER_DEVICE_KIND6)
     p0.kind_texts[7] = String(SCHEMA_TEXT_ARCSINHTRANSFORMER_DEVICE_KIND7)
     p0.enum_text = String(SCHEMA_TEXT_ARCSINHTRANSFORMER_DEVICE_ENUM)
-    p0.stage = SCHEMA_STAGE_FIT
-    p0.value_stage = SCHEMA_STAGE_FIT
+    p0.stage = SCHEMA_STAGE_CONSTRUCT
+    p0.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p0^)
     # cofactor
     var p1 = SchemaParam("cofactor", SCHEMA_NUMBER)
@@ -130486,8 +130492,8 @@ def _estimator_298() -> SchemaEstimator:
     p0.kind_texts[6] = String(SCHEMA_TEXT_TOTALCOUNTNORMALIZER_DEVICE_KIND6)
     p0.kind_texts[7] = String(SCHEMA_TEXT_TOTALCOUNTNORMALIZER_DEVICE_KIND7)
     p0.enum_text = String(SCHEMA_TEXT_TOTALCOUNTNORMALIZER_DEVICE_ENUM)
-    p0.stage = SCHEMA_STAGE_FIT
-    p0.value_stage = SCHEMA_STAGE_FIT
+    p0.stage = SCHEMA_STAGE_CONSTRUCT
+    p0.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p0^)
     # target_sum
     var p1 = SchemaParam("target_sum", SCHEMA_NUMBER)
@@ -130626,8 +130632,8 @@ def _estimator_299() -> SchemaEstimator:
     p0.kind_texts[6] = String(SCHEMA_TEXT_CLIPPEDSTANDARDSCALER_DEVICE_KIND6)
     p0.kind_texts[7] = String(SCHEMA_TEXT_CLIPPEDSTANDARDSCALER_DEVICE_KIND7)
     p0.enum_text = String(SCHEMA_TEXT_CLIPPEDSTANDARDSCALER_DEVICE_ENUM)
-    p0.stage = SCHEMA_STAGE_FIT
-    p0.value_stage = SCHEMA_STAGE_FIT
+    p0.stage = SCHEMA_STAGE_CONSTRUCT
+    p0.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p0^)
     # zero_center
     var p1 = SchemaParam("zero_center", SCHEMA_TRUTHY)
@@ -130732,8 +130738,8 @@ def _estimator_300() -> SchemaEstimator:
     p0.kind_texts[6] = String(SCHEMA_TEXT_REGRESSOUT_DEVICE_KIND6)
     p0.kind_texts[7] = String(SCHEMA_TEXT_REGRESSOUT_DEVICE_KIND7)
     p0.enum_text = String(SCHEMA_TEXT_REGRESSOUT_DEVICE_ENUM)
-    p0.stage = SCHEMA_STAGE_FIT
-    p0.value_stage = SCHEMA_STAGE_FIT
+    p0.stage = SCHEMA_STAGE_CONSTRUCT
+    p0.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p0^)
     var m0 = SchemaMethod("fit", 3, 0, 6147, 0, -1, 0)
     m0.sparse_rule = 1
@@ -130815,8 +130821,8 @@ def _estimator_301() -> SchemaEstimator:
     p0.kind_texts[6] = String(SCHEMA_TEXT_HIGHLYVARIABLEGENES_DEVICE_KIND6)
     p0.kind_texts[7] = String(SCHEMA_TEXT_HIGHLYVARIABLEGENES_DEVICE_KIND7)
     p0.enum_text = String(SCHEMA_TEXT_HIGHLYVARIABLEGENES_DEVICE_ENUM)
-    p0.stage = SCHEMA_STAGE_FIT
-    p0.value_stage = SCHEMA_STAGE_FIT
+    p0.stage = SCHEMA_STAGE_CONSTRUCT
+    p0.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p0^)
     # flavor
     var p1 = SchemaParam("flavor", SCHEMA_ENUM)
@@ -131068,8 +131074,8 @@ def _estimator_302() -> SchemaEstimator:
     p0.kind_texts[6] = String(SCHEMA_TEXT_LABELENCODER_DEVICE_KIND6)
     p0.kind_texts[7] = String(SCHEMA_TEXT_LABELENCODER_DEVICE_KIND7)
     p0.enum_text = String(SCHEMA_TEXT_LABELENCODER_DEVICE_ENUM)
-    p0.stage = SCHEMA_STAGE_FIT
-    p0.value_stage = SCHEMA_STAGE_FIT
+    p0.stage = SCHEMA_STAGE_CONSTRUCT
+    p0.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p0^)
     var m0 = SchemaMethod("fit", 3, 0, 33046, 0, -1, 0)
     e.methods.append(m0^)
@@ -131124,8 +131130,8 @@ def _estimator_303() -> SchemaEstimator:
     p0.kind_texts[6] = String(SCHEMA_TEXT_LABELBINARIZER_DEVICE_KIND6)
     p0.kind_texts[7] = String(SCHEMA_TEXT_LABELBINARIZER_DEVICE_KIND7)
     p0.enum_text = String(SCHEMA_TEXT_LABELBINARIZER_DEVICE_ENUM)
-    p0.stage = SCHEMA_STAGE_FIT
-    p0.value_stage = SCHEMA_STAGE_FIT
+    p0.stage = SCHEMA_STAGE_CONSTRUCT
+    p0.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p0^)
     # sparse_output
     var p1 = SchemaParam("sparse_output", SCHEMA_REFUSE_UNLESS_DEFAULT)
@@ -131241,8 +131247,8 @@ def _estimator_304() -> SchemaEstimator:
     p0.kind_texts[6] = String(SCHEMA_TEXT_MULTILABELBINARIZER_DEVICE_KIND6)
     p0.kind_texts[7] = String(SCHEMA_TEXT_MULTILABELBINARIZER_DEVICE_KIND7)
     p0.enum_text = String(SCHEMA_TEXT_MULTILABELBINARIZER_DEVICE_ENUM)
-    p0.stage = SCHEMA_STAGE_FIT
-    p0.value_stage = SCHEMA_STAGE_FIT
+    p0.stage = SCHEMA_STAGE_CONSTRUCT
+    p0.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p0^)
     # sparse_output
     var p1 = SchemaParam("sparse_output", SCHEMA_REFUSE_UNLESS_DEFAULT)
@@ -131323,8 +131329,8 @@ def _estimator_305() -> SchemaEstimator:
     p0.kind_texts[6] = String(SCHEMA_TEXT_SCRUBLET_DEVICE_KIND6)
     p0.kind_texts[7] = String(SCHEMA_TEXT_SCRUBLET_DEVICE_KIND7)
     p0.enum_text = String(SCHEMA_TEXT_SCRUBLET_DEVICE_ENUM)
-    p0.stage = SCHEMA_STAGE_FIT
-    p0.value_stage = SCHEMA_STAGE_FIT
+    p0.stage = SCHEMA_STAGE_CONSTRUCT
+    p0.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p0^)
     # sim_doublet_ratio
     var p1 = SchemaParam("sim_doublet_ratio", SCHEMA_NUMBER)
@@ -133571,8 +133577,8 @@ def _estimator_314() -> SchemaEstimator:
     p0.kind_texts[6] = String(SCHEMA_TEXT_VARIANCETHRESHOLD_DEVICE_KIND6)
     p0.kind_texts[7] = String(SCHEMA_TEXT_VARIANCETHRESHOLD_DEVICE_KIND7)
     p0.enum_text = String(SCHEMA_TEXT_VARIANCETHRESHOLD_DEVICE_ENUM)
-    p0.stage = SCHEMA_STAGE_FIT
-    p0.value_stage = SCHEMA_STAGE_FIT
+    p0.stage = SCHEMA_STAGE_CONSTRUCT
+    p0.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p0^)
     # threshold
     var p1 = SchemaParam("threshold", SCHEMA_NUMBER)
@@ -133678,8 +133684,8 @@ def _estimator_315() -> SchemaEstimator:
     p0.kind_texts[6] = String(SCHEMA_TEXT_SELECTKBEST_DEVICE_KIND6)
     p0.kind_texts[7] = String(SCHEMA_TEXT_SELECTKBEST_DEVICE_KIND7)
     p0.enum_text = String(SCHEMA_TEXT_SELECTKBEST_DEVICE_ENUM)
-    p0.stage = SCHEMA_STAGE_FIT
-    p0.value_stage = SCHEMA_STAGE_FIT
+    p0.stage = SCHEMA_STAGE_CONSTRUCT
+    p0.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p0^)
     # score_func
     var p1 = SchemaParam("score_func", SCHEMA_ENUM)
@@ -143314,8 +143320,8 @@ def _estimator_336() -> SchemaEstimator:
     p0.kind_texts[6] = String(SCHEMA_TEXT_PELT_DEVICE_KIND6)
     p0.kind_texts[7] = String(SCHEMA_TEXT_PELT_DEVICE_KIND7)
     p0.enum_text = String(SCHEMA_TEXT_PELT_DEVICE_ENUM)
-    p0.stage = SCHEMA_STAGE_FIT
-    p0.value_stage = SCHEMA_STAGE_FIT
+    p0.stage = SCHEMA_STAGE_CONSTRUCT
+    p0.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p0^)
     # model
     var p1 = SchemaParam("model", SCHEMA_HOOK)
@@ -161636,8 +161642,8 @@ def _estimator_404() -> SchemaEstimator:
     p1.kind_texts[6] = String(SCHEMA_TEXT_ISOMAP_DEVICE_KIND6)
     p1.kind_texts[7] = String(SCHEMA_TEXT_ISOMAP_DEVICE_KIND7)
     p1.enum_text = String(SCHEMA_TEXT_ISOMAP_DEVICE_ENUM)
-    p1.stage = SCHEMA_STAGE_FIT_XY
-    p1.value_stage = SCHEMA_STAGE_FIT_XY
+    p1.stage = SCHEMA_STAGE_CONSTRUCT
+    p1.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p1^)
     # n_neighbors
     var p2 = SchemaParam("n_neighbors", SCHEMA_NUMBER)
@@ -161964,8 +161970,8 @@ def _estimator_405() -> SchemaEstimator:
     p1.kind_texts[6] = String(SCHEMA_TEXT_LOCALLYLINEAREMBEDDING_DEVICE_KIND6)
     p1.kind_texts[7] = String(SCHEMA_TEXT_LOCALLYLINEAREMBEDDING_DEVICE_KIND7)
     p1.enum_text = String(SCHEMA_TEXT_LOCALLYLINEAREMBEDDING_DEVICE_ENUM)
-    p1.stage = SCHEMA_STAGE_FIT_XY
-    p1.value_stage = SCHEMA_STAGE_FIT_XY
+    p1.stage = SCHEMA_STAGE_CONSTRUCT
+    p1.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p1^)
     # method
     var p2 = SchemaParam("method", SCHEMA_ENUM)
@@ -162242,8 +162248,8 @@ def _estimator_406() -> SchemaEstimator:
     p1.kind_texts[6] = String(SCHEMA_TEXT_MDS_DEVICE_KIND6)
     p1.kind_texts[7] = String(SCHEMA_TEXT_MDS_DEVICE_KIND7)
     p1.enum_text = String(SCHEMA_TEXT_MDS_DEVICE_ENUM)
-    p1.stage = SCHEMA_STAGE_FIT_XY
-    p1.value_stage = SCHEMA_STAGE_FIT_XY
+    p1.stage = SCHEMA_STAGE_CONSTRUCT
+    p1.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p1^)
     # metric
     var p2 = SchemaParam("metric", SCHEMA_HOOK)
@@ -162534,8 +162540,8 @@ def _estimator_407() -> SchemaEstimator:
     p1.kind_texts[6] = String(SCHEMA_TEXT_CLASSICALMDS_DEVICE_KIND6)
     p1.kind_texts[7] = String(SCHEMA_TEXT_CLASSICALMDS_DEVICE_KIND7)
     p1.enum_text = String(SCHEMA_TEXT_CLASSICALMDS_DEVICE_ENUM)
-    p1.stage = SCHEMA_STAGE_FIT_XY
-    p1.value_stage = SCHEMA_STAGE_FIT_XY
+    p1.stage = SCHEMA_STAGE_CONSTRUCT
+    p1.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p1^)
     # metric
     var p2 = SchemaParam("metric", SCHEMA_HOOK)
@@ -162784,8 +162790,8 @@ def _estimator_408() -> SchemaEstimator:
     p9.kind_texts[6] = String(SCHEMA_TEXT_ALTERNATINGLEASTSQUARES_DEVICE_KIND6)
     p9.kind_texts[7] = String(SCHEMA_TEXT_ALTERNATINGLEASTSQUARES_DEVICE_KIND7)
     p9.enum_text = String(SCHEMA_TEXT_ALTERNATINGLEASTSQUARES_DEVICE_ENUM)
-    p9.stage = SCHEMA_STAGE_FIT
-    p9.value_stage = SCHEMA_STAGE_FIT
+    p9.stage = SCHEMA_STAGE_CONSTRUCT
+    p9.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p9^)
     var m0 = SchemaMethod("fit", 3, 0, 1, 0, -1, 0)
     m0.options = 0
@@ -166827,9 +166833,6 @@ def _estimator_427() -> SchemaEstimator:
     # fit_inverse_transform
     var p1 = SchemaParam("fit_inverse_transform", SCHEMA_REFUSE_UNLESS_DEFAULT)
     p1.default_value = SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String(""))
-    p1.kind_texts[5] = String(SCHEMA_TEXT_KERNELPCA_FIT_INVERSE_TRANSFORM_KIND5)
-    p1.kind_texts[6] = String(SCHEMA_TEXT_KERNELPCA_FIT_INVERSE_TRANSFORM_KIND6)
-    p1.kind_texts[7] = String(SCHEMA_TEXT_KERNELPCA_FIT_INVERSE_TRANSFORM_KIND7)
     p1.untyped_rule = 0
     p1.refuse_truthy = True
     p1.refuse_text = String(SCHEMA_TEXT_KERNELPCA_FIT_INVERSE_TRANSFORM_REFUSE)
@@ -166839,8 +166842,6 @@ def _estimator_427() -> SchemaEstimator:
     # kernel_params
     var p2 = SchemaParam("kernel_params", SCHEMA_REFUSE_UNLESS_DEFAULT)
     p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    p2.kind_texts[5] = String(SCHEMA_TEXT_KERNELPCA_KERNEL_PARAMS_KIND5)
-    p2.kind_texts[6] = String(SCHEMA_TEXT_KERNELPCA_KERNEL_PARAMS_KIND6)
     p2.untyped_rule = 0
     p2.refuse_truthy = True
     p2.refuse_text = String(SCHEMA_TEXT_KERNELPCA_KERNEL_PARAMS_REFUSE)
@@ -166934,9 +166935,6 @@ def _estimator_427() -> SchemaEstimator:
     # remove_zero_eig
     var p8 = SchemaParam("remove_zero_eig", SCHEMA_TRUTHY)
     p8.default_value = SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String(""))
-    p8.kind_texts[5] = String(SCHEMA_TEXT_KERNELPCA_REMOVE_ZERO_EIG_KIND5)
-    p8.kind_texts[6] = String(SCHEMA_TEXT_KERNELPCA_REMOVE_ZERO_EIG_KIND6)
-    p8.kind_texts[7] = String(SCHEMA_TEXT_KERNELPCA_REMOVE_ZERO_EIG_KIND7)
     p8.pack = SCHEMA_PACK_WORD
     p8.index = 9
     p8.untyped_rule = 0

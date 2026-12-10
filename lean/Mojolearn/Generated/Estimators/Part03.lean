@@ -1344,12 +1344,14 @@ structure Params where
   lbfgsMemory : Arg := .unset
   /-- Accepted for scikit-learn compatibility; ignored. Default: `0`. -/
   verbose : Arg := .unset
+  /-- Accepted for scikit-learn compatibility; the solver draws no random numbers, so it has no effect. Default: `none`. -/
+  randomState : Arg := .unset
   /-- The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). One of: "fast", "identical". Default: `none`. -/
   numericMode : Arg := .unset
 
 /-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
 def Params.toArgs (p : Params) : Array (String × Arg) :=
-  #[("epsilon", p.epsilon), ("penalty", p.penalty), ("loss", p.loss), ("C", p.C), ("fit_intercept", p.fitIntercept), ("penalized_intercept", p.penalizedIntercept), ("tol", p.tol), ("max_iter", p.maxIter), ("linesearch_max_iter", p.linesearchMaxIter), ("lbfgs_memory", p.lbfgsMemory), ("verbose", p.verbose), ("numeric_mode", p.numericMode)]
+  #[("epsilon", p.epsilon), ("penalty", p.penalty), ("loss", p.loss), ("C", p.C), ("fit_intercept", p.fitIntercept), ("penalized_intercept", p.penalizedIntercept), ("tol", p.tol), ("max_iter", p.maxIter), ("linesearch_max_iter", p.linesearchMaxIter), ("lbfgs_memory", p.lbfgsMemory), ("verbose", p.verbose), ("random_state", p.randomState), ("numeric_mode", p.numericMode)]
 
 mojolearn_new LinearSVR "LinearSVR"
 

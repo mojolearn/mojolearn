@@ -14147,7 +14147,7 @@ var fnSignalCsdArrayMultitaper = &function{path: "signal.csd_array_multitaper"}
 
 // SignalCsdArrayMultitaper is signal.csd_array_multitaper: The cross-spectral density of epochs by the multitaper method, as mne.time_frequency.csd_array_multitaper: every channel pair's cross-spectrum S_ij(f) = 2 / sum(lambda) sum_k lambda_k X_ik(f) conj(X_jk(f)) / sfreq, averaged over the epochs, with psd_array_multitaper's DPSS tapers (bandwidth in Hz; None: a half-bandwidth of 4; low_bias keeps the tapers with a concentration above 0.9). X is (epochs, channels, times) sampled at sfreq with its first sample at time t0; tmin and tmax crop the time window; the frequencies above 0 Hz between fmin and fmax are kept. Returns the CSD as its real and imaginary parts, each (frequencies, channels, channels), and the frequencies. Example: re, im, freqs = csd_array_multitaper(epochs, 250.0, fmin=8.0, fmax=30.0).
 // Its arrays: x (F32).
-// Its options: SignalCsdArrayMultitaperSfreq, SignalCsdArrayMultitaperT0, SignalCsdArrayMultitaperFmin, SignalCsdArrayMultitaperFmax, SignalCsdArrayMultitaperTmin, SignalCsdArrayMultitaperTmax, SignalCsdArrayMultitaperChNames, SignalCsdArrayMultitaperNFft, SignalCsdArrayMultitaperBandwidth, SignalCsdArrayMultitaperAdaptive, SignalCsdArrayMultitaperLowBias, SignalCsdArrayMultitaperProjs, SignalCsdArrayMultitaperNJobs, SignalCsdArrayMultitaperMaxIter, SignalCsdArrayMultitaperVerbose.
+// Its options: SignalCsdArrayMultitaperSfreq, SignalCsdArrayMultitaperT0, SignalCsdArrayMultitaperFmin, SignalCsdArrayMultitaperFmax, SignalCsdArrayMultitaperTmin, SignalCsdArrayMultitaperTmax, SignalCsdArrayMultitaperChNames, SignalCsdArrayMultitaperNFft, SignalCsdArrayMultitaperBandwidth, SignalCsdArrayMultitaperAdaptive, SignalCsdArrayMultitaperLowBias, SignalCsdArrayMultitaperProjs, SignalCsdArrayMultitaperNJobs, SignalCsdArrayMultitaperMaxIter, SignalCsdArrayMultitaperVerbose, SignalCsdArrayMultitaperDevice.
 // It returns the function's outputs by name: csd_real (data), csd_imag (data), freqs (data), warnings (scalar).
 func SignalCsdArrayMultitaper(x Array, opts ...Option) (Outputs, error) {
 	return fnSignalCsdArrayMultitaper.call([]fnArray{{"X", x, 3}}, opts)
@@ -14219,11 +14219,17 @@ func SignalCsdArrayMultitaperMaxIter(v int64) Option { return With("max_iter", I
 // SignalCsdArrayMultitaperVerbose sets verbose (bool|int|str|None: give a Value, such as Int, Float, Str, Dict or None): Accepted for MNE compatibility; nothing is logged. Default: None.
 func SignalCsdArrayMultitaperVerbose(v Value) Option { return With("verbose", v) }
 
+// SignalCsdArrayMultitaperDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func SignalCsdArrayMultitaperDevice(v string) Option { return With("device", Str(v)) }
+
+// SignalCsdArrayMultitaperDeviceNone sets device to None.
+func SignalCsdArrayMultitaperDeviceNone() Option { return With("device", None()) }
+
 var fnSignalCoherenceMultitaper = &function{path: "signal.coherence_multitaper"}
 
 // SignalCoherenceMultitaper is signal.coherence_multitaper: The coherence |S_ij(f)| / sqrt(S_ii(f) S_jj(f)) between every pair of channels from their multitaper cross-spectral density over the epochs (csd_array_multitaper's estimate; mne-connectivity's 'coh' in multitaper mode), between 0 and 1, 1 on the diagonal. Returns (frequencies, channels, channels) and the frequencies. Example: coh, freqs = coherence_multitaper(epochs, 250.0, fmin=8.0, fmax=13.0).
 // Its arrays: x (F32).
-// Its options: SignalCoherenceMultitaperSfreq, SignalCoherenceMultitaperT0, SignalCoherenceMultitaperFmin, SignalCoherenceMultitaperFmax, SignalCoherenceMultitaperTmin, SignalCoherenceMultitaperTmax, SignalCoherenceMultitaperBandwidth, SignalCoherenceMultitaperLowBias.
+// Its options: SignalCoherenceMultitaperSfreq, SignalCoherenceMultitaperT0, SignalCoherenceMultitaperFmin, SignalCoherenceMultitaperFmax, SignalCoherenceMultitaperTmin, SignalCoherenceMultitaperTmax, SignalCoherenceMultitaperBandwidth, SignalCoherenceMultitaperLowBias, SignalCoherenceMultitaperDevice.
 // It returns the function's outputs by name: coherence (data), freqs (data), warnings (scalar).
 func SignalCoherenceMultitaper(x Array, opts ...Option) (Outputs, error) {
 	return fnSignalCoherenceMultitaper.call([]fnArray{{"X", x, 3}}, opts)
@@ -14262,11 +14268,17 @@ func SignalCoherenceMultitaperBandwidthNone() Option { return With("bandwidth", 
 // SignalCoherenceMultitaperLowBias sets low_bias: Keep only the tapers with a concentration ratio above 0.9. Default: True.
 func SignalCoherenceMultitaperLowBias(v bool) Option { return With("low_bias", Bool(v)) }
 
+// SignalCoherenceMultitaperDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func SignalCoherenceMultitaperDevice(v string) Option { return With("device", Str(v)) }
+
+// SignalCoherenceMultitaperDeviceNone sets device to None.
+func SignalCoherenceMultitaperDeviceNone() Option { return With("device", None()) }
+
 var fnSignalTfrArrayMultitaper = &function{path: "signal.tfr_array_multitaper"}
 
 // SignalTfrArrayMultitaper is signal.tfr_array_multitaper: The multitaper time-frequency representation of epochs, as mne.time_frequency.tfr_array_multitaper: each signal is convolved with tapered complex wavelets (n_cycles / f seconds long, floor(time_bandwidth - 1) DPSS tapers) at every frequency in freqs, keeping every decim-th time point. output 'complex' (the default; complex64) and 'phase' give (epochs, channels, tapers, frequencies, times), 'power' (epochs, channels, frequencies, times), 'avg_power' and 'itc' (inter-trial coherence) (channels, frequencies, times), 'avg_power_itc' the complex64 (channels, frequencies, times) power + 1j * itc. Mojolearn convolves directly on every column, so use_fft changes nothing but rounding (and, as MNE, whether a wavelet longer than the signal is refused). Example: power = tfr_array_multitaper(epochs, 250.0, freqs, n_cycles=freqs / 2.0, output='power').
 // Its arrays: data (F32); freqs (F64).
-// Its options: SignalTfrArrayMultitaperSfreq, SignalTfrArrayMultitaperNCycles, SignalTfrArrayMultitaperZeroMean, SignalTfrArrayMultitaperTimeBandwidth, SignalTfrArrayMultitaperUseFft, SignalTfrArrayMultitaperDecim, SignalTfrArrayMultitaperOutput, SignalTfrArrayMultitaperNJobs, SignalTfrArrayMultitaperVerbose.
+// Its options: SignalTfrArrayMultitaperSfreq, SignalTfrArrayMultitaperNCycles, SignalTfrArrayMultitaperZeroMean, SignalTfrArrayMultitaperTimeBandwidth, SignalTfrArrayMultitaperUseFft, SignalTfrArrayMultitaperDecim, SignalTfrArrayMultitaperOutput, SignalTfrArrayMultitaperNJobs, SignalTfrArrayMultitaperVerbose, SignalTfrArrayMultitaperDevice.
 // It returns the function's outputs by name: complex (array), phase (array), power (array), avg_power (array), itc (array), avg_power_itc (array).
 func SignalTfrArrayMultitaper(data Array, freqs Array, opts ...Option) (Outputs, error) {
 	return fnSignalTfrArrayMultitaper.call([]fnArray{{"data", data, 3}, {"freqs", freqs, 1}}, opts)
@@ -14304,11 +14316,17 @@ func SignalTfrArrayMultitaperNJobsNone() Option { return With("n_jobs", None()) 
 // SignalTfrArrayMultitaperVerbose sets verbose (bool|int|str|None: give a Value, such as Int, Float, Str, Dict or None): Accepted for MNE compatibility; nothing is logged. Default: None.
 func SignalTfrArrayMultitaperVerbose(v Value) Option { return With("verbose", v) }
 
+// SignalTfrArrayMultitaperDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func SignalTfrArrayMultitaperDevice(v string) Option { return With("device", Str(v)) }
+
+// SignalTfrArrayMultitaperDeviceNone sets device to None.
+func SignalTfrArrayMultitaperDeviceNone() Option { return With("device", None()) }
+
 var fnSignalMultitaperJackknife = &function{path: "signal.multitaper_jackknife"}
 
 // SignalMultitaperJackknife is signal.multitaper_jackknife: Jackknife variance and confidence interval of the multitaper PSD: psd_array_multitaper's estimate, the variance of its log from the K leave-one-taper-out estimates (nitime's jackknifed_sdf_variance: (K - 1)^2 / (K (K - 0.5)) sum_i (log S_i - mean)^2) and the interval PSD exp(-+ t sqrt(var)), t Student's quantile at 1 - alpha / 2 with K - 1 degrees of freedom (Thomson and Chave). Needs at least two tapers. Returns psd, the variance, the lower and upper bounds (signals, frequencies) and the frequencies. Example: psd, var, lo, hi, freqs = multitaper_jackknife(x, 250.0, bandwidth=4.0).
 // Its arrays: x (F32).
-// Its options: SignalMultitaperJackknifeSfreq, SignalMultitaperJackknifeFmin, SignalMultitaperJackknifeFmax, SignalMultitaperJackknifeBandwidth, SignalMultitaperJackknifeLowBias, SignalMultitaperJackknifeNormalization, SignalMultitaperJackknifeAlpha.
+// Its options: SignalMultitaperJackknifeSfreq, SignalMultitaperJackknifeFmin, SignalMultitaperJackknifeFmax, SignalMultitaperJackknifeBandwidth, SignalMultitaperJackknifeLowBias, SignalMultitaperJackknifeNormalization, SignalMultitaperJackknifeAlpha, SignalMultitaperJackknifeDevice.
 // It returns the function's outputs by name: psd (array), variance (array), lower (array), upper (array), freqs (array).
 func SignalMultitaperJackknife(x Array, opts ...Option) (Outputs, error) {
 	return fnSignalMultitaperJackknife.call([]fnArray{{"x", x, 2}}, opts)
@@ -14340,11 +14358,17 @@ func SignalMultitaperJackknifeNormalization(v string) Option {
 // SignalMultitaperJackknifeAlpha sets alpha: One minus the confidence level of the interval. Default: 0.05.
 func SignalMultitaperJackknifeAlpha(v float64) Option { return With("alpha", Float(v)) }
 
+// SignalMultitaperJackknifeDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func SignalMultitaperJackknifeDevice(v string) Option { return With("device", Str(v)) }
+
+// SignalMultitaperJackknifeDeviceNone sets device to None.
+func SignalMultitaperJackknifeDeviceNone() Option { return With("device", None()) }
+
 var fnSignalCovariances = &function{path: "signal.covariances"}
 
 // SignalCovariances is signal.covariances: The covariance matrix of every epoch, as pyriemann.utils.covariance.covariances: estimator 'cov' (numpy's np.cov: centred, divisor T - 1; the default), 'scm' (X X' / T, not centred), 'lwf' and 'oas' (scikit-learn's Ledoit-Wolf and OAS shrinkage of the centred epoch) or 'corr' (np.corrcoef). Returns (epochs, channels, channels). Example: covs = covariances(epochs, estimator='lwf').
 // Its arrays: x (F32).
-// Its options: SignalCovariancesEstimator.
+// Its options: SignalCovariancesEstimator, SignalCovariancesDevice.
 // It returns the function's outputs by name: covmats (array).
 func SignalCovariances(x Array, opts ...Option) (Outputs, error) {
 	return fnSignalCovariances.call([]fnArray{{"X", x, 3}}, opts)
@@ -14353,10 +14377,16 @@ func SignalCovariances(x Array, opts ...Option) (Outputs, error) {
 // SignalCovariancesEstimator sets estimator: 'cov', 'scm', 'lwf', 'oas' or 'corr'. One of 'scm', 'cov', 'lwf', 'oas', 'corr'. Default: 'cov'.
 func SignalCovariancesEstimator(v string) Option { return With("estimator", Str(v)) }
 
+// SignalCovariancesDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func SignalCovariancesDevice(v string) Option { return With("device", Str(v)) }
+
+// SignalCovariancesDeviceNone sets device to None.
+func SignalCovariancesDeviceNone() Option { return With("device", None()) }
+
 var fnSignalDpss = &function{path: "signal.dpss"}
 
 // SignalDpss is signal.dpss: Discrete prolate spheroidal (Slepian) sequences, as scipy.signal.windows.dpss: the Kmax tapers of length M whose energy is most concentrated in the band [-NW/M, NW/M], most concentrated first. With Kmax None one taper is returned (a 1-D array). norm: 2 gives unit-energy tapers; 'approximate' and 'subsample' scale the largest value to about 1 (None: 'approximate' without Kmax, 2 with it). return_ratios also gives each taper's concentration ratio (with Kmax None, one ratio in a one-element array). sym=False gives the periodic form used for spectral analysis. Example: windows, ratios = dpss(512, 2.5, Kmax=4, return_ratios=True).
-// Its options: SignalDpssM, SignalDpssNW, SignalDpssKmax, SignalDpssSym, SignalDpssNorm, SignalDpssReturnRatios.
+// Its options: SignalDpssM, SignalDpssNW, SignalDpssKmax, SignalDpssSym, SignalDpssNorm, SignalDpssReturnRatios, SignalDpssDevice.
 // It returns the function's outputs by name: window (array), windows (array), ratios (array).
 func SignalDpss(opts ...Option) (Outputs, error) {
 	return fnSignalDpss.call(nil, opts)
@@ -14383,11 +14413,17 @@ func SignalDpssNorm(v Value) Option { return With("norm", v) }
 // SignalDpssReturnRatios sets return_ratios: Also return the concentration ratio of each taper. Default: False.
 func SignalDpssReturnRatios(v bool) Option { return With("return_ratios", Bool(v)) }
 
+// SignalDpssDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func SignalDpssDevice(v string) Option { return With("device", Str(v)) }
+
+// SignalDpssDeviceNone sets device to None.
+func SignalDpssDeviceNone() Option { return With("device", None()) }
+
 var fnSignalLombscargle = &function{path: "signal.lombscargle"}
 
 // SignalLombscargle is signal.lombscargle: The generalized Lomb-Scargle periodogram of observations y at irregular times x, as scipy.signal.lombscargle, with optional weights and a fitted (floating) mean. FREQUENCY UNITS: freqs are ANGULAR frequencies by default (radians per unit of x, SciPy's convention: pass 2*pi*f for a frequency f in cycles per unit of x); frequency_unit='cycles' takes cycles per unit of x (astropy's convention). normalize: False or 'power' gives the power in SciPy's legacy units, True or 'normalize' the power divided by the weighted sum of squares (astropy's 'standard' normalization with floating_mean=True), 'amplitude' the complex amplitude (a + ib) exp(i tau) as (real, imaginary) columns. Example: pgram = lombscargle(t, y, 2 * pi * f, normalize=True, floating_mean=True).
 // Its arrays: x (F64); y (F64); freqs (F64); weights (F64, nil: not given).
-// Its options: SignalLombscarglePrecenter, SignalLombscargleNormalize, SignalLombscargleFloatingMean, SignalLombscargleFrequencyUnit.
+// Its options: SignalLombscarglePrecenter, SignalLombscargleNormalize, SignalLombscargleFloatingMean, SignalLombscargleFrequencyUnit, SignalLombscargleDevice.
 // It returns the function's outputs by name: pgram (array), amplitude (array).
 func SignalLombscargle(x Array, y Array, freqs Array, weights Array, opts ...Option) (Outputs, error) {
 	return fnSignalLombscargle.call([]fnArray{{"x", x, 1}, {"y", y, 1}, {"freqs", freqs, 1}, {"weights", weights, 1}}, opts)
@@ -14405,11 +14441,17 @@ func SignalLombscargleFloatingMean(v bool) Option { return With("floating_mean",
 // SignalLombscargleFrequencyUnit sets frequency_unit: 'angular' (radians per unit of x; SciPy's default) or 'cycles' (cycles per unit of x). One of 'angular', 'cycles'. Default: 'angular'.
 func SignalLombscargleFrequencyUnit(v string) Option { return With("frequency_unit", Str(v)) }
 
+// SignalLombscargleDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func SignalLombscargleDevice(v string) Option { return With("device", Str(v)) }
+
+// SignalLombscargleDeviceNone sets device to None.
+func SignalLombscargleDeviceNone() Option { return With("device", None()) }
+
 var fnSignalLombscargleModel = &function{path: "signal.lombscargle_model"}
 
 // SignalLombscargleModel is signal.lombscargle_model: The best-fit sinusoid (plus offset) of the Lomb-Scargle fit at one frequency, evaluated at the times x_fit, as astropy's LombScargle.model: a cos(w t - tau) + b sin(w t - tau) + c, with the offset c fitted when floating_mean is True and the mean of y added back when precenter is True. frequency is angular (radians per unit of x) unless frequency_unit='cycles'. Example: y_fit = lombscargle_model(t, y, 2 * pi * f_best, t_grid, floating_mean=True).
 // Its arrays: x (F64); y (F64); xFit (F64); weights (F64, nil: not given).
-// Its options: SignalLombscargleModelFrequency, SignalLombscargleModelPrecenter, SignalLombscargleModelFloatingMean, SignalLombscargleModelFrequencyUnit.
+// Its options: SignalLombscargleModelFrequency, SignalLombscargleModelPrecenter, SignalLombscargleModelFloatingMean, SignalLombscargleModelFrequencyUnit, SignalLombscargleModelDevice.
 // It returns the function's outputs by name: y_fit (array).
 func SignalLombscargleModel(x Array, y Array, xFit Array, weights Array, opts ...Option) (Outputs, error) {
 	return fnSignalLombscargleModel.call([]fnArray{{"x", x, 1}, {"y", y, 1}, {"x_fit", xFit, 1}, {"weights", weights, 1}}, opts)
@@ -14427,11 +14469,17 @@ func SignalLombscargleModelFloatingMean(v bool) Option { return With("floating_m
 // SignalLombscargleModelFrequencyUnit sets frequency_unit: 'angular' (default) or 'cycles'. One of 'angular', 'cycles'. Default: 'angular'.
 func SignalLombscargleModelFrequencyUnit(v string) Option { return With("frequency_unit", Str(v)) }
 
+// SignalLombscargleModelDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func SignalLombscargleModelDevice(v string) Option { return With("device", Str(v)) }
+
+// SignalLombscargleModelDeviceNone sets device to None.
+func SignalLombscargleModelDeviceNone() Option { return With("device", None()) }
+
 var fnSignalLombscargleFalseAlarmProbability = &function{path: "signal.lombscargle_false_alarm_probability"}
 
 // SignalLombscargleFalseAlarmProbability is signal.lombscargle_false_alarm_probability: The false-alarm probability of Lomb-Scargle peak heights, as astropy's LombScargle.false_alarm_probability with normalization 'standard' (lombscargle(..., normalize=True, floating_mean=True)): the probability that noise alone gives a peak this high anywhere up to fmax. method: 'baluev' (default, a tight upper bound), 'davies', 'naive' or 'single' (one frequency). fmax is angular unless frequency_unit='cycles'; dy are the observations' uncertainties (None: equal). Example: fap = lombscargle_false_alarm_probability(pgram.max(), t, 2 * pi * 5.0).
 // Its arrays: power (F64); x (F64); dy (F64, nil: not given).
-// Its options: SignalLombscargleFalseAlarmProbabilityFmax, SignalLombscargleFalseAlarmProbabilityMethod, SignalLombscargleFalseAlarmProbabilityNormalization, SignalLombscargleFalseAlarmProbabilityFrequencyUnit.
+// Its options: SignalLombscargleFalseAlarmProbabilityFmax, SignalLombscargleFalseAlarmProbabilityMethod, SignalLombscargleFalseAlarmProbabilityNormalization, SignalLombscargleFalseAlarmProbabilityFrequencyUnit, SignalLombscargleFalseAlarmProbabilityDevice.
 // It returns the function's outputs by name: false_alarm_probability (array).
 func SignalLombscargleFalseAlarmProbability(power Array, x Array, dy Array, opts ...Option) (Outputs, error) {
 	return fnSignalLombscargleFalseAlarmProbability.call([]fnArray{{"power", power, 1}, {"x", x, 1}, {"dy", dy, 1}}, opts)
@@ -14453,11 +14501,17 @@ func SignalLombscargleFalseAlarmProbabilityFrequencyUnit(v string) Option {
 	return With("frequency_unit", Str(v))
 }
 
+// SignalLombscargleFalseAlarmProbabilityDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func SignalLombscargleFalseAlarmProbabilityDevice(v string) Option { return With("device", Str(v)) }
+
+// SignalLombscargleFalseAlarmProbabilityDeviceNone sets device to None.
+func SignalLombscargleFalseAlarmProbabilityDeviceNone() Option { return With("device", None()) }
+
 var fnSignalPsdArrayMultitaper = &function{path: "signal.psd_array_multitaper"}
 
 // SignalPsdArrayMultitaper is signal.psd_array_multitaper: The multitaper power spectral density of signals, as mne.time_frequency.psd_array_multitaper: several Slepian (DPSS) tapers give nearly independent estimates that are combined, which suits short, noisy segments such as EEG epochs. x is (signals, times) (epochs x channels flattened); bandwidth is the full frequency bandwidth in Hz (None: a half-bandwidth of 4); low_bias keeps the tapers with a concentration above 0.9; adaptive uses Thomson's adaptive weights (at least 3 tapers); normalization 'length' or 'full' (divided by sfreq); output 'power' or 'complex' (the tapered spectra and their weights). Returns the estimate and the frequencies between fmin and fmax. Example: psd, freqs = psd_array_multitaper(epochs, 250.0, fmin=1.0, fmax=40.0, bandwidth=2.0).
 // Its arrays: x (F32).
-// Its options: SignalPsdArrayMultitaperSfreq, SignalPsdArrayMultitaperFmin, SignalPsdArrayMultitaperFmax, SignalPsdArrayMultitaperBandwidth, SignalPsdArrayMultitaperAdaptive, SignalPsdArrayMultitaperLowBias, SignalPsdArrayMultitaperNormalization, SignalPsdArrayMultitaperRemoveDc, SignalPsdArrayMultitaperOutput, SignalPsdArrayMultitaperNJobs, SignalPsdArrayMultitaperMaxIter, SignalPsdArrayMultitaperVerbose.
+// Its options: SignalPsdArrayMultitaperSfreq, SignalPsdArrayMultitaperFmin, SignalPsdArrayMultitaperFmax, SignalPsdArrayMultitaperBandwidth, SignalPsdArrayMultitaperAdaptive, SignalPsdArrayMultitaperLowBias, SignalPsdArrayMultitaperNormalization, SignalPsdArrayMultitaperRemoveDc, SignalPsdArrayMultitaperOutput, SignalPsdArrayMultitaperNJobs, SignalPsdArrayMultitaperMaxIter, SignalPsdArrayMultitaperVerbose, SignalPsdArrayMultitaperDevice.
 // It returns the function's outputs by name: psd (array), spectra (array), freqs (array), weights (array), warnings (scalar).
 func SignalPsdArrayMultitaper(x Array, opts ...Option) (Outputs, error) {
 	return fnSignalPsdArrayMultitaper.call([]fnArray{{"x", x, 2}}, opts)
@@ -14505,11 +14559,17 @@ func SignalPsdArrayMultitaperMaxIter(v int64) Option { return With("max_iter", I
 // SignalPsdArrayMultitaperVerbose sets verbose (bool|int|str|None: give a Value, such as Int, Float, Str, Dict or None): Accepted for MNE compatibility; nothing is logged. Default: None.
 func SignalPsdArrayMultitaperVerbose(v Value) Option { return With("verbose", v) }
 
+// SignalPsdArrayMultitaperDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func SignalPsdArrayMultitaperDevice(v string) Option { return With("device", Str(v)) }
+
+// SignalPsdArrayMultitaperDeviceNone sets device to None.
+func SignalPsdArrayMultitaperDeviceNone() Option { return With("device", None()) }
+
 var fnSignalMultitaperFtest = &function{path: "signal.multitaper_ftest"}
 
 // SignalMultitaperFtest is signal.multitaper_ftest: Thomson's harmonic F-test for line components (sinusoids in coloured noise) from the multitaper spectra, with psd_array_multitaper's tapers and frequency range: at each frequency the F statistic (2 and 2K-2 degrees of freedom; large values mark a line) and the line's complex amplitude as (real, imaginary). Example: fstat, amp, freqs = multitaper_ftest(x, 1000.0, bandwidth=4.0).
 // Its arrays: x (F32).
-// Its options: SignalMultitaperFtestSfreq, SignalMultitaperFtestFmin, SignalMultitaperFtestFmax, SignalMultitaperFtestBandwidth, SignalMultitaperFtestLowBias, SignalMultitaperFtestRemoveDc.
+// Its options: SignalMultitaperFtestSfreq, SignalMultitaperFtestFmin, SignalMultitaperFtestFmax, SignalMultitaperFtestBandwidth, SignalMultitaperFtestLowBias, SignalMultitaperFtestRemoveDc, SignalMultitaperFtestDevice.
 // It returns the function's outputs by name: f_statistic (array), amplitude (array), freqs (array).
 func SignalMultitaperFtest(x Array, opts ...Option) (Outputs, error) {
 	return fnSignalMultitaperFtest.call([]fnArray{{"x", x, 2}}, opts)
@@ -14535,6 +14595,12 @@ func SignalMultitaperFtestLowBias(v bool) Option { return With("low_bias", Bool(
 
 // SignalMultitaperFtestRemoveDc sets remove_dc: Subtract each signal's mean first. Default: True.
 func SignalMultitaperFtestRemoveDc(v bool) Option { return With("remove_dc", Bool(v)) }
+
+// SignalMultitaperFtestDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func SignalMultitaperFtestDevice(v string) Option { return With("device", Str(v)) }
+
+// SignalMultitaperFtestDeviceNone sets device to None.
+func SignalMultitaperFtestDeviceNone() Option { return With("device", None()) }
 
 var fnAdaptersSingleCellSingleCellPlan = &function{path: "adapters.single_cell.single_cell_plan"}
 

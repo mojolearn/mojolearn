@@ -7,7 +7,7 @@
 #define MOJOLEARN_FUNCTIONS_H
 
 #define MOJOLEARN_FUNCTION_COUNT 562
-#define MOJOLEARN_FUNCTION_SCHEMA_HASH 1088780903118538677LL
+#define MOJOLEARN_FUNCTION_SCHEMA_HASH 50314080706619741LL
 
 #define MOJOLEARN_FN_REFINE "refine"
 /* refine: Re-rank candidate neighbors by exact distance (cuVS refine): the k nearest of each query's candidates, ties by row id.
@@ -6929,6 +6929,7 @@
  *   value  n_jobs               ignored                construct default null
  *   value  max_iter             number                 construct default 250
  *   value  verbose              ignored                construct default null
+ *   value  device               device                 construct default null
  *   output csd_real             data   F32 [f,c,c]
  *   output csd_imag             data   F32 [f,c,c]
  *   output freqs                data   F64 [f]
@@ -6947,6 +6948,7 @@
  *   value  tmax                 number                 construct default null
  *   value  bandwidth            number                 construct default null
  *   value  low_bias             truthy                 construct default true
+ *   value  device               device                 construct default null
  *   output coherence            data   F32 [f,c,c]
  *   output freqs                data   F64 [f]
  *   output warnings             scalar I64 
@@ -6966,6 +6968,7 @@
  *   value  output               enum                   construct default "complex"
  *   value  n_jobs               ignored                construct default null
  *   value  verbose              ignored                construct default null
+ *   value  device               device                 construct default null
  *   output complex              array  C64 [e,c,m,f,u]
  *   output phase                array  F32 [e,c,m,f,u]
  *   output power                array  F32 [e,c,f,u]
@@ -6985,6 +6988,7 @@
  *   value  low_bias             truthy                 construct default true
  *   value  normalization        enum                   construct default "length"
  *   value  alpha                number                 construct default 0.05
+ *   value  device               device                 construct default null
  *   output psd                  array  F32 [s,f]
  *   output variance             array  F32 [s,f]
  *   output lower                array  F32 [s,f]
@@ -6997,6 +7001,7 @@
  *   devices cpu, gpu, modes identical, fast
  *   array  X                    data       F32 [e,c,t]
  *   value  estimator            enum                   construct default "cov"
+ *   value  device               device                 construct default null
  *   output covmats              array  F32 [e,c,c]
  */
 
@@ -7009,6 +7014,7 @@
  *   value  sym                  truthy                 construct default true
  *   value  norm                 enum                   construct default null
  *   value  return_ratios        truthy                 construct default false
+ *   value  device               device                 construct default null
  *   output window               array  F64 [m]
  *   output windows              array  F64 [k,m]
  *   output ratios               array  F64 [k]
@@ -7025,6 +7031,7 @@
  *   value  normalize            enum                   construct default "power"
  *   value  floating_mean        truthy                 construct default false
  *   value  frequency_unit       enum                   construct default "angular"
+ *   value  device               device                 construct default null
  *   output pgram                array  F64 [f]
  *   output amplitude            array  F64 [f]
  */
@@ -7040,6 +7047,7 @@
  *   value  precenter            truthy                 construct default false
  *   value  floating_mean        truthy                 construct default true
  *   value  frequency_unit       enum                   construct default "angular"
+ *   value  device               device                 construct default null
  *   output y_fit                array  F64 [m]
  */
 
@@ -7053,6 +7061,7 @@
  *   value  method               enum                   construct default "baluev"
  *   value  normalization        enum                   construct default "standard"
  *   value  frequency_unit       enum                   construct default "angular"
+ *   value  device               device                 construct default null
  *   output false_alarm_probability array  F64 [p]
  */
 
@@ -7072,6 +7081,7 @@
  *   value  n_jobs               ignored                construct default null
  *   value  max_iter             number                 construct default 150
  *   value  verbose              ignored                construct default null
+ *   value  device               device                 construct default null
  *   output psd                  array  F32 [s,f]
  *   output spectra              array  C64 [s,k,f]
  *   output freqs                array  F64 [f]
@@ -7089,6 +7099,7 @@
  *   value  bandwidth            number                 construct default null
  *   value  low_bias             truthy                 construct default true
  *   value  remove_dc            truthy                 construct default true
+ *   value  device               device                 construct default null
  *   output f_statistic          array  F32 [s,f]
  *   output amplitude            array  C64 [s,f]
  *   output freqs                array  F64 [f]

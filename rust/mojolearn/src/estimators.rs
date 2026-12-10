@@ -212,7 +212,7 @@ use crate::runtime::{count_of, dict_of, split_pairs, Windows};
 
 /// The estimator schema these wrappers were generated from: the linked library must be of the same
 /// (`mojolearn_core_schema_hash`), else every construction is refused in words.
-pub const SCHEMA_HASH: i64 = 1088780903118538677;
+pub const SCHEMA_HASH: i64 = 50314080706619741;
 
 /// The Mojolearn package version these wrappers were generated with (the manifest's `package_version`).
 pub const PACKAGE_VERSION: &str = "0.9.1";
@@ -7484,6 +7484,7 @@ impl LinearSVRBuilder {
         #[doc = " Maximum number of line-search steps per iteration. Python default: `100`."] linesearch_max_iter(i64) c"linesearch_max_iter" => |value| Value::Int(value);
         #[doc = " Number of past updates kept by L-BFGS. Python default: `5`."] lbfgs_memory(i64) c"lbfgs_memory" => |value| Value::Int(value);
         #[doc = " Accepted for scikit-learn compatibility; ignored. Python default: `0`."] verbose(impl Into<Value>) c"verbose" => |value| value.into();
+        #[doc = " Accepted for scikit-learn compatibility; the solver draws no random numbers, so it has no effect. Python default: `None`."] random_state(Option<i64>) c"random_state" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
         #[doc = " The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`)."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 

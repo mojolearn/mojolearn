@@ -33468,6 +33468,13 @@ pub mod signal {
             self
         }
 
+        /// Where the computation runs: None uses this library's column (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
         /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
         pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
             self.call.keyword(name, value.into());
@@ -33545,6 +33552,13 @@ pub mod signal {
         pub fn low_bias(mut self, low_bias: bool) -> Self {
             let call = &mut self.call;
             call.value(c"low_bias", Value::Bool(low_bias));
+            self
+        }
+
+        /// Where the computation runs: None uses this library's column (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
             self
         }
 
@@ -33636,6 +33650,13 @@ pub mod signal {
             self
         }
 
+        /// Where the computation runs: None uses this library's column (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
         /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
         pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
             self.call.keyword(name, value.into());
@@ -33709,6 +33730,13 @@ pub mod signal {
             self
         }
 
+        /// Where the computation runs: None uses this library's column (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
         /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
         pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
             self.call.keyword(name, value.into());
@@ -33743,6 +33771,13 @@ pub mod signal {
         pub fn estimator(mut self, estimator: &str) -> Self {
             let call = &mut self.call;
             call.value(c"estimator", Value::Text(estimator.to_owned()));
+            self
+        }
+
+        /// Where the computation runs: None uses this library's column (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
             self
         }
 
@@ -33802,6 +33837,13 @@ pub mod signal {
         pub fn return_ratios(mut self, return_ratios: bool) -> Self {
             let call = &mut self.call;
             call.value(c"return_ratios", Value::Bool(return_ratios));
+            self
+        }
+
+        /// Where the computation runs: None uses this library's column (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
             self
         }
 
@@ -33872,6 +33914,13 @@ pub mod signal {
             self
         }
 
+        /// Where the computation runs: None uses this library's column (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
         /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
         pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
             self.call.keyword(name, value.into());
@@ -33933,6 +33982,13 @@ pub mod signal {
             self
         }
 
+        /// Where the computation runs: None uses this library's column (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
         /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
         pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
             self.call.keyword(name, value.into());
@@ -33990,6 +34046,13 @@ pub mod signal {
         pub fn frequency_unit(mut self, frequency_unit: &str) -> Self {
             let call = &mut self.call;
             call.value(c"frequency_unit", Value::Text(frequency_unit.to_owned()));
+            self
+        }
+
+        /// Where the computation runs: None uses this library's column (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
             self
         }
 
@@ -34101,6 +34164,13 @@ pub mod signal {
             self
         }
 
+        /// Where the computation runs: None uses this library's column (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
         /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
         pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
             self.call.keyword(name, value.into());
@@ -34164,6 +34234,13 @@ pub mod signal {
         pub fn remove_dc(mut self, remove_dc: bool) -> Self {
             let call = &mut self.call;
             call.value(c"remove_dc", Value::Bool(remove_dc));
+            self
+        }
+
+        /// Where the computation runs: None uses this library's column (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
             self
         }
 

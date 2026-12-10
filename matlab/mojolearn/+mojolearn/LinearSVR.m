@@ -17,6 +17,7 @@ classdef LinearSVR < mojolearn.Model
 %     linesearch_max_iter: Maximum number of line-search steps per iteration (int, default 100).
 %     lbfgs_memory: Number of past updates kept by L-BFGS (int, default 5).
 %     verbose: Accepted for scikit-learn compatibility; ignored (int|bool, default 0).
+%     random_state: Accepted for scikit-learn compatibility; the solver draws no random numbers, so it has no effect (int|None, default null).
 %     numeric_mode: The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`) (str|None, default null). Kernels exist for: identical, fast.
 %   Fitted attributes (properties): coef_, intercept_, n_iter_, objective_, retcode_, n_features_in_, input_copied_
 %

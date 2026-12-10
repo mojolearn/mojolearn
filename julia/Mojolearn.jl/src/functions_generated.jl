@@ -9889,7 +9889,7 @@ Returns its output, or a NamedTuple of its outputs by name (R, maxes).
 online_changepoint_detection(data; lam = Mojolearn._UNSET, alpha = Mojolearn._UNSET, beta = Mojolearn._UNSET, kappa = Mojolearn._UNSET, mu = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_signal_online_changepoint_detection, (data = data,), (lam = lam, alpha = alpha, beta = beta, kappa = kappa, mu = mu, device = device), kwargs)
 
 """
-    csd_array_multitaper(X; sfreq, t0, fmin, fmax, tmin, tmax, ch_names, n_fft, bandwidth, adaptive, low_bias, projs, n_jobs, max_iter, verbose, kwargs...)
+    csd_array_multitaper(X; sfreq, t0, fmin, fmax, tmin, tmax, ch_names, n_fft, bandwidth, adaptive, low_bias, projs, n_jobs, max_iter, verbose, device, kwargs...)
 
 The cross-spectral density of epochs by the multitaper method, as mne.time_frequency.csd_array_multitaper: every channel pair's cross-spectrum S_ij(f) = 2 / sum(lambda) sum_k lambda_k X_ik(f) conj(X_jk(f)) / sfreq, averaged over the epochs, with psd_array_multitaper's DPSS tapers (bandwidth in Hz; None: a half-bandwidth of 4; low_bias keeps the tapers with a concentration above 0.9). X is (epochs, channels, times) sampled at sfreq with its first sample at time t0; tmin and tmax crop the time window; the frequencies above 0 Hz between fmin and fmax are kept. Returns the CSD as its real and imaginary parts, each (frequencies, channels, channels), and the frequencies. Example: re, im, freqs = csd_array_multitaper(epochs, 250.0, fmin=8.0, fmax=30.0).
 
@@ -9909,13 +9909,14 @@ The cross-spectral density of epochs by the multitaper method, as mne.time_frequ
 - `n_jobs` (default `nothing`): Accepted for MNE compatibility; the work always runs across every core (or on the device).
 - `max_iter` (default `250`): The most iterations of the adaptive weights (read with adaptive=True).
 - `verbose` (default `nothing`): Accepted for MNE compatibility; nothing is logged.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
 
 Returns its output, or a NamedTuple of its outputs by name (csd_real, csd_imag, freqs, warnings).
 """
-csd_array_multitaper(X; sfreq, t0 = Mojolearn._UNSET, fmin = Mojolearn._UNSET, fmax = Mojolearn._UNSET, tmin = Mojolearn._UNSET, tmax = Mojolearn._UNSET, ch_names = Mojolearn._UNSET, n_fft = Mojolearn._UNSET, bandwidth = Mojolearn._UNSET, adaptive = Mojolearn._UNSET, low_bias = Mojolearn._UNSET, projs = Mojolearn._UNSET, n_jobs = Mojolearn._UNSET, max_iter = Mojolearn._UNSET, verbose = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_signal_csd_array_multitaper, (X = X,), (sfreq = sfreq, t0 = t0, fmin = fmin, fmax = fmax, tmin = tmin, tmax = tmax, ch_names = ch_names, n_fft = n_fft, bandwidth = bandwidth, adaptive = adaptive, low_bias = low_bias, projs = projs, n_jobs = n_jobs, max_iter = max_iter, verbose = verbose), kwargs)
+csd_array_multitaper(X; sfreq, t0 = Mojolearn._UNSET, fmin = Mojolearn._UNSET, fmax = Mojolearn._UNSET, tmin = Mojolearn._UNSET, tmax = Mojolearn._UNSET, ch_names = Mojolearn._UNSET, n_fft = Mojolearn._UNSET, bandwidth = Mojolearn._UNSET, adaptive = Mojolearn._UNSET, low_bias = Mojolearn._UNSET, projs = Mojolearn._UNSET, n_jobs = Mojolearn._UNSET, max_iter = Mojolearn._UNSET, verbose = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_signal_csd_array_multitaper, (X = X,), (sfreq = sfreq, t0 = t0, fmin = fmin, fmax = fmax, tmin = tmin, tmax = tmax, ch_names = ch_names, n_fft = n_fft, bandwidth = bandwidth, adaptive = adaptive, low_bias = low_bias, projs = projs, n_jobs = n_jobs, max_iter = max_iter, verbose = verbose, device = device), kwargs)
 
 """
-    coherence_multitaper(X; sfreq, t0, fmin, fmax, tmin, tmax, bandwidth, low_bias, kwargs...)
+    coherence_multitaper(X; sfreq, t0, fmin, fmax, tmin, tmax, bandwidth, low_bias, device, kwargs...)
 
 The coherence |S_ij(f)| / sqrt(S_ii(f) S_jj(f)) between every pair of channels from their multitaper cross-spectral density over the epochs (csd_array_multitaper's estimate; mne-connectivity's 'coh' in multitaper mode), between 0 and 1, 1 on the diagonal. Returns (frequencies, channels, channels) and the frequencies. Example: coh, freqs = coherence_multitaper(epochs, 250.0, fmin=8.0, fmax=13.0).
 
@@ -9928,13 +9929,14 @@ The coherence |S_ij(f)| / sqrt(S_ii(f) S_jj(f)) between every pair of channels f
 - `tmax` (default `nothing`): The end of the time window, included (None: the last sample).
 - `bandwidth` (default `nothing`): The frequency bandwidth of the tapers in Hz (None: half-bandwidth 4).
 - `low_bias` (default `true`): Keep only the tapers with a concentration ratio above 0.9.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
 
 Returns its output, or a NamedTuple of its outputs by name (coherence, freqs, warnings).
 """
-coherence_multitaper(X; sfreq, t0 = Mojolearn._UNSET, fmin = Mojolearn._UNSET, fmax = Mojolearn._UNSET, tmin = Mojolearn._UNSET, tmax = Mojolearn._UNSET, bandwidth = Mojolearn._UNSET, low_bias = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_signal_coherence_multitaper, (X = X,), (sfreq = sfreq, t0 = t0, fmin = fmin, fmax = fmax, tmin = tmin, tmax = tmax, bandwidth = bandwidth, low_bias = low_bias), kwargs)
+coherence_multitaper(X; sfreq, t0 = Mojolearn._UNSET, fmin = Mojolearn._UNSET, fmax = Mojolearn._UNSET, tmin = Mojolearn._UNSET, tmax = Mojolearn._UNSET, bandwidth = Mojolearn._UNSET, low_bias = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_signal_coherence_multitaper, (X = X,), (sfreq = sfreq, t0 = t0, fmin = fmin, fmax = fmax, tmin = tmin, tmax = tmax, bandwidth = bandwidth, low_bias = low_bias, device = device), kwargs)
 
 """
-    tfr_array_multitaper(data, freqs; sfreq, n_cycles, zero_mean, time_bandwidth, use_fft, decim, output, n_jobs, verbose, kwargs...)
+    tfr_array_multitaper(data, freqs; sfreq, n_cycles, zero_mean, time_bandwidth, use_fft, decim, output, n_jobs, verbose, device, kwargs...)
 
 The multitaper time-frequency representation of epochs, as mne.time_frequency.tfr_array_multitaper: each signal is convolved with tapered complex wavelets (n_cycles / f seconds long, floor(time_bandwidth - 1) DPSS tapers) at every frequency in freqs, keeping every decim-th time point. output 'complex' (the default; complex64) and 'phase' give (epochs, channels, tapers, frequencies, times), 'power' (epochs, channels, frequencies, times), 'avg_power' and 'itc' (inter-trial coherence) (channels, frequencies, times), 'avg_power_itc' the complex64 (channels, frequencies, times) power + 1j * itc. Mojolearn convolves directly on every column, so use_fft changes nothing but rounding (and, as MNE, whether a wavelet longer than the signal is refused). Example: power = tfr_array_multitaper(epochs, 250.0, freqs, n_cycles=freqs / 2.0, output='power').
 
@@ -9949,13 +9951,14 @@ The multitaper time-frequency representation of epochs, as mne.time_frequency.tf
 - `output` (default `"complex"`): 'complex' (MNE's default), 'phase', 'power', 'avg_power', 'itc' or 'avg_power_itc'.
 - `n_jobs` (default `nothing`): Accepted for MNE compatibility; the work always runs across every core (or on the device).
 - `verbose` (default `nothing`): Accepted for MNE compatibility; nothing is logged.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
 
 Returns its output, or a NamedTuple of its outputs by name (complex, phase, power, avg_power, itc, avg_power_itc).
 """
-tfr_array_multitaper(data, freqs; sfreq, n_cycles = Mojolearn._UNSET, zero_mean = Mojolearn._UNSET, time_bandwidth = Mojolearn._UNSET, use_fft = Mojolearn._UNSET, decim = Mojolearn._UNSET, output = Mojolearn._UNSET, n_jobs = Mojolearn._UNSET, verbose = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_signal_tfr_array_multitaper, (data = data, freqs = freqs), (sfreq = sfreq, n_cycles = n_cycles, zero_mean = zero_mean, time_bandwidth = time_bandwidth, use_fft = use_fft, decim = decim, output = output, n_jobs = n_jobs, verbose = verbose), kwargs)
+tfr_array_multitaper(data, freqs; sfreq, n_cycles = Mojolearn._UNSET, zero_mean = Mojolearn._UNSET, time_bandwidth = Mojolearn._UNSET, use_fft = Mojolearn._UNSET, decim = Mojolearn._UNSET, output = Mojolearn._UNSET, n_jobs = Mojolearn._UNSET, verbose = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_signal_tfr_array_multitaper, (data = data, freqs = freqs), (sfreq = sfreq, n_cycles = n_cycles, zero_mean = zero_mean, time_bandwidth = time_bandwidth, use_fft = use_fft, decim = decim, output = output, n_jobs = n_jobs, verbose = verbose, device = device), kwargs)
 
 """
-    multitaper_jackknife(x; sfreq, fmin, fmax, bandwidth, low_bias, normalization, alpha, kwargs...)
+    multitaper_jackknife(x; sfreq, fmin, fmax, bandwidth, low_bias, normalization, alpha, device, kwargs...)
 
 Jackknife variance and confidence interval of the multitaper PSD: psd_array_multitaper's estimate, the variance of its log from the K leave-one-taper-out estimates (nitime's jackknifed_sdf_variance: (K - 1)^2 / (K (K - 0.5)) sum_i (log S_i - mean)^2) and the interval PSD exp(-+ t sqrt(var)), t Student's quantile at 1 - alpha / 2 with K - 1 degrees of freedom (Thomson and Chave). Needs at least two tapers. Returns psd, the variance, the lower and upper bounds (signals, frequencies) and the frequencies. Example: psd, var, lo, hi, freqs = multitaper_jackknife(x, 250.0, bandwidth=4.0).
 
@@ -9967,25 +9970,27 @@ Jackknife variance and confidence interval of the multitaper PSD: psd_array_mult
 - `low_bias` (default `true`): Keep only the tapers with a concentration ratio above 0.9.
 - `normalization` (default `"length"`): 'length' or 'full' (the PSD divided by sfreq).
 - `alpha` (default `0.05`): One minus the confidence level of the interval.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
 
 Returns its output, or a NamedTuple of its outputs by name (psd, variance, lower, upper, freqs).
 """
-multitaper_jackknife(x; sfreq, fmin = Mojolearn._UNSET, fmax = Mojolearn._UNSET, bandwidth = Mojolearn._UNSET, low_bias = Mojolearn._UNSET, normalization = Mojolearn._UNSET, alpha = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_signal_multitaper_jackknife, (x = x,), (sfreq = sfreq, fmin = fmin, fmax = fmax, bandwidth = bandwidth, low_bias = low_bias, normalization = normalization, alpha = alpha), kwargs)
+multitaper_jackknife(x; sfreq, fmin = Mojolearn._UNSET, fmax = Mojolearn._UNSET, bandwidth = Mojolearn._UNSET, low_bias = Mojolearn._UNSET, normalization = Mojolearn._UNSET, alpha = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_signal_multitaper_jackknife, (x = x,), (sfreq = sfreq, fmin = fmin, fmax = fmax, bandwidth = bandwidth, low_bias = low_bias, normalization = normalization, alpha = alpha, device = device), kwargs)
 
 """
-    covariances(X; estimator, kwargs...)
+    covariances(X; estimator, device, kwargs...)
 
 The covariance matrix of every epoch, as pyriemann.utils.covariance.covariances: estimator 'cov' (numpy's np.cov: centred, divisor T - 1; the default), 'scm' (X X' / T, not centred), 'lwf' and 'oas' (scikit-learn's Ledoit-Wolf and OAS shrinkage of the centred epoch) or 'corr' (np.corrcoef). Returns (epochs, channels, channels). Example: covs = covariances(epochs, estimator='lwf').
 
 - `X`: an array (F32).
 - `estimator` (default `"cov"`): 'cov', 'scm', 'lwf', 'oas' or 'corr'.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
 
 Returns its output, or a NamedTuple of its outputs by name (covmats).
 """
-covariances(X; estimator = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_signal_covariances, (X = X,), (estimator = estimator,), kwargs)
+covariances(X; estimator = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_signal_covariances, (X = X,), (estimator = estimator, device = device), kwargs)
 
 """
-    dpss(; M, NW, Kmax, sym, norm, return_ratios, kwargs...)
+    dpss(; M, NW, Kmax, sym, norm, return_ratios, device, kwargs...)
 
 Discrete prolate spheroidal (Slepian) sequences, as scipy.signal.windows.dpss: the Kmax tapers of length M whose energy is most concentrated in the band [-NW/M, NW/M], most concentrated first. With Kmax None one taper is returned (a 1-D array). norm: 2 gives unit-energy tapers; 'approximate' and 'subsample' scale the largest value to about 1 (None: 'approximate' without Kmax, 2 with it). return_ratios also gives each taper's concentration ratio (with Kmax None, one ratio in a one-element array). sym=False gives the periodic form used for spectral analysis. Example: windows, ratios = dpss(512, 2.5, Kmax=4, return_ratios=True).
 
@@ -9995,13 +10000,14 @@ Discrete prolate spheroidal (Slepian) sequences, as scipy.signal.windows.dpss: t
 - `sym` (default `true`): True: the symmetric taper (filter design); False: the periodic one (spectral analysis).
 - `norm` (default `nothing`): 2, 'approximate' or 'subsample' (None: 'approximate' without Kmax, 2 with it).
 - `return_ratios` (default `false`): Also return the concentration ratio of each taper.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
 
 Returns its output, or a NamedTuple of its outputs by name (window, windows, ratios).
 """
-dpss(; M, NW, Kmax = Mojolearn._UNSET, sym = Mojolearn._UNSET, norm = Mojolearn._UNSET, return_ratios = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_signal_dpss, NamedTuple(), (M = M, NW = NW, Kmax = Kmax, sym = sym, norm = norm, return_ratios = return_ratios), kwargs)
+dpss(; M, NW, Kmax = Mojolearn._UNSET, sym = Mojolearn._UNSET, norm = Mojolearn._UNSET, return_ratios = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_signal_dpss, NamedTuple(), (M = M, NW = NW, Kmax = Kmax, sym = sym, norm = norm, return_ratios = return_ratios, device = device), kwargs)
 
 """
-    lombscargle(x, y, freqs; precenter, normalize, weights, floating_mean, frequency_unit, kwargs...)
+    lombscargle(x, y, freqs; precenter, normalize, weights, floating_mean, frequency_unit, device, kwargs...)
 
 The generalized Lomb-Scargle periodogram of observations y at irregular times x, as scipy.signal.lombscargle, with optional weights and a fitted (floating) mean. FREQUENCY UNITS: freqs are ANGULAR frequencies by default (radians per unit of x, SciPy's convention: pass 2*pi*f for a frequency f in cycles per unit of x); frequency_unit='cycles' takes cycles per unit of x (astropy's convention). normalize: False or 'power' gives the power in SciPy's legacy units, True or 'normalize' the power divided by the weighted sum of squares (astropy's 'standard' normalization with floating_mean=True), 'amplitude' the complex amplitude (a + ib) exp(i tau) as (real, imaginary) columns. Example: pgram = lombscargle(t, y, 2 * pi * f, normalize=True, floating_mean=True).
 
@@ -10013,13 +10019,14 @@ The generalized Lomb-Scargle periodogram of observations y at irregular times x,
 - `normalize` (default `"power"`): False / 'power', True / 'normalize', or 'amplitude'.
 - `floating_mean` (default `false`): Fit a constant offset with the sinusoid at every frequency (the generalized periodogram).
 - `frequency_unit` (default `"angular"`): 'angular' (radians per unit of x; SciPy's default) or 'cycles' (cycles per unit of x).
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
 
 Returns its output, or a NamedTuple of its outputs by name (pgram, amplitude).
 """
-lombscargle(x, y, freqs; precenter = Mojolearn._UNSET, normalize = Mojolearn._UNSET, weights = nothing, floating_mean = Mojolearn._UNSET, frequency_unit = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_signal_lombscargle, (x = x, y = y, freqs = freqs, weights = weights), (precenter = precenter, normalize = normalize, floating_mean = floating_mean, frequency_unit = frequency_unit), kwargs)
+lombscargle(x, y, freqs; precenter = Mojolearn._UNSET, normalize = Mojolearn._UNSET, weights = nothing, floating_mean = Mojolearn._UNSET, frequency_unit = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_signal_lombscargle, (x = x, y = y, freqs = freqs, weights = weights), (precenter = precenter, normalize = normalize, floating_mean = floating_mean, frequency_unit = frequency_unit, device = device), kwargs)
 
 """
-    lombscargle_model(x, y, x_fit; frequency, weights, precenter, floating_mean, frequency_unit, kwargs...)
+    lombscargle_model(x, y, x_fit; frequency, weights, precenter, floating_mean, frequency_unit, device, kwargs...)
 
 The best-fit sinusoid (plus offset) of the Lomb-Scargle fit at one frequency, evaluated at the times x_fit, as astropy's LombScargle.model: a cos(w t - tau) + b sin(w t - tau) + c, with the offset c fitted when floating_mean is True and the mean of y added back when precenter is True. frequency is angular (radians per unit of x) unless frequency_unit='cycles'. Example: y_fit = lombscargle_model(t, y, 2 * pi * f_best, t_grid, floating_mean=True).
 
@@ -10031,13 +10038,14 @@ The best-fit sinusoid (plus offset) of the Lomb-Scargle fit at one frequency, ev
 - `precenter` (default `false`): Fit y minus its mean, then add the mean back.
 - `floating_mean` (default `true`): Fit a constant offset (astropy's fit_mean, default True).
 - `frequency_unit` (default `"angular"`): 'angular' (default) or 'cycles'.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
 
 Returns its output, or a NamedTuple of its outputs by name (y_fit).
 """
-lombscargle_model(x, y, x_fit; frequency, weights = nothing, precenter = Mojolearn._UNSET, floating_mean = Mojolearn._UNSET, frequency_unit = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_signal_lombscargle_model, (x = x, y = y, x_fit = x_fit, weights = weights), (frequency = frequency, precenter = precenter, floating_mean = floating_mean, frequency_unit = frequency_unit), kwargs)
+lombscargle_model(x, y, x_fit; frequency, weights = nothing, precenter = Mojolearn._UNSET, floating_mean = Mojolearn._UNSET, frequency_unit = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_signal_lombscargle_model, (x = x, y = y, x_fit = x_fit, weights = weights), (frequency = frequency, precenter = precenter, floating_mean = floating_mean, frequency_unit = frequency_unit, device = device), kwargs)
 
 """
-    lombscargle_false_alarm_probability(power, x; fmax, dy, method, normalization, frequency_unit, kwargs...)
+    lombscargle_false_alarm_probability(power, x; fmax, dy, method, normalization, frequency_unit, device, kwargs...)
 
 The false-alarm probability of Lomb-Scargle peak heights, as astropy's LombScargle.false_alarm_probability with normalization 'standard' (lombscargle(..., normalize=True, floating_mean=True)): the probability that noise alone gives a peak this high anywhere up to fmax. method: 'baluev' (default, a tight upper bound), 'davies', 'naive' or 'single' (one frequency). fmax is angular unless frequency_unit='cycles'; dy are the observations' uncertainties (None: equal). Example: fap = lombscargle_false_alarm_probability(pgram.max(), t, 2 * pi * 5.0).
 
@@ -10048,13 +10056,14 @@ The false-alarm probability of Lomb-Scargle peak heights, as astropy's LombScarg
 - `method` (default `"baluev"`): 'baluev', 'davies', 'naive' or 'single'.
 - `normalization` (default `"standard"`): The normalization of power: 'standard'.
 - `frequency_unit` (default `"angular"`): 'angular' (default) or 'cycles': the unit of fmax.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
 
 Returns its output, or a NamedTuple of its outputs by name (false_alarm_probability).
 """
-lombscargle_false_alarm_probability(power, x; fmax, dy = nothing, method = Mojolearn._UNSET, normalization = Mojolearn._UNSET, frequency_unit = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_signal_lombscargle_false_alarm_probability, (power = power, x = x, dy = dy), (fmax = fmax, method = method, normalization = normalization, frequency_unit = frequency_unit), kwargs)
+lombscargle_false_alarm_probability(power, x; fmax, dy = nothing, method = Mojolearn._UNSET, normalization = Mojolearn._UNSET, frequency_unit = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_signal_lombscargle_false_alarm_probability, (power = power, x = x, dy = dy), (fmax = fmax, method = method, normalization = normalization, frequency_unit = frequency_unit, device = device), kwargs)
 
 """
-    psd_array_multitaper(x; sfreq, fmin, fmax, bandwidth, adaptive, low_bias, normalization, remove_dc, output, n_jobs, max_iter, verbose, kwargs...)
+    psd_array_multitaper(x; sfreq, fmin, fmax, bandwidth, adaptive, low_bias, normalization, remove_dc, output, n_jobs, max_iter, verbose, device, kwargs...)
 
 The multitaper power spectral density of signals, as mne.time_frequency.psd_array_multitaper: several Slepian (DPSS) tapers give nearly independent estimates that are combined, which suits short, noisy segments such as EEG epochs. x is (signals, times) (epochs x channels flattened); bandwidth is the full frequency bandwidth in Hz (None: a half-bandwidth of 4); low_bias keeps the tapers with a concentration above 0.9; adaptive uses Thomson's adaptive weights (at least 3 tapers); normalization 'length' or 'full' (divided by sfreq); output 'power' or 'complex' (the tapered spectra and their weights). Returns the estimate and the frequencies between fmin and fmax. Example: psd, freqs = psd_array_multitaper(epochs, 250.0, fmin=1.0, fmax=40.0, bandwidth=2.0).
 
@@ -10071,13 +10080,14 @@ The multitaper power spectral density of signals, as mne.time_frequency.psd_arra
 - `n_jobs` (default `nothing`): Accepted for MNE compatibility; the work always runs across every core (or on the device).
 - `max_iter` (default `150`): The most iterations of the adaptive weights.
 - `verbose` (default `nothing`): Accepted for MNE compatibility; nothing is logged.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
 
 Returns its output, or a NamedTuple of its outputs by name (psd, spectra, freqs, weights, warnings).
 """
-psd_array_multitaper(x; sfreq, fmin = Mojolearn._UNSET, fmax = Mojolearn._UNSET, bandwidth = Mojolearn._UNSET, adaptive = Mojolearn._UNSET, low_bias = Mojolearn._UNSET, normalization = Mojolearn._UNSET, remove_dc = Mojolearn._UNSET, output = Mojolearn._UNSET, n_jobs = Mojolearn._UNSET, max_iter = Mojolearn._UNSET, verbose = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_signal_psd_array_multitaper, (x = x,), (sfreq = sfreq, fmin = fmin, fmax = fmax, bandwidth = bandwidth, adaptive = adaptive, low_bias = low_bias, normalization = normalization, remove_dc = remove_dc, output = output, n_jobs = n_jobs, max_iter = max_iter, verbose = verbose), kwargs)
+psd_array_multitaper(x; sfreq, fmin = Mojolearn._UNSET, fmax = Mojolearn._UNSET, bandwidth = Mojolearn._UNSET, adaptive = Mojolearn._UNSET, low_bias = Mojolearn._UNSET, normalization = Mojolearn._UNSET, remove_dc = Mojolearn._UNSET, output = Mojolearn._UNSET, n_jobs = Mojolearn._UNSET, max_iter = Mojolearn._UNSET, verbose = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_signal_psd_array_multitaper, (x = x,), (sfreq = sfreq, fmin = fmin, fmax = fmax, bandwidth = bandwidth, adaptive = adaptive, low_bias = low_bias, normalization = normalization, remove_dc = remove_dc, output = output, n_jobs = n_jobs, max_iter = max_iter, verbose = verbose, device = device), kwargs)
 
 """
-    multitaper_ftest(x; sfreq, fmin, fmax, bandwidth, low_bias, remove_dc, kwargs...)
+    multitaper_ftest(x; sfreq, fmin, fmax, bandwidth, low_bias, remove_dc, device, kwargs...)
 
 Thomson's harmonic F-test for line components (sinusoids in coloured noise) from the multitaper spectra, with psd_array_multitaper's tapers and frequency range: at each frequency the F statistic (2 and 2K-2 degrees of freedom; large values mark a line) and the line's complex amplitude as (real, imaginary). Example: fstat, amp, freqs = multitaper_ftest(x, 1000.0, bandwidth=4.0).
 
@@ -10088,10 +10098,11 @@ Thomson's harmonic F-test for line components (sinusoids in coloured noise) from
 - `bandwidth` (default `nothing`): The frequency bandwidth of the tapers in Hz (None: half-bandwidth 4).
 - `low_bias` (default `true`): Keep only the tapers with a concentration ratio above 0.9.
 - `remove_dc` (default `true`): Subtract each signal's mean first.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
 
 Returns its output, or a NamedTuple of its outputs by name (f_statistic, amplitude, freqs).
 """
-multitaper_ftest(x; sfreq, fmin = Mojolearn._UNSET, fmax = Mojolearn._UNSET, bandwidth = Mojolearn._UNSET, low_bias = Mojolearn._UNSET, remove_dc = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_signal_multitaper_ftest, (x = x,), (sfreq = sfreq, fmin = fmin, fmax = fmax, bandwidth = bandwidth, low_bias = low_bias, remove_dc = remove_dc), kwargs)
+multitaper_ftest(x; sfreq, fmin = Mojolearn._UNSET, fmax = Mojolearn._UNSET, bandwidth = Mojolearn._UNSET, low_bias = Mojolearn._UNSET, remove_dc = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_signal_multitaper_ftest, (x = x,), (sfreq = sfreq, fmin = fmin, fmax = fmax, bandwidth = bandwidth, low_bias = low_bias, remove_dc = remove_dc, device = device), kwargs)
 
 end # @eval Signal
 

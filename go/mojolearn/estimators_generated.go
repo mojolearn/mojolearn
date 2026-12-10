@@ -472,7 +472,7 @@ package mojolearn
 // built from others.
 const abiVersion = 15
 
-const schemaHash int64 = 1088780903118538677
+const schemaHash int64 = 50314080706619741
 
 // PackageVersion is the Mojolearn version these wrappers were generated with (CoreVersion answers the loaded library's).
 const PackageVersion = "0.9.1"
@@ -9328,7 +9328,7 @@ func (e *LinearSVR) bind(m *Model) {
 var NewLinearSVR = newOf[LinearSVR](linearSVRInfo)
 var RestoreLinearSVR = restoreOf[LinearSVR](linearSVRInfo)
 
-var LinearSVRParams = ParamTable{{"epsilon", ParamFloat, "0.0", "Width of the insensitive zone, finite and >= 0."}, {"penalty", ParamStr, "'l1'", "The regularization term. One of 'l1', 'l2'."}, {"loss", ParamStr, "'epsilon_insensitive'", "The data-fit loss. One of 'epsilon_insensitive', 'squared_epsilon_insensitive'."}, {"C", ParamFloat, "1.0", "Inverse regularization strength, > 0."}, {"fit_intercept", ParamBool, "True", "Whether to fit an (unpenalized) intercept."}, {"penalized_intercept", ParamBool, "False", "Only False is supported; True raises `NotImplementedError`."}, {"tol", ParamFloat, "0.0001", "Gradient tolerance, > 0."}, {"max_iter", ParamInt, "1000", "Maximum number of solver iterations."}, {"linesearch_max_iter", ParamInt, "100", "Maximum number of line-search steps per iteration."}, {"lbfgs_memory", ParamInt, "5", "Number of past updates kept by L-BFGS."}, {"verbose", ParamValue, "0", "Accepted for scikit-learn compatibility; ignored."}, {"numeric_mode", ParamStr, "None", "The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). One of 'fast', 'identical'."}}
+var LinearSVRParams = ParamTable{{"epsilon", ParamFloat, "0.0", "Width of the insensitive zone, finite and >= 0."}, {"penalty", ParamStr, "'l1'", "The regularization term. One of 'l1', 'l2'."}, {"loss", ParamStr, "'epsilon_insensitive'", "The data-fit loss. One of 'epsilon_insensitive', 'squared_epsilon_insensitive'."}, {"C", ParamFloat, "1.0", "Inverse regularization strength, > 0."}, {"fit_intercept", ParamBool, "True", "Whether to fit an (unpenalized) intercept."}, {"penalized_intercept", ParamBool, "False", "Only False is supported; True raises `NotImplementedError`."}, {"tol", ParamFloat, "0.0001", "Gradient tolerance, > 0."}, {"max_iter", ParamInt, "1000", "Maximum number of solver iterations."}, {"linesearch_max_iter", ParamInt, "100", "Maximum number of line-search steps per iteration."}, {"lbfgs_memory", ParamInt, "5", "Number of past updates kept by L-BFGS."}, {"verbose", ParamValue, "0", "Accepted for scikit-learn compatibility; ignored."}, {"random_state", ParamInt, "None", "Accepted for scikit-learn compatibility; the solver draws no random numbers, so it has no effect."}, {"numeric_mode", ParamStr, "None", "The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). One of 'fast', 'identical'."}}
 
 // Objective returns the fitted attribute objective_: The final value of the minimized objective.
 func (e *LinearSVR) Objective() (float64, error) {

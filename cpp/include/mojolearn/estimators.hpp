@@ -214,7 +214,7 @@ namespace mojolearn {
 
 namespace generated {
 /// The estimator schema and C API version these wrappers were generated from (capi/mojolearn_api.json).
-inline constexpr std::int64_t schema_hash = 1088780903118538677LL;
+inline constexpr std::int64_t schema_hash = 50314080706619741LL;
 inline constexpr std::int64_t abi_version = 15;
 /// The Mojolearn package version these wrappers were generated with (the manifest's "package_version").
 inline constexpr std::string_view package_version = "0.9.1";
@@ -5379,8 +5379,9 @@ public:
         std::optional<Value> linesearch_max_iter;  ///< int, default 100: Maximum number of line-search steps per iteration.
         std::optional<Value> lbfgs_memory;  ///< int, default 5: Number of past updates kept by L-BFGS.
         std::optional<Value> verbose;  ///< int or bool, default 0: Accepted for scikit-learn compatibility; ignored.
+        std::optional<Value> random_state;  ///< int or None, default None: Accepted for scikit-learn compatibility; the solver draws no random numbers, so it has no effect.
         std::optional<Value> numeric_mode;  ///< str or None, default None: The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
-        detail::Pack pack() const { return detail::pack_fields<Params>(*this, true, {{"epsilon", &Params::epsilon}, {"penalty", &Params::penalty}, {"loss", &Params::loss}, {"C", &Params::C}, {"fit_intercept", &Params::fit_intercept}, {"penalized_intercept", &Params::penalized_intercept}, {"tol", &Params::tol}, {"max_iter", &Params::max_iter}, {"linesearch_max_iter", &Params::linesearch_max_iter}, {"lbfgs_memory", &Params::lbfgs_memory}, {"verbose", &Params::verbose}, {"numeric_mode", &Params::numeric_mode}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
+        detail::Pack pack() const { return detail::pack_fields<Params>(*this, true, {{"epsilon", &Params::epsilon}, {"penalty", &Params::penalty}, {"loss", &Params::loss}, {"C", &Params::C}, {"fit_intercept", &Params::fit_intercept}, {"penalized_intercept", &Params::penalized_intercept}, {"tol", &Params::tol}, {"max_iter", &Params::max_iter}, {"linesearch_max_iter", &Params::linesearch_max_iter}, {"lbfgs_memory", &Params::lbfgs_memory}, {"verbose", &Params::verbose}, {"random_state", &Params::random_state}, {"numeric_mode", &Params::numeric_mode}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
     };
     explicit LinearSVR(const Params &params = Params()) : Model("LinearSVR", params.pack()) {}
     static constexpr const char *python_class = "LinearSVR"; static constexpr bool has_model_file = false; static constexpr const char *file_format = nullptr;
