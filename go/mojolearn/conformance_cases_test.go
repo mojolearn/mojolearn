@@ -862,8 +862,12 @@ func caseFunctionArray(a caseNode) (fnArray, error) {
 
 // caseExpectation: an expected output (an exact TEXT, the field's dtype: -1 not compared; its extents: nil not compared).
 func caseExpectation(x caseNode) (functionExpect, error) {
-	e := functionExpect{name: x.field("name").text(), values: floatsOfNode(x.field("values")),
+	// (lane mrun2-g1: a value word "nan" / "inf" / "-inf" read as its number, mcNumber; floatsOfNode read a word as 0)
+	e := functionExpect{name: x.field("name").text(), values: recordElems(x.field("values"), mcNumber),
 		tolerance: x.field("tolerance").number(), dtype: -1}
+	if c := x.field("contains"); c.kind == 's' {
+		e.contains, e.hasContains = c.text(), true
+	}
 	if dt := x.field("dtype"); !dt.null() {
 		switch w := dt.text(); w {
 		case "TEXT", "text":
