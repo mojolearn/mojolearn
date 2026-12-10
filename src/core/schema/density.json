@@ -9,7 +9,6 @@
       "sparse": {"rule": "densify"},
       "kind": 0,
       "role": "transformer",
-      "python": "bindings/mojolearn/density.py",
       "doc": "Kernel density estimation.",
       "signature": ["*", "bandwidth", "algorithm", "kernel", "metric", "atol", "rtol", "breadth_first", "leaf_size", "metric_params", "numeric_mode", "device"],
       "words": 4,
@@ -171,7 +170,7 @@
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "sample_weight:F32[n]?"], "output": "self"},
         {"name": "score_samples", "op": "SCORE_SAMPLES", "inputs": ["X:F32[n,d]"], "output": "F32[n]"},
         {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]"], "output": "F64"},
-        {"name": "sample", "op": "PREDICT", "query": 70, "python_positional": ["n_samples", "random_state"], "note": "KDE_SAMPLE (dbscan/density_member.mojo, MEMBER_BLOCK_FAMILY + 6; lane P3-M-MIX): the Python class refuses sample() whatever its arguments and whether fitted or not (bindings/mojolearn/density.py:536-539 -> bindings/density_public_lifecycle_pyapi_pack.mojo:169-170); the C path reaches the member, which refuses it in the same words (the text moved into the core: the Python door switches to it in the Python pass). Its two keywords are taken as given (Python binds them and reads neither) and it reads no X. Drawing from the fitted density is not implemented on any path (docs-site/api_exclude.txt).", "inputs": [], "params": [{"name": "n_samples", "type": "ignored", "default": 1, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "int", "doc": "Number of rows to draw."}, {"name": "random_state", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "int|None", "doc": "Seed of the draws."}], "output": "F32[s,d]"}
+        {"name": "sample", "op": "PREDICT", "query": 70, "python_positional": ["n_samples", "random_state"], "note": "KDE_SAMPLE (dbscan/density_member.mojo, MEMBER_BLOCK_FAMILY + 6; lane P3-M-MIX): the Python class refuses sample() whatever its arguments and whether fitted or not (old mojolearn.density -> old door density_public_lifecycle_pyapi_pack); the C path reaches the member, which refuses it in the same words (the text moved into the core: the Python door switches to it in the Python pass). Its two keywords are taken as given (Python binds them and reads neither) and it reads no X. Drawing from the fitted density is not implemented on any path (docs-site/api_exclude.txt).", "inputs": [], "params": [{"name": "n_samples", "type": "ignored", "default": 1, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "int", "doc": "Number of rows to draw."}, {"name": "random_state", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "int|None", "doc": "Seed of the draws."}], "output": "F32[s,d]"}
       ],
       "attributes": [
         {"name": "n_samples_fit_", "shape_query": "rows", "shape": "scalar", "dtype": "I64", "doc": "Number of training rows."},
@@ -184,7 +183,6 @@
       "name": "DBSCAN",
       "kind": 1,
       "role": "clusterer",
-      "python": "bindings/mojolearn/density.py",
       "doc": "Density-based clustering (DBSCAN).",
       "signature": ["eps", "min_samples", "*", "metric", "algorithm", "max_mbytes_per_batch", "max_iterations", "prediction_data", "numeric_mode", "device"],
       "words": 8,
@@ -322,14 +320,14 @@
       "methods": [
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "sample_weight:F32[n]?"], "output": "self"},
         {"name": "fit_predict", "op": "FIT", "fit_output": "PREDICT", "inputs": ["X:F32[n,d]", "sample_weight:F32[n]?"], "output": "I32[n]", "role": "cluster_labels"},
-        {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "I32[n]", "role": "cluster_labels", "available_when": {"param": "prediction_data", "truthy": true}, "available_text": "AttributeError: This 'DBSCAN' has no attribute 'predict'", "note": "available_when (lane doors-meta D7): the old class's @available_if(lambda self: bool(self.prediction_data)) (e8b04101e1^ bindings/mojolearn/density.py:246, its words bindings/mojolearn/_mode.py:345-347): predict exists only while prediction_data is truthy, decided from the parameter on each access (no available_kept: the old check read the parameter only), so hasattr(DBSCAN(), 'predict') is False as before; a fitted model whose rows were not stored is still refused by the member (dbscan/density_member.mojo)."}
+        {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "I32[n]", "role": "cluster_labels", "available_when": {"param": "prediction_data", "truthy": true}, "available_text": "AttributeError: This 'DBSCAN' has no attribute 'predict'", "note": "available_when (lane doors-meta D7): the old class's @available_if(lambda self: bool(self.prediction_data)) (e8b04101e1^ bindings/mojolearn/density.py:246, its words old mojolearn._mode): predict exists only while prediction_data is truthy, decided from the parameter on each access (no available_kept: the old check read the parameter only), so hasattr(DBSCAN(), 'predict') is False as before; a fitted model whose rows were not stored is still refused by the member (dbscan/density_member.mojo)."}
       ],
       "attributes": [
         {"name": "labels_", "block": "FAMILY", "shape": "[n]", "dtype": "I32", "doc": "Cluster of each training row; -1 for noise."},
         {"name": "core_sample_indices_", "block": "FAMILY+1", "shape": "[m]", "dtype": "I32", "positions": true, "doc": "Row index of each core sample."},
         {"name": "components_", "block": "FAMILY+2", "shape": "[m,d]", "dtype": "F32", "doc": "The core samples' rows."},
-        {"name": "n_iter_", "block": "SCALARS", "at": 0, "shape": "scalar", "dtype": "F64", "as": "I64", "note": "lane M-XCL (pass 3): SCALARS [n_iter_, n_features_in_] (bindings/member_density_boundary_door.mojo:534-537, :558)", "doc": "Total label-propagation passes, summed over batches."},
-        {"name": "n_samples_fit_", "block": "FAMILY", "block_dim": "cols", "shape": "scalar", "dtype": "I64", "note": "lane M-XCL (pass 3): the training labels block is 1 x n_samples (the door's `n = call.dst.cols`, bindings/member_density_boundary_door.mojo:540-541, :562)", "doc": "Number of training rows."},
+        {"name": "n_iter_", "block": "SCALARS", "at": 0, "shape": "scalar", "dtype": "F64", "as": "I64", "note": "lane M-XCL (pass 3): SCALARS [n_iter_, n_features_in_] (old door member_density_boundary_door, :558)", "doc": "Total label-propagation passes, summed over batches."},
+        {"name": "n_samples_fit_", "block": "FAMILY", "block_dim": "cols", "shape": "scalar", "dtype": "I64", "note": "lane M-XCL (pass 3): the training labels block is 1 x n_samples (the door's `n = call.dst.cols`, old door member_density_boundary_door, :562)", "doc": "Number of training rows."},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen at `fit`."}
       ]
     }

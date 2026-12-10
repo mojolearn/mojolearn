@@ -9,7 +9,6 @@
       "conformance_verify": {"make": [{"estimator": "DecisionTreeClassifier", "construct": {"max_depth": 2}}], "construct": {"n_estimators": 3, "random_state": 0}, "refs": {"estimator": 0}, "call": {"method": "predict_proba"}},
       "kind": 6,
       "role": "classifier",
-      "python": "bindings/mojolearn/_trees_bagging.py",
       "doc": "A bagging ensemble of classifiers.",
       "signature": ["estimator", "n_estimators", "*", "max_samples", "max_features", "bootstrap", "bootstrap_features", "oob_score", "warm_start", "n_jobs", "random_state", "verbose", "numeric_mode", "device"],
       "added_at_import": ["device"],
@@ -30,7 +29,7 @@
           "enum_text": "NotImplementedError: {estimator}: estimator={repr} is not a mojolearn DecisionTree*, RandomForest* or ExtraTrees* estimator; the native ensemble fits only those members. Refused by name rather than accepted and ignored.",
           "stage": "fit",
           "value": "estimator|None",
-          "note": "bindings/trees_meta_validate_unpack.mojo:272 `meta_require_tree` words for a value that is no estimator; an estimator of another family is refused in the same words by ensemble/meta_admit_boost.mojo `_require_tree` (the class repr: its changed parameters); no roles: the admission decides what it serves (a base the C path does not serve is refused at construction in the C library's words, ensemble/meta_admit_boost.mojo C_PENDING)",
+          "note": "old door trees_meta_validate_unpack `meta_require_tree` words for a value that is no estimator; an estimator of another family is refused in the same words by ensemble/meta_admit_boost.mojo `_require_tree` (the class repr: its changed parameters); no roles: the admission decides what it serves (a base the C path does not serve is refused at construction in the C library's words, ensemble/meta_admit_boost.mojo C_PENDING)",
           "doc": "The member to clone. None uses DecisionTreeClassifier(). Must be a mojolearn DecisionTree*, RandomForest* or ExtraTrees* estimator."
         },
         {"name": "n_estimators", "type": "ignored", "default": 10, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "int", "doc": "Number of members; must be at least 1."},
@@ -80,10 +79,10 @@
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:labels[n]", "sample_weight:F32[n]?"], "output": "self"},
         {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "I32[n]", "role": "class_codes"},
         {"name": "predict_proba", "op": "PREDICT_PROBA", "inputs": ["X:F32[n,d]"], "output": "F64[n,c]"},
-        {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]", "y:labels[n]", "sample_weight:F32[n]?"], "output": "F64", "score": "accuracy", "note": "_BoostClassifierScore.score (bindings/mojolearn/_trees_common.py:102): the accuracy of predict, weighted with sample_weight"},
+        {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]", "y:labels[n]", "sample_weight:F32[n]?"], "output": "F64", "score": "accuracy", "note": "_BoostClassifierScore.score (old mojolearn._trees_common): the accuracy of predict, weighted with sample_weight"},
         {"name": "set_estimators", "op": "PREDICT", "query": 40, "admit": "ensemble/ensemble_member.mojo ensemble_member_v2", "python_property_setter": "estimators_", "inputs": [], "params": [
           {"name": "value", "type": "estimator_list", "required": true, "default": null, "kind_texts": ["TypeError: BaggingClassifier.estimators_ must be a list of fitted estimators", "TypeError: BaggingClassifier.estimators_ must be a list of fitted estimators", "TypeError: BaggingClassifier.estimators_ must be a list of fitted estimators", "TypeError: BaggingClassifier.estimators_ must be a list of fitted estimators", "TypeError: BaggingClassifier.estimators_ must be a list of fitted estimators", "TypeError: BaggingClassifier.estimators_ must be a list of fitted estimators", "TypeError: BaggingClassifier.estimators_ must be a list of fitted estimators", "TypeError: BaggingClassifier.estimators_ must be a list of fitted estimators", ""], "stage": "call", "value": "estimator_list", "doc": "The fitted members, one per member of the bag, each of its member's kind."}],
-         "outputs": [{"name": "none", "kind": "none"}], "doc": "Replace the fitted members (estimators_ = value): each given estimator's fitted state is copied into its member; the given estimators stay the caller's.", "note": "lane fault-arms (2026-12-09; property row 26, the old setter bindings/mojolearn/_trees_bagging.py:59 at e8b04101e1^): ensemble/ensemble_member.mojo META_QUERY_SET_ESTIMATORS, `_set_bag_estimators` (core/meta_fitted_copy.mojo `meta_fitted_copy` into new member states; the old ones freed only when every copy succeeded). THE BATCHED ROUTE is refused as estimators_' read refuses."}
+         "outputs": [{"name": "none", "kind": "none"}], "doc": "Replace the fitted members (estimators_ = value): each given estimator's fitted state is copied into its member; the given estimators stay the caller's.", "note": "lane fault-arms (2026-12-09; property row 26, the old setter old mojolearn._trees_bagging at e8b04101e1^): ensemble/ensemble_member.mojo META_QUERY_SET_ESTIMATORS, `_set_bag_estimators` (core/meta_fitted_copy.mojo `meta_fitted_copy` into new member states; the old ones freed only when every copy succeeded). THE BATCHED ROUTE is refused as estimators_' read refuses."}
       ],
       "attributes": [
         {"name": "classes_", "labels": true, "shape": "[c]", "dtype": "labels", "doc": "Class labels seen in fit."},
@@ -101,7 +100,6 @@
       "conformance_verify": {"make": [{"estimator": "DecisionTreeRegressor", "construct": {"max_depth": 2}}], "construct": {"n_estimators": 3, "random_state": 0}, "refs": {"estimator": 0}, "call": {"method": "predict"}},
       "kind": 7,
       "role": "regressor",
-      "python": "bindings/mojolearn/_trees_bagging.py",
       "doc": "A bagging ensemble of regressors.",
       "signature": ["estimator", "n_estimators", "*", "max_samples", "max_features", "bootstrap", "bootstrap_features", "oob_score", "warm_start", "n_jobs", "random_state", "verbose", "numeric_mode", "device"],
       "added_at_import": ["device"],
@@ -171,7 +169,7 @@
       "methods": [
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:F32[n]", "sample_weight:F32[n]?"], "output": "self"},
         {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "F64[n]"},
-        {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]", "y:F32[n]", "sample_weight:F32[n]?"], "output": "F64", "score": "r2_weighted", "note": "_BoostRegressorScore.score (bindings/mojolearn/_trees_common.py:130): R^2 of predict, weighted with sample_weight"},
+        {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]", "y:F32[n]", "sample_weight:F32[n]?"], "output": "F64", "score": "r2_weighted", "note": "_BoostRegressorScore.score (old mojolearn._trees_common): R^2 of predict, weighted with sample_weight"},
         {"name": "set_estimators", "op": "PREDICT", "query": 40, "admit": "ensemble/ensemble_member.mojo ensemble_member_v2", "python_property_setter": "estimators_", "inputs": [], "params": [
           {"name": "value", "type": "estimator_list", "required": true, "default": null, "kind_texts": ["TypeError: BaggingRegressor.estimators_ must be a list of fitted estimators", "TypeError: BaggingRegressor.estimators_ must be a list of fitted estimators", "TypeError: BaggingRegressor.estimators_ must be a list of fitted estimators", "TypeError: BaggingRegressor.estimators_ must be a list of fitted estimators", "TypeError: BaggingRegressor.estimators_ must be a list of fitted estimators", "TypeError: BaggingRegressor.estimators_ must be a list of fitted estimators", "TypeError: BaggingRegressor.estimators_ must be a list of fitted estimators", "TypeError: BaggingRegressor.estimators_ must be a list of fitted estimators", ""], "stage": "call", "value": "estimator_list", "doc": "The fitted members, one per member of the bag, each of its member's kind."}],
          "outputs": [{"name": "none", "kind": "none"}], "doc": "Replace the fitted members (estimators_ = value): each given estimator's fitted state is copied into its member; the given estimators stay the caller's.", "note": "lane fault-arms (2026-12-09; property row 26): as BaggingClassifier.set_estimators."}
@@ -190,7 +188,6 @@
       "conformance_verify": {"make": [{"estimator": "DecisionTreeClassifier", "construct": {"max_depth": 1}}], "construct": {"n_estimators": 3, "random_state": 0}, "refs": {"estimator": 0}, "call": {"method": "predict_proba"}},
       "kind": 8,
       "role": "classifier",
-      "python": "bindings/mojolearn/_trees_adaboost.py",
       "doc": "An AdaBoost classifier (SAMME).",
       "signature": ["estimator", "*", "n_estimators", "learning_rate", "algorithm", "random_state", "numeric_mode", "device"],
       "added_at_import": ["device"],
@@ -211,7 +208,7 @@
           "enum_text": "NotImplementedError: {estimator}: estimator={repr} is not a mojolearn DecisionTree*, RandomForest* or ExtraTrees* estimator; the native ensemble fits only those members. Refused by name rather than accepted and ignored.",
           "stage": "fit",
           "value": "estimator|None",
-          "note": "as BaggingClassifier's estimator; the default is the door's `_ada_base` (bindings/member_ensemble_boundary_door.mojo:2681)",
+          "note": "as BaggingClassifier's estimator; the default is the door's `_ada_base` (old door member_ensemble_boundary_door)",
           "doc": "The member to clone. None uses DecisionTreeClassifier(max_depth=1). Must be a mojolearn DecisionTree*, RandomForest* or ExtraTrees* estimator."
         },
         {"name": "n_estimators", "type": "ignored", "default": 50, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "int", "doc": "Maximum number of boosting rounds; must be at least 1. Boosting can stop earlier."},
@@ -253,10 +250,10 @@
       ],
       "methods": [
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:labels[n]", "sample_weight:F32[n]?"], "output": "self"},
-        {"name": "decision_function", "op": "DECISION", "inputs": ["X:F32[n,d]"], "output": "F64[n,t]", "note": "the member answers ONE column for two classes (ensemble/ensemble_member.mojo `_outputs_ada`); \"[n,t]\" presents that one column as shape (n,) (core/member_present.mojo `member_present_rank_words`, y is a vector), as origin/main's door did (bindings/trees_public_boost_door.mojo:1878 `ada_decision_function`, k == 2 a vector); parity-main G20: was F64[n,c], an (n, 1) matrix"},
+        {"name": "decision_function", "op": "DECISION", "inputs": ["X:F32[n,d]"], "output": "F64[n,t]", "note": "the member answers ONE column for two classes (ensemble/ensemble_member.mojo `_outputs_ada`); \"[n,t]\" presents that one column as shape (n,) (core/member_present.mojo `member_present_rank_words`, y is a vector), as origin/main's door did (old door trees_public_boost_door `ada_decision_function`, k == 2 a vector); parity-main G20: was F64[n,c], an (n, 1) matrix"},
         {"name": "predict_proba", "op": "PREDICT_PROBA", "inputs": ["X:F32[n,d]"], "output": "F64[n,c]"},
         {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "I32[n]", "role": "class_codes"},
-        {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]", "y:labels[n]", "sample_weight:F32[n]?"], "output": "F64", "score": "accuracy", "note": "_BoostClassifierScore.score (bindings/mojolearn/_trees_common.py:102)"}
+        {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]", "y:labels[n]", "sample_weight:F32[n]?"], "output": "F64", "score": "accuracy", "note": "_BoostClassifierScore.score (old mojolearn._trees_common)"}
       ],
       "attributes": [
         {"name": "classes_", "labels": true, "shape": "[c]", "dtype": "labels", "doc": "Class labels seen in fit."},
@@ -273,7 +270,6 @@
       "conformance_verify": {"make": [{"estimator": "DecisionTreeRegressor", "construct": {"max_depth": 2}}], "construct": {"n_estimators": 3, "random_state": 0}, "refs": {"estimator": 0}, "call": {"method": "predict"}},
       "kind": 9,
       "role": "regressor",
-      "python": "bindings/mojolearn/_trees_adaboost.py",
       "doc": "An AdaBoost regressor (AdaBoost.R2).",
       "signature": ["estimator", "*", "n_estimators", "learning_rate", "loss", "random_state", "numeric_mode", "device"],
       "added_at_import": ["device"],
@@ -294,7 +290,7 @@
           "enum_text": "NotImplementedError: {estimator}: estimator={repr} is not a mojolearn DecisionTree*, RandomForest* or ExtraTrees* estimator; the native ensemble fits only those members. Refused by name rather than accepted and ignored.",
           "stage": "fit",
           "value": "estimator|None",
-          "note": "as BaggingClassifier's estimator; the default is the door's `_ada_base` (bindings/member_ensemble_boundary_door.mojo:2681)",
+          "note": "as BaggingClassifier's estimator; the default is the door's `_ada_base` (old door member_ensemble_boundary_door)",
           "doc": "The member to clone. None uses DecisionTreeRegressor(max_depth=3). Must be a mojolearn DecisionTree*, RandomForest* or ExtraTrees* estimator."
         },
         {"name": "n_estimators", "type": "ignored", "default": 50, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "int", "doc": "Maximum number of boosting rounds; must be at least 1. Boosting can stop earlier."},
@@ -337,7 +333,7 @@
       "methods": [
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:F32[n]", "sample_weight:F32[n]?"], "output": "self"},
         {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "F32[n]", "note": "the weighted median, float32 (ensemble/ensemble_member.mojo `_outputs_ada`: the door's dtype)"},
-        {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]", "y:F32[n]", "sample_weight:F32[n]?"], "output": "F64", "score": "r2_weighted", "note": "_BoostRegressorScore.score (bindings/mojolearn/_trees_common.py:130)"}
+        {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]", "y:F32[n]", "sample_weight:F32[n]?"], "output": "F64", "score": "r2_weighted", "note": "_BoostRegressorScore.score (old mojolearn._trees_common)"}
       ],
       "attributes": [
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen in fit."},

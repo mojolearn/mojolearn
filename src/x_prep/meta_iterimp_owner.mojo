@@ -81,8 +81,9 @@ from ensemble.seam_meta_iterimp import seam_ensemble_member_entry, seam_meta_ite
 from x_prep.meta_iterimp_run import MetaIterImpFitBox, MetaIterImpApplyBox, MetaIterImpOut, META_ITERIMP_BOX
 from x_prep.prep_encode_imputer_run import ImputerFit, ImputerApply
 from x_prep.iterimp_run import (
-    IterImpFit, IterImpMember, IterImpStep, IterImpApply, IterImpHeldStep, iterimp_member_free,
+    IterImpFit, IterImpMember, IterImpStep, IterImpApply, iterimp_member_free,
 )
+from core.meta_iterimp_words import IterImpHeldStep  # audit layer-ens: moved from x_prep/iterimp_run.mojo
 
 # ---------------------------------------------------------------- the NEW words (core/meta_admit_select.mojo)
 comptime II_OWNER_KIND = 0          # META_ITERIMP

@@ -4,7 +4,6 @@
   "functions": [
     {
       "name": "cox_elastic_net_path",
-      "python": "mojolearn.survival.cox_elastic_net_path",
       "doc": "Cox regression over a sequence of elastic-net penalty strengths with warm starts (the regularization path of the Cox model, as scikit-survival's CoxnetSurvivalAnalysis), one row per alpha; a coefficient is exactly 0 until it enters the model.",
       "signature": ["X", "durations", "event_observed", "*", "alphas", "n_alphas", "alpha_min_ratio", "l1_ratio", "penalty_factor", "normalize", "tol", "max_iter", "weights", "strata", "entry", "ties"],
       "devices": ["cpu", "gpu"],

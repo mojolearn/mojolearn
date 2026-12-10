@@ -5,7 +5,6 @@
   "functions": [
     {
       "name": "f_classif",
-      "python": "bindings/mojolearn/_prep_encode.py",
       "doc": "ANOVA F-value of each feature against the class labels (scikit-learn's f_classif), float32.",
       "signature": ["X", "y", "*", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -26,7 +25,6 @@
     },
     {
       "name": "chi2",
-      "python": "bindings/mojolearn/_prep_encode.py",
       "doc": "Chi-squared statistic between each nonnegative feature and the class labels (scikit-learn's chi2), float32.",
       "signature": ["X", "y", "*", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -47,7 +45,6 @@
     },
     {
       "name": "f_regression",
-      "python": "bindings/mojolearn/_prep_encode.py",
       "doc": "F-statistic of each feature's correlation with a continuous target (scikit-learn's f_regression), float32.",
       "signature": ["X", "y", "*", "center", "force_finite", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -70,7 +67,6 @@
     },
     {
       "name": "r_regression",
-      "python": "bindings/mojolearn/_prep_encode.py",
       "doc": "Pearson correlation of each feature with a continuous target (scikit-learn's r_regression), float32.",
       "signature": ["X", "y", "*", "center", "force_finite", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -92,7 +88,6 @@
     },
     {
       "name": "mutual_info_classif",
-      "python": "bindings/mojolearn/_prep_encode.py",
       "doc": "Mutual information between each feature and a discrete target (scikit-learn's mutual_info_classif for dense X), float32, in nats.",
       "signature": ["X", "y", "*", "discrete_features", "n_neighbors", "copy", "random_state", "n_jobs", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -118,7 +113,6 @@
     },
     {
       "name": "mutual_info_regression",
-      "python": "bindings/mojolearn/_prep_encode.py",
       "doc": "Mutual information between each feature and a continuous target (scikit-learn's mutual_info_regression for dense X), float32, in nats.",
       "signature": ["X", "y", "*", "discrete_features", "n_neighbors", "copy", "random_state", "n_jobs", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -144,7 +138,6 @@
     },
     {
       "name": "rankdata",
-      "python": "bindings/mojolearn/_prep_encode.py",
       "doc": "Ranks of data with ties handled (scipy.stats.rankdata), float32 ranks from 1.",
       "signature": ["a", "method", "*", "axis", "nan_policy", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -167,7 +160,6 @@
     },
     {
       "name": "rank_genes_groups",
-      "python": "mojolearn.rank_genes_groups",
       "doc": "Marker genes: each group tested against the rest or a reference group (Scanpy's tl.rank_genes_groups), on a dense cells x genes matrix.",
       "signature": ["X", "groupby", "*", "method", "reference", "tie_correct", "corr_method", "device", "n_genes", "rankby_abs", "pts", "groups", "estimator"],
       "python_kwargs_to": {"param": "estimator", "class": "LogisticRegression"},

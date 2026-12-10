@@ -8,7 +8,6 @@
       "name": "StandardScaler", "sklearn_tags": {"transformer_tags.preserves_dtype": ["float32"]},
       "kind": 0,
       "role": "transformer",
-      "python": "bindings/mojolearn/preprocessing.py",
       "doc": "Standardize features by removing the mean and scaling to unit variance.",
       "signature": [
         "*",
@@ -144,7 +143,7 @@
               "stage": "call",
               "value": "bool|None",
               "doc": "None uses the constructor's `copy`; False writes the result back into `X` when `X` is a writable C-contiguous float32 buffer.",
-              "note": "None: the constructor's copy; else checked as copy is (`_bool`: 'copy, with_mean and with_std must be bools'); False writes the result back into X when X is a writable C-contiguous float32 buffer (bindings/scaler_standard_public_door.mojo:515 -> bindings/scaler_lifecycle_unpack.mojo:103 `_write_back`). The C path (READER, member_host_apply): the member ALWAYS writes a separate dst and, for copy=False, the result is copied into X after the member returned (the door's order: output buffer, member TRANSFORM, then `_write_back`; nothing is written into X on a refusal). dst must NEVER alias X: preprocessing/scaler_core.mojo:544-566 `scaler_transform_core` writes dst, then on a NaN / infinity re-reads X for `scaler_nan_fill` and `_transform_restore`, so an aliased X would be filled from already-transformed words (lane afam1-f). No pack: the value is read from the call's named values."
+              "note": "None: the constructor's copy; else checked as copy is (`_bool`: 'copy, with_mean and with_std must be bools'); False writes the result back into X when X is a writable C-contiguous float32 buffer (old door scaler_standard_public_door -> old door scaler_lifecycle_unpack `_write_back`). The C path (READER, member_host_apply): the member ALWAYS writes a separate dst and, for copy=False, the result is copied into X after the member returned (the door's order: output buffer, member TRANSFORM, then `_write_back`; nothing is written into X on a refusal). dst must NEVER alias X: preprocessing/scaler_core.mojo:544-566 `scaler_transform_core` writes dst, then on a NaN / infinity re-reads X for `scaler_nan_fill` and `_transform_restore`, so an aliased X would be filled from already-transformed words (lane afam1-f). No pack: the value is read from the call's named values."
             }
           ]
         },
@@ -181,7 +180,7 @@
               "stage": "call",
               "value": "bool|None",
               "doc": "None uses the constructor's `copy`; False writes the result back into `X` when `X` is a writable C-contiguous float32 buffer.",
-              "note": "as transform's copy (bindings/scaler_standard_public_door.mojo:466)"
+              "note": "as transform's copy (old door scaler_standard_public_door)"
             }
           ]
         },
@@ -194,7 +193,7 @@
           ],
           "output": "self"
         },
-        {"name": "get_feature_names_out", "op": "NAMES", "inputs": [], "names": {"kind": "one_to_one", "attribute": "n_features_in_"}, "note": "lane lack-b: scikit-learn's OneToOneFeatureMixin (bindings/mojolearn/preprocessing.py :170 / :440 _names_rule(_ONE_TO_ONE), bindings/feature_names_pack.mojo :630-632): the input names, core/member_names_rules.mojo", "params": [{"name": "input_features", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "list|None", "doc": "Input feature names: returned as given (their number must be n_features_in_); None gives x0, x1, ..."}]}
+        {"name": "get_feature_names_out", "op": "NAMES", "inputs": [], "names": {"kind": "one_to_one", "attribute": "n_features_in_"}, "note": "lane lack-b: scikit-learn's OneToOneFeatureMixin (old mojolearn.preprocessing :170 / :440 _names_rule(_ONE_TO_ONE), old door feature_names_pack :630-632): the input names, core/member_names_rules.mojo", "params": [{"name": "input_features", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "list|None", "doc": "Input feature names: returned as given (their number must be n_features_in_); None gives x0, x1, ..."}]}
       ],
       "attributes": [
         {
@@ -241,7 +240,6 @@
       "name": "MinMaxScaler", "sklearn_tags": {"transformer_tags.preserves_dtype": ["float32"]},
       "kind": 1,
       "role": "transformer",
-      "python": "bindings/mojolearn/preprocessing.py",
       "doc": "Scale each feature to a given range.",
       "signature": [
         "feature_range",
@@ -397,7 +395,7 @@
           ],
           "output": "self"
         },
-        {"name": "get_feature_names_out", "op": "NAMES", "inputs": [], "names": {"kind": "one_to_one", "attribute": "n_features_in_"}, "note": "lane lack-b: scikit-learn's OneToOneFeatureMixin (bindings/mojolearn/preprocessing.py :170 / :440 _names_rule(_ONE_TO_ONE), bindings/feature_names_pack.mojo :630-632): the input names, core/member_names_rules.mojo", "params": [{"name": "input_features", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "list|None", "doc": "Input feature names: returned as given (their number must be n_features_in_); None gives x0, x1, ..."}]}
+        {"name": "get_feature_names_out", "op": "NAMES", "inputs": [], "names": {"kind": "one_to_one", "attribute": "n_features_in_"}, "note": "lane lack-b: scikit-learn's OneToOneFeatureMixin (old mojolearn.preprocessing :170 / :440 _names_rule(_ONE_TO_ONE), old door feature_names_pack :630-632): the input names, core/member_names_rules.mojo", "params": [{"name": "input_features", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "list|None", "doc": "Input feature names: returned as given (their number must be n_features_in_); None gives x0, x1, ..."}]}
       ],
       "attributes": [
         {
@@ -464,18 +462,16 @@
     {
       "name": "HostStandardScaler",
       "alias_of": "StandardScaler",
-      "python": "bindings/mojolearn/_host_prep.py",
       "doc": "StandardScaler fitted and applied on the CPU in identical mode (a saved model's host twin).",
       "fixed_params": {"device": "cpu", "numeric_mode": "identical"},
-      "note": "C9 alias (bindings/mojolearn/_host_prep.py:36-45). Q3 by reading: the Host* classes are published into the private module mojolearn._classical_host (bindings/mojolearn/_host_common.py:335 `publish`), not as top-level mojolearn names (bindings/mojolearn/__init__.py exports HostForest and HostGBDT only); the spec's two users are added, the other Host* twins are not public names."
+      "note": "C9 alias (old mojolearn._host_prep). Q3 by reading: the Host* classes are published into the private module mojolearn._classical_host (old mojolearn._host_common `publish`), not as top-level mojolearn names (old mojolearn exports HostForest and HostGBDT only); the spec's two users are added, the other Host* twins are not public names."
     },
     {
       "name": "HostMinMaxScaler",
       "alias_of": "MinMaxScaler",
-      "python": "bindings/mojolearn/_host_prep.py",
       "doc": "MinMaxScaler fitted and applied on the CPU in identical mode (a saved model's host twin).",
       "fixed_params": {"device": "cpu", "numeric_mode": "identical"},
-      "note": "C9 alias (bindings/mojolearn/_host_prep.py:47-55)."
+      "note": "C9 alias (old mojolearn._host_prep)."
     }
   ],
   "stages": "copy / with_mean / with_std / numeric_mode: fit, before X (scaler_standard_public_door.mojo standard_public_fit: `_bool` x3 then the mode, then X); device: construct (StandardScaler.__init__)."

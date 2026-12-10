@@ -4,6 +4,35 @@ fitted IterativeImputer's steps are read into (`MetaIterImpSteps`), moved unchan
 which imports it back, so the shared digest (core/member_digest.mojo `_iterimp_steps`) reads the steps through a seam
 (core/seam_verify.mojo `seam_meta_iterimp_steps`) without importing the family module. Words only: no model code."""
 from core.member_abi import MemberPlan
+from core.member_abi import MEMBER_I32  # audit layer-ens: `IterImpHeldStep`'s default code type
+
+
+struct IterImpHeldStep(Copyable, Movable):
+    """One fitted step of a supplied estimator for transform: feature `j`,
+    its neighbour list `nbl`, and the HELD member state of the step's fitted
+    estimator (`plan`, `state`: bindings/member_held_door.mojo, read once
+    per transform by the door's UNPACK; the estimator owns it). A
+    classifier step (set by the door after construction): its ascending
+    class values `classes` (empty for a regressor) and the element type of
+    its predicted codes `code_dtype`.
+
+    Moved unchanged from x_prep/iterimp_run.mojo (audit layer-ens, 2026-12-10): the Ensemble member
+    (ensemble/ensemble_member.mojo) and the IterativeImputer seam (ensemble/seam_meta_iterimp.mojo, its answer) name
+    the type here, not the IterativeImputer run. A type only: no code but its initializer."""
+    var j: Int
+    var nbl: List[Int]
+    var plan: MemberPlan
+    var state: Int
+    var classes: List[Float32]
+    var code_dtype: Int
+
+    def __init__(out self, j: Int, var nbl: List[Int], var plan: MemberPlan, state: Int):
+        self.j = j
+        self.nbl = nbl^
+        self.plan = plan^
+        self.state = state
+        self.classes = List[Float32]()
+        self.code_dtype = MEMBER_I32
 
 
 struct MetaIterImpSteps(Movable):

@@ -9,7 +9,6 @@
       "conformance_verify": {"construct": {"seed": 0}, "call": {"method": "uniform", "keywords": {"shape": 8}}},
       "kind": 0,
       "role": "spec",
-      "python": "bindings/mojolearn/_training_impl.py",
       "doc": "Seeded random stream for neural-network initialization and dropout: every value is a function of (seed, stream id, element index) only, so the same call at the same counter gives the same bits on every device.",
       "signature": ["seed", "numeric_mode", "*", "device"],
       "words": 3,
@@ -100,7 +99,7 @@
            {"name": "p", "kind": "data", "dtype": "F64", "block": "FAMILY+5", "rank": 0, "doc": "key['p'] (the float32 probability widened)."},
            {"name": "scale", "kind": "data", "dtype": "F64", "block": "FAMILY+6", "rank": 0, "doc": "key['scale']."}
          ],
-         "note": "Python returns (y, key): the C form is the RESULT of y and the key's five fields; dropout_backward takes the key back as a dict. Lane leftovers-b (parity-main G15 W4): x of any rank (..., d) goes as its rows (x_lead_rows) and y comes back in x's shape, with key the dict {'seed', 'stream', 'p', 'scale', 'offset'} (python_answer shaped + key), as origin/main's door answered (bindings/generator_draw_native_door.mojo `_dropout_new_key`, `Python.tuple(result, key)`); other languages read the C form's fields."},
+         "note": "Python returns (y, key): the C form is the RESULT of y and the key's five fields; dropout_backward takes the key back as a dict. Lane leftovers-b (parity-main G15 W4): x of any rank (..., d) goes as its rows (x_lead_rows) and y comes back in x's shape, with key the dict {'seed', 'stream', 'p', 'scale', 'offset'} (python_answer shaped + key), as origin/main's door answered (old door generator_draw_native_door `_dropout_new_key`, `Python.tuple(result, key)`); other languages read the C form's fields."},
         {"name": "dropout_backward", "op": "TRANSFORM", "query": 7, "inputs": ["X:F32[n,d]"], "input_names": {"X": "dy"}, "python_positional": ["key"], "x_lead_rows": true,
          "params": [
            {"name": "key", "type": "hook", "hook": "training/generator_schema.mojo gen_key_hook", "required": true, "default": null, "pack": {"option": 0}, "kind_texts": ["TypeError: Generator.dropout_backward: key must be the dict dropout returned", "TypeError: Generator.dropout_backward: key must be the dict dropout returned", "TypeError: Generator.dropout_backward: key must be the dict dropout returned", "TypeError: Generator.dropout_backward: key must be the dict dropout returned", "TypeError: Generator.dropout_backward: key must be the dict dropout returned", "", "TypeError: Generator.dropout_backward: key must be the dict dropout returned"], "stage": "call", "value": "dict", "doc": "The key dropout returned: {'seed', 'stream', 'p', 'scale', 'offset'}."}
@@ -117,7 +116,7 @@
            {"name": "session", "c_added": "x", "type": "estimator", "family": "NN_SESSION", "kinds": ["Session"], "fitted": "borrow", "default": null, "keyword_only": true, "kind_texts": ["TypeError: session must be a mojolearn.ops.Session", "TypeError: session must be a mojolearn.ops.Session", "TypeError: session must be a mojolearn.ops.Session", "TypeError: session must be a mojolearn.ops.Session", ""], "stage": "call", "value": "estimator|None", "doc": "The ops.Session that holds x."}
          ],
          "outputs": [{"name": "y", "kind": "tensor"}, {"name": "seed", "kind": "int"}, {"name": "stream", "kind": "int"}, {"name": "offset", "kind": "int"}, {"name": "p", "kind": "data", "dtype": "F32", "rank": [1, 1]}, {"name": "scale", "kind": "data", "dtype": "F32", "rank": [1, 1]}],
-         "note": "lane leftovers-b (parity-main G15 W4 b): dropout of a DEVICE x (origin/main's TrainDeviceArray, bindings/generator_draw_native_door.mojo `_generator_device_emit`): through C a tensor id of an ops.Session; y a new tensor of the session, the key's fields beside it. The same Philox stream as dropout (training/generator_member.mojo `_tensor_draw`, MODEL training/neural_rng_dev_run.mojo): the mask bits match the host column on every device column."},
+         "note": "lane leftovers-b (parity-main G15 W4 b): dropout of a DEVICE x (origin/main's TrainDeviceArray, old door generator_draw_native_door `_generator_device_emit`): through C a tensor id of an ops.Session; y a new tensor of the session, the key's fields beside it. The same Philox stream as dropout (training/generator_member.mojo `_tensor_draw`, MODEL training/neural_rng_dev_run.mojo): the mask bits match the host column on every device column."},
         {"name": "dropout_backward_tensor", "c_new": true, "op": "PREDICT", "query": 12, "admit": "training/generator_member.mojo generator_member_v2",
          "params": [
            {"name": "dy", "type": "tensor", "what": "dy", "required": true, "default": null, "stage": "call", "value": "int", "doc": "A tensor id of `session`."},

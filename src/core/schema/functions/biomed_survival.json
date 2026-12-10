@@ -4,7 +4,6 @@
   "functions": [
     {
       "name": "to_long_format",
-      "python": "mojolearn.survival.to_long_format",
       "doc": "The (start, stop] columns of one interval per subject, (0, duration] (lifelines' to_long_format: the other columns of the table are unchanged).",
       "signature": ["durations"],
       "devices": ["cpu", "gpu"],
@@ -22,7 +21,6 @@
     },
     {
       "name": "add_covariate_to_timeline",
-      "python": "mojolearn.survival.add_covariate_to_timeline",
       "doc": "Each subject's (start, stop] intervals split at the times its covariates change (lifelines' add_covariate_to_timeline), the long table a time-varying Cox fit reads.",
       "signature": ["long_form", "cv_id", "cv_time", "cv_values", "id_col", "event_col", "start_col", "stop_col", "add_enum", "overwrite", "cumulative_sum", "cumulative_sum_prefix", "delay"],
       "devices": ["cpu", "gpu"],
@@ -54,7 +52,6 @@
     },
     {
       "name": "schoenfeld_residuals",
-      "python": "mojolearn.survival.schoenfeld_residuals",
       "doc": "Schoenfeld and scaled Schoenfeld residuals of a fitted Cox model on (start, stop] rows, one row per event in time order (R's residuals(fit, type = 'schoenfeld'), lifelines' 'scaled_schoenfeld').",
       "signature": ["X", "start", "stop", "event", "params", "variance_matrix", "norm_mean", "norm_std", "*", "weights", "strata", "ties"],
       "devices": ["cpu", "gpu"],
@@ -85,7 +82,6 @@
     },
     {
       "name": "proportional_hazard_test",
-      "python": "mojolearn.survival.proportional_hazard_test",
       "doc": "The proportional-hazards test of each covariate of a fitted Cox model on (start, stop] rows: the scaled Schoenfeld residuals against a transform of time (lifelines' proportional_hazard_test statistic).",
       "signature": ["X", "start", "stop", "event", "params", "variance_matrix", "norm_mean", "norm_std", "standard_errors", "*", "weights", "strata", "ties", "time_transform"],
       "devices": ["cpu", "gpu"],
@@ -116,7 +112,6 @@
     },
     {
       "name": "survival_along_path",
-      "python": "mojolearn.survival.survival_along_path",
       "doc": "The cumulative hazard and survival of subjects whose covariates change along a path of (start, stop] rows, under a fitted Cox model's baseline (R's survfit(coxph, newdata, id = ...)); subjects x times.",
       "signature": ["path_id", "start", "stop", "X", "norm_mean", "params", "baseline_timeline", "baseline_cumulative_hazard", "times", "*", "strata"],
       "devices": ["cpu", "gpu"],
@@ -143,7 +138,6 @@
     },
     {
       "name": "concordance_index_time_varying",
-      "python": "mojolearn.survival.concordance_index_time_varying",
       "doc": "Harrell's concordance of risk scores over the risk sets of (start, stop] data (R's concordance for counting-process data): each event row against every row at risk at its time.",
       "signature": ["start", "stop", "event", "predicted_scores", "*", "strata"],
       "devices": ["cpu", "gpu"],

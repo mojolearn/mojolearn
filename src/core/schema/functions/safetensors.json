@@ -5,7 +5,6 @@
   "functions": [
     {
       "name": "widen_f16",
-      "python": "bindings/mojolearn/models/safetensors.py",
       "doc": "Widen float16 values (or their uint16 bit patterns) of any rank to float32, exactly.",
       "signature": ["bits", "*", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],

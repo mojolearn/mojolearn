@@ -9,7 +9,6 @@
       "sparse": {"rule": "densify"},
       "kind": 0,
       "role": "regressor",
-      "python": "bindings/mojolearn/kernel_methods.py",
       "doc": "Kernel ridge regression.",
       "signature": ["alpha", "kernel", "gamma", "degree", "coef0", "*", "numeric_mode", "device"],
       "added_at_import": ["numeric_mode", "device"],
@@ -20,7 +19,7 @@
           "name": "numeric_mode", "type": "mode", "default": null, "fold": "strip_lower",
           "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""],
           "enum_text": "ValueError: numeric_mode must be fast, identical or None",
-          "note": "genfix3 (2026-12-08): C28's one numeric_mode wording for every kind (the generator's rule zero); parity-main G12 had origin/main's TypeError words for a non-str (bindings/kernel_methods_boundary_unpack.mojo:289-290 `km_extension`), which a mode param cannot carry; a str other than the two modes keeps :294-295's ValueError.",
+          "note": "genfix3 (2026-12-08): C28's one numeric_mode wording for every kind (the generator's rule zero); parity-main G12 had origin/main's TypeError words for a non-str (old door kernel_methods_boundary_unpack `km_extension`), which a mode param cannot carry; a str other than the two modes keeps :294-295's ValueError.",
           "stage": "fit", "value": "str|None",
           "doc": "Numeric mode for this estimator; None uses the process default."
         },

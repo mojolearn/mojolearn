@@ -5,7 +5,6 @@
   "functions": [
     {
       "name": "logrank_test",
-      "python": "bindings/mojolearn/_survival.py",
       "doc": "Log-rank test of whether two groups have the same survival function (lifelines' statistics.logrank_test).",
       "signature": ["durations_A", "durations_B", "event_observed_A", "event_observed_B", "t_0", "weights_A", "weights_B", "weightings", "p", "q", "*", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -45,7 +44,6 @@
     },
     {
       "name": "multivariate_logrank_test",
-      "python": "bindings/mojolearn/_survival.py",
       "doc": "Log-rank test of whether k groups have the same survival function (lifelines' statistics.multivariate_logrank_test).",
       "signature": ["event_durations", "groups", "event_observed", "weights", "t_0", "weightings", "p", "q", "*", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -83,7 +81,6 @@
     },
     {
       "name": "concordance_index",
-      "python": "bindings/mojolearn/_survival_metrics.py",
       "doc": "Harrell's concordance index (lifelines' utils.concordance_index): the scores are predicted survival times.",
       "signature": ["event_times", "predicted_scores", "event_observed", "*", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -105,7 +102,6 @@
     },
     {
       "name": "concordance_index_censored",
-      "python": "bindings/mojolearn/_survival_metrics.py",
       "doc": "Harrell's concordance index (scikit-survival's metrics.concordance_index_censored): the estimate is a risk.",
       "signature": ["event_indicator", "event_time", "estimate", "tied_tol", "*", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -131,7 +127,6 @@
     },
     {
       "name": "concordance_index_ipcw",
-      "python": "bindings/mojolearn/_survival_metrics.py",
       "doc": "Uno's concordance index with inverse probability of censoring weights (scikit-survival's metrics.concordance_index_ipcw).",
       "signature": ["survival_train", "survival_test", "estimate", "tau", "tied_tol", "*", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -158,7 +153,6 @@
     },
     {
       "name": "cumulative_dynamic_auc",
-      "python": "bindings/mojolearn/_survival_metrics.py",
       "doc": "The cumulative/dynamic AUC at each time and its mean (scikit-survival's metrics.cumulative_dynamic_auc).",
       "signature": ["survival_train", "survival_test", "estimate", "times", "tied_tol", "*", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -182,7 +176,6 @@
     },
     {
       "name": "brier_score",
-      "python": "bindings/mojolearn/_survival_metrics.py",
       "doc": "The time-dependent Brier score with censoring weights (scikit-survival's metrics.brier_score).",
       "signature": ["survival_train", "survival_test", "estimate", "times", "*", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -205,7 +198,6 @@
     },
     {
       "name": "integrated_brier_score",
-      "python": "bindings/mojolearn/_survival_metrics.py",
       "doc": "The Brier score integrated over the times (trapezoid rule) and divided by their range (scikit-survival's metrics.integrated_brier_score).",
       "signature": ["survival_train", "survival_test", "estimate", "times", "*", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],

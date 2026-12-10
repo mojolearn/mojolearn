@@ -320,8 +320,9 @@ from x_prep.prep_encode_spline_run import (
     SPL_KNOTS_GIVEN, SPL_PERIODIC,
 )
 from x_prep.prep_encode_imputer_run import (
-    ImputerFit, ImputerApply, imputer_fit_stage, imputer_transform_stage, IMP_CONSTANT,
+    ImputerFit, ImputerApply, imputer_fit_stage, imputer_transform_stage,
 )
+from core.prep_kinds import IMP_CONSTANT  # audit layer-ens: moved from x_prep/prep_encode_imputer_run.mojo
 from x_prep.prep_encode_cats_run import (
     CatFit, CatFitPlan, CatBlock, CatAuto, CatInfrequent, InfrequentFit, cat_fit_stage, cat_auto_state, cat_auto_held,
     cat_codes_stage, cat_infrequent_stage, cat_infrequent_ks, cat_infrequent_threshold, cat_infrequent_lists,

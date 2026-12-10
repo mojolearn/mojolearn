@@ -122,7 +122,7 @@ fn release_is_once_and_a_freed_handle_is_refused_in_words() -> TestResult {
     // close frees it now and reports the status; the value is gone, so it cannot be freed twice
     let km = KMeans::builder().n_clusters(2).build()?;
     let handle = km.as_estimator().state_ref();
-    km.close()?;
+    km.release()?;
     // the freed handle given as a value: refused in words, never a crash. KMeans' n_clusters takes no estimator
     // (core/member_schema.mojo:824), so this shows a stale handle is harmless, not which check refuses it: the
     // manifest has no parameter that takes an estimator yet (a test of the state table's freed-handle refusal is owed
@@ -245,7 +245,7 @@ fn text_labels_fit_predict_score_and_save_restore() -> TestResult {
     let s = rf.score(view, &y)?;
     assert!((0.0..=1.0).contains(&s), "{s}");
     // save / restore through bytes: classes_ travels as TEXT and the restored forest predicts the same strings
-    let bytes = rf.save_state()?.to_bytes()?;
+    let bytes = rf.to_saved_state()?.to_bytes()?;
     let back = RandomForestClassifier::restore_state(&SavedState::from_bytes(&bytes)?)?;
     assert_eq!(back.predict(view)?, Labels::Text(p));
     // a label holding a NUL byte cannot be passed (the NUL ends a C text): refused here, in the core's form
@@ -260,24 +260,24 @@ fn save_and_restore_keep_the_fit() -> TestResult {
     let view = MatrixView::new(&x, 12, 3)?;
     let mut km = KMeans::builder().n_clusters(2).random_state(7).build()?;
     km.fit(view)?;
-    let back = KMeans::restore_state(&SavedState::from_bytes(&km.save_state()?.to_bytes()?)?)?;
+    let back = KMeans::restore_state(&SavedState::from_bytes(&km.to_saved_state()?.to_bytes()?)?)?;
     assert_eq!(km.predict(view)?, back.predict(view)?);
     assert_eq!(km.cluster_centers_()?, back.cluster_centers_()?);
     // integer labels come back as integer labels
     let y: Vec<i64> = (0..12).map(|i| if i < 6 { 20 } else { 10 }).collect();
     let mut rf = RandomForestClassifier::builder().n_estimators(5).random_state(Some(1)).build()?;
     rf.fit(view, &y)?;
-    let back = rf.save_state()?.restore()?;
+    let back = rf.to_saved_state()?.restore()?;
     match back.call("predict", view, None, &Options::new())? {
         Output::Labels(l) => assert_eq!(l, rf.predict(view)?),
         other => panic!("predict gave {other:?}"),
     }
     // a state of another estimator is refused by a typed restore
-    let e = KMeans::restore_state(&rf.save_state()?).expect_err("a forest is no KMeans");
+    let e = KMeans::restore_state(&rf.to_saved_state()?).expect_err("a forest is no KMeans");
     assert_eq!(e.kind(), &ErrorKind::TypeError);
     // ABI 14 (core-state row 15): the blob is the core's; bytes that are no state are refused (by the envelope here,
     // by the core at the restore, in its words), never a panic
-    let whole = km.save_state()?.to_bytes()?;
+    let whole = km.to_saved_state()?.to_bytes()?;
     let back = SavedState::from_bytes(&whole)?;
     assert_eq!(back.estimator(), "KMeans");
     assert!(SavedState::from_bytes(b"short").is_err(), "a foreign buffer");

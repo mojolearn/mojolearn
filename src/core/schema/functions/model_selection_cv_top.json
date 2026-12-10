@@ -3,7 +3,7 @@
   "source": "lane misc-a (2026-12-07): cross_val_score, the one cross-validation tool the old package lays out at its top level (bindings/mojolearn/__init__.py; model_selection.py:252). Its entry, request words and C forms are its five siblings' (core/schema/functions/model_selection_cv.json; model_selection/msel_cv_entry.mojo operation 0).",
   "functions": [
     {
-      "name": "cross_val_score", "python": "bindings/mojolearn/model_selection.py",
+      "name": "cross_val_score",
       "doc": "Evaluate an estimator by cross-validation and return one score per fold.",
       "signature": ["estimator", "X", "y", "*", "cv", "scoring", "groups", "n_jobs", "error_score", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],

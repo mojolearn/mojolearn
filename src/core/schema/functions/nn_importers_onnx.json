@@ -4,7 +4,6 @@
   "functions": [
     {
       "name": "read",
-      "python": "bindings/mojolearn/importers/onnx.py read",
       "doc": "Read an ONNX model file into the import graph: its inputs and outputs, its nodes in topological order and its initializers.",
       "signature": ["path", "binding"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],

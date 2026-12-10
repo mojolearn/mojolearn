@@ -6,6 +6,15 @@
 comptime MC_NONE = -1
 comptime MC_INT32_MAX = 2147483647
 
+#: `brier_run`'s label marks (two bits per class code, `marks >> 2c & 3`): a
+#: class whose label is the integer 0, 1 or -1 (other labels: 0). The UNPACK
+#: writes them once from the fit's labels; `_pos_label(None, ...)` reads them.
+#: Moved unchanged from metrics/metrics_exp_rank_run.mojo (audit layer-ens,
+#: 2026-12-10): model_selection/meta_admit_search.mojo names them here.
+comptime BRIER_MARK_ZERO = 1
+comptime BRIER_MARK_ONE = 2
+comptime BRIER_MARK_MINUS_ONE = 3
+
 
 def mc_view_kind(dtype: String) raises -> Int:
     """The integer item kind of an array typestr: 1 signed, 2 unsigned

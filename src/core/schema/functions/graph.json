@@ -5,7 +5,6 @@
   "functions": [
     {
       "name": "connected_components",
-      "python": "bindings/mojolearn/_neighbors_components.py",
       "doc": "Connected components of a graph (scipy.sparse.csgraph.connected_components); weak connectivity.",
       "signature": ["A", "directed", "connection", "return_labels", "numeric_mode", "*", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -29,7 +28,6 @@
     },
     {
       "name": "shared_neighbors_graph",
-      "python": "bindings/mojolearn/_neighbors_snn.py",
       "doc": "Shared-nearest-neighbor graph of a kNN graph (Seurat's FindNeighbors / ComputeSNN): Jaccard-weighted, pruned below prune_snn.",
       "signature": ["knn", "prune_snn", "numeric_mode", "*", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -51,7 +49,6 @@
     },
     {
       "name": "tanimoto_similarity",
-      "python": "bindings/mojolearn/_neighbors_fingerprint.py",
       "doc": "Tanimoto (Jaccard) similarity of bit-packed fingerprints (RDKit TanimotoSimilarity).",
       "signature": ["X", "Y", "*", "numeric_mode", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -74,7 +71,6 @@
     },
     {
       "name": "minmax_similarity",
-      "python": "bindings/mojolearn/_neighbors_fingerprint.py",
       "doc": "MinMax (generalised Tanimoto) similarity of count fingerprints: sum(min) / sum(max).",
       "signature": ["X", "Y", "*", "numeric_mode", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -97,7 +93,6 @@
     },
     {
       "name": "fingerprint_distances",
-      "python": "bindings/mojolearn/_neighbors_fingerprint.py",
       "doc": "Pairwise fingerprint distances: one minus the Tanimoto or MinMax index.",
       "signature": ["X", "Y", "*", "metric", "numeric_mode", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -120,7 +115,6 @@
     },
     {
       "name": "fingerprint_kneighbors",
-      "python": "bindings/mojolearn/_neighbors_fingerprint.py",
       "doc": "Nearest fingerprints by Tanimoto or MinMax distance (NearestNeighbors.kneighbors semantics).",
       "signature": ["X", "Y", "n_neighbors", "*", "metric", "return_distance", "numeric_mode", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -146,7 +140,6 @@
     },
     {
       "name": "fingerprint_radius_neighbors_graph",
-      "python": "bindings/mojolearn/_neighbors_fingerprint.py",
       "doc": "Fingerprints within a Tanimoto or MinMax distance, as a CSR graph (radius_neighbors_graph semantics).",
       "signature": ["X", "Y", "radius", "*", "metric", "numeric_mode", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -170,7 +163,6 @@
     },
     {
       "name": "spatial_neighbors",
-      "python": "bindings/mojolearn/_neighbors_spatial.py",
       "doc": "Spatial neighbor graph of points in the plane or in space (Squidpy's gr.spatial_neighbors): Delaunay, kNN, radius or grid rings; the connectivities and the distances.",
       "signature": ["coords", "*", "coord_type", "n_neighs", "radius", "delaunay", "n_rings", "percentile", "transform", "set_diag", "numeric_mode", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -201,7 +193,6 @@
     },
     {
       "name": "spatial_autocorr",
-      "python": "bindings/mojolearn/_neighbors_spatial_stats.py",
       "doc": "Global spatial autocorrelation of every feature, Moran's I or Geary's C (Squidpy's gr.spatial_autocorr), with normal, randomisation and permutation p-values.",
       "signature": ["X", "connectivities", "*", "genes", "mode", "transformation", "n_perms", "two_tailed", "corr_method", "seed", "alternative", "n_jobs", "backend", "show_progress_bar", "numeric_mode", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -251,7 +242,6 @@
     },
     {
       "name": "ripley",
-      "python": "bindings/mojolearn/_neighbors_spatial_stats.py",
       "doc": "Ripley's F, G, K or L function of each cluster with simulations under complete spatial randomness (Squidpy's gr.ripley; spatstat's Kest corrections).",
       "signature": ["coords", "clusters", "*", "mode", "metric", "n_neigh", "n_simulations", "n_observations", "max_dist", "n_steps", "seed", "support", "area", "edge_correction", "window", "numeric_mode", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -294,7 +284,6 @@
     },
     {
       "name": "nhood_enrichment",
-      "python": "bindings/mojolearn/_neighbors_spatial_stats.py",
       "doc": "Neighbourhood enrichment of cluster pairs on a spatial graph (Squidpy's gr.nhood_enrichment): z-scores against label permutations and the edge counts.",
       "signature": ["clusters", "connectivities", "*", "libraries", "n_perms", "numba_parallel", "seed", "n_jobs", "backend", "show_progress_bar", "normalization", "min_cell_count", "handle_nan", "numeric_mode", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -327,7 +316,6 @@
     },
     {
       "name": "co_occurrence",
-      "python": "bindings/mojolearn/_neighbors_spatial_stats.py",
       "doc": "Co-occurrence score of cluster pairs as a function of distance (Squidpy's gr.co_occurrence).",
       "signature": ["coords", "clusters", "*", "interval", "n_splits", "n_jobs", "backend", "show_progress_bar", "numeric_mode", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -340,7 +328,7 @@
         {"name": "clusters", "role": "labels", "dtypes": ["labels", "text"], "dtype_pack": {"int": 0}, "shape": "[nl] or [nl,t]", "pack": {"address": 1}, "doc": "The cluster label of every cell: numbers or TEXT labels (values, bytes)."}
       ],
       "params": [
-        {"name": "interval", "type": "union", "default": 50, "pack": {"address": 7}, "forms": [{"accept": "int", "words": {"6": "value", "7": 1}}, {"accept": "array", "words": {"7": 2}}], "kind_texts": ["", "mojolearn: interval must be 1-D, got 0-D shape ()", "mojolearn: interval must be 1-D, got 0-D shape ()", "mojolearn: interval must be 1-D, got 0-D shape ()", "mojolearn: interval must be 1-D, got 0-D shape ()", "", ""], "note": "audit-p3-f7: the caller's VALUE KIND decides the form, never the length (bindings/neighbors_spatial_native_door.mojo:716-725: `type(interval) is int` is the count, anything else is admitted as a 1-D array of thresholds). An INT writes int 6 = the count and int 7 = 1; a list / array writes int 7 = 2 and is lent at address 7 (its count in int 4); absent (the default 50): int 7 = 0. A float, bool, str or None is not an int, so Python admits it as an array and refuses its 0-D shape (bindings/admitted_family_door.mojo:167-172, these words). It was a number_list with scalar_as_list: a one-element list read as the int form, and a float scalar truncated.", "stage": "construct", "value": "int|list|tuple|array", "doc": "Number of thresholds (an int, at least 2) or the thresholds themselves (at least two values, sorted first)."},
+        {"name": "interval", "type": "union", "default": 50, "pack": {"address": 7}, "forms": [{"accept": "int", "words": {"6": "value", "7": 1}}, {"accept": "array", "words": {"7": 2}}], "kind_texts": ["", "mojolearn: interval must be 1-D, got 0-D shape ()", "mojolearn: interval must be 1-D, got 0-D shape ()", "mojolearn: interval must be 1-D, got 0-D shape ()", "mojolearn: interval must be 1-D, got 0-D shape ()", "", ""], "note": "audit-p3-f7: the caller's VALUE KIND decides the form, never the length (old door neighbors_spatial_native_door: `type(interval) is int` is the count, anything else is admitted as a 1-D array of thresholds). An INT writes int 6 = the count and int 7 = 1; a list / array writes int 7 = 2 and is lent at address 7 (its count in int 4); absent (the default 50): int 7 = 0. A float, bool, str or None is not an int, so Python admits it as an array and refuses its 0-D shape (old door admitted_family_door, these words). It was a number_list with scalar_as_list: a one-element list read as the int form, and a float scalar truncated.", "stage": "construct", "value": "int|list|tuple|array", "doc": "Number of thresholds (an int, at least 2) or the thresholds themselves (at least two values, sorted first)."},
         {"name": "n_splits", "type": "number", "default": null, "pack": {"int": 5}, "none": -9223372036854775808, "kind_texts": ["", "TypeError: co_occurrence: n_splits must be an int, got {type}", "TypeError: co_occurrence: n_splits must be an int, got {type}", "TypeError: co_occurrence: n_splits must be an int, got {type}", ""], "stage": "construct", "value": "int|None", "doc": "None or 1 (the score over all pairs); other values are refused."},
         {"name": "n_jobs", "type": "ignored", "default": null, "kind_texts": ["", "TypeError: co_occurrence: n_jobs must be None or an int, got {type}", "TypeError: co_occurrence: n_jobs must be None or an int, got {type}", "TypeError: co_occurrence: n_jobs must be None or an int, got {type}", ""], "stage": "construct", "value": "int|None", "doc": "Accepted for compatibility with Squidpy; no effect."},
         {"name": "backend", "type": "ignored", "default": "loky", "kind_texts": ["TypeError: co_occurrence: backend must be a str, got {type}", "TypeError: co_occurrence: backend must be a str, got {type}", "TypeError: co_occurrence: backend must be a str, got {type}", "", "TypeError: co_occurrence: backend must be a str, got {type}"], "stage": "construct", "value": "str", "doc": "Accepted for compatibility with Squidpy; no effect."},

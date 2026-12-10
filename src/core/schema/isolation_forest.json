@@ -9,7 +9,6 @@
       "conformance_construct": {"n_estimators": 4},
       "kind": 0,
       "role": "outlier_detector",
-      "python": "bindings/mojolearn/_iforest_impl.py",
       "doc": "Isolation Forest anomaly detector with scikit-learn's interface.",
       "signature": [
         "*",
@@ -332,7 +331,7 @@
             "X:F32[n,d]"
           ],
           "output": "F64[n]",
-          "note": "parity-main G13: float64, origin/main's public dtype (python/mojolearn/_iforest_impl.py:231-241; the door widened the float32 scores exactly, bindings/trees_public_iforest_door.mojo:327-339); a float32 dst is still served."
+          "note": "parity-main G13: float64, origin/main's public dtype (python/mojolearn/_iforest_impl.py:231-241; the door widened the float32 scores exactly, old door trees_public_iforest_door); a float32 dst is still served."
         },
         {
           "name": "decision_function",
@@ -397,7 +396,7 @@
           "block": "FAMILY+6",
           "shape": "[2]",
           "dtype": "F64",
-          "note": "lane M-TREES: the member's (iterations, milliseconds) view of its fit words (isolation_forest/isolation_forest_member.mojo `_B_FIT_LOOP_MS`), the Python door's tuple (bindings/member_isolation_forest_boundary_door.mojo:612 `forest_fit_loop_store`); refused as the missing attribute when the fit recorded no loop.",
+          "note": "lane M-TREES: the member's (iterations, milliseconds) view of its fit words (isolation_forest/isolation_forest_member.mojo `_B_FIT_LOOP_MS`), the Python door's tuple (old door member_isolation_forest_boundary_door `forest_fit_loop_store`); refused as the missing attribute when the fit recorded no loop.",
           "doc": "The number of trees the last fit's loop built and the time in milliseconds the loop took."
         }
       ]

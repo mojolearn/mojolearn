@@ -5,7 +5,6 @@
   "functions": [
     {
       "name": "ordered_sum_gradients",
-      "python": "bindings/mojolearn/parallel_training.py",
       "doc": "Sum gradient shards in their given order: shard zero, then shards 1 .. K-1 added one at a time, element by element with one float32 rounding per add, so the shard order, not the device, decides the bits. Nothing is divided by the shard count. Returns the summed tensors in the order and shapes of the first shard.",
       "signature": ["parts", "*", "device", "shard_tensors"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -24,7 +23,7 @@
       "outputs": [
         {"name": "total", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "list": true, "doc": "The summed tensors as the result fields total_0 .. total_<T-1>, float32, each of its first-shard tensor's shape."}
       ],
-      "note": "The door's checks in its order (bindings/parallel_mlp_native_door.mojo:176-231; its unprefixed words are ValueError): no shard 'ordered reduction needs at least one shard', the first shard's tensors against signed 32-bit indexing 'gradient registry exceeds signed 32-bit kernel indexing', one shard returned as its copies, then 'ordered reduction needs nonempty gradient tensors', each later shard's tensor count 'ordered reduction gradient tensor count mismatch', each tensor's rank and shape against the first shard's 'parallel input has wrong rank' / 'parallel input has wrong shape'; a non-finite input or running total 'mojolearn samba ops: non-finite accumulate parts at flat index i' (training/ordered_gradient_sum_host.mojo, the GPU side's words).",
+      "note": "The door's checks in its order (old door parallel_mlp_native_door; its unprefixed words are ValueError): no shard 'ordered reduction needs at least one shard', the first shard's tensors against signed 32-bit indexing 'gradient registry exceeds signed 32-bit kernel indexing', one shard returned as its copies, then 'ordered reduction needs nonempty gradient tensors', each later shard's tensor count 'ordered reduction gradient tensor count mismatch', each tensor's rank and shape against the first shard's 'parallel input has wrong rank' / 'parallel input has wrong shape'; a non-finite input or running total 'mojolearn samba ops: non-finite accumulate parts at flat index i' (training/ordered_gradient_sum_host.mojo, the GPU side's words).",
       "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
     }
   ]

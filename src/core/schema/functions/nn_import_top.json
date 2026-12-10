@@ -4,7 +4,6 @@
   "functions": [
     {
       "name": "import_model",
-      "python": "bindings/mojolearn/importers/_program.py import_model",
       "doc": "Import an exported ONNX model for native inference: an ImportedProgram with input / output descriptors and run / save methods.",
       "signature": ["source", "*", "shapes", "numeric_mode", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],

@@ -146,7 +146,7 @@ from model_selection.msel_scorer_run import (
     SCORER_ACCURACY, SCORER_POSITIVE_LABEL_ONE, SCORER_POSITIVE_MARKS, SCORER_POSITIVE_ABSENT, SCORER_POSITIVE_KIND,
     SCORER_POSITIVE_MIXED, SCORER_LABEL_NUMBER, SCORER_LABEL_TEXT, SCORER_LABEL_UNREAD,
 )
-from metrics.metrics_exp_rank_run import BRIER_MARK_ZERO, BRIER_MARK_ONE, BRIER_MARK_MINUS_ONE
+from metrics.mcls_common_run import BRIER_MARK_ZERO, BRIER_MARK_ONE, BRIER_MARK_MINUS_ONE  # audit layer-ens: the words leaf
 # a make_scorer specification as `scoring` (lane F8, core/msel_scorer_spec.mojo; audit-p3-f8 MERGE NOTE, applied by
 # audit-p3-e0b: DEPENDS on lane/audit-p3-f8 being merged, which adds that file)
 from model_selection.msel_scorer_spec import msel_scorer_spec_of_handle, msel_scorer_spec_resolve

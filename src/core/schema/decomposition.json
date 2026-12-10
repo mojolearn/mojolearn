@@ -9,7 +9,6 @@
       "sparse": {"rule": "densify"},
       "kind": 0,
       "role": "transformer",
-      "python": "bindings/mojolearn/decomposition.py",
       "doc": "Principal component analysis.",
       "signature": ["n_components", "*", "copy", "whiten", "svd_solver", "tol", "iterated_power", "n_oversamples", "power_iteration_normalizer", "random_state", "numeric_mode", "device"],
       "added_at_import": ["device"],
@@ -26,7 +25,7 @@
         {
           "name": "svd_solver", "type": "enum", "default": "auto", "pack": {"word": 4},
           "spellings": {"auto": 3, "covariance_eigh": 0, "jacobi": 0, "full": 1, "randomized": 2},
-          "note": "lane sparse2 (FOLLOWUPS sparse doubt 'PCA auto stored as 0'): 'auto' is word 4 = 3 (decomposition/decomposition_member.mojo DECOMP_SOLVER_AUTO), as the Python door writes it (bindings/member_decomposition_boundary_door.mojo:878): a dense X fits it as the covariance solver (0), a sparse X takes the CSR rule's 'auto' (`pca_csr_plan` / `pca_csr_exact`: the randomized arm past PCA_CSR_COV_AUTO_WORDS, Python's choice). Was 0, so a very wide sparse X ran the exact covariance arm through C.",
+          "note": "lane sparse2 (FOLLOWUPS sparse doubt 'PCA auto stored as 0'): 'auto' is word 4 = 3 (decomposition/decomposition_member.mojo DECOMP_SOLVER_AUTO), as the Python door writes it (old door member_decomposition_boundary_door): a dense X fits it as the covariance solver (0), a sparse X takes the CSR rule's 'auto' (`pca_csr_plan` / `pca_csr_exact`: the randomized arm past PCA_CSR_COV_AUTO_WORDS, Python's choice). Was 0, so a very wide sparse X ran the exact covariance arm through C.",
           "enum_text": "NotImplementedError: mojolearn PCA: svd_solver={repr} is not implemented; this class runs ('auto', 'covariance_eigh', 'jacobi', 'full', 'randomized'). 'arpack' is scikit-learn's implicitly restarted Lanczos, a third algorithm; accepting the name and running an exact arm would be a silent substitution, which is why this raises (decomposition/NOT_IMPLEMENTED.tsv)",
           "kind_texts": [
             "NotImplementedError: mojolearn PCA: svd_solver={repr} is not implemented; this class runs ('auto', 'covariance_eigh', 'jacobi', 'full', 'randomized'). 'arpack' is scikit-learn's implicitly restarted Lanczos, a third algorithm; accepting the name and running an exact arm would be a silent substitution, which is why this raises (decomposition/NOT_IMPLEMENTED.tsv)",
@@ -113,11 +112,11 @@
         {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]", "sparse": {"rule": "kernel_or_densify", "form": "block", "when": "decomp_fit", "sorted": true}},
         {"name": "inverse_transform", "op": "INVERSE_TRANSFORM", "inputs": ["X:F32[n,c]"], "output": "F32[n,d]"},
         {"name": "get_feature_names_out", "op": "NAMES", "inputs": [], "names": {"attribute": "components_", "axis": 0},
-         "note": "decision (a) (wired by W1C-GEN): the core's names form (op NAMES, no member call): `<class name lower><i>` for i below the attribute's shape[axis], as bindings/feature_names_pack.mojo `_prefixed` (audit-p3-m-xdec S3's rule per class); input_features is checked against n_features_in_ / feature_names_in_ and not used",
+         "note": "decision (a) (wired by W1C-GEN): the core's names form (op NAMES, no member call): `<class name lower><i>` for i below the attribute's shape[axis], as old door feature_names_pack `_prefixed` (audit-p3-m-xdec S3's rule per class); input_features is checked against n_features_in_ / feature_names_in_ and not used",
          "params": [{"name": "input_features", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "list|None", "doc": "Accepted for scikit-learn compatibility: checked against the fitted features, never used."}]}
       ],
       "attributes": [
-        {"name": "input_copied_", "fit_copied": true, "shape": "scalar", "dtype": "U8", "note": "lane P3-M-XDEC: Python's door record (bindings/decomp_inputs_unpack.mojo `decomp_input_copied`), as UMAP's in manifold.json", "doc": "Whether X had to be copied to C-order float32."},
+        {"name": "input_copied_", "fit_copied": true, "shape": "scalar", "dtype": "U8", "note": "lane P3-M-XDEC: Python's door record (old door decomp_inputs_unpack `decomp_input_copied`), as UMAP's in manifold.json", "doc": "Whether X had to be copied to C-order float32."},
         {"name": "components_", "block": "FAMILY", "shape": "[c,d]", "dtype": "F32", "doc": "Principal axes, sorted by decreasing explained variance."},
         {"name": "mean_", "block": "FAMILY+1", "shape": "[d]", "dtype": "F32", "doc": "Per-feature mean of the training data."},
         {"name": "explained_variance_", "block": "FAMILY+2", "shape": "[c]", "dtype": "F32", "doc": "Variance explained by each component."},
@@ -134,7 +133,6 @@
       "sparse": {"rule": "densify"},
       "kind": 1,
       "role": "transformer",
-      "python": "bindings/mojolearn/decomposition.py",
       "doc": "Dimensionality reduction by truncated singular value decomposition.",
       "signature": ["n_components", "*", "algorithm", "n_iter", "n_oversamples", "power_iteration_normalizer", "random_state", "tol", "numeric_mode", "device"],
       "added_at_import": ["device"],
@@ -193,7 +191,7 @@
             {"accept": "spelling", "spellings": {"auto": -1}, "enum_text": "ValueError: invalid literal for int() with base 10: {repr}", "words": {"3": 0, "7": "code"}},
             {"accept": "int", "words": {"3": 1, "7": "value"}}
           ],
-          "note": "FILE FIX given_flag_word 3: word 3 is 0 for 'auto', else 1 (a given n_iter goes to the driver as given, a negative one included: bindings/member_decomposition_boundary_door.mojo:1281-1300); word 7 the iterations.",
+          "note": "FILE FIX given_flag_word 3: word 3 is 0 for 'auto', else 1 (a given n_iter goes to the driver as given, a negative one included: old door member_decomposition_boundary_door); word 7 the iterations.",
           "kind_texts": ["", "", "", "", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"],
           "stage": "fit_data", "value": "int|str",
           "doc": "Power iterations for 'randomized'."
@@ -226,11 +224,11 @@
         {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]", "sparse": {"rule": "kernel_or_densify", "form": "block", "when": "decomp_fit", "sorted": true}},
         {"name": "inverse_transform", "op": "INVERSE_TRANSFORM", "inputs": ["X:F32[n,c]"], "output": "F32[n,d]"},
         {"name": "get_feature_names_out", "op": "NAMES", "inputs": [], "names": {"attribute": "components_", "axis": 0},
-         "note": "decision (a) (wired by W1C-GEN): the core's names form (op NAMES, no member call): `<class name lower><i>` for i below the attribute's shape[axis], as bindings/feature_names_pack.mojo `_prefixed` (audit-p3-m-xdec S3's rule per class); input_features is checked against n_features_in_ / feature_names_in_ and not used",
+         "note": "decision (a) (wired by W1C-GEN): the core's names form (op NAMES, no member call): `<class name lower><i>` for i below the attribute's shape[axis], as old door feature_names_pack `_prefixed` (audit-p3-m-xdec S3's rule per class); input_features is checked against n_features_in_ / feature_names_in_ and not used",
          "params": [{"name": "input_features", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "list|None", "doc": "Accepted for scikit-learn compatibility: checked against the fitted features, never used."}]}
       ],
       "attributes": [
-        {"name": "input_copied_", "fit_copied": true, "shape": "scalar", "dtype": "U8", "note": "lane P3-M-XDEC: Python's door record (bindings/decomp_inputs_unpack.mojo `decomp_input_copied`), as UMAP's in manifold.json", "doc": "Whether X had to be copied to C-order float32."},
+        {"name": "input_copied_", "fit_copied": true, "shape": "scalar", "dtype": "U8", "note": "lane P3-M-XDEC: Python's door record (old door decomp_inputs_unpack `decomp_input_copied`), as UMAP's in manifold.json", "doc": "Whether X had to be copied to C-order float32."},
         {"name": "components_", "block": "FAMILY", "shape": "[c,d]", "dtype": "F32", "doc": "Right singular vectors."},
         {"name": "explained_variance_", "block": "FAMILY+2", "shape": "[c]", "dtype": "F32", "doc": "Variance of each transformed column."},
         {"name": "explained_variance_ratio_", "block": "FAMILY+3", "shape": "[c]", "dtype": "F32", "doc": "`explained_variance_` divided by the total variance of `X`."},

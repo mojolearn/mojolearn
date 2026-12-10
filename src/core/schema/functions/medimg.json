@@ -1,10 +1,10 @@
 {
   "module": "medimg",
   "source": "lane P3-F4 FN-SIGNAL (2026-12-06), docs/plans/C_LIBRARY_PASS3_SPEC.md section 4 and row F4 of 7.1: the 21 public functions of mojolearn.medimg (bindings/mojolearn/medimg.py __all__) through the generic C function call, every one SERVED by the typed entry medimg/fn_entry.mojo (bindings/medimg_door.mojo's sequence, moved into core) on the column's medimg table mojolearn.medimg.v1. Rewritten by audit P3-F4 onto the function surface's settled mechanisms (~/mojolearn-evidence/briefs-20261206/audit-p3-f3b-RESULT.md SN1 rank_pack + extents_pack and \"[...]\", SN2 entry_result with \"entry\": true outputs, SN5 none_flag_word; audit-p3-f3a D1 and F9 SN5 / F6b SN-U8IN for uint8).",
-  "note": "Every array is cast once to C-order float32 by the call from float64, int32, int64 or uint8 (the door's admission casts any numeric array; uint8 needs audit-p3-f6b SN-U8IN and the unsigned cast kind). A value Python reads as one number OR a sequence (spacing, origin, offset) is a union whose form word says which kind the caller gave: the value's kind decides, never its length. A value Python itself reads as a one-item sequence when given one number (shrink_factors, smoothing_sigmas, standard_deviations, output_shape: bindings/medimg_door.mojo `_mi_items`) keeps scalar_as_list. Every output is a field of the RESULT the entry mints, in Python's dtype: the masks (largest component, fill holes, erosion, dilation, opening, closing) uint8 0 / 1; label's labels int64 and, with return_num=True, 'num' (rank-0 int64); register_rigid / register_affine three fields: matrix, offset, metric_values.",
+  "note": "Every array is cast once to C-order float32 by the call from float64, int32, int64 or uint8 (the door's admission casts any numeric array; uint8 needs audit-p3-f6b SN-U8IN and the unsigned cast kind). A value Python reads as one number OR a sequence (spacing, origin, offset) is a union whose form word says which kind the caller gave: the value's kind decides, never its length. A value Python itself reads as a one-item sequence when given one number (shrink_factors, smoothing_sigmas, standard_deviations, output_shape: old door medimg_door `_mi_items`) keeps scalar_as_list. Every output is a field of the RESULT the entry mints, in Python's dtype: the masks (largest component, fill holes, erosion, dilation, opening, closing) uint8 0 / 1; label's labels int64 and, with return_num=True, 'num' (rank-0 int64); register_rigid / register_affine three fields: matrix, offset, metric_values.",
   "functions": [
     {
-      "name": "compute_dice", "python": "bindings/mojolearn/medimg.py",
+      "name": "compute_dice",
       "doc": "Dice coefficient per batch item and class of one-hot segmentations (monai.metrics.compute_dice).",
       "signature": ["y_pred", "y", "include_background", "ignore_empty", "num_classes", "*", "numeric_mode", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -25,7 +25,7 @@
       "conformance": {"refusal": {"param": "num_classes", "kind": "int", "value": 3, "text": "NotImplementedError: mojolearn.medimg.compute_dice: num_classes (a label-map y_pred) is not supported; pass one-hot arrays (mojolearn.adapters.medimage.one_hot makes them from label maps)"}}
     },
     {
-      "name": "compute_iou", "python": "bindings/mojolearn/medimg.py",
+      "name": "compute_iou",
       "doc": "Intersection over union per batch item and class (monai.metrics.compute_iou).",
       "signature": ["y_pred", "y", "include_background", "ignore_empty", "*", "numeric_mode", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -45,7 +45,7 @@
       "conformance": {"refusal": {"param": "ignore_empty", "kind": "None", "value": null, "text": "TypeError: mojolearn.medimg.compute_iou: ignore_empty must be True or False, got NoneType"}}
     },
     {
-      "name": "get_confusion_matrix", "python": "bindings/mojolearn/medimg.py",
+      "name": "get_confusion_matrix",
       "doc": "Per batch item and class [tp, fp, tn, fn] counts of one-hot segmentations (monai.metrics.get_confusion_matrix).",
       "signature": ["y_pred", "y", "include_background", "*", "numeric_mode", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -64,7 +64,7 @@
       "conformance": {"refusal": {"param": "include_background", "kind": "str", "value": "yes", "text": "TypeError: mojolearn.medimg.get_confusion_matrix: include_background must be True or False, got str"}}
     },
     {
-      "name": "compute_confusion_matrix_metric", "python": "bindings/mojolearn/medimg.py",
+      "name": "compute_confusion_matrix_metric",
       "doc": "A rate of a confusion matrix whose last axis is [tp, fp, tn, fn] (monai.metrics.compute_confusion_matrix_metric).",
       "signature": ["metric_name", "confusion_matrix", "*", "numeric_mode", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -83,7 +83,7 @@
       "conformance": {"refusal": {"param": "metric_name", "kind": "int", "value": 1, "text": "TypeError: mojolearn.medimg.compute_confusion_matrix_metric: metric_name must be a string, got int"}}
     },
     {
-      "name": "compute_volume_similarity", "python": "bindings/mojolearn/medimg.py",
+      "name": "compute_volume_similarity",
       "doc": "Volume similarity per batch item and class (SimpleITK LabelOverlapMeasuresImageFilter's VolumeSimilarity, y_pred the source).",
       "signature": ["y_pred", "y", "include_background", "*", "numeric_mode", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -102,7 +102,7 @@
       "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
     },
     {
-      "name": "compute_hausdorff_distance", "python": "bindings/mojolearn/medimg.py",
+      "name": "compute_hausdorff_distance",
       "doc": "Hausdorff distance between the surfaces of prediction and ground truth (monai.metrics.compute_hausdorff_distance).",
       "signature": ["y_pred", "y", "include_background", "distance_metric", "percentile", "directed", "spacing", "*", "numeric_mode", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -126,7 +126,7 @@
       "conformance": {"refusal": {"param": "distance_metric", "kind": "str", "value": "manhattan", "text": "ValueError: mojolearn.medimg.compute_hausdorff_distance: distance_metric must be 'euclidean', 'chessboard' or 'taxicab', got 'manhattan'"}}
     },
     {
-      "name": "compute_average_surface_distance", "python": "bindings/mojolearn/medimg.py",
+      "name": "compute_average_surface_distance",
       "doc": "Average surface distance from the prediction to the ground truth (monai.metrics.compute_average_surface_distance).",
       "signature": ["y_pred", "y", "include_background", "symmetric", "distance_metric", "spacing", "*", "numeric_mode", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -149,7 +149,7 @@
       "conformance": {"refusal": {"param": "symmetric", "kind": "None", "value": null, "text": "TypeError: mojolearn.medimg.compute_average_surface_distance: symmetric must be True or False, got NoneType"}}
     },
     {
-      "name": "label", "python": "bindings/mojolearn/medimg.py",
+      "name": "label",
       "doc": "Connected-component labelling (skimage.measure.label): int64 labels and the number of components.",
       "signature": ["label_image", "background", "return_num", "connectivity", "*", "numeric_mode", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -172,7 +172,7 @@
       "conformance": {"refusal": {"param": "connectivity", "kind": "float", "value": 1.0, "text": "TypeError: mojolearn.medimg.label: connectivity must be an int, got float"}}
     },
     {
-      "name": "region_sizes", "python": "bindings/mojolearn/medimg.py",
+      "name": "region_sizes",
       "doc": "The voxel count of every label 0 .. max of a label image.",
       "signature": ["label_image", "*", "numeric_mode", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -189,7 +189,7 @@
       "conformance": {"refusal": {"param": "device", "kind": "int", "value": 0, "text": "ValueError: device must be 'gpu', 'cpu' or None, got 0"}}
     },
     {
-      "name": "get_largest_connected_component_mask", "python": "bindings/mojolearn/medimg.py",
+      "name": "get_largest_connected_component_mask",
       "doc": "The mask of the largest connected component(s) (monai get_largest_connected_component_mask).",
       "signature": ["img", "connectivity", "num_components", "*", "numeric_mode", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -208,7 +208,7 @@
       "conformance": {"refusal": {"param": "num_components", "kind": "None", "value": null, "text": "TypeError: mojolearn.medimg.get_largest_connected_component_mask: num_components must be an int, got NoneType"}}
     },
     {
-      "name": "binary_fill_holes", "python": "bindings/mojolearn/medimg.py",
+      "name": "binary_fill_holes",
       "doc": "Fill the holes of a binary image (scipy.ndimage.binary_fill_holes).",
       "signature": ["input", "structure", "output", "origin", "*", "numeric_mode", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -229,7 +229,7 @@
       "conformance": {"refusal": {"param": "output", "kind": "int", "value": 1, "text": "NotImplementedError: mojolearn.medimg.binary_fill_holes: output is not supported (leave it at its default)"}}
     },
     {
-      "name": "binary_erosion", "python": "bindings/mojolearn/medimg.py",
+      "name": "binary_erosion",
       "doc": "Binary erosion (scipy.ndimage.binary_erosion).",
       "signature": ["input", "structure", "iterations", "mask", "output", "border_value", "origin", "brute_force", "*", "numeric_mode", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -254,7 +254,7 @@
       "conformance": {"refusal": {"param": "iterations", "kind": "float", "value": 1.0, "text": "TypeError: mojolearn.medimg.binary_erosion: iterations must be an int, got float"}}
     },
     {
-      "name": "binary_dilation", "python": "bindings/mojolearn/medimg.py",
+      "name": "binary_dilation",
       "doc": "Binary dilation (scipy.ndimage.binary_dilation).",
       "signature": ["input", "structure", "iterations", "mask", "output", "border_value", "origin", "brute_force", "*", "numeric_mode", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -279,7 +279,7 @@
       "conformance": {"refusal": {"param": "mask", "kind": "int", "value": 1, "text": "NotImplementedError: mojolearn.medimg.binary_dilation: mask is not supported (leave it at its default)"}}
     },
     {
-      "name": "binary_opening", "python": "bindings/mojolearn/medimg.py",
+      "name": "binary_opening",
       "doc": "Binary opening (scipy.ndimage.binary_opening): iterations erosions, then as many dilations.",
       "signature": ["input", "structure", "iterations", "output", "origin", "mask", "border_value", "brute_force", "*", "numeric_mode", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -304,7 +304,7 @@
       "conformance": {"refusal": {"param": "origin", "kind": "str", "value": "0", "text": "TypeError: mojolearn.medimg.binary_opening: origin must be a real number, got str"}}
     },
     {
-      "name": "binary_closing", "python": "bindings/mojolearn/medimg.py",
+      "name": "binary_closing",
       "doc": "Binary closing (scipy.ndimage.binary_closing): iterations dilations, then as many erosions.",
       "signature": ["input", "structure", "iterations", "output", "origin", "mask", "border_value", "brute_force", "*", "numeric_mode", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -329,7 +329,7 @@
       "conformance": {"refusal": {"param": "border_value", "kind": "None", "value": null, "text": "TypeError: mojolearn.medimg.binary_closing: border_value must be True or False, got NoneType"}, "verify": {"note": "lane coverage (2026-12-08): the core verify's lane, a 5 x 5 mask with a one-voxel hole closed by the face cross (one iteration)", "arrays": [{"key": "input", "dtype": "F32", "rows": 5, "cols": 5, "data": [0, 0, 0, 0, 0, 0, 1, 1, 1, 0, 0, 1, 0, 1, 0, 0, 1, 1, 1, 0, 0, 0, 0, 0, 0]}]}}
     },
     {
-      "name": "register_rigid", "python": "bindings/mojolearn/medimg.py",
+      "name": "register_rigid",
       "doc": "Rigid registration: the rotation and translation that best map fixed onto moving (multi-resolution gradient descent).",
       "signature": ["fixed", "moving", "metric", "learning_rate", "number_of_iterations", "shrink_factors", "smoothing_sigmas", "*", "numeric_mode", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -357,7 +357,7 @@
       "conformance": {"refusal": {"param": "metric", "kind": "str", "value": "mattes", "text": "ValueError: mojolearn.medimg.register_rigid: metric must be 'mean_squares' or 'correlation', got 'mattes'"}, "verify": {"note": "lane coverage (2026-12-08): the core verify's lane, an 8 x 8 blob and its copy one pixel right, one level (shrink 1, no smoothing), five steps of 0.1", "values": [{"key": "learning_rate", "kind": "float", "number": 0.1}, {"key": "number_of_iterations", "kind": "int", "integer": 5}, {"key": "shrink_factors", "kind": "numbers", "tuple": [1]}, {"key": "smoothing_sigmas", "kind": "numbers", "tuple": [0.0]}], "arrays": [{"key": "fixed", "dtype": "F32", "rows": 8, "cols": 8, "data": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 1, 2, 2, 1, 0, 0, 0, 0, 1, 2, 3, 2, 1, 0, 0, 0, 0, 1, 2, 1, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]}, {"key": "moving", "dtype": "F32", "rows": 8, "cols": 8, "data": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 1, 2, 2, 1, 0, 0, 0, 0, 1, 2, 3, 2, 1, 0, 0, 0, 0, 1, 2, 1, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]}]}}
     },
     {
-      "name": "register_affine", "python": "bindings/mojolearn/medimg.py",
+      "name": "register_affine",
       "doc": "Affine registration: the matrix and translation that best map fixed onto moving.",
       "signature": ["fixed", "moving", "metric", "learning_rate", "number_of_iterations", "shrink_factors", "smoothing_sigmas", "*", "numeric_mode", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -385,7 +385,7 @@
       "conformance": {"refusal": {"param": "learning_rate", "kind": "str", "value": "fast", "text": "TypeError: mojolearn.medimg.register_affine: learning_rate must be a real number, got str"}, "verify": {"note": "lane coverage (2026-12-08): the core verify's lane, register_rigid's lane images (an 8 x 8 blob and its copy one pixel right), one level, five steps of 0.1", "values": [{"key": "learning_rate", "kind": "float", "number": 0.1}, {"key": "number_of_iterations", "kind": "int", "integer": 5}, {"key": "shrink_factors", "kind": "numbers", "tuple": [1]}, {"key": "smoothing_sigmas", "kind": "numbers", "tuple": [0.0]}], "arrays": [{"key": "fixed", "dtype": "F32", "rows": 8, "cols": 8, "data": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 1, 2, 2, 1, 0, 0, 0, 0, 1, 2, 3, 2, 1, 0, 0, 0, 0, 1, 2, 1, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]}, {"key": "moving", "dtype": "F32", "rows": 8, "cols": 8, "data": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 1, 2, 2, 1, 0, 0, 0, 0, 1, 2, 3, 2, 1, 0, 0, 0, 0, 1, 2, 1, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]}]}}
     },
     {
-      "name": "demons_registration", "python": "bindings/mojolearn/medimg.py",
+      "name": "demons_registration",
       "doc": "Deformable registration by Thirion's demons (SimpleITK DemonsRegistrationFilter): the displacement field.",
       "signature": ["fixed", "moving", "number_of_iterations", "standard_deviations", "initial_displacement_field", "*", "numeric_mode", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -407,7 +407,7 @@
       "conformance": {"refusal": {"param": "number_of_iterations", "kind": "float", "value": 10.0, "text": "TypeError: mojolearn.medimg.demons_registration: number_of_iterations must be an int, got float"}, "verify": {"note": "lane coverage (2026-12-08): the core verify's lane, a 1-D bump and its copy one sample right, three demons iterations, sigma 1", "values": [{"key": "number_of_iterations", "kind": "int", "integer": 3}], "arrays": [{"key": "fixed", "dtype": "F32", "rows": 8, "cols": 0, "data": [0, 0, 1, 3, 2, 0, 0, 0]}, {"key": "moving", "dtype": "F32", "rows": 8, "cols": 0, "data": [0, 0, 0, 1, 3, 2, 0, 0]}]}}
     },
     {
-      "name": "affine_transform", "python": "bindings/mojolearn/medimg.py",
+      "name": "affine_transform",
       "doc": "Apply an affine transform (scipy.ndimage.affine_transform): output voxel o reads the input at matrix @ o + offset.",
       "signature": ["input", "matrix", "offset", "output_shape", "output", "order", "mode", "cval", "prefilter", "*", "numeric_mode", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -433,7 +433,7 @@
       "conformance": {"refusal": {"param": "mode", "kind": "str", "value": "edge", "text": "RuntimeError: mojolearn.medimg.affine_transform: boundary mode not supported: edge"}}
     },
     {
-      "name": "warp", "python": "bindings/mojolearn/medimg.py",
+      "name": "warp",
       "doc": "Resample an image along a displacement field (output voxel o reads the image at o + field[:, o]).",
       "signature": ["image", "displacement_field", "order", "mode", "cval", "prefilter", "*", "numeric_mode", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -455,7 +455,7 @@
       "conformance": {"refusal": {"param": "prefilter", "kind": "str", "value": "no", "text": "TypeError: mojolearn.medimg.warp: prefilter must be True or False, got str"}}
     },
     {
-      "name": "compose_displacement_fields", "python": "bindings/mojolearn/medimg.py",
+      "name": "compose_displacement_fields",
       "doc": "Compose two displacement fields: first, then second.",
       "signature": ["first", "second", "*", "numeric_mode", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],

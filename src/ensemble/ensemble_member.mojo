@@ -326,7 +326,7 @@ from xtrees.trees_meta_run import meta_binary_column_check
 from x_prep.meta_iterimp_run import (
     MetaIterImpFitBox, MetaIterImpApplyBox, MetaIterImpOut, META_ITERIMP_BOX, meta_iterimp_fit, meta_iterimp_transform,
 )
-from x_prep.iterimp_run import IterImpHeldStep
+from core.meta_iterimp_words import IterImpHeldStep  # audit layer-ens: moved from x_prep/iterimp_run.mojo (rule b)
 from x_prep.iterimp_native_runner import iterimp_words_free
 from xtrees.trees_meta_vote_run import (
     VoteMember, VoteRows, vote_codes_run, vote_soft_run, vote_regress_run, vote_transform_run, stack_place_run,

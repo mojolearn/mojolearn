@@ -1,11 +1,10 @@
 {
   "module": "manifold",
   "source": "lane P3-F7 FN-GRAPH (2026-12-06), docs/plans/C_LIBRARY_PASS3_SPEC.md section 4 and row F7 of 7.1: the 2 public functions of mojolearn.manifold (spectral_embedding, diffusion_pseudotime: bindings/mojolearn/_spectral_impl.py) through the generic C function call, on the typed entry spectral/fn_entry.mojo.",
-  "note": "spectral_embedding runs the SpectralEmbedding member (family SPECTRAL 30, kind 1) as the Python function does (bindings/member_spectral_boundary_door.mojo `se_public_function`); its parameter texts are the class's validator's (core/schema/spectral.json SpectralEmbedding, bindings/cfb_spectral_admit_unpack.mojo `_se_validate_options`). diffusion_pseudotime takes the fitted DiffusionMap as a C state handle (MOJOLEARN_VALUE_ESTIMATOR, spec 3.3) and runs where the map lives (this library).",
+  "note": "spectral_embedding runs the SpectralEmbedding member (family SPECTRAL 30, kind 1) as the Python function does (old door member_spectral_boundary_door `se_public_function`); its parameter texts are the class's validator's (core/schema/spectral.json SpectralEmbedding, old door cfb_spectral_admit_unpack `_se_validate_options`). diffusion_pseudotime takes the fitted DiffusionMap as a C state handle (MOJOLEARN_VALUE_ESTIMATOR, spec 3.3) and runs where the map lives (this library).",
   "functions": [
     {
       "name": "spectral_embedding",
-      "python": "bindings/mojolearn/_spectral_impl.py",
       "doc": "Spectral embedding of a dataset or affinity matrix as a function (cuML's manifold.spectral_embedding; SpectralEmbedding(...).fit_transform(A) with the two switches the class fixes).",
       "signature": ["A", "*", "n_components", "affinity", "random_state", "n_neighbors", "norm_laplacian", "drop_first", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -31,7 +30,6 @@
     },
     {
       "name": "diffusion_pseudotime",
-      "python": "bindings/mojolearn/_spectral_impl.py",
       "doc": "Diffusion pseudotime of every node of a fitted DiffusionMap relative to a root (Scanpy's tl.dpt without branching): 0 at the root, 1 at the farthest node.",
       "signature": ["diffmap", "root", "*", "n_dcs", "n_branchings", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],

@@ -11,7 +11,6 @@
       "conformance_verify": {"construct": {"in_channels": 2, "out_channels": 3, "kernel_size": 3, "padding": 1}, "fit": false, "calls": [{"method": "forward", "arrays": [{"name": "x", "shape": [2, 2, 5, 5], "fill": "ramp"}], "digest": true}]},
       "kind": 0,
       "role": "transformer",
-      "python": "bindings/mojolearn/_cnn_layers.py",
       "doc": "2-D convolution layer, as PyTorch's nn.Conv2d.",
       "signature": ["in_channels", "out_channels", "kernel_size", "stride", "padding", "dilation", "groups", "bias", "padding_mode", "random_state", "input_shape", "numeric_mode", "device"],
       "words": 21,
@@ -55,7 +54,7 @@
         {"name": "in_channels", "block": "SCALARS", "at": 0, "shape": "scalar", "dtype": "F64", "doc": "Channels of the input."},
         {"name": "out_channels", "block": "SCALARS", "at": 1, "shape": "scalar", "dtype": "F64", "doc": "Channels of the output."},
         {"name": "groups", "block": "SCALARS", "at": 12, "shape": "scalar", "dtype": "F64", "doc": "Channel groups."},
-        {"name": "kernel_size", "container": "tuple", "item_types": ["int"], "block": "FAMILY+41", "shape": "[2]", "dtype": "F64", "as": "I64", "doc": "The window as a pair (height, width).", "note": "lane parity-large-c (G18, Andrew 2026-12-08: origin/main's normalized config restored, produced by the core): x_cnn/nn_cnn_layer_member.mojo NN_CNN_B_KERNEL_SIZE, by name (origin/main bindings/xcnn_conv_native_door.mojo:193). Python's form is a tuple of ints: WIRING (the parity-wiring tuple attribute form)."},
+        {"name": "kernel_size", "container": "tuple", "item_types": ["int"], "block": "FAMILY+41", "shape": "[2]", "dtype": "F64", "as": "I64", "doc": "The window as a pair (height, width).", "note": "lane parity-large-c (G18, Andrew 2026-12-08: origin/main's normalized config restored, produced by the core): x_cnn/nn_cnn_layer_member.mojo NN_CNN_B_KERNEL_SIZE, by name (origin/main old door xcnn_conv_native_door). Python's form is a tuple of ints: WIRING (the parity-wiring tuple attribute form)."},
         {"name": "stride", "container": "tuple", "item_types": ["int"], "block": "FAMILY+42", "shape": "[2]", "dtype": "F64", "as": "I64", "doc": "The step between windows as a pair.", "note": "lane parity-large-c (G18): NN_CNN_B_STRIDE (xcnn_conv_native_door.mojo:194), as kernel_size."},
         {"name": "dilation", "container": "tuple", "item_types": ["int"], "block": "FAMILY+43", "shape": "[2]", "dtype": "F64", "as": "I64", "doc": "The spacing between kernel taps as a pair.", "note": "lane parity-large-c (G18): NN_CNN_B_DILATION (xcnn_conv_native_door.mojo:195), as kernel_size."},
         {"name": "padding", "container": "tuple", "item_types": ["int"], "block": "FAMILY+44", "when_word": {"at": 19, "in": [0]}, "shape": "[2]", "dtype": "F64", "as": "I64", "doc": "The padding as a pair (height, width) when given as sizes; 'same' or 'valid' as given.", "note": "lane parity-large-c (G18): NN_CNN_B_PADDING, (pads top, left) as the old door's tuple (xcnn_conv_native_door.mojo:186, :198); padding given as text ('same' / 'valid', NEW word 19 nonzero) is the old door's string as given: the constructor parameter's value (WIRING: the adapter answers the parameter when the attribute's when_word is false)."},
@@ -70,7 +69,6 @@
       "conformance_verify": {"construct": {"in_channels": 2, "out_channels": 3, "kernel_size": 3, "padding": "same"}, "fit": false, "calls": [{"method": "forward", "arrays": [{"name": "x", "shape": [2, 2, 8], "fill": "ramp"}], "digest": true}]},
       "kind": 1,
       "role": "transformer",
-      "python": "bindings/mojolearn/_cnn_layers.py",
       "doc": "1-D convolution layer, as PyTorch's nn.Conv1d.",
       "signature": ["in_channels", "out_channels", "kernel_size", "stride", "padding", "dilation", "groups", "bias", "padding_mode", "random_state", "input_shape", "numeric_mode", "device"],
       "words": 21,
@@ -130,7 +128,6 @@
       "conformance_verify": {"construct": {"kernel_size": 2}, "fit": false, "calls": [{"method": "forward", "arrays": [{"name": "x", "shape": [2, 3, 4, 4], "fill": "ramp"}], "digest": true}]},
       "kind": 2,
       "role": "transformer",
-      "python": "bindings/mojolearn/_cnn_layers.py",
       "doc": "2-D max pooling layer, as PyTorch's nn.MaxPool2d.",
       "init_from": "_Pool2d",
       "signature": ["kernel_size", "stride", "padding", "dilation", "ceil_mode", "count_include_pad", "input_shape", "numeric_mode", "device"],
@@ -155,11 +152,11 @@
         {"name": "backward_tensor", "op": "PREDICT", "query": 14, "python_name": "backward", "admit": "x_cnn/nn_cnn_layer_member.mojo nn_layer_family_member_v2", "params": [{"name": "grad_out", "type": "tensor", "what": "grad_out", "required": true, "default": null, "stage": "call", "value": "int", "doc": "A tensor id of `session`, the forward output's shape."}, {"name": "session", "c_added": "grad_out", "type": "estimator", "family": "NN_SESSION", "kinds": ["Session"], "fitted": "borrow", "default": null, "keyword_only": true, "kind_texts": ["TypeError: session must be a mojolearn.ops.Session", "TypeError: session must be a mojolearn.ops.Session", "TypeError: session must be a mojolearn.ops.Session", "TypeError: session must be a mojolearn.ops.Session", ""], "stage": "call", "value": "estimator|None", "doc": "The ops.Session that holds grad_out."}], "outputs": [{"name": "dx", "kind": "tensor"}], "note": "lane leftovers3: Python's backward of a DeviceTensor grad_out (x_cnn/nn_cnn_layers.mojo backward_ext); dx a new tensor of the session"},
         {"name": "transform", "op": "PREDICT", "query": 2, "admit": "x_cnn/nn_cnn_layer_member.mojo nn_layer_family_member_v2", "arrays": [{"name": "X", "dtypes": ["F32", "F64", "F16", "I32", "I64", "I8", "U8", "U32"], "rank": [2, 4]}], "params": [], "outputs": [{"name": "result", "kind": "data", "dtype": "F32", "rank": [2, 2]}]},
         {"name": "fit", "op": "PREDICT", "query": 3, "admit": "x_cnn/nn_cnn_layer_member.mojo nn_layer_family_member_v2", "arrays": [{"name": "X", "dtypes": ["F32", "F64", "F16", "I32", "I64", "I8", "U8", "U32"], "rank": [0, 8]}, {"name": "y", "dtypes": ["F32", "F64", "I32", "I64"], "rank": [0, 8], "optional": true}], "params": [], "outputs": [{"name": "self", "kind": "self"}]},
-        {"name": "set_indices", "op": "PREDICT", "query": 15, "admit": "x_cnn/nn_cnn_layer_member.mojo nn_layer_family_member_v2", "python_property_setter": "indices_", "arrays": [{"name": "value", "dtypes": ["I32"], "rank": [2, 2]}], "params": [], "outputs": [{"name": "none", "kind": "none"}], "doc": "Replace the winners of the last forward (indices_ = value): int32 of indices_'s shape; the backward routes the gradient through them.", "note": "lane fault-arms (2026-12-09; property row 33, the old setter bindings/mojolearn/_cnn_layers.py :265 at e8b04101e1^): x_cnn/nn_cnn_layer_member.mojo NN_CNN_Q_SET_INDICES, `_set_pool_indices` (the one body of this query and of the indices_ block IMPORT)."}
+        {"name": "set_indices", "op": "PREDICT", "query": 15, "admit": "x_cnn/nn_cnn_layer_member.mojo nn_layer_family_member_v2", "python_property_setter": "indices_", "arrays": [{"name": "value", "dtypes": ["I32"], "rank": [2, 2]}], "params": [], "outputs": [{"name": "none", "kind": "none"}], "doc": "Replace the winners of the last forward (indices_ = value): int32 of indices_'s shape; the backward routes the gradient through them.", "note": "lane fault-arms (2026-12-09; property row 33, the old setter old mojolearn._cnn_layers :265 at e8b04101e1^): x_cnn/nn_cnn_layer_member.mojo NN_CNN_Q_SET_INDICES, `_set_pool_indices` (the one body of this query and of the indices_ block IMPORT)."}
       ],
       "attributes": [
         {"name": "indices_", "block": "FAMILY", "shape_block": "FAMILY+50", "shape": "[n,c*oh*ow]", "dtype": "I32", "doc": "The flat h * W + w of each winner of the last forward; None before one."},
-        {"name": "kernel_size", "container": "tuple", "item_types": ["int"], "block": "FAMILY+41", "shape": "[2]", "dtype": "F64", "as": "I64", "doc": "The window as a pair (height, width).", "note": "lane parity-large-c (G18, Andrew 2026-12-08: origin/main's normalized config restored, produced by the core): x_cnn/nn_cnn_layer_member.mojo NN_CNN_B_KERNEL_SIZE, by name (origin/main bindings/xcnn_pool_native_door.mojo:461, :476 `_pool_pair`). Python's form is a tuple of ints: WIRING (the parity-wiring tuple attribute form)."},
+        {"name": "kernel_size", "container": "tuple", "item_types": ["int"], "block": "FAMILY+41", "shape": "[2]", "dtype": "F64", "as": "I64", "doc": "The window as a pair (height, width).", "note": "lane parity-large-c (G18, Andrew 2026-12-08: origin/main's normalized config restored, produced by the core): x_cnn/nn_cnn_layer_member.mojo NN_CNN_B_KERNEL_SIZE, by name (origin/main old door xcnn_pool_native_door, :476 `_pool_pair`). Python's form is a tuple of ints: WIRING (the parity-wiring tuple attribute form)."},
         {"name": "stride", "container": "tuple", "item_types": ["int"], "block": "FAMILY+42", "shape": "[2]", "dtype": "F64", "as": "I64", "doc": "The step between windows as a pair (kernel_size when None was given).", "note": "lane parity-large-c (G18): NN_CNN_B_STRIDE, as kernel_size."},
         {"name": "padding", "container": "tuple", "item_types": ["int"], "block": "FAMILY+44", "shape": "[2]", "dtype": "F64", "as": "I64", "doc": "The padding as a pair.", "note": "lane parity-large-c (G18): NN_CNN_B_PADDING, as kernel_size."},
         {"name": "dilation", "container": "tuple", "item_types": ["int"], "block": "FAMILY+43", "shape": "[2]", "dtype": "F64", "as": "I64", "doc": "The spacing between window taps as a pair.", "note": "lane parity-large-c (G18): NN_CNN_B_DILATION, as kernel_size."}
@@ -172,7 +169,6 @@
       "conformance_verify": {"construct": {"kernel_size": 2}, "fit": false, "calls": [{"method": "forward", "arrays": [{"name": "x", "shape": [2, 3, 4, 4], "fill": "ramp"}], "digest": true}]},
       "kind": 3,
       "role": "transformer",
-      "python": "bindings/mojolearn/_cnn_layers.py",
       "doc": "2-D average pooling layer, as PyTorch's nn.AvgPool2d.",
       "signature": ["kernel_size", "stride", "padding", "ceil_mode", "count_include_pad", "divisor_override", "input_shape", "numeric_mode", "device"],
       "words": 13,
@@ -198,7 +194,7 @@
         {"name": "fit", "op": "PREDICT", "query": 3, "admit": "x_cnn/nn_cnn_layer_member.mojo nn_layer_family_member_v2", "arrays": [{"name": "X", "dtypes": ["F32", "F64", "F16", "I32", "I64", "I8", "U8", "U32"], "rank": [0, 8]}, {"name": "y", "dtypes": ["F32", "F64", "I32", "I64"], "rank": [0, 8], "optional": true}], "params": [], "outputs": [{"name": "self", "kind": "self"}]}
       ],
       "attributes": [
-        {"name": "kernel_size", "container": "tuple", "item_types": ["int"], "block": "FAMILY+41", "shape": "[2]", "dtype": "F64", "as": "I64", "doc": "The window as a pair (height, width).", "note": "lane parity-large-c (G18, Andrew 2026-12-08: origin/main's normalized config restored, produced by the core): x_cnn/nn_cnn_layer_member.mojo NN_CNN_B_KERNEL_SIZE, by name (origin/main bindings/xcnn_pool_native_door.mojo:461, :476 `_pool_pair`). Python's form is a tuple of ints: WIRING (the parity-wiring tuple attribute form)."},
+        {"name": "kernel_size", "container": "tuple", "item_types": ["int"], "block": "FAMILY+41", "shape": "[2]", "dtype": "F64", "as": "I64", "doc": "The window as a pair (height, width).", "note": "lane parity-large-c (G18, Andrew 2026-12-08: origin/main's normalized config restored, produced by the core): x_cnn/nn_cnn_layer_member.mojo NN_CNN_B_KERNEL_SIZE, by name (origin/main old door xcnn_pool_native_door, :476 `_pool_pair`). Python's form is a tuple of ints: WIRING (the parity-wiring tuple attribute form)."},
         {"name": "stride", "container": "tuple", "item_types": ["int"], "block": "FAMILY+42", "shape": "[2]", "dtype": "F64", "as": "I64", "doc": "The step between windows as a pair (kernel_size when None was given).", "note": "lane parity-large-c (G18): NN_CNN_B_STRIDE (xcnn_pool_native_door.mojo:462, :477), as kernel_size."},
         {"name": "padding", "container": "tuple", "item_types": ["int"], "block": "FAMILY+44", "shape": "[2]", "dtype": "F64", "as": "I64", "doc": "The padding as a pair.", "note": "lane parity-large-c (G18): NN_CNN_B_PADDING (xcnn_pool_native_door.mojo:463, :478), as kernel_size."},
         {"name": "dilation", "container": "tuple", "item_types": ["int"], "block": "FAMILY+43", "shape": "[2]", "dtype": "F64", "as": "I64", "doc": "The spacing between window taps as a pair (1, 1).", "note": "lane parity-large-c (G18): NN_CNN_B_DILATION (the class's constant dilation 1, xcnn_pool_native_door.mojo:464, :479), as kernel_size."}
@@ -211,7 +207,6 @@
       "conformance_verify": {"construct": {"kernel_size": 2}, "fit": false, "calls": [{"method": "forward", "arrays": [{"name": "x", "shape": [2, 3, 8], "fill": "ramp"}], "digest": true}]},
       "kind": 4,
       "role": "transformer",
-      "python": "bindings/mojolearn/_cnn_layers.py",
       "doc": "1-D max pooling layer, as PyTorch's nn.MaxPool1d.",
       "signature": ["kernel_size", "stride", "padding", "dilation", "ceil_mode", "input_shape", "numeric_mode", "device"],
       "words": 13,
@@ -234,11 +229,11 @@
         {"name": "backward_tensor", "op": "PREDICT", "query": 14, "python_name": "backward", "admit": "x_cnn/nn_cnn_layer_member.mojo nn_layer_family_member_v2", "params": [{"name": "grad_out", "type": "tensor", "what": "grad_out", "required": true, "default": null, "stage": "call", "value": "int", "doc": "A tensor id of `session`, the forward output's shape."}, {"name": "session", "c_added": "grad_out", "type": "estimator", "family": "NN_SESSION", "kinds": ["Session"], "fitted": "borrow", "default": null, "keyword_only": true, "kind_texts": ["TypeError: session must be a mojolearn.ops.Session", "TypeError: session must be a mojolearn.ops.Session", "TypeError: session must be a mojolearn.ops.Session", "TypeError: session must be a mojolearn.ops.Session", ""], "stage": "call", "value": "estimator|None", "doc": "The ops.Session that holds grad_out."}], "outputs": [{"name": "dx", "kind": "tensor"}], "note": "lane leftovers3: Python's backward of a DeviceTensor grad_out (x_cnn/nn_cnn_layers.mojo backward_ext); dx a new tensor of the session"},
         {"name": "transform", "op": "PREDICT", "query": 2, "admit": "x_cnn/nn_cnn_layer_member.mojo nn_layer_family_member_v2", "arrays": [{"name": "X", "dtypes": ["F32", "F64", "F16", "I32", "I64", "I8", "U8", "U32"], "rank": [2, 3]}], "params": [], "outputs": [{"name": "result", "kind": "data", "dtype": "F32", "rank": [2, 2]}]},
         {"name": "fit", "op": "PREDICT", "query": 3, "admit": "x_cnn/nn_cnn_layer_member.mojo nn_layer_family_member_v2", "arrays": [{"name": "X", "dtypes": ["F32", "F64", "F16", "I32", "I64", "I8", "U8", "U32"], "rank": [0, 8]}, {"name": "y", "dtypes": ["F32", "F64", "I32", "I64"], "rank": [0, 8], "optional": true}], "params": [], "outputs": [{"name": "self", "kind": "self"}]},
-        {"name": "set_indices", "op": "PREDICT", "query": 15, "admit": "x_cnn/nn_cnn_layer_member.mojo nn_layer_family_member_v2", "python_property_setter": "indices_", "arrays": [{"name": "value", "dtypes": ["I32"], "rank": [2, 2]}], "params": [], "outputs": [{"name": "none", "kind": "none"}], "doc": "Replace the winners of the last forward (indices_ = value): int32 of indices_'s shape; the backward routes the gradient through them.", "note": "lane fault-arms (2026-12-09; property row 33, the old setter bindings/mojolearn/_cnn_layers.py :265 at e8b04101e1^): x_cnn/nn_cnn_layer_member.mojo NN_CNN_Q_SET_INDICES, `_set_pool_indices` (the one body of this query and of the indices_ block IMPORT)."}
+        {"name": "set_indices", "op": "PREDICT", "query": 15, "admit": "x_cnn/nn_cnn_layer_member.mojo nn_layer_family_member_v2", "python_property_setter": "indices_", "arrays": [{"name": "value", "dtypes": ["I32"], "rank": [2, 2]}], "params": [], "outputs": [{"name": "none", "kind": "none"}], "doc": "Replace the winners of the last forward (indices_ = value): int32 of indices_'s shape; the backward routes the gradient through them.", "note": "lane fault-arms (2026-12-09; property row 33, the old setter old mojolearn._cnn_layers :265 at e8b04101e1^): x_cnn/nn_cnn_layer_member.mojo NN_CNN_Q_SET_INDICES, `_set_pool_indices` (the one body of this query and of the indices_ block IMPORT)."}
       ],
       "attributes": [
         {"name": "indices_", "block": "FAMILY", "shape_block": "FAMILY+50", "shape": "[n,c*ol]", "dtype": "I32", "doc": "The flat position of each winner of the last forward ((N, C, 1, OL) words); None before one."},
-        {"name": "kernel_size", "container": "tuple", "item_types": ["int"], "block": "FAMILY+41", "shape": "[2]", "dtype": "F64", "as": "I64", "doc": "The window as the pair (1, length).", "note": "lane parity-large-c (G18, Andrew 2026-12-08): NN_CNN_B_KERNEL_SIZE, origin/main's `_pool_pair(..., one=True)` (1, n) (bindings/xcnn_pool_native_door.mojo:392, :476). Python's form is a tuple of ints: WIRING (the parity-wiring tuple attribute form)."},
+        {"name": "kernel_size", "container": "tuple", "item_types": ["int"], "block": "FAMILY+41", "shape": "[2]", "dtype": "F64", "as": "I64", "doc": "The window as the pair (1, length).", "note": "lane parity-large-c (G18, Andrew 2026-12-08): NN_CNN_B_KERNEL_SIZE, origin/main's `_pool_pair(..., one=True)` (1, n) (old door xcnn_pool_native_door, :476). Python's form is a tuple of ints: WIRING (the parity-wiring tuple attribute form)."},
         {"name": "stride", "container": "tuple", "item_types": ["int"], "block": "FAMILY+42", "shape": "[2]", "dtype": "F64", "as": "I64", "doc": "The step between windows as the pair (1, step).", "note": "lane parity-large-c (G18): NN_CNN_B_STRIDE, as kernel_size."},
         {"name": "padding", "container": "tuple", "item_types": ["int"], "block": "FAMILY+44", "shape": "[2]", "dtype": "F64", "as": "I64", "doc": "The padding as the pair (0, length).", "note": "lane parity-large-c (G18): NN_CNN_B_PADDING, as kernel_size."},
         {"name": "dilation", "container": "tuple", "item_types": ["int"], "block": "FAMILY+43", "shape": "[2]", "dtype": "F64", "as": "I64", "doc": "The spacing between window taps as the pair (1, spacing).", "note": "lane parity-large-c (G18): NN_CNN_B_DILATION, as kernel_size."}
@@ -251,7 +246,6 @@
       "conformance_verify": {"construct": {"kernel_size": 2}, "fit": false, "calls": [{"method": "forward", "arrays": [{"name": "x", "shape": [2, 3, 8], "fill": "ramp"}], "digest": true}]},
       "kind": 5,
       "role": "transformer",
-      "python": "bindings/mojolearn/_cnn_layers.py",
       "doc": "1-D average pooling layer, as PyTorch's nn.AvgPool1d.",
       "signature": ["kernel_size", "stride", "padding", "ceil_mode", "count_include_pad", "input_shape", "numeric_mode", "device"],
       "words": 13,
@@ -276,7 +270,7 @@
         {"name": "fit", "op": "PREDICT", "query": 3, "admit": "x_cnn/nn_cnn_layer_member.mojo nn_layer_family_member_v2", "arrays": [{"name": "X", "dtypes": ["F32", "F64", "F16", "I32", "I64", "I8", "U8", "U32"], "rank": [0, 8]}, {"name": "y", "dtypes": ["F32", "F64", "I32", "I64"], "rank": [0, 8], "optional": true}], "params": [], "outputs": [{"name": "self", "kind": "self"}]}
       ],
       "attributes": [
-        {"name": "kernel_size", "container": "tuple", "item_types": ["int"], "block": "FAMILY+41", "shape": "[2]", "dtype": "F64", "as": "I64", "doc": "The window as the pair (1, length).", "note": "lane parity-large-c (G18, Andrew 2026-12-08): NN_CNN_B_KERNEL_SIZE, origin/main's `_pool_pair(..., one=True)` (1, n) (bindings/xcnn_pool_native_door.mojo:392, :476). Python's form is a tuple of ints: WIRING (the parity-wiring tuple attribute form)."},
+        {"name": "kernel_size", "container": "tuple", "item_types": ["int"], "block": "FAMILY+41", "shape": "[2]", "dtype": "F64", "as": "I64", "doc": "The window as the pair (1, length).", "note": "lane parity-large-c (G18, Andrew 2026-12-08): NN_CNN_B_KERNEL_SIZE, origin/main's `_pool_pair(..., one=True)` (1, n) (old door xcnn_pool_native_door, :476). Python's form is a tuple of ints: WIRING (the parity-wiring tuple attribute form)."},
         {"name": "stride", "container": "tuple", "item_types": ["int"], "block": "FAMILY+42", "shape": "[2]", "dtype": "F64", "as": "I64", "doc": "The step between windows as the pair (1, step).", "note": "lane parity-large-c (G18): NN_CNN_B_STRIDE, as kernel_size."},
         {"name": "padding", "container": "tuple", "item_types": ["int"], "block": "FAMILY+44", "shape": "[2]", "dtype": "F64", "as": "I64", "doc": "The padding as the pair (0, length).", "note": "lane parity-large-c (G18): NN_CNN_B_PADDING, as kernel_size."},
         {"name": "dilation", "container": "tuple", "item_types": ["int"], "block": "FAMILY+43", "shape": "[2]", "dtype": "F64", "as": "I64", "doc": "The spacing between window taps as a pair (1, 1).", "note": "lane parity-large-c (G18): NN_CNN_B_DILATION (the class's constant dilation 1), as kernel_size."}
@@ -289,7 +283,6 @@
       "conformance_verify": {"construct": {"num_features": 3}, "fit": false, "calls": [{"method": "forward", "arrays": [{"name": "x", "shape": [4, 3, 2, 2], "fill": "ramp"}], "digest": true}]},
       "kind": 6,
       "role": "transformer",
-      "python": "bindings/mojolearn/_cnn_layers.py",
       "doc": "Batch normalization layer, as PyTorch's nn.BatchNorm2d.",
       "signature": ["num_features", "eps", "momentum", "affine", "track_running_stats", "input_shape", "numeric_mode", "device"],
       "words": 8,
@@ -338,7 +331,6 @@
       "conformance_verify": {"construct": {"num_features": 3}, "fit": false, "calls": [{"method": "forward", "arrays": [{"name": "x", "shape": [6, 3], "fill": "ramp"}], "digest": true}]},
       "kind": 7,
       "role": "transformer",
-      "python": "bindings/mojolearn/_cnn_layers.py",
       "doc": "Batch normalization layer, as PyTorch's nn.BatchNorm1d.",
       "init_from": "BatchNorm2d",
       "signature": ["num_features", "eps", "momentum", "affine", "track_running_stats", "input_shape", "numeric_mode", "device"],
@@ -388,7 +380,6 @@
       "conformance_verify": {"construct": {"p": 0.25, "random_state": 1}, "fit": false, "calls": [{"method": "forward", "arrays": [{"name": "x", "shape": [2, 4, 3, 3], "fill": "ramp"}], "digest": true}]},
       "kind": 8,
       "role": "transformer",
-      "python": "bindings/mojolearn/_cnn_layers.py",
       "doc": "Channel dropout layer, as PyTorch's nn.Dropout2d.",
       "signature": ["p", "random_state", "input_shape", "numeric_mode", "device"],
       "words": 5,
@@ -425,7 +416,6 @@
       "conformance_verify": {"construct": {"output_size": 2}, "fit": false, "calls": [{"method": "forward", "arrays": [{"name": "x", "shape": [2, 3, 5, 5], "fill": "ramp"}], "digest": true}]},
       "kind": 9,
       "role": "transformer",
-      "python": "bindings/mojolearn/_cnn_layers.py",
       "doc": "Adaptive average pooling layer, as PyTorch's nn.AdaptiveAvgPool2d.",
       "init_from": "_AdaptivePool",
       "signature": ["output_size", "input_shape", "numeric_mode", "device"],
@@ -457,7 +447,6 @@
       "conformance_verify": {"construct": {"output_size": 2}, "fit": false, "calls": [{"method": "forward", "arrays": [{"name": "x", "shape": [2, 3, 5, 5], "fill": "ramp"}], "digest": true}]},
       "kind": 10,
       "role": "transformer",
-      "python": "bindings/mojolearn/_cnn_layers.py",
       "doc": "Adaptive max pooling layer, as PyTorch's nn.AdaptiveMaxPool2d.",
       "init_from": "_AdaptivePool",
       "signature": ["output_size", "input_shape", "numeric_mode", "device"],
@@ -477,7 +466,7 @@
         {"name": "backward_tensor", "op": "PREDICT", "query": 14, "python_name": "backward", "admit": "x_cnn/nn_cnn_layer_member.mojo nn_layer_family_member_v2", "params": [{"name": "grad_out", "type": "tensor", "what": "grad_out", "required": true, "default": null, "stage": "call", "value": "int", "doc": "A tensor id of `session`, the forward output's shape."}, {"name": "session", "c_added": "grad_out", "type": "estimator", "family": "NN_SESSION", "kinds": ["Session"], "fitted": "borrow", "default": null, "keyword_only": true, "kind_texts": ["TypeError: session must be a mojolearn.ops.Session", "TypeError: session must be a mojolearn.ops.Session", "TypeError: session must be a mojolearn.ops.Session", "TypeError: session must be a mojolearn.ops.Session", ""], "stage": "call", "value": "estimator|None", "doc": "The ops.Session that holds grad_out."}], "outputs": [{"name": "dx", "kind": "tensor"}], "note": "lane leftovers3: Python's backward of a DeviceTensor grad_out (x_cnn/nn_cnn_layers.mojo backward_ext); dx a new tensor of the session"},
         {"name": "transform", "op": "PREDICT", "query": 2, "admit": "x_cnn/nn_cnn_layer_member.mojo nn_layer_family_member_v2", "arrays": [{"name": "X", "dtypes": ["F32", "F64", "F16", "I32", "I64", "I8", "U8", "U32"], "rank": [2, 4]}], "params": [], "outputs": [{"name": "result", "kind": "data", "dtype": "F32", "rank": [2, 2]}]},
         {"name": "fit", "op": "PREDICT", "query": 3, "admit": "x_cnn/nn_cnn_layer_member.mojo nn_layer_family_member_v2", "arrays": [{"name": "X", "dtypes": ["F32", "F64", "F16", "I32", "I64", "I8", "U8", "U32"], "rank": [0, 8]}, {"name": "y", "dtypes": ["F32", "F64", "I32", "I64"], "rank": [0, 8], "optional": true}], "params": [], "outputs": [{"name": "self", "kind": "self"}]},
-        {"name": "set_indices", "op": "PREDICT", "query": 15, "admit": "x_cnn/nn_cnn_layer_member.mojo nn_layer_family_member_v2", "python_property_setter": "indices_", "arrays": [{"name": "value", "dtypes": ["I32"], "rank": [2, 2]}], "params": [], "outputs": [{"name": "none", "kind": "none"}], "doc": "Replace the winners of the last forward (indices_ = value): int32 of indices_'s shape; the backward routes the gradient through them.", "note": "lane fault-arms (2026-12-09; property row 33, the old setter bindings/mojolearn/_cnn_layers.py :265 at e8b04101e1^): x_cnn/nn_cnn_layer_member.mojo NN_CNN_Q_SET_INDICES, `_set_pool_indices` (the one body of this query and of the indices_ block IMPORT)."}
+        {"name": "set_indices", "op": "PREDICT", "query": 15, "admit": "x_cnn/nn_cnn_layer_member.mojo nn_layer_family_member_v2", "python_property_setter": "indices_", "arrays": [{"name": "value", "dtypes": ["I32"], "rank": [2, 2]}], "params": [], "outputs": [{"name": "none", "kind": "none"}], "doc": "Replace the winners of the last forward (indices_ = value): int32 of indices_'s shape; the backward routes the gradient through them.", "note": "lane fault-arms (2026-12-09; property row 33, the old setter old mojolearn._cnn_layers :265 at e8b04101e1^): x_cnn/nn_cnn_layer_member.mojo NN_CNN_Q_SET_INDICES, `_set_pool_indices` (the one body of this query and of the indices_ block IMPORT)."}
       ],
       "attributes": [
         {"name": "indices_", "block": "FAMILY", "shape_block": "FAMILY+50", "shape": "[n,c*oh*ow]", "dtype": "I32", "doc": "The winners' positions of the last forward; None before one."}
@@ -490,7 +479,6 @@
       "conformance_verify": {"construct": {"inplanes": 2, "planes": 2}, "fit": false, "calls": [{"method": "forward", "arrays": [{"name": "x", "shape": [2, 2, 4, 4], "fill": "ramp"}], "digest": true}]},
       "kind": 11,
       "role": "transformer",
-      "python": "bindings/mojolearn/_cnn_layers.py",
       "doc": "ResNet basic block, as torchvision's models.resnet.BasicBlock.",
       "signature": ["inplanes", "planes", "stride", "downsample", "random_state", "input_shape", "numeric_mode", "device"],
       "words": 8,
@@ -524,7 +512,7 @@
         {"name": "inplanes", "block": "SCALARS", "at": 0, "shape": "scalar", "dtype": "F64", "doc": "Channels of the input."},
         {"name": "planes", "block": "SCALARS", "at": 1, "shape": "scalar", "dtype": "F64", "doc": "Channels of the output."},
         {"name": "training", "block": "SCALARS", "at": 4, "shape": "scalar", "dtype": "F64", "doc": "1 in training mode, 0 after eval()."},
-        {"name": "conv1.weight_", "block": "FAMILY", "shape": "[planes,inplanes*9]", "dtype": "F32", "doc": "conv1's weights (planes, inplanes, 3, 3), row-major.", "note": "lane nn-cnn2: the sublayers' learned arrays, so the core's digest_ hashes them as Python's digest_ enters the sublayers (bindings/mojolearn/_digest_rows_neural.py BasicBlock)"},
+        {"name": "conv1.weight_", "block": "FAMILY", "shape": "[planes,inplanes*9]", "dtype": "F32", "doc": "conv1's weights (planes, inplanes, 3, 3), row-major.", "note": "lane nn-cnn2: the sublayers' learned arrays, so the core's digest_ hashes them as Python's digest_ enters the sublayers (old mojolearn._digest_rows_neural BasicBlock)"},
         {"name": "bn1.weight_", "block": "FAMILY+1", "shape": "[planes]", "dtype": "F32", "doc": "bn1's scale."},
         {"name": "bn1.bias_", "block": "FAMILY+2", "shape": "[planes]", "dtype": "F32", "doc": "bn1's shift."},
         {"name": "bn1.running_mean_", "block": "FAMILY+3", "shape": "[planes]", "dtype": "F32", "doc": "bn1's running mean."},

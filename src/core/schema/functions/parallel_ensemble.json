@@ -4,7 +4,7 @@
   "note": "Every function here takes an estimator state handle, which a function conformance case cannot make (capi/tests/function_conformance_p1b.json holds the refusal cases that need none). The cooperative drivers have no CPU form (the CPU library refuses them in the old pool's words, parallel/parallel_plan_run.mojo plan_vendor_admit); fit_forest runs on every column.",
   "functions": [
     {
-      "name": "fit_boosting", "python": "bindings/mojolearn/parallel_ensemble.py fit_boosting",
+      "name": "fit_boosting",
       "doc": "Fit a gradient-boosting model with its feature histograms spread across the GPUs in devices; the fitted model equals a one-GPU fit.",
       "signature": ["estimator", "X", "y", "*", "devices", "sample_weight", "eval_X", "eval_y", "eval_group_id"],
       "devices": ["gpu"], "modes": ["identical", "fast"],
@@ -30,7 +30,7 @@
       "conformance": {"verify_none": "Its lane is the first succeeding case of capi/tests/function_estimator_cases_p1b.json (a made, and where needed fitted, estimator state: core/core_verify.mojo _function_with_states), which the generator reads once WIRING W-VERIFY of lane p1b2 is in."}
     },
     {
-      "name": "fit_forest", "python": "bindings/mojolearn/parallel_ensemble.py fit_forest",
+      "name": "fit_forest",
       "doc": "Fit a random forest or Extra Trees model with contiguous tree-ID ranges on separate GPUs; the trees and predictions do not depend on the number of GPUs.",
       "signature": ["estimator", "X", "y", "*", "devices", "trees_per_shard"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -53,7 +53,7 @@
       "conformance": {"verify_none": "Its lane is the first succeeding case of capi/tests/function_estimator_cases_p1b.json (a made, and where needed fitted, estimator state: core/core_verify.mojo _function_with_states), which the generator reads once WIRING W-VERIFY of lane p1b2 is in."}
     },
     {
-      "name": "fit_isolation_forest", "python": "bindings/mojolearn/parallel_ensemble.py fit_isolation_forest",
+      "name": "fit_isolation_forest",
       "doc": "Fit an IsolationForest with its trees built on several GPUs; the fitted model equals a one-GPU fit.",
       "signature": ["estimator", "X", "*", "devices", "sample_weight"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -75,7 +75,7 @@
       "conformance": {"verify_none": "Its lane is the first succeeding case of capi/tests/function_estimator_cases_p1b.json (a made, and where needed fitted, estimator state: core/core_verify.mojo _function_with_states), which the generator reads once WIRING W-VERIFY of lane p1b2 is in."}
     },
     {
-      "name": "score_isolation_forest", "python": "bindings/mojolearn/parallel_ensemble.py score_isolation_forest",
+      "name": "score_isolation_forest",
       "doc": "Score rows with a fitted IsolationForest, its trees evaluated on several GPUs: the same values estimator.<method>(X) returns.",
       "signature": ["estimator", "X", "*", "devices", "method"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -102,7 +102,7 @@
       "conformance": {"verify_none": "Its lane is the first succeeding case of capi/tests/function_estimator_cases_p1b.json (a made, and where needed fitted, estimator state: core/core_verify.mojo _function_with_states), which the generator reads once WIRING W-VERIFY of lane p1b2 is in."}
     },
     {
-      "name": "fit_ordered_rmse", "python": "bindings/mojolearn/parallel_ensemble.py fit_ordered_rmse",
+      "name": "fit_ordered_rmse",
       "doc": "Fit an OrderedRMSE model with its feature histograms spread across the GPUs; the fitted model equals a one-GPU estimator.fit(X, y, permutation=permutation).",
       "signature": ["estimator", "X", "y", "*", "permutation", "devices", "sample_weight"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -126,7 +126,7 @@
       "conformance": {"verify_none": "Its lane is the first succeeding case of capi/tests/function_estimator_cases_p1b.json (a made, and where needed fitted, estimator state: core/core_verify.mojo _function_with_states), which the generator reads once WIRING W-VERIFY of lane p1b2 is in."}
     },
     {
-      "name": "fit_feature_freq", "python": "bindings/mojolearn/parallel_ensemble.py fit_feature_freq",
+      "name": "fit_feature_freq",
       "doc": "Fit an ExperimentalTwoLevelFeatureFreq model with its histograms spread across the GPUs; the fitted model equals a one-GPU fit.",
       "signature": ["estimator", "X", "y", "*", "devices", "sample_weight"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],

@@ -9,7 +9,6 @@
       "kind": 2,
       "role": "spec",
       "python_value_object": true,
-      "python": "bindings/mojolearn/_byte_lm_config.py",
       "doc": "Dimensions of the decoder language model: batch, sequence, layers, vocabulary.",
       "signature": ["batch", "length", "d_model", "n_heads", "n_kv", "head_dim", "intermediate", "n_layers", "vocab_size", "chunked_lm_head_v2"],
       "words": 11,
@@ -21,7 +20,7 @@
          "kind_texts": ["", "ValueError: Byte-LM shape requires integer dimensions", "ValueError: Byte-LM shape requires integer dimensions", "ValueError: Byte-LM shape requires integer dimensions", "ValueError: Byte-LM shape requires integer dimensions", "ValueError: Byte-LM shape requires integer dimensions", "ValueError: Byte-LM shape requires integer dimensions", "ValueError: Byte-LM shape requires integer dimensions"],
          "min": {"value": 1, "inclusive": true, "text": "ValueError: Byte-LM dimensions must be in [1, 2**20]"},
          "max": {"value": 1048576, "inclusive": true, "text": "ValueError: Byte-LM dimensions must be in [1, 2**20]"},
-         "stage": "construct", "value": "int", "doc": "Sequences per training step.", "note": "bindings/byte_lm_metadata_pyapi_door.mojo `_shape_of`: operator.index (a bool or a float refused), then [1, 2**20]."},
+         "stage": "construct", "value": "int", "doc": "Sequences per training step.", "note": "old door byte_lm_metadata_pyapi_door `_shape_of`: operator.index (a bool or a float refused), then [1, 2**20]."},
         {"name": "length", "type": "number", "default": 32, "pack": {"word": 2},
          "kind_texts": ["", "ValueError: Byte-LM shape requires integer dimensions", "ValueError: Byte-LM shape requires integer dimensions", "ValueError: Byte-LM shape requires integer dimensions", "ValueError: Byte-LM shape requires integer dimensions", "ValueError: Byte-LM shape requires integer dimensions", "ValueError: Byte-LM shape requires integer dimensions", "ValueError: Byte-LM shape requires integer dimensions"],
          "min": {"value": 1, "inclusive": true, "text": "ValueError: Byte-LM dimensions must be in [1, 2**20]"},
@@ -80,7 +79,7 @@
            {"name": "vocab_size", "kind": "data", "dtype": "I64", "block": "FAMILY+38", "doc": "Vocabulary size."},
            {"name": "chunked_lm_head_v2", "kind": "data", "dtype": "I64", "block": "FAMILY+39", "doc": "1 with the chunked head, else 0 (Python's bool)."}
          ],
-         "note": "The fields as a dict, suitable for ByteLanguageModelConfig(**d) (bindings/byte_lm_metadata_pyapi_door.mojo config_dict). X is not read."},
+         "note": "The fields as a dict, suitable for ByteLanguageModelConfig(**d) (old door byte_lm_metadata_pyapi_door config_dict). X is not read."},
         {"name": "parameter_registry", "op": "TRANSFORM", "query": 31, "inputs": [],
          "outputs": [
            {"name": "names", "kind": "data", "dtype": "TEXT", "block": "FAMILY+22", "doc": "Every tensor's name, in packing order (NUL-ended values)."},
@@ -89,7 +88,7 @@
            {"name": "shapes", "kind": "data", "dtype": "I64", "block": "FAMILY+25", "doc": "Every tensor's dimensions, end to end."},
            {"name": "shape_ends", "kind": "data", "dtype": "I64", "block": "FAMILY+26", "doc": "Where each tensor's dimensions end in shapes."}
          ],
-         "note": "SmallByteLanguageModelTrainer.parameter_registry(shape) (a static method of the trainer in Python: bindings/byte_lm_trainer_native_door.mojo `_registry`), as the method of the shape it reads: one record per tensor {name, shape, offset, size} as columns. X is not read."}
+         "note": "SmallByteLanguageModelTrainer.parameter_registry(shape) (a static method of the trainer in Python: old door byte_lm_trainer_native_door `_registry`), as the method of the shape it reads: one record per tensor {name, shape, offset, size} as columns. X is not read."}
       ],
       "attributes": [
         {"name": "n_tensors", "block": "SCALARS", "at": 0, "as": "I64", "shape": "scalar", "dtype": "F64", "doc": "Number of parameter tensors: 2 + 9 * n_layers."},
@@ -107,16 +106,14 @@
       "alias_of": "ByteLanguageModelConfig",
       "public_alias": true,
       "modules": ["language_model"],
-      "python": "bindings/mojolearn/language_model.py",
       "doc": "Dimensions of the decoder language model (the same class as ByteLanguageModelConfig).",
       "fixed_params": {},
-      "note": "C9 alias (bindings/mojolearn/language_model.py: LanguageModelConfig = ByteLanguageModelConfig)."
+      "note": "C9 alias (old mojolearn.language_model: LanguageModelConfig = ByteLanguageModelConfig)."
     },
     {
       "name": "SmallByteLanguageModelTrainer",
       "kind": 0,
       "role": "transformer",
-      "python": "bindings/mojolearn/_byte_lm_impl.py",
       "doc": "FP32 decoder language model trainer (AdamW, mean cross-entropy).",
       "signature": ["parameters", "*", "data_schedule", "lr", "betas", "eps", "weight_decay", "shape", "resident", "step_result", "device"],
       "words": 11,
@@ -131,7 +128,7 @@
          "kind_texts": ["TypeError: Byte-LM parameters must be a float32 buffer", "TypeError: Byte-LM parameters must be a float32 buffer", "TypeError: Byte-LM parameters must be a float32 buffer", "TypeError: Byte-LM parameters must be a float32 buffer", "TypeError: Byte-LM parameters must be a float32 buffer", "TypeError: Byte-LM parameters must be a float32 buffer", "", ""],
          "stage": "construct", "value": "array|dict",
          "doc": "Initial parameters: one flat float32 array of shape.n_total values (the registry's tensors end to end), or a dict of named tensors as listed by parameter_registry.",
-         "note": "Packed by the data_schedule hook (training/byte_lm_schema.mojo `byte_lm_trainer_tails_hook`: the shape first, then the parameters, then the schedule, as the door admits them, bindings/byte_lm_trainer_native_door.mojo:744-764). THE DICT FORM (lane lm2b; leftovers3): the C value is a DICT of the tensors' names (each its element count; None is refused at construction, as Python refuses it) and the tensors follow as the NAMED array block of load_parameters (query 14), the construction's second call (training/byte_lm_member.mojo `byte_lm_trainer_load_parameters`); until then every call refuses in words. An adapter turns Python's dict into that second call (lm2b RESULT WIRING: the generator's key for it). \"keep\": false (contract A10.4): the flat array is LENT, never copied into the record."},
+         "note": "Packed by the data_schedule hook (training/byte_lm_schema.mojo `byte_lm_trainer_tails_hook`: the shape first, then the parameters, then the schedule, as the door admits them, old door byte_lm_trainer_native_door). THE DICT FORM (lane lm2b; leftovers3): the C value is a DICT of the tensors' names (each its element count; None is refused at construction, as Python refuses it) and the tensors follow as the NAMED array block of load_parameters (query 14), the construction's second call (training/byte_lm_member.mojo `byte_lm_trainer_load_parameters`); until then every call refuses in words. An adapter turns Python's dict into that second call (lm2b RESULT WIRING: the generator's key for it). \"keep\": false (contract A10.4): the flat array is LENT, never copied into the record."},
         {"name": "data_schedule", "type": "hook", "hook": "training/byte_lm_schema.mojo byte_lm_trainer_tails_hook", "required": true, "default": null,
          "kind_texts": ["ValueError: Byte-LM data_schedule must be a nonempty JSON object", "ValueError: Byte-LM data_schedule must be a nonempty JSON object", "ValueError: Byte-LM data_schedule must be a nonempty JSON object", "", "ValueError: Byte-LM data_schedule must be a nonempty JSON object", "ValueError: Byte-LM data_schedule must be a nonempty JSON object", "ValueError: Byte-LM data_schedule must be a nonempty JSON object", "ValueError: Byte-LM data_schedule must be a nonempty JSON object"],
          "stage": "construct", "value": "str",
@@ -234,7 +231,7 @@
          "arrays": [], "named": true, "c_only": true,
          "params": [],
          "outputs": [{"name": "self", "kind": "self"}],
-         "note": "lane lm2b: the C form of SmallByteLanguageModelTrainer(parameters={name: tensor}) (Python takes the dict at construction): the state made with parameters a DICT of the tensors' names (leftovers3; None is refused as Python refuses it) takes the dict here, once, as the named array block (each tensor under its registry name, float32, its registry shape), before any other call. The door's checks in its order and words (bindings/byte_lm_trainer_native_door.mojo:748-760; training/byte_lm_member.mojo `byte_lm_trainer_load_parameters`). The static parameter_registry(shape) is the function SmallByteLanguageModelTrainer.parameter_registry (core/schema/functions/lm_byte.json)."},
+         "note": "lane lm2b: the C form of SmallByteLanguageModelTrainer(parameters={name: tensor}) (Python takes the dict at construction): the state made with parameters a DICT of the tensors' names (leftovers3; None is refused as Python refuses it) takes the dict here, once, as the named array block (each tensor under its registry name, float32, its registry shape), before any other call. The door's checks in its order and words (old door byte_lm_trainer_native_door; training/byte_lm_member.mojo `byte_lm_trainer_load_parameters`). The static parameter_registry(shape) is the function SmallByteLanguageModelTrainer.parameter_registry (core/schema/functions/lm_byte.json)."},
         {"name": "load_state_dict", "op": "PREDICT", "query": 11, "admit": "training/byte_lm_member.mojo byte_lm_member_v2", "python_state_dict": {"text": "state", "arrays": ["parameters", "m", "v", "flags"]},
          "params": [{"name": "state", "type": "ignored", "required": true, "default": null,
            "kind_texts": ["ValueError: Byte-LM state has missing or unknown fields", "ValueError: Byte-LM state has missing or unknown fields", "ValueError: Byte-LM state has missing or unknown fields", "", "ValueError: Byte-LM state has missing or unknown fields", "ValueError: Byte-LM state has missing or unknown fields", "ValueError: Byte-LM state has missing or unknown fields", "ValueError: Byte-LM state has missing or unknown fields"],
@@ -269,7 +266,7 @@
       "attributes": [
         {"name": "step_", "block": "SCALARS", "at": 0, "as": "I64", "shape": "scalar", "dtype": "F64", "doc": "Number of completed training steps."},
         {"name": "parameters_", "block": "FAMILY+28", "shape": "[p]", "dtype": "F32", "doc": "A copy of the current flat float32 parameters (an open session downloads them)."},
-        {"name": "data_schedule", "block": "FAMILY+16", "text_block": true, "text": "json", "shape": "scalar", "dtype": "text", "doc": "A copy of the data_schedule descriptor (a dict), as checkpoints keep it.", "note": "lane api-fix (api-parity2-a row 12): \"text\": \"json\", the old property's dict (bindings/byte_checkpoint_native_door.mojo:85 at 216b2387dc: the checkpoint's data_schedule is a dict), never its JSON text."}
+        {"name": "data_schedule", "block": "FAMILY+16", "text_block": true, "text": "json", "shape": "scalar", "dtype": "text", "doc": "A copy of the data_schedule descriptor (a dict), as checkpoints keep it.", "note": "lane api-fix (api-parity2-a row 12): \"text\": \"json\", the old property's dict (old door byte_checkpoint_native_door at 216b2387dc: the checkpoint's data_schedule is a dict), never its JSON text."}
       ]
     },
     {
@@ -277,17 +274,15 @@
       "alias_of": "SmallByteLanguageModelTrainer",
       "public_alias": true,
       "modules": ["language_model"],
-      "python": "bindings/mojolearn/language_model.py",
       "doc": "FP32 decoder language model trainer (the same class as SmallByteLanguageModelTrainer).",
       "fixed_params": {},
-      "note": "C9 alias (bindings/mojolearn/language_model.py: LanguageModelTrainer = SmallByteLanguageModelTrainer)."
+      "note": "C9 alias (old mojolearn.language_model: LanguageModelTrainer = SmallByteLanguageModelTrainer)."
     },
     {
       "name": "SmallByteLanguageModelTrainer.from_checkpoint",
       "constructs": "SmallByteLanguageModelTrainer",
       "kind": 0,
       "role": "transformer",
-      "python": "bindings/mojolearn/_byte_lm_impl.py",
       "doc": "Restore a trainer from a JSON checkpoint written by export_checkpoint.",
       "signature": ["path", "*", "resident", "device"],
       "words": 11,
@@ -300,7 +295,7 @@
         {"name": "resident", "type": "hook", "hook": "training/byte_lm_schema.mojo byte_lm_late_option_hook", "default": null,
          "kind_texts": ["", "", "", "", "", "", "", ""],
          "stage": "construct", "value": "bool|None", "doc": "As for the constructor.",
-         "note": "lane lm2b: refused (\"TypeError: resident must be a bool\") AFTER the checkpoint is read and admitted, the door's order (bindings/byte_lm_trainer_native_door.mojo `byte_lm_checkpoint`): the hook packs word 6 (-2 not a bool) and the member refuses it (training/byte_lm_member.mojo `_trainer_from_data`)."},
+         "note": "lane lm2b: refused (\"TypeError: resident must be a bool\") AFTER the checkpoint is read and admitted, the door's order (old door byte_lm_trainer_native_door `byte_lm_checkpoint`): the hook packs word 6 (-2 not a bool) and the member refuses it (training/byte_lm_member.mojo `_trainer_from_data`)."},
         {"name": "device", "type": "device", "default": null,
          "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""],
          "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
@@ -314,7 +309,6 @@
       "constructs": "SmallByteLanguageModelTrainer",
       "kind": 0,
       "role": "transformer",
-      "python": "bindings/mojolearn/_byte_lm_impl.py",
       "doc": "Restore a trainer from export_checkpoint_binary's file (verified whole before anything is allocated).",
       "signature": ["path", "*", "resident", "device"],
       "words": 11,
@@ -327,7 +321,7 @@
         {"name": "resident", "type": "hook", "hook": "training/byte_lm_schema.mojo byte_lm_late_option_hook", "default": null,
          "kind_texts": ["", "", "", "", "", "", "", ""],
          "stage": "construct", "value": "bool|None", "doc": "As for the constructor.",
-         "note": "lane lm2b: refused (\"TypeError: resident must be a bool\") AFTER the checkpoint is read and admitted, the door's order (bindings/byte_lm_trainer_native_door.mojo `byte_lm_checkpoint`): the hook packs word 6 (-2 not a bool) and the member refuses it (training/byte_lm_member.mojo `_trainer_from_data`)."},
+         "note": "lane lm2b: refused (\"TypeError: resident must be a bool\") AFTER the checkpoint is read and admitted, the door's order (old door byte_lm_trainer_native_door `byte_lm_checkpoint`): the hook packs word 6 (-2 not a bool) and the member refuses it (training/byte_lm_member.mojo `_trainer_from_data`)."},
         {"name": "device", "type": "device", "default": null,
          "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""],
          "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
@@ -341,7 +335,6 @@
       "constructs": "SmallByteLanguageModelTrainer",
       "kind": 0,
       "role": "transformer",
-      "python": "bindings/mojolearn/_byte_lm_impl.py",
       "doc": "Restore a trainer from the bytes of a JSON checkpoint.",
       "signature": ["encoded", "*", "resident", "device"],
       "words": 11,
@@ -354,7 +347,7 @@
         {"name": "resident", "type": "hook", "hook": "training/byte_lm_schema.mojo byte_lm_late_option_hook", "default": null,
          "kind_texts": ["", "", "", "", "", "", "", ""],
          "stage": "construct", "value": "bool|None", "doc": "As for the constructor.",
-         "note": "lane lm2b: refused (\"TypeError: resident must be a bool\") AFTER the checkpoint is read and admitted, the door's order (bindings/byte_lm_trainer_native_door.mojo `byte_lm_checkpoint`): the hook packs word 6 (-2 not a bool) and the member refuses it (training/byte_lm_member.mojo `_trainer_from_data`)."},
+         "note": "lane lm2b: refused (\"TypeError: resident must be a bool\") AFTER the checkpoint is read and admitted, the door's order (old door byte_lm_trainer_native_door `byte_lm_checkpoint`): the hook packs word 6 (-2 not a bool) and the member refuses it (training/byte_lm_member.mojo `_trainer_from_data`)."},
         {"name": "device", "type": "device", "default": null,
          "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""],
          "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
@@ -368,7 +361,6 @@
       "kind": 1,
       "role": "transformer",
       "devices": ["cpu"],
-      "python": "bindings/mojolearn/_byte_lm_host.py",
       "doc": "Run a trained decoder language model on the CPU, with no GPU.",
       "signature": ["parameters", "*", "shape", "threaded", "threads"],
       "words": 5,
@@ -382,7 +374,7 @@
          "kind_texts": ["TypeError: parameters must be a float array", "TypeError: parameters must be a float array", "TypeError: parameters must be a float array", "TypeError: parameters must be a float array", "TypeError: parameters must be a float array", "TypeError: parameters must be a float array", "", ""],
          "stage": "construct", "value": "array|dict", "keep": false, "delivered_by": "load_parameters", "delivered_forms": ["dict"],
          "doc": "Flat parameters of shape.n_total values (finite), cast to float32 once, or a dict of named tensors as listed by LanguageModelTrainer.parameter_registry; packed low-bit tensors from mojolearn.lowbit are expanded exactly.",
-         "note": "bindings/byte_lm_host_trainer_native_door.mojo `_inference_parameters` (admit_nd_owned_f32: any float dtype cast to float32). THE DICT FORM (lane lm2b; leftovers3): the C value is a DICT of the tensors' names (each its element count; None is refused at construction, as Python refuses it) and the tensors follow as the NAMED array block of load_parameters (query 25): a tensor under its name in its own dtype, a BF16Weight one bfloat16-bits entry (MOJOLEARN_DTYPE_BF16), an Int8Weight two entries under its name (the int8 codes, then the int32 exponents); training/byte_lm_member.mojo `byte_lm_inference_load_parameters`."},
+         "note": "old door byte_lm_host_trainer_native_door `_inference_parameters` (admit_nd_owned_f32: any float dtype cast to float32). THE DICT FORM (lane lm2b; leftovers3): the C value is a DICT of the tensors' names (each its element count; None is refused at construction, as Python refuses it) and the tensors follow as the NAMED array block of load_parameters (query 25): a tensor under its name in its own dtype, a BF16Weight one bfloat16-bits entry (MOJOLEARN_DTYPE_BF16), an Int8Weight two entries under its name (the int8 codes, then the int32 exponents); training/byte_lm_member.mojo `byte_lm_inference_load_parameters`."},
         {"name": "shape", "type": "ignored", "default": null,
          "kind_texts": ["TypeError: shape must be a ByteLanguageModelConfig", "TypeError: shape must be a ByteLanguageModelConfig", "TypeError: shape must be a ByteLanguageModelConfig", "TypeError: shape must be a ByteLanguageModelConfig", "", "TypeError: shape must be a ByteLanguageModelConfig", "TypeError: shape must be a ByteLanguageModelConfig", "TypeError: shape must be a ByteLanguageModelConfig", "", "TypeError: shape must be a ByteLanguageModelConfig"],
          "stage": "construct", "value": "estimator|None", "doc": "Model dimensions; None uses the defaults."},
@@ -428,7 +420,7 @@
          "arrays": [], "named": true, "c_only": true,
          "params": [],
          "outputs": [{"name": "self", "kind": "self"}],
-         "note": "lane lm2b: the C form of LanguageModelInference(parameters={name: tensor}) (Python takes the dict at construction, packed mojolearn.lowbit tensors included): the state made with parameters a DICT of the tensors' names (leftovers3; None is refused as Python refuses it) takes the dict here, once, as the named array block, before any other call. A float tensor in any numeric dtype (cast once), a BF16Weight as one MOJOLEARN_DTYPE_BF16 entry (2-D uint16 bits), an Int8Weight as two entries under its name (2-D int8 codes, then int32 exponents of shape (rows,)); one packed format per model. The door's checks in its order and words (bindings/byte_lm_host_trainer_native_door.mojo `_inference_parameters`), the packed tensors widened / dequantized by the linalg kernels' host bodies (exact)."}
+         "note": "lane lm2b: the C form of LanguageModelInference(parameters={name: tensor}) (Python takes the dict at construction, packed mojolearn.lowbit tensors included): the state made with parameters a DICT of the tensors' names (leftovers3; None is refused as Python refuses it) takes the dict here, once, as the named array block, before any other call. A float tensor in any numeric dtype (cast once), a BF16Weight as one MOJOLEARN_DTYPE_BF16 entry (2-D uint16 bits), an Int8Weight as two entries under its name (2-D int8 codes, then int32 exponents of shape (rows,)); one packed format per model. The door's checks in its order and words (old door byte_lm_host_trainer_native_door `_inference_parameters`), the packed tensors widened / dequantized by the linalg kernels' host bodies (exact)."}
       ],
       "attributes": [
         {"name": "profile", "block": "FAMILY+19", "text_block": true, "shape": "scalar", "dtype": "text", "doc": "The name of the arithmetic profile the CPU binding computes."},
@@ -442,7 +434,6 @@
       "kind": 1,
       "role": "transformer",
       "devices": ["cpu"],
-      "python": "bindings/mojolearn/_byte_lm_host.py",
       "doc": "Load the parameters of a JSON checkpoint written by the trainer, with the trainer's own integrity checks.",
       "signature": ["path", "*", "threaded", "threads"],
       "words": 5,
@@ -455,7 +446,7 @@
         {"name": "threaded", "type": "hook", "hook": "training/byte_lm_schema.mojo byte_lm_late_option_hook", "default": true,
          "kind_texts": ["", "", "", "", "", "", "", ""],
          "stage": "construct", "value": "bool", "doc": "As for the constructor.",
-         "note": "lane lm2b: refused (\"TypeError: threaded must be a bool\") after the checkpoint is read and admitted, the door's order (bindings/byte_lm_host_trainer_native_door.mojo `byte_lm_host_inference_checkpoint`): word 1, -2 not a bool."},
+         "note": "lane lm2b: refused (\"TypeError: threaded must be a bool\") after the checkpoint is read and admitted, the door's order (old door byte_lm_host_trainer_native_door `byte_lm_host_inference_checkpoint`): word 1, -2 not a bool."},
         {"name": "threads", "type": "hook", "hook": "training/byte_lm_schema.mojo byte_lm_late_option_hook", "default": null,
          "kind_texts": ["", "", "", "", "", "", "", ""],
          "stage": "construct", "value": "int|None", "doc": "As for the constructor.",

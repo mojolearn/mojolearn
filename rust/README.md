@@ -80,11 +80,14 @@ its table of the generated types (`estimators::registry`, doc-hidden) into the c
   with `MOJOLEARN_IMPORT_DONE`) and hands the classes back (`mojolearn_member_labels_restore`). `SavedState::to_bytes`
   writes a small self-describing format (little-endian words, the machine's byte order recorded for the block bytes);
   a nested estimator's handle is refused there (it lives in one process).
-- ABI 10: `save()` / `save_to(path)` give the MODEL FILE (the Python package's `save` bytes: one format for every
-  language) and `<Estimator>::load(bytes, device)` / `load_from(path, device)` make a fitted model from one (a loaded
-  classifier's `classes_` is read once, so it predicts its labels as after a fit; `save_state` refuses a loaded model,
-  whose values are the core's). `clone_unfitted()` is scikit-learn's `clone`; `training_digest()`,
-  `numeric_mode_used()`, `vendor_used()`; a fit output (`fit_transform`) is sized from its own X
+- ABI 10: a generated type's `save_bytes()` / `save_to(path)` give the MODEL FILE (the Python package's `save` bytes:
+  one format for every language) and `<Estimator>::load_bytes(bytes, device)` / `load_from(path, device)` make a fitted
+  model from one (a loaded classifier's `classes_` is read once, so it predicts its labels as after a fit;
+  `to_saved_state` refuses a loaded model, whose values are the core's). `clone_unfitted()` is scikit-learn's `clone`;
+  `training_digest()`, `runtime_numeric_mode()` and `runtime_vendor()` (Python's `numeric_mode_used()` and
+  `vendor_used()`), `kernel_devices()` / `kernel_modes()`, `release()` (frees the state now). These runtime members are
+  named so that no core method or attribute meets them: a generated method keeps the core's name (Session's `close`,
+  CausalLM's `vendor_used`, Sequential's `load`); a fit output (`fit_transform`) is sized from its own X
   (`MOJOLEARN_SIZE_FIT_OUTPUT`). Methods whose outputs are a RESULT (a splitter's `split`, data-sized outputs, the
   names of `get_feature_names_out`) give `Outputs` by field name; a method without X is called with x NULL;
   `__len__` / `__iter__` / `__getitem__` are `len` (with `is_empty`) / `items` / `get` (no `Index` impl: `Index`
@@ -95,9 +98,9 @@ its table of the generated types (`estimators::registry`, doc-hidden) into the c
   `Value::Numbers` is a tuple of numbers) and `Value::Map`, and `Value::ByteString` is Python's bytes (what
   `digest(value)` takes); `get_param` answers a value's elements. `SparseMatrix` (CSR / CSC / COO over the
   caller's slices, the header's `mojolearn_sparse` descriptor) passes where X goes; `View::sequences` is X of rank 3.
-- Two ways to keep a fitted model, one per case (the manifest decides, ABI 11 `model_file` / `model_format`): `save()`
+- Two ways to keep a fitted model, one per case (the manifest decides, ABI 11 `model_file` / `model_format`): `save_bytes()`
   is the core's model file, offered only on a class the core serves one for (`HAS_MODEL_FILE`, `MODEL_FORMAT`; one
-  format for every language; Python reads it); `save_state()` is the header's block recipe (export / import / labels
+  format for every language; Python reads it); `to_saved_state()` is the header's block recipe (export / import / labels
   restore) for the others, and its `to_bytes` form is this crate's only.
 - ABI 11: a loaded model, a clone and every state of a handle-valued attribute are estimators of their own class as the
   core keeps it (`mojolearn_estimator_class`; `Estimator::load_any(bytes, device)` loads a file of any class); several

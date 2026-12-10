@@ -48,8 +48,10 @@ from core.device_route import DEVICE_CPU
 from core.entry_table import EntryRef
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
-from metrics.host.r2_entry_host import metrics_r2_host_v1
-from metrics.r2_entry_device import metrics_r2_device_v1
+# audit layer-ens (2026-12-10): the two R^2 entries through the prep seam, as model_selection/meta_admit_search.mojo
+# names them (the single library: the same entries, inlined; a split build: the prep unit's, asked once and kept), not
+# metrics/ (layering rule b; the meta unit no longer compiles the R^2 bodies)
+from x_prep.seam_prep import seam_metrics_r2_host, seam_metrics_r2_device
 from model_selection.msel_scorer_spec import (
     MselScorerSpec, msel_scorer_spec_of_handle, msel_named_scorer, msel_scorer_spec_resolve,
     MSEL_SCORER_PARAM_UNSHOWN,
@@ -253,12 +255,12 @@ def msel_scorer_call_run(scorer: Int, name: String, estimator: Int, x: Int, n: I
     # the public float32 kernel of the default regression call: the image a search's candidate of this estimator's
     # route reads (core/meta_admit_search.mojo `_renew_with`: the CPU image for a host route, else the column's device)
     comptime if MEMBER_ROUTE_COLUMN_HOST:
-        row.kernel = EntryRef(metrics_r2_host_v1, 0)
+        row.kernel = EntryRef(seam_metrics_r2_host(), 0)
     else:
         if entry[].plan.route.device == DEVICE_CPU:
-            row.kernel = EntryRef(metrics_r2_host_v1, 0)
+            row.kernel = EntryRef(seam_metrics_r2_host(), 0)
         else:
-            row.kernel = EntryRef(metrics_r2_device_v1, 0)
+            row.kernel = EntryRef(seam_metrics_r2_device(), 0)
     row.kernel_ok = True
     # THE ESTIMATOR'S OWN CALL (member_host_call_result: the C library's named call, outputs kept by the core)
     var call = MemberCall(entry[].plan.route, entry[].state)

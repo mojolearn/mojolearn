@@ -9,7 +9,6 @@
       "conformance_verify": {"make": [{"estimator": "LogisticRegression"}], "construct": {"cv": 3}, "refs": {"estimator": 0}, "grid": [{"key": "C", "values": [0.1, 1.0, 10.0]}], "call": {"method": "predict"}},
       "kind": 10,
       "role": "regressor",
-      "python": "bindings/mojolearn/model_selection.py",
       "doc": "Exhaustive search over a parameter grid by cross-validation.",
       "note": "lane p3-e1c: the member kind is the search's (10 a classifier base, 11 any other: the admission reads the base's type, as `_admit_search` does); the role word is a placeholder (a search's type is its base's, scikit-learn's BaseSearchCV `_estimator_type`): the state's record takes the base's role at construction (RESULT WIRING LINES, `_meta_new_named`) and at each fit (`meta_search_renew`); the generic conformance case is skipped for every META (lane p3-e1c SHARED NEED 3), so no reader takes this word as the class's type (audit p3-e1c). Every setting but estimator, param_grid, scoring, cv and device is read by model_selection/meta_admit_search.mojo at fit, where scikit-learn and the Python door read and refuse them (type ignored: the reader takes the value as given). The grid is given after construction with mojolearn_estimator_grid (one call per dict and key; spec 3.3), explicit folds with mojolearn_estimator_folds.",
       "signature": ["estimator", "param_grid", "*", "scoring", "n_jobs", "refit", "cv", "verbose", "pre_dispatch", "error_score", "return_train_score", "device"],
@@ -73,7 +72,7 @@
           "stage": "fit",
           "value": "int|None",
           "doc": "The most fits that run at once: None or -1 every core, -k every core but k - 1. The results do not depend on it.",
-          "note": "Read at fit by model_selection/meta_admit_search.mojo `_unit_jobs_first` first, as the Python fit reads it (bindings/msel_cv_door.mojo `msel_unit_jobs` :519-523: a bool or a non-integer in its TypeError, 0 in joblib's words; audit p3-e1c: this said any value is taken), then as the worker bound (ensemble/meta_admit.mojo `meta_admit_cap`, the door's `_cap_of`)."
+          "note": "Read at fit by model_selection/meta_admit_search.mojo `_unit_jobs_first` first, as the Python fit reads it (old door msel_cv_door `msel_unit_jobs` :519-523: a bool or a non-integer in its TypeError, 0 in joblib's words; audit p3-e1c: this said any value is taken), then as the worker bound (ensemble/meta_admit.mojo `meta_admit_cap`, the door's `_cap_of`)."
         },
         {
           "name": "refit",
@@ -99,7 +98,7 @@
           "stage": "fit",
           "value": "int|None|estimator",
           "doc": "None for five folds (stratified for a classifier), an int fold count, or a splitter made by name (KFold, StratifiedKFold, ...). Explicit (train, test) folds are given with mojolearn_estimator_folds, with cv left None.",
-          "note": "An int below 2 is refused at fit in KFold's words (model_selection/msel_refusal_words.mojo `msel_kfold_words`); a float or a text in the search door's words (bindings/member_ensemble_boundary_door.mojo _SEARCH_CV_CALLBACK_WORDS :980)."
+          "note": "An int below 2 is refused at fit in KFold's words (model_selection/msel_refusal_words.mojo `msel_kfold_words`); a float or a text in the search door's words (old door member_ensemble_boundary_door _SEARCH_CV_CALLBACK_WORDS :980)."
         },
         {
           "name": "verbose",
@@ -209,7 +208,7 @@
           "inputs": ["X:F32[n,d]", "y:labels[n]?"],
           "output": "F64",
           "score": "member",
-          "note": "scoring=None: best_estimator_'s own score (the member's SCORE, `_forward_best`), as `family_msel_search_score` scores it. Lane parity-large-c (G17): with a scoring, the refit scorer (`scorer_[refit]` of a multi-metric scoring) over best_estimator_ on X, y (ensemble/ensemble_member.mojo `_score_search`: model_selection/msel_search_run.mojo's scorer body over THE FITTED UNIT), as origin/main bindings/model_selection_native_door.mojo:212-234."
+          "note": "scoring=None: best_estimator_'s own score (the member's SCORE, `_forward_best`), as `family_msel_search_score` scores it. Lane parity-large-c (G17): with a scoring, the refit scorer (`scorer_[refit]` of a multi-metric scoring) over best_estimator_ on X, y (ensemble/ensemble_member.mojo `_score_search`: model_selection/msel_search_run.mojo's scorer body over THE FITTED UNIT), as origin/main old door model_selection_native_door."
         }
       ],
       "attributes": [
@@ -229,7 +228,6 @@
       "conformance_verify": {"make": [{"estimator": "LogisticRegression"}], "construct": {"n_iter": 2, "cv": 3, "random_state": 0}, "refs": {"estimator": 0}, "grid": [{"key": "C", "values": [0.1, 1.0, 10.0]}], "call": {"method": "predict"}},
       "kind": 10,
       "role": "regressor",
-      "python": "bindings/mojolearn/model_selection.py",
       "doc": "Randomized search over parameter lists by cross-validation.",
       "note": "lane p3-e1c: as GridSearchCV; the candidates are ParameterSampler's (a permutation of the full grid by the counter RNG, its first n_iter; model_selection/meta_admit_search.mojo `_sampled`). random_state=None draws a fresh seed at each fit, as the Python door does. When the grid has fewer than n_iter combinations every combination is searched and the sampler's UserWarning is the fit's first warning (model_selection/meta_admit_search.mojo `_sampler_warning`; audit p3-e1c: it was silent).",
       "signature": ["estimator", "param_distributions", "*", "n_iter", "scoring", "n_jobs", "refit", "cv", "verbose", "pre_dispatch", "random_state", "error_score", "return_train_score", "device"],
@@ -275,7 +273,7 @@
           "stage": "fit",
           "value": "int",
           "doc": "Number of combinations to try.",
-          "note": "Read at fit (bindings/msel_candidates_door.mojo:65-70 words for a value that is no int)."
+          "note": "Read at fit (old door msel_candidates_door words for a value that is no int)."
         },
         {
           "name": "scoring",

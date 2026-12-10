@@ -95,8 +95,8 @@ fn the_training_digest_and_the_column_used() -> TestResult {
     let x = smoke_x();
     let (a, b) = (fitted_kmeans(&x)?, fitted_kmeans(&x)?);
     let col = column()?;
-    assert_eq!(a.numeric_mode_used()?, col.mode);
-    assert_eq!(a.vendor_used()?, col.vendor);
+    assert_eq!(a.runtime_numeric_mode()?, col.mode);
+    assert_eq!(a.runtime_vendor()?, col.vendor);
     assert_eq!(a.as_estimator().used()?, col);
     if col.mode == Mode::Fast {
         assert!(a.training_digest().is_err(), "fast promises no identical bits: no training digest");
@@ -114,11 +114,11 @@ fn a_model_file_round_trips_through_bytes_and_a_path() -> TestResult {
     let x = smoke_x();
     let view = MatrixView::new(&x, 12, 3)?;
     let km = fitted_kmeans(&x)?;
-    let bytes = km.save()?;
+    let bytes = km.save_bytes()?;
     assert!(!bytes.is_empty());
     let tag = Estimator::model_format(&bytes)?;
     assert!(tag.starts_with("mojolearn"), "{tag:?}");
-    let back = KMeans::load(&bytes, None)?;
+    let back = KMeans::load_bytes(&bytes, None)?;
     assert_eq!(back.predict(view)?, km.predict(view)?);
     let path = std::env::temp_dir().join(format!("mojolearn-rust-abi10-{}.model", std::process::id()));
     km.save_to(&path)?;
@@ -126,12 +126,12 @@ fn a_model_file_round_trips_through_bytes_and_a_path() -> TestResult {
     let _ = std::fs::remove_file(&path);
     assert_eq!(from_path?.predict(view)?, km.predict(view)?);
     // a loaded model's values are the core's: the Rust-only saved state refuses it in words, never a wrong restore
-    assert!(back.save_state().is_err());
+    assert!(back.to_saved_state().is_err());
     // a file of another family is refused in words (TypeError), the loaded state freed
-    let e = StandardScaler::load(&bytes, None).expect_err("a KMeans file is no StandardScaler");
+    let e = StandardScaler::load_bytes(&bytes, None).expect_err("a KMeans file is no StandardScaler");
     assert_eq!(e.kind(), &mojolearn::ErrorKind::TypeError);
     // cut bytes: the core's reader refuses them in its words
-    assert!(KMeans::load(&bytes[..bytes.len() / 2], None).is_err());
+    assert!(KMeans::load_bytes(&bytes[..bytes.len() / 2], None).is_err());
     Ok(())
 }
 
@@ -145,7 +145,7 @@ fn a_loaded_text_classifier_predicts_its_strings() -> TestResult {
     let y = PackedText::new(&names)?;
     let mut rf = RandomForestClassifier::builder().n_estimators(5).random_state(Some(0)).build()?;
     rf.fit(view, &y)?;
-    let back = RandomForestClassifier::load(&rf.save()?, None)?;
+    let back = RandomForestClassifier::load_bytes(&rf.save_bytes()?, None)?;
     match (rf.predict(view)?, back.predict(view)?) {
         (Labels::Text(a), Labels::Text(b)) => assert_eq!(a.to_vec(), b.to_vec()),
         other => panic!("expected text labels from both, got {other:?}"),

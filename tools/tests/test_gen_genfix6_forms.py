@@ -65,16 +65,17 @@ def test_absent_array_line():
 
 
 def test_core_first_constant_path():
+    # lane legacy-py (2026-12-10): a constant's public path is its module + name; the provenance "python" key (the
+    # CORE-FIRST form's public path, genfix6 W-DG4) is retired and refused as an unknown key
     gen = _load("gen_member_schema")
     found = []
     gen.problem = lambda where, text: found.append(text)
-    ok = gen.check_constant({"module": "cross_vendor", "name": "PROTOCOL_V2", "python": "mojolearn.cross_vendor.PROTOCOL_V2",
-                             "doc": "d", "value": "v", "note": "core"}, "t")
+    ok = gen.check_constant({"module": "cross_vendor", "name": "PROTOCOL_V2", "doc": "d", "value": "v",
+                             "note": "core"}, "t")
     assert ok and not found
-    assert not gen.check_constant({"module": "cross_vendor", "name": "PROTOCOL_V2", "python": "mojolearn.PROTOCOL_V2",
-                                   "doc": "d", "value": "v", "note": "core"}, "t")
-    assert not gen.check_constant({"module": "cross_vendor", "name": "PROTOCOL_V2",
-                                   "python": "mojolearn.cross_vendor.PROTOCOL_V2", "doc": "d", "value": "v"}, "t")
+    gen.check_constant({"module": "cross_vendor", "name": "PROTOCOL_V2", "python": "mojolearn.cross_vendor.PROTOCOL_V2",
+                        "doc": "d", "value": "v", "note": "core"}, "t")
+    assert any("unknown key 'python'" in x for x in found), found
 
 
 def test_the_schema_holds_the_driver_gaps_lanes():

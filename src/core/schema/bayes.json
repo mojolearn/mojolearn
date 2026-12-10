@@ -9,62 +9,61 @@
       "conformance_verify": {"make": [{"estimator": "MultivariateNormalModel", "construct": {"loc": [0.0, 0.0], "covariance_matrix": [[1.0, 0.5], [0.5, 1.0]]}}, {"estimator": "RandomWalkMetropolis", "refs": {"model": 0}}], "construct": {"num_warmup": 20, "num_samples": 20}, "refs": {"sampler": 1}},
       "kind": 0,
       "role": "transformer",
-      "python": "bindings/mojolearn/bayes.py",
       "doc": "Run a sampler: warmup, then the kept draws of every chain (NumPyro's MCMC).",
       "signature": ["sampler", "*", "num_warmup", "num_samples", "num_chains", "thinning", "postprocess_fn", "chain_method", "progress_bar", "jit_model_args", "device"],
       "words": 7,
       "fixed": {"0": 0.0},
-      "note": "Parameters in the door's check order (bindings/bayes_mcmc_door.mojo:321-345: device, sampler, num_warmup, num_samples, num_chains, thinning, chain_method, postprocess_fn, progress_bar, jit_model_args). role transformer: MCMC fits (run) and answers queries, no predict. digest_ / training_digest_ are lane M-DIGEST's; check is lane F9's.",
+      "note": "Parameters in the door's check order (old door bayes_mcmc_door: device, sampler, num_warmup, num_samples, num_chains, thinning, chain_method, postprocess_fn, progress_bar, jit_model_args). role transformer: MCMC fits (run) and answers queries, no predict. digest_ / training_digest_ are lane M-DIGEST's; check is lane F9's.",
       "params": [
         {"name": "device", "type": "device", "default": null, "stage": "fit", "value": "str|None", "doc": "Where the chains run: None on this installation's device, 'gpu' on the GPU, 'cpu' on the CPU. Every device returns the same draws."},
         {"name": "sampler", "type": "estimator", "roles": ["spec"], "required": true, "default": null, "pack": {"count_tail": 1},
          "role_text": "TypeError: MCMC: sampler must be mojolearn.bayes.NUTS, HMC or RandomWalkMetropolis",
          "kind_texts": ["TypeError: MCMC: sampler must be mojolearn.bayes.NUTS, HMC or RandomWalkMetropolis", "TypeError: MCMC: sampler must be mojolearn.bayes.NUTS, HMC or RandomWalkMetropolis", "TypeError: MCMC: sampler must be mojolearn.bayes.NUTS, HMC or RandomWalkMetropolis", "TypeError: MCMC: sampler must be mojolearn.bayes.NUTS, HMC or RandomWalkMetropolis", "TypeError: MCMC: sampler must be mojolearn.bayes.NUTS, HMC or RandomWalkMetropolis", "TypeError: MCMC: sampler must be mojolearn.bayes.NUTS, HMC or RandomWalkMetropolis", "TypeError: MCMC: sampler must be mojolearn.bayes.NUTS, HMC or RandomWalkMetropolis", "TypeError: MCMC: sampler must be mojolearn.bayes.NUTS, HMC or RandomWalkMetropolis"],
-         "stage": "fit", "value": "estimator|None", "note": "a sampler specification's state handle; its words (and its model's, nested) are packed after MCMC's head (M-GP's R1-1..R1-3 / R2-3: a specification's words by count_tail). A specification of another kind or family is refused by the member at run in the door's words (bindings/bayes_mcmc_door.mojo:323-329).", "doc": "The sampler (NUTS, HMC or RandomWalkMetropolis) and its target."},
+         "stage": "fit", "value": "estimator|None", "note": "a sampler specification's state handle; its words (and its model's, nested) are packed after MCMC's head (M-GP's R1-1..R1-3 / R2-3: a specification's words by count_tail). A specification of another kind or family is refused by the member at run in the door's words (old door bayes_mcmc_door).", "doc": "The sampler (NUTS, HMC or RandomWalkMetropolis) and its target."},
         {"name": "num_warmup", "type": "number", "required": true, "default": null, "pack": {"word": 2},
          "kind_texts": ["", "TypeError: MCMC: num_warmup must be an integer", "TypeError: MCMC: num_warmup must be an integer", "TypeError: MCMC: num_warmup must be an integer", "TypeError: MCMC: num_warmup must be an integer", "TypeError: MCMC: num_warmup must be an integer", "TypeError: MCMC: num_warmup must be an integer", "TypeError: MCMC: num_warmup must be an integer"],
          "min": {"value": 0, "inclusive": true, "text": "ValueError: MCMC: num_warmup must be at least 0, got {repr}"},
-         "stage": "fit", "value": "int", "note": "bindings/bayes_mcmc_door.mojo:110-116 `_int`, :330", "doc": "Warmup iterations per chain (discarded; the step size and mass matrix are tuned here)."},
+         "stage": "fit", "value": "int", "note": "old door bayes_mcmc_door `_int`, :330", "doc": "Warmup iterations per chain (discarded; the step size and mass matrix are tuned here)."},
         {"name": "num_samples", "type": "number", "required": true, "default": null, "pack": {"word": 3},
          "kind_texts": ["", "TypeError: MCMC: num_samples must be an integer", "TypeError: MCMC: num_samples must be an integer", "TypeError: MCMC: num_samples must be an integer", "TypeError: MCMC: num_samples must be an integer", "TypeError: MCMC: num_samples must be an integer", "TypeError: MCMC: num_samples must be an integer", "TypeError: MCMC: num_samples must be an integer"],
          "min": {"value": 1, "inclusive": true, "text": "ValueError: MCMC: num_samples must be at least 1, got {repr}"},
-         "stage": "fit", "value": "int", "note": "bindings/bayes_mcmc_door.mojo:331", "doc": "Iterations per chain after warmup."},
+         "stage": "fit", "value": "int", "note": "old door bayes_mcmc_door", "doc": "Iterations per chain after warmup."},
         {"name": "num_chains", "type": "number", "default": 1, "pack": {"word": 4},
          "kind_texts": ["", "TypeError: MCMC: num_chains must be an integer", "TypeError: MCMC: num_chains must be an integer", "TypeError: MCMC: num_chains must be an integer", "TypeError: MCMC: num_chains must be an integer", "TypeError: MCMC: num_chains must be an integer", "TypeError: MCMC: num_chains must be an integer", "TypeError: MCMC: num_chains must be an integer"],
          "min": {"value": 1, "inclusive": true, "text": "ValueError: MCMC: num_chains must be at least 1, got {repr}"},
-         "stage": "fit", "value": "int", "note": "bindings/bayes_mcmc_door.mojo:332", "doc": "Independent chains, all run at once."},
+         "stage": "fit", "value": "int", "note": "old door bayes_mcmc_door", "doc": "Independent chains, all run at once."},
         {"name": "thinning", "type": "number", "default": 1, "pack": {"word": 5},
          "kind_texts": ["", "TypeError: MCMC: thinning must be an integer", "TypeError: MCMC: thinning must be an integer", "TypeError: MCMC: thinning must be an integer", "TypeError: MCMC: thinning must be an integer", "TypeError: MCMC: thinning must be an integer", "TypeError: MCMC: thinning must be an integer", "TypeError: MCMC: thinning must be an integer"],
          "min": {"value": 1, "inclusive": true, "text": "ValueError: MCMC: thinning must be at least 1, got {repr}"},
-         "stage": "fit", "value": "int", "note": "bindings/bayes_mcmc_door.mojo:333; num_samples // thinning >= 1 is the member's (:334-337)", "doc": "Keep every thinning-th draw: num_samples // thinning draws per chain."},
+         "stage": "fit", "value": "int", "note": "old door bayes_mcmc_door; num_samples // thinning >= 1 is the member's (:334-337)", "doc": "Keep every thinning-th draw: num_samples // thinning draws per chain."},
         {"name": "chain_method", "type": "enum", "default": "parallel", "spellings": {"parallel": 0, "sequential": 1, "vectorized": 2}, "pack": {"word": 6},
          "enum_text": "ValueError: MCMC: chain_method must be 'parallel', 'sequential' or 'vectorized'",
          "kind_texts": ["ValueError: MCMC: chain_method must be 'parallel', 'sequential' or 'vectorized'", "ValueError: MCMC: chain_method must be 'parallel', 'sequential' or 'vectorized'", "ValueError: MCMC: chain_method must be 'parallel', 'sequential' or 'vectorized'", "", "ValueError: MCMC: chain_method must be 'parallel', 'sequential' or 'vectorized'"],
-         "stage": "fit", "value": "str", "note": "bindings/bayes_mcmc_door.mojo:338-340 (`_text`: a non-str is '')", "doc": "Accepted for NumPyro compatibility; every value runs all chains at once and gives the same draws."},
-        {"name": "postprocess_fn", "type": "refuse_unless_default", "default": null, "refuse_text": "ValueError: MCMC: postprocess_fn must be None: a Python callable is not run during sampling; transform the returned samples afterwards", "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "fit", "value": "None|str|int|float|bool|tuple|array|dict", "note": "bindings/bayes_mcmc_door.mojo:341-343", "doc": "Must be None (a Python callable is not run during sampling)."},
+         "stage": "fit", "value": "str", "note": "old door bayes_mcmc_door (`_text`: a non-str is '')", "doc": "Accepted for NumPyro compatibility; every value runs all chains at once and gives the same draws."},
+        {"name": "postprocess_fn", "type": "refuse_unless_default", "default": null, "refuse_text": "ValueError: MCMC: postprocess_fn must be None: a Python callable is not run during sampling; transform the returned samples afterwards", "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "fit", "value": "None|str|int|float|bool|tuple|array|dict", "note": "old door bayes_mcmc_door", "doc": "Must be None (a Python callable is not run during sampling)."},
         {"name": "progress_bar", "type": "ignored", "default": true, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "bool", "doc": "Accepted for NumPyro compatibility; no progress bar is shown."},
         {"name": "jit_model_args", "type": "ignored", "default": false, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "bool", "doc": "Accepted for NumPyro compatibility; it changes nothing."}
       ],
       "methods": [
         {"name": "fit", "python_name": "run", "python_positional": ["rng_key"], "op": "FIT", "inputs": [], "output": "self",
-         "note": "MCMC.run (NumPyro's name: \"python_name\", SHARED NEED R2-F, REQUIRED: every generated adapter presents this method as run, with rng_key its one positional parameter; the C method is the fit, found by the name fit). Option words (bayes/bayes_member.mojo): 0-1 rng_key (split32), 2 extra_fields' bit mask, 3-5 init_params given / count / columns, its values from word 6. *args / **kwargs (model arguments) have no C form: an unknown keyword is refused in Python's call words (the door's own text: bindings/bayes_mcmc_door.mojo:318-320).",
+         "note": "MCMC.run (NumPyro's name: \"python_name\", SHARED NEED R2-F, REQUIRED: every generated adapter presents this method as run, with rng_key its one positional parameter; the C method is the fit, found by the name fit). Option words (bayes/bayes_member.mojo): 0-1 rng_key (split32), 2 extra_fields' bit mask, 3-5 init_params given / count / columns, its values from word 6. *args / **kwargs (model arguments) have no C form: an unknown keyword is refused in Python's call words (the door's own text: old door bayes_mcmc_door).",
          "params": [
           {"name": "rng_key", "type": "number", "default": 0, "pack": {"split32": 0},
            "kind_texts": ["", "TypeError: MCMC.run: rng_key must be a non-negative integer seed (a JAX PRNGKey is not accepted)", "TypeError: MCMC.run: rng_key must be a non-negative integer seed (a JAX PRNGKey is not accepted)", "TypeError: MCMC.run: rng_key must be a non-negative integer seed (a JAX PRNGKey is not accepted)", "TypeError: MCMC.run: rng_key must be a non-negative integer seed (a JAX PRNGKey is not accepted)", "TypeError: MCMC.run: rng_key must be a non-negative integer seed (a JAX PRNGKey is not accepted)", "TypeError: MCMC.run: rng_key must be a non-negative integer seed (a JAX PRNGKey is not accepted)", "TypeError: MCMC.run: rng_key must be a non-negative integer seed (a JAX PRNGKey is not accepted)"],
            "min": {"value": 0, "inclusive": true, "text": "ValueError: MCMC.run: rng_key must be a non-negative integer seed"},
-           "stage": "fit", "value": "int", "note": "bindings/bayes_mcmc_door.mojo:383-389; split32 (M-GP's R2-1: a method keyword's split32) as the door's PL_SEED_LO / PL_SEED_HI", "doc": "A non-negative integer seed. Chain c reads its own stream of the seed, so the draws do not depend on how many chains run or where."},
+           "stage": "fit", "value": "int", "note": "old door bayes_mcmc_door; split32 (M-GP's R2-1: a method keyword's split32) as the door's PL_SEED_LO / PL_SEED_HI", "doc": "A non-negative integer seed. Chain c reads its own stream of the seed, so the draws do not depend on how many chains run or where."},
           {"name": "extra_fields", "type": "hook", "hook": "bayes/bayes_schema.mojo bayes_extra_fields_hook", "default": [], "pack": {"option": 2},
            "kind_texts": ["TypeError: object of type '{type}' has no len()", "TypeError: object of type '{type}' has no len()", "TypeError: object of type '{type}' has no len()", "", "TypeError: object of type 'NoneType' has no len()", "", "", ""],
-           "stage": "fit", "value": "tuple|list|str", "note": "served (audit-p3-n-mixbayes; the lane refused a non-empty value): the door's loop (bindings/bayes_mcmc_door.mojo:404-413: Python's len() of the value, each item's str a field name, a non-str item refused with its str()) in the hook, packed as the fields' bit mask; Python's default () packs 0. Listed before init_params in Python's keyword order (bindings/mojolearn/bayes.py:322 run(rng_key=0, *args, extra_fields=(), init_params=None, **kwargs)); the door checks init_params first (:390-403), so the order of the two refusals differs only when both values are wrong.", "doc": "The per-draw fields get_extra_fields returns besides 'diverging': any of 'accept_prob', 'potential_energy', 'num_steps' and 'tree_depth'."},
+           "stage": "fit", "value": "tuple|list|str", "note": "served (audit-p3-n-mixbayes; the lane refused a non-empty value): the door's loop (old door bayes_mcmc_door: Python's len() of the value, each item's str a field name, a non-str item refused with its str()) in the hook, packed as the fields' bit mask; Python's default () packs 0. Listed before init_params in Python's keyword order (old mojolearn.bayes run(rng_key=0, *args, extra_fields=(), init_params=None, **kwargs)); the door checks init_params first (:390-403), so the order of the two refusals differs only when both values are wrong.", "doc": "The per-draw fields get_extra_fields returns besides 'diverging': any of 'accept_prob', 'potential_energy', 'num_steps' and 'tree_depth'."},
           {"name": "init_params", "type": "number_list", "default": null, "pack": {"count_tail": 4}, "none_flag_word": 3, "cols_word": 5,
            "kind_texts": ["", "", "", "TypeError: inputs must contain numeric scalars", "", "", "", "TypeError: inputs must contain numeric scalars"],
-           "stage": "fit", "value": "array|list|float|int|None", "note": "the shape and finiteness are the member's (bindings/bayes_mcmc_door.mojo:390-403); a scalar is a 0-d array there, refused with the shape words. A str or a dict reaches the door's `_f32` -> admit_view -> classical_view -> classical_input (bindings/admitted_input_unpack.mojo:1241-1260, :545-576), whose sequence capture refuses it: 'TypeError: inputs must contain numeric scalars' (bindings/sequential_inputs_door.mojo:170-180; traced by audit-p3-n-mixbayes). Needs M-GP's R2-1 / R2-2 and SHARED NEED R1-A / R2-A (cols_word).", "doc": "Starting points in the unconstrained space, shape (n_params,) or (num_chains, n_params); None draws each coordinate uniformly from (-2, 2)."}
+           "stage": "fit", "value": "array|list|float|int|None", "note": "the shape and finiteness are the member's (old door bayes_mcmc_door); a scalar is a 0-d array there, refused with the shape words. A str or a dict reaches the door's `_f32` -> admit_view -> classical_view -> classical_input (old door admitted_input_unpack, :545-576), whose sequence capture refuses it: 'TypeError: inputs must contain numeric scalars' (old door sequential_inputs_door; traced by audit-p3-n-mixbayes). Needs M-GP's R2-1 / R2-2 and SHARED NEED R1-A / R2-A (cols_word).", "doc": "Starting points in the unconstrained space, shape (n_params,) or (num_chains, n_params); None draws each coordinate uniformly from (-2, 2)."}
          ]},
         {"name": "get_samples", "op": "PREDICT", "query": 1, "inputs": [], "python_positional": ["group_by_chain"], "rename_block": "FAMILY+200",
-         "note": "The kept draws by name (Python's dict keys; a name the target has not is absent: the member answers its export block -1, SHARED NEED R1-E). bindings/bayes_mcmc_door.mojo `bayes_get_samples` :552-565. Every output's rank is the member's (\"shape\": \"member\", SHARED NEED R1-I / R2-I): group_by_chain=False (num_chains * num_draws, size) for a vector site and (num_chains * num_draws,) for a scalar one; True (num_chains, num_draws, size) and (num_chains, num_draws) (served by audit-p3-n-mixbayes; the lane refused True).",
+         "note": "The kept draws by name (Python's dict keys; a name the target has not is absent: the member answers its export block -1, SHARED NEED R1-E). old door bayes_mcmc_door `bayes_get_samples` :552-565. Every output's rank is the member's (\"shape\": \"member\", SHARED NEED R1-I / R2-I): group_by_chain=False (num_chains * num_draws, size) for a vector site and (num_chains * num_draws,) for a scalar one; True (num_chains, num_draws, size) and (num_chains, num_draws) (served by audit-p3-n-mixbayes; the lane refused True).",
          "params": [
           {"name": "group_by_chain", "type": "truthy", "default": false, "pack": {"option": 0},
-           "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "call", "value": "bool", "note": "the door's `_flag` (Python's bool(), bindings/bayes_mcmc_door.mojo:557)", "doc": "Shape (num_chains, num_draws, ...) when True, else (num_chains * num_draws, ...)."}
+           "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "call", "value": "bool", "note": "the door's `_flag` (Python's bool(), old door bayes_mcmc_door)", "doc": "Shape (num_chains, num_draws, ...) when True, else (num_chains * num_draws, ...)."}
          ],
          "outputs": [
           {"name": "x", "kind": "data", "dtype": "F32", "shape": "member", "block": "FAMILY", "doc": "MultivariateNormalModel's draws."},
@@ -81,7 +80,7 @@
           {"name": "theta_3", "kind": "data", "dtype": "F32", "shape": "member", "block": "FAMILY+11", "doc": "A UserModel's input 3."}
          ]},
         {"name": "get_extra_fields", "op": "PREDICT", "query": 2, "inputs": [], "python_positional": ["group_by_chain"],
-         "note": "bindings/bayes_mcmc_door.mojo `bayes_get_extra` :568-592: the fields in its fixed order, 'diverging' always (NumPyro's default) and each one run(extra_fields=...) named (absent otherwise: export block -1, R1-E). Ranks as get_samples' (R1-I).",
+         "note": "old door bayes_mcmc_door `bayes_get_extra` :568-592: the fields in its fixed order, 'diverging' always (NumPyro's default) and each one run(extra_fields=...) named (absent otherwise: export block -1, R1-E). Ranks as get_samples' (R1-I).",
          "params": [
           {"name": "group_by_chain", "type": "truthy", "default": false, "pack": {"option": 0},
            "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "call", "value": "bool", "note": "the door's `_flag` (:575)", "doc": "Shape (num_chains, num_draws) when True, else (num_chains * num_draws,)."}
@@ -94,11 +93,11 @@
           {"name": "tree_depth", "kind": "data", "dtype": "I64", "shape": "member", "block": "FAMILY+16", "doc": "NUTS doublings."}
          ]},
         {"name": "summary", "op": "PREDICT", "query": 3, "inputs": [], "python_positional": ["var_names"], "nested_result": "__", "rename_block": "FAMILY+200",
-         "note": "MCMC.summary (bindings/bayes_diag_door.mojo `bayes_summary` with from_mcmc :274-314; served by audit-p3-n-mixbayes, the lane left it c_pending): the family's one summary body (bayes/diagnostics.mojo `diag_run`, on the device column its typed table operation BAYES_OP_DEVICE_DIAG: lane F6b's function entry calls the same) over each site's stored draws. Python answers a dict of dicts {site: {column: value}}; the RESULT names each value <site>__<column> (SHARED NEED R2-J: the adapters rebuild the nested dict by splitting at '__'; no site or column name holds it). Ranks (R1-I): 0 for a scalar site (Python's float), 1 for a vector site (its parameters). A site var_names does not name, or the target has not, is absent (R1-E). RESULT order is the schema's, not var_names' (doubt).",
+         "note": "MCMC.summary (old door bayes_diag_door `bayes_summary` with from_mcmc :274-314; served by audit-p3-n-mixbayes, the lane left it c_pending): the family's one summary body (bayes/diagnostics.mojo `diag_run`, on the device column its typed table operation BAYES_OP_DEVICE_DIAG: lane F6b's function entry calls the same) over each site's stored draws. Python answers a dict of dicts {site: {column: value}}; the RESULT names each value <site>__<column> (SHARED NEED R2-J: the adapters rebuild the nested dict by splitting at '__'; no site or column name holds it). Ranks (R1-I): 0 for a scalar site (Python's float), 1 for a vector site (its parameters). A site var_names does not name, or the target has not, is absent (R1-E). RESULT order is the schema's, not var_names' (doubt).",
          "params": [
           {"name": "var_names", "type": "hook", "hook": "bayes/bayes_schema.mojo bayes_var_names_hook", "default": null, "pack": {"option": 0},
            "kind_texts": ["TypeError: '{type}' object is not iterable", "TypeError: '{type}' object is not iterable", "TypeError: '{type}' object is not iterable", "", "", "", "", ""],
-           "stage": "call", "value": "list|tuple|str|None", "note": "the door's `_names` (bindings/bayes_diag_door.mojo:214-224): Python's list() of the value, each a key of the samples, else 'var_names names <name>, which is not in the data'", "doc": "The sample names to summarize; None summarizes every one."}
+           "stage": "call", "value": "list|tuple|str|None", "note": "the door's `_names` (old door bayes_diag_door): Python's list() of the value, each a key of the samples, else 'var_names names <name>, which is not in the data'", "doc": "The sample names to summarize; None summarizes every one."}
          ],
          "outputs": [
           {"name": "x__mean", "kind": "data", "dtype": "F64", "shape": "member", "block": "FAMILY+64", "doc": "summary()['x']['mean']."},
@@ -211,14 +210,14 @@
       ]
     },
     {
-      "name": "MultivariateNormalModel", "kind": 1, "role": "spec", "python": "bindings/mojolearn/bayes.py",
+      "name": "MultivariateNormalModel", "kind": 1, "role": "spec",
       "conformance_verify": {"make": [{"construct": {"loc": [1.0, -1.0], "covariance_matrix": [[2.0, 0.3], [0.3, 1.0]]}}, {"estimator": "RandomWalkMetropolis", "refs": {"model": 0}}], "estimator": "MCMC", "construct": {"num_warmup": 20, "num_samples": 20}, "refs": {"sampler": 1}},
       "doc": "A multivariate normal target: x ~ MultivariateNormal(loc, covariance_matrix) (a specification: pass it as a sampler's model).",
       "signature": ["loc", "covariance_matrix"], "words": 7, "fixed": {"0": 1.0},
       "params": [
         {"name": "loc", "type": "number_list", "required": true, "default": null, "pack": {"count_tail": 2}, "none_flag_word": 1, "cols_word": 3,
          "kind_texts": ["", "", "", "TypeError: inputs must contain numeric scalars", "TypeError: inputs must contain numeric scalars", "", "", "TypeError: inputs must contain numeric scalars"],
-         "stage": "fit", "value": "array|list|float|int", "note": "its finiteness and shape are the MCMC member's at run, in the door's words (bindings/bayes_mcmc_door.mojo:216-226)", "doc": "The mean, shape (k,)."},
+         "stage": "fit", "value": "array|list|float|int", "note": "its finiteness and shape are the MCMC member's at run, in the door's words (old door bayes_mcmc_door)", "doc": "The mean, shape (k,)."},
         {"name": "covariance_matrix", "type": "number_list", "required": true, "default": null, "pack": {"count_tail": 5}, "none_flag_word": 4, "cols_word": 6,
          "kind_texts": ["", "", "", "TypeError: inputs must contain numeric scalars", "TypeError: inputs must contain numeric scalars", "", "", "TypeError: inputs must contain numeric scalars"],
          "stage": "fit", "value": "array|list|float|int", "doc": "A symmetric positive definite covariance, shape (k, k) (its lower triangle is read)."}
@@ -226,14 +225,14 @@
       "methods": [], "attributes": []
     },
     {
-      "name": "LinearRegressionModel", "kind": 2, "role": "spec", "python": "bindings/mojolearn/bayes.py",
+      "name": "LinearRegressionModel", "kind": 2, "role": "spec",
       "conformance_verify": {"make": [{"construct": {"X": [[0.0], [1.0], [2.0], [3.0], [4.0], [5.0]], "y": [0.1, 1.2, 1.9, 3.2, 3.9, 5.1]}}, {"estimator": "RandomWalkMetropolis", "refs": {"model": 0}}], "estimator": "MCMC", "construct": {"num_warmup": 20, "num_samples": 20}, "refs": {"sampler": 1}},
       "doc": "Bayesian linear regression with a normal likelihood (a specification).",
       "signature": ["X", "y", "*", "fit_intercept", "prior_scale", "intercept_scale", "sigma_scale"], "words": 11, "fixed": {"0": 2.0},
       "params": [
         {"name": "X", "type": "number_list", "required": true, "default": null, "pack": {"count_tail": 2}, "none_flag_word": 1, "cols_word": 3,
          "kind_texts": ["", "", "", "TypeError: inputs must contain numeric scalars", "TypeError: inputs must contain numeric scalars", "", "", "TypeError: inputs must contain numeric scalars"],
-         "stage": "fit", "value": "array|list|float|int", "note": "finiteness and shape: the MCMC member at run (bindings/bayes_mcmc_door.mojo:227-236)", "doc": "The covariates, shape (n_samples, n_features)."},
+         "stage": "fit", "value": "array|list|float|int", "note": "finiteness and shape: the MCMC member at run (old door bayes_mcmc_door)", "doc": "The covariates, shape (n_samples, n_features)."},
         {"name": "y", "type": "number_list", "required": true, "default": null, "pack": {"count_tail": 5}, "none_flag_word": 4, "cols_word": 6,
          "kind_texts": ["", "", "", "TypeError: inputs must contain numeric scalars", "TypeError: inputs must contain numeric scalars", "", "", "TypeError: inputs must contain numeric scalars"],
          "stage": "fit", "value": "array|list|float|int", "doc": "The responses, shape (n_samples,)."},
@@ -242,7 +241,7 @@
          "kind_texts": ["", "", "TypeError: LinearRegressionModel: prior_scale must be a number", "TypeError: LinearRegressionModel: prior_scale must be a number", "TypeError: float() argument must be a string or a real number, not 'NoneType'", "TypeError: float() argument must be a string or a real number, not 'tuple'", "TypeError: float() argument must be a string or a real number, not 'ndarray'", "TypeError: float() argument must be a string or a real number, not 'dict'"],
          "nan_text": "ValueError: LinearRegressionModel: prior_scale must be finite", "finite_text": "ValueError: LinearRegressionModel: prior_scale must be finite",
          "min": {"value": 0.0, "inclusive": false, "text": "ValueError: LinearRegressionModel: prior_scale must be positive, got {repr_float}"},
-         "stage": "fit", "value": "float", "note": "bindings/bayes_mcmc_door.mojo:119-132 `_float` / `_positive`", "doc": "Scale of the normal prior on each coefficient."},
+         "stage": "fit", "value": "float", "note": "old door bayes_mcmc_door `_float` / `_positive`", "doc": "Scale of the normal prior on each coefficient."},
         {"name": "intercept_scale", "type": "number", "default": 10.0, "pack": {"word": 9},
          "kind_texts": ["", "", "TypeError: LinearRegressionModel: intercept_scale must be a number", "TypeError: LinearRegressionModel: intercept_scale must be a number", "TypeError: float() argument must be a string or a real number, not 'NoneType'", "TypeError: float() argument must be a string or a real number, not 'tuple'", "TypeError: float() argument must be a string or a real number, not 'ndarray'", "TypeError: float() argument must be a string or a real number, not 'dict'"],
          "nan_text": "ValueError: LinearRegressionModel: intercept_scale must be finite", "finite_text": "ValueError: LinearRegressionModel: intercept_scale must be finite",
@@ -257,7 +256,7 @@
       "methods": [], "attributes": []
     },
     {
-      "name": "LogisticRegressionModel", "kind": 3, "role": "spec", "python": "bindings/mojolearn/bayes.py",
+      "name": "LogisticRegressionModel", "kind": 3, "role": "spec",
       "conformance_verify": {"make": [{"construct": {"X": [[-2.0], [-1.0], [0.0], [1.0], [2.0], [0.5]], "y": [0.0, 0.0, 1.0, 1.0, 1.0, 0.0]}}, {"estimator": "RandomWalkMetropolis", "refs": {"model": 0}}], "estimator": "MCMC", "construct": {"num_warmup": 20, "num_samples": 20}, "refs": {"sampler": 1}},
       "doc": "Bayesian logistic regression (a specification).",
       "signature": ["X", "y", "*", "fit_intercept", "prior_scale", "intercept_scale"], "words": 10, "fixed": {"0": 3.0},
@@ -283,14 +282,14 @@
       "methods": [], "attributes": []
     },
     {
-      "name": "HierarchicalNormalModel", "kind": 4, "role": "spec", "python": "bindings/mojolearn/bayes.py",
+      "name": "HierarchicalNormalModel", "kind": 4, "role": "spec",
       "conformance_verify": {"make": [{"construct": {"y": [28.0, 8.0, -3.0, 7.0, -1.0, 1.0, 18.0, 12.0], "sigma": [15.0, 10.0, 16.0, 11.0, 9.0, 11.0, 10.0, 18.0]}}, {"estimator": "RandomWalkMetropolis", "refs": {"model": 0}}], "estimator": "MCMC", "construct": {"num_warmup": 20, "num_samples": 20}, "refs": {"sampler": 1}},
       "doc": "The hierarchical normal model of the eight-schools example, in its non-centred form (a specification).",
       "signature": ["y", "sigma", "*", "mu_scale", "tau_scale"], "words": 9, "fixed": {"0": 4.0},
       "params": [
         {"name": "y", "type": "number_list", "required": true, "default": null, "pack": {"count_tail": 2}, "none_flag_word": 1, "cols_word": 3,
          "kind_texts": ["", "", "", "TypeError: inputs must contain numeric scalars", "TypeError: inputs must contain numeric scalars", "", "", "TypeError: inputs must contain numeric scalars"],
-         "stage": "fit", "value": "array|list|float|int", "note": "finiteness and shape: the MCMC member at run (bindings/bayes_mcmc_door.mojo:246-259)", "doc": "The observed group effects, shape (n_groups,)."},
+         "stage": "fit", "value": "array|list|float|int", "note": "finiteness and shape: the MCMC member at run (old door bayes_mcmc_door)", "doc": "The observed group effects, shape (n_groups,)."},
         {"name": "sigma", "type": "number_list", "required": true, "default": null, "pack": {"count_tail": 5}, "none_flag_word": 4, "cols_word": 6,
          "kind_texts": ["", "", "", "TypeError: inputs must contain numeric scalars", "TypeError: inputs must contain numeric scalars", "", "", "TypeError: inputs must contain numeric scalars"],
          "stage": "fit", "value": "array|list|float|int", "doc": "Their known, positive standard errors, shape (n_groups,)."},
@@ -308,23 +307,23 @@
       "methods": [], "attributes": []
     },
     {
-      "name": "UserModel", "kind": 5, "role": "spec", "python": "bindings/mojolearn/_bayes_usermodel.py",
+      "name": "UserModel", "kind": 5, "role": "spec",
       "conformance_verify": {"none": "Its density is a saved mojolearn.ops program file named by path, and the core verify carries no program file to name."},
       "doc": "A target density you write yourself, as a captured mojolearn.ops program (a specification).",
       "signature": ["program", "*", "param_names"], "words": 2, "fixed": {"0": 5.0},
       "params": [
         {"name": "program", "type": "hook", "hook": "bayes/bayes_schema.mojo bayes_program_hook", "required": true, "default": null, "pack": {"word": 1}, "tree_value": true,
          "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "fit", "value": "str|tuple|None|int|float|bool|array|dict",
-         "note": "the path of a saved program, lowered by the core's own lowering (usermodel/lower.mojo um_lower_file, the door's body: bindings/usermodel_unpack.mojo:64-65) and its plan packed; stage fit: Python lowers it at MCMC.run, so a bad file is refused at the run (the nested fit-stage check, SHARED NEED R1-H); the record tuple (int_words, float_words, parameters): one TREE value (\"tree_value\"), lowered by the core's um_lower_record (bayes/bayes_schema.mojo `bayes_program_record_plan`, lane parity-large-a); any other value: the door's TypeError (:91-92)", "doc": "The path a captured program was saved to (mojolearn.ops Program.save). Its inputs (one to four) are the parameters sampled; its output is the log density."},
+         "note": "the path of a saved program, lowered by the core's own lowering (usermodel/lower.mojo um_lower_file, the door's body: old door usermodel_unpack) and its plan packed; stage fit: Python lowers it at MCMC.run, so a bad file is refused at the run (the nested fit-stage check, SHARED NEED R1-H); the record tuple (int_words, float_words, parameters): one TREE value (\"tree_value\"), lowered by the core's um_lower_record (bayes/bayes_schema.mojo `bayes_program_record_plan`, lane parity-large-a); any other value: the door's TypeError (:91-92)", "doc": "The path a captured program was saved to (mojolearn.ops Program.save). Its inputs (one to four) are the parameters sampled; its output is the log density."},
         {"name": "param_names", "type": "hook", "hook": "bayes/bayes_schema.mojo bayes_param_names_hook", "default": null,
          "kind_texts": ["TypeError: object of type '{type}' has no len()", "TypeError: object of type '{type}' has no len()", "TypeError: object of type '{type}' has no len()", "", "", "", "", ""],
-         "note": "the hook: None served (theta / theta_0 .. theta_3); one str: the door's TypeError (bindings/bayes_usermodel_door.mojo:37-38); a number: Python's len() refusal (:39); lane wiring-rows (parity-main G12 W7): a list of str names is packed after the program's plan, checked by the MCMC member at run (count, repeats: :39-51) and answered as the samples' RESULT names (get_samples / summary rename_block FAMILY+200, core/member_host_door.mojo `_result_exports`). Owed: summary(var_names=<a param_names name>) (the var_names hook maps the default site names only)",
+         "note": "the hook: None served (theta / theta_0 .. theta_3); one str: the door's TypeError (old door bayes_usermodel_door); a number: Python's len() refusal (:39); lane wiring-rows (parity-main G12 W7): a list of str names is packed after the program's plan, checked by the MCMC member at run (count, repeats: :39-51) and answered as the samples' RESULT names (get_samples / summary rename_block FAMILY+200, core/member_host_door.mojo `_result_exports`). Owed: summary(var_names=<a param_names name>) (the var_names hook maps the default site names only)",
          "stage": "fit", "value": "None|str|tuple|list", "doc": "The name of each program input in the samples. By default theta for one input, else theta_0, theta_1, ..."}
       ],
       "methods": [], "attributes": []
     },
     {
-      "name": "RandomWalkMetropolis", "kind": 6, "role": "spec", "python": "bindings/mojolearn/bayes.py",
+      "name": "RandomWalkMetropolis", "kind": 6, "role": "spec",
       "conformance_verify": {"make": [{"estimator": "MultivariateNormalModel", "construct": {"loc": [0.0], "covariance_matrix": [[1.0]]}}, {"construct": {"scale": 0.5}, "refs": {"model": 0}}], "estimator": "MCMC", "construct": {"num_warmup": 20, "num_samples": 20}, "refs": {"sampler": 1}},
       "doc": "Random-walk Metropolis (a specification: pass it as MCMC's sampler).",
       "signature": ["model", "scale"], "words": 3, "fixed": {"0": 6.0},
@@ -332,21 +331,21 @@
         {"name": "model", "type": "estimator", "roles": ["spec"], "required": true, "default": null, "pack": {"count_tail": 1},
          "role_text": "TypeError: MCMC: the sampler's model must be a mojolearn.bayes model (MultivariateNormalModel, LinearRegressionModel, LogisticRegressionModel, HierarchicalNormalModel, or UserModel over a saved mojolearn.ops program); a Python log-density callable is not run",
          "kind_texts": ["TypeError: MCMC: the sampler's model must be a mojolearn.bayes model (MultivariateNormalModel, LinearRegressionModel, LogisticRegressionModel, HierarchicalNormalModel, or UserModel over a saved mojolearn.ops program); a Python log-density callable is not run", "TypeError: MCMC: the sampler's model must be a mojolearn.bayes model (MultivariateNormalModel, LinearRegressionModel, LogisticRegressionModel, HierarchicalNormalModel, or UserModel over a saved mojolearn.ops program); a Python log-density callable is not run", "TypeError: MCMC: the sampler's model must be a mojolearn.bayes model (MultivariateNormalModel, LinearRegressionModel, LogisticRegressionModel, HierarchicalNormalModel, or UserModel over a saved mojolearn.ops program); a Python log-density callable is not run", "TypeError: MCMC: the sampler's model must be a mojolearn.bayes model (MultivariateNormalModel, LinearRegressionModel, LogisticRegressionModel, HierarchicalNormalModel, or UserModel over a saved mojolearn.ops program); a Python log-density callable is not run", "TypeError: MCMC: the sampler's model must be a mojolearn.bayes model (MultivariateNormalModel, LinearRegressionModel, LogisticRegressionModel, HierarchicalNormalModel, or UserModel over a saved mojolearn.ops program); a Python log-density callable is not run", "TypeError: MCMC: the sampler's model must be a mojolearn.bayes model (MultivariateNormalModel, LinearRegressionModel, LogisticRegressionModel, HierarchicalNormalModel, or UserModel over a saved mojolearn.ops program); a Python log-density callable is not run", "TypeError: MCMC: the sampler's model must be a mojolearn.bayes model (MultivariateNormalModel, LinearRegressionModel, LogisticRegressionModel, HierarchicalNormalModel, or UserModel over a saved mojolearn.ops program); a Python log-density callable is not run", "TypeError: MCMC: the sampler's model must be a mojolearn.bayes model (MultivariateNormalModel, LinearRegressionModel, LogisticRegressionModel, HierarchicalNormalModel, or UserModel over a saved mojolearn.ops program); a Python log-density callable is not run"],
-         "stage": "fit", "value": "estimator|None", "note": "a target specification's state handle, its words packed after the head (count_tail; M-GP's R1-1..R1-3 / R2-3); another family's specification is refused by the MCMC member at run in the door's words (bindings/bayes_mcmc_door.mojo:210-214)", "doc": "The target."},
+         "stage": "fit", "value": "estimator|None", "note": "a target specification's state handle, its words packed after the head (count_tail; M-GP's R1-1..R1-3 / R2-3); another family's specification is refused by the MCMC member at run in the door's words (old door bayes_mcmc_door)", "doc": "The target."},
         {"name": "scale", "type": "number", "default": 1.0, "pack": {"word": 2},
          "kind_texts": ["", "", "TypeError: RandomWalkMetropolis: scale must be a number", "TypeError: RandomWalkMetropolis: scale must be a number", "TypeError: float() argument must be a string or a real number, not 'NoneType'", "TypeError: float() argument must be a string or a real number, not 'tuple'", "TypeError: float() argument must be a string or a real number, not 'ndarray'", "TypeError: float() argument must be a string or a real number, not 'dict'"],
          "nan_text": "ValueError: RandomWalkMetropolis: scale must be finite", "finite_text": "ValueError: RandomWalkMetropolis: scale must be finite",
          "min": {"value": 0.0, "inclusive": false, "text": "ValueError: RandomWalkMetropolis: scale must be positive, got {repr_float}"},
-         "stage": "fit", "value": "float", "note": "bindings/bayes_mcmc_door.mojo:357-358", "doc": "The proposal's standard deviation. Warmup does not tune it."}
+         "stage": "fit", "value": "float", "note": "old door bayes_mcmc_door", "doc": "The proposal's standard deviation. Warmup does not tune it."}
       ],
       "methods": [], "attributes": []
     },
     {
-      "name": "HMC", "kind": 7, "role": "spec", "python": "bindings/mojolearn/bayes.py",
+      "name": "HMC", "kind": 7, "role": "spec",
       "conformance_verify": {"make": [{"estimator": "MultivariateNormalModel", "construct": {"loc": [0.0, 0.0], "covariance_matrix": [[1.0, 0.5], [0.5, 1.0]]}}, {"construct": {"num_steps": 2}, "refs": {"model": 0}}], "estimator": "MCMC", "construct": {"num_warmup": 20, "num_samples": 20}, "refs": {"sampler": 1}, "cost_allow": "40 draws x 2 leapfrog steps: num_warmup 20 is the schedule's smallest warmup with a mass-matrix window (bayes/schedule.mojo `window_ends`: below 20 there is none), 20 draws feed the ESS diagnostics' arms, and 2 steps are the fewest for which bayes/sabotage/hmc_num_steps.patch (one step fewer) still leaves a middle step to drop"},
       "doc": "Hamiltonian Monte Carlo with a fixed number of leapfrog steps per iteration (a specification).",
       "signature": ["model", "step_size", "adapt_step_size", "adapt_mass_matrix", "dense_mass", "target_accept_prob", "trajectory_length", "num_steps"], "words": 10, "fixed": {"0": 7.0},
-      "note": "Parameters in the door's check order (bindings/bayes_mcmc_door.mojo:359-381: step_size, adapt_step_size, adapt_mass_matrix, dense_mass, target_accept_prob, then num_steps, or trajectory_length when num_steps is None).",
+      "note": "Parameters in the door's check order (old door bayes_mcmc_door: step_size, adapt_step_size, adapt_mass_matrix, dense_mass, target_accept_prob, then num_steps, or trajectory_length when num_steps is None).",
       "params": [
         {"name": "model", "type": "estimator", "roles": ["spec"], "required": true, "default": null, "pack": {"count_tail": 1},
          "role_text": "TypeError: MCMC: the sampler's model must be a mojolearn.bayes model (MultivariateNormalModel, LinearRegressionModel, LogisticRegressionModel, HierarchicalNormalModel, or UserModel over a saved mojolearn.ops program); a Python log-density callable is not run",
@@ -359,28 +358,28 @@
          "stage": "fit", "value": "float", "doc": "The leapfrog step size, the starting point of its tuning when adapt_step_size."},
         {"name": "adapt_step_size", "type": "truthy", "default": true, "pack": {"word": 3}, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "bool", "doc": "Tune the step size during warmup (Stan's dual averaging)."},
         {"name": "adapt_mass_matrix", "type": "truthy", "default": true, "pack": {"word": 4}, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "bool", "doc": "Estimate a diagonal mass matrix during warmup (Stan's windows)."},
-        {"name": "dense_mass", "type": "refuse_unless_default", "refuse_if": "truthy", "default": false, "refuse_text": "ValueError: HMC: dense_mass=True is not available; the mass matrix is diagonal (dense_mass=False)", "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "fit", "value": "bool", "note": "bindings/bayes_mcmc_door.mojo:364-366 (Python's bool())", "doc": "Must be False: the mass matrix is diagonal."},
+        {"name": "dense_mass", "type": "refuse_unless_default", "refuse_if": "truthy", "default": false, "refuse_text": "ValueError: HMC: dense_mass=True is not available; the mass matrix is diagonal (dense_mass=False)", "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "fit", "value": "bool", "note": "old door bayes_mcmc_door (Python's bool())", "doc": "Must be False: the mass matrix is diagonal."},
         {"name": "target_accept_prob", "type": "number", "default": 0.8, "pack": {"word": 6},
          "kind_texts": ["", "", "TypeError: HMC: target_accept_prob must be a number", "TypeError: HMC: target_accept_prob must be a number", "TypeError: float() argument must be a string or a real number, not 'NoneType'", "TypeError: float() argument must be a string or a real number, not 'tuple'", "TypeError: float() argument must be a string or a real number, not 'ndarray'", "TypeError: float() argument must be a string or a real number, not 'dict'"],
          "nan_text": "ValueError: HMC: target_accept_prob must be finite", "finite_text": "ValueError: HMC: target_accept_prob must be finite",
          "min": {"value": 0.0, "inclusive": false, "text": "ValueError: HMC: target_accept_prob must be in (0, 1)"},
          "max": {"value": 1.0, "inclusive": false, "text": "ValueError: HMC: target_accept_prob must be in (0, 1)"},
-         "stage": "fit", "value": "float", "note": "bindings/bayes_mcmc_door.mojo:367-369", "doc": "The acceptance probability the step-size tuning aims at."},
+         "stage": "fit", "value": "float", "note": "old door bayes_mcmc_door", "doc": "The acceptance probability the step-size tuning aims at."},
         {"name": "num_steps", "type": "number", "default": null, "pack": {"word": 9}, "none_flag_word": 8,
          "kind_texts": ["", "TypeError: HMC: num_steps must be an integer", "TypeError: HMC: num_steps must be an integer", "TypeError: HMC: num_steps must be an integer", "", "TypeError: HMC: num_steps must be an integer", "TypeError: HMC: num_steps must be an integer", "TypeError: HMC: num_steps must be an integer"],
          "min": {"value": 1, "inclusive": true, "text": "ValueError: HMC: num_steps must be at least 1, got {repr}"},
          "max": {"value": 1024, "inclusive": true, "text": "ValueError: HMC: num_steps must be at most 1024"},
-         "stage": "fit", "value": "int|None", "note": "bindings/bayes_mcmc_door.mojo:375-379", "doc": "The number of leapfrog steps per iteration (at most 1024)."},
+         "stage": "fit", "value": "int|None", "note": "old door bayes_mcmc_door", "doc": "The number of leapfrog steps per iteration (at most 1024)."},
         {"name": "trajectory_length", "type": "number", "default": 6.283185307179586, "pack": {"word": 7}, "read_when": {"param": "num_steps", "none": true},
          "kind_texts": ["", "", "TypeError: HMC: trajectory_length must be a number", "TypeError: HMC: trajectory_length must be a number", "TypeError: float() argument must be a string or a real number, not 'NoneType'", "TypeError: float() argument must be a string or a real number, not 'tuple'", "TypeError: float() argument must be a string or a real number, not 'ndarray'", "TypeError: float() argument must be a string or a real number, not 'dict'"],
          "nan_text": "ValueError: HMC: trajectory_length must be finite", "finite_text": "ValueError: HMC: trajectory_length must be finite",
          "min": {"value": 0.0, "inclusive": false, "text": "ValueError: HMC: trajectory_length must be positive, got {repr_float}"},
-         "stage": "fit", "value": "float", "note": "read only with num_steps None (bindings/bayes_mcmc_door.mojo:380-381)", "doc": "With num_steps None, each iteration takes ceil(trajectory_length / step_size) leapfrog steps (at most 1024)."}
+         "stage": "fit", "value": "float", "note": "read only with num_steps None (old door bayes_mcmc_door)", "doc": "With num_steps None, each iteration takes ceil(trajectory_length / step_size) leapfrog steps (at most 1024)."}
       ],
       "methods": [], "attributes": []
     },
     {
-      "name": "NUTS", "kind": 8, "role": "spec", "python": "bindings/mojolearn/bayes.py",
+      "name": "NUTS", "kind": 8, "role": "spec",
       "conformance_verify": {"make": [{"estimator": "MultivariateNormalModel", "construct": {"loc": [0.0, 0.0], "covariance_matrix": [[1.0, 0.5], [0.5, 1.0]]}}, {"construct": {"max_tree_depth": 4}, "refs": {"model": 0}}], "estimator": "MCMC", "construct": {"num_warmup": 20, "num_samples": 20}, "refs": {"sampler": 1}},
       "doc": "The No-U-Turn sampler with multinomial sampling of the trajectory (a specification).",
       "signature": ["model", "step_size", "adapt_step_size", "adapt_mass_matrix", "dense_mass", "target_accept_prob", "max_tree_depth"], "words": 8, "fixed": {"0": 8.0},
@@ -407,7 +406,7 @@
          "kind_texts": ["", "TypeError: NUTS: max_tree_depth must be an integer", "TypeError: NUTS: max_tree_depth must be an integer", "TypeError: NUTS: max_tree_depth must be an integer", "TypeError: NUTS: max_tree_depth must be an integer", "TypeError: NUTS: max_tree_depth must be an integer", "TypeError: NUTS: max_tree_depth must be an integer", "TypeError: NUTS: max_tree_depth must be an integer"],
          "min": {"value": 1, "inclusive": true, "text": "ValueError: NUTS: max_tree_depth must be at least 1, got {repr}"},
          "max": {"value": 15, "inclusive": true, "text": "ValueError: NUTS: max_tree_depth must be at most 15"},
-         "stage": "fit", "value": "int", "note": "bindings/bayes_mcmc_door.mojo:370-373, BAYES_MAX_TREE_DEPTH 15", "doc": "The most doublings per iteration (at most 15)."}
+         "stage": "fit", "value": "int", "note": "old door bayes_mcmc_door, BAYES_MAX_TREE_DEPTH 15", "doc": "The most doublings per iteration (at most 15)."}
       ],
       "methods": [], "attributes": []
     }
