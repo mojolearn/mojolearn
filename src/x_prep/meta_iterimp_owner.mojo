@@ -65,8 +65,9 @@ from core.member_abi import (
     MEMBER_OP_EXPORT, MEMBER_OP_PREDICT, MEMBER_CAN_FIT, MEMBER_CAN_PREDICT, MEMBER_CAN_TRANSFORM, MEMBER_CAN_EXPORT,
     MEMBER_CAN_NOTICES, MEMBER_CAN_CLASSIFIER, MEMBER_CAN_PREDICT_STD, MEMBER_BORROWS_FIT, MEMBER_GIL_DOOR,
     MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_NOTICES, MEMBER_F32, MEMBER_F64, MEMBER_I32,
-    MEMBER_SCOPE_NONE,
+    MEMBER_SCOPE_NONE, MEMBER_FIT_OUTPUT_HELD,
 )
+from core.sparse_result import dense_f32_result  # fix-csmoke audit: fit_transform's held output (a leaf module)
 from core.member_families import MEMBER_FAMILY_ENSEMBLE, MEMBER_FAMILY_GP, MEMBER_FAMILY_XLINEAR
 from core.member_route_resolve import member_route
 from core.member_route_rule import MEMBER_ROUTE_DEVICE_DEFAULT, MEMBER_ROUTE_MODE_DEFAULT
@@ -113,8 +114,11 @@ comptime II_OWNER_REGION = 23       # the image's output region (`caps.has_out`:
 comptime II_OWNER_HEAD = 24         # then: m, the supplied estimator's m NEW words; the lower bounds; the upper bounds
 
 #: The capabilities of every state of this entry (and the union): fit (fit_transform with fit_output TRANSFORM),
-#: transform, the attributes' export, the supplied estimator's steps' fit notices.
-comptime II_OWNER_CAPABILITIES = MEMBER_CAN_FIT | MEMBER_CAN_TRANSFORM | MEMBER_CAN_EXPORT | MEMBER_CAN_NOTICES
+#: transform, the attributes' export, the supplied estimator's steps' fit notices; fix-csmoke audit: fit_transform's
+#: own imputation (its last round, never a transform of the training rows) held by the one fit when asked with no dst
+#: (MEMBER_FIT_OUTPUT_HELD, `_fit`).
+comptime II_OWNER_CAPABILITIES = (MEMBER_CAN_FIT | MEMBER_CAN_TRANSFORM | MEMBER_CAN_EXPORT | MEMBER_CAN_NOTICES
+                                  | MEMBER_FIT_OUTPUT_HELD)
 #: MEMBER_BLOCK_SCALARS: [n_features_in_, n_iter_, n_features_with_missing_, the output width].
 comptime II_OWNER_SCALARS = 4
 #: (lane lack-a2) initial_imputer_: its spec words, then its five fitted blocks (`_initial_export`), by name only
@@ -612,7 +616,13 @@ def _fit(slot: _SlotPtr, call: _CallPtr) raises:
             swap(slot[].step_classes, box.fit.classes)
             swap(slot[].notices, box.fit.notices)  # the steps' fit notices, in step order (:1040)
         slot[].out_cols = box.out.cols
-        if call[].fit_output == MEMBER_OP_TRANSFORM:
+        if call[].fit_output == MEMBER_OP_TRANSFORM and not call[].dst.given() and call[].result_sink != 0:
+            # fix-csmoke audit (MEMBER_FIT_OUTPUT_HELD): fit_transform asked with no dst (the width is this fit's
+            # kept columns and indicators): the fit's own imputation appended to the caller's result list, the one
+            # copy `_write` made into a dst; ONE fit
+            dense_f32_result(call[].result_sink, box.out.rows, box.out.cols, box.out.address())
+            call[].out_cols = box.out.cols
+        elif call[].fit_output == MEMBER_OP_TRANSFORM:
             _write(call, box.out)  # fit_transform: the fit's own imputation (:1008, :1042)
         if not has_member:
             # the ridge's vectors are views of its rounds words: kept (the result's words when they are one run)

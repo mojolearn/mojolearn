@@ -332,6 +332,7 @@ from core.member_present_entry import member_present_output, member_present_outp
 from core.member_present_entry import member_present_width_after_fit  # lane fix-csmoke: `_fit_output_result`
 from core.member_host_door import member_host_pending_fit_refuse  # lane fix-csmoke: `_fit_output_result`
 from core.member_abi import member_dtype_bytes  # lane fix-csmoke: `_fit_output_result`'s held dst
+from core.member_abi import MEMBER_FIT_OUTPUT_HELD  # fix-csmoke audit: `_fit_output_after_fit`, one fit
 from core.result_store import result_zero_width  # lane fix-csmoke: a zero-width fit output's field
 from core.member_result import member_result_form, member_result_text_labels
 from core.member_result import member_result_reshape  # lane thin4-core (D1 a): a RESULT answer in X's terms
@@ -2135,6 +2136,54 @@ def _lifts_groups(m: SchemaMethod) -> Bool:
     return False
 
 
+def _fit_output_after_fit(entry: MemberStatePtr, mut call: MemberCall, query: Int, rows: Int, cols: Int,
+                          named: _Named, var name: String, mut kept: List[ResultArray]) raises:
+    """A FIT OUTPUT WHOSE WIDTH ONLY THE FIT DECIDES, asked with no dst (`_fit_output_result`), in ONE fit (fix-csmoke
+    audit: the lane fitted twice). A kind with MEMBER_FIT_OUTPUT_HELD (its fit output is not its operation over the
+    training rows: TargetEncoder's cross-fitted encoding, IterativeImputer's last imputation round) is fitted once with
+    `query`, no dst and `call.result_sink`, and appends its output as one field, kept under `name`. Any other kind (its
+    member's fit_output body is its operation run after its fit: OneHotEncoder, SimpleImputer, a one-hot
+    KBinsDiscretizer, VarianceThreshold, HighlyVariableGenes, LabelBinarizer, MultiLabelBinarizer, PCA with
+    n_components None / a fraction / 'mle', TruncatedSVD, a random projection's 'auto') is fitted once with no output,
+    then its operation runs on the fitted state over the views the C root admitted, sized and allocated from that state
+    (`member_host_call_result`, the ABI 11 body), its field kept under `name`. Once per such fit."""
+    if (entry[].record.mask & MEMBER_FIT_OUTPUT_HELD) != 0:
+        var held = List[ResultArray]()
+        call.fit_output = query
+        call.dst = MemberMatrix()
+        call.result_sink = Int(MutPointer(to=held))
+        try:
+            member_state_fit(entry, call, MEMBER_OP_FIT, rows, cols, named.keys, named.values)
+        finally:
+            call.result_sink = 0  # the list is this frame's: never left named past the fit
+        if len(held) != 1:
+            raise Error("RuntimeError: mojolearn core: " + entry[].record.name + "'s fit kept no output for its fit "
+                + "output " + String(query))
+        var field = held.pop()
+        field.name = name^
+        kept.append(field^)
+        return
+    # the views the C root admitted, read before the fit (the fit door replaces call.x / call.y by its casts, which live
+    # in its own frame); y's matrix mark is the fit's word (member_state_fit takes it off its own view)
+    var x_view = call.x
+    var y_view = call.y
+    y_view.dtype = y_view.dtype & ~MEMBER_Y_MATRIX
+    call.fit_output = 0
+    call.dst = MemberMatrix()
+    member_state_fit(entry, call, MEMBER_OP_FIT, rows, cols, named.keys, named.values)
+    # the operation on the state as the fit left it (a waiting set_params may have replaced it: the entry's words)
+    var op = MemberCall(entry[].plan.route, entry[].state)
+    op.x = x_view
+    op.y = y_view
+    op.scope = call.scope
+    op.devices = call.devices
+    op.device_count = call.device_count
+    var first = len(kept)
+    member_host_call_result(entry[].plan, entry[].record, query, op, List[String](), List[SchemaValue](), kept)
+    if len(kept) > first:
+        kept[first].name = name^  # the fit method's output name (fit_transform's), not the operation's
+
+
 def _fit_output_result(entry: MemberStatePtr, mut call: MemberCall, query: Int, rows: Int, cols: Int, steps: Int,
                        named: _Named, mut kept: List[ResultArray]) raises:
     """A FIT OUTPUT (fit_transform, fit_predict: fit_output `query`) ASKED WITH NO DST AND A RESULT, of a fit method
@@ -2148,11 +2197,15 @@ def _fit_output_result(entry: MemberStatePtr, mut call: MemberCall, query: Int, 
     - TEXT labels (lane core-labels-out W5, row 5: fit_predict of a fit on TEXT labels): the fit runs into a held int32
       dst and the codes are answered as a TEXT field of the labels themselves (`member_result_text_labels`);
     - a width only the fit decides (`member_present_width_after_fit`: OneHotEncoder's categories, VarianceThreshold's
-      kept columns, a binarizer's classes, TargetEncoder's target outputs): a plain fit first (on a copy of the call, so
-      the second fit reads the call as the C root built it), the output of the method's operation sized from that
-      fitted state, then the fit of `query` into a dst of that size, as scikit-learn's fit_transform computes it
-      (TargetEncoder's cross-fitting, IterativeImputer's last round: never fit then transform). Two fits, paid only by
-      such a fit output asked without a dst (its dst size is unknown to every caller before the fit).
+      kept columns, a binarizer's classes, TargetEncoder's target outputs): ONE FIT (fix-csmoke audit: the lane ran a
+      plain fit to size and then the fit of the output, two fits of one public call; Care). A kind whose fit output is
+      its own (MEMBER_FIT_OUTPUT_HELD: TargetEncoder's cross-fitting, IterativeImputer's last round) is fitted once
+      with `query`, no dst and the result list as `result_sink`, and appends that output itself (core/sparse_result.mojo
+      `dense_f32_result`); every other such kind, whose fit output is its operation over the training rows (the
+      member's own fit_output body runs that operation after its fit), is fitted once with no output and its
+      operation run on the fitted state into a dst the core sizes from that state (`member_host_call_result`, the
+      ABI 11 body). Paid only by such a fit output asked without a dst (its size is unknown to every caller before
+      the fit).
     Once per such fit; no other call pays anything (the C root's branch is taken only for n_dst 0 and a fit_output
     whose outputs are not a RESULT)."""
     # a fit method the C path does not serve, or not under these settings, refused in its words before any sizing
@@ -2164,22 +2217,14 @@ def _fit_output_result(entry: MemberStatePtr, mut call: MemberCall, query: Int, 
     var out_rows_of = rows if (call.x.given() or rows > 0) else (call.y.rows if call.y.given() else 0)
     var form = member_present_output(entry[].plan, entry[].record, entry[].state, query, -1, True, steps, out_rows_of,
                                      features, targets, y_word)
-    if member_present_width_after_fit(form):
-        var first = call.copy()
-        first.fit_output = 0
-        first.dst = MemberMatrix()
-        member_state_fit(entry, first, MEMBER_OP_FIT, rows, cols, named.keys, named.values)
-        # the plain fit applied a waiting set_params (a new state word) and routed y on its own copy: the call follows
-        # the entry; its y and classes are the C root's, unread
-        call.state = entry[].state
-        call.route = entry[].plan.route
-        form = member_present_output(entry[].plan, entry[].record, entry[].state, query, -1, False, steps, out_rows_of,
-                                     features, targets, -1)
-    var out_rows = form[0]
-    var out_cols = form[1]
     ref e = schema_estimator_ref(entry[].record.index)[]
     ref m = e.methods[_method_index(entry[].record, MEMBER_OP_FIT, query)]
     var name = m.out_names[0].copy() if len(m.out_names) > 0 else m.name.copy()
+    if member_present_width_after_fit(form):
+        _fit_output_after_fit(entry, call, query, rows, cols, named, name^, kept)
+        return
+    var out_rows = form[0]
+    var out_cols = form[1]
     call.fit_output = query
     if form[7] == PRESENT_CALL_RESULT and form[2] == SCHEMA_DTYPE_TEXT:
         var codes = List[Int32](length=max(1, out_rows * out_cols), fill=Int32(0))
