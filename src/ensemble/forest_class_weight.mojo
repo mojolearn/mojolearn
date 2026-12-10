@@ -164,6 +164,11 @@ def forest_class_rows_multi(balanced: Bool, table: ClassWeightInputs, codes: Int
         if n > 0:
             _ = driver.run(LABEL_WEIGHTS_MULTIPLY, LabelWeightsRequest(acc, addr, Int(product.unsafe_ptr()), n, 0))
         _ = len(own)  # read through its address by the product above
+        # lane fix-round2b (identity.trees-multi.rf-cw-dicts, "class weights must have positive total"): `held` (the
+        # running product `acc` points into) is named here, after the multiply read it. Unnamed, its value was dead
+        # from the `addr == 0` test on (its next use is the assignment below), so Mojo freed it there and `product`'s
+        # zero-filled allocation of the same size took its block: the multiply read zeros, every row weight was 0
+        _ = len(held)
         held = product^
         acc = Int(held.unsafe_ptr())
     _ = len(column)  # read through its address by every output's class rows
