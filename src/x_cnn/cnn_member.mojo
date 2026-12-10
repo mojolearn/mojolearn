@@ -75,7 +75,6 @@ the handle lookup. SERIAL BY NATURE: the store's bookkeeping and the
 per-layer driver loops over model structure; the draws, the training and
 the forward are the image's own parallel kernels.
 """
-from std.sys.info import size_of
 from std.memory import unsafe_memcpy
 from core.device_route import DeviceRoute
 from core.entry_table import EntryRef, entry_ref_unresolved
@@ -93,7 +92,8 @@ from core.member_families import MEMBER_FAMILY_CNN
 from training.mlp_member import _entropy_seed
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
-from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock, shared_slot_try_lock
+from core.shared_slot import shared_slot_unlock, shared_slot_try_lock
+from core.member_store import MemberStore
 from sequence.neural_model_ops import CNN_FIT, CNN_PREDICT, CNN_OPEN, SESSION_CLOSE  # the leaf (split-stack-nn)
 from sequence.fit_loop_words import FIT_LOOP_MARK, fit_loop_words, fit_loop_ms_words
 from sequence.xseq_neural_run import XseqNeuralEntry, xseq_neural_run_call
@@ -128,8 +128,7 @@ comptime _NAME = "CNNClassifier"
 
 
 struct CnnMemberSlot(Copyable, Movable, Defaultable):
-    var generation: Int
-    var live: Bool
+    # the store's words (generation, live) are the cell's (core/member_store.mojo, lane store-rollout 2026-12-10)
     var fitted: Bool
     # The NEW words (hyperparameters), kept whole, and the conv widths.
     var words: List[Float64]
@@ -160,8 +159,6 @@ struct CnnMemberSlot(Copyable, Movable, Defaultable):
     var claim: List[Int64]
 
     def __init__(out self):
-        self.generation = 0
-        self.live = False
         self.fitted = False
         self.words = List[Float64]()
         self.channels = List[Int]()
@@ -181,93 +178,26 @@ struct CnnMemberSlot(Copyable, Movable, Defaultable):
         self.claim = List[Int64](length=1, fill=Int64(0))
 
 
-struct CnnMemberStore(Defaultable, Movable):
-    var synchronization: List[Int64]
-    var chunks: List[List[CnnMemberSlot]]
-    var free: List[Int]
-    var count: Int
-
-    def __init__(out self):
-        # Side-effect-free even when the process slot's initializers race.
-        self.synchronization = List[Int64](length=2, fill=0)
-        self.chunks = List[List[CnnMemberSlot]]()
-        self.free = List[Int]()
-        self.count = 0
-
-
+# THE STORE (lane store-rollout, 2026-12-10): core/member_store.mojo, the process this file carried as
+# CnnMemberStore / _slot_address / _lookup and the store half of _mint (same lock, same handle words, same refusals;
+# FREE closes the session first, then the state's lists are freed after the unlock). V7: the store became
+# MemberStoreTable[CnnMemberSlot] (generation / live moved from the slot to the store's cell); name and version moved
+# together.
 # V3 (audit XC, wave 6): CnnMemberSlot gained `loop` this wave (THE RULE, core/shared_slot.mojo).
 # V4 (round 3 R3-NN): CnnMemberSlot gained `claim` (the predict claim word).
 # V5 (lane cfix-g, 2026-12-06): CnnMemberSlot gained `loop_ms` (the exported `fit_loop_` pair).
-comptime _STORE = SharedSlot[CnnMemberStore, "MojolearnCnnMemberStoreV6", 6]
+comptime _STORE = MemberStore[CnnMemberSlot, "MojolearnCnnMemberStoreV7", 7, "CNN", _CHUNK, _INDEX_SPAN]
 
 comptime _SlotP = MutPointer[CnnMemberSlot, MutUntrackedOrigin]
 comptime _CallP = MutPointer[MemberCall, MutUntrackedOrigin]
 
 
-def _slot_address(index: Int) raises -> Int:
-    # Under the store's lock. A chunk's buffer is allocated once and never
-    # grows, so the address stays valid after the lock is released.
-    var store = _STORE.get_or_create_ptr()
-    return Int(store[].chunks[index // _CHUNK].unsafe_ptr()) + (index % _CHUNK) * size_of[CnnMemberSlot]()
-
-
 def _mint(var words: List[Float64], var channels: List[Int]) raises -> Int:
-    var store = _STORE.get_or_create_ptr()
-    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
-    shared_slot_lock(lock)
-    try:
-        var index = -1
-        if len(store[].free) > 0:
-            index = store[].free.pop()
-        else:
-            if store[].count >= _INDEX_SPAN - 1:
-                raise Error("RuntimeError: mojolearn: too many live CNN member states")
-            if store[].count == len(store[].chunks) * _CHUNK:
-                store[].chunks.append(List[CnnMemberSlot](length=_CHUNK, fill=CnnMemberSlot()))
-            index = store[].count
-            store[].count += 1
-        var slot = _SlotP(unsafe_from_address=_slot_address(index))
-        slot[].generation += 1
-        slot[].live = True
-        slot[].fitted = False
-        slot[].words = words^
-        slot[].channels = channels^
-        return slot[].generation * _INDEX_SPAN + index + 1
-    finally:
-        shared_slot_unlock(lock)
-
-
-def _lookup(handle: Int, release: Bool) raises -> Int:
-    """The slot address of a live handle. A released handle, a handle of
-    another store or a made-up integer is refused: never a stale read. The
-    caller closed the slot's session before a release."""
-    var store = _STORE.get_or_create_ptr()
-    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
-    shared_slot_lock(lock)
-    try:
-        var index = handle % _INDEX_SPAN - 1
-        if handle <= 0 or index < 0 or index >= store[].count:
-            raise Error("NotFittedError: this member state was released or never created")
-        var address = _slot_address(index)
-        var slot = _SlotP(unsafe_from_address=address)
-        if not slot[].live or slot[].generation != handle // _INDEX_SPAN:
-            raise Error("NotFittedError: this member state was released or never created")
-        if release:
-            slot[].live = False
-            slot[].fitted = False
-            slot[].words = List[Float64]()
-            slot[].channels = List[Int]()
-            slot[].classes = 0
-            slot[].pools = List[Int]()
-            slot[].arrays = List[List[Float32]]()
-            slot[].curve = List[Float32]()
-            slot[].losses = List[Float32]()
-            slot[].scalars = List[Float64]()
-            slot[].shape_words = List[Int64]()
-            store[].free.append(index)
-        return address
-    finally:
-        shared_slot_unlock(lock)
+    """A new state holding the NEW words and conv widths (built here, outside the store's lock)."""
+    var state = CnnMemberSlot()
+    state.words = words^
+    state.channels = channels^
+    return _STORE.mint(state^)
 
 
 def _dense(view: MemberMatrix, dtype: Int, what: String) raises:
@@ -671,7 +601,7 @@ def _cnn_member(operation: Int, address: Int) raises -> Int:
     var call = _CallP(unsafe_from_address=address)
     if operation == MEMBER_OP_CAPABILITIES:
         if call[].state != 0:
-            _ = _lookup(call[].state, False)
+            _ = _STORE.lookup(call[].state)
         # THE RESIDENT ROUTE (core/seq_member_rows.mojo): a route holding the
         # image's member store reads a fold's rows of the whole X.
         var rows_bits = (MEMBER_CAN_ROW_INDEX | MEMBER_CAN_SCOPE) if seq_rows_route(call[].route) else 0
@@ -683,13 +613,13 @@ def _cnn_member(operation: Int, address: Int) raises -> Int:
         # No state: answer from the words, as a state fitted on them would.
         _outputs(call, call[].classes)
         return 0
-    var slot = _SlotP(unsafe_from_address=_lookup(call[].state, False))
+    var slot = _SlotP(unsafe_from_address=_STORE.lookup(call[].state))
     if operation == MEMBER_OP_FREE:
         try:
             _close_session(slot)
         except:
             pass  # FREE never raises; the session table drops it with the image
-        _ = _lookup(call[].state, True)
+        _ = _STORE.release(call[].state)  # the state's lists are freed here, after the store's unlock
         call[].state = 0
         return 0
     if operation == MEMBER_OP_FIT:
