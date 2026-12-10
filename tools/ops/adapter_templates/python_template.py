@@ -2050,7 +2050,7 @@ def slot_lines(e, m):
     if x is not None and x.get("optional"):
         extra.append("x_optional=True")
     if x is not None and x.get("dtype") == "given":
-        # (lane py-thin, core10 M3: only "given" is read, `_x_given_in`; a C64 X and an x-form method's X are their
+        # (lane py-thin, core10 M3: only "given" is read, by `_x_in`: never a table; a C64 X and an x-form method's X are their
         # descriptors like any X, every sizing call with X is mojolearn_member_output_form_x: the "C64" xdtype and the
         # `xform` word deleted)
         extra.append("xdtype=%r" % x["dtype"])
@@ -2846,8 +2846,8 @@ def function_signature(f):
                 expr = "_flat(%s)" % expr
             if arrays[name].get("as_bytes"):
                 expr = "_as_bytes(%s, %r)" % (expr, arrays[name].get("as_bytes_text") or "")
-            if arrays[name].get("none_item_text"):
-                expr = "_no_none_items(%s, %r)" % (expr, arrays[name]["none_item_text"])
+            # (lane last-py, core11 R7: "none_item_text" is the core's; the `_no_none_items` wrap is deleted and a None
+            # item travels as NULL data, `_function_call`)
             arr_exprs.append((name, expr))
         else:
             p = params[name]
@@ -3229,7 +3229,7 @@ def functions_py(plans):
             "from ._runtime import _record_type  # noqa: F401",
             # lane parity-wiring round 2 (parity-large-a W-b): a record argument's fields as its C-only parts
             "from ._runtime import _part_of, _whole_of  # noqa: F401",
-            "from ._runtime import _flat, _as_bytes, _no_none_items  # noqa: F401",
+            "from ._runtime import _flat, _as_bytes  # noqa: F401",
             # lane old-python-core r2 F2 (python_shards): a list of shards of arrays as the flat ARRAY LIST
             "from ._runtime import _shards_flat  # noqa: F401",
             # lane wiring-core: an argument laid out by the manifest's forms

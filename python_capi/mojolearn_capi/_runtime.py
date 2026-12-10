@@ -750,9 +750,9 @@ _NO_IN = _In(None, 0, 0, DTYPE_F32, None, False, 0)
 
 def _dense_in(obj, accept, ndims, arg):
     """An array by its DENSE POINTER (an accepted dtype, native order, C or Fortran order, a rank of `ndims`), or None.
-    Only for the readers that take no strided descriptor: a dst the core writes in place (`_dst_in`), a sparse
-    matrix's parts (`_sparse_in`), a method's array block and label sets (`_block_arrays`, `_label_set_block`: the
-    core's member_array_block / member_call_label_sets read raw words) and a "given" X of rank 1 (`_x_given_in`)."""
+    Only for the two readers that take no strided descriptor: a dst the core writes in place (`_dst_in`) and a sparse
+    matrix's parts (`_sparse_part`). (lane last-py, core11 R2 / R3: a method's array block, its label sets and a
+    "given" X are strided descriptors now; the core admits each.)"""
     ai = getattr(obj, "__array_interface__", None)
     if ai is not None:
         return _interface_in(obj, ai, accept, ndims, arg)
@@ -981,20 +981,16 @@ def _laid_out(obj, arg, dtype=None):
                     "buffer protocol, or a list" % (arg, t.__name__))
 
 
-def _array_in(obj, arg, dense=None):
+def _array_in(obj, arg):
     """Every array argument as its strided descriptor (lane py-thin, core10 M3): the core admits a dense array of an
-    accepted dtype BY POINTER from it, converts once otherwise and refuses a rank in its words. `dense` ((accept,
-    ndims)): only for the readers that take no descriptor (`_dense_in`), the dense pointer first."""
+    accepted dtype BY POINTER from it, converts once otherwise and refuses a rank in its words. (lane last-py, core11
+    R2 / R3: the `dense` argument deleted; its last readers, a "given" X and a method's array block, are described.)"""
     # glue (doors-device-audit): inside `with resident():` every array argument of the block is kept referenced until
     # the block ends (the old block's pin), so its address is never reused for other words while the scope may hold a
     # device copy of it; one thread-local read per array argument outside a block
     pins = getattr(_RESIDENT_LOCAL, "pins", None)
     if pins is not None:
         pins.append(obj)
-    if dense is not None:
-        found = _dense_in(obj, dense[0], dense[1], arg)
-        if found is not None:
-            return found
     return _strided_in(obj, arg)
 
 
@@ -1061,17 +1057,23 @@ def _sparse_in(X, layout, arg="X"):
     matrix comes in as the CSR of its own `tocsr()` (`_sparse_native`; `layout` is then SPARSE_CSR); the descriptor
     keeps that CSR alive with the call."""
     X = _sparse_native(X)
+    # (the `with resident():` pin of `_array_in`, once for the matrix the core reads: its parts are its own arrays)
+    pins = getattr(_RESIDENT_LOCAL, "pins", None)
+    if pins is not None:
+        pins.append(X)
     rows, cols = (int(s) for s in X.shape)
-    data = _array_in(X.data, arg + ".data", (_CORE_REALS, (1,)))
+    data = _dense_in(X.data, _CORE_REALS, (1,), arg + ".data")
     if layout == SPARSE_COO:
         coords = getattr(X, "coords", None)
         row, col = (coords[0], coords[1]) if coords is not None else (X.row, X.col)
-        minor = _array_in(col, arg + ".col", (_INDEX_DTYPES, (1,)))
-        major = _array_in(row, arg + ".row", (_INDEX_DTYPES, (1,)))
+        minor = _dense_in(col, _INDEX_DTYPES, (1,), arg + ".col")
+        major = _dense_in(row, _INDEX_DTYPES, (1,), arg + ".row")
     else:
-        minor = _array_in(X.indices, arg + ".indices", (_INDEX_DTYPES, (1,)))
-        major = _array_in(X.indptr, arg + ".indptr", (_INDEX_DTYPES, (1,)))
-    if (data.dtype | minor.dtype | major.dtype) & LAYOUT_STRIDED:
+        minor = _dense_in(X.indices, _INDEX_DTYPES, (1,), arg + ".indices")
+        major = _dense_in(X.indptr, _INDEX_DTYPES, (1,), arg + ".indptr")
+    # (lane last-py: the parts by their dense pointer directly; was `_array_in(..., dense)`, whose strided fallback
+    # built a descriptor only to refuse it here)
+    if data is None or minor is None or major is None:
         raise TypeError("%s: a sparse matrix's data are float32, float64, int32 or int64 and its indices int32 or "
                         "int64, contiguous: the core's sparse descriptor takes them as they are" % arg)
     # SPARSE_COUNTED: each lent array's element count (a vector's rows), so the core refuses a short one in the old
@@ -1083,30 +1085,19 @@ def _sparse_in(X, layout, arg="X"):
                data.copied or minor.copied or major.copied, 2)
 
 
-#: the dtypes a "given" X travels in as it is (the manifest's input dtype "given": the member reads the caller's dtype)
-_GIVEN_CODES = (DTYPE_F32, DTYPE_F64, DTYPE_I32, DTYPE_I64, DTYPE_U8, DTYPE_U32, DTYPE_I8, DTYPE_C64, DTYPE_C128)
-
-
-def _x_given_in(X, arg="X"):
-    """X of a method whose X dtype is "given" (ABI 11, audit-p3-n-prophet X4): the caller's array in ITS dtype, by
-    pointer, as a vector or a matrix. ABI 14 (core-admission row 3): a datetime array of any unit (numpy datetime64, a
-    pandas datetime column, a list of datetime / date) is DESCRIBED with its unit (`_strided_in`); the core converts it
-    to nanoseconds once. An int64 array is NEVER read as nanoseconds: it is int64. A dense vector or matrix goes by
-    its dense pointer (rows x cols): the core's X admission takes a strided rank-1 X only for a method with a vector
-    form, which no "given" method declares (FOR core in lane py-thin's RESULT)."""
-    return _array_in(X, arg, (_GIVEN_CODES, (1, 2)))
-
-
 def _x_in(X, arg="X", xdtype=None):
-    """X of a fit or a call: a sparse matrix as its descriptor; an X the manifest gives as "given" (`_x_given_in`);
-    THE TABLE X; else its strided descriptor of any rank (a rank-3 X: the core reads its steps from the second
-    extent; a CNN's rank-4 images: the core lays them out as n rows of c * h * w; a complex64 X: the core converts
-    once when it is not). (lane py-thin, core10 M3: `_x3_in`, the `x3` argument and the C64 branch deleted.)"""
+    """X of a fit or a call: a sparse matrix as its descriptor; THE TABLE X; else its strided descriptor of any rank
+    (a rank-3 X: the core reads its steps from the second extent; a CNN's rank-4 images: the core lays them out as n
+    rows of c * h * w; a complex64 X: the core converts once when it is not). An X the manifest gives as "given" (ABI
+    11: the caller's dtype, a datetime of any unit described with its unit, an int64 never read as nanoseconds) is its
+    descriptor too, never a table: the core admits it by pointer, a rank-1 X as one column n x 1
+    (core/admission_array.mojo `admission_x_ranks`). (lane py-thin, core10 M3: `_x3_in`, the `x3` argument and the C64
+    branch deleted; lane last-py, core11 R2: `_x_given_in`, its dense-pointer path and `_GIVEN_CODES` deleted.)"""
     layout = _sparse_layout(X)
     if layout is not None:
         return _sparse_in(X, layout, arg)
     if xdtype == "given":
-        return _x_given_in(X, arg)
+        return _array_in(X, arg)
     # lane old-python-core r2 F8: an X whose columns are not all numbers is THE TABLE X (`_table_in`); a numeric one
     # keeps the array path below (a list of rows, of any rank, is laid out by numpy once there)
     found = _table_in(X, arg)
@@ -3237,61 +3228,12 @@ def _ragged_items(items, form):
     return made
 
 
-def _label_set_block(y):
-    """THE LABEL SETS' array block (lane api-fix, from mlb-fix's FOR api-fix; MultiLabelBinarizer fit / transform /
-    fit_transform): Python's iterable of label collections as the call's ARRAY LIST, one entry keyed "y" per sample,
-    rank 1, its extent the sample's label count: numbers by pointer in their dtype (`_function_array`), texts packed
-    once as NUL-ended UTF-8 (`_text_buffer`, DTYPE_TEXT), an empty collection an entry of extent 0 with no data. The
-    core joins, encodes and counts them and refuses mixed dtypes or a rank above 1 in its words
-    (core/member_call_forms.mojo `member_call_label_sets`). Layout only: the labels are not read here. Returns
-    `_block_arrays`' (n, keys, addrs, ranks, shapes, dtypes, keep). (Replaces `_ragged_labels`, the counts / values
-    layout of the "python_ragged" form, deleted with it.)"""
-    entries = []
-    for items in y:  # driver-loop: over the samples (one entry each; the labels are not touched)
-        entries.append(items if hasattr(items, "dtype") or hasattr(items, "__array_interface__") else list(items))
-    n = len(entries)
-    if n == 0:
-        return 0, None, None, None, None, None, ()
-    addrs = (c_void_p * n)()
-    ranks = (c_int64 * n)(*([1] * n))
-    dtypes = (c_int64 * n)()
-    shapes = (c_void_p * n)()
-    keys = (c_char_p * n)(*([b"y"] * n))
-    keep = [addrs, ranks, dtypes, shapes, keys]
-    empty, first_dtype = [], None
-    for k, entry in enumerate(entries):  # driver-loop: over the samples
-        if len(entry) == 0:
-            empty.append(k)
-            ext = (c_int64 * 1)(0)
-            keep.append(ext)
-            shapes[k] = ctypes.addressof(ext)
-            continue
-        if _is_text_labels(entry):
-            values = entry if not hasattr(entry, "tolist") else [
-                v.decode("utf-8") if isinstance(v, bytes) else v for v in entry.tolist()]
-            buf, count = _text_buffer(values)
-            ext = (c_int64 * 1)(count)
-            keep.append((buf, ext))
-            addrs[k] = ctypes.cast(c_char_p(buf), c_void_p).value
-            dtypes[k] = DTYPE_TEXT
-        else:
-            found, rank, shape = _function_array(entry, "y", _CORE_REALS, block=True)
-            # (its rank and shape as given: the core refuses a rank above 1 in its words)
-            ext = (c_int64 * max(len(shape), 1))(*shape) if shape else (c_int64 * 1)(1)
-            keep.append((found, ext))
-            addrs[k] = found.addr
-            ranks[k] = rank
-            dtypes[k] = found.dtype
-        shapes[k] = ctypes.addressof(ext)
-        if first_dtype is None:
-            first_dtype = dtypes[k]
-    for k in empty:  # (an empty set takes the others' dtype: the core skips it, a dtype of its own is no refusal)
-        dtypes[k] = DTYPE_I64 if first_dtype is None else first_dtype
-    return n, keys, ctypes.addressof(addrs), ranks, ctypes.addressof(shapes), dtypes, keep
-
-
 #: a C54 array's role words (wire-core contract A4): input 0, output 1, inout 2
 _ARRAY_INOUT_ROLE = 2
+
+#: THE LABEL SETS' one declared array (`_label_sets`): "y", an input of the core reals, required, variadic (one entry
+#: per sample, in the declared order: the core reads no key)
+_LABEL_SETS = (("y", 0, (), False, True),)
 
 
 def _block_arrays(specs, given, named_keys=None):
@@ -3555,7 +3497,7 @@ class _Method:
         method answered in a RESULT, offer.call_form "result", whose manifest names no output fields); `nested` the
         separator of a nested result ("__": result[a][b] from field "a__b"); `result_object` (class name, ((attribute,
         rank, dtype wanted), ...)): the method answers an object holding those fitted attributes (STL's fit:
-        DecomposeResult); `xdtype` "given" (the manifest's X taken in the caller's dtype, `_x_given_in`)."""
+        DecomposeResult); `xdtype` "given" (the manifest's X taken in the caller's dtype: never a table, `_x_in`)."""
         self.estimator = estimator.encode("utf-8")
         self.name = name.encode("utf-8")
         self.shape = shape
@@ -3832,15 +3774,6 @@ def _as_bytes(x, text=""):
             "{type}", type(x).__name__).split(": ", 1)[-1]) from None
     flat = view.cast("B") if view.c_contiguous else memoryview(view.tobytes())
     return _np.frombuffer(flat, dtype=_np.uint8) if _np is not None else bytes(flat)
-
-
-def _no_none_items(items, text):
-    """An ARRAY LIST argument whose None item is refused in the manifest's words before the call (a None never reaches
-    the core as an array: signal.waverec)."""
-    if isinstance(items, (list, tuple)) and any(v is None for v in items):
-        kind, _, words = text.partition(": ")
-        raise (ValueError if kind == "ValueError" else TypeError)(words or text)
-    return items
 
 
 def _shards_flat(parts, shards_text, tensors_text):
@@ -5161,7 +5094,7 @@ class _Estimator:
             # matrix by the fit's y, a rank-3 output of a rank-3 X, TEXT labels answered in a RESULT (decided there)
             # (lane thin4-core, D1 a; lane py-thin, core10 M3: X is its descriptor whenever given, so every sizing call
             # with X goes through mojolearn_member_output_form_x; the 8-word form is a call without X, or a TABLE /
-            # sparse / dense "given" X)
+            # sparse X; lane last-py, core11 R2: a "given" X is described too)
             form = self._output_form(h, slot.op, slot.flags, rows_in, x.cols, ya, x)
             if form[7] == _W["CALL_FORM_RESULT"] or form[7] == CALL_FORM_LIST:
                 # (lane adapters-thin, row 1: MOJOLEARN_CALL_FORM_LIST, a fit of several outputs: the core answers one
@@ -5179,10 +5112,17 @@ class _Estimator:
 
     def _label_sets(self, slot, y):
         """THE LABEL SETS (lane api-fix, from mlb-fix's FOR api-fix; plan `label_sets`: MultiLabelBinarizer fit /
-        transform / fit_transform): y's collections as the call's array list of entries "y" (`_label_set_block`), no
-        X, no y, no weights; ONE mojolearn_member_call_named as `_named` makes it. A fit without a fit output answers
-        the estimator; any other answers the RESULT's field (the n x k indicator), several fields a tuple."""
-        fields = self._named(slot, None, None, None, None, block=_label_set_block(y))
+        transform / fit_transform): y's collections as the call's array list, one entry per sample (`_block_arrays`
+        over `_LABEL_SETS`: numbers described, texts one TEXT buffer, an empty sample described with no element), no
+        X, no y, no weights; ONE mojolearn_member_call_named as `_named` makes it. The core joins, encodes and counts
+        them and refuses mixed dtypes or a rank above 1 in its words (core/member_call_forms.mojo
+        `member_call_label_sets`). A Python set or other iterable sample is listed (the container conversion; its
+        labels are not read here). A fit without a fit output answers the estimator; any other answers the RESULT's
+        field (the n x k indicator), several fields a tuple. (lane last-py, core11 R3 / R6: `_label_set_block` merged
+        into `_block_arrays`; its dense path and its empty-sample dtype fill deleted.)"""
+        samples = [items if hasattr(items, "dtype") or hasattr(items, "__array_interface__") else list(items)
+                   for items in y]  # driver-loop: over the samples (one container conversion each)
+        fields = self._named(slot, None, None, None, None, block=_block_arrays(_LABEL_SETS, (samples,)))
         if slot.op == OP_FIT and not slot.fit_output:
             return self
         values = tuple(fields.values())
@@ -6302,14 +6242,15 @@ def _accept_of(names):
     return codes
 
 
-def _function_array(a, key, accept=_CORE_REALS, block=False):
+def _function_array(a, key, accept=_CORE_REALS):
     """One array of a function or of a method's array block as the core takes it: (_In, rank, shape). A number is
-    rank 0; text labels one TEXT buffer; a sparse matrix its descriptor. A FUNCTION's array of any rank is its strided
-    descriptor (core/function_call.mojo `_strided_views` admits a dense one by pointer, converts any other once; lane
-    py-thin, core10 M3: the rank > 2 dense branches deleted for functions). A method's array BLOCK (`block`:
-    member_array_block / member_call_label_sets read raw words, no descriptor; FOR core in lane py-thin's RESULT) goes
-    by its dense pointer in an `accept` dtype, else described. A bfloat16 array (ml_dtypes' dtype, which numpy has
-    not) is passed by pointer as BF16 where the array takes it."""
+    rank 0; text labels one TEXT buffer; a sparse matrix its descriptor. Any other array, of any rank, is its strided
+    descriptor: the core admits a dense one by pointer and converts any other once (a function's in
+    core/function_call.mojo `_strided_views`; a method block's entry and a label set's sample in
+    core/member_array_block.mojo `_admit_entry` / core/member_call_forms.mojo `member_call_label_sets`, lane core11 R3).
+    (lane py-thin, core10 M3: the rank > 2 dense branches deleted; lane last-py, core11 R3: the `block` argument and
+    its dense-pointer / memoryview / numpy-copy tail deleted.) A bfloat16 array (ml_dtypes' dtype, which numpy has
+    not) is passed by pointer as BF16 where the array takes it (`accept`)."""
     if DTYPE_BF16 in accept and getattr(getattr(a, "dtype", None), "name", None) == "bfloat16" \
             and hasattr(a, "__array_interface__"):
         if not a.flags.c_contiguous:
@@ -6333,38 +6274,9 @@ def _function_array(a, key, accept=_CORE_REALS, block=False):
     if layout is not None:
         found = _sparse_in(a, layout, key)  # ABI 10: a sparse matrix as its descriptor (rank 2)
         return found, 2, (found.rows, found.cols)
-    if not block:
-        found = _array_in(a, key)
-        d = _descriptor(found)
-        return found, d.rank, tuple(d.extents[:d.rank])
-    ai = getattr(a, "__array_interface__", None)
-    ndim = len(ai["shape"]) if ai is not None else (getattr(a, "ndim", None) if hasattr(a, "ndim") else None)
-    if ndim is None:
-        if _np is not None:
-            a = _laid_out(a, key)  # (lane thin6-core, item 3: no caller's hook is invoked)
-            ndim = a.ndim
-        else:
-            ndim = memoryview(a).ndim
-    if ndim <= 2:
-        # ABI 11: the array's own dtypes by pointer (U8, U32, I8, C64, C128 where the manifest names them)
-        found = _array_in(a, key, (accept, (1, 2)))
-        return found, found.ndim, (found.rows,) if found.ndim == 1 else (found.rows, found.cols)
-    if _np is None:
-        mv = memoryview(a)
-        found = _buffer_in(mv.cast("B").cast(mv.format, (mv.nbytes // mv.itemsize,)), accept, (1,), key) \
-            if mv.c_contiguous else None
-        if found is None:
-            found = _strided_in(mv, key)  # ABI 14: described; the core converts once
-        return found, ndim, tuple(mv.shape)
-    arr = _np.asarray(a)
-    code = _ANY_TYPECODE.get(arr.dtype.str)
-    if code is None or code not in accept or not arr.flags.c_contiguous:
-        # ABI 14 (core-admission W-ADM3): another dtype or layout is described, never converted here
-        found = _strided_in(arr, key)
-        found.keep = (found.keep, a)
-        return found, ndim, tuple(arr.shape)
-    addr = arr.__array_interface__["data"][0]
-    return _In(addr, arr.shape[0], 1, code, arr, arr is not a, ndim), ndim, tuple(arr.shape)
+    found = _array_in(a, key)
+    d = _descriptor(found)
+    return found, d.rank, tuple(d.extents[:d.rank])
 
 
 def _out_buffer(obj, key):
@@ -6450,8 +6362,14 @@ def _function_call(f, arrays, values, outs=()):
             if hasattr(a, "__array_interface__") or not isinstance(a, (list, tuple)):
                 raise TypeError("%s is a list or tuple of arrays" % key)
             items = tuple((key, item) for item in a)
+        listed = form is not None and form != "per_key"
         for item_key, item in items:
-            found, rank, shape = _function_array(item, item_key, accept)
+            if item is None and listed:
+                # lane last-py (core11 R7; was `_no_none_items`, a refusal before the call): an ARRAY LIST's None item
+                # is an entry with NULL data; the core refuses it in the list's words (`function_list_none_items`)
+                found, rank, shape = _NO_IN, 0, ()
+            else:
+                found, rank, shape = _function_array(item, item_key, accept)
             akeys.append(item_key.encode("utf-8"))
             ins.append(found)
             ranks.append(rank)

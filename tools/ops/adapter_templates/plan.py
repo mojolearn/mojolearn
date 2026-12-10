@@ -592,7 +592,7 @@ PYTHON_ONLY_KEYS = {
     "flatten": "NumPy's any-rank array taken as one vector (the old package's ravel)",
     "as_bytes": "Python's buffer protocol (any exporter's raw bytes)",
     "as_bytes_text": "Python's refusal words for an object that exports no buffer",
-    "none_item_text": "a Python None among a list of arrays, refused before the call (a typed list holds no None)",
+    # (lane last-py, core11 R7: "none_item_text" moved to CORE_READ_KEYS: the core refuses the None item in its words)
     "from_result": "a Python dict / result object passed back as an argument (others pass the field's array)",
     # lane forms-c (today's additions, item 2)
     "python_shards": "Python's list of lists of shard arrays flattened into the C form's parts; every other "
@@ -660,6 +660,13 @@ CORE_READ_KEYS = {
     # lane thin6-core (item 1): a function output's forms the core answers nested (manifest "core_nested")
     "python_fields": "core/function_call.mojo `_contain_outputs`: a fixed-length output as a mapping by these names",
     "python_nested": "core/function_call.mojo `_contain_outputs`: a split output's parts as a tuple of tuples",
+    # lane core11 (R7 / items 2, 3; marked by lane last-py): refused or answered by the core, read by no template
+    "none_item_text": "core/function_call.mojo `function_list_none_items`: an ARRAY LIST's item given as no array "
+                      "(NULL data: Python's None) refused by the core in these words",
+    "digest": "core/function_call.mojo `_digest_outputs` (core/function_digest.mojo): a TEXT output, the digest of "
+              "the listed outputs, answered as one more field of the RESULT",
+    "one_item_itself": "core/function_call.mojo `_nest_outputs`: a per_item list output given ONE unnamed item "
+                       "answers that item itself, not a list of one",
 }
 
 
