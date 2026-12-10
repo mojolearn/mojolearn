@@ -1,0 +1,182 @@
+# SPDX-License-Identifier: Apache-2.0
+"""THE FAMILY THREAD CASE (lane lock-device, 2026-12-09): a family whose kinds carry MEMBER_GIL_FREE takes no process
+lock at its C calls (core/process_lock.mojo), so two states of it must run at once and give what one thread gives.
+Suite module (no `main`; AGENTS.md part 6): each `lock_device_*_check.mojo` names one family's case and calls
+`lock_device_family_case`.
+
+What one case does: two seeds' inputs (light: 40 rows, 3 features); each seed is made, fitted, asked (PREDICT or
+TRANSFORM into a dst the case sizes) and freed ONCE on the calling thread first (the single-thread reference: the dst
+words and the fitted model's model_sha256); then 8 units run across the host cores at once (`check_cases`), unit u on
+seed u % 2, each on its OWN state (one state, one thread stays the caller's rule), and every unit's dst words and
+digest must equal its seed's reference bit for bit. The member calls go through the same core bodies the C entries run
+(core/member_state_ops.mojo `member_state_new_named` / `member_state_fit`, core/member_abi.mojo `member_call`), minus the
+C root's lock wrapper: the check proves the family's own shared state is safe with no process lock at all.
+
+Fault arm: give a family registry's step back early (core/registry_lock.mojo `RegistryHold.give` before the Dict
+insert in x_ann/resident.mojo or ivf/resident.mojo, or drop a store's `shared_slot_lock`), and units on one device race:
+a wrong digest, a refused handle or a crash."""
+from std.atomic import Atomic, Ordering
+from checks.native_tests.testsuite_cases import check_cases, require
+from core.member_abi import MemberCall, MemberMatrix, MEMBER_F32, MEMBER_I32, MEMBER_GIL_FREE, member_call
+from core.member_schema import schema_find
+from core.member_schema_types import SchemaValue, SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT
+from core.member_state_ops import member_state_new_named, member_state_free, member_state_fit
+from core.member_state_table import member_state_find
+from core.model_sha256 import model_sha256_hex
+
+comptime LOCK_DEVICE_ROWS = 40
+comptime LOCK_DEVICE_FEATURES = 3
+comptime _UNITS = 8
+
+#: what the case's y is: none (a clusterer, an embedding), a float target, or class codes 0..2 as floats
+comptime Y_NONE = 0
+comptime Y_TARGET = 1
+comptime Y_CLASSES = 2
+
+
+struct LockDeviceCase(Copyable, Movable):
+    """One family's case: the estimator's public name, its construction keywords, the operation asked after the fit
+    (a MEMBER_OP_* code), the dst's columns and dtype (MEMBER_F32 or MEMBER_I32) and the y kind."""
+    var name: String
+    var keys: List[String]
+    var values: List[SchemaValue]
+    var operation: Int
+    var dst_cols: Int
+    var dst_dtype: Int
+    var y_kind: Int
+
+    def __init__(out self, var name: String, operation: Int, dst_cols: Int, dst_dtype: Int, y_kind: Int):
+        self.name = name^
+        self.keys = List[String]()
+        self.values = List[SchemaValue]()
+        self.operation = operation
+        self.dst_cols = dst_cols
+        self.dst_dtype = dst_dtype
+        self.y_kind = y_kind
+
+    def int_param(mut self, var key: String, value: Int):
+        self.keys.append(key^)
+        self.values.append(SchemaValue(SCHEMA_VALUE_INT, Float64(value), Int64(value), String("")))
+
+    def float_param(mut self, var key: String, value: Float64):
+        self.keys.append(key^)
+        self.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, value, String("")))
+
+
+def _rows(seed: Int) -> List[Float32]:
+    """LOCK_DEVICE_ROWS x LOCK_DEVICE_FEATURES float32 rows in [0, 4) from a fixed linear congruential generator, in
+    three loose groups (so a clusterer and a classifier both have something to find)."""
+    var n = LOCK_DEVICE_ROWS * LOCK_DEVICE_FEATURES
+    var values = List[Float32](length=n, fill=Float32(0.0))
+    var s = UInt64(seed * 7919 + 17)
+    for i in range(n):  # small-loop: the fixed test rows (120 words)
+        s = s * 6364136223846793005 + 1442695040888963407
+        var group = Float32((i // LOCK_DEVICE_FEATURES) % 3)
+        values[i] = group + Float32(Float64(Int(s >> 40)) / 16777216.0)
+    return values^
+
+
+def _y(x: List[Float32], kind: Int) -> List[Float32]:
+    var y = List[Float32](length=LOCK_DEVICE_ROWS, fill=Float32(0.0))
+    for r in range(LOCK_DEVICE_ROWS):  # small-loop: the fixed test targets (40 words)
+        if kind == Y_CLASSES:
+            y[r] = Float32(r % 3)
+        else:
+            y[r] = x[r * LOCK_DEVICE_FEATURES] * Float32(2.0) - x[r * LOCK_DEVICE_FEATURES + 1] + Float32(0.5)
+    return y^
+
+
+struct _Answer(Movable):
+    var words: List[Float32]
+    var digest: String
+
+    def __init__(out self, var words: List[Float32], var digest: String):
+        self.words = words^
+        self.digest = digest^
+
+
+def _run_once(case: LockDeviceCase, seed: Int) raises -> _Answer:
+    """Make, fit, ask and free one state of `case` on seed `seed`'s inputs; its dst words (int32 answers as floats) and
+    the fitted model's model_sha256."""
+    var x = _rows(seed)
+    var y = _y(x, case.y_kind)
+    var handle = member_state_new_named(schema_find(case.name), case.keys, case.values)
+    var family = member_state_find(handle)[].family
+    var rows = LOCK_DEVICE_ROWS
+    var cols = case.dst_cols
+    var dst32 = List[Float32](length=rows * cols, fill=Float32(-7.0))
+    var dsti = List[Int32](length=rows * cols, fill=Int32(-7))
+    var digest = String("")
+    try:
+        var entry = member_state_find(handle)
+        var call = MemberCall(entry[].plan.route, entry[].state)
+        call.x = MemberMatrix(Int(x.unsafe_ptr()), rows, LOCK_DEVICE_FEATURES, MEMBER_F32)
+        if case.y_kind != Y_NONE:
+            call.y = MemberMatrix(Int(y.unsafe_ptr()), rows, 1, MEMBER_F32)
+        else:
+            call.y = MemberMatrix()
+        call.weights = MemberMatrix()
+        call.classes = 3 if case.y_kind == Y_CLASSES else 0
+        call.flags = 0
+        call.fit_output = 0
+        member_state_fit(entry, call, 0, rows, LOCK_DEVICE_FEATURES, List[String](), List[SchemaValue]())
+        entry = member_state_find(handle)
+        var ask = MemberCall(entry[].plan.route, entry[].state)
+        ask.x = MemberMatrix(Int(x.unsafe_ptr()), rows, LOCK_DEVICE_FEATURES, MEMBER_F32)
+        if case.dst_dtype == MEMBER_I32:
+            ask.dst = MemberMatrix(Int(dsti.unsafe_ptr()), rows, cols, MEMBER_I32)
+        else:
+            ask.dst = MemberMatrix(Int(dst32.unsafe_ptr()), rows, cols, MEMBER_F32)
+        _ = member_call(entry[].plan.member, case.operation, ask)
+        digest = model_sha256_hex(entry[].plan, entry[].record, entry[].state)
+    except error:
+        member_state_free(family, handle)
+        raise error^
+    member_state_free(family, handle)
+    _ = len(x)  # the fit's and the ask's words stay alive past the member calls
+    _ = len(y)
+    if case.dst_dtype == MEMBER_I32:
+        for i in range(rows * cols):  # small-loop: the answer's words (at most 80)
+            dst32[i] = Float32(dsti[i])
+    return _Answer(dst32^, digest^)
+
+
+def _same(a: List[Float32], b: List[Float32]) -> Bool:
+    if len(a) != len(b):
+        return False
+    for i in range(len(a)):  # small-loop: the answer's words (at most 80)
+        if a[i].to_bits() != b[i].to_bits():
+            return False
+    return True
+
+
+def lock_device_family_case(case: LockDeviceCase) raises:
+    """The family thread case (module note): 8 units on two seeds across the host cores, each equal to its seed's
+    single-thread reference, words and digest; the kind carries MEMBER_GIL_FREE (so its C calls take no process lock)."""
+    var reference = List[_Answer]()
+    for seed in range(2):  # driver-loop: the two single-thread references
+        reference.append(_run_once(case, seed))
+    var entry_mask_free = False
+    var probe = member_state_new_named(schema_find(case.name), case.keys, case.values)
+    var probe_family = member_state_find(probe)[].family
+    entry_mask_free = (member_state_find(probe)[].record.mask & MEMBER_GIL_FREE) != 0
+    member_state_free(probe_family, probe)
+    require(entry_mask_free, case.name + ": the kind carries MEMBER_GIL_FREE (its C calls take no process lock)")
+    var refs = Int(UnsafePointer(to=reference))
+    var case_at = Int(UnsafePointer(to=case))
+    var bad = List[Int64](length=1, fill=Int64(0))
+    var bad_at = Int(bad.unsafe_ptr())
+
+    def body(unit: Int) raises {imm refs, imm case_at, imm bad_at}:
+        var mine = _run_once(UnsafePointer[LockDeviceCase, MutAnyOrigin](unsafe_from_address=case_at)[], unit % 2)
+        ref want = UnsafePointer[List[_Answer], MutAnyOrigin](unsafe_from_address=refs)[][unit % 2]
+        if not _same(mine.words, want.words) or mine.digest != want.digest:
+            _ = Atomic[Int64].fetch_add(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=bad_at), Int64(1))
+            raise Error("unit " + String(unit) + " (seed " + String(unit % 2) + ") differs from the single-thread run")
+
+    check_cases(case.name + " threads", _UNITS, body)
+    require(Atomic.load[ordering=Ordering.ACQUIRE](MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=bad_at)) == 0,
+            case.name + ": a concurrent unit differed")
+    _ = len(reference)
+    _ = len(bad)
+    _ = case.name
