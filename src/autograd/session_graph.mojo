@@ -35,7 +35,7 @@ from core.native_json_value import (
     json_write,
 )
 from autograd.import_reader import onnx_info, onnx_buffers
-from autograd.import_reader import DT_F32, DT_F16, DT_BF16, DT_F64, DT_I64, DT_I32, DT_BOOL  # the words' dtypes
+from autograd.import_reader import DT_F32, DT_BOOL, dtype_name  # the words' dtypes (0 .. 6) and their names
 
 #: autograd/import_reader.mojo ONNX_READ_MAGIC / ONNX_READ_VERSION (the door's `_header` :51)
 comptime _MAGIC = 0x4f4e5852
@@ -57,27 +57,18 @@ struct GraphBlocks(Movable):
         self.sizes = List[Int]()
 
 
-def onnx_dtype_name(code: Int) raises -> String:
+def _reader_dtype_name(code: Int) raises -> String:
     """The dtype name of a metadata word. The word is the READER's IR dtype (autograd/import_reader.mojo's layout:
     "dtype: 0 f32, 1 f16, 2 bf16, 3 f64, 4 i64, 5 i32, 6 bool"; `ir_dtype` already mapped the file's ONNX code), which
     the old reader door indexed its dtype names by (216b2387dc bindings/autograd_reader_frontend_pyapi_door.mojo:91
-    `k_dtypes[c.take()]`). Lane fix-round2b: this read the word as an ONNX TensorProto code, so every float32 value
-    (IR 0) was refused "KeyError: 0" (identity.cover2.onnx-read.import) and the other dtypes were misnamed."""
-    if code == DT_F32:
-        return "f32"
-    if code == DT_F16:
-        return "f16"
-    if code == DT_BF16:
-        return "bf16"
-    if code == DT_F64:
-        return "f64"
-    if code == DT_I64:
-        return "i64"
-    if code == DT_I32:
-        return "i32"
-    if code == DT_BOOL:
-        return "bool"
-    raise Error("RuntimeError: ONNX reader metadata names dtype " + String(code) + ", which is not a reader dtype")
+    `k_dtypes[c.take()]`), named by the reader's own `dtype_name`. Lane fix-round2b: this read the word as an ONNX
+    TensorProto code (since 51795c5104, lane nn1b), so every float32 value (IR 0) was refused "KeyError: 0"
+    (identity.cover2.onnx-read.import) and the other dtypes were misnamed. Audit of fix-round2b: the lane's own copy of
+    the name table is gone (the reader's one table names the words), and the function no longer shares its name with
+    the reader's `onnx_dtype_name`, which takes an ONNX code."""
+    if code < DT_F32 or code > DT_BOOL:
+        raise Error("RuntimeError: ONNX reader metadata names dtype " + String(code) + ", which is not a reader dtype")
+    return dtype_name(code)
 
 
 struct _Cursor(Movable):
@@ -125,7 +116,7 @@ def _tuple_words(mut c: _Cursor, mut doc: JsonDoc, strings: Bool) raises -> Int:
 def _tensor(mut c: _Cursor, mut doc: JsonDoc, sizes: List[Int]) raises -> Tuple[String, Int]:
     """The door's `_tensor` (:88): name, dtype, shape, then the data's buffer and [first, end) range."""
     var name = c.text()
-    var dtype = onnx_dtype_name(c.take())
+    var dtype = _reader_dtype_name(c.take())
     var t = json_add_object(doc)
     json_put(doc, t, "name", json_add_string(doc, name))
     json_put(doc, t, "dtype", json_add_string(doc, dtype))
@@ -146,7 +137,7 @@ def _tensor(mut c: _Cursor, mut doc: JsonDoc, sizes: List[Int]) raises -> Tuple[
 def _value(mut c: _Cursor, mut doc: JsonDoc) raises -> Int:
     """The door's `_value` (:101): (name, dtype, dims), a symbolic axis as its name."""
     var name = c.text()
-    var dtype = onnx_dtype_name(c.take())
+    var dtype = _reader_dtype_name(c.take())
     var rank = c.take()
     var dims = json_add_array(doc)
     for i in range(rank):  # driver-loop: over graph value axes
