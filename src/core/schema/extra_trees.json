@@ -534,7 +534,9 @@
           "inputs": [
             "X:F32[n,d]"
           ],
-          "output": "F64[n,c]"
+          "output": "F64[n,c]",
+          "split_by_attribute": "n_classes_per_output_",
+          "note": "audit fix-verify: as RandomForestClassifier's (lane trees-multioutput): a fit on rows x outputs labels answers every output's classes in turn (ensemble/forest_member_run.mojo `_multi_predict`, the member body the three tree families share), cut into one (n, k_j) array per output, k_j the values of n_classes_per_output_ (scikit-learn's list); one output (None): the (n, c) array, as before"
         },
         {
           "name": "score",
@@ -569,10 +571,12 @@
         {"name": "inference_engine_", "block": "FAMILY+11", "shape": "scalar", "dtype": "text", "text_codes": ["sequential", "parallel_groves"], "note": "lane M-TREES: ensemble/forest_member_run.mojo FM_BLOCK_ENGINE (NEW word 9)", "doc": "The engine predict runs: 'sequential' or 'parallel_groves'."},
         {
           "name": "n_classes_",
-          "shape_query": "classes",
-          "shape": "scalar",
+          "block": "FAMILY+24",
+          "scalar_when_one": true,
+          "shape": "[o]",
           "dtype": "I64",
-          "doc": "Number of classes."
+          "doc": "Number of classes (a list, one count per output, for a fit on a 2-D `y`).",
+          "note": "audit fix-verify (round 1: identity.trees-multi.et-proba refused 'the model file's save and load answer digest ..., the fitted state ... (differs: n_classes_)'): read as RandomForestClassifier / DecisionTreeClassifier read it since audit trees-multioutput E (e94d23391d), from ensemble/forest_member_run.mojo FM_BLOCK_N_CLASSES of the one member body the three share (int64 1 x 1 for one output, scalar_when_one: an int; 1 x outputs for a multi-output fit, scikit-learn's list). Was the shape query 'classes', which for this from-fit family answers the record's fitted_shape: the fit kept call.classes, a multi-output load kept 0 (xtrees/archive_member_trees.mojo `load.fitted_shape(features, outputs, 0)`), so a saved and loaded multi-output ExtraTreesClassifier answered another n_classes_; by name only"
         },
         {
           "name": "classes_",
@@ -581,7 +585,8 @@
           "shape": "[c]",
           "dtype": "labels",
           "doc": "Class labels in sorted order (numbers by value, strings by code point)."
-        }
+        },
+        {"name": "n_classes_per_output_", "block": "FAMILY+23", "shape": "[o]", "dtype": "I64", "note": "audit fix-verify: as RandomForestClassifier's (lane trees-multioutput): ensemble/forest_member_run.mojo FM_BLOCK_CLASSES_PER_OUTPUT of the shared member body, each output's class count, int64 1 x outputs; Python's None (MEMBER_NONE) for a one-output fit. The count predict_proba's split_by_attribute cuts by", "doc": "The number of classes of each output column of a fit on a 2-D `y` (None for a 1-D `y`)."}
       ]
     },
     {
