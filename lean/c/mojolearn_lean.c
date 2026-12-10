@@ -2440,9 +2440,13 @@ static const char *ml_inputs_sparse(ml_input *x, ml_input *y, ml_input *w, int64
 
 /* ONE METHOD CALL of a generated slot (or, slot ML_NO_SLOT, the dynamic Estimator.call): x / y / w as given (none:
  * not sent), the method's keywords by name. Answers Value.none for a fit, the output (an NDArray the core wrote in
- * place, a scalar, texts, ...) or Value.fields of several outputs. */
+ * place, a scalar, texts, ...) or Value.fields of several outputs. `ncls` (lane thin8-g3, mrun-g3's skip): a fit's
+ * y given as class CODES 0 .. ncls-1 with their count, the C form's `classes` word (capi/mojolearn_core.h: "class codes
+ * with their count (classes > 0) stay valid"); 0, every generated call: y as the caller holds it
+ * (MOJOLEARN_CLASSES_GIVEN), routed by the core. */
 LEAN_EXPORT lean_obj_res ml_lean_call(b_lean_obj_arg est, uint32_t slot, b_lean_obj_arg method, b_lean_obj_arg xo,
-                                      b_lean_obj_arg yo, b_lean_obj_arg wo, b_lean_obj_arg kw, lean_obj_arg world) {
+                                      b_lean_obj_arg yo, b_lean_obj_arg wo, b_lean_obj_arg kw, uint32_t ncls,
+                                      lean_obj_arg world) {
     (void)world;
     ML_ENSURE();
     ml_est *e = ml_est_of(est);
@@ -2479,7 +2483,7 @@ LEAN_EXPORT lean_obj_res ml_lean_call(b_lean_obj_arg est, uint32_t slot, b_lean_
     int64_t rc;
     if (s.op == MOJOLEARN_OP_FIT || s.op == MOJOLEARN_OP_PARTIAL_FIT) {
         int partial = s.op == MOJOLEARN_OP_PARTIAL_FIT;
-        int64_t classes = y.given ? MOJOLEARN_CLASSES_GIVEN : 0;
+        int64_t classes = y.given ? (ncls > 0 ? (int64_t)ncls : MOJOLEARN_CLASSES_GIVEN) : 0;
         int several = s.n_outputs > 1 || s.output == MOJOLEARN_OUTPUT_RESULT;
         int64_t form[MOJOLEARN_X_FORM_WORDS] = {0};
         int to_result = 0;
@@ -2495,6 +2499,12 @@ LEAN_EXPORT lean_obj_res ml_lean_call(b_lean_obj_arg est, uint32_t slot, b_lean_
                 /* RESULT, or (lane adapters-thin, K2) THE LIST FORM: the RESULT call, read by the nested reader */
                 to_result = form[7] != MOJOLEARN_CALL_FORM_DST;
             }
+        }
+        if (ncls > 0 && (to_result || pk.needs_handles)) {
+            /* (lane thin8-g3: mojolearn_member_call_named takes no `classes` word: it routes a given y itself) */
+            why = ml_fail("%s: a classes count is taken by a fit of mojolearn_member_fit; give y as its labels here",
+                          mname);
+            goto done;
         }
         if (to_result) {
             /* a fit whose output only a RESULT holds (the header: call_named op FIT, the query field its fit_output) */
@@ -2513,11 +2523,6 @@ LEAN_EXPORT lean_obj_res ml_lean_call(b_lean_obj_arg est, uint32_t slot, b_lean_
             answer = result ? ml_result_read(result, 1) : ml_v_none();
             if (answer == NULL) why = t_err;
         } else {
-            if (pk.needs_handles) {
-                why = ml_fail("%s: a fit keyword that is an estimator, a nested value or bytes is not taken by a fit "
-                              "(mojolearn_member_fit has no handles)", mname);
-                goto done;
-            }
             void *dst = NULL;
             int64_t dbytes = 0;
             lean_object *nd = NULL;
@@ -2534,13 +2539,31 @@ LEAN_EXPORT lean_obj_res ml_lean_call(b_lean_obj_arg est, uint32_t slot, b_lean_
                where the method's y is a vector raises its DataConversionWarning through that channel only); the
                family's own fit notices are read after it as before */
             int64_t flags = (partial ? MOJOLEARN_OP_PARTIAL_FIT : 0) | MOJOLEARN_CALL_NOTICES;
-            rc = ml_member_fit(e->family, e->state, x.ptr, x.rows, x.cols, x.dtype, y.ptr, y.rows, y.cols, y.dtype,
-                               w.ptr, w.rows, w.dtype, classes, flags, partial ? 0 : s.fit_output, dst,
-                               nd ? form[0] : 0, nd ? form[1] : 0, nd ? form[2] : 0, pk.n, pk.keys, pk.kinds,
-                               pk.numbers, pk.integers, pk.texts, pk.tuples);
+            if (pk.needs_handles) {
+                /* lane thin8-g3 (capi-root2 / core8: a fit or a partial fit with keywords, ESTIMATOR / TREE / BYTES
+                 * values among them, is taken by mojolearn_member_call_named, the entry with `handles`): op FIT /
+                 * PARTIAL_FIT, a fit output written into its dst (flags its fit_output; the dst words the member's
+                 * rank and extents, as a call's below). Only a fit given such a keyword; every other fit is
+                 * mojolearn_member_fit as before. (Deleted: this file's refusal of such a keyword.) */
+                int64_t frank = form[3] < 1 ? 1 : form[3], fdtype = form[2];
+                int64_t fshape[3] = {form[3] < 1 ? form[0] : form[4], form[5], form[6]};
+                void *fdsts[1] = {dst};
+                const int64_t *fshapes[1] = {fshape};
+                rc = ml_member_call_named(e->family, e->state, s.op, x.ptr, x.rows, x.cols, x.dtype, y.ptr, y.rows,
+                                          y.cols, y.dtype, w.ptr, w.rows, w.dtype, pk.n, pk.keys, pk.kinds, pk.numbers,
+                                          pk.integers, pk.texts, pk.tuples, pk.handles, 0, NULL, NULL, NULL, NULL,
+                                          NULL, nd ? 1 : 0, nd ? fdsts : NULL, nd ? &frank : NULL,
+                                          nd ? fshapes : NULL, nd ? &fdtype : NULL,
+                                          (partial ? 0 : s.fit_output) | MOJOLEARN_CALL_NOTICES, NULL, NULL);
+            } else {
+                rc = ml_member_fit(e->family, e->state, x.ptr, x.rows, x.cols, x.dtype, y.ptr, y.rows, y.cols,
+                                   y.dtype, w.ptr, w.rows, w.dtype, classes, flags, partial ? 0 : s.fit_output, dst,
+                                   nd ? form[0] : 0, nd ? form[1] : 0, nd ? form[2] : 0, pk.n, pk.keys, pk.kinds,
+                                   pk.numbers, pk.integers, pk.texts, pk.tuples);
+            }
             if (rc != 0 && rc != MOJOLEARN_NOTICED) {
                 if (nd) lean_dec(nd);
-                why = ml_core_text("mojolearn_member_fit", rc);
+                why = ml_core_text(pk.needs_handles ? "mojolearn_member_call_named" : "mojolearn_member_fit", rc);
                 goto done;
             }
             if (rc == MOJOLEARN_NOTICED || (!partial && (e->mask & MOJOLEARN_CAN_NOTICES))) ml_state_notices(e);
