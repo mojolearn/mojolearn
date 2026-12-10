@@ -101,25 +101,55 @@ from max.gpu.host import DeviceAttribute
 # Restore: git apply experiments/removed/MOJOLEARN_KMEANS_LIVE_CORES_OFF.patch; record in docs/TOMBSTONES.md.
 
 
+# KEYED BY CONTEXT (lane lock-fix2, 2026-12-10). It was ONE count for the process, written lazily with no lock: on a
+# host with two GPU models the first device's count sized every device's grid (occupancy only: grid.y is a
+# grid-stride, no bit moves). Now one (context key, count) pair per context, in storage reserved once
+# (CTX_CACHE_RESERVE pairs, core/ctx_key.mojo CONCURRENT CONTEXTS): a reader scans the published pairs with no lock
+# (one acquire load of the count); a context's first query appends its pair under the lock word and publishes the
+# count with a release store. Per assignment launch: one handle read, one acquire load, a scan of a few pairs.
 struct _LiveCores(Defaultable, Movable):
-    var cores: Int
+    #: per context: its key (core/ctx_key.mojo) and its SM / CU count; CTX_CACHE_RESERVE slots, never resized
+    var keys: List[Int]
+    var cores: List[Int]
+    #: word 0 the append's lock word, word 1 the published pair count
+    var words: List[Int64]
 
     def __init__(out self):
-        self.cores = 0
+        self.keys = List[Int](length=CTX_CACHE_RESERVE, fill=0)
+        self.cores = List[Int](length=CTX_CACHE_RESERVE, fill=0)
+        self.words = List[Int64](length=2, fill=Int64(0))
 
 
-comptime _KMEANS_LIVE_CORES_SLOT = SharedSlot[_LiveCores, "MojolearnKmeansFusedGridLiveCoresV1"]
+# V2: one count per context (was one `cores` word); name and version move together (core/shared_slot.mojo THE RULE).
+comptime _KMEANS_LIVE_CORES_SLOT = SharedSlot[_LiveCores, "MojolearnKmeansFusedGridLiveCoresV2", 2]
 
 
 def kmeans_fused_grid_cores(ctx: DeviceContext) -> Int:
-    """The SM / CU count the fused grid is sized from: the device's (cached
-    after the first query) on NVIDIA and AMD, else 0 (the table row)."""
+    """The SM / CU count the fused grid is sized from: `ctx`'s device's (cached
+    per context after its first query) on NVIDIA and AMD, else 0 (the table row)."""
     comptime if TARGET_HAS_NVIDIA_GPU or TARGET_HAS_AMD_GPU:
         try:
             var slot = _KMEANS_LIVE_CORES_SLOT.get_or_create_ptr()
-            if slot[].cores <= 0:
-                slot[].cores = ctx.get_attribute(DeviceAttribute.MULTIPROCESSOR_COUNT)
-            return slot[].cores
+            var key = ctx_cache_key(ctx)
+            var w = rebind[MutPointer[Int64, MutUntrackedOrigin]](slot[].words.unsafe_ptr())
+            var count = Int(Atomic.load[ordering=Ordering.ACQUIRE](w + 1))
+            for i in range(count):  # small-loop(pairs: one per live device context)
+                if slot[].keys[i] == key:
+                    return slot[].cores[i]
+            # this context's first query: asked outside the lock, appended under it
+            var got = ctx.get_attribute(DeviceAttribute.MULTIPROCESSOR_COUNT)
+            ctx_cache_lock(w)
+            var n = Int(Atomic.load[ordering=Ordering.ACQUIRE](w + 1))
+            var seen = False
+            for i in range(count, n):  # small-loop(pairs another thread appended since the scan)
+                if slot[].keys[i] == key:
+                    seen = True
+            if not seen and not ctx_cache_full(n):
+                slot[].keys[n] = key
+                slot[].cores[n] = got
+                Atomic.store[ordering=Ordering.RELEASE](w + 1, Int64(n + 1))
+            ctx_cache_unlock(w)
+            return got
         except:
             return 0
     return 0
@@ -128,6 +158,8 @@ from cluster.impl.distance.unfused_distance_nn import (
     reduce_min_kernel,
 )
 from core.shared_slot import SharedSlot
+from core.ctx_key import CTX_CACHE_RESERVE, ctx_cache_full, ctx_cache_key, ctx_cache_lock, ctx_cache_unlock
+from std.atomic import Atomic, Ordering
 
 
 

@@ -1,14 +1,9 @@
 # SPDX-License-Identifier: Apache-2.0
 # Host ByteLM uses the same native descriptor transport and ownership interface
 # as GPU models. This table owns four existing model operations and profile readback.
-from checks.numerics import GLOBAL_NUMERIC_MODE
-from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
-from core.native_descriptor_call import native_descriptor_words, native_descriptor_report
 from training.byte_lm_config import ByteConfig, byte_lm_arithmetic_suffix
 from training.byte_lm_host_execution import byte_host_logits_native, byte_host_next_native, byte_host_loss_native, byte_host_train_native
-from core.shared_slot import SharedSlot
 
-comptime BYTE_HOST_NATIVE_ABI = "mojolearn.training.byte_lm_host.v1"
 comptime BYTE_HOST_NATIVE_OPERATION_COUNT = 5
 
 
@@ -54,31 +49,7 @@ def byte_host_operation(op: Int, addresses: List[Int], words: List[Int], scalars
     raise Error("byte LM host: unknown native operation")
 
 
-def byte_host_native_v1(op: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int,
-                        result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
-    try:
-        if op < 0 or op >= BYTE_HOST_NATIVE_OPERATION_COUNT or result == 0 or nf < 0 or (nf > 0 and ff == 0):
-            raise Error("byte LM host: invalid native operation descriptor")
-        var scalars = List[Float64]()
-        var raw = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=ff)
-        for i in range(nf):  # driver-loop: over admitted optimizer scalar metadata
-            scalars.append(raw[i])
-        var value = byte_host_operation(op, native_descriptor_words(aa, na), native_descriptor_words(pp, np), scalars)
-        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[0] = value
-        return 0
-    except problem:
-        native_descriptor_report(problem, context, sink)
-        return 1
-
-
-struct ByteHostNativeTable(Defaultable, Movable):
-    var name: String
-    var entries: List[NativeDescriptorCall]
-
-    def __init__(out self):
-        self.name = String(BYTE_HOST_NATIVE_ABI)
-        self.entries = List[NativeDescriptorCall]()
-        self.entries.append(byte_host_native_v1)
-
-
-comptime BYTE_HOST_NATIVE_TABLE = SharedSlot[ByteHostNativeTable, ("MojolearnByteHostNativeTableIdenticalV3" if GLOBAL_NUMERIC_MODE == 1 else "MojolearnByteHostNativeTableFastV3")]
+# (lane lock-fix2, 2026-12-10) ByteHostNativeTable / BYTE_HOST_NATIVE_TABLE (a process slot with no accessor in src or
+# tools) deleted, and with it its one entry `byte_host_native_v1` and BYTE_HOST_NATIVE_ABI, which nothing else named:
+# the member (training/byte_lm_member.mojo) and the checks call `byte_host_operation` directly. Recoverable at
+# a4125cdc75.

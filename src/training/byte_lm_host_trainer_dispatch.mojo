@@ -265,14 +265,5 @@ def host_trainer_native_v1(op: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int,
         return 1
 
 
-struct ByteHostTrainerTable(Defaultable, Movable):
-    var name: String
-    var entries: List[NativeDescriptorCall]
-
-    def __init__(out self):
-        self.name = String(BYTE_HOST_TRAINER_ABI)
-        self.entries = List[NativeDescriptorCall]()
-        self.entries.append(host_trainer_native_v1)
-
-
-comptime BYTE_HOST_TRAINER_TABLE = SharedSlot[ByteHostTrainerTable, ("MojolearnByteHostTrainerTableIdenticalV3" if GLOBAL_NUMERIC_MODE == 1 else "MojolearnByteHostTrainerTableFastV3")]
+# (lane lock-fix2, 2026-12-10) ByteHostTrainerTable / BYTE_HOST_TRAINER_TABLE deleted: a process slot with no
+# accessor in src or tools (the entries are published through core/entry_table.mojo). Recoverable at a4125cdc75.

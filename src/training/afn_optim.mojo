@@ -14,6 +14,7 @@ from max.gpu.host import DeviceBuffer, DeviceContext
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST
 from core.step_phase import step_count_device_alloc
 from core.shared_slot import SharedSlot
+from core.ctx_key import ctx_cache_key
 
 
 # ===========================================================================
@@ -81,18 +82,27 @@ struct _AfnScratch(Defaultable, Movable):
 
     var f32: List[DeviceBuffer[DType.float32]]
     var f32_n: List[Int]
+    #: the context the slots were made on (core/ctx_key.mojo; lane lock-fix2)
+    var key: Int
 
     def __init__(out self):
         self.f32 = List[DeviceBuffer[DType.float32]]()
         self.f32_n = List[Int]()
+        self.key = 0
 
 
 #: one pool per tier's binding (lane idn-opt-resident: IDENTICAL's resident
 #: step and clip take their small scratch from it too, training/estimator.mojo)
+# KEYED BY CONTEXT (lane lock-fix2, 2026-12-10). Its callers hold the process lock (the optim member STAYS on it;
+# the function rows always take it) and the multi-GPU ranks pass `isolated` (fresh scratch), so no two threads use it
+# at once; but the context is the calling thread's device-plan root (`neural_ctx`), and a call on another device
+# reused buffers made on the first device's context. A call on another context now drops the slots (their work was
+# drained by the step that used them) and makes its own. One handle read and one compare per slot request.
+# V2: `key` added (core/shared_slot.mojo THE RULE: name and version move together).
 comptime _AFN_SCRATCH_NAME = (
-    "MojolearnAfnOptimScratchFastV1" if GLOBAL_NUMERIC_MODE == NUMERIC_FAST else "MojolearnAfnOptimScratchIdenticalV1"
+    "MojolearnAfnOptimScratchFastV2" if GLOBAL_NUMERIC_MODE == NUMERIC_FAST else "MojolearnAfnOptimScratchIdenticalV2"
 )
-comptime AFN_SCRATCH = SharedSlot[_AfnScratch, _AFN_SCRATCH_NAME]
+comptime AFN_SCRATCH = SharedSlot[_AfnScratch, _AFN_SCRATCH_NAME, 2]
 
 #: Float32 slots (0, 1 and 10..12 were the FAST RESIDENT_STATE slots; numbers kept).
 comptime AFN_SF_DENOM = 2  # the resident host entry's eight buffers ...
@@ -110,6 +120,12 @@ def afn_scratch_f32_ensure(ctx: DeviceContext, slot: Int, n: Int) raises:
     `AFN_SCRATCH.get_or_create_ptr()[].f32[slot]` after this."""
     var want = n if n > 0 else 1
     var s = AFN_SCRATCH.get_or_create_ptr()
+    var key = ctx_cache_key(ctx)
+    if s[].key != key:
+        # slots made on another context (module note KEYED BY CONTEXT): dropped, made again on this one
+        s[].f32.clear()
+        s[].f32_n.clear()
+        s[].key = key
     while len(s[].f32) <= slot:
         step_count_device_alloc()
         s[].f32.append(ctx.enqueue_create_buffer[DType.float32](1))

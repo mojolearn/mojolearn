@@ -84,6 +84,7 @@ one already carries a sequence counter, so it carries the flag too.
 from max.gpu.host import DeviceBuffer, DeviceContext
 from std.os import getenv
 from std.sys.info import size_of
+from core.shared_slot import SharedSlot, shared_slot_wait_lock, shared_slot_unlock
 
 
 comptime FNV_OFFSET: UInt64 = 0xCBF29CE484222325
@@ -95,6 +96,27 @@ in one repository is a second thing to get wrong."""
 
 comptime TRACE_ENV = "MOJOLEARN_IDENTITY_TRACE"
 comptime TRACE_DUMP_ENV = "MOJOLEARN_IDENTITY_TRACE_DUMP"
+
+
+# THE TRACE FILE'S LOCK (lane lock-fix2, 2026-12-10). With MOJOLEARN_IDENTITY_TRACE set every IdentityTrace of the
+# process appends to the ONE file it names, and the members that carry a trace are MEMBER_GIL_FREE (cholesky,
+# holtwinters, ...): two states traced on two threads at once interleaved their partial lines (a trace with torn lines
+# is unreadable by the differ). Every write to a trace file (the truncate, the header, the format line with its
+# record, a dump) now runs under this one process lock word; the hash is computed before it. Off (the shipping
+# state, `enabled` False) nothing is taken.
+struct _TraceLock(Defaultable, Movable):
+    var lock: List[Int64]
+
+    def __init__(out self):
+        self.lock = List[Int64](length=1, fill=Int64(0))
+
+
+comptime _TRACE_LOCK = SharedSlot[_TraceLock, "MojolearnIdentityTraceLockV1", 1]
+
+
+def _trace_lock_word() raises -> MutPointer[Int64, MutUntrackedOrigin]:
+    var slot = _TRACE_LOCK.get_or_create_ptr()
+    return rebind[MutPointer[Int64, MutUntrackedOrigin]](slot[].lock.unsafe_ptr())
 
 
 @always_inline
@@ -215,8 +237,13 @@ struct IdentityTrace(Movable):
         # The env path must NOT truncate: two fits in one process (the
         # interleaved harness) share one file deliberately.
         if t.enabled and truncate:
-            with open(t.path, "w") as fh:
-                fh.write("")
+            var word = _trace_lock_word()
+            shared_slot_wait_lock(word)
+            try:
+                with open(t.path, "w") as fh:
+                    fh.write("")
+            finally:
+                shared_slot_unlock(word)
         return t^
 
     @staticmethod
@@ -235,8 +262,13 @@ struct IdentityTrace(Movable):
         worthless if nobody recorded what produced them."""
         if not self.enabled:
             return
-        with open(self.path, "a") as fh:
-            fh.write(String("# ") + String(what) + "\n")
+        var word = _trace_lock_word()
+        shared_slot_wait_lock(word)
+        try:
+            with open(self.path, "a") as fh:
+                fh.write(String("# ") + String(what) + "\n")
+        finally:
+            shared_slot_unlock(word)
 
     def _emit[
         o: MutOrigin, //
@@ -273,13 +305,6 @@ struct IdentityTrace(Movable):
                 )
         self.seen.append(String(tag))
 
-        if self.seq == 0:
-            # A FORMAT VERSION, so a trace recorded today cannot be silently
-            # reinterpreted by a reader written after the writer changes.
-            # Comment lines are skipped by the differ's parser.
-            with open(self.path, "a") as vh:
-                vh.write("# format: mojolearn-identity-trace v1\n")
-
         var h = fnv1a64_bytes(FNV_OFFSET, raw, n_bytes)
         var line = (
             String(self.seq)
@@ -293,21 +318,33 @@ struct IdentityTrace(Movable):
             + _hex16(h)
             + "\n"
         )
-        with open(self.path, "a") as fh:
-            fh.write(line)
+        # one locked section per record (THE TRACE FILE'S LOCK): the format line, the record, the dump
+        var word = _trace_lock_word()
+        shared_slot_wait_lock(word)
+        try:
+            if self.seq == 0:
+                # A FORMAT VERSION, so a trace recorded today cannot be silently
+                # reinterpreted by a reader written after the writer changes.
+                # Comment lines are skipped by the differ's parser.
+                with open(self.path, "a") as vh:
+                    vh.write("# format: mojolearn-identity-trace v1\n")
+            with open(self.path, "a") as fh:
+                fh.write(line)
 
-        if self.dump_match != "" and String(tag).find(self.dump_match) >= 0:
-            var dump_path = (
-                self.path
-                + "."
-                + String(self.seq)
-                + "."
-                + _sanitize(tag)
-                + ".bin"
-            )
-            # the recorded bytes go to the file as they are (no copy loop)
-            with open(dump_path, "w") as fh:
-                fh.write_bytes(Span(unsafe_ptr=raw, length=n_bytes))
+            if self.dump_match != "" and String(tag).find(self.dump_match) >= 0:
+                var dump_path = (
+                    self.path
+                    + "."
+                    + String(self.seq)
+                    + "."
+                    + _sanitize(tag)
+                    + ".bin"
+                )
+                # the recorded bytes go to the file as they are (no copy loop)
+                with open(dump_path, "w") as fh:
+                    fh.write_bytes(Span(unsafe_ptr=raw, length=n_bytes))
+        finally:
+            shared_slot_unlock(word)
         self.seq += 1
 
     def record_device[
