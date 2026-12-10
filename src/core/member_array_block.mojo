@@ -26,6 +26,8 @@ from core.member_host_door import member_host_cast, MEMBER_LAYOUT_COLUMN_MAJOR, 
 from core.member_csr_input import MEMBER_LAYOUT_SPARSE
 from core.admission_table import TABLE_X, table_block_refusal
 from core.member_families import MEMBER_FAMILY_NN_SESSION
+# lane core11 (py-thin R3): a described entry admitted by the one admission
+from core.admission_array import admission_array, ADMIT_LAYOUT_STRIDED, ADMIT_DTYPE_BOOL
 
 
 struct MemberArrayBlock(Movable):
@@ -37,6 +39,8 @@ struct MemberArrayBlock(Movable):
     var shapes: List[Int]
     var dtypes: List[Int64]
     var held: List[List[Float32]]
+    #: lane core11 (py-thin R3): the core's converted copies of described entries (empty: nothing allocated)
+    var admitted: List[List[UInt64]]
     var through: Bool
     var keys: Int
 
@@ -46,6 +50,7 @@ struct MemberArrayBlock(Movable):
         self.shapes = List[Int]()
         self.dtypes = List[Int64]()
         self.held = List[List[Float32]]()
+        self.admitted = List[List[UInt64]]()
         self.through = False
         self.keys = 0
 
@@ -124,6 +129,62 @@ def _array_check(name: String, spec: SchemaArray, data: Int, rank: Int, word: In
     _ = data
 
 
+#: lane core11: the dtypes a named block's described array is taken in as it is (F32 F64 I32 I64 U8 F16 BF16 U32 I8 and
+#: bool, bit 1 << MOJOLEARN_DTYPE_*); any other element type or layout converted once (core/admission_array.mojo)
+comptime _NAMED_ACCEPT = (1 << 0) | (1 << 1) | (1 << 2) | (1 << 3) | (1 << 4) | (1 << 6) | (1 << 7) | (1 << 9) | (
+    1 << 10) | (1 << ADMIT_DTYPE_BOOL)
+
+
+struct _Admitted(Copyable, Movable):
+    """A described block entry as the member reads it: its address (the caller's words or the core's copy), rank, the
+    address of its int64 extents (the descriptor's own words 6 .. 13: borrowed for the call, no copy), its dtype word
+    and whether the core copied it."""
+    var address: Int
+    var rank: Int
+    var shape: Int
+    var word: Int
+    var copied: Bool
+
+    def __init__(out self, address: Int, rank: Int, shape: Int, word: Int, copied: Bool):
+        self.address = address
+        self.rank = rank
+        self.shape = shape
+        self.word = word
+        self.copied = copied
+
+
+def _any_described(n: Int, arrays: Int, dtypes: Int) -> Bool:
+    """Some given entry is a `mojolearn_strided` descriptor (one bit test per array, once per call)."""
+    if dtypes == 0 or arrays == 0:
+        return False
+    var data_words = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=arrays)
+    for i in range(n):  # small-loop(the arrays of one call)
+        if data_words[i] != 0 and (Int(_array_word(dtypes, i)) & ADMIT_LAYOUT_STRIDED) != 0:
+            return True
+    return False
+
+
+def _admit_words(desc: Int, accept: Int, final_f32: Bool, name: String, mut block: MemberArrayBlock) raises -> _Admitted:
+    """THE ONE ADMISSION of a described entry (lane core11, py-thin R3; core/admission_array.mojo `admission_array`, as
+    every X and function array): any rank (the block's own rank words refuse after, `_array_check`), an accepted
+    dtype dense in C order (or a Fortran-order matrix, answered with MEMBER_LAYOUT_COLUMN_MAJOR) BY POINTER, anything
+    else converted ONCE in C order into a list the block keeps alive (`admitted`). Once per described array per call."""
+    var held = List[UInt64]()
+    var a = admission_array(desc, accept, 511, name, True, final_f32, held)
+    block.admitted.append(held^)
+    return _Admitted(a.address, a.rank, desc + 6 * 8, a.dtype, a.copied)
+
+
+def _admit_entry(spec: SchemaArray, desc: Int, mut block: MemberArrayBlock) raises -> _Admitted:
+    """A described entry of a declared array: taken as it is in a dtype the declaration lists (its `dtypes` bits are
+    1 << MOJOLEARN_DTYPE_*, the BOOL declaration sharing the U8 bit; TEXT and sparse are not element types here),
+    else converted once (straight to float32 for a float32-only declaration, which then needs no second cast)."""
+    var accept = spec.dtypes & ((1 << 16) - 1) & ~(1 << 5)
+    if (spec.dtypes & (1 << 4)) != 0:
+        accept |= 1 << ADMIT_DTYPE_BOOL  # one byte a value, read as the BOOL / U8 declaration reads it
+    return _admit_words(desc, accept, spec.f32_only(), spec.name, block)
+
+
 def _block_through(method: SchemaMethod, est: String, n: Int, arrays: Int, ranks: Int, dtypes: Int,
                    device_ok: Bool) raises -> Bool:
     """THE COMMON BLOCK (lane care-spine): positional (`keys` NULL), every fixed array given non-NULL in the declared
@@ -144,6 +205,8 @@ def _block_through(method: SchemaMethod, est: String, n: Int, arrays: Int, ranks
             continue
         ref spec = declared[i if i < fixed else fixed]
         var word = Int(_array_word(dtypes, i))
+        if (word & ADMIT_LAYOUT_STRIDED) != 0:
+            return False  # lane core11: a described array is admitted first: the general reading holds its words
         if spec.f32_only() and ((word & 255) != MEMBER_F32 or (word & MEMBER_LAYOUT_COLUMN_MAJOR) != 0):
             return False  # a cast: the general reading holds it
         _array_check(spec.name, spec, data, Int(_array_word(ranks, i)), word, est, method.name, device_ok)
@@ -175,8 +238,29 @@ def member_array_block(method: SchemaMethod, est: String, n: Int, keys: Int, arr
                     raise Error("TypeError: " + _what(est, method.name) + ": array " + String(i) + " is a device "
                         + "array (MOJOLEARN_LAYOUT_DEVICE); this method reads host arrays only: copy it to the host "
                         + "first")
-        block.through = True
         block.keys = keys
+        if _any_described(n, arrays, dtypes):
+            # lane core11 (py-thin R3): described arrays of a named block (state_dict-like) admitted once, in their own
+            # dtype where it is a standard one (no spec names them: the member's own checks read them), with the
+            # caller's names kept; one bit test per array for a block of dense pointers
+            var data_words = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=arrays)
+            var shape_words = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=shapes)
+            for i in range(n):  # small-loop(the arrays of one call)
+                var data = data_words[i]
+                var word = Int(_array_word(dtypes, i))
+                if data != 0 and (word & ADMIT_LAYOUT_STRIDED) != 0:
+                    var a = _admit_words(data, _NAMED_ACCEPT, False, String("array ") + String(i), block)
+                    block.ptrs.append(a.address)
+                    block.ranks.append(Int64(a.rank))
+                    block.shapes.append(a.shape)
+                    block.dtypes.append(Int64(a.word))
+                else:
+                    block.ptrs.append(data)
+                    block.ranks.append(_array_word(ranks, i))
+                    block.shapes.append(shape_words[i] if shapes != 0 else 0)
+                    block.dtypes.append(Int64(word))
+            return block^
+        block.through = True
         return block^
     if keys == 0 and _block_through(method, est, n, arrays, ranks, dtypes, device_ok):
         # lane care-spine: the caller's own words in the declared order, checked, no cast: no list built
@@ -258,6 +342,18 @@ def member_array_block(method: SchemaMethod, est: String, n: Int, keys: Int, arr
         var rank = Int(_array_word(ranks, i))
         var word = Int(_array_word(dtypes, i))
         var shape_at = shape_words[i] if shapes != 0 else 0
+        if data != 0 and (word & ADMIT_LAYOUT_STRIDED) != 0:
+            # lane core11 (py-thin R3): a DESCRIBED array (a `mojolearn_strided` descriptor) admitted once by the
+            # core's one admission, as every X and function array is: its words from here on (one bit test otherwise)
+            var a = _admit_entry(spec, data, block)
+            if spec.role == SCHEMA_ARRAY_INOUT and a.copied:
+                raise Error("TypeError: " + _what(est, method.name) + ": " + spec.name + " is written in place, so it "
+                    + "must be float32 in C order (the core writes it without a cast)")
+            data = a.address
+            rank = a.rank
+            shape_at = a.shape
+            word = a.word
+            same = False
         if data != 0:
             _array_check(spec.name, spec, data, rank, word, est, method.name, device_ok)
         if data != 0 and spec.f32_only() and ((word & 255) != MEMBER_F32 or (word & MEMBER_LAYOUT_COLUMN_MAJOR) != 0):
@@ -304,4 +400,4 @@ def member_array_block_into(mut block: MemberArrayBlock, mut call: MemberCall, n
     call.array_ranks = Int(block.ranks.unsafe_ptr())
     call.array_shapes = Int(block.shapes.unsafe_ptr())
     call.array_dtypes = Int(block.dtypes.unsafe_ptr())
-    call.array_keys = 0
+    call.array_keys = block.keys  # 0 for a declared block; a named block's keys (lane core11: admitted entries)

@@ -46,6 +46,10 @@ from core.member_lent import lent_len, lent_f64_ptr
 from core.member_present import MEMBER_Y_MATRIX  # audit runtime-decisions: a y given as columns is a matrix y
 from core.member_labels import MEMBER_CLASSES_GIVEN  # audit runtime-decisions: and routed as a whole y is
 from core.host_parallel import host_parallelize  # audit runtime-decisions: the columns stacked across the cores
+# lane core11 (py-thin R3): a described label set admitted by the one admission
+from core.admission_array import (
+    admission_array, ADMIT_LAYOUT_STRIDED, ADMIT_LAYOUT_COLUMN_MAJOR, ADMIT_ACCEPT_CORE_REALS,
+)
 
 #: audit runtime-decisions: the rows one task of `member_call_columns`' stacking copies (a chunk of the host split)
 comptime _COLUMN_CHUNK = 4096
@@ -598,8 +602,10 @@ def member_call_label_sets(estimator: String, n: Int, keys: Int, arrays: Int, ra
     """THE LABEL SETS (above): the `n` entries of the array block, one sample's labels each, joined into `held_y`
     (call.y, m x 1 in the labels' dtype) with `held_x` each sample's label count (call.x, n x 1 float32). True when it
     took the block. Refused in words: X or y also given, an entry not named "y", a label dtype other than float32 /
-    float64 / int32 / int64 / TEXT, entries of two dtypes, an entry of rank above 2 or a matrix of more than one row,
-    or described (strided / column-major: lend each sample's labels as a plain vector). The caller names `held_x` /
+    float64 / int32 / int64 / TEXT, entries of two dtypes, an entry of rank above 2 or a matrix of more than one row.
+    A DESCRIBED entry (MOJOLEARN_LAYOUT_STRIDED: lane core11, py-thin R3) is admitted first by the one admission (any
+    numeric type or layout; an empty one's dtype never read, R6); an undescribed column-major word is still refused
+    (lend it plain or described). The caller names `held_x` /
     `held_y` again after the member call (AGENTS.md part 6: they back call.x / call.y). Once per such call."""
     if n <= 0:
         return False
@@ -616,6 +622,7 @@ def member_call_label_sets(estimator: String, n: Int, keys: Int, arrays: Int, ra
     var sources = List[Int](length=n, fill=0)
     var dtype = -1
     var labels = 0
+    var admitted = List[List[UInt64]]()  # lane core11 (R3): described entries' converted copies, read by the join below
     for i in range(n):  # native data loop (the samples: one check each, no label touched)
         if keys != 0:
             # the entry's name must be "y" (two bytes read, no text built)
@@ -625,9 +632,33 @@ def member_call_label_sets(estimator: String, n: Int, keys: Int, arrays: Int, ra
                     + String(i) + ")")
         var word = Int(dtype_words[i]) if dtypes != 0 else -1
         var rank = Int(rank_words[i]) if ranks != 0 else 0
+        var data = data_words[i]
+        var shape_at = shape_words[i] if shapes != 0 else 0
+        if data != 0 and word >= 0 and (word & ADMIT_LAYOUT_STRIDED) != 0:
+            # lane core11 (py-thin R3): a DESCRIBED sample (a `mojolearn_strided` descriptor) admitted by the core's
+            # one admission: numbers by pointer when dense in float32 / float64 / int32 / int64, any other numeric
+            # type or layout converted once (integers to int64); its extents are the descriptor's own words. An EMPTY
+            # sample is not admitted at all (R6: its dtype is never read, whatever it is). Once per described sample
+            var d = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=data)
+            rank = Int(d[2])
+            shape_at = data + 6 * 8
+            var size = 1
+            for a in range(rank if rank >= 0 and rank <= 8 else 0):  # small-loop(one sample's axes)
+                size *= Int(d[6 + a])
+            if size == 0 and rank >= 1:
+                data = 0  # no label: neither its dtype nor its layout is read
+                word = -1
+            else:
+                var held = List[UInt64]()
+                var adm = admission_array(data, ADMIT_ACCEPT_CORE_REALS, 511, String("y"), True, False, held)
+                admitted.append(held^)
+                data = adm.address
+                rank = adm.rank
+                # a 1 x m row taken by pointer in Fortran order is the same m contiguous words: the plain vector
+                word = adm.dtype & ~ADMIT_LAYOUT_COLUMN_MAJOR if rank == 2 and Int(d[6]) == 1 else adm.dtype
         var length = 0
-        if rank >= 1 and shapes != 0 and shape_words[i] != 0:
-            var shape = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=shape_words[i])
+        if rank >= 1 and shape_at != 0:
+            var shape = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=shape_at)
             if rank == 1:
                 length = Int(shape[0])
             elif rank == 2 and Int(shape[0]) == 1:
@@ -635,9 +666,9 @@ def member_call_label_sets(estimator: String, n: Int, keys: Int, arrays: Int, ra
             else:
                 raise Error("ValueError: " + estimator + ": sample " + String(i) + "'s labels have rank "
                     + String(rank) + " (one vector of labels per sample)")
-        elif rank != 0 or data_words[i] != 0:
+        elif rank != 0 or data != 0:
             raise Error("ValueError: " + estimator + ": sample " + String(i) + "'s labels have no shape")
-        if length < 0 or (length > 0 and data_words[i] == 0):
+        if length < 0 or (length > 0 and data == 0):
             raise Error("ValueError: " + estimator + ": sample " + String(i) + "'s labels are " + String(length)
                 + " values with no data")
         if length > 0:
@@ -651,7 +682,7 @@ def member_call_label_sets(estimator: String, n: Int, keys: Int, arrays: Int, ra
                 raise Error("TypeError: " + estimator + ": sample " + String(i) + "'s labels are of another dtype than "
                     + "the earlier samples' (dtype word " + String(word & 255) + ", not " + String(dtype) + ")")
         counts[i] = length
-        sources[i] = data_words[i]
+        sources[i] = data
         held_x[i] = Float32(length)
         labels += length
     if dtype < 0:
@@ -699,6 +730,7 @@ def member_call_label_sets(estimator: String, n: Int, keys: Int, arrays: Int, ra
                               src=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=src[i]), count=k)
 
     host_parallelize(join_task, units, total)
+    _ = len(admitted)  # lane core11: described samples' copies, read by the join above (AGENTS.md part 6)
     _ = len(counts)  # read through their addresses by the tasks above
     _ = len(sources)
     _ = len(sizes)

@@ -362,6 +362,9 @@ struct FunctionArraySpec(Copyable, Movable):
     var min_items: Int
     var max_items: Int
     var min_text: String
+    # lane core11 (py-thin R7; was python_capi `_no_none_items`), "none_item_text": an ARRAY LIST item given as no
+    # array (NULL data: Python's None) refused in these words before any param is read; "" takes no such test
+    var none_item_text: String
     # lane thin5-core (D3; was python_capi `_chains`), "fold_tail": a FUNCTION_RANK_2_OR_3 array taken at ANY rank 2 ..
     # FUNCTION_RANK_MAX: a, b its first two extents and c the product of the rest (1 for rank 2); the entry reads the
     # same row-major bytes as (a, b, c)
@@ -400,6 +403,7 @@ struct FunctionArraySpec(Copyable, Movable):
         self.min_items = 1
         self.max_items = -1
         self.min_text = String("")
+        self.none_item_text = String("")
         self.fold_tail = False
 
 
@@ -1231,6 +1235,20 @@ def function_admit_lists(plan: FunctionPlan, array_keys: List[String]) raises ->
                 + String(spec.min_items) + " arrays, got " + String(n))
             raise Error(_fill(text, lay.name, spec.name))
     return items^
+
+
+def function_list_none_items(plan: FunctionPlan, items: List[List[Int]], arrays: List[FunctionView]) raises:
+    """Lane core11 (py-thin R7; was python_capi `_no_none_items`, before the call): an ARRAY LIST whose spec carries
+    `none_item_text` refuses an item given as no array (NULL data: an adapter's None) in those words. Right after
+    `function_admit_lists`, before any param is read, as Python raised it. One length test per list spec; the items of
+    such a list only (signal.waverec's coefficients)."""
+    ref lay = plan.layout
+    for i in range(len(items)):  # small-loop(the function's arrays)
+        if len(items[i]) == 0 or lay.arrays[i].none_item_text.byte_length() == 0:
+            continue
+        for j in range(len(items[i])):  # small-loop(the list's items)
+            if arrays[items[i][j]].data == 0:
+                raise Error(_fill(lay.arrays[i].none_item_text, lay.name, lay.arrays[i].name))
 
 
 def function_bind_lists(plan: FunctionPlan, items: List[List[Int]], arrays: List[FunctionView],
@@ -2420,6 +2438,7 @@ def _call_body(plan: FunctionPlan, keys: List[String], values: List[SchemaValue]
     var view_of = function_admit_keys(plan, keys, array_keys, given_at)
     # THE ARRAY LISTs' items (empty lists for a function without one: one pass over its arrays)
     var items = function_admit_lists(plan, array_keys)
+    function_list_none_items(plan, items, arrays)  # lane core11 (R7): a None item, in the list's words
     # 2. the device, then the params read before any array. A stage no param is checked at is skipped (audit
     # P3-F0-AUDIT, Care: every `schema_check_at` re-matches every key and copies every value; the lane ran all five)
     var device_refusal = member_route_device_refusal(_device_of(plan, given_at, values))

@@ -71,6 +71,10 @@ from core.member_abi import (
     MEMBER_C128, MEMBER_DATETIME_NS,
 )
 from core.member_abi import MEMBER_BOOL32  # lane thin5-core (D2 e): named in the refusal words
+# lane core11: the methods' X forms, for `admission_x_ranks` (member_schema_types imports nothing: no cycle)
+from core.member_schema_types import (
+    METHOD_X_VECTOR_ROW, METHOD_X_VECTOR_COLUMN, METHOD_X_LEAD_ROWS, METHOD_X_ANY_RANK, METHOD_X_IMAGES,
+)
 
 #: core/member_host_door.mojo MEMBER_LAYOUT_COLUMN_MAJOR (the C API's MOJOLEARN_LAYOUT_COLUMN_MAJOR); not imported: the
 #: door imports this module
@@ -180,6 +184,32 @@ def admission_rank_text(arg: String, got: Int, ndims: Int) -> String:
             listed += String(n)
     var plural = String("") if ndims == ADMIT_RANK_1 else String("s")
     return "ValueError: " + arg + " must have " + listed + " dimension" + plural + ", got " + String(got)
+
+
+def admission_x_ranks(x_vector: Int, given: Bool) -> Int:
+    """The ranks (bit 1 << rank) a member call's strided X is admitted at: ONE rule for the call (capi `_strided_in`)
+    and its sizing (capi `_member_output_form_x_locked`), so a refused rank meets the same admission words in both
+    (lane core11, py-thin's sizing item). `x_vector` is the method's SchemaMethod.x_vector (core/member_schema_types
+    METHOD_X_*), `given` the kind's MEMBER_X_AS_GIVEN. Lane thin2-core (row 23): a rank-1 X for a method that states
+    its form; lane thin4-core (D1 a): a number for a column method, ranks 2 .. 8 for x_lead_rows, 0 .. 8 for x_any_rank;
+    lane thin7-core (X4): a CNN's (n, c, h, w) images. Lane core11 (py-thin R2): an X taken AS GIVEN of rank 1 is one
+    column, n x 1, as python_capi `_x_given_in`'s dense pointer gave it (rows, 1); this module answers a vector as
+    rows x 1, the form the call keeps. A few compares, once per call."""
+    var x_ranks = ADMIT_RANK_2 | 8
+    if x_vector == METHOD_X_VECTOR_ROW:
+        x_ranks |= ADMIT_RANK_1
+    elif x_vector == METHOD_X_VECTOR_COLUMN:
+        x_ranks |= ADMIT_RANK_1 | 1
+    elif x_vector == METHOD_X_LEAD_ROWS:
+        x_ranks = 508  # ranks 2 .. 8 (bits 2 .. 8)
+    elif x_vector == METHOD_X_ANY_RANK:
+        x_ranks = 511  # ranks 0 .. 8
+    elif x_vector == METHOD_X_IMAGES:
+        # admitted as n rows of c * h * w C-order columns (the admission's flat view; converted once when not C order)
+        x_ranks |= 16
+    elif given:
+        x_ranks |= ADMIT_RANK_1
+    return x_ranks
 
 
 def admission_rank_check(arg: String, got: Int, ndims: Int) raises:

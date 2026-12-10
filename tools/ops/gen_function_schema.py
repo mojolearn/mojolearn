@@ -1148,7 +1148,7 @@ def check_array(gen, f, a, w, req):
         # p3-f3a N9 as W2-CORE fixed it: a plain any-rank array keeps its declared shape (its symbols bind when the given
         # rank equals it) and hands the entry its rank and extents (FunctionArraySpec.any_rank, rank_slot, extents_slot)
         gen.problem(w, "a plain any_rank array gives rank_pack and extents_pack (the entry reads its rank and extents)")
-    list_keys = [k for k in ("named", "same_rows", "min_items", "max_items", "min_text") if k in a]
+    list_keys = [k for k in ("named", "same_rows", "min_items", "max_items", "min_text", "none_item_text") if k in a]
     if "list" in a or list_keys:
         # THE ARRAY LIST (audit-p3-f3a L1, audit-p3-f6a N6', audit-p3-f8 R2-F8e'; W2-GEN)
         if a.get("list") is not True:
@@ -1163,6 +1163,8 @@ def check_array(gen, f, a, w, req):
             gen.problem(w, "max_items is a count at least min_items")
         if "min_text" in a:
             gen.check_text(a["min_text"], w + " min_text", as_estimator(f), SURFACE_PLACEHOLDERS)
+        if "none_item_text" in a:
+            gen.check_text(a["none_item_text"], w + " none_item_text", as_estimator(f), SURFACE_PLACEHOLDERS)
         if "rank_pack" in a or "extents_pack" in a:
             gen.problem(w, "a list's items carry their own rank in the table (no rank_pack / extents_pack)")
         # (nn2b W7, lane wire-gen: a list whose items are never cast may be written in place, item by item: the entry
@@ -2383,6 +2385,11 @@ def layout_lines(gen, i, f, abi, texts):
             if "min_text" in a:
                 out.append("    %s.min_text = %s" % (v, texts.add("%s_%s_MIN" % (tname, gen._what(a["name"])),
                                                                   a["min_text"])))
+            if "none_item_text" in a:
+                # lane core11 (py-thin R7; was python_capi `_no_none_items`): an item given as no array (NULL data)
+                # refused by the core in these words, before any param is read (FunctionArraySpec.none_item_text)
+                out.append("    %s.none_item_text = %s" % (v, texts.add("%s_%s_NONE" % (tname, gen._what(a["name"])),
+                                                                        a["none_item_text"])))
         if "mismatch_text" in a:
             # lane P3-F1 S3 (FunctionArraySpec.mismatch_text / mismatch_dims / mismatch_texts)
             mt = a["mismatch_text"]
