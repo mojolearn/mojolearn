@@ -1755,6 +1755,8 @@ type estimatorInfo struct {
 	fit        *methodInfo
 	methods    []*methodInfo
 	attributes []string
+	// closed: the class's refusal after Close in Python's words (manifest "closed_text"; lane thin8-g1, core9), "" none
+	closed string
 }
 
 var (
@@ -1912,6 +1914,10 @@ func nilModel() error {
 // live is the refusal of a closed model (the caller holds m.mu).
 func (m *Model) live() error {
 	if m.state.Load() == 0 {
+		if m.info != nil && m.info.closed != "" {
+			// lane thin8-g1 (core9): the class's own words after close (manifest "closed_text", as Python raises them)
+			return &Error{Kind: kindOf(m.info.closed), Text: m.info.closed}
+		}
 		return newError("ValueError", fmt.Sprintf("mojolearn: this %s was closed: make a new one", m.name))
 	}
 	return nil

@@ -3619,12 +3619,10 @@ impl Estimator {
 
     // ---- fit -----------------------------------------------------------------------------------------------------
 
-    fn y_arg(info: &MethodInfo, y: Option<Target<'_>>) -> Result<YArg> {
+    fn y_arg(y: Option<Target<'_>>) -> Result<YArg> {
         let Some(y) = y else { return Ok(YArg::none()) };
-        if !info.takes_y() {
-            // scikit-learn's convention: a y given to an estimator that takes none is not read
-            return Ok(YArg::none());
-        }
+        // (Deleted, lane thin8-g1 after capi-root2 J1 / core9: the test of the method's inputs that dropped a y the
+        // estimator takes none of; the core ignores such a y itself, scikit-learn's convention, so it is sent as given)
         // ABI 14 (lane adapters2; core-labels-out row 4): y AS THE CALLER HOLDS IT, classes MOJOLEARN_CLASSES_GIVEN: the
         // core routes it by the method's schema (labels encoded, targets cast, a y taken as given kept) and refuses in
         // its words; class codes with their count are the header's own form. (Deleted: the routing by the method's
@@ -3638,7 +3636,7 @@ impl Estimator {
 
     fn fit_raw(&mut self, info: MethodInfo, x: View<'_>, y: Option<Target<'_>>, options: Option<&Options<'_>>, out: OutBuf) -> Result<()> {
         let partial = info.op == sys::MOJOLEARN_OP_PARTIAL_FIT;
-        let yarg = Estimator::y_arg(&info, y)?;
+        let yarg = Estimator::y_arg(y)?;
         let (w, w_len, w_dtype) = weights_of(options);
         let packed = match options {
             Some(o) => Packed::params(&o.keywords)?,
@@ -3706,7 +3704,7 @@ impl Estimator {
     pub(crate) fn fit_spec(&mut self, info: MethodInfo, x: View<'_>, y: Option<Target<'_>>, options: Option<&Options<'_>>) -> Result<()> {
         if let Some(o) = options {
             if !o.arrays.is_empty() {
-                let yarg = Estimator::y_arg(&info, y)?;
+                let yarg = Estimator::y_arg(y)?;
                 let packed = Packed::params(&o.keywords)?;
                 return self.fit_arrays(info, x, yarg, o, packed);
             }
@@ -3800,7 +3798,7 @@ impl Estimator {
         // form here, the class-index map through classes_.)
         let f = self.fit_output_form(&info, &x, y.as_ref())?;
         if f.via_result {
-            let yarg = Estimator::y_arg(&info, y)?;
+            let yarg = Estimator::y_arg(y)?;
             // (the fit asks for its warnings: MOJOLEARN_CALL_NOTICES, ABI 15)
             let flags = (info.fit_output & sys::MOJOLEARN_QUERY_MASK) | sys::MOJOLEARN_CALL_NOTICES;
             self.noticed.set(false);
@@ -4480,7 +4478,7 @@ impl Estimator {
     /// after the fit): mojolearn_member_call_named with op MOJOLEARN_OP_FIT and the method's fit_output as the flags'
     /// query field; the fit is kept by the core as mojolearn_member_fit keeps it.
     pub(crate) fn fit_result(&mut self, info: MethodInfo, x: View<'_>, y: Option<Target<'_>>, options: Option<&Options<'_>>) -> Result<Outputs> {
-        let yarg = Estimator::y_arg(&info, y)?;
+        let yarg = Estimator::y_arg(y)?;
         // (the fit asks for its warnings: MOJOLEARN_CALL_NOTICES, ABI 15)
         let flags = (info.fit_output & sys::MOJOLEARN_QUERY_MASK) | sys::MOJOLEARN_CALL_NOTICES;
         self.noticed.set(false);
@@ -4679,7 +4677,7 @@ impl Estimator {
         let mut value = f64::NAN;
         let outputs = if info.op == sys::MOJOLEARN_OP_FIT {
             // a FIT answering outputs: the flags' query field its fit output, its warnings asked (as fit_result)
-            let yarg = Estimator::y_arg(&info, y)?;
+            let yarg = Estimator::y_arg(y)?;
             let flags = (info.fit_output & sys::MOJOLEARN_QUERY_MASK) | sys::MOJOLEARN_CALL_NOTICES;
             self.noticed.set(false);
             let out = self.named_raw(sys::MOJOLEARN_OP_FIT, flags, &x, &yarg, Some(options), &mut value)?;

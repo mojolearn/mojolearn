@@ -4117,10 +4117,16 @@ private:
 
     void require() const {
         if (state_ == 0) {
+            // lane thin8-g1 (core9): a class that states its words after close (manifest "closed_text") refuses in them
+            if (const char *closed = closed_text()) throw Error(closed);
             throw Error("ValueError: mojolearn: this " + std::string(estimator_) +
                         " model is empty (moved from or reset): it has no core state");
         }
     }
+
+    /// The class's refusal after reset() in Python's words (manifest "closed_text"), or nullptr: a generated class that
+    /// states them overrides it. Read on the refusal path only.
+    virtual const char *closed_text() const noexcept { return nullptr; }
 
     /// y AS THE CALLER HOLDS IT (ABI 14, lane adapters2; core-labels-out row 4): MOJOLEARN_CLASSES_GIVEN, so the core
     /// routes it by the method's schema (labels encoded, targets cast, a y taken as given kept) and refuses in its words.
@@ -4672,11 +4678,11 @@ public:
         return *this;
     }
 
-    /// fit(X, y, sample_weight, keywords): a y the estimator's fit does not take is not passed (scikit-learn's y=None).
+    /// fit(X, y, sample_weight, keywords): y as given; a y the estimator's fit does not read is ignored by the core
+    /// (scikit-learn's y=None). (lane thin8-g1: the adapter's test of the method's inputs deleted, capi-root2 J1)
     Estimator &fit(const Input &X, const Input &y = Input(), const Input &sample_weight = Input(),
                    const Keywords &keywords = Keywords()) {
-        const detail::Method m = method("fit");
-        fit_with(m, X, (m.inputs & MOJOLEARN_INPUT_Y) != 0 ? y : Input(), sample_weight, keywords);
+        fit_with(method("fit"), X, y, sample_weight, keywords);
         return *this;
     }
 

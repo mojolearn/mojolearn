@@ -1837,10 +1837,12 @@ def estimator_go(names, e):
         # the mixin methods' data, consecutive (gofmt: single-line var declarations need no blank line between them)
         out += mixin_vars + [""]
     fit = next((var for m, var in method_vars if m["name"] == "fit"), fit_var)
+    # lane thin8-g1 (core9): the class's words after Close (manifest "closed_text", Python's), when it states them
+    closed = (", closed: %s" % go_str(e["closed_text"])) if e.get("closed_text") else ""
     out.append("var %s = &estimatorInfo{name: %s, params: %s, wrap: wrapAs[%s], fit: %s, methods: []*methodInfo{%s}, "
-               "attributes: []string{%s}}" % (
+               "attributes: []string{%s}%s}" % (
                    info, go_str(e["name"]), struct, t, fit or "nil", ", ".join(var for _, var in method_vars),
-                   ", ".join(go_str(a["name"]) for a in e["attributes"])))
+                   ", ".join(go_str(a["name"]) for a in e["attributes"]), closed))
     out.append("")
     # lane g1-size2: the struct (the embedded *Model, then each mixin, one per line: gofmt's form of embedded fields)
     # and its bind (runtime_params.go `bound`: fills the struct from a model, one positional literal in the struct's
