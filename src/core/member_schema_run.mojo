@@ -258,7 +258,15 @@ def _code_fit_output_counts(plan: MemberPlan, state: Int, e: SchemaEstimator) ra
         return counts^
     var call = MemberCall(plan.route, state)
     call.block = e.attributes[which].block
-    _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
+    try:
+        _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
+    except error:
+        # owed-core audit: a state of the class that has no such block for THIS kind (a k-NN regressor's slot answers
+        # "has no attribute 'n_classes_per_output_'") fits one output; classes_ then answers in its own words, never
+        # in n_classes_per_output_'s. Any other refusal stands
+        if String(error).startswith("AttributeError:"):
+            return counts^
+        raise error^
     var view = call.dst
     if view.dtype == MEMBER_NONE or view.rows * view.cols < 2:
         return counts^
@@ -460,8 +468,13 @@ def schema_attribute_read(plan: MemberPlan, record: MemberSchemaRecord, state: I
                 return SchemaAttributeRead(joined^, MEMBER_I64)
             var k = fitted[2] if len(fitted) > 2 else 0
             if k <= 0:
-                raise Error("RuntimeError: mojolearn core: " + e.name + "." + a.name + ": the fit on class codes "
-                    + "does not say its class count")
+                # owed-core audit (measured on the box, round 6 C smoke: 26 lines): a state with no labels and no class
+                # count (a label transformer's fit, a search over a REGRESSOR, which has no classes_ at all) answered a
+                # RuntimeError here since fix-round2, which refused mojolearn_member_digest (it skips only an
+                # AttributeError, core/member_digest.mojo) of LabelEncoder / LabelBinarizer / MultiLabelBinarizer and
+                # five GridSearchCV verify lanes. Such a state's classes_ is ABSENT, in the words it had before
+                raise Error("AttributeError: '" + e.name + "' object has no attribute '" + a.name + "' in the core: it "
+                    + "was fitted on class codes, so its labels are the adapter's own")
             return SchemaAttributeRead(_code_fit_classes(k), MEMBER_I64)
         if record.labels[0].is_text():
             # TEXT classes (lane P3-W1B): the classes' UTF-8 values, each followed by a NUL, in class order (rows 1,
