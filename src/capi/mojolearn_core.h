@@ -1106,7 +1106,10 @@ typedef struct mojolearn_device_array {
  * texts[i] n NUL-ended UTF-8 texts back to back (a TEXT node's text, "" for any other). Node kinds:
  * MOJOLEARN_VALUE_INT 0, _FLOAT 1, _BOOL 2, _TEXT 3, _NONE 4, _ESTIMATOR 8, MOJOLEARN_TREE_LIST 20, MOJOLEARN_TREE_TUPLE
  * 21, MOJOLEARN_TREE_DICT 22 (its child count ENTRIES follow, each a key node then its value node), MOJOLEARN_TREE_ARRAY
- * 23. Borrowed for the call; it travels through the calls that take `handles` (mojolearn_estimator_new_with_handles /
+ * 23. THE NODE WORD, ONE LAYOUT (fix-py audit, 2026-12-10): bits 0-7 the kind, bits 8 and up the child count (0 for a
+ * leaf); MOJOLEARN_VALUE_UNTYPED (bit 10) is read on a LEAF's word only (it is or-ed into a FLOAT leaf, whose count is
+ * 0); on a container node (LIST, TUPLE, DICT, RECORD) bit 10 is bit 2 of its count and is never read as a flag.
+ * Borrowed for the call; it travels through the calls that take `handles` (mojolearn_estimator_new_with_handles /
  * _new_with_block / _new_framework, _set_params, mojolearn_member_call_named, mojolearn_function_call). The core reads
  * it: a "json_text" param gets its JSON text, a param_grid its candidates, a param-groups param its ParamGroup states.
  * An adapter only lays its value out. */
