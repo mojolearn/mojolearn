@@ -2112,6 +2112,27 @@
         "refusal": {"contains": "device"}},
        {"make": {"estimator": "Conv2d", "construct": [{"param": "in_channels", "kind": "int", "value": 3}, {"param": "out_channels", "kind": "int", "value": 4}, {"param": "kernel_size", "kind": "int", "value": 3}, {"param": "groups", "kind": "int", "value": 2}, {"param": "device", "kind": "str", "value": "cpu"}]}, "as": "$b",
         "refusal": {"not_contains": "divisible by groups"}}
+     ]},
+    {"name": "cases2_p3nbr_ivf_sq_filter",
+     "fixture": "capi/tests/smoke_p3nbr.h:94-117 (7346f9a9e9) nbr_index_case: IVFSQIndex(n_lists=1, n_probes=1, n_neighbors=2) fitted on X = 0, 1, 3, 7, 8, 20; search of 1.0 and 7.25 with filter (the schema's optional U8 array, one byte per indexed row; python/mojolearn/_ann_ivf_sq.py:142) flagging row 1 (query 0's nearest) 0: row 1 is never returned (lane cases2, version 2 not_in)",
+     "estimator": "IVFSQIndex",
+     "construct": [{"param": "n_lists", "kind": "int", "value": 1}, {"param": "n_probes", "kind": "int", "value": 1}, {"param": "n_neighbors", "kind": "int", "value": 2}],
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 6, "cols": 1, "data": [0.0, 1.0, 3.0, 7.0, 8.0, 20.0]}]},
+       {"method": "search", "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 1, "data": [1.0, 7.25]}, {"key": "filter", "dtype": "U8", "rows": 6, "cols": 0, "data": [1, 0, 1, 1, 1, 1]}],
+        "expect": [{"of": "indices", "count": 4, "not_in": [1]}]}
+     ]},
+    {"name": "cases2_p3nbr_ivf_pq_sets",
+     "fixture": "capi/tests/smoke_p3nbr.h:119-131 (7346f9a9e9) nbr_index_case: IVFPQIndex(n_lists=1, n_probes=1, n_neighbors=2, pq_dim=1, pq_bits=2): four codes over six points, the search ranks by CODE distance (ties to the lower code), so checked as sets: query 1.0's two nearest are two distinct rows of {0, 1, 2}, query 7.25's are {3, 4} (lane cases2, version 2 row + in_set + distinct)",
+     "estimator": "IVFPQIndex",
+     "construct": [{"param": "n_lists", "kind": "int", "value": 1}, {"param": "n_probes", "kind": "int", "value": 1}, {"param": "n_neighbors", "kind": "int", "value": 2},
+                   {"param": "pq_dim", "kind": "int", "value": 1}, {"param": "pq_bits", "kind": "int", "value": 2}],
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 6, "cols": 1, "data": [0.0, 1.0, 3.0, 7.0, 8.0, 20.0]}]},
+       {"method": "search", "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 1, "data": [1.0, 7.25]}],
+        "expect": [{"of": "indices", "shape": [2, 2]},
+                   {"of": "indices", "row": 0, "in_set": [0, 1, 2], "distinct": true},
+                   {"of": "indices", "row": 1, "in_set": [3, 4], "distinct": true}]}
      ]}
   ]
 }
