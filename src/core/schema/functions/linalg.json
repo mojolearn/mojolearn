@@ -265,6 +265,7 @@
     },
     {
       "name": "qr",
+      "python_bunch": {"name": "QRResult", "tuple": ["Q", "R"]},
       "doc": "QR decomposition as numpy.linalg.qr; the default mode 'r' returns R only ('reduced' and 'complete' give Q and R, 'raw' h and tau).",
       "signature": ["a", "mode", "*", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -328,6 +329,7 @@
     },
     {
       "name": "svd",
+      "python_bunch": {"name": "SVDResult", "tuple": ["U", "S", "Vh"]},
       "doc": "Singular value decomposition as numpy.linalg.svd: U, S (descending), Vh with deterministic signs; compute_uv=False gives S only; hermitian=True goes through eigh.",
       "signature": ["a", "full_matrices", "compute_uv", "hermitian", "*", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],

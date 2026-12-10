@@ -13,6 +13,7 @@ import math
 import os
 import struct
 import types
+import warnings
 from pathlib import Path
 
 import pytest
@@ -759,6 +760,17 @@ def test_digest_device_and_numeric_mode(case):
 # ---- the function cases
 
 
+def python_path(path):
+    """lane owed-py: the function's path as Python holds it: "<Alias>.<name>" of a public alias class (the manifest's
+    alias_of + public_alias: LanguageModelTrainer IS SmallByteLanguageModelTrainer in Python) is the target class's
+    method, "<Target>.<name>" (the template attaches only the target's; python_template.py `python_functions`)."""
+    cls, dot, leaf = path.partition(".")
+    e = _api()["estimators"].get(cls) if dot else None
+    if e and e.get("alias_of") and e.get("public_alias") and (e["alias_of"] + "." + leaf) in _api()["functions"]:
+        return e["alias_of"] + "." + leaf
+    return path
+
+
 def function_of(path):
     obj = ml
     for part in path.split("."):
@@ -1004,6 +1016,12 @@ def same(got, want, tolerance):
     return True
 
 
+def _public_attrs(obj):
+    """An answer's instance attributes not starting with "_" (None when it has none)."""
+    d = {k: v for k, v in (getattr(obj, "__dict__", None) or {}).items() if not k.startswith("_")}
+    return d or None
+
+
 def same_twice(a, b):
     """Two answers of the same call are the same value (a process-state-free function answers the same bits twice):
     arrays of one dtype and shape with the same bytes; a TEXT, a number (the same float64 bits; NaN its own),
@@ -1017,8 +1035,10 @@ def same_twice(a, b):
     if isinstance(a, dict):
         return isinstance(b, dict) and list(a) == list(b) and all(same_twice(a[k], b[k]) for k in a)
     if isinstance(a, (list, tuple)):
+        # (lane owed-py: a kept answer's private `_held` RESULT is a new handle per call, like a state's: its public
+        # attributes are compared)
         return (isinstance(b, (list, tuple)) and len(a) == len(b) and all(same_twice(x, y) for x, y in zip(a, b))
-                and same_twice(getattr(a, "__dict__", None) or None, getattr(b, "__dict__", None) or None))
+                and same_twice(_public_attrs(a), _public_attrs(b)))
     if isinstance(a, (np.ndarray, np.generic)):
         x, y = np.asarray(a), np.asarray(b)
         if x.dtype != y.dtype or x.shape != y.shape:
@@ -1046,7 +1066,7 @@ def slot_of(path):
     return getattr(gf, "_F_" + "".join(ch if ch.isalnum() or ch == "_" else "_" for ch in path))
 
 
-def by_name(path, out):
+def by_name(path, out, wanted=()):
     """A function's return as {output name: value} for the expectations (lane A3-PYTHON: a function returns its
     outputs as the Python function does: one itself, several a tuple of those present, a result object by attribute):
     a tuple of every output is read by position; a shorter one holds the outputs present, in order."""
@@ -1073,9 +1093,21 @@ def by_name(path, out):
             d.setdefault(n, v)
         return d
     if isinstance(out, tuple):
-        return dict(zip(names, out))
-    if len(names) == 1:
-        return out
+        # (lane owed-py: a shorter tuple holds the outputs that exist for these values, in order: named by the outputs
+        # the case expects when they are as many, qr(mode='raw')'s (h, tau); was zipped from the first names)
+        present = [n for n in names if n in wanted]
+        return dict(zip(present if len(out) < len(names) and len(present) == len(out) else names, out))
+    bunch = slot.fn_forms.get("python_bunch")
+    if bunch and len(names) > 1:
+        # (lane owed-py: a tuple-bunch whose other fields do not exist for these values answers its one field itself,
+        # numpy's svd(compute_uv=False) S: that field is the one the case expects among the bunch's)
+        named = [n for n in bunch["tuple"] if n in wanted]
+        if len(named) == 1:
+            return {named[0]: out}
+    shown = [n for n in names if not slot.forms.get(n, {}).get("python_hidden")]
+    if len(names) == 1 or len(shown) == 1:
+        # (lane owed-py: one output Python shows, the others "python_hidden": solve's x)
+        return out if len(names) == 1 else {shown[0]: out}
     if isinstance(out, dict):
         return out
     if not isinstance(out, (str, bytes, list, int, float, complex, np.ndarray, np.generic)) and out is not None \
@@ -1092,7 +1124,9 @@ FUNCTION_CASES = [f for f in C.FUNCTION_CASES if not f.get("skip")]
 
 @pytest.mark.parametrize("entry", FUNCTION_CASES, ids=[f["function"] for f in FUNCTION_CASES])
 def test_function_cases(entry):
-    fn = function_of(entry["function"])
+    # (lane owed-py: an alias class's method is its target's in Python, `python_path`)
+    held = python_path(entry["function"])
+    fn = function_of(held)
     assert fn is not None, "%s is served by the core and not generated" % entry["function"]
     if entry.get("owes_case") or not entry.get("cases"):
         pytest.skip("the function's lane owes an inline case (capi/tests/conformance.cases)")
@@ -1104,7 +1138,7 @@ def test_function_cases(entry):
             # others replay, the test is then skipped with every reason)
             left.append("%s: %s" % (case.get("source") or "", why))
             continue
-        path = entry["function"]
+        path = held
         kwargs = function_kwargs(fn, path, case)
         if isinstance(kwargs, str):
             left.append("%s: %s" % (case.get("source") or "", kwargs))
@@ -1112,12 +1146,31 @@ def test_function_cases(entry):
         if case.get("refusal"):
             refuses(lambda: call_function(fn, path, kwargs), case["refusal"])
             continue
-        out = by_name(path, call_function(fn, path, kwargs))
+        wanted = tuple(e["name"] for e in case.get("expect", []))
+        # (audit owed-py: the call's warnings are kept: a "python_hidden" output is carried by the call's warning)
+        with warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter("always")
+            out = by_name(path, call_function(fn, path, kwargs), wanted)
         # a process-state function (the entry's twice false: set_numeric_profile answers the default it replaces) is
         # called once; the second call was made for every function and changed the process for the later cases
-        again = by_name(path, call_function(fn, path, kwargs)) if entry.get("twice") else None
+        again = by_name(path, call_function(fn, path, kwargs), wanted) if entry.get("twice") else None
         json_outputs = slot_of(path).json_outputs
         for expect in case.get("expect", []):
+            if slot_of(path).forms.get(expect["name"], {}).get("python_hidden"):
+                # lane owed-py (the manifest's "python_hidden": solve's singular): Python's answer leaves this output
+                # out (numpy's solve returns x). Audit owed-py: it is CHECKED through the call's warning, which carries
+                # it (the core's RESULT notice, x_decomp/fn_entry.mojo `_singular_notice`): a nonzero diagonal number
+                # i is the RuntimeWarning "Diagonal number i is exactly zero. Singular matrix.", 0 is no such warning
+                # (was LEFT, so the expectation could never fail)
+                texts = [str(w.message) for w in caught if issubclass(w.category, RuntimeWarning)]
+                for i in expect.get("values") or [0]:
+                    said = "Diagonal number %d is exactly zero. Singular matrix." % int(i)
+                    if int(i):
+                        assert said in texts, (path, expect["name"], case.get("source"), "no warning", said, texts)
+                    else:
+                        assert not any("is exactly zero. Singular matrix." in t for t in texts), (
+                            path, expect["name"], case.get("source"), "a regular matrix warned", texts)
+                continue
             if isinstance(out, dict) and set(out) <= set(slot_of(path).out_names):
                 got = expected_of(out, expect["name"], path)
             elif isinstance(out, dict) and expect["name"] in out:
@@ -1166,17 +1219,33 @@ def test_function_cases(entry):
             # (audit fix-py-conf: the message names the case and the outputs that differ, with both answers' heads;
             # the old check's 13 "assert False" were mostly complex outputs it compared as their real part against the
             # second answer's (re, im) pairs: fft.*, signal.stft / csd)
-            assert same_twice(again, out), (
+            # (lane owed-py, the audit's 13th: function_smoke.c compares the second call on the outputs the case
+            # EXPECTS, each by its bits; an output the case does not name may differ by design (an unseeded splitter's
+            # draw: AGENTS.md "splitters vary"), so a dict answer is compared on the expected names it holds, as the C;
+            # any other answer whole)
+            named = [k for k in wanted if isinstance(out, dict) and k in out]
+            if named and isinstance(again, dict):
+                out_cmp = {k: out[k] for k in named}
+                again_cmp = {k: again.get(k) for k in named}
+            else:
+                out_cmp, again_cmp = out, again
+            assert same_twice(again_cmp, out_cmp), (
                 path, "a second call answered differently", case.get("source"),
-                [(k, repr(out[k])[:120], repr(again.get(k))[:120]) for k in out if not same_twice(again.get(k), out[k])]
-                if isinstance(out, dict) and isinstance(again, dict) else (repr(out)[:160], repr(again)[:160]))
+                [(k, repr(out_cmp[k])[:120], repr(again_cmp.get(k))[:120]) for k in out_cmp
+                 if not same_twice(again_cmp.get(k), out_cmp[k])]
+                if isinstance(out_cmp, dict) and isinstance(again_cmp, dict)
+                else (repr(out_cmp)[:160], repr(again_cmp)[:160]))
     # (audit fix-py-conf: the unknown keyword rides on a SERVED case: a refusal case's own keywords are refused first,
     # logistic_inference's first case gives `penalty`, refused "unexpected keyword argument 'penalty'" before `bogus`)
     passable = [c for c in entry["cases"] if not case_left(c) and not c.get("refusal")]
-    passable = [k for k in (function_kwargs(fn, entry["function"], c) for c in passable) if not isinstance(k, str)]
+    passable = [k for k in (function_kwargs(fn, held, c) for c in passable) if not isinstance(k, str)]
     if passable:
         kwargs = dict(passable[0], bogus=True)
-        refuses(lambda: call_function(fn, entry["function"], kwargs), entry["unknown_keyword"])
+        # (lane owed-py: Python's words name the def it runs, the target class's method for an alias's path)
+        unknown = entry["unknown_keyword"]
+        if held != entry["function"]:
+            unknown = unknown.replace(entry["function"] + "(", held + "(", 1)
+        refuses(lambda: call_function(fn, held, kwargs), unknown)
     if left:
         pytest.skip("LEFT: " + "; ".join(left))
 
@@ -2177,7 +2246,7 @@ class _MemberCase:
         array and value as a keyword; an ARRAY LIST's items in order, `case_arrays`' rule; *arrays positional,
         `call_function`); its answer read by the function's output names (`_function_fields`). A path Python does
         not offer is the call's refusal (AttributeError, as an unknown method)."""
-        path = call["name"]
+        path = python_path(call["name"])  # (lane owed-py: an alias class's method is its target's)
         fn = function_of(path)
         if fn is None:
             raise AttributeError("mojolearn_capi offers no function %s" % path)

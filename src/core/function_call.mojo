@@ -490,6 +490,11 @@ struct FunctionOutputSpec(Copyable, Movable):
     # byte 0, NaN in `values`): CatBoost's learning_rate when has_rate is 0. Was every adapter's sentinel map
     var none_when_word: Bool
     var none_value: Int
+    # lane owed-py (schema "entry_omits"; audit fix-py-conf: lfilter / sosfilt zf, rank_genes_groups pts_rest,
+    # lu_factor's a): an entry output the ENTRY writes for some calls only. The call marks it absent in the presence
+    # bytes ("@present" 0) when the entry's RESULT holds no field of its name, so an adapter reads it as absent there and
+    # refuses any other field the RESULT lacks (a core omission). Was every adapter's catch-all None for a missing field
+    var entry_may_omit: Bool
     # lane core11 (api-fix FOR core10 2; schema "digest"): a TEXT output the CALL writes after the entry, the digest of
     # these outputs' values (core/function_digest.mojo): an optimize result's digest_ / training_digest_. Empty for
     # every other output
@@ -568,6 +573,7 @@ struct FunctionOutputSpec(Copyable, Movable):
         self.positions = False
         self.none_when_word = False
         self.none_value = 0
+        self.entry_may_omit = False
         self.digest_of = List[String]()
         self.one_item_itself = False
         self.list_items = False
@@ -653,6 +659,8 @@ struct FunctionLayout(Movable):
     var entry_result: Bool
     # lane core10 (mechanism 12): some output is absent by the entry's result word (FunctionOutputSpec.none_when_word)
     var has_none_word: Bool
+    # lane owed-py: some output is written by the entry for some calls only (FunctionOutputSpec.entry_may_omit)
+    var has_entry_omit: Bool
     # lane core11: some output is a digest the call writes after the entry (FunctionOutputSpec.digest_of)
     var has_digest: Bool
     # audit-p3-f6b SN-SIZE, "sizes": {"address": k}: the entry's size call decides the dims it alone knows
@@ -711,6 +719,7 @@ struct FunctionLayout(Movable):
         self.aux_count_slot = List[Int]()
         self.entry_result = False
         self.has_none_word = False
+        self.has_entry_omit = False
         self.has_digest = False
         self.sizes_slot = -1
         self.aux_keys_index = List[Int]()
@@ -3080,6 +3089,23 @@ def _call_body(plan: FunctionPlan, keys: List[String], values: List[SchemaValue]
         for k in range(len(plan.visible)):  # small-loop(the function's visible outputs)
             ref ov = lay.outputs[plan.visible[k]]
             if ov.none_when_word and word == ov.none_value:
+                bits[k] = UInt8(0)
+    if present != 0 and lay.has_entry_omit and lay.entry_result:
+        # lane owed-py (schema "entry_omits"): an output the entry writes for some calls only is absent in the presence
+        # bytes when the entry's RESULT (its result word; 0: none kept) holds no field of its name. Only a function
+        # with such an output scans (a flag of its layout): once per call, over its few fields, never per element
+        var bits = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=present)
+        for k in range(len(plan.visible)):  # small-loop(the function's visible outputs)
+            ref ov = lay.outputs[plan.visible[k]]
+            if not ov.entry_may_omit or bits[k] == UInt8(0):
+                continue
+            var found = False
+            if word != 0:
+                var minted_by = result_at(word)
+                for q in range(len(minted_by[].arrays)):  # small-loop(the entry RESULT's fields)
+                    if minted_by[].arrays[q].name == ov.name:
+                        found = True
+            if not found:
                 bits[k] = UInt8(0)
     # 6. the outputs
     var kept = List[ResultArray]()
