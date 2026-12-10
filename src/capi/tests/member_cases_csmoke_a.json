@@ -2921,6 +2921,44 @@
         "refusal": [{"text": "NotImplementedError: grad_scaler with nadam, radam or adafactor computes their step scalars in float64 on the device, which this build's GPU path does not; choose another optimizer or grad_scaler=False", "column": "gpu", "or_served": true}]},
        {"attribute": "grad_scaler_state_", "refusal": [{"any": true, "column": "gpu", "or_served": true}],
         "expect": [{"values": [32768, 2, 0.5, 1, 0], "column": "cpu"}, {"values": [32768, 2, 0.5, 1, 0], "column": "gpu_fast_cuda_hip"}]}
+     ]},
+    {"name": "cases2_new_csp_csd_identical_channels", "fixture": "capi/tests/smoke_new_csp.h:96-126 (7346f9a9e9) smoke_new_csp_functions: signal.csd_array_multitaper (sfreq 32) of two epochs whose two channels are IDENTICAL (CSP_FN_NOISE, the second epoch reversed): for each of the 16 frequencies S_01 = S_00 word for word (the same products in the same order), its imaginary part 0, S_00 > 0 (lane cases2, version 2 function call, at / ref_at; the second call is the same call, replayed to name the first's output)",
+     "calls": [
+       {"function": "signal.csd_array_multitaper", "as": "$c", "values": [{"key": "sfreq", "kind": "float", "number": 32.0}],
+        "arrays": [{"key": "X", "dtype": "F32", "shape": [2, 2, 32], "data": [0.3, -1.2, 0.8, 0.1, -0.5, 1.7, -0.9, 0.4, 1.1, -0.2, -1.4, 0.6, 0.9, -0.7, 0.2, 1.3, -1.1, 0.5, 0.05, -0.6, 1.0, -1.5, 0.7, 0.25, -0.35, 1.2, -0.8, 0.45, -1.0, 0.15, 0.95, -0.4, 0.3, -1.2, 0.8, 0.1, -0.5, 1.7, -0.9, 0.4, 1.1, -0.2, -1.4, 0.6, 0.9, -0.7, 0.2, 1.3, -1.1, 0.5, 0.05, -0.6, 1.0, -1.5, 0.7, 0.25, -0.35, 1.2, -0.8, 0.45, -1.0, 0.15, 0.95, -0.4, -0.4, 0.95, 0.15, -1.0, 0.45, -0.8, 1.2, -0.35, 0.25, 0.7, -1.5, 1.0, -0.6, 0.05, 0.5, -1.1, 1.3, 0.2, -0.7, 0.9, 0.6, -1.4, -0.2, 1.1, 0.4, -0.9, 1.7, -0.5, 0.1, 0.8, -1.2, 0.3, -0.4, 0.95, 0.15, -1.0, 0.45, -0.8, 1.2, -0.35, 0.25, 0.7, -1.5, 1.0, -0.6, 0.05, 0.5, -1.1, 1.3, 0.2, -0.7, 0.9, 0.6, -1.4, -0.2, 1.1, 0.4, -0.9, 1.7, -0.5, 0.1, 0.8, -1.2, 0.3]}]},
+       {"function": "signal.csd_array_multitaper", "values": [{"key": "sfreq", "kind": "float", "number": 32.0}],
+        "arrays": [{"key": "X", "dtype": "F32", "shape": [2, 2, 32], "data": [0.3, -1.2, 0.8, 0.1, -0.5, 1.7, -0.9, 0.4, 1.1, -0.2, -1.4, 0.6, 0.9, -0.7, 0.2, 1.3, -1.1, 0.5, 0.05, -0.6, 1.0, -1.5, 0.7, 0.25, -0.35, 1.2, -0.8, 0.45, -1.0, 0.15, 0.95, -0.4, 0.3, -1.2, 0.8, 0.1, -0.5, 1.7, -0.9, 0.4, 1.1, -0.2, -1.4, 0.6, 0.9, -0.7, 0.2, 1.3, -1.1, 0.5, 0.05, -0.6, 1.0, -1.5, 0.7, 0.25, -0.35, 1.2, -0.8, 0.45, -1.0, 0.15, 0.95, -0.4, -0.4, 0.95, 0.15, -1.0, 0.45, -0.8, 1.2, -0.35, 0.25, 0.7, -1.5, 1.0, -0.6, 0.05, 0.5, -1.1, 1.3, 0.2, -0.7, 0.9, 0.6, -1.4, -0.2, 1.1, 0.4, -0.9, 1.7, -0.5, 0.1, 0.8, -1.2, 0.3, -0.4, 0.95, 0.15, -1.0, 0.45, -0.8, 1.2, -0.35, 0.25, 0.7, -1.5, 1.0, -0.6, 0.05, 0.5, -1.1, 1.3, 0.2, -0.7, 0.9, 0.6, -1.4, -0.2, 1.1, 0.4, -0.9, 1.7, -0.5, 0.1, 0.8, -1.2, 0.3]}],
+        "expect": [{"of": "csd_real", "count": 64},
+                   {"of": "csd_real", "at": [1, 5, 9, 13, 17, 21, 25, 29, 33, 37, 41, 45, 49, 53, 57, 61], "same_as": "$c.csd_real", "ref_at": [0, 4, 8, 12, 16, 20, 24, 28, 32, 36, 40, 44, 48, 52, 56, 60]},
+                   {"of": "csd_real", "at": [0, 4, 8, 12, 16, 20, 24, 28, 32, 36, 40, 44, 48, 52, 56, 60], "range": [5e-324, "inf"]},
+                   {"of": "csd_imag", "at": [1, 5, 9, 13, 17, 21, 25, 29, 33, 37, 41, 45, 49, 53, 57, 61], "range": [0, 0]}]}
+     ]},
+    {"name": "cases2_new_csp_tfr_tone_peak", "fixture": "capi/tests/smoke_new_csp.h:127-157 (7346f9a9e9) smoke_new_csp_functions: signal.tfr_array_multitaper of a pure 10 Hz cosine (sfreq 100, 200 samples: cos(2 pi 10 t / 100) has period 10, so the samples are the tile 1, cos 36, cos 72, -cos 72, -cos 36, -1, ... with cos 36 = (1 + sqrt 5) / 4, cos 72 = (sqrt 5 - 1) / 4), freqs [5, 10, 15], n_cycles 10, output 'power': at the middle time (sample 100) the 10 Hz power exceeds the 5 and 15 Hz powers (each wavelet's band 4 f / n_cycles wide) (lane cases2, version 2 function call, fill tile, at / less_than)",
+     "calls": [
+       {"function": "signal.tfr_array_multitaper", "as": "$t",
+        "values": [{"key": "sfreq", "kind": "float", "number": 100.0}, {"key": "n_cycles", "kind": "float", "number": 10.0}, {"key": "output", "kind": "str", "text": "power"}],
+        "arrays": [{"key": "data", "dtype": "F32", "shape": [1, 1, 200], "fill": {"rule": "tile", "values": [1, 0.8090169943749475, 0.30901699437494745, -0.30901699437494745, -0.8090169943749475, -1, -0.8090169943749475, -0.30901699437494745, 0.30901699437494745, 0.8090169943749475]}},
+                   {"key": "freqs", "dtype": "F64", "shape": [3], "data": [5.0, 10.0, 15.0]}],
+        "expect": [{"of": "power", "count": 600}]},
+       {"function": "signal.tfr_array_multitaper",
+        "values": [{"key": "sfreq", "kind": "float", "number": 100.0}, {"key": "n_cycles", "kind": "float", "number": 10.0}, {"key": "output", "kind": "str", "text": "power"}],
+        "arrays": [{"key": "data", "dtype": "F32", "shape": [1, 1, 200], "fill": {"rule": "tile", "values": [1, 0.8090169943749475, 0.30901699437494745, -0.30901699437494745, -0.8090169943749475, -1, -0.8090169943749475, -0.30901699437494745, 0.30901699437494745, 0.8090169943749475]}},
+                   {"key": "freqs", "dtype": "F64", "shape": [3], "data": [5.0, 10.0, 15.0]}],
+        "expect": [{"of": "power", "at": [100], "less_than": "$t.power", "ref_at": [300]},
+                   {"of": "power", "at": [500], "less_than": "$t.power", "ref_at": [300]}]}
+     ]},
+    {"name": "cases2_new_csp_inverse_and_twin", "fixture": "capi/tests/smoke_new_csp.h:160-206 (7346f9a9e9) smoke_new_csp: CSP(n_components 2) fitted on the four two-class epochs (labels 3, 3, 7, 7): inverse_transform of its transform (4 x 2) is 4 x (2 channels x 2 components); epoch 0, channel 1, component 0 is |log(0.1 x 7/8) sqrt(10 x 8/7)| = 8.2355768613 and channel 0, component 1 |log(0.8 x 7/8) sqrt(5 x 8/7)| = 0.85261619432, up to sign, within 1e-4 (1 + |want|); two fits on the same data give one digest when the library answers it (lane cases2, version 2 at, or_served)",
+     "estimator": "CSP", "construct": [{"param": "n_components", "kind": "int", "value": 2}],
+     "calls": [
+       {"method": "fit", "classes": -1, "arrays": [{"key": "X", "dtype": "F32", "shape": [4, 2, 4], "data": [2, -2, 2, -2, 1, 1, -1, -1, 2, -2, 2, -2, 1, 1, -1, -1, 1, 1, -1, -1, 3, -3, 3, -3, 1, 1, -1, -1, 3, -3, 3, -3]}, {"key": "y", "dtype": "F64", "rows": 4, "cols": 0, "data": [3, 3, 7, 7]}]},
+       {"method": "transform", "as": "$f", "arrays": [{"key": "X", "dtype": "F32", "shape": [4, 2, 4], "data": [2, -2, 2, -2, 1, 1, -1, -1, 2, -2, 2, -2, 1, 1, -1, -1, 1, 1, -1, -1, 3, -3, 3, -3, 1, 1, -1, -1, 3, -3, 3, -3]}]},
+       {"method": "inverse_transform", "arrays": [{"key": "X", "ref": "$f"}],
+        "expect": [{"count": 16}, {"at": [2], "abs": true, "tolerance": 1e-4, "rtol": 1e-4, "values": [-8.2355768613]},
+                   {"at": [1], "abs": true, "tolerance": 1e-4, "rtol": 1e-4, "values": [-0.85261619432]}]},
+       {"digest": true, "as": "$d1", "refusal": {"any": true, "or_served": true}},
+       {"make": {"estimator": "CSP", "construct": [{"param": "n_components", "kind": "int", "value": 2}]}, "as": "$twin"},
+       {"method": "fit", "on": "$twin", "classes": -1, "arrays": [{"key": "X", "dtype": "F32", "shape": [4, 2, 4], "data": [2, -2, 2, -2, 1, 1, -1, -1, 2, -2, 2, -2, 1, 1, -1, -1, 1, 1, -1, -1, 3, -3, 3, -3, 1, 1, -1, -1, 3, -3, 3, -3]}, {"key": "y", "dtype": "F64", "rows": 4, "cols": 0, "data": [3, 3, 7, 7]}]},
+       {"digest": true, "on": "$twin", "refusal": {"any": true, "or_served": true}, "expect": [{"of": "digest", "same_as": "$d1.digest"}]}
      ]}
   ]
 }
