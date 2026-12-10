@@ -58,8 +58,8 @@ LANG = "mojo"
 #: writes `load(bytes)` itself beside that overload (STRUCT_OVERLOADS).
 #: Expected size against the generated file at 561dbb7cb4 (56,771 lines, 406 estimator structs, 73 with a model file,
 #: 12 lending): -20 per struct (five methods of four lines), -9 per model-file struct (load 5, save 4), +3 per struct
-#: (core_words), +4 per model-file struct (class_name), +4 per lending struct (clone), +5 for Sequential's load, +70
-#: once (the traits): 56,771 - 8,120 - 657 + 1,218 + 292 + 48 + 5 + 70 = about 49,630 lines.
+#: (core_words), +4 per model-file struct (class_name), +4 per lending struct (clone), +5 for Sequential's load, +47
+#: once (the traits): 56,771 - 8,120 - 657 + 1,218 + 292 + 48 + 5 + 47 = about 49,600 lines.
 
 #: The traits written once (after the imports): the bodies are the ones each struct wrote, over its Member's words.
 COMPACT_TRAITS = [

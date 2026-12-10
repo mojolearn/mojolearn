@@ -101,15 +101,18 @@ def test_result_object_struct_and_its_reader():
 
 
 def test_load_and_save_only_where_the_model_file_serves_the_class():
+    # lane mojo-compact: load / save are MojolearnModelFile's defaults, clone MojolearnModel's: a model-file class adopts
+    # the first and answers class_name, any other the second (its LEFT line says why it has no load / save)
     on = render(manifest([estimator(model_file=True)]))[OUT]
-    assert "    def load(bytes: List[UInt8]) raises -> Self:" in on and "def save(self)" in on
+    assert "struct T(MojolearnModelFile, Movable):" in on
+    assert '    @staticmethod\n    def class_name() -> String:\n        return String("T")' in on
     # (thin6-g3, fixed at the merge: the class is checked by the core through Member.load_as)
-    assert "        return Self(wrapped=Member.load_as(bytes, String(" in on
-    assert "        return Self(wrapped=self.member.clone())" in on
+    assert "        return Self(wrapped=Member.load_as(bytes, Self.class_name()))" in on
+    assert "        return Self(wrapped=self.core_words().clone())" in on
     off = render(manifest([estimator(model_file=False)]))[OUT]
-    assert "def load(" not in off and "def save(self)" not in off
+    assert "struct T(MojolearnModel, Movable):" in off and "def class_name()" not in off.split("struct T(")[1]
     assert "T: save / load: the model file does not serve this class" in off
-    assert "def clone(self) raises -> Self:" in off
+    assert off.split("struct T(")[1].count("def clone(") == 0
 
 
 def test_construct_input_data_fits_in_the_constructor():
@@ -277,6 +280,11 @@ def test_nn_block_state_lends_float32_and_named_value_is_a_value():
     assert "var affine_a: Optional[List[Float32]] = None, affine_a_cols: Int = 0" in text
     assert 'put(keys, values, "affine_a", lend_f32(pins, affine_a.take(), affine_a_cols))' in text
     assert "var pins = List[ArcPointer[List[Float32]]]()" in text and "self.member.pins = pins^" in text
+    # lane mojo-compact: the pins are the Member's, not in its words: a lending struct writes the trait's clone over
+    # through Member.clone (which shares them), the one struct method of that name
+    struct = text.split("struct S(")[1]
+    assert struct.count("    def clone(self) raises -> Self:") == 1
+    assert "        return Self(wrapped=self.member.clone())" in struct
     nv = [{"name": "classes", "value": "array|None", "default": None, "keyword_only": True, "doc": "C.",
            "named_value": True}]
     text = render(manifest([estimator(name="M", params=nv)]))[OUT]
@@ -424,29 +432,59 @@ def test_an_illegal_or_colliding_row_fails_the_check():
     assert any("collides" in f for f in check_adapter_names.check_identifiers("mojo", clash))
 
 
-def test_load_is_the_cores_load_as_and_the_compact_form_is_off_by_default():
+def test_load_is_the_cores_load_as():
     # lane thin6-g3: the class of a model file is checked by the core (Member.load_as), never by the struct's own compare
     text = render(manifest([estimator("T", model_file=True)]))[OUT]
-    assert '        return Self(wrapped=Member.load_as(bytes, String("T")))' in text
+    assert "        return Self(wrapped=Member.load_as(bytes, Self.class_name()))" in text
     assert "this model file holds a" not in text
-    # COMPACT_COMMON (section 1c, eighth item) stays OFF until the trait-default trial compiles
-    assert mojo_template.COMPACT_COMMON is False
-    assert "struct T(Movable):" in text and "trait MojolearnModel" not in text
-    assert text.count("    def clone(self) raises -> Self:") == 1
 
 
-def test_compact_form_writes_the_common_methods_once(monkeypatch):
-    # lane thin6-g3: with the switch on, the traits are written once and each struct adopts one, writing only its
-    # accessor (and class_name for a model-file class); the five common methods and load / save are not repeated
-    monkeypatch.setattr(mojo_template, "COMPACT_COMMON", True)
+def test_compact_form_writes_the_common_methods_once():
+    # lanes thin6-g3 and mojo-compact (the one form; its switch deleted): the traits are written once and each struct
+    # adopts one, writing only its required methods (core_words, BY VALUE; class_name for a model-file class); the
+    # five common methods and load / save are not repeated
+    assert not hasattr(mojo_template, "COMPACT_COMMON")
     text = render(manifest([estimator("T", model_file=True), estimator("U", model_file=False)]))[OUT]
     assert text.count("trait MojolearnModel:") == 1 and text.count("trait MojolearnModelFile(MojolearnModel):") == 1
     assert "struct T(MojolearnModelFile, Movable):" in text and "struct U(MojolearnModel, Movable):" in text
-    assert text.count("    def clone(self) raises -> Self:") == 1  # the trait's only
-    assert text.count("    def digest(self) raises -> String:") == 1
-    assert text.count("    def core_member(ref self) -> ref [self] Member:") == 3  # the trait's and two structs'
+    for head in ("    def clone(self) raises -> Self:", "    def digest(self) raises -> String:",
+                 "    def training_digest(self) raises -> String:", "    def runtime_numeric_mode(self) -> String:",
+                 "    def runtime_vendor(self) raises -> String:", "    def save(self) raises -> List[UInt8]:",
+                 "    def load(bytes: List[UInt8]) raises -> Self:"):
+        assert text.count(head) == 1, head  # the trait's only
+    # the required method answers a value (a reference into the struct is refused by the toolchain)
+    assert "ref [self]" not in text
+    assert text.count("    def core_words(self) -> MemberWords:") == 3  # the trait's and two structs'
+    assert text.count("        return self.member.words()") == 2
+    assert "    Member, MemberWords, Value," in text
     assert '        return String("T")' in text and '        return String("U")' not in text
-    assert "        return Self(wrapped=Member.load_as(bytes, Self.class_name()))" in text
+
+
+def test_a_model_file_struct_with_a_core_load_writes_the_traits_load_over():
+    # lane mojo-compact (STRUCT_OVERLOADS): Sequential's core constructor `load(keys, values)` is an overload beside the
+    # trait's load(bytes): the struct writes load(bytes) itself (the override form of the trial), never a default
+    # beside a struct overload
+    seq = estimator("Seq", model_file=True)
+    ld = estimator("Seq.load", constructs="Seq", methods=[], doc="Make a Seq.")
+    text = render(manifest([seq, ld]))[OUT]
+    struct = text.split("struct Seq(")[1]
+    assert struct.count("    def load(bytes: List[UInt8]) raises -> Self:") == 1
+    assert "    def load(var keys: List[String], var values: List[SchemaValue]) raises -> Seq:" in struct
+    plain = render(manifest([estimator("T", model_file=True)]))[OUT].split("struct T(")[1]
+    assert "def load(" not in plain
+
+
+def test_a_core_member_named_core_words_fails_generation():
+    # lane mojo-compact: the trait's required method is a helper of every struct (the names rule: generation fails)
+    clash = method("core_words", "PREDICT", "result", inputs=[], call="admit", query=1, positional=[],
+                   output={"form": "result", "dtype": None, "shape": None, "role": "values"},
+                   outputs=[{"name": "value", "kind": "data", "dtype": "F64", "shape": None, "role": "values"}])
+    try:
+        render(manifest([estimator(methods=[method(), clash])]))
+    except mojo_template.NameClash as why:
+        assert "core_words" in str(why)
+    else:
+        raise AssertionError("a core method named as the trait's required method was generated")
 
 
 def test_held_arrays_are_one_construction_call():
