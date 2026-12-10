@@ -447,7 +447,7 @@ def test_refusal_case_skips_kinds_a_form_takes():
     p = param(type="union", kind_texts=["", "", "", "no str", "None is refused"],
               forms=[{"accept": "spelling", "spellings": {"a": 0}}, {"accept": "number"}])
     case = gen.refusal_case(est([p]))
-    assert case["kind"] == "None" and case["text"] == "None is refused"
+    assert case["kind"] == "None" and case["text"] == "ValueError: None is refused"
 
 
 def test_fixtures():
@@ -581,7 +581,7 @@ def test_refusal_case_takes_a_later_fit_stage():
     early = param("early", stage="fit", kind_texts=["", "", "", "early {repr}", ""])
     assert gen.refusal_case(est([late]))["stage"] == "fit_xy"
     case = gen.refusal_case(est([late, early]))
-    assert case["param"] == "early" and case["text"] == "early 'bogus'"
+    assert case["param"] == "early" and case["text"] == "ValueError: early 'bogus'"
     with pytest.raises(gen.SchemaError):
         gen.refusal_case(est([param("c", stage="call", kind_texts=["", "", "", "c {repr}", ""])]))
     # a conformance_construct param is not the case's (its construct value is)
@@ -604,7 +604,7 @@ def test_conformance_entry_skip_kinds():
     refusing = param(kind_texts=["", "", "", "no {repr}", ""])
     served = full_est([refusing], methods=[fit])
     entry = gen.conformance_entry(served)
-    assert "skip" not in entry and entry["refusal"]["text"] == "no 'bogus'" and entry["construct"] == []
+    assert "skip" not in entry and entry["refusal"]["text"] == "ValueError: no 'bogus'" and entry["construct"] == []
     none = gen.conformance_entry(full_est([param()], methods=[fit]))
     assert none["skip"] == "no_refusal" and "refusal" not in none
     # "digest" is True only when the schema describes digest_'s members (7e86f1725b, CAPI-STATE item 2: else the C

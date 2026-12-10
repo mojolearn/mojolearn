@@ -6894,6 +6894,7 @@ def _dict_as_tree(value: SchemaValue) -> SchemaValue:
     return tree^
 
 
+@export
 def mojolearn_estimator_get_param_tree(state: Int, key: Int, n_nodes: Int, words: Int, doubles: Int, texts_buf: Int,
                                        texts_cap: Int, texts_length: Int) abi("C") -> Int:
     """get_params()[key] OF A NESTED VALUE (lane core8, thin6-g2 FOR 6 / capi-root2 g2 #6: a param_grid, param groups,
