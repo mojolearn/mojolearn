@@ -1,0 +1,130 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: Apache-2.0
+"""EVERY PUBLIC NAME IS EXECUTED BY A VERIFY LANE, OR SAYS WHY NOT (lane verify-cover2, 2026-12-10).
+
+Andrew, 2026-12-10: "we need to know and cover everything; verification lives in the core". The answer comes from the
+core's own data: tools/ops/gen_verify_table.py writes src/core/verify_coverage.tsv beside the verify table, one row per
+estimator and public function of capi/mojolearn_api.json with the verify lanes that EXECUTE it (its own lane, and every
+lane whose makes, calls, named constructors or answered states reach it; read from each lane's source, never matched
+by name; a lane that only expects a refusal never counts). The same table is compiled into the core (core/
+verify_table.mojo VERIFY_COVERAGE_BY) and answered at run time by `verify --coverage` (fields covered / covered_by).
+
+A row that no lane executes passes only when tools/ops/verify_coverage_exempt.tsv lists it, with its class and one
+sentence why: a helper that computes nothing a device could change (a configuration, a specification, a record, a
+host file reader or writer), a function that describes the library or reads process state (its answer differs by
+column by design), a verification tool (the verify itself runs it), a fast-only kernel (the verify runs identical
+libraries), or a name another lane covers under a different name (the lane named). An exemption for a name a lane now
+executes is stale and fails too, as does one for a name the manifest no longer has: the file never outlives its reason.
+
+    check_verify_coverage.py [--table PATH] [--exempt PATH]
+        one line per finding:
+          VERIFY_UNCOVERED <kind> <name>: <the generator's why>
+          VERIFY_EXEMPT_STALE <name>: executed by <n> lane(s); remove its exemption
+          VERIFY_EXEMPT_UNKNOWN <name>: no estimator or function of the manifest
+          VERIFY_EXEMPT_BAD <line>: <what is wrong>
+        then `check_verify_coverage: <rows> rows, <executed> executed by a lane, <exempt> exempt, <n> problems`;
+        exit 1 on any finding (2: the table is missing: run python3 tools/ops/gen_verify_table.py)
+
+Runs with the generator checks (the orchestrator's merge script, after `gen_verify_table.py --check`); its test is
+tools/tests/test_check_verify_coverage.py. Pure Python, no dependency. Serial by nature: two text files of about a
+thousand rows read once, a dictionary lookup per row (milliseconds); no unit worth a core or a worker's start-up.
+"""
+import argparse
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+TABLE = ROOT / "src" / "core" / "verify_coverage.tsv"
+EXEMPT = ROOT / "tools" / "ops" / "verify_coverage_exempt.tsv"
+#: the classes an exemption may give (module note)
+CLASSES = {"helper", "describes-library", "process-state", "verification-tool", "fast-only", "host-io", "covered-by"}
+#: the table's columns (tools/ops/gen_verify_table.py `coverage_tsv_text`)
+COLUMNS = ["name", "kind", "own", "covered", "lanes", "refused_by", "why"]
+
+
+def read_table(path):
+    """{name: row dict} of the generated table; raises ValueError on a malformed file."""
+    rows = {}
+    header = None
+    for n, line in enumerate(Path(path).read_text().splitlines(), 1):
+        if not line or line.startswith("#"):
+            continue
+        cells = line.split("\t")
+        if header is None:
+            if cells != COLUMNS:
+                raise ValueError("%s:%d: the header is not %s" % (path, n, "\t".join(COLUMNS)))
+            header = cells
+            continue
+        if len(cells) != len(COLUMNS) or not cells[3].isdigit():
+            raise ValueError("%s:%d: a row is %d tab-separated cells, covered a count" % (path, n, len(COLUMNS)))
+        row = dict(zip(COLUMNS, cells))
+        row["covered"] = int(row["covered"])
+        rows[row["name"]] = row
+    if header is None:
+        raise ValueError("%s: no header row" % path)
+    return rows
+
+
+def read_exempt(path):
+    """({name: (class, reason)}, [problems]) of the exemptions file: name <TAB> class <TAB> reason, '#' comments."""
+    exempt, problems = {}, []
+    for n, line in enumerate(Path(path).read_text().splitlines(), 1):
+        if not line.strip() or line.startswith("#"):
+            continue
+        cells = line.split("\t")
+        if len(cells) != 3 or not all(c.strip() for c in cells):
+            problems.append("VERIFY_EXEMPT_BAD %d: a line is name <TAB> class <TAB> reason" % n)
+            continue
+        name, cls, reason = (c.strip() for c in cells)
+        base = cls.split(":", 1)[0]
+        if base not in CLASSES or (base == "covered-by") != (":" in cls):
+            problems.append("VERIFY_EXEMPT_BAD %d: class %r is one of %s (covered-by:<the lane or name>)" % (
+                n, cls, ", ".join(sorted(CLASSES))))
+            continue
+        if name in exempt:
+            problems.append("VERIFY_EXEMPT_BAD %d: %s is listed twice" % (n, name))
+            continue
+        exempt[name] = (cls, reason)
+    return exempt, problems
+
+
+def problems_of(rows, exempt):
+    """The findings (module note), in table order then exemption order."""
+    out = []
+    for name, row in rows.items():
+        if row["covered"] == 0 and name not in exempt:
+            out.append("VERIFY_UNCOVERED %s %s: %s" % (row["kind"], name, row["why"]))
+    for name in exempt:
+        row = rows.get(name)
+        if row is None:
+            out.append("VERIFY_EXEMPT_UNKNOWN %s: no estimator or function of the manifest" % name)
+        elif row["covered"] > 0:
+            out.append("VERIFY_EXEMPT_STALE %s: executed by %d lane(s); remove its exemption" % (name, row["covered"]))
+    return out
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap.add_argument("--table", default=str(TABLE))
+    ap.add_argument("--exempt", default=str(EXEMPT))
+    args = ap.parse_args(argv)
+    if not Path(args.table).exists():
+        print("check_verify_coverage: %s is missing: run python3 tools/ops/gen_verify_table.py" % args.table)
+        return 2
+    try:
+        rows = read_table(args.table)
+    except ValueError as e:
+        print("check_verify_coverage: %s" % e)
+        return 1
+    exempt, found = read_exempt(args.exempt)
+    found += problems_of(rows, exempt)
+    for line in found:
+        print(line)
+    executed = sum(1 for r in rows.values() if r["covered"] > 0)
+    print("check_verify_coverage: %d rows, %d executed by a lane, %d exempt, %d problems" % (
+        len(rows), executed, sum(1 for n in exempt if n in rows and rows[n]["covered"] == 0), len(found)))
+    return 1 if found else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
