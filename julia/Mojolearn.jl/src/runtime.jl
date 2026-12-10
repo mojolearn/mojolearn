@@ -848,13 +848,11 @@ function _pack!(v::_Named, key::String, x, vtype::AbstractString)
         # ABI 10 (decision (c)): a list of texts, TEXTS (Harmony's reference values, a categories list, partial_fit's
         # text classes): the values back to back, each NUL-ended, in one buffer
         _push!(v, key, _VALUE.texts; integer = Int64(length(x)), text = _texts_buffer(key, x))
-    elseif (x isa AbstractDict || x isa NamedTuple) && all(e -> e isa Real, values(x)) &&
-           (all(k -> k isa _TextLike, keys(x)) || all(k -> k isa Real, keys(x)))
-        _pack_dict!(v, key, x)
     elseif x isa AbstractDict || x isa NamedTuple || x isa AbstractVector || x isa Tuple
-        # ABI 14 (core-params W9): any other nested value (a Dict of mixed values, a Vector of Dicts, nested lists) is
-        # ONE TREE value; the core reads it (its JSON text, a grid's candidates, param groups). ABI 15 (lane
-        # adapters-thin, K7 rows 7, 8): explicit folds ([(train, test), ...]) are such a value too, laid out as any other
+        # ABI 14 (core-params W9): any nested value (a Dict, a Vector of Dicts, nested lists) is ONE TREE value; a Dict
+        # given to a dict parameter (class_weight) is that TREE too: the core reads its one dict node as the DICT value
+        # and refuses mixed keys or non-number values in its words (lane core12; lane del-g2 deleted `_pack_dict!`); the
+        # core reads every TREE (its JSON text, a grid's candidates, param groups). ABI 15 (lane adapters-thin, K7 rows 7, 8): explicit folds ([(train, test), ...]) are such a value too, laid out as any other
         # (each side a LIST of INT nodes), sent as given (Julia's rows count from 1); the core recognises the folds and
         # shifts their rows once by the CALL's base (lane core12: the state's base, or the construction's / function's
         # "__index_base__" 1). (Deleted: `_is_side`, `_is_fold`, `_is_fold_pairs`, `_fold_pairs!`: the folds detection
@@ -990,24 +988,6 @@ function _texts_buffer(key::String, items)
         write(io, 0x00)
     end
     return take!(io)
-end
-
-# A DICT (class_weight = Dict(0 => 1.0, 1 => 2.0), or text keys): text keys joined by the unit separator with their
-# values; numeric keys: the keys then the values.
-function _pack_dict!(v::_Named, key::String, x)
-    ks = collect(keys(x))
-    vals = collect(values(x))
-    all(e -> e isa Real, vals) || throw(ArgumentError("$key: a dict parameter maps keys to numbers"))
-    if all(k -> k isa _TextLike, ks)
-        _push!(v, key, _VALUE.dict; integer = Int64(length(ks)), text = join((String(k) for k in ks), '\x1f'),
-               tuple = Float64[Float64(e) for e in vals])
-    elseif all(k -> k isa Real, ks)
-        _push!(v, key, _VALUE.dict; integer = Int64(length(ks)),
-               tuple = vcat(Float64[Float64(k) for k in ks], Float64[Float64(e) for e in vals]))
-    else
-        throw(ArgumentError("$key: a dict parameter's keys are all strings or all numbers"))
-    end
-    return v
 end
 
 # Calls f(n, keys, kinds, numbers, integers, texts, tuples, handles) with the C arrays of `v`, every buffer they
@@ -3617,9 +3597,9 @@ function _function_call(f::_Function, arrays::NamedTuple, values::NamedTuple, ex
             for item in items
                 if item === nothing
                     # lane last-g2 (core11 R7, schema "none_item_text"): a `nothing` item goes as an entry with no data
-                    # (rank 1 of 0 elements, nothing read); the core refuses it in the list's words (waverec's
-                    # coefficients) or reads it as its spec says. (Was: refused here as no array, an adapter's words)
-                    push!(akeys, key); push!(adata, nothing); push!(aranks, 1); push!(ashapes, Int64[0])
+                    # and RANK 0 (core12: the ONE None form; an empty array, rank 1 of 0 elements, is an array); the
+                    # core refuses it in the list's words (waverec's coefficients) or reads it as its spec says
+                    push!(akeys, key); push!(adata, nothing); push!(aranks, 0); push!(ashapes, Int64[])
                     push!(adtypes, _DTYPE_F64)
                 elseif item isa Pair
                     push_array!(key in f.named ? "$key.$(first(item))" : key, last(item))
