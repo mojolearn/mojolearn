@@ -2208,6 +2208,28 @@
         "expect": [{"shape": [16, 2]}]},
        {"method": "predict", "arrays": [{"key": "X", "dtype": "F32", "rows": 16, "cols": 3, "data": [0, 1, 2, 0.25, 1.5, 2.5, 0.5, 0, 1, 0.75, 2, 0.5, 1, 0.5, 1.5, 1.25, 2.5, 0, 1.5, 1, 2.5, 1.75, 0, 0.5, 10, 11, 12, 10.25, 11.5, 12.5, 10.5, 10, 11, 10.75, 12, 10.5, 11, 10.5, 11.5, 11.25, 12.5, 10, 11.5, 11, 12.5, 11.75, 10, 10.5]}],
         "expect": [{"count": 16, "same_as": "$proba", "ref_apply": "argmax_rows"}]}
-     ]}
+     ]},
+    {"name": "cases2_p3gbdt_logloss_classes_and_leaves",
+     "fixture": "capi/tests/smoke_p3gbdt.h:164-217 (7346f9a9e9) p3gbdt_audit: GradientBoosting(loss='Logloss', n_estimators=20, max_depth=3) fitted on the conformance fixture's codes: predict_classes is the argmax of predict_proba, ties to the first class (bindings/mojolearn/ensemble.py:1219-1222); get_leaf_values holds one value per leaf counted by get_tree_leaf_counts (lane cases2, version 2 ref_apply argmax_rows / sum, apply count)",
+     "estimator": "GradientBoosting",
+     "construct": [{"param": "loss", "kind": "str", "value": "Logloss"}, {"param": "n_estimators", "kind": "int", "value": 20}, {"param": "max_depth", "kind": "int", "value": 3}],
+     "calls": [
+       {"method": "fit", "classes": 0, "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}, {"key": "y", "dtype": "F64", "rows": 12, "cols": 0, "data": [0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1]}]},
+       {"method": "predict_proba", "as": "$proba", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}],
+        "expect": [{"shape": [12, 2]}]},
+       {"method": "predict_classes", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}],
+        "expect": [{"count": 12, "same_as": "$proba", "ref_apply": "argmax_rows"}]},
+       {"method": "get_tree_leaf_counts", "as": "$lc"},
+       {"method": "get_leaf_values", "expect": [{"of": "leaf_values", "apply": "count", "same_as": "$lc.leaf_counts", "ref_apply": "sum"}]}
+     ]},
+    {"name": "cases2_p3gbdt_feature_freq_two_sources",
+     "fixture": "capi/tests/smoke_p3gbdt.h:287-294 (7346f9a9e9) smoke_p3gbdt: ExperimentalTwoLevelFeatureFreq(sources=(0, 1)) constructs (lane cases2, version 2 make_only)",
+     "estimator": "ExperimentalTwoLevelFeatureFreq", "construct": [{"param": "sources", "kind": "numbers", "value": [0, 1]}]},
+    {"name": "cases2_p3gbdt_eta",
+     "fixture": "capi/tests/smoke_p3gbdt.h:297-304 (7346f9a9e9) smoke_p3gbdt: GradientBoosting(eta=0.1) constructs (the other libraries' names, bindings/mojolearn/_boosting_param_names.py) (lane cases2, version 2 make_only)",
+     "estimator": "GradientBoosting", "construct": [{"param": "eta", "kind": "float", "value": 0.1}]},
+    {"name": "cases2_p3gbdt_cat_features_integers",
+     "fixture": "capi/tests/smoke_p3gbdt.h:263-278 (7346f9a9e9) p3gbdt_audit: GradientBoosting(cat_features as INTEGERS [0]: exact int64 column indices, core/gbdt_schema.mojo _items) constructs as Python accepts a sequence of int (bindings/mojolearn/ensemble.py:647) (lane cases2, version 2 construct_lists, make_only)",
+     "estimator": "GradientBoosting", "construct": [{"param": "cat_features", "kind": "integers", "value": [0]}]}
   ]
 }

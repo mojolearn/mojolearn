@@ -13,11 +13,8 @@
  * learning_rate='fast', R32 by a FLOAT, the tree inspection before the fit and the leaf counts after it,
  * predict_classes of an RMSE model, max_bin and n_estimators / iterations. What stays here:
  *   - the export-block walk and HostGBDT's exact copy of a fitted model (the C interface's export blocks);
- *   - predict_classes is the argmax of predict_proba and get_leaf_values holds one value per counted leaf (relations
- *     between outputs the form cannot state: FORM NEEDED ARGMAX / SUM in ~/mojolearn-evidence/briefs-20261209/
- *     csmoke2-b-RESULT.md);
- *   - constructions whose only check is that they construct (ExperimentalTwoLevelFeatureFreq sources=(0, 1), eta,
- *     cat_features as INTEGERS: FORM NEEDED MAKE-ONLY / CONSTRUCT-INTEGERS).
+ * (Lane cases2: predict_classes = argmax of predict_proba, the leaf values' count = the sum of the leaf counts, and the
+ * three make-only constructions are member cases cases2_p3gbdt_* of form version 2.)
  * Expectations are the Python source's texts (file:line) or properties, never invented numbers.
  */
 
@@ -161,60 +158,9 @@ static void p3gbdt_host_copy(int64_t family, int64_t state, const char *map_text
     free(scalars);
 }
 
-static void p3gbdt_audit(const double *targets, const double *labels) {
-    /* GradientBoosting(loss='Logloss'): predict_classes (query 0: flags 1) is the argmax of predict_proba, ties to the
-     * first class (bindings/mojolearn/ensemble.py:1219-1222); get_leaf_values (query 2: flags 3) holds one leaf value
-     * per leaf counted by get_tree_leaf_counts (query 1: flags 2; its 20 counts in {1, 2, 4, 8} and the refusal before
-     * the fit are the member case csmoke_b.p3gbdt_audit_logloss_tree_inspection) */
-    {
-        int64_t family = -1, state = 0;
-        p3gbdt_value logloss[3] = {{"loss", P3GBDT_T, 0, "Logloss"}, {"n_estimators", P3GBDT_I, 20, NULL},
-                                   {"max_depth", P3GBDT_I, 3, NULL}};
-        OK(p3gbdt_new("GradientBoosting", 3, logloss, &family, &state));
-        if (state != 0) {
-            int64_t result = 0;
-            OK(p3gbdt_fit(family, state, labels, 0, 0, NULL));
-            double proba[P3GBDT_N * 2], classes[P3GBDT_N];
-            OK(mojolearn_member_call(family, state, MOJOLEARN_OP_PREDICT_PROBA, MOJOLEARN_CONFORMANCE_X, P3GBDT_N,
-                                     P3GBDT_D, MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0, NULL, 0, 0, proba, P3GBDT_N, 2,
-                                     MOJOLEARN_DTYPE_F64, 0, NULL));
-            OK(mojolearn_member_call(family, state, MOJOLEARN_OP_PREDICT, MOJOLEARN_CONFORMANCE_X, P3GBDT_N, P3GBDT_D,
-                                     MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0, NULL, 0, 0, classes, P3GBDT_N, 1,
-                                     MOJOLEARN_DTYPE_F64, 1, NULL));
-            for (int i = 0; i < P3GBDT_N; i++) {
-                double want = proba[2 * i + 1] > proba[2 * i] ? 1.0 : 0.0;
-                CHECK(classes[i] == want, "predict_classes row %d = %g, argmax of predict_proba %g", i, classes[i],
-                      want);
-            }
-            int64_t rows = 0, cols = 0, dtype = -1, total = 0;
-            int64_t counts[64];
-            result = 0;
-            OK(mojolearn_member_call_named(family, state, MOJOLEARN_OP_PREDICT, NULL, 0, 0, 0, NULL, 0, 0, 0, NULL, 0,
-                                           0, 0, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 0, NULL, NULL, NULL, NULL,
-                                           NULL, 0, NULL, NULL, NULL, NULL, 2, NULL, &result));
-            if (result != 0) {
-                OK(mojolearn_result_get(result, "leaf_counts", counts, (int64_t)sizeof counts, MOJOLEARN_DTYPE_I64,
-                                        &rows, &cols, &dtype));
-                /* a result field's *cols is 0 for a vector, its *rows the element count (capi/mojolearn_core.h
-                 * mojolearn_result_get; core/member_result.mojo `member_result_array` rank 1): the count is rows */
-                int64_t n_counts = cols > 0 ? rows * cols : rows;
-                for (int64_t t = 0; t < n_counts && t < 64; t++) total += counts[t];
-                OK(mojolearn_result_free(result));
-            }
-            result = 0;
-            OK(mojolearn_member_call_named(family, state, MOJOLEARN_OP_PREDICT, NULL, 0, 0, 0, NULL, 0, 0, 0, NULL, 0,
-                                           0, 0, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 0, NULL, NULL, NULL, NULL,
-                                           NULL, 0, NULL, NULL, NULL, NULL, 3, NULL, &result));
-            if (result != 0) {
-                OK(mojolearn_result_get(result, "leaf_values", NULL, 0, -1, &rows, &cols, &dtype));
-                int64_t n_values = cols > 0 ? rows * cols : rows;  /* a vector: *cols 0 (as leaf_counts above) */
-                CHECK(n_values == total, "get_leaf_values: %lld values for %lld leaves", (long long)n_values,
-                      (long long)total);
-                OK(mojolearn_result_free(result));
-            }
-            OK(mojolearn_member_free(family, state));
-        }
-    }
+static void p3gbdt_audit(const double *targets) {
+    /* (lane cases2: predict_classes = the argmax of predict_proba and get_leaf_values' count = the sum of
+       get_tree_leaf_counts are the member case cases2_p3gbdt_logloss_classes_and_leaves; C at 7346f9a9e9) */
     /* the CPU copy of an RMSE model by name (kind word 6, imported through the member's one import body); its
      * predict_classes refusal is the member case csmoke_b.p3gbdt_audit_rmse_predict_classes */
     {
@@ -260,46 +206,14 @@ static void p3gbdt_audit(const double *targets, const double *labels) {
             OK(mojolearn_member_free(family, state));
         }
     }
-    /* cat_features as INTEGERS (ABI 10 decision (c): exact int64 column indices, read as ints by
-     * core/gbdt_schema.mojo `_items`): accepted at construction as Python accepts a sequence of int
-     * (bindings/mojolearn/ensemble.py:647) */
-    {
-        int64_t family = -1, state = 0;
-        static const int64_t column[1] = {0};
-        const char *keys[1] = {"cat_features"};
-        int64_t kinds[1] = {MOJOLEARN_VALUE_INTEGERS};
-        double numbers[1] = {0.0};
-        int64_t integers[1] = {1};
-        const char *texts[1] = {NULL};
-        const double *tuples[1] = {(const double *)column};
-        OK(mojolearn_estimator_new_named("GradientBoosting", 1, keys, kinds, numbers, integers, texts, tuples, &family,
-                                         &state));
-        if (state != 0) OK(mojolearn_member_free(family, state));
-    }
+    /* (cat_features as INTEGERS accepted at construction: member case cases2_p3gbdt_cat_features_integers) */
 }
 
 static void smoke_p3gbdt(void) {
-    double targets[P3GBDT_N], labels[P3GBDT_N];
-    for (int i = 0; i < P3GBDT_N; i++) {
-        targets[i] = (double)i;
-        labels[i] = (double)MOJOLEARN_CONFORMANCE_Y_CODES[i];
-    }
-    /* ExperimentalTwoLevelFeatureFreq: constructed with two sources (its sources=(1, 1) refusal is the member case
-       csmoke_b.p3gbdt_feature_freq_same_sources) */
-    {
-        int64_t family = -1, state = 0;
-        p3gbdt_value two[1] = {{"sources", P3GBDT_U, 0, NULL, 2, {0.0, 1.0}}};
-        OK(p3gbdt_new("ExperimentalTwoLevelFeatureFreq", 1, two, &family, &state));
-        if (state != 0) OK(mojolearn_member_free(family, state));
-    }
-    /* audit lane AUDIT-P3-M-GBDT: query methods, HostGBDT's exact copy, kinds and stages */
-    p3gbdt_audit(targets, labels);
-    /* the other libraries' names (bindings/mojolearn/_boosting_param_names.py): eta accepted (max_bin and
-       n_estimators / iterations refused are the member cases csmoke_b.p3gbdt_other_names_*) */
-    {
-        int64_t family = -1, state = 0;
-        p3gbdt_value eta[1] = {{"eta", P3GBDT_F, 0.1, NULL}};
-        OK(p3gbdt_new("GradientBoosting", 1, eta, &family, &state));
-        if (state != 0) OK(mojolearn_member_free(family, state));
-    }
+    double targets[P3GBDT_N];
+    for (int i = 0; i < P3GBDT_N; i++) targets[i] = (double)i;
+    /* (ExperimentalTwoLevelFeatureFreq(sources=(0, 1)) and GradientBoosting(eta=0.1) constructing: member cases
+       cases2_p3gbdt_feature_freq_two_sources / cases2_p3gbdt_eta, lane cases2) */
+    /* audit lane AUDIT-P3-M-GBDT: HostGBDT's exact copy */
+    p3gbdt_audit(targets);
 }
