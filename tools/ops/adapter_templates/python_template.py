@@ -2344,6 +2344,13 @@ def _class_body(e):
                 "        return windows()"]
     for pname, private in read_props:
         out += ["", "    %s = property(%s)" % (pname, private)]
+    # lane api-fix (api-parity2-b rows 4-6, 10): Python's module idiom, `block(x)` is `block.forward(x)` (the old
+    # package's `__call__ = forward` on Mamba1/2/3Block, TransformerBlock, MoEBlock, Embedding, LayerNorm and CausalLM;
+    # torch's nn.Module): every class offering a public forward and no __call__ of its own is callable. Python only
+    # (a callable object); the alias is bound once in the class body, nothing per call
+    publics = {def_name(m) for m in e["offered_methods"] if id(m) not in renamed} | {p for p, _k in dispatch}
+    if "forward" in publics and "__call__" not in publics:
+        out += ["", "    __call__ = forward"]
     # lane deleted-api-audit (the manifest's "python_operators": {"__add__": "Sum", "__mul__": "Product"}): a SPEC
     # value Python spells with an operator (the old package's Kernel.__add__ / __mul__, bindings/mojolearn/_gp_impl.py
     # :127-131 at e8b04101e1^, scikit-learn's k1 + k2 and k1 * k2): the named class made from both operands; the core
