@@ -1186,6 +1186,7 @@ struct Member(Movable):
         array). Any refusal frees the state. Once per construction. (Replaces `construct_block`, which chose the
         delivering methods here from the core's construction steps.)"""
         _ = mojolearn_core_abi_version()  # the C handshake (see the named constructor)
+        _check_array_names(arrays, array_keys)  # (audit matlab-mojo: one name per array, or none)
         var c = c_named(keys, values)
         var block = CArrays(arrays, array_keys)
         var name = c_text(estimator)
