@@ -2740,7 +2740,13 @@ def _sc_import(slot: _SlotPtr, call: _CallPtr) raises:
         if call[].x.cols != slot[].sc_components or (block == SC_BLOCK_OFFSET and call[].x.rows != 1):
             raise Error("member ABI: SkewedChi2Sampler fitted arrays must be n_components = "
                 + String(slot[].sc_components) + " wide")
-        slot[].fitted = False
+        # lane core10 (api-fix FOR core10 4; core/member_schema_run.mojo `schema_attribute_assign`): ONE block with
+        # flags 0 into a FITTED state is an attribute assignment (`random_weights_ = a`, at its fitted shape): the
+        # state stays fitted (was: unfitted by the assignment). A load walk imports into a fresh state, never fitted
+        var assigning = slot[].fitted and (call[].flags & MEMBER_IMPORT_DONE) == 0 and (
+            block != SC_BLOCK_WEIGHTS or call[].x.rows == slot[].features)
+        if not assigning:
+            slot[].fitted = False
         var words = List[Float32](length=max(count, 1), fill=Float32(0.0))
         if count > 0:
             unsafe_memcpy(dest=words.unsafe_ptr(), src=_F32P(unsafe_from_address=call[].x.data), count=count)

@@ -526,7 +526,10 @@ ESTIMATOR_KEYS = {"closed_text",  # lane wiring-core (G12 W1; manifest only): a 
                   # SN1: checked against the old layout while bindings/ exists); an estimator stated by a module-level
                   # DEF (audit-p3-f8 R2-F8b: make_scorer); a constructor taking the data and fitting
                   # (audit-p3-n-sigspec T1: WaveletPacket(data, ...))
-                  "modules", "python_def", "python_call_function", "construct_input",
+                  "modules", "python_def", "construct_input",
+                  # lane api-fix (via core10, its FOR orchestrator 2; manifest only): the object make_scorer returns is
+                  # called as scorer(est, X, y) (scorer.json)
+                  "python_call_function",
                   # lane wire-gen (docs/plans/WIRE_WAVE1_CONTRACT.md G1 / G2): C59 the family's typed admission
                   # (SchemaEstimator.admit, documentation), C57 the receivers of a spec (manifest documentation), C56 a
                   # named constructor (SchemaEstimator.constructs), nn3's construction through a method's named array
@@ -783,7 +786,10 @@ METHOD_KEYS = {"name", "op", "fit_output", "inputs", "output", "role", "params",
                # `block.router = ...`)
                "python_property_setter", "python_attribute_setters",
                # lane wire-gen2 (nn2a2; manifest only): the keyword Python takes as *args
-               "python_star", "python_layer_args",
+               "python_star",
+               # lane api-fix (via core10, its FOR orchestrator 1; manifest only): Python's positional layer arguments
+               # (nn_sequential.json: Sequential.add('linear', 16))
+               "python_layer_args",
                # lane integ2 (nn2b2 W2; manifest only): a method the adapter calls itself, the attributes its JSON
                # output builds, a property `del` resets
                "python_hidden", "python_attributes_from", "python_property_deleter",
@@ -3956,9 +3962,12 @@ def constant_rows_value(rows, w):
     w = w + " rows"
     fields = rows.get("fields")
     if not all(isinstance(rows.get(k), str) and rows[k] for k in ("file", "list", "key")) \
-            or not isinstance(fields, list) or not any(isinstance(f, str) for f in fields) \
-            or not all(f is None or (isinstance(f, str) and f) for f in fields):
-        problem(w, "file, list and key are text; fields a non-empty list of row field names")
+            or not isinstance(fields, list) or not fields \
+            or not all(f is None or (isinstance(f, str) and f) for f in fields) \
+            or not any(isinstance(f, str) for f in fields):
+        # (lane api-fix via core10, its FOR orchestrator 4: a null field keeps an old row position that answers None,
+        # constants.json FAMILIES)
+        problem(w, "file, list and key are text; fields a non-empty list of row field names (null: a None item)")
         return None
     path = SCHEMA_DIR / rows["file"]
     if ".." in Path(rows["file"]).parts or not rows["file"].endswith(".json") or not path.exists():
@@ -3979,7 +3988,7 @@ def constant_rows_value(rows, w):
         if row[rows["key"]] in value:
             problem(w, "%s %s: the key %r is given twice" % (rows["file"], rows["list"], row[rows["key"]]))
             return None
-        value[row[rows["key"]]] = [None if f is None else row[f] for f in fields]  # a null field: a kept position
+        value[row[rows["key"]]] = [None if f is None else row[f] for f in fields]
     return value
 
 
@@ -5015,6 +5024,19 @@ def mojo_param(lines, p, v, e, j, texts, target, hooks):
         if r.get("increasing"):
             lines.append("    %s.req_increasing = True" % v)
         lines.append("    %s.req_text = %s" % (v, texts.add(const_name(e, p, "REQRANGE"), r["text"])))
+    if isinstance(p.get("item_text"), str):
+        # lane core10 (core-audit mechanism 5): a tuple / list value one of whose items is a bool or no number, refused
+        # by the core in these words (core/member_schema.mojo `_kind_phase`; was python_capi `_numbers_items`)
+        lines.append("    %s.item_text = %s" % (v, texts.add(const_name(e, p, "ITEMTEXT"), p["item_text"])))
+    if p.get("undefined_any"):
+        # lane core10 (core-audit mechanism 5): the param a function's "undefined_returns" names takes ANY value; one
+        # that is no number (a str, None, a bool, a list) is read as its default, NaN (was python_capi `_number_or`)
+        lines.append("    %s.undefined_any = True" % v)
+    if p.get("array_block") and isinstance(p.get("list_one_text"), str) and _is_int(p.get("tuple_items")):
+        # lane core10 (core-audit mechanism 6): a list of more than one tuple under this fit keyword refused by the
+        # core (capi `_array_one_refusal`; was python_capi `_fit_keyword_arrays`' count)
+        lines.append("    %s.tuple_items = %d" % (v, p["tuple_items"]))
+        lines.append("    %s.list_one_text = %s" % (v, texts.add(const_name(e, p, "LISTONE"), p["list_one_text"])))
     lines.append("    %s.append(%s^)" % (target, v))
 
 
@@ -5543,6 +5565,10 @@ def method_pass3_lines(e, m, k, texts):
     # (1 x total) and makes y their lengths (SchemaMethod.ragged_x: the item dtype's MEMBER_* code, 0 none)
     if m.get("ragged") == {"X": "y"} and m.get("x_dtype") in ("U8", "I64"):
         out.append("    m%d.ragged_x = %d" % (k, 4 if m["x_dtype"] == "U8" else 3))  # MEMBER_U8 4, MEMBER_I64 3
+    elif m.get("x_dtype") == "I64":
+        # lane core10 (item 4): int64 ids as a whole X (a tokenizer's decode), cast once by the core from float64 /
+        # float32 / int32 whole values (core/member_call_forms.mojo `member_call_ids_x`)
+        out.append("    m%d.x_ids = True" % k)
     elif m.get("python_ragged") == {"y": {"counts": "X", "values": "y"}}:
         # lane core8 (capi-root2 NOT DONE, MultiLabelBinarizer): the samples' label sets as an ARRAY LIST of y entries,
         # joined by the core into y with X their counts (core/member_call_forms.mojo RAGGED_LABEL_SETS = 1 << 20)
@@ -6363,9 +6389,10 @@ def manifest_method(m):
     # lane wire-gen (WIRE_WAVE1_CONTRACT.md G2): manifest-only Python forms and lm1 G4's input forms, as given
     for key in ("python_required", "none_positional", "python_flags", "x_dtype", "ragged", "python_dict_keyword",
                 "python_tuple_keyword", "python_result", "python_returns", "python_ragged", "python_ragged_output",
-                "python_property_setter", "python_attribute_setters", "python_star", "python_layer_args", "doc",
-                "python_property_item",
+                "python_property_setter", "python_attribute_setters", "python_star", "doc", "python_property_item",
                 "python_tuple_property", "python_property",
+                # lane api-fix (via core10): Python's positional layer arguments, passed through (manifest only)
+                "python_layer_args",
                 # lane parity-wiring round 2: Python's answer form of the call
                 "python_answer",
                 # lane wiring-core: a fit's forwarded keywords (**fit_params). (lane runtime-decisions: "python_rank3"
@@ -6968,7 +6995,7 @@ def manifest_estimators(estimators):
         entry["model_format"] = tag
         # (parity-nn W-NN11, lane parity: "made_by", the methods that make this class (no caller constructor),
         # manifest-visible for the parity tool's comparison)
-        for key in ("python_def", "python_call_function", "construct_input", "made_by"):
+        for key in ("python_def", "construct_input", "made_by", "python_call_function"):
             if key in e:
                 entry[key] = e[key]
         # lane wire-gen (WIRE_WAVE1_CONTRACT.md G2): C56 a named constructor ("<Class>.<method>": the class's static

@@ -294,6 +294,12 @@ comptime MEMBER_X_AS_GIVEN = 34359738368         # 2^35 (capability): X reaches 
 #: `_strided_in`; the deleted door fingerprint_input_unpack.mojo `fp_input` read the words as their bytes), never
 #: converted to float32; the core's cast passes those dtypes through to the member
 comptime MEMBER_X_FP_WORDS = 68719476736  # 2^36
+#: lane core10 (wave 6 item 5, TWO-STATE CALLS; capability, with MEMBER_GIL_FREE): the kind's calls run off the process
+#: lock under the state's OWN core lock; a call that names other states (ESTIMATOR / ESTIMATOR_LIST / TENSORS / TREE
+#: values) takes the process lock, then every named state's lock in ascending handle order (core/process_lock.mojo
+#: "TWO-STATE CALLS", mirrored there as PROCESS_LOCK_STATE_LOCKED). Carried by a kind no other state keeps a handle
+#: of and that keeps none of another's (Generator, Sequential: the design in core10-RESULT.md "Item 5")
+comptime MEMBER_STATE_LOCKED = 137438953472  # 2^37
 
 #: `call.out_dtype` after MEMBER_OP_OUTPUTS: the member did not say.
 comptime MEMBER_DTYPE_UNSAID = -1

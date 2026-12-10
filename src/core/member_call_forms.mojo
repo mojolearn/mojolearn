@@ -355,6 +355,69 @@ def _derived(mut keys: List[String], mut values: List[SchemaValue], name: String
 comptime _RAGGED_CHUNK = 256  # items per task of the join (a few KB to MB of text each block)
 
 
+#: lane core10 (item 4): the ids one task of `member_call_ids_x`' cast writes
+comptime _IDS_CHUNK = 16384
+#: core/admission_array.mojo ADMIT_LAYOUT_COLUMN_MAJOR (restated: this module imports no admission module)
+comptime _COLUMN_MAJOR = 256
+
+
+def member_call_ids_x(estimator: String, mut call: MemberCall, mut held: List[Int64]) raises:
+    """INT64 IDS AS X (lane core10, item 4; thin8-g2 FOR core: R / MATLAB / Julia numbers, R's integer): X of a method
+    whose X is int64 ids given whole (SchemaMethod.x_ids: a tokenizer's decode) given as float64, float32 or int32 is
+    cast ONCE to int64 into `held` (row-major; a column-major X read in row-major order), across the host's cores by
+    chunks of ids; a non-whole or non-finite float and INT32_MIN (R's integer NA) refused in words naming the element,
+    as `member_call_ragged` refuses an id list's. An int64 X (or no X, or another dtype: the member's own refusal)
+    passes untouched. The caller names `held` again after the member call. Once per such call."""
+    if call.x.data == 0:
+        return
+    var dtype = call.x.dtype
+    var source = dtype & 255
+    if (dtype & ~(255 | _COLUMN_MAJOR)) != 0 or (source != MEMBER_F64 and source != MEMBER_F32
+                                                   and source != MEMBER_I32):
+        return
+    var rows = call.x.rows
+    var cols = max(call.x.cols, 1)
+    var n = rows * cols
+    var column_major = (dtype & _COLUMN_MAJOR) != 0 and rows > 1 and call.x.cols > 1
+    held = List[Int64](length=max(n, 1), fill=Int64(0))
+    var units = max(1, (n + _IDS_CHUNK - 1) // _IDS_CHUNK)
+    var bad = List[Int](length=units, fill=-1)  # each task's first refused element (row-major index), -1 none
+    var src = call.x.data
+    var dst = Int(held.unsafe_ptr())
+    var at_bad = Int(bad.unsafe_ptr())
+
+    def task(unit: Int) {imm src, imm dst, imm at_bad, imm n, imm rows, imm cols, imm column_major, imm source}:
+        var out = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=dst)
+        var refused = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=at_bad)
+        for k in range(unit * _IDS_CHUNK, min(n, (unit + 1) * _IDS_CHUNK)):  # native data loop (this task's ids)
+            var at = (k % cols) * rows + k // cols if column_major else k
+            var ok = True
+            if source == MEMBER_I32:
+                var w = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=src)[at]
+                ok = w != Int32.MIN
+                out[k] = Int64(w)
+            else:
+                var v: Float64
+                if source == MEMBER_F64:
+                    v = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=src)[at]
+                else:
+                    v = Float64(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=src)[at])
+                ok = (v > -9.2e18 and v < 9.2e18) and Float64(Int64(v)) == v  # (NaN fails the range)
+                out[k] = Int64(v) if ok else Int64(0)
+            if not ok and refused[unit] < 0:
+                refused[unit] = k
+
+    host_parallelize(task, units, n * 8)
+    _ = src
+    for u in range(units):  # small-loop(the cast's chunks: the first refused element, in order)
+        if bad[u] >= 0:
+            var what = String("NA (a missing integer)") if source == MEMBER_I32 else String("not a whole number")
+            raise Error("ValueError: " + estimator + ": X, element " + String(bad[u]) + ", is " + what
+                + "; ids are whole numbers")
+    _ = len(bad)
+    call.x = MemberMatrix(dst, rows, call.x.cols, MEMBER_I64)
+
+
 def member_call_ragged_empty(item_dtype: Int, mut call: MemberCall, mut held_x: List[UInt8], mut held_y: List[Int64]):
     """THE EMPTY RAGGED X (lane thin5-core, D4; thin4-core's open doubt): a ragged method called with NO X and no array
     list (the language's empty item list: no entry to send) is the X of ZERO items, as it was before thin3-core (the

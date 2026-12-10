@@ -466,6 +466,11 @@ struct FunctionOutputSpec(Copyable, Movable):
     # lane wiring-core (no adapter shifts an index): the output holds 0-based positions; the C library adds the call's
     # index base (the reserved "__index_base__" value of a 1-based language) where it writes it
     var positions: Bool
+    # lane core10 (core-audit mechanism 12; schema "none_when_result" with a "result_word" that is the entry's result):
+    # the output does not exist in this call when the entry's result word equals `none_value` (the RESULT's "@present"
+    # byte 0, NaN in `values`): CatBoost's learning_rate when has_rate is 0. Was every adapter's sentinel map
+    var none_when_word: Bool
+    var none_value: Int
     # lane adapters-thin (rows 2, 20; capi/mojolearn_core.h "Lane adapters-thin"): THE NESTED FUNCTION OUTPUTS
     # (`_nest_outputs`): `list_items` an entry's list output whose "<name>_<i>" fields are answered "<name>.<i>" with
     # "<name>" a LIST in "@nesting"; `split_by` the index of the output whose sizes cut this flat output into
@@ -535,6 +540,8 @@ struct FunctionOutputSpec(Copyable, Movable):
         self.dtype_follows = -1
         self.dtype_word = -1
         self.positions = False
+        self.none_when_word = False
+        self.none_value = 0
         self.list_items = False
         self.split_by = -1
         self.split_form = 0
@@ -616,6 +623,8 @@ struct FunctionLayout(Movable):
     # audit-p3-f3b SN2 (= F2a S10 = F7 SN-RESULT = F4's): the entry MINTS the RESULT (its result word is the handle, 0
     # none); the call appends any output it keeps itself to that RESULT
     var entry_result: Bool
+    # lane core10 (mechanism 12): some output is absent by the entry's result word (FunctionOutputSpec.none_when_word)
+    var has_none_word: Bool
     # audit-p3-f6b SN-SIZE, "sizes": {"address": k}: the entry's size call decides the dims it alone knows
     var sizes_slot: Int
     # audit-p3-f2b S-DICT, "aux_keys": a DICT value lent by address with its TEXT keys joined by "\x1f" at address
@@ -671,6 +680,7 @@ struct FunctionLayout(Movable):
         self.aux_count_index = List[Int]()
         self.aux_count_slot = List[Int]()
         self.entry_result = False
+        self.has_none_word = False
         self.sizes_slot = -1
         self.aux_keys_index = List[Int]()
         self.aux_keys_slot = List[Int]()
@@ -2772,6 +2782,14 @@ def _call_body(plan: FunctionPlan, keys: List[String], values: List[SchemaValue]
     _ = len(key_bytes)
     _ = len(tables)
     _ = len(blocks)
+    if present != 0 and lay.has_none_word:
+        # lane core10 (mechanism 12): an output absent by the entry's result word ("none_when_result") is absent in
+        # the presence bytes too. Only a function with such an output scans (a flag of its layout)
+        var bits = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=present)
+        for k in range(len(plan.visible)):  # small-loop(the function's visible outputs)
+            ref ov = lay.outputs[plan.visible[k]]
+            if ov.none_when_word and word == ov.none_value:
+                bits[k] = UInt8(0)
     # 6. the outputs
     var kept = List[ResultArray]()
     var notice_texts = List[String]()
@@ -2788,7 +2806,7 @@ def _call_body(plan: FunctionPlan, keys: List[String], values: List[SchemaValue]
                     notice_categories.append(o.notice_categories[b])
         if o.hidden or o.by_entry:
             continue  # an entry-minted field is in the entry's own RESULT (audit-p3-f3b SN2)
-        var active = function_output_active(plan, i, packed.words)
+        var active = function_output_active(plan, i, packed.words) and not (o.none_when_word and word == o.none_value)
         if o.per_item >= 0:
             if active:
                 _per_item_fields(plan, i, items[o.per_item], array_keys, arrays, held, item_buffer_of[i], item_buffers,

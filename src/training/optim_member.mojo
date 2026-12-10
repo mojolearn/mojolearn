@@ -2152,6 +2152,29 @@ def _set_state(slot: _SlotPtr, call: _CallPtr) raises:
             swap(slot[].groups[0].v, copy)
         slot[].groups[0].pristine = False
         return
+    if slot[].kind == OPTIM_ADAFACTOR:
+        # lane core10 (api-fix FOR core10 1; api-parity2-a row 54, the old Adafactor `state` setter): the factored state
+        # by the names `state` answers (`_seq_state_items`): "<i>.row_var" / "<i>.col_var" for a matrix parameter,
+        # "<i>.variance" for a vector, each cast once to float32 into its slot; a missing or mis-sized one refused in
+        # the old words. Words 4 / 5 / 6 as the slots below. Once per assignment, over the parameter tensors
+        for i in range(len(slot[].ranks)):  # driver-loop: over the parameter tensors (once per assignment)
+            var names = List[String]()
+            if slot[].ranks[i] == 2:
+                names.append(String(i) + ".row_var")
+                names.append(String(i) + ".col_var")
+            else:
+                names.append(String(i) + ".variance")
+            for k in range(len(names)):  # small-loop(one parameter's one or two factors)
+                var at = arr.find(names[k])
+                var n = len(slot[].slots[2 * i + k])
+                if at < 0 or arr.elements(at) != n:
+                    raise Error("ValueError: Adafactor state does not match the parameters")
+                var copy = _cast_f32(arr, at, n, "state")
+                swap(slot[].slots[2 * i + k], copy)
+        slot[].words[4] = 1
+        slot[].words[5] = 1
+        slot[].words[6] = 0
+        return
     for i in range(len(slot[].slots)):  # small-loop(the state slots)
         var at = arr.find("state." + String(i))
         if at < 0:

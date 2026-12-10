@@ -47,6 +47,21 @@ def import_problems_text(names: List[String], ops: List[String], has_op: List[Bo
     return message^
 
 
+def import_problem_fields(names: List[String], ops: List[String], has_op: List[Bool], whys: List[String]) -> String:
+    """THE PROBLEMS AS FIELD LINES (lane core10, 2026-12-09; core-audit mechanism 2): one "\\n@problem: <name>\\t<op>\\t
+    <why>" per refused construct in graph order (core/refusal_fields.mojo), <op> empty for a value, so every adapter's
+    ONE generic refusal reader hands the exception its `problems` (Python `UnsupportedModel.problems`, as the old
+    importers.UnsupportedModel held them: (name, op or None, why)) without parsing the message lines. The message lines
+    stay (the old words, `str(e)`). Written before the "@source" field; once per refusal."""
+    var fields = String("")
+    for i in range(len(names)):  # small-loop(the refusal records)
+        var op = String("")
+        if has_op[i]:
+            op = ops[i].copy()
+        fields += refusal_field("problem", names[i] + "\t" + op + "\t" + whys[i])
+    return fields^
+
+
 def import_refusal(r: OnnxImport, source: String) raises:
     """Nothing for IMPORT_OK; else the door's words for the result's status."""
     if r.status == IMPORT_OK:
@@ -61,7 +76,8 @@ def import_refusal(r: OnnxImport, source: String) raises:
             ops.append(r.problems[i].op.copy())
             has_op.append(r.problems[i].has_op)
             whys.append(r.problems[i].why.copy())
-        raise Error(import_problems_text(names, ops, has_op, whys, source) + refusal_field("source", source))
+        raise Error(import_problems_text(names, ops, has_op, whys, source)
+                    + import_problem_fields(names, ops, has_op, whys) + refusal_field("source", source))
     if r.status == IMPORT_BAD_VALUE:
         raise Error("ValueError: the model graph: " + r.message)
     if r.status == IMPORT_READ_FAILED:
@@ -107,5 +123,6 @@ def onnx_reader_refusal(h: Int, path: String) raises:
             ops.append(info.strs[op].copy() if op >= 0 else String(""))
             whys.append(info.strs[info.words[at + 2]].copy())
             at += 3
-        raise Error(import_problems_text(names, ops, has_op, whys, path) + refusal_field("source", path))
+        raise Error(import_problems_text(names, ops, has_op, whys, path)
+                    + import_problem_fields(names, ops, has_op, whys) + refusal_field("source", path))
     raise Error("RuntimeError: the ONNX reader has another word layout")

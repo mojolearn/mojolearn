@@ -260,6 +260,12 @@ struct MemberSchemaRecord(Copyable, Movable, Defaultable):
     var ragged_ops: List[Int]
     var ragged_queries: List[Int]
     var ragged_dtypes: List[Int]
+    # lane core10 (item 4; thin8-g2 FOR core): the methods (op, query) whose X is int64 ids given whole (SchemaMethod.x_ids:
+    # "x_dtype" I64, not ragged: a tokenizer's decode), listed once at construction, so a call given float64 / float32 /
+    # int32 ids is cast once by the core (core/member_call_forms.mojo `member_call_ids_x`) with no method scan for any
+    # other state: one length test per call
+    var ids_ops: List[Int]
+    var ids_queries: List[Int]
     # lane audit-move-a (audit-move-c item 5; CARE: the Python runtime asks the presented form on EVERY predict): the
     # methods (op, query; a FIT by its fit_output) whose output is presented other than plainly (role class codes, or a
     # shape form), resolved once at construction (core/member_host_door.mojo `_made_record`) as one word each,
@@ -367,6 +373,8 @@ struct MemberSchemaRecord(Copyable, Movable, Defaultable):
         self.ragged_ops = List[Int]()
         self.ragged_queries = List[Int]()
         self.ragged_dtypes = List[Int]()
+        self.ids_ops = List[Int]()
+        self.ids_queries = List[Int]()
         self.present_ops = List[Int]()
         self.present_queries = List[Int]()
         self.present_words = List[Int]()
@@ -399,6 +407,14 @@ struct MemberSchemaRecord(Copyable, Movable, Defaultable):
             if self.ragged_ops[k] == operation and self.ragged_queries[k] == query:
                 return self.ragged_dtypes[k]
         return 0
+
+    def takes_ids(self, operation: Int, query: Int) -> Bool:
+        """The method of `operation` and `query` takes int64 ids as X (lane core10, item 4). The caller tests
+        `ids_ops`' length first."""
+        for k in range(len(self.ids_ops)):  # small-loop(the id methods of one estimator: a handful)
+            if self.ids_ops[k] == operation and self.ids_queries[k] == query:
+                return True
+        return False
 
     def keep_arrays_of(mut self, old: MemberSchemaRecord):
         """A record made again from `old`'s values (set_params, clone): each of `old`'s kept arrays that a value of this

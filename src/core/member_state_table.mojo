@@ -23,7 +23,7 @@ the labels were three process-wide stores (`MojolearnMemberSchemaStatesV2`, `Moj
 `member_state_at` read below reaches it: no lock, no scan, no copy. A fit writes what it changed into the entry
 (`MemberSchemaRecord.keep_fit`), an import forgets the fit (`forget_fit`), release drops the record.
 
-THE STORE: one process-wide named slot (`MojolearnMemberStateTableV16`, core/shared_slot.mojo) of fixed chunks of 256
+THE STORE: one process-wide named slot (`MojolearnMemberStateTableV17`, core/shared_slot.mojo) of fixed chunks of 256
 entries that never move (the member stores' form: hdbscan/hdbscan_member.mojo "a process-wide store of fixed chunks"),
 found through `addresses`, a list of _CHUNKS chunk addresses sized once at creation and never grown, so a reader takes
 no lock: the slot index picks the chunk word, the entry is compared by generation and family. One lock word, taken
@@ -47,6 +47,7 @@ from core.member_route_rule import MEMBER_ROUTE_DEVICE, MEMBER_ROUTE_VENDOR, MEM
 from core.member_schema_state import MemberSchemaRecord
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
 from core.process_lock import process_lock_at
+from core.process_lock import state_lock_init, STATE_LOCK_WORDS  # lane core10 (item 5): each slot's own lock
 
 #: THIS LIBRARY'S WORD (ABI 9, lane P3-W1): (device * 4 + vendor) * 2 + mode, the plan table's section form
 #: (core/function_route.mojo `_PLANS_SECTION`). Kept in each entry at mint, so a caller that holds a handle of ANY
@@ -90,10 +91,18 @@ struct MemberStateEntry(Copyable, Movable, Defaultable):
     # lane dev-cpu-audit (wave 6 decision 5, lane lock-core's design): the process lock's address, resolved once at
     # mint (core/process_lock.mojo); every C call naming the state holds it unless its live mask carries GIL_FREE
     var process_lock: Int
+    # lane core10 (wave 6 item 5, TWO-STATE CALLS; core/process_lock.mojo): this SLOT's own core lock (the process lock's
+    # record: owner, depth, mutex), built at the slot's first mint and kept for the slot's life (its buffer never
+    # moves; a later state of the slot reuses it), and its address. Taken instead of the process lock by a call of a
+    # MEMBER_STATE_LOCKED kind, and by a two-state call that names this state
+    var state_lock_words: List[Int64]
+    var state_lock: Int
 
     def __init__(out self):
         self.index_base = 0
         self.process_lock = 0
+        self.state_lock_words = List[Int64]()
+        self.state_lock = 0
         self.generation = 0
         self.live = False
         self.family = -1
@@ -144,7 +153,7 @@ struct MemberStateTable(Defaultable, Movable):
 # V12 (lane wiring-core, 2026-12-08): the entry gained `index_base`; name and version move together
 # V13 (merges of 2026-12-09: lanes doors-device, doors-meta, runtime-decisions and their audits changed the record /
 # plan layouts the entry holds); name and version move together
-comptime _TABLE = SharedSlot[MemberStateTable, "MojolearnMemberStateTableV16", 16]  # V16: the entry gained `process_lock` (lane dev-cpu-audit, 2026-12-09); V15: the layout moved in the closing adapter pass (thin5 lanes; check_hand_numbers); V14: MemberPlan gained call_options, cw_given and the lent words (lane nested-meta, 2026-12-09)
+comptime _TABLE = SharedSlot[MemberStateTable, "MojolearnMemberStateTableV17", 17]  # V17: the entry gained `state_lock_words` / `state_lock` (lane core10, 2026-12-09); V16: the entry gained `process_lock` (lane dev-cpu-audit, 2026-12-09); V15: the layout moved in the closing adapter pass (thin5 lanes; check_hand_numbers); V14: MemberPlan gained call_options, cw_given and the lent words (lane nested-meta, 2026-12-09)
 comptime MemberStatePtr = MutPointer[MemberStateEntry, MutUntrackedOrigin]
 
 
@@ -189,6 +198,11 @@ def member_state_mint(var plan: MemberPlan, state: Int, var record: MemberSchema
         entry[].held = List[Int]()
         entry[].index_base = 0  # lane wiring-core: positions count from 0 until the adapter says 1
         entry[].process_lock = plock
+        if len(entry[].state_lock_words) == 0:
+            # lane core10 (item 5): the slot's own lock, once per slot (a reused slot keeps it), under the table lock
+            entry[].state_lock_words = List[Int64](length=STATE_LOCK_WORDS, fill=Int64(0))
+            state_lock_init(entry[].state_lock_words)
+            entry[].state_lock = Int(entry[].state_lock_words.unsafe_ptr())
         entry[].live = True
         return entry[].generation * _INDEX_SPAN + index + 1
     finally:

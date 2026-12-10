@@ -702,6 +702,20 @@ struct SchemaParam(Copyable, Movable):
     #: origin/main providers/python/arima_lifecycle_pyapi_door.mojo:33-40 (ARIMA's "TypeError: ARIMA orders require
     #: native numeric scalars"); "" = a TREE is read as before (accepted by its kind texts)
     var element_type_text: String
+    #: lane core10 (core-audit mechanism 5; JSON "item_text"): the refusal of a tuple / list value one of whose items is
+    #: a bool or no int / float (ripley's window bounds), read from its nested value (a TREE: the only form that holds a
+    #: bool or a str inside a list); "" none. Was python_capi `_numbers_items`
+    var item_text: String
+    #: lane core10 (mechanism 5): the param a function's "undefined_returns" names (cohen_kappa_score's
+    #: replace_undefined_by) takes ANY value; one that is no number (a str, None, a bool, a nested value) is read as the
+    #: param's default (NaN), and the adapter returns its caller's object when the result is undefined. Was `_number_or`
+    var undefined_any: Bool
+    #: lane core10 (core-audit mechanism 6; JSON "tuple_items" (an int) and "list_one_text" of an "array_block" fit
+    #: keyword): the items of ONE tuple value in the fit's array block (eval_set's (X, y): 2) and the refusal of a list
+    #: of more than one such tuple (the block holds more than `tuple_items` entries under the keyword). 0 / "" none.
+    #: Was python_capi `_fit_keyword_arrays`' count of the list
+    var tuple_items: Int
+    var list_one_text: String
     var has_element_min: Bool  # C6
     var element_min: Float64
     var element_min_inclusive: Bool
@@ -909,6 +923,10 @@ struct SchemaParam(Copyable, Movable):
         self.empty_text = String("")
         self.element_text = String("")
         self.element_type_text = String("")
+        self.item_text = String("")
+        self.undefined_any = False
+        self.tuple_items = 0
+        self.list_one_text = String("")
         self.has_element_min = False
         self.element_min = 0.0
         self.element_min_inclusive = True
@@ -1353,6 +1371,10 @@ struct SchemaMethod(Copyable, Movable):
     # method's item dtype (MEMBER_U8 4 for "x_dtype" U8, MEMBER_I64 3 for I64); its X may come as an ARRAY LIST (the
     # array block's entries named "X", one per item), joined by the core with y their lengths. 0 none: one compare
     var ragged_x: Int
+    # lane core10 (item 4; thin8-g2 FOR core): "x_dtype" I64 on a method whose X is NOT ragged (a tokenizer's decode /
+    # decode_bytes ids): X is int64 ids, so float64 / float32 / int32 whole values are cast once by the core
+    # (core/member_call_forms.mojo `member_call_ids_x`), a non-whole one refused in words. False: one compare
+    var x_ids: Bool
     # lane thin4-core (D1 f; was python_capi `_ordered_answer`, the schedules' config()): the RESULT outputs the core
     # answers from what it was GIVEN, not from an export block (an output's "given": {"text": <the class's constant>}
     # or {"param": <a construction parameter's value as given, None when not given>}), at their place among the
@@ -1484,6 +1506,7 @@ struct SchemaMethod(Copyable, Movable):
         self.out_text_bool = 0
         self.x_vector = 0
         self.ragged_x = 0
+        self.x_ids = False
         self.out_given_at = List[Int]()
         self.out_given_param = List[String]()
         self.out_given_text = List[String]()

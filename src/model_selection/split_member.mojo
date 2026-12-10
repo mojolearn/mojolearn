@@ -67,7 +67,7 @@ splitter's get_n_splits of a non-integral n_splits (Python answers the float as 
 row count passes an int64.
 
 SECOND BINARY: compiled into the C library only (it reads the C state table and lane E0's META rows); its state store
-is a process slot by name, `MojolearnSplitMemberStoreV2`, of which a second copy in another C library is a second
+is a process slot by name, `MojolearnSplitMemberStoreV3`, of which a second copy in another C library is a second
 store with its own handles (a handle of the other library is refused by the generation check of its own store and by
 `split_spec_of_handle`'s library check). Nothing here publishes a member entry.
 
@@ -166,7 +166,11 @@ comptime SPLIT_BLOCK_DICT = MEMBER_BLOCK_FAMILY + 4
 comptime SPLIT_BLOCK_CHOICES = MEMBER_BLOCK_FAMILY + 5
 #: get_n_splits' answer as ONE int64 (lane AUDIT-N-SPLIT: a RESULT field, exact past 2**53; was the call's double)
 comptime SPLIT_BLOCK_N_SPLITS = MEMBER_BLOCK_FAMILY + 6
-comptime SPLIT_BLOCK_COUNT = 8
+#: lane core10 (core-audit mechanism 11; was python_capi `_grid_candidates`' sort): a grid's entries in the order a
+#: candidate's dict lists its keys (each dict in order, its keys SORTED, as scikit-learn's ParameterGrid sorts them):
+#: entry indices into `choices`' columns, int64, one row of E. An adapter builds each candidate's dict in this order
+comptime SPLIT_BLOCK_ORDER = MEMBER_BLOCK_FAMILY + 7
+comptime SPLIT_BLOCK_COUNT = 9
 
 #: The sampler's small-space warning (bindings/msel_candidates_door.mojo:132-135: a UserWarning), a notice triple
 #: (code, the grid's size, n_iter). SHARED NEED (RESULT R1-4): the owner of core/member_notices.mojo /
@@ -669,6 +673,7 @@ struct SplitMemberSlot(Copyable, Movable, Defaultable):
     var dicts: List[Int64]
     var choices: List[Int64]
     var choice_cols: Int
+    var order: List[Int64]  # lane core10: the entries in (dict, sorted key) order (block SPLIT_BLOCK_ORDER)
     var notices: List[Float64]
     var n_splits: List[Int64]  # get_n_splits' one int64 (block SPLIT_BLOCK_N_SPLITS)
 
@@ -686,6 +691,7 @@ struct SplitMemberSlot(Copyable, Movable, Defaultable):
         self.dicts = List[Int64]()
         self.choices = List[Int64]()
         self.choice_cols = 0
+        self.order = List[Int64]()
         self.notices = List[Float64]()
         self.n_splits = List[Int64]()
 
@@ -705,7 +711,8 @@ struct SplitMemberStore(Defaultable, Movable):
 
 
 # Name V<n> and version made equal (lane fix-slots, 2026-12-06): the layout is unchanged; the lower of the two moved up.
-comptime _STORE = SharedSlot[SplitMemberStore, "MojolearnSplitMemberStoreV2", 2]
+# V3 (lane core10, 2026-12-09): SplitMemberSlot gained `order` (the grid's sorted-key entry order, SPLIT_BLOCK_ORDER)
+comptime _STORE = SharedSlot[SplitMemberStore, "MojolearnSplitMemberStoreV3", 3]
 comptime _SlotPtr = MutPointer[SplitMemberSlot, MutUntrackedOrigin]
 
 
@@ -1373,6 +1380,11 @@ def _grid_iter(slot: _SlotPtr, call: _CallPtr) raises:
     slot[].notices = List[Float64]()
     var layout = split_grid_layout_of_words(call[].params, call[].param_count)
     slot[].choice_cols = layout.entries
+    # lane core10 (mechanism 11): the entries in each dict's sorted key order (`entry_of`), once per call (E words)
+    slot[].order = List[Int64](capacity=max(layout.entries, 1))
+    for d in range(len(layout.entry_of)):  # small-loop(the grid's dicts)
+        for j in range(len(layout.entry_of[d])):  # small-loop(one dict's sorted keys)
+            slot[].order.append(Int64(layout.entry_of[d][j]))
     var query = call[].block if (call[].flags & MEMBER_FAMILY_QUERY) != 0 else -1
     if slot[].kind == SPLIT_KIND_GRID and query == 0:
         if call[].params == 0 or call[].param_count < 1:
@@ -1434,6 +1446,8 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
         call[].dst = MemberMatrix(Int(slot[].choices.unsafe_ptr()), len(slot[].dicts), slot[].choice_cols, MEMBER_I64)
     elif block == SPLIT_BLOCK_N_SPLITS:
         call[].dst = MemberMatrix(Int(slot[].n_splits.unsafe_ptr()), 1, len(slot[].n_splits), MEMBER_I64)
+    elif block == SPLIT_BLOCK_ORDER:
+        call[].dst = MemberMatrix(Int(slot[].order.unsafe_ptr()), 1, len(slot[].order), MEMBER_I64)
     elif block == MEMBER_BLOCK_NOTICES:
         call[].dst = MemberMatrix(Int(slot[].notices.unsafe_ptr()), len(slot[].notices) // MEMBER_NOTICE_WORDS,
                                   MEMBER_NOTICE_WORDS, MEMBER_F64)
