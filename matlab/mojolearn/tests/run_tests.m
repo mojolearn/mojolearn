@@ -161,7 +161,7 @@ for i = 1:numel(c.split_cases)
     end
     m = mojolearn.Model.make(s.estimator, args);
     m.fit(X, Y);
-    parts = m.apply(s.method, X);
+    parts = m.apply_method(s.method, X);
     check(iscell(parts) && numel(parts) == s.outputs, '%s.%s: %d parts, want %d', s.estimator, s.method, ...
           numel(parts), s.outputs);
     for j = 1:numel(parts)
@@ -173,7 +173,7 @@ for i = 1:numel(c.split_cases)
     end
     one = mojolearn.Model.make(s.estimator, {});
     one.fit(X, Y(:, 1));
-    whole = one.apply(s.method, X);
+    whole = one.apply_method(s.method, X);
     check(~iscell(whole) && isequal(size(whole), [s.rows, s.counts(1)]), '%s.%s of one output is not one matrix', ...
           s.estimator, s.method);
 end
@@ -589,10 +589,10 @@ if ~isempty(c.before_fit)
     s = mojolearn.Model.schema_of(c.estimator);
     check(any(strcmp(s.method_names, c.before_fit)), ...
           sprintf('its case runs %s first, and MATLAB does not offer it', c.before_fit));
-    m.apply(c.before_fit);
+    m.apply_method(c.before_fit);
 end
 args = [{'X', X, 'y', y}, reshape(c.fit_keywords.', 1, []), extra];
-m.apply('fit', args{:});
+m.apply_method('fit', args{:});
 end
 
 function gpu_only_case(c, fx)
@@ -923,7 +923,7 @@ end
 %
 % Each M record is ONE CASE: make the case's estimator by name (mojolearn.Model.make: its generated class, else the
 % base class by name, as every estimator the library serves), then each call in order through the PUBLIC API:
-% m.apply(method, 'X', X, 'y', y, 'sample_weight', w, name, value, ...) (any method by its Python name, its outputs in
+% m.apply_method(method, 'X', X, 'y', y, 'sample_weight', w, name, value, ...) (any method by its Python name, its outputs in
 % Python's tuple order: the schema's names), m.attribute, m.save_model / Model.model_format / Model.load_model,
 % m.clone, m.set_params, m.fitted_digest, m.training_digest; version 2: a public function
 % (mojolearn.Model.call_function_all, what every generated function file calls), a handle attribute's states (the
@@ -1683,7 +1683,7 @@ n = max(numel(names), 1);
 end
 
 function out = mc_method(c, on, method, call)
-% [mc_method] a method call through m.apply: X, y and sample_weight by name, the declared arrays and the values by
+% [mc_method] a method call through m.apply_method: X, y and sample_weight by name, the declared arrays and the values by
 % name; its outputs by the schema's names
 classes = g(call, 'classes', 0);
 s = mojolearn.Model.schema_of(on.cls);
@@ -1715,7 +1715,7 @@ for k = 1:numel(arrays)
 end
 [names, n] = mc_out_names(on.cls, method);
 outs = cell(1, n);
-[outs{1:n}] = on.model.apply(method, args{:});
+[outs{1:n}] = on.model.apply_method(method, args{:});
 out = struct('kind', 'answer', 'names', {names}, 'values', {outs});
 end
 

@@ -29,8 +29,15 @@ matlab/mojolearn/private/mojolearn_mex.c; tests/run_tests.m replays the generate
 MATLAB's idiom only: MATLAB's names (an identifier of at most 63 characters, not a keyword, one file per name in a
 case-insensitive file system), the runtime's own names a generated name must not take, Python's protocol methods as
 MATLAB methods (PROTOCOL_NAMES), and the literal forms of MATLAB values. Every name the rules leave out is listed with
-its reason in ml_generated.m's header, and stays reachable through the runtime's generic forms (m.apply(name, ...),
-m.attribute(name), mojolearn.Model(name, ...)).
+its reason in ml_generated.m's header, and stays reachable through the runtime's generic forms
+(m.apply_method(name, ...), m.attribute(name), mojolearn.Model(name, ...)).
+
+THE NAMES RULE (lane matlab-mojo, wave 3, as C++ / Rust / Go / Julia / R): a generated member keeps the CORE's name.
+One that is also a name of +mojolearn/Model.m (read from the file: runtime_names) FAILS generation (NameClash, both
+sides named): the runtime's helper is renamed in Model.m, never the core's member left out or suffixed. One that is a
+name MATLAB gives every object (MATLAB_OWN: size, sort, get, ...) takes the one suffix rule (names.RENAME_SUFFIX:
+size_), its help naming the core name. Python's one name for two core methods (plan `public_taken`: Conv2d's
+forward_tensor) is offered by its core name.
 
 Never raises on a manifest of fewer keys (every key read with .get), as the other templates.
 
@@ -38,7 +45,9 @@ A RENDERER (lane plans, 2026-12-07): `render` turns the manifest into call plans
 plan.py `build_plans`) and this module reads only the plans; what MATLAB offers differently from the other languages is
 the data of MATLAB_RULES (below), never a reading of its own.
 """
+import functools
 import json
+import os
 import re
 import struct
 
@@ -66,30 +75,11 @@ NAME_MAX = names.MATLAB_NAME_MAX
 #: the verbs +mojolearn/Model.m defines for every model (a method of that name is the runtime's, not generated)
 RUNTIME_VERBS = {"fit", "partial_fit", "predict", "transform", "inverse_transform", "predict_proba", "score",
                  "fit_predict", "fit_transform"}
-#: every other name of +mojolearn/Model.m (methods and properties), of MATLAB's handle class, and of the functions
-#: MATLAB calls on any object: a generated method or property of that name would replace it, so it is LEFT (and
-#: reachable through m.apply / m.attribute)
-RUNTIME_NAMES = {
-    # Model.m
-    "Model", "Estimator", "Params", "IsFitted", "Handle", "Family", "OP_FIT", "OP_SCORE",
-    "OP_PARTIAL_FIT", "OP_NAMES", "apply", "attribute", "set_attribute", "from_framework", "get_params", "set_params", "clone", "save_model",
-    "save_state", "fitted_digest", "training_digest", "numeric_mode_used", "vendor_used", "is_live", "disp", "use",
-    "column", "version", "load_model", "model_format", "restore_state", "shaped", "as_float", "check_result_object",
-    "call_function",
-    "call_function_all", "gateway", "adopt", "ready", "consts", "schema_of", "empty_schema", "method_schema",
-    "core_method", "core_outputs", "construct", "tree_value", "tree_read", "make", "types_of", "core_value", "is_model_list", "list_word",
-    "nanoseconds", "is_string", "text_of", "pairs", "split_args", "method_args", "labels", "array_value", "warn",
-    "keywords", "result_value", "adopt_field", "fields_struct", "field_name", "file_bytes", "show", "schema", "live",
-    "warn_notices", "fit_method", "call_method", "call_named", "attribute_models", "compose",
-    "result_object", "param_value", "nested_model",
-    # lane forms-b: the container forms, explicit folds, date-time ticks
-    # (thin6-g2: `contain`, `typed_row`, `typed_item` deleted; `keyed_map` the keyed state attribute's map)
-    "apply_plain", "attribute_plain", "keyed_map", "cell_items", "datetimes",
-    # lane adapters-thin: the one nested RESULT reader (thin4-g2: digest's TREE is the gateway's packer now, ml_tree_node:
-    # Model.m `digest_tree` / `digest_tree_node` / `tree_put` deleted)
-    "read_result", "formed_value", "list_or_value", "path_depth", "path_parts", "tree_place", "tree_list",
-    # lane forms-b round 2: exog rows, the series count, a function's flags, states and handles
-    "function_forms",
+#: MATLAB'S OWN NAMES (lane matlab-mojo; was half of RUNTIME_NAMES, whose members were LEFT): the names of MATLAB's
+#: handle class and of the functions MATLAB calls on any object. A generated method or property of one of these names
+#: would overload MATLAB's own for the class (size, end, sort, ...), so it takes the one suffix rule
+#: (names.RENAME_SUFFIX: `size` -> `size_`), its help naming the core name (`member_name`)
+MATLAB_OWN = frozenset({
     # handle
     "delete", "addlistener", "listener", "notify", "findobj", "findprop", "isvalid", "eq", "ne", "lt", "le", "gt", "ge",
     # any object
@@ -98,12 +88,63 @@ RUNTIME_NAMES = {
     "saveobj", "loadobj", "copy", "set", "get", "double", "single", "char", "logical", "struct", "cell", "disp",
     "isequal", "sort", "plus", "minus", "times", "mtimes", "and", "or", "not", "transpose", "ctranspose", "colon",
     "empty",
-}
+})
+#: the hand-written classes beside the generated ones in +mojolearn (one file per name): an estimator of one of these
+#: names FAILS generation (NameClash)
+RUNTIME_CLASSES = frozenset({"Model", "Tensor", "Error", "Windows"})
+#: +mojolearn/Model.m, the hand-written runtime every generated class extends (read by `runtime_names`)
+MODEL_M = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", ROOT, "+mojolearn", "Model.m")
+
+
+@functools.lru_cache(maxsize=None)
+def runtime_names(path=MODEL_M):
+    """THE RUNTIME'S OWN NAMES (lane matlab-mojo; replaces the hand list RUNTIME_NAMES, which had gone stale:
+    held_params, call_rich, construct_named, rich_value, ... were missing): every method and property
+    +mojolearn/Model.m defines, read from the file once per generation, MATLAB's own names (MATLAB_OWN) excepted. A
+    generated member of one of these names FAILS generation (NameClash): the names rule renames the runtime's helper,
+    never the core's member. Raises when the file defines no name (a moved or unreadable runtime)."""
+    with open(path, encoding="utf-8") as f:
+        text = f.read()
+    found = set(re.findall(r"^\s*function\s+(?:[^=(\n]*=\s*)?([A-Za-z]\w*)\s*(?:\(|$)", text, re.M))
+    in_properties = False
+    for line in text.splitlines():  # the properties blocks' names
+        s = line.strip()
+        if re.match(r"properties\b", s):
+            in_properties = True
+            continue
+        if in_properties:
+            if s == "end":
+                in_properties = False
+                continue
+            m = re.match(r"([A-Za-z]\w*)\s*(?:=|%|$)", s)
+            if m:
+                found.add(m.group(1))
+    if "apply_method" not in found or "Estimator" not in found:
+        raise ValueError("matlab_template: %s defines no runtime names the template can read (apply_method, "
+                         "Estimator)" % path)
+    return frozenset(found - MATLAB_OWN)
+
+
+def member_name(source, what, owner, core):
+    """A generated member's MATLAB name (lane matlab-mojo, THE NAMES RULE): `identifier(source)`; a name MATLAB gives
+    every object (MATLAB_OWN) takes the one suffix (size -> size_); a name of +mojolearn/Model.m (runtime_names) is a
+    NameClash naming both sides. `owner` the class, `core` the core member's name (for the message)."""
+    mname = identifier(source, what)
+    if mname in MATLAB_OWN:
+        return mname + names.RENAME_SUFFIX[LANG][None]
+    if mname in runtime_names() or mname in RUNTIME_VERBS:
+        raise NameClash("MATLAB: the %s %s.%s would be the MATLAB name %s, which +mojolearn/Model.m defines: rename "
+                        "the runtime's helper in Model.m (the names rule: a generated member keeps the core's name)"
+                        % (what, owner, core, mname))
+    return mname
 #: Python's protocol methods (the manifest's "protocol") as MATLAB methods of the class: len, items, getitem (from 0,
 #: the core's positions) and invoke (Python's __call__)
 PROTOCOL_NAMES = {"len": "len", "iter": "items", "getitem": "getitem", "call": "invoke",
                   # audit doors-data D: Python's obj[key] = value (WaveletPacket's node edit): setitem(obj, key, value)
-                  "setitem": "setitem"}
+                  "setitem": "setitem",
+                  # lane matlab-mojo (never LEFT): Python's `key in obj` (Checkpoint / SafetensorsFile / HFConfig),
+                  # MATLAB's containers.Map word: m.isKey(name) answers the core's found word
+                  "contains": "isKey"}
 #: the inputs the runtime passes (X, y, sample_weight) and the array-valued keywords (plan.KEYWORD_INPUTS)
 MATLAB_INPUTS = {"X", "y", "sample_weight"} | plan.KEYWORD_INPUTS
 #: MATLAB'S OFFER RULES (plan.method_left_reason / estimator_left_reason; the differences from plan.OFFER_RULES are
@@ -124,6 +165,12 @@ SPECIAL = {"inf": "Inf", "+inf": "Inf", "-inf": "-Inf", "nan": "NaN"}
 
 class Refused(Exception):
     """A name or a value MATLAB cannot take (the reason is the message)."""
+
+
+class NameClash(Exception):
+    """A core name that meets a name of the hand-written runtime (+mojolearn/Model.m, its sibling classes): generation
+    FAILS (lane matlab-mojo, the names rule, as Rust's and Go's NameClash). Not a Refused, so no caller turns it into a
+    LEFT line: the runtime's helper is renamed instead."""
 
 
 # ---- MATLAB names and literals
@@ -153,8 +200,11 @@ def core_note(given, emitted, core=None):
 
 def method_source(m):
     """The name a method plan's MATLAB method is made from (before `identifier`): its protocol's MATLAB name, else
-    its public name."""
-    return PROTOCOL_NAMES[m["protocol"]] if m["protocol"] else m["public"]
+    its public name (lane matlab-mojo: its core name when Python's public name is another core method's, plan
+    `public_taken`)."""
+    if m["protocol"]:
+        return PROTOCOL_NAMES[m["protocol"]]
+    return m["name"] if m.get("public_taken") else m["public"]
 
 
 def field_ok(k):
@@ -367,8 +417,10 @@ def matlab_offered(estimators, taken):
                 # name (feval(['mojolearn.' estimator]), ml_schema_<name>)
                 raise Refused("the estimator %s would be the class %s, but the runtime finds a class by its core "
                               "name" % (name, mname_e))
-            if name in RUNTIME_NAMES:
-                raise Refused("the name %s is the runtime's" % name)
+            if name in RUNTIME_CLASSES:
+                # lane matlab-mojo (the names rule): a core class meeting a hand-written runtime class FAILS generation
+                raise NameClash("MATLAB: the estimator %s would be +mojolearn/%s.m, the runtime's own class: rename "
+                                "the runtime's class (the names rule)" % (name, name))
             schema_name(name)
             if name.lower() in taken:
                 raise Refused("the name %s is also %s's (one file per name, case-insensitively)" % (
@@ -390,22 +442,25 @@ def matlab_offered(estimators, taken):
                 mname = PROTOCOL_NAMES.get(m["protocol"])
                 if mname is None:
                     left.append((name, m["name"], "MATLAB: protocol %s has no MATLAB form; reach it with "
-                                                  "m.apply('%s', ...)" % (m["protocol"], m["name"])))
+                                                  "m.apply_method('%s', ...)" % (m["protocol"], m["name"])))
                     continue
             else:
-                mname = m["public"]
+                # lane matlab-mojo (plan `public_taken`, as C++ / Rust / Go / Julia): Python's ONE name for two core
+                # methods (Conv2d's forward on arrays, forward_tensor on a tape tensor) is offered by its CORE name
+                # (was: LEFT, "the name forward is also the method forward's")
+                mname = m["name"] if m.get("public_taken") else m["public"]
                 if mname in RUNTIME_VERBS and mname == m["name"]:
                     continue  # the runtime's verb (Model.m) serves it
                 if m["constructor_fit"]:
                     continue  # the constructor takes the data and fits
             try:
-                mname = identifier(mname, "method")
-                if mname in RUNTIME_NAMES or mname in RUNTIME_VERBS:
-                    raise Refused("the name %s is the runtime's" % mname)
+                # (lane matlab-mojo, the names rule: MATLAB's own name takes the suffix, a Model.m name is a NameClash;
+                # was: both LEFT, "the name %s is the runtime's")
+                mname = member_name(mname, "method", name, m["name"])
                 if mname.lower() in members:
                     raise Refused("the name %s is also %s's" % (mname, members[mname.lower()]))
             except Refused as why:
-                left.append((name, m["name"], "MATLAB: %s; reach it with m.apply('%s', ...)" % (
+                left.append((name, m["name"], "MATLAB: %s; reach it with m.apply_method('%s', ...)" % (
                     why, m["name"])))
                 continue
             members[mname.lower()] = "the method " + m["name"]
@@ -417,9 +472,7 @@ def matlab_offered(estimators, taken):
                 left.append((name, aname, "C path: %s" % a["c_pending"]))
                 continue
             try:
-                pname = identifier(aname, "attribute")
-                if pname in RUNTIME_NAMES or pname in RUNTIME_VERBS:
-                    raise Refused("the name %s is the runtime's" % pname)
+                pname = member_name(aname, "attribute", name, aname)  # (lane matlab-mojo: the names rule, as methods)
                 if pname.lower() in members:
                     raise Refused("the name %s is also %s's" % (pname, members[pname.lower()]))
             except Refused as why:
@@ -429,10 +482,11 @@ def matlab_offered(estimators, taken):
             attrs.append(dict(a, matlab_name=pname))
         named = []
         for ctor, c in ctors.get(name, []):
-            if ctor.lower() in members or ctor in RUNTIME_NAMES or ctor in RUNTIME_VERBS:
+            # (lane matlab-mojo, the names rule: MATLAB's own name takes the suffix, a Model.m name is a NameClash)
+            ctor = member_name(ctor, "constructor", name, c["name"])
+            if ctor.lower() in members:
                 left.append((c["name"], None, "MATLAB: the name %s is also %s's; make it with "
-                             "mojolearn.Model.construct_named('%s', ...)" % (ctor, members.get(ctor.lower(), "the "
-                                                                                                "runtime"), c["name"])))
+                             "mojolearn.Model.construct_named('%s', ...)" % (ctor, members[ctor.lower()], c["name"])))
                 continue
             members[ctor.lower()] = "the constructor " + ctor
             named.append((ctor, c))
@@ -495,7 +549,14 @@ def matlab_functions(functions, taken):
             parts = module_path(f["module"])
             name = identifier(f["name"], "function")
             folder = function_dir(parts)
-            place(taken, parts, name, path)
+            try:
+                place(taken, parts, name, path)
+            except Refused:
+                # lane matlab-mojo (core-vs-core, the names rule: the core name, then the one suffix; never LEFT): a
+                # second function whose file name another of its folder holds case-insensitively (m.foo beside m.Foo)
+                # is foo_.m, its help naming the core name (qualified_note)
+                name += names.RENAME_SUFFIX[LANG][None]
+                place(taken, parts, name, path)
         except Refused as why:
             left.append((path, None, "MATLAB: %s" % why))
             continue
@@ -526,7 +587,14 @@ def matlab_constants(constants, taken):
                 text = "{%s}" % "; ".join(", ".join(m_value(x) for x in pair) for pair in value or [])
             else:
                 text = m_value(value)
-            place(taken, parts, name, full)
+            try:
+                place(taken, parts, name, full)
+            except Refused:
+                # lane matlab-mojo (core-vs-core, the names rule: the core name, then the one suffix; never LEFT): a
+                # constant whose file a function of its folder holds case-insensitively (linalg.PROFILE beside
+                # linalg.profile) is PROFILE_.m, its help naming the core name (qualified_note)
+                name += names.RENAME_SUFFIX[LANG][None]
+                place(taken, parts, name, full)
         except (Refused, TypeError) as why:
             left.append((full, None, "MATLAB: %s" % why))
             continue
@@ -596,7 +664,8 @@ def estimator_file(e):
     if e["construct_input"] == "data":
         lines[-1] = ("%%   m = mojolearn.%s(data, Name, Value, ...) makes the model from data (a matrix, or a vector "
                      "for one signal) at once;" % name)
-    lines += ["%   m.fit(X, y, ...) fits it in place; m.apply(method, ...) reaches any method by its Python name."]
+    lines += ["%   m.fit(X, y, ...) fits it in place; m.apply_method(method, ...) reaches any method by its Python "
+              "name."]
     if any(m.get("x_table") for m in e["methods"]):
         # lane forms-c (plan `x_table` / `text_x`, TABLE_FORM): the methods whose X may be a table, in MATLAB's words
         if e.get("text_x"):
@@ -658,7 +727,8 @@ def estimator_file(e):
             first = m["params"][0]["name"] if m["params"] else "ind"
             lines += ["        function varargout = getitem(obj, i)",
                       "            %%GETITEM  Python's __getitem__ (%s): item i, counting from 0." % m["name"],
-                      "            [varargout{1:max(nargout, 1)}] = obj.apply('%s', '%s', i);" % (m["name"], first),
+                      "            [varargout{1:max(nargout, 1)}] = obj.apply_method('%s', '%s', i);" % (m["name"],
+                                                                                                    first),
                       "        end"]
             continue
         if m["protocol"] == "setitem":
@@ -669,7 +739,7 @@ def estimator_file(e):
                                  "gives %d" % (m["name"], len(ps)))
             lines += ["        function setitem(obj, key, value)",
                       "            %%SETITEM  Python's __setitem__ (%s): obj[key] = value." % m["name"],
-                      "            obj.apply('%s', '%s', key, '%s', value);" % (m["name"], ps[0], ps[1]),
+                      "            obj.apply_method('%s', '%s', key, '%s', value);" % (m["name"], ps[0], ps[1]),
                       "        end"]
             continue
         it = iterated_of(methods, m)
@@ -677,11 +747,11 @@ def estimator_file(e):
             # thin3-g2 (manifest "iterated": {"window", "total", "chunk"}: LeavePOut.split over split_window, as
             # python_template.py's generator and Julia's / R's lazy split): the method answers a mojolearn.Windows
             # (hasNext / next: one window call per `chunk` splits, each the core's {train, test}; the count once). The
-            # whole answer stays reachable by name, m.apply('<name>', ...)
+            # whole answer stays reachable by name, m.apply_method('<name>', ...)
             window, total, chunk = it
             lines += ["        function w = %s(obj, varargin)" % mname,
                       "            %%%s  %s Lazily: a mojolearn.Windows of {train, test} (w.hasNext(), w.next()), "
-                      "%d splits read at a time (%s); w.Count from %s; m.apply('%s', ...) answers them all.%s" % (
+                      "%d splits read at a time (%s); w.Count from %s; m.apply_method('%s', ...) answers them all.%s" % (
                           mname.upper(), method_doc(m), chunk, window, total, m["name"],
                           core_note(method_source(m), mname, m["name"])),
                       "            w = mojolearn.Windows(obj, '%s', '%s', %d, varargin);" % (window, total, chunk),
@@ -690,7 +760,7 @@ def estimator_file(e):
         lines += ["        function varargout = %s(obj, varargin)" % mname,
                   "            %%%s  %s%s" % (mname.upper(), method_doc(m), core_note(method_source(m), mname,
                                                                                     m["name"])),
-                  "            [varargout{1:max(nargout, 1)}] = obj.apply('%s', varargin{:});" % m["name"],
+                  "            [varargout{1:max(nargout, 1)}] = obj.apply_method('%s', varargin{:});" % m["name"],
                   "        end"]
     lines += ["    end", "end"]
     return "\n".join(lines) + "\n"

@@ -76,7 +76,7 @@ def test_estimator_class_constructor_properties_and_methods():
     assert "    properties (Dependent)\n        coef_  % An attribute." in text
     assert "        function v = get.coef_(obj)\n            v = obj.attribute('coef_');" in text
     assert "        function varargout = kneighbors(obj, varargin)" in text
-    assert "[varargout{1:max(nargout, 1)}] = obj.apply('kneighbors', varargin{:});" in text
+    assert "[varargout{1:max(nargout, 1)}] = obj.apply_method('kneighbors', varargin{:});" in text
     # the runtime's verbs are Model.m's, not generated
     assert "function varargout = predict(" not in text and "function varargout = fit(" not in text
 
@@ -93,13 +93,40 @@ def test_schema_file_types_and_method_forms():
     assert "'y_cols'" not in text and "s.nones" not in text and "s.sentinel_names" not in text
 
 
-def test_reserved_names_are_left_and_reachable():
+def test_matlab_own_names_take_the_suffix_and_keep_the_core_name():
+    # lane matlab-mojo (the names rule): a name MATLAB gives every object takes the one suffix (size -> size_), its
+    # help naming the core name; it was LEFT ("the name size is the runtime's")
     files = render(manifest([estimator(methods=[fit(), method("size")],
-                                       attributes=[{"name": "Params", "shape": "", "rank": 0, "doc": "x"}])]))
-    header = files[PKG + "+internal/ml_generated.m"]
-    assert "Est.size: MATLAB: the name size is the runtime's; reach it with m.apply('size', ...)" in header
-    assert "Est.Params: MATLAB: the name Params is the runtime's; read it with m.attribute('Params')" in header
-    assert "function varargout = size(" not in files[PKG + "Est.m"]
+                                       attributes=[{"name": "length", "shape": "", "rank": 0, "doc": "x"}])]))
+    text = files[PKG + "Est.m"]
+    assert "        function varargout = size_(obj, varargin)" in text
+    assert "[varargout{1:max(nargout, 1)}] = obj.apply_method('size', varargin{:});" in text
+    assert "        function v = get.length_(obj)\n            v = obj.attribute('length');" in text
+    assert "function varargout = size(" not in text
+    assert "Est.size" not in files[PKG + "+internal/ml_generated.m"]
+
+
+def test_a_runtime_name_fails_generation():
+    # lane matlab-mojo (the names rule, as Rust's / Go's NameClash): a core member meeting a name of
+    # +mojolearn/Model.m (read from the file) fails generation, naming both sides; never LEFT, never suffixed
+    for members in ({"methods": [fit(), method("apply_method")]},
+                    {"attributes": [{"name": "Params", "shape": "", "rank": 0, "doc": "x"}]}):
+        try:
+            render(manifest([estimator(**members)]))
+        except mt.NameClash as why:
+            assert "+mojolearn/Model.m" in str(why)
+        else:
+            raise AssertionError("a Model.m name was generated: %s" % members)
+
+
+def test_public_taken_is_offered_by_its_core_name():
+    # lane matlab-mojo (plan `public_taken`): Python's one name `forward` for two core methods: forward_tensor is
+    # offered by its core name (was LEFT)
+    tensor = method("forward_tensor", python_name="forward")
+    text = render(manifest([estimator(methods=[fit(), method("forward"), tensor])]))[PKG + "Est.m"]
+    assert "        function varargout = forward(obj, varargin)" in text
+    assert "        function varargout = forward_tensor(obj, varargin)" in text
+    assert "obj.apply_method('forward_tensor', varargin{:});" in text
 
 
 def test_generated_words_and_hash_as_text():
@@ -298,10 +325,15 @@ def test_named_value_param_documented():
 
 
 def test_runtime_names_cover_the_forms():
-    # lane forms-b: Model.m's new helpers are names no generated method or property may take
+    # lane forms-b: Model.m's helpers are names no generated method or property may take; lane matlab-mojo: read from
+    # Model.m itself (the hand list had gone stale), its renamed helpers among them and the old names gone
+    names_ = mt.runtime_names()
     for name in ("apply_plain", "attribute_plain", "keyed_map", "read_result", "formed_value",
-                 "datetimes", "cell_items", "function_forms"):
-        assert name in mt.RUNTIME_NAMES
+                 "datetimes", "cell_items", "function_forms", "held_params", "call_rich", "apply_method",
+                 "runtime_vendor", "runtime_numeric_mode", "to_saved_state", "Estimator", "Handle", "OP_FIT"):
+        assert name in names_, name
+    for name in ("apply", "vendor_used", "numeric_mode_used", "save_state", "size", "disp", "delete"):
+        assert name not in names_, name
 
 
 def test_never_raises_on_sparse_manifest():
@@ -332,7 +364,7 @@ def test_keyword_method_renamed_and_documented():
     files = render(manifest([estimator(methods=[fit(), method("predict"), method("end")])]))
     text = files[PKG + "Est.m"]
     assert "        function varargout = end_(obj, varargin)" in text
-    assert "[varargout{1:max(nargout, 1)}] = obj.apply('end', varargin{:});" in text
+    assert "[varargout{1:max(nargout, 1)}] = obj.apply_method('end', varargin{:});" in text
     assert "Its core name is `end`." in text
     assert "function varargout = end(" not in text
 
@@ -362,10 +394,12 @@ def test_dotted_function_is_a_file_with_its_core_name():
     assert "mojolearn.Model.call_function('Cls.parameter_registry', spec, varargin{:});" in text
 
 
-def test_case_insensitive_file_collision_left_in_words():
+def test_case_insensitive_file_collision_takes_the_suffix():
+    # lane matlab-mojo (core-vs-core, the names rule): the second name takes the one suffix, never LEFT
     files = render(manifest([estimator()], functions=[_fn("m.Foo", "m", "Foo"), _fn("m.foo", "m", "foo")]))
-    assert PKG + "+m/Foo.m" in files and PKG + "+m/foo.m" not in files
-    assert "one file per name, case-insensitively" in files[PKG + "+internal/ml_generated.m"]
+    assert PKG + "+m/Foo.m" in files and PKG + "+m/foo_.m" in files and PKG + "+m/foo.m" not in files
+    assert "function varargout = foo_(" in files[PKG + "+m/foo_.m"]
+    assert "m.foo:" not in files[PKG + "+internal/ml_generated.m"]
 
 
 def test_check_catches_case_collision_and_illegal_names():
