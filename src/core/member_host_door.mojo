@@ -1210,6 +1210,15 @@ def _cw_match(value: SchemaValue, fit_classes: List[MemberLabels], labelled: Boo
         # the door's words (bindings/class_weight_absent_unpack.mojo, scikit-learn's ValueError) with Python's exception
         # class first, as every core refusal carries it (decision (n); lane audit-wire for audit-lack W-D)
         raise Error("ValueError: " + class_weight_absent_words(listed + "]"))
+    # lane fix-convc: each weight admitted AFTER the keys, as the door's ClassWeightInputs admitted them (finite,
+    # nonnegative; the reader admitted them at the make, before the unknown-key words above: class_weight={2: -1} on
+    # classes [1] said the value's words, where the old package said scikit-learn's key words first). Once per fit given
+    # a dict, one compare a key
+    for key in range(n):  # small-loop(the dict's keys, once per fit)
+        var w = value.numbers[first + key] if first + key < len(value.numbers) else 0.0
+        if not (w >= 0.0 and w - w == 0.0):  # NaN fails the first, +inf the second
+            # the door's words (core/class_weight_plan.mojo `class_weight_value`, the one text)
+            raise Error("ValueError: class weights must be finite nonnegative real numbers")
     _ = table.dtype  # read through its address by `_cw_key_is` above
     return weights^
 

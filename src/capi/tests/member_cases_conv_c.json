@@ -40245,7 +40245,7 @@
   },
   {
    "name": "py35_class_weight_one_class_unknown_key_and_bool_value",
-   "fixture": "test_parity_class_weight.py:20-23, 86-95 (archive) test_one_class_unknown_key_and_value_refusals: RandomForestClassifier(class_weight=w, n_estimators=3, max_depth=2, bootstrap=False, random_state=7).fit([[0], [1]], [1, 1]): w = {2: -1} ValueError 'The classes, [1], are not in class_weight' (scikit-learn's words: the unknown key precedes the value range); w = {1: True} ValueError 'finite nonnegative real' ({2: object()} is the Python adapter's) (checks-a missing-python 35)",
+   "fixture": "test_parity_class_weight.py:20-23, 86-95 (archive) test_one_class_unknown_key_and_value_refusals: RandomForestClassifier(class_weight=w, n_estimators=3, max_depth=2, bootstrap=False, random_state=7).fit([[0], [1]], [1, 1]): w = {2: -1} ValueError 'The classes, [1], are not in class_weight' (scikit-learn's words: the unknown key precedes the value range); w = {1: True} ValueError 'finite nonnegative real' at the fit, after the key matched: here w = {1: -1.0} (lane fix-convc: a C DICT value is a double, so True arrives as the valid weight 1.0 and the fit said 'y has fewer than 2 classes'; a bool weight, like {2: object()}, is the Python adapter's to test) (checks-a missing-python 35)",
    "calls": [
     {
      "make": {
@@ -40326,7 +40326,7 @@
         "param": "class_weight",
         "kind": "dict",
         "dict": {
-         "1": true
+         "1": -1.0
         },
         "numeric_keys": true
        },
