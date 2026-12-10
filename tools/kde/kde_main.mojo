@@ -3,9 +3,9 @@
 """KernelDensity driver: one hashed fit, the identity card, the mode it ran in.
 
     MOJOLEARN_IDENTITY_TRACE=/tmp/mac.kde.card \\
-        tools/with_build_lock.sh pixi run mojo run -I . kde/kde_main.mojo
+        tools/with_build_lock.sh pixi run mojo run -I src -I . tools/kde/kde_main.mojo
     MOJOLEARN_IDENTITY_TRACE=/tmp/mac.kde.identical.card \\
-        tools/with_identical_mode.sh pixi run mojo run -I . kde/kde_main.mojo
+        tools/with_identical_mode.sh pixi run mojo run -I src -I . tools/kde/kde_main.mojo
 
     python3 tools/identity_trace_diff.py /tmp/mac.kde.identical.card /tmp/<other>.kde.identical.card
 
