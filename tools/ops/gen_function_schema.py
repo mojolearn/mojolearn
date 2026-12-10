@@ -2446,6 +2446,13 @@ def layout_lines(gen, i, f, abi, texts):
         if o.get("positions"):
             # lane wiring-core (no adapter shifts an index): the C library adds the call's index base to this output
             out.append("    %s.positions = True" % v)
+        if "none_when_result" in o and any(x.get("name") == o.get("result_word") and x.get("result")
+                                           for x in f.get("outputs", []) if isinstance(x, dict)):
+            # lane core10 (core-audit mechanism 12; was python_capi `_function_call`'s sentinel map): the output does
+            # not exist in this call when the entry's result word (the "result": true output result_word names) is
+            # this value: absent ("@present" 0, NaN in values), as a `when_slot` output is
+            out.append("    %s.none_when_word = True" % v)
+            out.append("    %s.none_value = %d" % (v, int(o["none_when_result"])))
         if "per_item" in o and not per_item_of_output(f, o):
             # THE ARRAY LIST (FunctionOutputSpec.per_item: the list array's index; dtype -1 "as_item"); genfix4: a
             # per_item naming a keys output writes nothing here (an entry output: the entry mints its fields)
@@ -2567,6 +2574,8 @@ def layout_lines(gen, i, f, abi, texts):
     # (p3-f2b S-DICT), an exact INTEGERS value (audit-p3-f2a S-EXACT) (FunctionLayout fields, W2-CORE)
     if f.get("entry_result"):
         out.append("    lay.entry_result = True")
+    if any(isinstance(o, dict) and "none_when_result" in o for o in f.get("outputs", [])):
+        out.append("    lay.has_none_word = True")  # lane core10 (mechanism 12): the presence scan after the entry
     if f.get("process_state"):
         out.append("    lay.process_state = True")  # lane fnfix: FUNCTION_PROCESS_STATE in describe's *flags
     if "sizes" in f:
