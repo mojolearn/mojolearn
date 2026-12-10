@@ -251,7 +251,7 @@ void views_and_copies() {
     CHECK(same);
     std::vector<float> small(4);
     check::expect_error(__LINE__, [&] { s.transform(x, Output(small)); },
-                        "ValueError: mojolearn: the output view is 4 x 1; this output is 12 x 3",
+                        "ValueError: mojolearn core C API: mojolearn_member_call: dst is 4 x 1, the call answers 12 x 3",
                         "an output view of the wrong shape");
 
     // a Matrix is one allocation; a move leaves the source empty; a copy is deep

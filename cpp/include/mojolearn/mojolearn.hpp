@@ -3947,13 +3947,20 @@ protected:
     void call_into(const detail::Method &m, const Input &X, const Output &dst, const Keywords &keywords,
                    const Input &y = Input(), std::initializer_list<detail::Named> extra = {}) {
         require();
-        const detail::Extent size = output_extent(m.op, detail::query_flags(m), X, y, 0);
-        if (dst.rows() != size.rows || dst.cols() != size.cols) {
-            throw Error("ValueError: mojolearn: the output view is " + std::to_string(dst.rows()) + " x " +
-                        std::to_string(dst.cols()) + "; this output is " + std::to_string(size.rows) + " x " +
-                        std::to_string(size.cols));
+        // lane del-g1 (core12): a plain call (no keywords, X given, a dst with columns: invoke's mojolearn_member_call)
+        // asks the core to size the answer and refuse another dst IN the call (MOJOLEARN_CALL_CHECK_DST: one C call,
+        // was two); the named call's path (keywords, a zero-width dst) keeps the ask, which that entry does not take
+        const bool plain = keywords.empty() && detail::none_given(extra) && X.present() && dst.cols() != 0;
+        if (!plain) {
+            const detail::Extent size = output_extent(m.op, detail::query_flags(m), X, y, 0);
+            if (dst.rows() != size.rows || dst.cols() != size.cols) {
+                throw Error("ValueError: mojolearn: the output view is " + std::to_string(dst.rows()) + " x " +
+                            std::to_string(dst.cols()) + "; this output is " + std::to_string(size.rows) + " x " +
+                            std::to_string(size.cols));
+            }
         }
-        invoke(m, X, y, Input(), dst.data(), dst.rows(), dst.cols(), dst.dtype(), keywords, nullptr, extra);
+        invoke(m, X, y, Input(), dst.data(), dst.rows(), dst.cols(), dst.dtype(), keywords, nullptr, extra,
+               plain ? MOJOLEARN_CALL_CHECK_DST : 0);
     }
 
     /// A method whose outputs are kept in a RESULT (capi/mojolearn_core.h MOJOLEARN_OUTPUT_RESULT: data-sized outputs
@@ -4586,7 +4593,8 @@ private:
     /// called without X: the header's form of an X-less call).
     void invoke(const detail::Method &m, const Input &X, const Input &y, const Input &w, void *dst, std::int64_t rows,
                 std::int64_t cols, std::int64_t dst_dtype, const Keywords &keywords, double *value,
-                std::initializer_list<detail::Named> extra = {}) {
+                std::initializer_list<detail::Named> extra = {}, std::int64_t check_dst = 0) {
+        // check_dst: MOJOLEARN_CALL_CHECK_DST from call_into, or-ed into the plain mojolearn_member_call's flags only
         const std::int64_t flags = detail::query_flags(m);
         const detail::XView x(X);
         // parity-api (2026-12-09): a ZERO-WIDTH output (rows x 0, scikit-learn's (n, 0); `output_extent` answers cols 0
@@ -4597,7 +4605,7 @@ private:
         if (keywords.empty() && detail::none_given(extra) && X.present() && !zero_width) {
             detail::check(mojolearn_member_call(family_, state_, m.op, x.data, X.rows(), X.cols(), x.dtype,
                                                 y_given(y), y.rows(), y.cols(), y.dtype(), w.data(), w.size(), w.dtype(),
-                                                dst, rows, cols, dst_dtype, flags, value),
+                                                dst, rows, cols, dst_dtype, flags | check_dst, value),
                           "call");
             return;
         }
