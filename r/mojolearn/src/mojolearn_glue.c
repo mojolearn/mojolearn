@@ -667,6 +667,11 @@ static void ml_release(SEXP ptr) {
     if (h == NULL) return;
     R_ClearExternalPtr(ptr);
     R_SetExternalPtrTag(ptr, ml_tag_freed());
+    /* lane del-g2 (core12): the class name stays on the pointer, so a later call raises the core's closed words for
+     * that class (ml_live, mojolearn_estimator_closed_text); once per release */
+    SEXP cls = PROTECT(Rf_mkString(h->estimator));
+    Rf_setAttrib(ptr, Rf_install("mojolearn_class"), cls);
+    UNPROTECT(1);
     /* a nonzero return is a handle the store no longer knows: nothing to do about it in a finalizer */
     (void)mojolearn_member_free(h->family, h->state);
     /* (ABI 11: the protected slot, the LENT buffers ml_keep_lent hung there, stays with the pointer until R collects it:
@@ -683,7 +688,19 @@ static ml_handle *ml_live(SEXP ptr) {
     if (tag != ml_tag_state() && tag != ml_tag_freed()) Rf_error("mojolearn: this is not a model state");
     ml_handle *h = (ml_handle *)R_ExternalPtrAddr(ptr);
     if (h == NULL) {
-        if (tag == ml_tag_freed()) Rf_error("mojolearn: this model's native state was freed; refit the model");
+        if (tag == ml_tag_freed()) {
+            /* lane del-g2 (core12 mojolearn_estimator_closed_text): the core's words for a closed model of its class
+             * (the refusal path only, the text buffer protocol: its length, then its bytes). Deleted: the glue's own
+             * "native state was freed; refit the model" */
+            SEXP cls = Rf_getAttrib(ptr, Rf_install("mojolearn_class"));
+            const char *name = (Rf_isString(cls) && XLENGTH(cls) == 1) ? CHAR(STRING_ELT(cls, 0)) : "";
+            int64_t len = 0;
+            ML_CHECK("estimator_closed_text", mojolearn_estimator_closed_text(name, NULL, 0, &len));
+            char *text = (char *)R_alloc((size_t)(len > 0 ? len : 0) + 1, 1);
+            ML_CHECK("estimator_closed_text", mojolearn_estimator_closed_text(name, text, len + 1, &len));
+            text[len] = '\0';
+            Rf_error("%s", text);
+        }
         Rf_error("mojolearn: this model's native state does not survive saveRDS / readRDS, save / load or "
                  "a new R session (the core's state lives in the process that fitted it): save it with "
                  "mojolearn_save_state() and bring it back with mojolearn_restore_state(), or refit the model");
