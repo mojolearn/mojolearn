@@ -2696,6 +2696,26 @@ def _mc_expect(mut c: MCase, r: CaseRecord, o: MOut, x: Int) raises:
             for k in range(len(f.shape)):  # small-loop(the extents)
                 got += (String(", ") if k > 0 else String("")) + String(f.shape[k])
             _mc_fail(c, what + ": shape " + got + "] differs from the expected shape")
+    if f.is_text and (r.get(x, "at") >= 0 or r.get(x, "count") >= 0):
+        # lane fix-convc-audit (the C runner's TEXT rules, src/capi/tests/member_cases_run.h): a TEXT output's values
+        # are its texts, never a numeric view, which a TEXT field does not have: `count` counts them, `at` selects them
+        # for `text` (WaveletPacket.get_level's paths, woe_binning's dtype)
+        var count_node = r.get(x, "count")
+        if count_node >= 0 and len(f.texts) != _mc_int(r, count_node):
+            _mc_fail(c, what + ": " + String(len(f.texts)) + " elements, expected " + String(_mc_int(r, count_node)))
+        var at_node = r.get(x, "at")
+        if at_node >= 0:
+            var text_node = r.get(x, "text")
+            for j in range(r.size(at_node)):  # small-loop(the selected values)
+                var pick = _mc_int(r, r.at(at_node, j))
+                if pick < 0 or pick >= len(f.texts):
+                    _mc_fail(c, what + ": value " + String(pick) + " is outside its text")
+                elif r.tag(text_node) == ord("s"):
+                    var want_k = _mc_text(c.dir, r.text(text_node))
+                    if f.texts[pick] != want_k:
+                        _mc_fail(c, what + "[" + String(pick) + "]: text\n  got:  " + f.texts[pick] + "\n  want: "
+                                 + want_k)
+            return
     node = r.get(x, "text")
     if r.tag(node) == ord("s"):
         var want = _mc_text(c.dir, r.text(node))  # (version 2 `case_dir_expect`)
@@ -2843,7 +2863,7 @@ def _mc_expect(mut c: MCase, r: CaseRecord, o: MOut, x: Int) raises:
                 _mc_fail(c, what + "[" + String(i) + "] = " + String(w.v[i]) + " is not NaN")
                 break
     node = r.get(x, "count")
-    if node >= 0 and n != _mc_int(r, node):
+    if not f.is_text and node >= 0 and n != _mc_int(r, node):
         # version 2 `count`: the selected element count
         _mc_fail(c, what + ": " + String(n) + " elements, expected " + String(_mc_int(r, node)))
     if r.tag(r.get(x, "distinct")) == ord("t"):
