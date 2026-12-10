@@ -201,12 +201,20 @@ TIMEWRAP=""; /usr/bin/time -v true > /dev/null 2>&1 && TIMEWRAP=gnu
 keys_ok=0
 if "$PY" "$ROOT/tools/ops/capi_split.py" keys --target "$target" --mode "$mode" --json "$out/unit-keys.json" \
         > "$out/unit-keys.log" 2>&1; then keys_ok=1; fi
+# THE LIBRARY'S FORM BESIDE THE KEYS (lane cicd-eval, 2026-12-10): the keys are source keys, and one source compiles to
+# two libraries, the split one (units.json beside it: a unit's code in its own .so) and the single one (everything in
+# one compile, inlined across families), whose bits need not agree before the verify says so; a verdict of one form is
+# never reused for the other. Written always; reuse requires the prior run's line to be the same (a prior run without
+# the file is not reused)
+lib_form="single"; [ -f "$libdir/units.json" ] && lib_form="split"
+echo "$lib_form $name" > "$out/library-form"
 key_of() { "$PY" -c 'import json,sys; print(((json.load(open(sys.argv[1])).get("units") or {}).get(sys.argv[2]) or {}).get("key",""))' "$1" "$2" 2>/dev/null; }
 mkdir -p "$out/units"
 run_unit() {  # run_unit <unit>: in the background, its directory under OUT/units
     local u=$1 d="$out/units/$1"
     rm -rf "$d"; mkdir -p "$d"
-    if [ -n "$reuse_dir" ] && [ "$keys_ok" = 1 ] && [ -s "$reuse_dir/unit-keys.json" ]; then
+    if [ -n "$reuse_dir" ] && [ "$keys_ok" = 1 ] && [ -s "$reuse_dir/unit-keys.json" ] \
+            && [ "$(cat "$reuse_dir/library-form" 2> /dev/null)" = "$lib_form $name" ]; then
         local now prior prc
         now=$(key_of "$out/unit-keys.json" "$u"); prior=$(key_of "$reuse_dir/unit-keys.json" "$u")
         prc=$(cat "$reuse_dir/units/$u/rc" 2>/dev/null)
