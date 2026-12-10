@@ -325,6 +325,7 @@ from core.step_glue import (
 from core.identity_trace import IdentityTrace
 from checks.kernel_matrix import COLUMN_APPLE, COLUMN_NVIDIA, TARGET_COLUMN
 from core.device_arena import ArenaPtr, arena_buffer
+from core.device_arena import arena_upload_f32 as _upload, arena_zeros_f32 as _zeros  # lane dedup-core: the one body
 from gemm.neural_dispatch import GemmWorkspace
 from gemm.experiments.neural_profile import NEURAL_PROFILE_CHANGED
 # lane/lowbit-blocks (2026-09-29): the block's products under
@@ -778,29 +779,8 @@ def llama_key_span(pos0: Int, l: Int, window: Int) -> Int:
 # ===========================================================================
 
 
-def _upload(
-    ctx: DeviceContext, values: List[Float32], arena: Optional[ArenaPtr] = None
-) raises -> DeviceBuffer[DType.float32]:
-    """One host list onto the device, contiguous, in index order."""
-    var n = len(values)
-    var n_buf = n
-    if n_buf < 1:
-        n_buf = 1
-    var dev = arena_buffer(ctx, n_buf, arena)
-    step_count_host_alloc()
-    var host = ctx.enqueue_create_host_buffer[DType.float32](n_buf)
-    step_count_sync()
-    ctx.synchronize()
-    if n > 0:
-        unsafe_memcpy(dest=host.unsafe_ptr(), src=values.unsafe_ptr(), count=n)
-    for i in range(n, n_buf):
-        host.unsafe_ptr().unsafe_store(i, Float32(0.0))
-    step_count_h2d()
-    ctx.enqueue_copy(dst_buf=dev, src_ptr=host.unsafe_ptr())
-    step_count_sync()
-    ctx.synchronize()
-    _ = host^
-    return dev^
+# _upload: deleted by lane dedup-core (2026-12-10); the one body is core/device_arena.mojo `arena_upload_f32`,
+# imported above under this name.
 
 
 def _download(
@@ -829,19 +809,8 @@ def _download(
     return out^
 
 
-def _zeros[wait: Bool = True](
-    ctx: DeviceContext, n: Int, arena: Optional[ArenaPtr] = None
-) raises -> DeviceBuffer[DType.float32]:
-    var n_buf = n
-    if n_buf < 1:
-        n_buf = 1
-    var dev = arena_buffer(ctx, n_buf, arena)
-    step_count_launch()
-    dev.enqueue_fill(Float32(0.0))
-    comptime if wait:
-        step_count_sync()
-        ctx.synchronize()
-    return dev^
+# _zeros: deleted by lane dedup-core (2026-12-10); the one body is core/device_arena.mojo `arena_zeros_f32`,
+# imported above under this name.
 
 
 def _plant_bits(

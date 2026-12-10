@@ -15,6 +15,7 @@ from max.gpu.host import DeviceBuffer, DeviceContext
 # DEVIATION 2630: the step phase timers and counters (core/step_phase.mojo;
 # compiled only under -D MOJOLEARN_STEP_PHASE_TIMERS=1).
 from core.device_arena import ArenaPtr, arena_buffer
+from core.device_arena import arena_upload_f32 as _upload, arena_zeros_f32 as _zeros  # lane dedup-core: the one body
 # lane afn-lm (2026-10-03): Apple FAST experiments, each False unless the
 # build is FAST, on Apple, and carries its own -D MOJOLEARN_AFN_LM_* define.
 # TOMBSTONE: MOJOLEARN_AFN_LM_BWD_FUSE / MOJOLEARN_AFN26_LM_BWD_FUSE (Apple FAST opt-in, never promoted) folded to False
@@ -150,44 +151,8 @@ def _grid(n: Int) -> Int:
 # ===========================================================================
 
 
-def _upload(
-    ctx: DeviceContext, values: List[Float32], arena: Optional[ArenaPtr] = None
-) raises -> DeviceBuffer[DType.float32]:
-    var n = len(values)
-    var n_buf = n
-    if n_buf < 1:
-        n_buf = 1
-    var dev = arena_buffer(ctx, n_buf, arena)
-    step_count_host_alloc()
-    var host = ctx.enqueue_create_host_buffer[DType.float32](n_buf)
-    step_count_sync()
-    ctx.synchronize()
-    if n > 0:
-        unsafe_memcpy(dest=host.unsafe_ptr(), src=values.unsafe_ptr(), count=n)
-    for i in range(n, n_buf):
-        host.unsafe_ptr().unsafe_store(i, Float32(0.0))
-    step_count_h2d()
-    ctx.enqueue_copy(dst_buf=dev, src_ptr=host.unsafe_ptr())
-    step_count_sync()
-    ctx.synchronize()
-    _ = host^
-    return dev^
-
-
-def _zeros[wait: Bool = True](
-    ctx: DeviceContext, n: Int, arena: Optional[ArenaPtr] = None
-) raises -> DeviceBuffer[DType.float32]:
-    """Zero fill; wait=False requires the returned owner to survive a later fence."""
-    var n_buf = n
-    if n_buf < 1:
-        n_buf = 1
-    var dev = arena_buffer(ctx, n_buf, arena)
-    step_count_launch()
-    dev.enqueue_fill(Float32(0.0))
-    comptime if wait:
-        step_count_sync()
-        ctx.synchronize()
-    return dev^
+# _upload, _zeros: deleted by lane dedup-core (2026-12-10); the one bodies are core/device_arena.mojo
+# `arena_upload_f32` / `arena_zeros_f32` (the core home the note above asked for), imported under these names.
 
 
 def _fill_ones[wait: Bool = True](
