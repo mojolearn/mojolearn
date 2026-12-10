@@ -900,6 +900,13 @@ def _pending_fit_refuse(record: MemberSchemaRecord, operation: Int, fit_output: 
             raise Error(record.pending_texts[k])
 
 
+def member_host_pending_fit_refuse(record: MemberSchemaRecord, fit_output: Int) raises:
+    """`_pending_fit_refuse` of a FIT of `fit_output` for a caller that sizes the fit's output before the fit (lane
+    fix-csmoke: capi/mojolearn_core_capi.mojo `_fit_output_result`; LocalOutlierFactor(novelty=True).fit_predict is
+    refused in Python's AttributeError words before any sizing). One length test for every other state."""
+    _pending_fit_refuse(record, MEMBER_OP_FIT, fit_output)
+
+
 def member_host_fit_checks(record: MemberSchemaRecord, operation: Int) raises:
     """THE FIT'S PARAMETER CHECKS ONLY (lane audit-wire, for lane audit-par's item 12: a series fit split over devices,
     core/parallel_classical_fn_entry.mojo `_fit_es_split`, runs each range's member FIT itself): what the plain fit of

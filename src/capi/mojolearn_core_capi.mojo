@@ -330,6 +330,7 @@ from core.member_container_result import member_container_result  # lane adapter
 from core.member_present import member_present_keeps_label_dtype  # lane doors-data D1
 from core.member_present_entry import member_present_output, member_present_output_into, PRESENT_CALL_RESULT
 from core.member_present_entry import member_present_width_after_fit  # lane fix-csmoke: `_fit_output_result`
+from core.member_host_door import member_host_pending_fit_refuse  # lane fix-csmoke: `_fit_output_result`
 from core.member_abi import member_dtype_bytes  # lane fix-csmoke: `_fit_output_result`'s held dst
 from core.result_store import result_zero_width  # lane fix-csmoke: a zero-width fit output's field
 from core.member_result import member_result_form, member_result_text_labels
@@ -2151,6 +2152,8 @@ def _fit_output_result(entry: MemberStatePtr, mut call: MemberCall, query: Int, 
       such a fit output asked without a dst (its dst size is unknown to every caller before the fit).
     Once per such fit; no other call pays anything (the C root's branch is taken only for n_dst 0 and a fit_output
     whose outputs are not a RESULT)."""
+    # a fit method the C path does not serve, or not under these settings, refused in its words before any sizing
+    member_host_pending_fit_refuse(entry[].record, query)
     var features = cols // steps if steps > 0 else cols
     var targets = call.y.cols if call.y.given() else 0
     var y_word = call.y.dtype if call.y.supplied() else -1
