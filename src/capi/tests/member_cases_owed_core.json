@@ -41,6 +41,14 @@
        {"method": "solve", "arrays": [{"key": "X", "dtype": "F32", "shape": [3, 0], "data": []}],
         "refusal": {"text": "ValueError: mojolearn Cholesky: B must have at least one column"}}
      ]},
+    {"name": "cholesky_solve_b_no_column_wrong_rows",
+     "fixture": "owed-core audit: a B of the WRONG rows and no column (5 x 0 on a 3 x 3 factor) is refused for its rows first, the solve's and the old door's order (bindings/linalg_native_door.mojo:548-552, cholesky/cholesky_member.mojo `_solve_b_shape`); the sizing refused the column first",
+     "estimator": "Cholesky", "construct": [{"param": "jitter", "kind": "float", "value": 0.0}],
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 3, "cols": 3, "data": [4.0, 2.0, 0.4, 2.0, 5.0, 1.0, 0.4, 1.0, 3.0]}]},
+       {"method": "solve", "arrays": [{"key": "X", "dtype": "F32", "shape": [5, 0], "data": []}],
+        "refusal": {"text": "ValueError: mojolearn Cholesky: B has 5 rows, the factor is 3 x 3"}}
+     ]},
     {"name": "combat_column_two_roles",
      "fixture": "combat/combat.mojo `combat_layout`: a column named as the batch column and as a continuous covariate is refused in ComBat's words ('column 0 is given two roles ...') at fit_transform; the unfitted sizing counted cols - 1 - n_cat - n_cont and the call was refused at the output buffer's check instead (lane owed-core item 5, fix-csmoke-AUDIT doubt). The table of cases2_biomed_combat_row_alone",
      "estimator": "ComBat",
