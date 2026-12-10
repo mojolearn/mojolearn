@@ -181,4 +181,10 @@ comptime CAPI_ARGUMENTS = 2
 #: before (its warnings are still readable). Bit 61: above the step count's bits 16-47 and MOJOLEARN_SIZE_FIT_OUTPUT;
 #: the sizing entries ignore it.
 comptime CAPI_CALL_NOTICES = 2305843009213693952
+#: lane core12 (last-g1 (c)): or-ed into mojolearn_member_call's `flags` by a caller that hands a dst it did NOT size
+#: with mojolearn_member_output_form (C++ call_into, Go out=): the core sizes the answer itself (the same sizing the
+#: form entry does, inside the call: one C crossing fewer) and refuses a dst whose rows x cols are not the answer's, in
+#: words, before anything is written. Without the bit nothing more is done (a caller that sized pays no second probe).
+#: Bit 60: above the step count's bits 16-47 and MOJOLEARN_SIZE_FIT_OUTPUT, below MOJOLEARN_CALL_NOTICES.
+comptime CAPI_CALL_CHECK_DST = 1152921504606846976
 comptime CAPI_NOTICED = 3

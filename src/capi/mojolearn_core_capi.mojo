@@ -308,6 +308,7 @@ from core.verify_commands_entry import verify_commands_fn_entry_v1
 # the single library; the evidence unit's entry in a split build)
 from core.seam_verify_evidence import seam_multi_gpu_evidence, seam_multi_gpu_evidence_role
 from capi.capi_abi import CAPI_CALL_NOTICES, CAPI_NOTICED
+from capi.capi_abi import CAPI_CALL_CHECK_DST  # lane core12 (last-g1 (c))
 from core.member_schema_run import schema_feature_names_read, SCHEMA_FEATURE_NAMES_ATTRIBUTE
 from core.model_sha256 import model_sha256_read, MODEL_SHA256_ATTRIBUTE  # audit deleted-api-audit P2
 # lane core-labels-out (rows 4-9, 24): the presented forms
@@ -1423,8 +1424,11 @@ def _member_call_locked(family: Int, state: Int, op: Int, x: Int, rows: Int, col
     # rank-3 X); every other bit is refused in words (the core sets the rest; spec Q18)
     # lane wire6: CAPI_CALL_NOTICES (the caller reads the call's warnings: CAPI_NOTICED) taken out first, one bit test
     var notices_word = (flags & CAPI_CALL_NOTICES) if flags >= 0 else 0
-    var query = (flags & ~CAPI_CALL_NOTICES) & CAPI_QUERY_MASK
-    var steps = (flags & ~CAPI_CALL_NOTICES) >> CAPI_X_STEPS_SHIFT
+    # lane core12 (last-g1 (c)): MOJOLEARN_CALL_CHECK_DST, the caller's word that the core sizes the answer and refuses a
+    # dst of other extents (`_dst_extents_refuse`); taken out first, one bit test
+    var check_dst = flags >= 0 and (flags & CAPI_CALL_CHECK_DST) != 0
+    var query = (flags & ~CAPI_CALL_NOTICES & ~CAPI_CALL_CHECK_DST) & CAPI_QUERY_MASK
+    var steps = (flags & ~CAPI_CALL_NOTICES & ~CAPI_CALL_CHECK_DST) >> CAPI_X_STEPS_SHIFT
     if flags < 0 or steps > CAPI_X_STEPS_MAX:
         return _arguments("mojolearn_member_call: flags is a method's query + 1 (0 none, at most "
             + String(CAPI_QUERY_MASK) + ") plus MOJOLEARN_X_STEPS(t) for X of rank 3, got " + String(flags))
@@ -1468,6 +1472,8 @@ def _member_call_locked(family: Int, state: Int, op: Int, x: Int, rows: Int, col
         if query > 0:
             call.flags = MEMBER_FAMILY_QUERY
             call.block = query - 1
+        if check_dst:
+            _dst_extents_refuse(entry, op, query - 1 if query > 0 else -1, steps, call)  # lane core12: one Bool else
         # lane adapters-thin (row 1): a dst call of a list-form fit (several outputs) refused in the core's words (one
         # compare for every other operation)
         member_host_list_refuse(plan, entry[].record, entry[].state, op, query - 1 if query > 0 else -1)
@@ -1485,6 +1491,29 @@ def _member_call_locked(family: Int, state: Int, op: Int, x: Int, rows: Int, col
         return CAPI_NOTICED if noticed else CAPI_OK
     except error:
         return _refused(String(error))
+
+
+def _dst_extents_refuse(entry: MemberStatePtr, op: Int, query: Int, steps: Int, call: MemberCall) raises:
+    """Lane core12 (last-g1 (c); was C++ `call_into`'s mojolearn_member_output_form ask + extent check and Go's out=
+    count check): under MOJOLEARN_CALL_CHECK_DST, the answer's extents sized by the core (`member_present_output_into`,
+    the form entry's own body: the member's OUTPUTS of this X) and a dst of other rows x cols refused before anything
+    is written. Rows are compared only when X is given (a forecast without X writes the dst's rows); a vector and an
+    n x 1 matrix are the same extents. A SCORE (a value, no dst) and an answer the core keeps only in a RESULT are not
+    sized here (their own refusals stand). Once per call that sets the bit; nothing for any other call."""
+    if call.dst.data == 0 or op == MEMBER_OP_SCORE:
+        return
+    var form = List[Int64](length=8, fill=Int64(0))
+    member_present_output_into(entry[].plan, entry[].record, entry[].state, op, query, False, steps,
+                               call.x.rows if call.x.given() else 0, call.x.cols if call.x.given() else 0,
+                               call.y.cols if call.y.given() else 0, -1, Int(form.unsafe_ptr()))
+    if form[7] == Int64(PRESENT_CALL_RESULT):
+        return
+    var rows = Int(form[0])
+    var cols = max(Int(form[1]), 1)
+    var have_cols = max(call.dst.cols, 1)
+    if have_cols != cols or (call.x.given() and call.dst.rows != rows):
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_call: dst is " + String(call.dst.rows) + " x "
+            + String(call.dst.cols) + ", the call answers " + String(rows) + " x " + String(Int(form[1])))
 
 
 def _text_y_refusal(op: Int, y_rows: Int, y_cols: Int, y_dtype: Int) -> String:

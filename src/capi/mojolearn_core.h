@@ -479,6 +479,12 @@ extern "C" {
  * (MOJOLEARN_INPUT_Y_VECTOR) raises a DataConversionWarning (MOJOLEARN_NOTICE_CATEGORY_DATA_CONVERSION), answered by
  * mojolearn_estimator_notice before the family's own fit warnings, which follow it. */
 #define MOJOLEARN_CALL_NOTICES 2305843009213693952
+/* Lane core12: or-ed into mojolearn_member_call's flags by a caller that hands a dst it did NOT size with
+ * mojolearn_member_output_form: the core sizes the answer inside the call (the form entry's own sizing; one C call
+ * fewer) and refuses a dst whose rows x cols are not the answer's ("ValueError: mojolearn core C API:
+ * mojolearn_member_call: dst is r x c, the call answers R x C"), before anything is written (rows compared only when X
+ * is given: a forecast without X writes dst's rows). Without the bit the call sizes nothing more. */
+#define MOJOLEARN_CALL_CHECK_DST 1152921504606846976
 #define MOJOLEARN_NOTICED 3
 /* 7 (2026-12-06, lane CAPI-DEVICES, ONE BUMP for all of it): one library per column and mode ("DEVICE AND NUMERIC
  * MODE" above: GPU columns and `fast`); MOJOLEARN_DEVICE_DEFAULT; MOJOLEARN_MODE_*; MOJOLEARN_VENDOR_*;
