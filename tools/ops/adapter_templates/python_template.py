@@ -3014,6 +3014,12 @@ def function_lines(f, def_name=None):
             values = [(n, "_shard_counts", "None") if n == hidden_p else (n, expr, dflt) for n, expr, dflt in values]
     if f.get("python_kwargs_ignored") and not any(s.startswith("**") for s in args):
         args = list(args) + ["**_ignored"]  # lane wiring-core (G02 W11): Python's ignored **kwargs, sent nowhere
+    unknown = bool(f.get("core_unknown")) and not any(s.startswith("**") for s in args)
+    if unknown:
+        # lane owed-py (the manifest's "core_unknown": clip_grad_norm_, cross_entropy): the core refuses an unknown
+        # keyword in its own words, so Python's def takes **_unknown and sends each as a named value (runtime
+        # `_unknown_values`); Python's own TypeError never answers first. Only a caller who passes one pays
+        args = list(args) + ["**_unknown"]
     slot = function_slot(f)
     # the defaults in the signature's order of values (function_signature numbers them as it meets them)
     order = [s["name"] for s in f["signature"] if not s["array"]]
@@ -3207,9 +3213,15 @@ def function_lines(f, def_name=None):
                  ("    return _as_class(_function_call(%s, (%s%s), (%s%s)%s), " + repr(f["python_class"]) + ")")
                  if f.get("python_class") else
                  "    return _function_call(%s, (%s%s), (%s%s)%s)")
+    values_text = ", ".join("(%r, %s, %s)" % v for v in values)
+    values_comma = "," if len(values) == 1 else ""
+    if unknown:
+        # (lane owed-py: the caller's unknown keywords after the function's own values, for the core to refuse)
+        values_text = values_text + (", " if values_text else "") + "*_unknown_values(_unknown)"
+        values_comma = ""
     body = "\n".join(pre + [call_form]) % (
         slot, ", ".join("(%r, %s)" % a for a in arrays), "," if len(arrays) == 1 else "",
-        ", ".join("(%r, %s, %s)" % v for v in values), "," if len(values) == 1 else "",
+        values_text, values_comma,
         (", (%s,)" % ", ".join("(%r, %s)" % o for o in outs)) if outs else "")
     name = def_name or f["name"]
     rc = f.get("python_record_class") if isinstance(f.get("python_record_class"), dict) else None
@@ -3275,7 +3287,9 @@ def functions_py(plans):
             # lane old-python-core r2 F2 (python_shards): a list of shards of arrays as the flat ARRAY LIST
             "from ._runtime import _shards_flat  # noqa: F401",
             # lane wiring-core: an argument laid out by the manifest's forms
-            "from ._runtime import _arg_form  # noqa: F401", "",
+            "from ._runtime import _arg_form  # noqa: F401",
+            # lane owed-py (core_unknown): the caller's unknown keywords sent for the core to refuse in its words
+            "from ._runtime import _unknown_values  # noqa: F401", "",
             # the names NUMBERS writes for a non-finite default (astro.propagate_orbits has an infinite one)
             "_INF = float(\"inf\")", "_NAN = float(\"nan\")", ""]
     out += default_name_lines(plans, True)

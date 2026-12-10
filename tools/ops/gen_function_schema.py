@@ -2136,6 +2136,11 @@ def manifest_function(gen, f):
                 "python_kept", "python_unpack"):  # (lane owed-py: the last two)
         if key in f:
             out[key] = dict(f[key]) if isinstance(f[key], dict) else f[key]  # lane parity-wiring (manifest only)
+    if f.get("unknown_text"):
+        # lane owed-py (audit fix-py-conf: clip_grad_norm_'s bogus= was refused in Python's words): the core refuses
+        # an unknown keyword of this function in its own words, so an adapter whose language refuses unknown keywords
+        # itself sends them to the core instead (Python: **kwargs passed on as named values)
+        out["core_unknown"] = True
     if "." in f["name"]:
         out["method_of"] = f["name"].split(".")[0]
     return out

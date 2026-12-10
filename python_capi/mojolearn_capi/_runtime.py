@@ -3159,6 +3159,18 @@ def _bunch_class(name, fields, methods=None):
     return cls
 
 
+#: lane owed-py: the default object of a caller's unknown keyword (never a value a caller can give: always sent)
+_UNKNOWN_GIVEN = object()
+
+
+def _unknown_values(kw):
+    """Lane owed-py (the manifest's "core_unknown": clip_grad_norm_, cross_entropy): the caller's unknown keywords as
+    the function's (key, value, default) triples, each sent as a named value so the core refuses it in its own words
+    (the function's "unknown_text"); Python's own TypeError never answers first. Empty for every caller who gives
+    none (one dict read)."""
+    return tuple((k, v, _UNKNOWN_GIVEN) for k, v in kw.items()) if kw else ()
+
+
 class _HeldResult:
     """Lane owed-py ("python_kept"): ONE RESULT handle a Python answer owns (lu_factor's pair keeps what lu_solve's
     refinement or device solve reads: the core's RESULT, capi lu_solve "lu_and_piv is lu_factor's RESULT handle"),
