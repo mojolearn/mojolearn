@@ -526,7 +526,7 @@ ESTIMATOR_KEYS = {"closed_text",  # lane wiring-core (G12 W1; manifest only): a 
                   # SN1: checked against the old layout while bindings/ exists); an estimator stated by a module-level
                   # DEF (audit-p3-f8 R2-F8b: make_scorer); a constructor taking the data and fitting
                   # (audit-p3-n-sigspec T1: WaveletPacket(data, ...))
-                  "modules", "python_def", "construct_input",
+                  "modules", "python_def", "python_call_function", "construct_input",
                   # lane wire-gen (docs/plans/WIRE_WAVE1_CONTRACT.md G1 / G2): C59 the family's typed admission
                   # (SchemaEstimator.admit, documentation), C57 the receivers of a spec (manifest documentation), C56 a
                   # named constructor (SchemaEstimator.constructs), nn3's construction through a method's named array
@@ -783,7 +783,7 @@ METHOD_KEYS = {"name", "op", "fit_output", "inputs", "output", "role", "params",
                # `block.router = ...`)
                "python_property_setter", "python_attribute_setters",
                # lane wire-gen2 (nn2a2; manifest only): the keyword Python takes as *args
-               "python_star",
+               "python_star", "python_layer_args",
                # lane integ2 (nn2b2 W2; manifest only): a method the adapter calls itself, the attributes its JSON
                # output builds, a property `del` resets
                "python_hidden", "python_attributes_from", "python_property_deleter",
@@ -3956,7 +3956,8 @@ def constant_rows_value(rows, w):
     w = w + " rows"
     fields = rows.get("fields")
     if not all(isinstance(rows.get(k), str) and rows[k] for k in ("file", "list", "key")) \
-            or not isinstance(fields, list) or not fields or not all(isinstance(f, str) and f for f in fields):
+            or not isinstance(fields, list) or not any(isinstance(f, str) for f in fields) \
+            or not all(f is None or (isinstance(f, str) and f) for f in fields):
         problem(w, "file, list and key are text; fields a non-empty list of row field names")
         return None
     path = SCHEMA_DIR / rows["file"]
@@ -3972,13 +3973,13 @@ def constant_rows_value(rows, w):
         return None
     value = {}
     for i, row in enumerate(table):
-        if not isinstance(row, dict) or any(k not in row for k in [rows["key"]] + fields):
+        if not isinstance(row, dict) or any(k not in row for k in [rows["key"]] + [f for f in fields if f is not None]):
             problem(w, "%s %s[%d] lacks %s or one of %s" % (rows["file"], rows["list"], i, rows["key"], fields))
             return None
         if row[rows["key"]] in value:
             problem(w, "%s %s: the key %r is given twice" % (rows["file"], rows["list"], row[rows["key"]]))
             return None
-        value[row[rows["key"]]] = [row[f] for f in fields]
+        value[row[rows["key"]]] = [None if f is None else row[f] for f in fields]  # a null field: a kept position
     return value
 
 
@@ -6362,7 +6363,8 @@ def manifest_method(m):
     # lane wire-gen (WIRE_WAVE1_CONTRACT.md G2): manifest-only Python forms and lm1 G4's input forms, as given
     for key in ("python_required", "none_positional", "python_flags", "x_dtype", "ragged", "python_dict_keyword",
                 "python_tuple_keyword", "python_result", "python_returns", "python_ragged", "python_ragged_output",
-                "python_property_setter", "python_attribute_setters", "python_star", "doc", "python_property_item",
+                "python_property_setter", "python_attribute_setters", "python_star", "python_layer_args", "doc",
+                "python_property_item",
                 "python_tuple_property", "python_property",
                 # lane parity-wiring round 2: Python's answer form of the call
                 "python_answer",
@@ -6966,7 +6968,7 @@ def manifest_estimators(estimators):
         entry["model_format"] = tag
         # (parity-nn W-NN11, lane parity: "made_by", the methods that make this class (no caller constructor),
         # manifest-visible for the parity tool's comparison)
-        for key in ("python_def", "construct_input", "made_by"):
+        for key in ("python_def", "python_call_function", "construct_input", "made_by"):
             if key in e:
                 entry[key] = e[key]
         # lane wire-gen (WIRE_WAVE1_CONTRACT.md G2): C56 a named constructor ("<Class>.<method>": the class's static
