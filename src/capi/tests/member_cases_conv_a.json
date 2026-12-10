@@ -1026,6 +1026,71 @@
      "calls": [
        {"method": "lr_values", "values": [{"key": "n", "kind": "int", "integer": 31}],
         "expect": [{"of": "values", "count": 31}, {"of": "values", "at": [30], "values": [0.01], "rtol": 1e-7}, {"of": "values", "at": [0], "values": [0.1], "rtol": 1e-7}]}
+     ]},
+    {"name": "p3lm1_tokenizer_eot_text_and_batch", "fixture": "capi/tests/smoke_p3lm1.h:188-231 (5962180d95) lm1_tokenizer: BpeTokenizer(ranks_file src/checks/oracle_fixtures/tokenizer_lm1/ranks.tsv): vocabulary_source is the absolute rank file path (the C: a leading '/' and the suffix 'ranks.tsv'; here it holds '/src/checks/oracle_fixtures/tokenizer_lm1/ranks.tsv'); encode('the<|endoftext|>', allow_endoftext=False) reads the special token as text: more than 2 ids, none 262; encode_batch('the cat' | 'sat on the mat', X the 21 bytes back to back, y the I64 lengths [7, 14]) is encode per document: counts [4, 9] (each the count of its document's encode) and the ids the two encodes back to back (version 2 not_in, apply count, at + same_as + ref_apply count)",
+     "estimator": "BpeTokenizer", "construct": [{"param": "ranks_file", "kind": "str", "value": "src/checks/oracle_fixtures/tokenizer_lm1/ranks.tsv"}],
+     "calls": [
+       {"attribute": "vocabulary_source", "expect": [{"contains": "/src/checks/oracle_fixtures/tokenizer_lm1/ranks.tsv"}]},
+       {"method": "encode", "values": [{"key": "allow_endoftext", "kind": "bool", "integer": 0}],
+        "arrays": [{"key": "X", "dtype": "U8", "rows": 1, "cols": 16, "data": [116, 104, 101, 60, 124, 101, 110, 100, 111, 102, 116, 101, 120, 116, 124, 62]}],
+        "expect": [{"of": "ids", "not_in": [262]}, {"of": "ids", "apply": "count", "range": [3, "inf"]}]},
+       {"method": "encode", "as": "$one", "values": [{"key": "allow_endoftext", "kind": "bool", "integer": 0}],
+        "arrays": [{"key": "X", "dtype": "U8", "rows": 1, "cols": 7, "data": [116, 104, 101, 32, 99, 97, 116]}]},
+       {"method": "encode", "as": "$two", "values": [{"key": "allow_endoftext", "kind": "bool", "integer": 0}],
+        "arrays": [{"key": "X", "dtype": "U8", "rows": 1, "cols": 14, "data": [115, 97, 116, 32, 111, 110, 32, 116, 104, 101, 32, 109, 97, 116]}]},
+       {"method": "encode_batch",
+        "arrays": [{"key": "X", "dtype": "U8", "rows": 1, "cols": 21, "data": [116, 104, 101, 32, 99, 97, 116, 115, 97, 116, 32, 111, 110, 32, 116, 104, 101, 32, 109, 97, 116]}, {"key": "y", "dtype": "I64", "rows": 2, "cols": 0, "data": [7, 14]}],
+        "expect": [{"of": "counts", "count": 2}, {"of": "counts", "at": [0], "same_as": "$one.ids", "ref_apply": "count"}, {"of": "counts", "at": [1], "same_as": "$two.ids", "ref_apply": "count"},
+                   {"of": "ids", "count": 13}, {"of": "ids", "at": [0, 1, 2, 3], "same_as": "$one.ids"}, {"of": "ids", "at": [4, 5, 6, 7, 8, 9, 10, 11, 12], "same_as": "$two.ids"}]}
+     ]},
+    {"name": "p3lm1_tokenizer_from_ranks_file", "fixture": "capi/tests/smoke_p3lm1.h:233-247 (5962180d95) lm1_tokenizer: BpeTokenizer.from_ranks_file(path = the committed rank file) is the same table: encode('the cat sat on the mat') gives the BPE rule's 12 ids (version 2 ctor)",
+     "calls": [
+       {"make": {"estimator": "BpeTokenizer.from_ranks_file", "construct": [{"param": "path", "kind": "str", "value": "src/checks/oracle_fixtures/tokenizer_lm1/ranks.tsv"}]}, "as": "$tok"},
+       {"method": "encode", "on": "$tok", "values": [{"key": "allow_endoftext", "kind": "bool", "integer": 0}],
+        "arrays": [{"key": "X", "dtype": "U8", "rows": 1, "cols": 22, "data": [116, 104, 101, 32, 99, 97, 116, 32, 115, 97, 116, 32, 111, 110, 32, 116, 104, 101, 32, 109, 97, 116]}],
+        "expect": [{"of": "ids", "values": [257, 32, 99, 259, 261, 32, 111, 110, 258, 32, 109, 259]}]}
+     ]},
+    {"name": "p3lm1_trainer_vocabulary_states", "fixture": "capi/tests/smoke_p3lm1.h:250-316 (5962180d95) lm1_trainer: BpeVocabularyTrainer(vocab_size 260, min_frequency 1).train of two documents ('the cat sat on the mat', 'the dog sat on the log': X the 44 bytes, y the I64 lengths [22, 22]) answers a TrainedBpeVocabulary STATE (the field's [family, handle]): n_tokens 260; render_ranks' text holds the single bytes first (the C: it starts '0\\t00\\n1\\t01\\n'); its tokenizer() state has the vocabulary's identity; write_ranks(path) returns its path, and a BpeTokenizer over the written file has the same identity (the file the core writes, read back: FN-FILE-WRITTEN). (The trained tokenizer's decode(encode(x)) round trip stays in C: FORM NEEDED, an earlier output passed as X of 1 x n with n unknown) (version 2 states)",
+     "estimator": "BpeVocabularyTrainer", "construct": [{"param": "vocab_size", "kind": "int", "value": 260}, {"param": "min_frequency", "kind": "int", "value": 1}],
+     "calls": [
+       {"method": "train", "states": [{"of": "vocabulary", "at": 0, "as": "$vocab"}],
+        "arrays": [{"key": "X", "dtype": "U8", "rows": 1, "cols": 44, "data": [116, 104, 101, 32, 99, 97, 116, 32, 115, 97, 116, 32, 111, 110, 32, 116, 104, 101, 32, 109, 97, 116, 116, 104, 101, 32, 100, 111, 103, 32, 115, 97, 116, 32, 111, 110, 32, 116, 104, 101, 32, 108, 111, 103]}, {"key": "y", "dtype": "I64", "rows": 2, "cols": 0, "data": [22, 22]}]},
+       {"attribute": "n_tokens", "on": "$vocab", "expect": [{"values": [260]}]},
+       {"attribute": "identity", "on": "$vocab", "as": "$id"},
+       {"method": "render_ranks", "on": "$vocab", "expect": [{"of": "text", "contains": "0\t00\n1\t01\n"}]},
+       {"method": "tokenizer", "on": "$vocab", "states": [{"of": "tokenizer", "at": 0, "as": "$tok"}]},
+       {"attribute": "identity", "on": "$tok", "expect": [{"same_as": "$id.identity"}]},
+       {"method": "write_ranks", "on": "$vocab", "values": [{"key": "path", "kind": "str", "text": "{case_dir}/lm1_written_ranks.tsv"}],
+        "expect": [{"of": "path", "text": "{case_dir}/lm1_written_ranks.tsv"}]},
+       {"make": {"estimator": "BpeTokenizer", "construct": [{"param": "ranks_file", "kind": "str", "value": "{case_dir}/lm1_written_ranks.tsv"}]}, "as": "$reread"},
+       {"attribute": "identity", "on": "$reread", "expect": [{"same_as": "$id.identity"}]}
+     ]},
+    {"name": "p3lm1_corpus_batches", "fixture": "capi/tests/smoke_p3lm1.h:341-447 (5962180d95) lm1_corpus: lm_corpus.prepare(corpus src/checks/oracle_fixtures/tokenizer_lm1/corpus.txt, vocab the committed rank file, cache_dir {case_dir}/lm1-cache (the C's build/capi/lm1-cache)) answers a TokenizedCorpus state: n_vocab 263; batches(batch 1, length 4) a TokenBatches state: modulus 23 (28 - 0 - 4 - 1); ids(step 0) [257, 32, 99, 259, 261], ids(step 1) [261, 32, 111, 110, 258]; prefetch(0, 2) both in order; data_schedule's record names the schema, batch 1, length 4 and n_vocab 263; the corpus's tokenizer() has n_vocab 263. (tokenizer_for / require_vocabulary take the schedule TEXT as their model value: FORM NEEDED, a text value from an earlier output; they stay in C) (version 2 function, states)",
+     "calls": [
+       {"function": "lm_corpus.prepare", "values": [{"key": "corpus", "kind": "str", "text": "src/checks/oracle_fixtures/tokenizer_lm1/corpus.txt"}, {"key": "vocab", "kind": "str", "text": "src/checks/oracle_fixtures/tokenizer_lm1/ranks.tsv"}, {"key": "cache_dir", "kind": "str", "text": "{case_dir}/lm1-cache"}],
+        "states": [{"of": "corpus", "at": 0, "as": "$corpus"}]},
+       {"attribute": "n_vocab", "on": "$corpus", "expect": [{"values": [263]}]},
+       {"method": "batches", "on": "$corpus", "values": [{"key": "batch", "kind": "int", "integer": 1}, {"key": "length", "kind": "int", "integer": 4}],
+        "states": [{"of": "batches", "at": 0, "as": "$b"}]},
+       {"attribute": "modulus", "on": "$b", "expect": [{"values": [23]}]},
+       {"method": "ids", "on": "$b", "values": [{"key": "step_index", "kind": "int", "integer": 0}], "expect": [{"of": "batch", "values": [257, 32, 99, 259, 261]}]},
+       {"method": "ids", "on": "$b", "values": [{"key": "step_index", "kind": "int", "integer": 1}], "expect": [{"of": "batch", "values": [261, 32, 111, 110, 258]}]},
+       {"method": "prefetch", "on": "$b", "values": [{"key": "start_step", "kind": "int", "integer": 0}, {"key": "steps", "kind": "int", "integer": 2}],
+        "expect": [{"of": "batches", "values": [257, 32, 99, 259, 261, 261, 32, 111, 110, 258]}]},
+       {"method": "data_schedule", "on": "$b",
+        "expect": [{"of": "schedule", "contains": ["\"schema\": \"mojolearn.byte-lm.tokens.v1\"", "\"batch\": 1", "\"length\": 4", "\"n_vocab\": 263"]}]},
+       {"method": "tokenizer", "on": "$corpus", "states": [{"of": "tokenizer", "at": 0, "as": "$tok"}]},
+       {"attribute": "n_vocab", "on": "$tok", "expect": [{"values": [263]}]}
+     ]},
+    {"name": "p3lm1b_adopted_params", "fixture": "capi/tests/smoke_p3lm1.h:569-603 (5962180d95) lm1b_adopted_params: the states a corpus adopts answer their real parameters (get_params never a placeholder): lm_corpus.prepare(...) as above; its get_param('tokens_dir') is a TEXT; batches(1, 4)'s get_param('length') the INT 4 and get_param('tokens_dir') the corpus's text (the C also asked it non-empty) (version 2 function, states, get_param)",
+     "calls": [
+       {"function": "lm_corpus.prepare", "values": [{"key": "corpus", "kind": "str", "text": "src/checks/oracle_fixtures/tokenizer_lm1/corpus.txt"}, {"key": "vocab", "kind": "str", "text": "src/checks/oracle_fixtures/tokenizer_lm1/ranks.tsv"}, {"key": "cache_dir", "kind": "str", "text": "{case_dir}/lm1-cache"}],
+        "states": [{"of": "corpus", "at": 0, "as": "$corpus"}]},
+       {"get_param": "tokens_dir", "on": "$corpus", "as": "$dir", "expect": [{"of": "kind", "values": [3]}]},
+       {"method": "batches", "on": "$corpus", "values": [{"key": "batch", "kind": "int", "integer": 1}, {"key": "length", "kind": "int", "integer": 4}],
+        "states": [{"of": "batches", "at": 0, "as": "$b"}]},
+       {"get_param": "length", "on": "$b", "expect": [{"of": "kind", "values": [0]}, {"of": "integer", "values": [4]}]},
+       {"get_param": "tokens_dir", "on": "$b", "expect": [{"of": "kind", "values": [3]}, {"of": "text", "same_as": "$dir.text"}]}
      ]}
   ]
 }
