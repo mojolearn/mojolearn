@@ -357,11 +357,9 @@ def accessor_name(a):
 GO_RULES = dict(plan.OFFER_RULES, check_is_function=False)
 
 
-def label_sets(m):
-    """lane thin8-g1 (core8, THE LABEL SETS): a method whose y is the samples' label sets (manifest "python_ragged"
-    {"y": {"counts": "X", "values": "y"}}: MultiLabelBinarizer's fit / transform / fit_transform), sent as the call's
-    array block of entries named "y" (core/member_call_forms.mojo `member_call_label_sets`)."""
-    return m.get("python_ragged") == {"y": {"counts": "X", "values": "y"}}
+# (Deleted, lane mlb-fix: `label_sets`, this template's own reading of the manifest's "python_ragged" (5 lines). The
+# plan says it: `label_sets` true and one variadic array "y", no inputs (plan.method_plan); go_offer_reason, method_go
+# and method_mixin read it.)
 
 
 def go_offer_reason(m):
@@ -372,6 +370,10 @@ def go_offer_reason(m):
     call forms (go_method_reason)."""
     if m.get("c_pending"):
         return "C path: %s" % m["c_pending"]
+    if m["label_sets"]:
+        # lane mlb-fix: THE LABEL SETS (plan `label_sets`): Model.callLabelSets serves every output form (a fit's
+        # model, every other form's outputs by name)
+        return None
     if m["call_form"] == "admit":
         # lane wire-gen (C59): Model.callAdmit (runtime_admit.go) takes every C55 output kind the shared offer offers
         return plan.method_left_reason(m, GO_RULES)
@@ -953,9 +955,10 @@ def method_go(t, m, var, call_options, record=None):
                  "\treturn e.%s()" % builder,
                  "}", ""]
         return lines
-    if label_sets(m):
-        # lane thin8-g1 (core8, THE LABEL SETS): y the samples' label sets, one Array each, sent as the call's array
-        # block named "y" (Model.callLabelSets; deleted: the caller's flatten into one y and their counts X)
+    if m["label_sets"]:
+        # lane thin8-g1 (core8, THE LABEL SETS; lane mlb-fix: the plan's `label_sets`): y the samples' label sets, one
+        # Array each, sent as the call's array block named "y" (Model.callLabelSets; deleted: the caller's flatten into
+        # one y and their counts X)
         fit = m["op"] == "FIT" and not m.get("fit_output")
         lines = ["// %s runs the Python method %s on y, the samples' label sets (one Array per sample: a Vector of "
                  "numbers or Labels; the core joins them) and %s.%s" % (
@@ -1502,7 +1505,7 @@ def method_mixin(m):
     method_go would write."""
     if m.get("protocol") or m.get("result_object") or m.get("hidden") or tuple_outputs(m) is not None:
         return None
-    if label_sets(m):
+    if m.get("label_sets"):
         return None  # lane thin8-g1: y the samples' label sets, a form of its own (method_go)
     if m.get("x_rank4") or m.get("fit_keywords_of"):
         return None  # a doc of its own (method_forms_doc), kept on its method
