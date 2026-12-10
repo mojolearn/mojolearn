@@ -106,7 +106,7 @@ def test_testsuite_files_are_checks_by_their_marker(tmp_path, capsys):
     checks = ncr.load_checks(tmp_path)
     assert checks == {"ts_both": (True, True), "ts_host": (True, False)}
     assert ncr.main(["testsuite", "--root", str(tmp_path), "--column", "gpu"]) == 0
-    assert capsys.readouterr().out.split() == ["ts_both", "checks/native_tests/ts_both.mojo"]
+    assert capsys.readouterr().out.split() == ["ts_both", "src/checks/native_tests/ts_both.mojo"]
 
 
 def test_testsuite_files_at_the_top_of_checks(tmp_path, capsys):
@@ -115,7 +115,7 @@ def test_testsuite_files_at_the_top_of_checks(tmp_path, capsys):
     (tmp_path / "src/checks/top_gpu.mojo").write_text("# SPDX-License-Identifier: Apache-2.0\n# native-check: gpu\n")
     assert ncr.load_checks(tmp_path) == {"top_gpu": (False, True)}
     assert ncr.main(["testsuite", "--root", str(tmp_path), "--column", "gpu"]) == 0
-    assert capsys.readouterr().out.split() == ["top_gpu", "checks/top_gpu.mojo"]
+    assert capsys.readouterr().out.split() == ["top_gpu", "src/checks/top_gpu.mojo"]
     (tmp_path / "src/checks/native_tests/top_gpu.mojo").write_text("# SPDX\n# native-check: cpu\n")
     try:
         ncr.load_checks(tmp_path)

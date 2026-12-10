@@ -993,7 +993,10 @@ def build_closure(root, parsed, known):
             try:
                 with open(os.path.join(root, f), encoding='utf-8', errors='replace') as fh:
                     fh.readline()
-                    if fh.readline().startswith('# native-check:'):
+                    second = fh.readline()
+                    if second.startswith('# Copyright'):  # the marker follows a copyright line
+                        second = fh.readline()
+                    if second.startswith('# native-check:'):
                         roots.append(f)
             except OSError:
                 pass

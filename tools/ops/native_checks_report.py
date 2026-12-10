@@ -68,7 +68,7 @@ _SUITE_LINE = re.compile(r"^Summary \[ *[\d.]+ *\] (\d+) tests run: (\d+) passed
 # tree and imports nothing from bindings/ (lane SPLIT, 2026-12-05).
 # repository-relative: the core's checks are under the import root src/ (2026-12-09, the move under src/)
 TESTSUITE_DIRS = ("src/checks/native_tests", "src/checks", "tests/native")
-_SUITE_MARK = re.compile(r"\A[^\n]*\n# native-check:((?: (?:cpu|gpu))+)[ \t]*\n")
+_SUITE_MARK = re.compile(r"\A[^\n]*\n(?:# Copyright[^\n]*\n)?# native-check:((?: (?:cpu|gpu))+)[ \t]*\n")
 
 
 def testsuite_paths(root: Path) -> dict[str, tuple[str, tuple[bool, bool]]]:
@@ -78,7 +78,7 @@ def testsuite_paths(root: Path) -> dict[str, tuple[str, tuple[bool, bool]]]:
     for d in TESTSUITE_DIRS:
         for path in sorted((Path(root) / d).glob("*.mojo")):
             with path.open(errors="replace") as f:
-                head = f.readline() + f.readline()
+                head = f.readline() + f.readline() + f.readline()  # the marker is line 2, or 3 after a copyright line
             m = _SUITE_MARK.match(head)
             if m:
                 if path.stem in out:

@@ -134,7 +134,7 @@ is)
     # checks/native_tests/<name>.mojo, or a standalone check at the top of checks/ (lane ts-b9, 2026-11-22), or an
     # adapter-side native check in tests/native/ (lane SPLIT, 2026-12-05)
     for f in "src/checks/native_tests/${2:?is <name>}.mojo" "src/checks/$2.mojo" "tests/native/$2.mojo"; do
-        head -n 2 "$f" 2> /dev/null | sed -n 2p | grep -qE '^# native-check:( (cpu|gpu))+[[:space:]]*$' && exit 0
+        head -n 3 "$f" 2> /dev/null | sed -n 2,3p | grep -qE '^# native-check:( (cpu|gpu))+[[:space:]]*$' && exit 0
     done
     exit 1 ;;
 build)
