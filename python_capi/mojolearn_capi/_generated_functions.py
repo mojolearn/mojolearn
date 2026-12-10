@@ -11,6 +11,7 @@ from ._runtime import _pair_item  # noqa: F401
 from ._runtime import _digest_tree  # noqa: F401
 from ._runtime import _class_for  # noqa: F401
 from ._runtime import _as_class  # noqa: F401
+from ._runtime import _record_type  # noqa: F401
 from ._runtime import _part_of, _whole_of  # noqa: F401
 from ._runtime import _flat, _as_bytes, _no_none_items  # noqa: F401
 from ._runtime import _shards_flat  # noqa: F401
@@ -5237,7 +5238,7 @@ _F_mcrisk_delta = _Function('mcrisk.delta', {}, dtypes={'S': ('F32',), 'K': ('F3
 _FD_F_mcrisk_delta = (None, None)
 
 
-def delta(flag, S, K, t, r, sigma, q=None, *, numeric_mode=_FD_F_mcrisk_delta[0], device=_FD_F_mcrisk_delta[1]):
+def delta(flag, S, K, t, r, sigma, q=0.0, *, numeric_mode=_FD_F_mcrisk_delta[0], device=_FD_F_mcrisk_delta[1]):
     """The analytical delta (py_vollib's black_scholes_merton greeks).
 
     Parameters
@@ -5265,7 +5266,7 @@ _F_mcrisk_gamma = _Function('mcrisk.gamma', {}, dtypes={'S': ('F32',), 'K': ('F3
 _FD_F_mcrisk_gamma = (None, None)
 
 
-def gamma(flag, S, K, t, r, sigma, q=None, *, numeric_mode=_FD_F_mcrisk_gamma[0], device=_FD_F_mcrisk_gamma[1]):
+def gamma(flag, S, K, t, r, sigma, q=0.0, *, numeric_mode=_FD_F_mcrisk_gamma[0], device=_FD_F_mcrisk_gamma[1]):
     """The analytical gamma (py_vollib's black_scholes_merton greeks).
 
     Parameters
@@ -5293,7 +5294,7 @@ _F_mcrisk_vega = _Function('mcrisk.vega', {}, dtypes={'S': ('F32',), 'K': ('F32'
 _FD_F_mcrisk_vega = (None, None)
 
 
-def vega(flag, S, K, t, r, sigma, q=None, *, numeric_mode=_FD_F_mcrisk_vega[0], device=_FD_F_mcrisk_vega[1]):
+def vega(flag, S, K, t, r, sigma, q=0.0, *, numeric_mode=_FD_F_mcrisk_vega[0], device=_FD_F_mcrisk_vega[1]):
     """The analytical vega per one percentage point (py_vollib's units).
 
     Parameters
@@ -5321,7 +5322,7 @@ _F_mcrisk_theta = _Function('mcrisk.theta', {}, dtypes={'S': ('F32',), 'K': ('F3
 _FD_F_mcrisk_theta = (None, None)
 
 
-def theta(flag, S, K, t, r, sigma, q=None, *, numeric_mode=_FD_F_mcrisk_theta[0], device=_FD_F_mcrisk_theta[1]):
+def theta(flag, S, K, t, r, sigma, q=0.0, *, numeric_mode=_FD_F_mcrisk_theta[0], device=_FD_F_mcrisk_theta[1]):
     """The analytical theta per calendar day (py_vollib's units).
 
     Parameters
@@ -5349,7 +5350,7 @@ _F_mcrisk_rho = _Function('mcrisk.rho', {}, dtypes={'S': ('F32',), 'K': ('F32',)
 _FD_F_mcrisk_rho = (None, None)
 
 
-def rho(flag, S, K, t, r, sigma, q=None, *, numeric_mode=_FD_F_mcrisk_rho[0], device=_FD_F_mcrisk_rho[1]):
+def rho(flag, S, K, t, r, sigma, q=0.0, *, numeric_mode=_FD_F_mcrisk_rho[0], device=_FD_F_mcrisk_rho[1]):
     """The analytical rho per one percentage point (py_vollib's units).
 
     Parameters
@@ -5377,7 +5378,7 @@ _F_mcrisk_implied_volatility = _Function('mcrisk.implied_volatility', {}, dtypes
 _FD_F_mcrisk_implied_volatility = (1e-06, 100, None, None)
 
 
-def implied_volatility(price, S, K, t, r, flag, q=None, *, tol=_FD_F_mcrisk_implied_volatility[0], maxiter=_FD_F_mcrisk_implied_volatility[1], numeric_mode=_FD_F_mcrisk_implied_volatility[2], device=_FD_F_mcrisk_implied_volatility[3]):
+def implied_volatility(price, S, K, t, r, flag, q=0.0, *, tol=_FD_F_mcrisk_implied_volatility[0], maxiter=_FD_F_mcrisk_implied_volatility[1], numeric_mode=_FD_F_mcrisk_implied_volatility[2], device=_FD_F_mcrisk_implied_volatility[3]):
     """The Black-Scholes(-Merton) volatility of a price (py_vollib's implied_volatility); NaN where no volatility fits.
 
     Parameters
@@ -11587,7 +11588,7 @@ _F_pharmadev_pbpk_simulate = _Function('pharmadev.pbpk_simulate', {}, dtypes={'t
 _FD_F_pharmadev_pbpk_simulate = ('BDF', 0.001, 1e-06, _INF, None, True, 100000, 1e-06, 1e-09, 1000, None, None)
 
 
-def pbpk_simulate(time, amt=None, *, id=None, evid=None, cmt=None, rate=None, ii=None, ss=None, addl=None, volumes=None, flows=None, partition_coefficients=None, blood_to_plasma=None, fraction_unbound=None, hepatic_clint=None, renal_clearance=None, ka=None, vmax=None, km=None, bioavailability=None, lag=None, initial=None, method=_FD_F_pharmadev_pbpk_simulate[0], rtol=_FD_F_pharmadev_pbpk_simulate[1], atol=_FD_F_pharmadev_pbpk_simulate[2], max_step=_FD_F_pharmadev_pbpk_simulate[3], first_step=_FD_F_pharmadev_pbpk_simulate[4], dense_output=_FD_F_pharmadev_pbpk_simulate[5], max_steps=_FD_F_pharmadev_pbpk_simulate[6], ss_rtol=_FD_F_pharmadev_pbpk_simulate[7], ss_atol=_FD_F_pharmadev_pbpk_simulate[8], max_ss_iter=_FD_F_pharmadev_pbpk_simulate[9], numeric_mode=_FD_F_pharmadev_pbpk_simulate[10], device=_FD_F_pharmadev_pbpk_simulate[11]):
+def pbpk_simulate(time, amt=None, *, id=None, evid=None, cmt=None, rate=None, ii=None, ss=None, addl=None, volumes=None, flows=None, partition_coefficients=None, blood_to_plasma=1.0, fraction_unbound=1.0, hepatic_clint=0.0, renal_clearance=0.0, ka=1.0, vmax=None, km=None, bioavailability=None, lag=None, initial=None, method=_FD_F_pharmadev_pbpk_simulate[0], rtol=_FD_F_pharmadev_pbpk_simulate[1], atol=_FD_F_pharmadev_pbpk_simulate[2], max_step=_FD_F_pharmadev_pbpk_simulate[3], first_step=_FD_F_pharmadev_pbpk_simulate[4], dense_output=_FD_F_pharmadev_pbpk_simulate[5], max_steps=_FD_F_pharmadev_pbpk_simulate[6], ss_rtol=_FD_F_pharmadev_pbpk_simulate[7], ss_atol=_FD_F_pharmadev_pbpk_simulate[8], max_ss_iter=_FD_F_pharmadev_pbpk_simulate[9], numeric_mode=_FD_F_pharmadev_pbpk_simulate[10], device=_FD_F_pharmadev_pbpk_simulate[11]):
     """Simulate a flow-limited whole-body PBPK model from NONMEM-style dosing and observation records.
 
     Parameters
