@@ -28,27 +28,30 @@ wave1="p3svm p3nb p3mix p3xnb p3fcst p3mani p3xdec p3gp p3mlpseq save p3prep p3g
 # pass 3, the second batch (wired by lane W2-CAPI): one part per lane (p3sv_audit is N-SURV's audit cases alone; p3surv
 # runs them too) and `abi11`, ABI 11's own entries (capi/tests/smoke_w2c.h)
 wave2="p3hdb p3vote p3boost p3search p3select p3surv p3sv_audit p3seqss p3mixbayes p3nlme p3geo p3rand p3fcstx p3prophet"
-wave2="$wave2 p3autoarima p3graph p3sigspec new_finance new_csp biomed abi11 metasave lent"
+wave2="$wave2 p3autoarima p3graph p3sigspec abi11 metasave lent"
 # ABI 12 (lane CORE-VERIFY): `verify`, the verify inside the core (capi/tests/smoke_verify.h); its output is the report
 # tools/ops/gen_verify_table.py --record reads (the "capi_smoke: verify ..." lines)
 wave2="$wave2 verify"
 # wave 2 of "everything behind the C interface" (lane wire-core2's list, wired by wire-gen2): the second-wave lanes'
-# smoke parts (capi/tests/smoke_lack_b2.h, smoke_lack_b3.h, smoke_p3nn2a.h, smoke_p3nncnn.h, smoke_p3nngraph.h,
-# smoke_p3nnscvi.h)
-wave2="$wave2 lack_b2 lack_b3 p3nn2a p3nncnn p3nngraph p3nnscvi"
+# smoke parts (capi/tests/smoke_lack_b3.h, smoke_p3nn2a.h, smoke_p3nncnn.h, smoke_p3nnscvi.h; smoke_p3nngraph.h and
+# smoke_lack_b2.h are gone: their checks are member cases, lanes csmoke2-c and cases2)
+wave2="$wave2 lack_b3 p3nn2a p3nncnn p3nnscvi"
 # lane integ2: wave 1 of "everything behind the C interface" (lane wire-core's parts, missing from this list until now:
 # the list must equal capi_smoke.c's PARTS) and the second wave's parts
 wave2="$wave2 p3nn1 p3nn3 p3nn2b p3lm1 p3lm2 p3lm3 p1b p1c misc_b sparse lacka lack_b causal"
 wave2="$wave2 misc_b2 p3nn1b p3nn2b2 p3lm3c p1c2 p3nngraph2 sparse2 misca2"
-# the move lanes (lane wire5-core, interface version 14): core-params' and recipe-core's parts
-wave2="$wave2 core_params recipe"
+# the move lanes (lane wire5-core, interface version 14): core-params' part (recipe-core's smoke_recipe.h is gone: its
+# verify_recipe checks are member cases with function calls, lane cases2)
+wave2="$wave2 core_params"
 # lane wire6: the per-call notice channel, the conformal hold
 wave2="$wave2 wire6"
 # lane verify-forms (2026-12-08): the late parts capi_smoke.c's PARTS already held (genfix4, genfix5) but this list did
 # not, and lane coverage's index base part (capi/tests/smoke_index_base.h)
-wave2="$wave2 mixed_precision dist_optim dist_train seq_dtypes index_base"
+wave2="$wave2 dist_optim dist_train seq_dtypes index_base"
 # lane verify-in-core round 3 (forms-c's ask): the caller-owned device array refused where the library cannot read it
 wave2="$wave2 device_array"
+# lane cases-m / cases2: the adapters-thin part and the member cases (the M records of conformance.cases)
+wave2="$wave2 adapters_thin member"
 { echo "base"; for n in $names; do echo "est $n"; done; for l in a b c d e f g; do echo "fam2$l"; done; echo "abi9";
   echo "w1b"; for p in $wave1; do echo "$p"; done; for p in $wave2; do echo "$p"; done; } \
     | xargs -P "${MOJOLEARN_SMOKE_JOBS:-4}" -L 1 bash -c 'one "$0" "${1:-}"'

@@ -161,23 +161,9 @@ static void p3digest_refusals(void) {
 }
 
 static void smoke_p3digest(void) {
-    if (column_mode == MOJOLEARN_MODE_FAST) {
-        /* a fast library's state has neither digest, in digest_'s words (fast promises no identical bits) */
-        int64_t family = -1, state = 0, length = 0;
-        float x[P3D_N * P3D_D];
-        char text[65];
-        p3digest_rows(x, 1.0f);
-        OK(mojolearn_estimator_new_named(MOJOLEARN_EST_STANDARDSCALER, 0, NULL, NULL, NULL, NULL, NULL, NULL, &family,
-                                         &state));
-        OK(mojolearn_member_fit(family, state, x, P3D_N, P3D_D, MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0, NULL, 0,
-                                MOJOLEARN_DTYPE_F32, 0, 0, 0, NULL, 0, 0, 0, 0, NULL, NULL, NULL, NULL, NULL, NULL));
-        /* (digest_ of a fast state refused in these words: capi_smoke.c's runner checks it, lane csmoke-b) */
-        REFUSED(mojolearn_member_training_digest(family, state, text, 65, &length), "a fast state's training digest");
-        EXPECT_TEXT("AttributeError: digest_ exists in identical mode only: fast mode promises no identical bits, so "
-                    "a fast model has no digest");
-        OK(mojolearn_member_free(family, state));
-        return;
-    }
+    /* a fast library's state has neither digest (fast promises no identical bits): its training digest refusal is the
+       member case cases2_p3digest_fast_training_digest (lane cases2); the walks below are identical-only */
+    if (column_mode == MOJOLEARN_MODE_FAST) return;
     p3digest_every();
     if (smoke_only) return;
     p3digest_refusals();

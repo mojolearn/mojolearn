@@ -76,34 +76,7 @@ static double p3s_len(int64_t family, int64_t state) {
 
 static int64_t p3s_field(int64_t result, const char *name, int64_t *buf);
 
-/* get_n_splits(X, y, groups=...) as split above (groups NUMBERS, or TEXT `text_groups` joined by chr(31) when
-   given): the RESULT's one int64 field n_splits (exact past 2**53; lane AUDIT-N-SPLIT), -1 when refused */
-static int64_t p3s_n_splits_text(int64_t family, int64_t state, int64_t n, const double *groups, int64_t n_groups,
-                                 const char *text_groups) {
-    const char *keys[1] = {"groups"};
-    int64_t kinds[1] = {text_groups ? MOJOLEARN_VALUE_TEXT : MOJOLEARN_VALUE_NUMBERS};
-    double numbers[1] = {0.0};
-    int64_t integers[1] = {n_groups};
-    const char *texts[1] = {text_groups};
-    const double *tuples[1] = {groups};
-    int64_t nk = (groups || text_groups) ? 1 : 0;
-    int64_t result = 0;
-    int64_t rc = mojolearn_member_call_named(family, state, MOJOLEARN_OP_SCORE, n ? p3s_x : NULL, n, n ? 1 : 0,
-                                             MOJOLEARN_DTYPE_F32, NULL, 0, 0, MOJOLEARN_DTYPE_F32, NULL, 0,
-                                             MOJOLEARN_DTYPE_F32, nk, nk ? keys : NULL, nk ? kinds : NULL,
-                                             nk ? numbers : NULL, nk ? integers : NULL, text_groups ? texts : NULL,
-                                             groups ? tuples : NULL, NULL, 0, NULL, NULL, NULL, NULL, NULL, 0, NULL,
-                                             NULL, NULL, NULL, 0, NULL, &result);
-    if (rc) return -1;
-    int64_t buf[1] = {-1};
-    int64_t got = p3s_field(result, "n_splits", buf);
-    OK(mojolearn_result_free(result));
-    return got == 1 ? buf[0] : -1;
-}
-
-static int64_t p3s_n_splits(int64_t family, int64_t state, int64_t n, const double *groups, int64_t n_groups) {
-    return p3s_n_splits_text(family, state, n, groups, n_groups, NULL);
-}
+/* (p3s_n_splits / p3s_n_splits_text deleted with their last user, p3s_stored_values: lane cases2) */
 
 /* RESULT field `name` (int64) into buf; its element count, -1 when refused */
 static int64_t p3s_field(int64_t result, const char *name, int64_t *buf) {
@@ -574,44 +547,11 @@ static void p3s_spec_values(void) {
     OK(mojolearn_member_free(family, state));
 }
 
-/* one named value of any kind (text: a TEXT value) */
-static int64_t p3s_new_one(const char *name, const char *key, int64_t kind, double number, int64_t integer,
-                           const char *text, int64_t *family, int64_t *state) {
-    const char *keys[1] = {key};
-    int64_t kinds[1] = {kind};
-    double numbers[1] = {number};
-    int64_t integers[1] = {integer};
-    const char *texts[1] = {text};
-    *family = -1;
-    *state = 0;
-    return mojolearn_estimator_new_named(name, 1, keys, kinds, numbers, integers, text ? texts : NULL, NULL, family,
-                                         state);
-}
-
-/* lane AUDIT-N-SPLIT: values Python stores as given and meets only at split / get_n_splits (no longer refused at
-   construction), get_n_splits exact past 2**53 and refused past 2**63 - 1, n_repeats=True refused as Python does */
-static void p3s_stored_values(void) {
-    int64_t family = -1, state = 0;
-    /* (p='a', p=None, p=2.0's get_n_splits, p=4.0 of 4 rows, C(70, 35) past 2**63 - 1, LeavePGroupsOut's n_groups
-       3.0 / 1.5 / '1' and RepeatedKFold(n_repeats=True): member cases csmoke_c.p3split_stored_values_*. What stays:
-       the pairs form's split count and an int64 past 2**53 compared exactly) */
-    /* LeavePOut(p=2.0): split reads int(p) (n4_p1's rows are p=1's; here the count) */
-    OK(p3s_new_one("LeavePOut", "p", MOJOLEARN_VALUE_FLOAT, 2.0, 0, NULL, &family, &state));
-    int64_t r = p3s_split(family, state, 5, NULL, 0, 0, 0, NULL, 0);
-    CHECK(r > 0, "LeavePOut(p=2.0).split of 5 rows: %s", last_error());
-    if (r > 0) {
-        int64_t buf[P3S_CAP], ends[P3S_CAP], splits = 0;
-        CHECK(p3s_side(r, 1, buf, ends, &splits) >= 0 && splits == 10,
-              "LeavePOut(p=2.0) of 5 rows: not C(5, 2) = 10 splits");
-        OK(mojolearn_result_free(r));
-    }
-    OK(mojolearn_member_free(family, state));
-    /* get_n_splits as one exact int64: C(66, 33) = 7219428434016265740 (> 2**53; math.comb) */
-    OK(p3s_new_one("LeavePOut", "p", MOJOLEARN_VALUE_INT, 33.0, 33, NULL, &family, &state));
-    CHECK(p3s_n_splits(family, state, 66, NULL, 0) == INT64_C(7219428434016265740),
-          "LeavePOut(33).get_n_splits of 66 rows is not C(66, 33) exactly: %s", last_error());
-    OK(mojolearn_member_free(family, state));
-}
+/* (lane AUDIT-N-SPLIT's p3s_stored_values: p='a', p=None, p=2.0's get_n_splits, p=4.0 of 4 rows, C(70, 35) past
+   2**63 - 1, LeavePGroupsOut's n_groups 3.0 / 1.5 / '1' and RepeatedKFold(n_repeats=True) are member cases
+   csmoke_c.p3split_stored_values_* (lane csmoke2-c); the pairs form's split count of LeavePOut(p=2.0) and C(66, 33)
+   exactly are cases2_p3split_leave_p_out_* (lane cases2). p3s_new_one and p3s_stored_values deleted (C at
+   7346f9a9e9).) */
 
 #if defined(__has_include)
 #if __has_include("smoke_p3split_rows.h")
@@ -722,7 +662,6 @@ static void smoke_p3split(void) {
     p3s_shuffle();
     p3s_param_grid();
     p3s_spec_values();
-    p3s_stored_values();
     p3s_stored_rows();
 }
 
