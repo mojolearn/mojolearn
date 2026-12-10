@@ -1375,6 +1375,23 @@
        {"method": "fit", "on": "$d", "arrays": [{"key": "X", "dtype": "F32", "shape": [24, 24], "fill": {"rule": "tile", "values": [25, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]}}]},
        {"method": "profile_jitter", "on": "$d", "as": "$pj"},
        {"attribute": "jitter_", "on": "$d", "expect": [{"same_as": "$pj"}, {"range": [5e-324, "inf"]}]}
+     ]},
+    {"name": "py263_false_discovery_control_values_axes_refusals", "fixture": "test_parity_msel.py:500, 616-633 (archive) test_false_discovery_control_values_axes_and_refusals: PS [0.01, 0.04, 0.03, 0.2]: BH [0.04, 0.16/3, 0.16/3, 0.2] and method='by' those x 25/12 (rtol 2e-6); m = [PS, PS reversed] float32: axis=1 is (2, 4), the transposed m with axis=0 is (4, 2) and its transpose equals the rows; axis=None is (8,); [0.1, 1.5] and [0.1, nan] ValueError 'between 0 and 1'; method='holm' ValueError 'method' (checks-a missing-python 263)",
+     "calls": [
+       {"function": "false_discovery_control", "arrays": [{"key": "ps", "dtype": "F64", "shape": [4], "data": [0.01, 0.04, 0.03, 0.2]}], "expect": [{"of": "ps_adjusted", "values": [0.04, 0.05333333333333334, 0.05333333333333334, 0.2], "rtol": 2e-6}]},
+       {"function": "false_discovery_control", "values": [{"key": "method", "kind": "str", "text": "by"}], "arrays": [{"key": "ps", "dtype": "F64", "shape": [4], "data": [0.01, 0.04, 0.03, 0.2]}], "expect": [{"of": "ps_adjusted", "values": [0.08333333333333333, 0.11111111111111112, 0.11111111111111112, 0.4166666666666667], "rtol": 2e-6}]},
+       {"function": "false_discovery_control", "as": "$rows", "values": [{"key": "axis", "kind": "int", "integer": 1}], "arrays": [{"key": "ps", "dtype": "F32", "shape": [2, 4], "data": [0.01, 0.04, 0.03, 0.2, 0.2, 0.03, 0.04, 0.01]}], "expect": [{"of": "ps_adjusted", "shape": [2, 4]}]},
+       {"function": "false_discovery_control", "values": [{"key": "axis", "kind": "int", "integer": 0}], "arrays": [{"key": "ps", "dtype": "F32", "shape": [4, 2], "data": [0.01, 0.2, 0.04, 0.03, 0.03, 0.04, 0.2, 0.01]}], "expect": [{"of": "ps_adjusted", "shape": [4, 2]}, {"of": "ps_adjusted", "apply": "transpose", "same_as": "$rows.ps_adjusted"}]},
+       {"function": "false_discovery_control", "values": [{"key": "axis", "kind": "None"}], "arrays": [{"key": "ps", "dtype": "F32", "shape": [2, 4], "data": [0.01, 0.04, 0.03, 0.2, 0.2, 0.03, 0.04, 0.01]}], "expect": [{"of": "ps_adjusted", "shape": [8]}]},
+       {"function": "false_discovery_control", "arrays": [{"key": "ps", "dtype": "F64", "shape": [2], "data": [0.1, 1.5]}], "refusal": {"contains": ["ValueError", "between 0 and 1"]}},
+       {"function": "false_discovery_control", "arrays": [{"key": "ps", "dtype": "F64", "shape": [2], "data": [0.1, "nan"]}], "refusal": {"contains": ["ValueError", "between 0 and 1"]}},
+       {"function": "false_discovery_control", "values": [{"key": "method", "kind": "str", "text": "holm"}], "arrays": [{"key": "ps", "dtype": "F64", "shape": [4], "data": [0.01, 0.04, 0.03, 0.2]}], "refusal": {"contains": ["ValueError", "method"]}}
+     ]},
+    {"name": "py137_kde_minkowski_p3_refused", "fixture": "test_parity_kde.py:23-42 (archive) test_kde_invalid_array_metric_parameter_is_refused: KernelDensity(bandwidth=0.75, numeric_mode='identical', metric_params={'p': 3.0}).fit([[1, 2], [3, 4], [5, 6]]) NotImplementedError 'Minkowski p=3' (the old p was a 0-d numpy array: a number here) (checks-a missing-python 137)",
+     "column": "identical",
+     "estimator": "KernelDensity", "construct": [{"param": "bandwidth", "kind": "float", "value": 0.75}, {"param": "numeric_mode", "kind": "str", "value": "identical"}, {"param": "metric_params", "kind": "dict", "value": {"p": 3.0}}],
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "shape": [3, 2], "data": [1, 2, 3, 4, 5, 6]}], "refusal": {"contains": ["NotImplementedError", "Minkowski p=3"]}}
      ]}
   ]
 }
