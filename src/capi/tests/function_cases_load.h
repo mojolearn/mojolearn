@@ -196,7 +196,9 @@ static int fcl_array_list(const cr_record *r, int64_t list, fcl_arrays *a) {
                     ((double *)out)[i] = cr_number(r, e);
                 else if (dtype == MOJOLEARN_DTYPE_I32)
                     ((int32_t *)out)[i] = (int32_t)cr_integer(r, e);
-                else if (dtype == MOJOLEARN_DTYPE_I64)
+                else if (dtype == MOJOLEARN_DTYPE_I64 || dtype == MOJOLEARN_DTYPE_DATETIME_NS)
+                    /* lane fix-round2: a DATETIME_NS element is an int64 word (nanoseconds); it fell to the byte branch
+                       below, which wrote one byte per 8-byte element (resample's datetime column read back 0) */
                     ((int64_t *)out)[i] = cr_integer(r, e);
                 else if (dtype == MOJOLEARN_DTYPE_BF16)
                     ((uint16_t *)out)[i] = (uint16_t)cr_integer(r, e); /* the raw 16 bits */
