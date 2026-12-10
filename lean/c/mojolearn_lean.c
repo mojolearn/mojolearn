@@ -2423,18 +2423,10 @@ static const char *ml_inputs_sparse(ml_input *x, ml_input *y, ml_input *w, int64
         x->a.sp.flags |= MOJOLEARN_SPARSE_DENSIFY;
         x->a.sp.reserved = 0;
     }
-    if (x->given && !x->a.sparse && x->a.rank == 4 && (inputs & MOJOLEARN_INPUT_X4)) {
-        /* ABI 15 (lane forms-b round 2, MOJOLEARN_INPUT_X4: a CNN's n x c x h x w images): a Lean NDArray is dense
-         * row-major, so the same buffer IS the n x (c * h * w) C-order matrix the core reads: described as that (no
-         * copy). (Deleted, lane thin5-g3: this file's refusal of a rank-4 X for every other method. Such an X goes as
-         * its rank-4 strided descriptor: an x_lead_rows / x_any_rank method takes it, any other is refused by the
-         * core in its words, mojolearn_member_output_form_x / the call's strided admission.) */
-        int64_t chw = x->a.ext[1] * x->a.ext[2] * x->a.ext[3];
-        x->a.rank = 2;
-        x->a.ext[1] = chw;
-        x->a.ext[2] = x->a.ext[3] = 0;
-        ml_input_set(x);
-    }
+    /* (Deleted, lane thin8-g3 (capi-root2 / thin7-core X4): this file's reshape of a CNN's rank-4 X (MOJOLEARN_INPUT_X4)
+     * into its n x (c * h * w) matrix. Every rank-4 X goes as its rank-4 strided descriptor; the core admits it for a
+     * METHOD_X_IMAGES method as n rows of c * h * w C-order columns (capi `_strided_in`) and sizes it the same way
+     * (mojolearn_member_output_form_x), and refuses it in its words for any other method.) */
     return NULL;
 }
 
