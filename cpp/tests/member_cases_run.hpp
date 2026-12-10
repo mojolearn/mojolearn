@@ -15,17 +15,15 @@
 // expectation that applies. NO per-case code.
 //
 // Every word of the C interpreter is implemented with its meaning, version 2's included (mc_word_known lists them; a
-// case naming another word FAILS naming it). SKIPPED by name with the reason, never passed: a case using `framework`
-// (the C++ adapter has no framework constructor: mojolearn_estimator_new_framework is R's parsnip front door); a dict
-// value whose values include a text (Value::dict carries numbers only: the C layout's "\x1e" value texts have no C++
-// form); a fit stating a classes COUNT above 0 (class codes with their count, the C form: Estimator::fit passes
+// case naming another word FAILS naming it). A `framework` make is Estimator::from_framework; a dict value with text
+// values is Value::dict(keys, numbers, texts) (lane thin9-g1: both were SKIPPED). SKIPPED by name with the reason,
+// never passed: a fit stating a classes COUNT above 0 (class codes with their count, the C form: Estimator::fit passes
 // MOJOLEARN_CLASSES_GIVEN, -2, the word every runtime passes; 0 / -1 / -2 replay). What C++ reads differently: a
 // get_param of an ESTIMATOR answers its handle as `integer` and `handle` (Value::integer() holds the handle).
-// A ctor make ("SCVI.load") is made through the C entry the Estimator constructor calls (mojolearn_estimator_new_with_
-// handles) and adopted as the class the core answers (the C++ Estimator keeps its constructor's name as its class).
+// A ctor make ("SCVI.load") is Estimator::by_entry, adopted as the class the core answers.
 //
-// OWNERSHIP: every model of a case (its slots) is freed at the case's end, BEFORE the input buffers and value packs it may
-// borrow (the header's BORROWED INPUTS rule: the case's `keep` and `packs` are declared first, destroyed last). A
+// OWNERSHIP: every model of a case (its slots) is freed at the case's end, BEFORE the input buffers it may borrow (the
+// header's BORROWED INPUTS rule: the case's `keep` is declared first, destroyed last). A
 // failing check names the case (lane.name), the call index and its op.
 //
 // Serial by nature within a shard (the cases share one library load and its process state); the shards split the
@@ -53,9 +51,8 @@ struct McSlot {
 };
 
 struct McCase {
-    // (declared first, destroyed last: the input buffers and value packs outlive every model that may borrow them)
+    // (declared first, destroyed last: the input buffers outlive every model that may borrow them)
     std::deque<std::vector<unsigned char>> keep;
-    std::deque<mojolearn::detail::Pack> packs;
     std::map<std::string, McSlot> slots;
     std::string lane, name, op = "make";
     int call = -1;
@@ -349,15 +346,27 @@ bool mc_refs(McCase &c, const Node &v, Value &out) {
     return true;
 }
 
-/// version 2 `dict` [mc_value_dict]: text keys or numeric keys with number values; a dict with a text value has no C++
-/// form (the case is SKIPPED with it).
+/// version 2 `dict` [mc_value_dict]: text keys or numeric keys with number values; text keys with text values too
+/// (Value::dict(keys, numbers, texts)).
 bool mc_dict(McCase &c, const Node &v, Value &out) {
+    (void)c;
     const std::vector<Node> keys = v.get("dict_keys").items(), numbers = v.get("dict_numbers").items();
+    std::vector<std::string> texts;
+    bool any_text = false;
     for (const Node &t : v.get("dict_texts").items()) {
-        if (!t.text().empty()) {
-            c.skip = "a dict value with a text value (Value::dict carries numbers only)";
-            return false;
+        texts.push_back(t.text());
+        any_text = any_text || !t.text().empty();
+    }
+    if (any_text) {
+        std::vector<std::string> ks;
+        std::vector<double> nums;
+        for (std::size_t k = 0; k < keys.size(); ++k) {
+            ks.push_back(keys[k].text());
+            nums.push_back(k < numbers.size() ? mc_number(numbers[k]) : 0.0);
         }
+        texts.resize(keys.size());
+        out = Value::dict(ks, nums, texts);
+        return true;
     }
     if (v.get("numeric_keys").kind() == 't') {
         std::vector<std::pair<double, double>> entries;
@@ -1120,18 +1129,18 @@ bool mc_make(McCase &c, const std::string &cls, const Node &construct, std::uniq
     if (!mc_construct(c, construct, kw)) return false;
     if (cls.find('.') == std::string::npos) {
         out = std::make_unique<Estimator>(cls, kw);
-        return true;
+    } else {
+        out = std::make_unique<Estimator>(Estimator::by_entry(cls.c_str(), kw));  // a named constructor's entry
     }
-    c.packs.push_back(mojolearn::detail::pack(kw, {}, true));  // (lent ARRAY / INTEGERS values: kept to the case's end)
-    const mojolearn::detail::Pack &p = c.packs.back();
-    std::int64_t family = -1, state = 0;
-    mojolearn::detail::check(mojolearn_estimator_new_with_handles(cls.c_str(), p.size(), p.keys(), p.kinds(),
-                                                                  p.numbers(), p.integers(), p.texts(), p.tuples(),
-                                                                  p.handles(), &family, &state),
-                             "estimator_new");
-    mojolearn::detail::Adopted adopted(std::string(), family, state);  // owned now: a refusal below frees it
-    adopted.estimator = mojolearn::detail::state_class(state);
-    out = std::make_unique<Estimator>(std::move(adopted));
+    return true;
+}
+
+/// A `framework` make [mc_make]: Estimator::from_framework (mojolearn_estimator_new_framework) with the construct.
+bool mc_make_framework(McCase &c, const Node &fw, const Node &construct, std::unique_ptr<Estimator> &out) {
+    Keywords kw;
+    if (!mc_construct(c, construct, kw)) return false;
+    out = std::make_unique<Estimator>(Estimator::from_framework(
+        fw.get("framework").text().c_str(), fw.get("model").text().c_str(), fw.get("mode").text().c_str(), kw));
     return true;
 }
 
@@ -1270,10 +1279,10 @@ bool mc_do(McCase &c, const Node &call, const std::string &op, const std::string
         s.model = std::make_unique<Estimator>(mojolearn::load_bytes<Estimator>(it->second.bytes));
     } else if (op == "make") {
         if (call.has("framework")) {
-            c.skip = "a framework make (the C++ adapter has no framework constructor)";
+            if (!mc_make_framework(c, call.get("framework"), call.get("construct"), s.model)) return false;
+        } else if (!mc_make(c, name, call.get("construct"), s.model)) {
             return false;
         }
-        if (!mc_make(c, name, call.get("construct"), s.model)) return false;
     } else if (op == "clone") {
         s.model = std::make_unique<Estimator>(on->clone<Estimator>());
     } else if (op == "set_params") {
@@ -1351,8 +1360,7 @@ bool mc_files(McCase &c, const Node &files) {
     return true;
 }
 
-/// [mc_word_known]: the version-2 words this runner implements (tools/ops/conformance_cases.py V2_WORDS: every one;
-/// `framework` is known and SKIPPED, the reason in mc_do)
+/// [mc_word_known]: the version-2 words this runner implements (tools/ops/conformance_cases.py V2_WORDS: every one)
 bool mc_word_known(const std::string &word) {
     static const char *const known[] = {
         "ref", "refs", "dict", "array_value", "vector", "construct_lists", "from", "bits", "fill", "reshape",

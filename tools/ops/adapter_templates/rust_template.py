@@ -116,6 +116,8 @@ RUNTIME_NAMES = {"ArrayData", "ArrayElement", "DateTimes", "PACKAGE_VERSION", "S
                  "SharedF32",
                  # lane thin8-g1: a described method input of any element type, bfloat16 elements
                  "Bf16", "Described",
+                 # lane thin9-g1: a dict value with text values
+                 "DictValue",
                  # lane forms-c: THE TABLE X (runtime.rs; exported at the crate root by src/lib.rs)
                  "Table", "TableColumn", "CodeElement"}
 #: the methods every generated estimator struct has (a manifest method or attribute may not take one)

@@ -420,15 +420,14 @@ func Float32Value(m *Matrix[float32]) Value {
 
 // f32Descriptor is the mojolearn_strided of a Float32Value (rank 2, row-major; a one-column matrix rank 1).
 func (v Value) f32Descriptor() *C.mojolearn_strided {
-	d := &C.mojolearn_strided{dtype: C.MOJOLEARN_DTYPE_F32, rank: 2, extent0: C.int64_t(v.f32Rows),
-		extent1: C.int64_t(v.f32Cols), stride0: C.int64_t(4 * v.f32Cols), stride1: 4}
-	if v.f32Cols == 1 {
-		d.rank, d.extent1, d.stride0, d.stride1 = 1, 0, 4, 0
-	}
+	var data unsafe.Pointer
 	if len(v.f32) > 0 {
-		d.data = unsafe.Pointer(unsafe.SliceData(v.f32))
+		data = unsafe.Pointer(unsafe.SliceData(v.f32))
 	}
-	return d
+	if v.f32Cols == 1 {
+		return describe(data, C.MOJOLEARN_DTYPE_F32, 0, int64(v.f32Rows))
+	}
+	return describe(data, C.MOJOLEARN_DTYPE_F32, 0, int64(v.f32Rows), int64(v.f32Cols))
 }
 
 // lentAddr is the first element of the buffer a lent value borrows (the pin's target), or nil.

@@ -158,7 +158,9 @@ MODEL_MEMBERS = {
     "held", "held_", "held_block", "param_attribute", "dict_attribute", "optional_attribute",
     "call_admit", "call_sparse",
     # adapters4: another model's held arrays (G4-2), a rows output in the core's dtype (G4-4)
-    "held_of", "call_rows_any"}
+    "held_of", "call_rows_any",
+    # lane thin9-g1: the attribute setter over mojolearn_estimator_set_attribute (api-fix: 19 assignable attributes)
+    "set_attribute"}
 # Names every generated scope keeps free: a member or field of one of these names would hide the type or namespace the
 # generated declarations after it name (std::optional<Value> ...)
 SCOPE_RESERVED = RUNTIME_NAMES | {"std", "mojolearn"}

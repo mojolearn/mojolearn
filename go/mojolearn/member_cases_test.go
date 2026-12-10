@@ -18,10 +18,9 @@
 // is Boolean (Go's bool form) and matches the dtype words BOOL and U8; a rank-0 number of a RESULT is a *Tensor of
 // Shape() [] (lane thin8-g1); the `result` call answers the models of Model.Estimators: its field `<name>` holds their
 // state handles and "family" their families; a get_param's `handle` reads 0 (the read asks no handle); a ctor make
-// ("SCVI.load") is made by NewModel and its state handed to a model of the class the core answers (answeredModel). A
-// case using `framework` is SKIPPED by name (the Go package has no framework constructor:
-// mojolearn_estimator_new_framework is R's parsnip front door), as is a fit stating a classes COUNT above 0 (class
-// codes, the C form: the Go fit passes MOJOLEARN_CLASSES_GIVEN, -2, the word every runtime passes).
+// ("SCVI.load") is made by NewModel and its state handed to a model of the class the core answers (answeredModel); a
+// `framework` make is NewFramework (lane thin9-g1: was SKIPPED). A fit stating a classes COUNT above 0 is SKIPPED by
+// name (class codes, the C form: the Go fit passes MOJOLEARN_CLASSES_GIVEN, -2, the word every runtime passes).
 //
 // OWNERSHIP: every model a case makes, loads, clones or takes is closed at the case's end; every input array is kept
 // referenced to the case's end (the header's BORROWED INPUTS rule: GCNConv's forward borrows x until its next
@@ -516,16 +515,15 @@ func (c *mcCase) dict(v caseNode) Value {
 	for k, x := range keys {
 		ks[k] = x.text()
 	}
-	d := Dict(ks, nums)
 	texts, anyText := make([]string, len(v.field("dict_texts").items)), false
 	for k, x := range v.field("dict_texts").items {
 		texts[k] = x.text()
 		anyText = anyText || x.text() != ""
 	}
 	if anyText {
-		d.text += "\x1e" + strings.Join(texts, "\x1f")
+		return MixedDict(ks, nums, texts) // lane thin9-g1: the package's own form (was this runner's text edit)
 	}
-	return d
+	return Dict(ks, nums)
 }
 
 // value is a call value {key, kind, number, integer, text, tuple, texts, integers, ref; version 2: refs, dict, array,
@@ -1852,12 +1850,21 @@ func (c *mcCase) runCall(call caseNode) {
 			c.models = append(c.models, s.model)
 		}
 	case "make":
-		if call.has("framework") {
-			c.skip = "a framework make (the Go package has no framework constructor)"
-			return
-		}
 		var m *Model
-		if m, err, ok = c.make(name, call.field("construct")); ok && err == nil {
+		if call.has("framework") {
+			// lane thin9-g1: NewFramework (was SKIPPED: no framework constructor)
+			fw := call.field("framework")
+			var opts []Option
+			if opts, ok = c.construct(call.field("construct")); ok {
+				var e Estimator
+				if e, err = NewFramework(fw.field("framework").text(), fw.field("model").text(),
+					fw.field("mode").text(), opts...); err == nil {
+					m = e.base()
+					c.models = append(c.models, m)
+					s = &mcSlot{model: m}
+				}
+			}
+		} else if m, err, ok = c.make(name, call.field("construct")); ok && err == nil {
 			s = &mcSlot{model: m}
 		}
 	case "clone":
@@ -1929,7 +1936,7 @@ func (c *mcCase) files(files caseNode) bool {
 }
 
 // mcWords are the version-2 words this runner implements [mc_word_known] (tools/ops/conformance_cases.py V2_WORDS: every
-// one; `framework` is known and SKIPPED, its reason in runCall)
+// one)
 var mcWords = map[string]bool{
 	"ref": true, "refs": true, "dict": true, "array_value": true, "vector": true, "construct_lists": true, "from": true,
 	"bits": true, "fill": true, "reshape": true, "function": true, "result": true, "states": true,

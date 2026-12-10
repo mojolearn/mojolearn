@@ -140,13 +140,18 @@ RUNTIME_NAMES = {
     "bound", "wrapAs", "restoreAs", "loadAs", "loadFileAs", "infoByClass", "infoByClassOnce",
     # lane thin8-g1: the "@present" read of a function's RESULT
     "presentOf",
+    # lane thin9-g1: the one text-buffer reader, the one warning reader, the one array description, an import
+    # refusal's problems, a framework's model, a dict with text values
+    "answerBytes", "readWarnings", "describe", "tensorStrided", "Problem", "NewFramework", "MixedDict",
 }
 # The methods every estimator type has from the embedded *Model (and Clone, which each type declares), and the
 # embedded field itself: a generated method or accessor of the same name would hide or clash with it.
 MODEL_MEMBERS = {"Model", "Close", "Digest", "TrainingDigest", "NumericModeUsed", "VendorUsed", "Warnings",
                  "Attribute", "AttributeShape", "AttributeDType", "Estimators", "WithEstimatorName", "Param", "SetParams", "Save",
                  "MarshalBinary", "WriteFile", "Clone", "EstimatorName", "base", "bind",
-                 "TypedEstimators", "CloneEstimator"}
+                 "TypedEstimators", "CloneEstimator",
+                 # lane thin9-g1: the attribute setter over mojolearn_estimator_set_attribute
+                 "SetAttribute"}
 # The language's protocol of Python's container methods (manifest "protocol", W1C-GEN section 3 (5)): Go's
 # idiomatic names (a Len method, as sort.Interface; Items for the whole sequence; At for an index, as Matrix.At;
 # Call for __call__, as Go names a function value's call).
@@ -2303,7 +2308,8 @@ def const_value(c):
             return "var", "[]int64{%s}" % ", ".join("%d" % x for x in v)
         if all(is_number(x) and math.isfinite(x) for x in v):
             return "var", "[]float64{%s}" % ", ".join(repr(float(x)) for x in v)
-        return None
+        tree = go_any(v)
+        return ("var", tree) if tree is not None else None
     if isinstance(v, dict):
         vals = list(v.values())
         if all(isinstance(x, int) and not isinstance(x, bool) for x in vals):
@@ -2313,7 +2319,36 @@ def const_value(c):
                 "%s: %s" % (go_str(k), repr(float(x))) for k, x in v.items())
         if all(isinstance(x, str) for x in vals):
             return "var", "map[string]string{%s}" % ", ".join("%s: %s" % (go_str(k), go_str(x)) for k, x in v.items())
-        return None
+        tree = go_any(v)
+        return ("var", tree) if tree is not None else None
+    return None
+
+
+def go_any(x):
+    """The Go expression of a nested or mixed constant value as `any` (lane thin9-g1, api-fix FAMILIES: rows that hold
+    a null item; was "no Go form"): nil, bool, int64, float64, string, []any, map[string]any; None when a leaf has no
+    Go form (a non-finite float, a non-text key)."""
+    if x is None:
+        return "nil"
+    if isinstance(x, bool):
+        return "true" if x else "false"
+    if isinstance(x, int):
+        return "int64(%d)" % x
+    if isinstance(x, float):
+        return "float64(%s)" % repr(x) if math.isfinite(x) else None
+    if isinstance(x, str):
+        return go_str(x)
+    if isinstance(x, list):
+        items = [go_any(i) for i in x]
+        return None if any(i is None for i in items) else "[]any{%s}" % ", ".join(items)
+    if isinstance(x, dict):
+        parts = []
+        for k, item in x.items():
+            e = go_any(item)
+            if e is None or not isinstance(k, str):
+                return None
+            parts.append("%s: %s" % (go_str(k), e))
+        return "map[string]any{%s}" % ", ".join(parts)
     return None
 
 

@@ -90,11 +90,10 @@ func NumbersColumn[T Number](data []T) TableColumn {
 
 // strided is one rank-1 descriptor over rows elements of dtype at data (element size `size` bytes).
 func strided(b *tableBuild, data unsafe.Pointer, rows int, dtype, size int64) *C.mojolearn_strided {
-	d := &C.mojolearn_strided{dtype: C.int64_t(dtype), rank: 1, extent0: C.int64_t(rows), stride0: C.int64_t(size)}
 	if data == nil {
 		data = unsafe.Pointer(&emptyCell[0])
 	}
-	d.data = b.pin(data)
+	d := describe(b.pin(data), dtype, size, int64(rows))
 	b.pin(unsafe.Pointer(d))
 	return d
 }

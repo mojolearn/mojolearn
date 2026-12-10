@@ -522,12 +522,23 @@ func TestShapes(t *testing.T) {
 // A REFUSAL'S FIELDS (core/refusal_fields.mojo; gaps-core FOR 3: UnsupportedModel's source): the trailing
 // "\n@name: value" lines leave the text and become Fields; a message's own continuation lines stay.
 func TestARefusalsFieldLinesBecomeItsFields(t *testing.T) {
-	text, fields := splitFields("UnsupportedModel: cannot import\n  op Foo\n@source: /tmp/m.onnx\n@kind: onnx")
+	text, fields, _ := splitFields("UnsupportedModel: cannot import\n  op Foo\n@source: /tmp/m.onnx\n@kind: onnx")
 	if text != "UnsupportedModel: cannot import\n  op Foo" || fields["source"] != "/tmp/m.onnx" || len(fields) != 2 {
 		t.Fatalf("splitFields: %q %v", text, fields)
 	}
-	if text, fields := splitFields("ValueError: bad"); text != "ValueError: bad" || fields != nil {
-		t.Fatalf("splitFields of a plain refusal: %q %v", text, fields)
+	if text, fields, problems := splitFields("ValueError: bad"); text != "ValueError: bad" || fields != nil || problems != nil {
+		t.Fatalf("splitFields of a plain refusal: %q %v %v", text, fields, problems)
+	}
+}
+
+// lane thin9-g1 (core10 M2): an import refusal's repeated "problem" lines become Problems in graph order (name, op
+// "" for a value, why).
+func TestAnImportRefusalsProblemsInOrder(t *testing.T) {
+	_, fields, problems := splitFields("ValueError: 2 nodes of m cannot be imported:\n  a (Foo): no kernel\n  w: no shape" +
+		"\n@problem: a\tFoo\tno kernel\n@problem: w\t\tno shape\n@source: m.onnx")
+	want := []Problem{{Name: "a", Op: "Foo", Why: "no kernel"}, {Name: "w", Op: "", Why: "no shape"}}
+	if len(problems) != 2 || problems[0] != want[0] || problems[1] != want[1] || fields["source"] != "m.onnx" {
+		t.Fatalf("problems %v fields %v", problems, fields)
 	}
 }
 
