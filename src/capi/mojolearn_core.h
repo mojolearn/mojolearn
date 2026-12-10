@@ -1336,6 +1336,11 @@ int64_t mojolearn_member_new(int64_t family, const double *params, int64_t n_par
 /* FREE: release the state. A handle that is 0 is nothing to free (returns 0). */
 int64_t mojolearn_member_free(int64_t family, int64_t state);
 
+/* HELD: *held = 1 when `state` is live, or freed by its caller while another state still holds it (its free
+ * deferred until the last holder goes); 0 once it is released (or it never was a state). Takes no state lock; any
+ * thread. */
+int64_t mojolearn_member_held(int64_t state, int64_t *held);
+
 /* The capability mask (MOJOLEARN_CAN_* bits) of the state's kind; state 0: the family's union. ABI 7: *devices
  * (bits 1 << MOJOLEARN_DEVICE_*) and *modes (bits 1 << MOJOLEARN_MODE_*) this library serves the family on (0 and 0
  * for a family it does not route; `modes` holds FAST on an identical library too, where its identical kernels

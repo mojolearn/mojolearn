@@ -1036,6 +1036,24 @@ def mojolearn_member_free(family: Int, state: Int) abi("C") -> Int:
         return _refused(String(error))
 
 
+@export
+def mojolearn_member_held(state: Int, held: Int) abi("C") -> Int:
+    """*held = 1 when `state` is a live table state or one whose free was deferred because another state holds it
+    (core/member_state_table.mojo `member_state_find_held`), 0 when its last holder's free has run (or it never was a
+    state). No lock beyond the table's own; no forward (the state table is the one process-wide table both libraries
+    read). Lane core8 (mojo-audit FOR capi-root2 3: the Mojo API's parked-pin sweep read the table itself). Once per
+    question; never in a loop of the product."""
+    if held == 0:
+        return _arguments("mojolearn_member_held: held must not be NULL")
+    var live = 1
+    try:
+        _ = member_state_find_held(state)
+    except:
+        live = 0
+    _put(held, live)
+    return CAPI_OK
+
+
 def _free(family: Int, state: Int) raises:
     """THE ONE FREE of a live handle (mojolearn_member_free; a refusal part-way through mojolearn_estimator_result).
     Lane CORE-VERIFY: the body moved, unchanged, to core/member_state_ops.mojo `member_state_free` (the core verify
