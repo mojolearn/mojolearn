@@ -3631,7 +3631,13 @@ function _function_call(f::_Function, arrays::NamedTuple, values::NamedTuple, ex
             # an ARRAY LIST (feature 9): the key once per item, in order; a named list: "<key>.<name>" per item
             items = a isa AbstractDict || a isa NamedTuple ? collect(pairs(a)) : collect(a)
             for item in items
-                if item isa Pair
+                if item === nothing
+                    # lane last-g2 (core11 R7, schema "none_item_text"): a `nothing` item goes as an entry with no data
+                    # (rank 1 of 0 elements, nothing read); the core refuses it in the list's words (waverec's
+                    # coefficients) or reads it as its spec says. (Was: refused here as no array, an adapter's words)
+                    push!(akeys, key); push!(adata, nothing); push!(aranks, 1); push!(ashapes, Int64[0])
+                    push!(adtypes, _DTYPE_F64)
+                elseif item isa Pair
                     push_array!(key in f.named ? "$key.$(first(item))" : key, last(item))
                 else
                     push_array!(key, item)

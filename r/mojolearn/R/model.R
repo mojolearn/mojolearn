@@ -2049,7 +2049,11 @@ print.mojolearn_model <- function(x, ...) {
 # integers), its shape and whether it is column-major. R is column-major: a vector is rank 1, a matrix rank 2 passed
 # as R holds it (MOJOLEARN_LAYOUT_COLUMN_MAJOR: the core reads it once, no copy here); an array of rank above 2 as R
 # holds it too (the glue's one strided descriptor; lane thin8-g2).
+# An ARRAY LIST's NULL item (`.ml_array_lists`): the glue's form "none", an entry with no data (rank 1, 0 elements)
+.ml_none_item <- structure(list(), class = "mojolearn_none_item")
+
 .ml_function_array <- function(a) {
+  if (inherits(a, "mojolearn_none_item")) return(list(NULL, 0L, FALSE, "none"))
   # lane forms-c (ABI 15): a data frame given as an array (a fit's eval_set X) is THE TABLE X (`.ml_table`; the glue's
   # form "table": rank 2, rows x cols, MOJOLEARN_X_TABLE); the core refuses a table given as any other array in words
   if (is.data.frame(a)) return(list(.ml_table(a, "an array argument"), as.integer(dim(a)), FALSE, "table"))
@@ -2266,6 +2270,9 @@ check_result_object <- function(result, ...) {
     a <- arrays[[i]]
     if (key %in% lists && is.list(a) && !is.data.frame(a)) {
       item_keys <- if (key %in% named && !is.null(names(a))) paste0(key, ".", names(a)) else rep(key, length(a))
+      # (lane last-g2, core11 R7, schema "none_item_text": a NULL item goes as an entry with no data,
+      # `.ml_function_array`'s form "none"; the core refuses it in the list's words or reads it as its spec says)
+      a <- lapply(a, function(e) if (is.null(e)) .ml_none_item else e)
       out <- c(out, stats::setNames(unname(a), item_keys))
     } else {
       out <- c(out, stats::setNames(list(a), key))

@@ -1289,7 +1289,12 @@ static void ml_arrays_of(SEXP array_keys, SEXP arrays, ml_arrays *ab) {
         for (int64_t k = 0; k < aranks[i]; k++) extents[k] = (int64_t)INTEGER(shape)[k];
         ashapes[i] = extents;
         int64_t layout = (Rf_asLogical(VECTOR_ELT(a, 2)) == TRUE && aranks[i] == 2) ? MOJOLEARN_LAYOUT_COLUMN_MAJOR : 0;
-        if (!strcmp(form, "table")) {
+        if (!strcmp(form, "none")) {
+            /* lane last-g2 (core11 R7): an ARRAY LIST's NULL item, an entry with no data (rank 1, 0 elements: nothing
+             * is read); the core refuses it in the list's words ("none_item_text") or reads it as its spec says */
+            adata[i] = NULL;
+            adtypes[i] = MOJOLEARN_DTYPE_F64;
+        } else if (!strcmp(form, "table")) {
             /* lane forms-c (ABI 15): a data frame given as an array (a fit's eval_set X): the table X's form (ml_table),
              * rank 2, rows x cols, MOJOLEARN_X_TABLE; the core refuses a table given as any other array in words */
             int64_t trows = 0, tcols = 0, tdtype = 0;
