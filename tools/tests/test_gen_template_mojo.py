@@ -490,6 +490,25 @@ def test_several_state_outputs_pass_their_names():
     assert "states_[2j + 1] (their member families)" in text
 
 
+def test_struct_helpers_are_renamed_and_a_clash_fails():
+    # lane matlab-mojo (the names rule): the struct's helpers are runtime_numeric_mode / runtime_vendor / kernel_devices
+    # / kernel_modes (CausalLM's own numeric_mode_used / vendor_used had two definitions of one signature); a core
+    # member meeting a helper fails generation
+    text = render(manifest([estimator()]))[OUT]
+    assert "    def runtime_numeric_mode(self) -> String:" in text and "    def runtime_vendor(self)" in text
+    assert "    def kernel_devices() -> List[String]:" in text and "    def kernel_modes() -> List[String]:" in text
+    assert "def numeric_mode_used(self)" not in text and "def devices()" not in text
+    clash = method("digest", "PREDICT", "result", inputs=[], call="admit", query=1, positional=[],
+                   output={"form": "result", "dtype": None, "shape": None, "role": "values"},
+                   outputs=[{"name": "value", "kind": "data", "dtype": "F64", "shape": None, "role": "values"}])
+    try:
+        render(manifest([estimator(methods=[method(), clash])]))
+    except mojo_template.NameClash as why:
+        assert "digest" in str(why)
+    else:
+        raise AssertionError("a core method named as a struct helper was generated")
+
+
 def test_dict_arrays_params_are_offered_as_the_dict_keys_and_values():
     # lane matlab-mojo (fix-cpp-args audit, owed): fit_conformalize's fit_params / predict_params (manifest
     # "dict_arrays") are offered as `<name>_keys` / `<name>_values` and sent as the DICT naming the block's entries

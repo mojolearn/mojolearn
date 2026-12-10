@@ -40,8 +40,8 @@ from adapter_templates import plan
 LANG = "mojo"
 
 #: THE COMPACT GENERATED FORM (docs/plans/WAITING_ON_2026-12-09.md section 1c, eighth item; lane thin6-g3): OFF. When
-#: True, the methods every generated estimator struct repeats (clone, digest, training_digest, numeric_mode_used,
-#: vendor_used; load and save where the model file serves the class) are written ONCE as default methods of two traits
+#: True, the methods every generated estimator struct repeats (clone, digest, training_digest, runtime_numeric_mode,
+#: runtime_vendor; load and save where the model file serves the class) are written ONCE as default methods of two traits
 #: (`COMPACT_TRAITS`: MojolearnModel, MojolearnModelFile) and each struct adopts one and writes only its accessor
 #: `core_member` (and, for a model-file class, `class_name`). Same public names and signatures. The orchestrator turns
 #: it on only after src/mojo_api/tests/trait_default_trial.mojo compiles and prints its two lines in the compile round
@@ -78,11 +78,11 @@ COMPACT_TRAITS = [
     '        """The training digest (64 lowercase hex digits over the training records)."""',
     "        return self.core_member().training_digest()",
     "",
-    "    def numeric_mode_used(self) -> String:",
+    "    def runtime_numeric_mode(self) -> String:",
     '        """Python\'s numeric_mode_used(): "identical" or "fast"."""',
     "        return member_used_mode_name(self.core_member().used()[2])",
     "",
-    "    def vendor_used(self) raises -> String:",
+    "    def runtime_vendor(self) raises -> String:",
     '        """Python\'s vendor_used(): "cpu", "metal", "cuda" or "hip"."""',
     "        return member_used_vendor_name(self.core_member().used()[1])",
     "",
@@ -1539,6 +1539,40 @@ def admit_method_text(m):
     return ["    def %s(mut self%s) raises -> NamedOutputs:" % (name, sig), doc] + body
 
 
+class NameClash(Exception):
+    """A core member's Mojo name that meets a helper the template writes into every struct (STRUCT_HELPERS): generation
+    FAILS (lane matlab-mojo, the names rule, as Rust's and Go's NameClash; not a ValueError, so no caller turns it into
+    a LEFT line): the helper is renamed in this template, never the core's member left out or suffixed."""
+
+
+#: THE HELPERS EVERY GENERATED STRUCT HAS (lane matlab-mojo): the field `member` and the methods of no argument but
+#: self that the template writes beside the core's members (a core member of one of these names would be a second
+#: definition of one signature: CausalLM's numeric_mode_used / vendor_used and DistributedIVFIndex's `devices` were,
+#: before the helpers were renamed runtime_numeric_mode / runtime_vendor / kernel_devices / kernel_modes). The static
+#: `load(bytes)` and `with_arrays(...)` take arguments of their own: a core constructor of that name (Sequential.load)
+#: is an overload of other argument types, not a second definition.
+STRUCT_HELPERS = frozenset({"member", "core_member", "class_name", "clone", "classes_text", "digest", "training_digest",
+                            "runtime_numeric_mode", "runtime_vendor", "save", "kernel_devices", "kernel_modes"})
+
+
+def struct_names_check(e, ctors):
+    """Raise NameClash when a core member of estimator plan `e` (its offered, named, iterated and admit methods, its
+    offered attributes, its named constructors `ctors` [(entry, method)]) has the Mojo name of a STRUCT_HELPERS helper,
+    naming both sides. Once per struct at generation."""
+    own = [(method_ident(m), m["name"]) for m in e["offered_methods"]]
+    own += [(method_ident(m), m["name"]) for m in e.get("named_methods", []) + e.get("admit_methods", [])]
+    own += [(method_ident(m), m["name"]) for m, _, _, _ in e.get("iterated_methods", [])]
+    own += [(mojo_name(a["name"], "attribute"), a["name"]) for a in e["offered_attributes"]]
+    own += [(mojo_name(method, "method"), method) for _, method in ctors]
+    # (`save` is written only where the model file serves the class: Program.save, SCVI.save keep their core name)
+    helpers = STRUCT_HELPERS if e["model_file"] is not False else STRUCT_HELPERS - {"save"}
+    for emitted, core in own:
+        if emitted in helpers:
+            raise NameClash("mojo_template: %s's core member %s would be the Mojo name %s, the helper every generated "
+                            "struct has: rename the helper in this template (the names rule)" % (e["name"], core,
+                                                                                                   emitted))
+
+
 def mojo_offered(plans):
     """The shared offer (plan.offered_plans), less the methods Mojo has no form for (mojo_reason), plus the parts of
     offered methods and the attributes it leaves out: (estimators, left). ABI 10 (lane A3-R): a method the shared offer
@@ -1909,6 +1943,7 @@ def render(manifest, conformance, function_conformance=None):
         attrs = {a["name"]: a for a in e["attributes"]}
         # (lane adapter-names: the struct's Mojo name, mojo_name of kind estimator; strings keep the class name)
         sname = mojo_name(e["name"], "estimator")
+        struct_names_check(e, constructors.get(e["name"], []))
         struct_doc = e["doc"].rstrip(".") + ("" if sname == e["name"] else ". " + names.renamed_doc(e["name"]))
         # (COMPACT_COMMON: the struct adopts the trait that writes its common methods once)
         adopts = (("MojolearnModelFile, " if e["model_file"] is not False else "MojolearnModel, ")
@@ -2055,22 +2090,26 @@ def render(manifest, conformance, function_conformance=None):
                 "        return self.member.training_digest()",
                 # (audit-a3-r: the core's ONE word tables, core/member_used.mojo over core/device_route.mojo, not a
                 # second copy here: audit P3-F9 removed the last one)
-                "", "    def numeric_mode_used(self) -> String:",
+                # (lane matlab-mojo, the names rule as Rust / Go: was numeric_mode_used / vendor_used, CausalLM's and
+                # ParallelCausalLM's own core methods, which then had two definitions of one signature in their struct)
+                "", "    def runtime_numeric_mode(self) -> String:",
                 '        """Python\'s numeric_mode_used(): "identical" or "fast"."""',
                 "        return member_used_mode_name(self.member.used()[2])",
-                "", "    def vendor_used(self) raises -> String:",
+                "", "    def runtime_vendor(self) raises -> String:",
                 '        """Python\'s vendor_used(): "cpu", "metal", "cuda" or "hip"."""',
                 "        return member_used_vendor_name(self.member.used()[1])"]
         if e["model_file"] is not False and not COMPACT_COMMON:
             out += ["", "    def save(self) raises -> List[UInt8]:",
                     '        """The model file\'s bytes (the Python package\'s format); `load` reads them back."""',
                     "        return self.member.save()"]
-        out += ["", "    @staticmethod", "    def devices() -> List[String]:",
+        # (lane matlab-mojo, the names rule as Rust: was devices / modes, the name of DistributedIVFIndex's and
+        # ParallelByteLanguageModelTrainer's own `devices` attribute, whose accessor then met this static method)
+        out += ["", "    @staticmethod", "    def kernel_devices() -> List[String]:",
                 '        """The devices this estimator\'s family has kernels for (the manifest\'s); a binary runs one '
                 'column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target\'s GPU."""',
                 "        var names: List[String] = [%s]" % ", ".join(json.dumps(d) for d in e["devices"]),
                 "        return names^",
-                "", "    @staticmethod", "    def modes() -> List[String]:",
+                "", "    @staticmethod", "    def kernel_modes() -> List[String]:",
                 '        """The numeric modes its family has kernels for (the manifest\'s); a binary runs its compiled '
                 'mode."""',
                 "        var names: List[String] = [%s]" % ", ".join(json.dumps(m) for m in e["modes"]),
