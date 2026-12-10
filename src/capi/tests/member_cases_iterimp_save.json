@@ -1,0 +1,56 @@
+{
+  "source": "lane iterimp-save (2026-12-10): a fitted IterativeImputer saved by the core (core/member_meta_archive.mojo module note THE ITERATIVEIMPUTER; x_prep/meta_iterimp_owner.mojo section THE SAVE) and loaded back transforms to the saved state's words: a supplied estimator that is not the default (its step states saved through their own walk), the built-in ridge with sample_posterior and n_nearest_features (its packed step and posterior words, neighbour draws, generator word and posterior step), and a save of a loaded state. The data are the 10 x 3 of capi/tests/smoke_p3select.h sel_iterimp_case (x0 = i + 1, x1 = 7 i mod 5, x2 = x0 + x1; NaN at (1, 0), (4, 2), (7, 2)). Every expected answer is the library's own (same_as), nothing computed here.",
+  "note": "The state blob (mojolearn_state_save, every adapter's pickle) wraps the same model file bytes (core/member_meta_archive.mojo meta_state_bytes); its round trip is the native check checks/native_tests/iterimp_save_check.mojo.",
+  "cases": [
+    {"name": "iterimp_save_supplied_ridge",
+     "fixture": "IterativeImputer(estimator = a Ridge state, max_iter 3, random_state 0) fitted on the 10 x 3: transform; the save is 'mojolearn-meta-1'; the loaded state, and the state loaded from its own save, transform to the same words; n_iter_ and n_features_in_ read the same",
+     "calls": [
+       {"make": {"estimator": "Ridge"}, "as": "$r"},
+       {"make": {"estimator": "IterativeImputer", "construct": [{"param": "estimator", "ref": "$r"}, {"param": "max_iter", "kind": "int", "value": 3}, {"param": "random_state", "kind": "int", "value": 0}]}, "as": "$imp"},
+       {"method": "fit", "on": "$imp", "arrays": [{"key": "X", "dtype": "F32", "rows": 10, "cols": 3, "data": [1, 0, 1, "nan", 2, 4, 3, 4, 7, 4, 1, 5, 5, 3, "nan", 6, 0, 6, 7, 2, 9, 8, 4, "nan", 9, 1, 10, 10, 3, 13]}]},
+       {"method": "transform", "on": "$imp", "as": "$t0", "arrays": [{"key": "X", "dtype": "F32", "rows": 10, "cols": 3, "data": [1, 0, 1, "nan", 2, 4, 3, 4, 7, 4, 1, 5, 5, 3, "nan", 6, 0, 6, 7, 2, 9, 8, 4, "nan", 9, 1, 10, 10, 3, 13]}],
+        "expect": [{"shape": [10, 3]}, {"finite": true}]},
+       {"attribute": "n_iter_", "on": "$imp", "as": "$n0"},
+       {"save": true, "on": "$imp", "as": "$blob", "expect": [{"of": "format", "text": "mojolearn-meta-1"}, {"of": "length", "range": [33, "inf"]}]},
+       {"load": "$blob", "estimator": "IterativeImputer", "as": "$l"},
+       {"method": "transform", "on": "$l", "arrays": [{"key": "X", "dtype": "F32", "rows": 10, "cols": 3, "data": [1, 0, 1, "nan", 2, 4, 3, 4, 7, 4, 1, 5, 5, 3, "nan", 6, 0, 6, 7, 2, 9, 8, 4, "nan", 9, 1, 10, 10, 3, 13]}],
+        "expect": [{"same_as": "$t0"}]},
+       {"attribute": "n_iter_", "on": "$l", "expect": [{"same_as": "$n0"}]},
+       {"attribute": "n_features_in_", "on": "$l", "expect": [{"values": [3]}]},
+       {"save": true, "on": "$l", "as": "$blob2", "expect": [{"of": "format", "text": "mojolearn-meta-1"}]},
+       {"load": "$blob2", "estimator": "IterativeImputer", "as": "$l2"},
+       {"method": "transform", "on": "$l2", "arrays": [{"key": "X", "dtype": "F32", "rows": 10, "cols": 3, "data": [1, 0, 1, "nan", 2, 4, 3, 4, 7, 4, 1, 5, 5, 3, "nan", 6, 0, 6, 7, 2, 9, 8, 4, "nan", 9, 1, 10, 10, 3, 13]}],
+        "expect": [{"same_as": "$t0"}]}
+     ]},
+    {"name": "iterimp_save_supplied_bayesian_ridge_posterior",
+     "fixture": "IterativeImputer(estimator = a BayesianRidge state, sample_posterior True, max_iter 2, random_state 5) fitted on the 10 x 3 and SAVED BEFORE ITS FIRST TRANSFORM: the loaded state's first transform draws what the saved state's first transform drew (the generator word travels as it was at the save)",
+     "calls": [
+       {"make": {"estimator": "BayesianRidge"}, "as": "$br"},
+       {"make": {"estimator": "IterativeImputer", "construct": [{"param": "estimator", "ref": "$br"}, {"param": "sample_posterior", "kind": "bool", "value": true}, {"param": "max_iter", "kind": "int", "value": 2}, {"param": "random_state", "kind": "int", "value": 5}]}, "as": "$imp"},
+       {"method": "fit", "on": "$imp", "arrays": [{"key": "X", "dtype": "F32", "rows": 10, "cols": 3, "data": [1, 0, 1, "nan", 2, 4, 3, 4, 7, 4, 1, 5, 5, 3, "nan", 6, 0, 6, 7, 2, 9, 8, 4, "nan", 9, 1, 10, 10, 3, 13]}]},
+       {"save": true, "on": "$imp", "as": "$blob", "expect": [{"of": "format", "text": "mojolearn-meta-1"}]},
+       {"method": "transform", "on": "$imp", "as": "$t0", "arrays": [{"key": "X", "dtype": "F32", "rows": 10, "cols": 3, "data": [1, 0, 1, "nan", 2, 4, 3, 4, 7, 4, 1, 5, 5, 3, "nan", 6, 0, 6, 7, 2, 9, 8, 4, "nan", 9, 1, 10, 10, 3, 13]}],
+        "expect": [{"shape": [10, 3]}, {"finite": true}]},
+       {"load": "$blob", "estimator": "IterativeImputer", "as": "$l"},
+       {"method": "transform", "on": "$l", "arrays": [{"key": "X", "dtype": "F32", "rows": 10, "cols": 3, "data": [1, 0, 1, "nan", 2, 4, 3, 4, 7, 4, 1, 5, 5, 3, "nan", 6, 0, 6, 7, 2, 9, 8, 4, "nan", 9, 1, 10, 10, 3, 13]}],
+        "expect": [{"same_as": "$t0"}]}
+     ]},
+    {"name": "iterimp_save_ridge_posterior_nearest",
+     "fixture": "IterativeImputer(sample_posterior True, n_nearest_features 2, max_iter 2, random_state 7) (the built-in Bayesian ridge) fitted on the 10 x 3 and saved before its first transform: the loaded state's first transform equals the saved state's first transform; a second save after that transform, loaded, equals the saved state's SECOND transform (the posterior step and generator word as they were at that save)",
+     "calls": [
+       {"make": {"estimator": "IterativeImputer", "construct": [{"param": "sample_posterior", "kind": "bool", "value": true}, {"param": "n_nearest_features", "kind": "int", "value": 2}, {"param": "max_iter", "kind": "int", "value": 2}, {"param": "random_state", "kind": "int", "value": 7}]}, "as": "$imp"},
+       {"method": "fit", "on": "$imp", "arrays": [{"key": "X", "dtype": "F32", "rows": 10, "cols": 3, "data": [1, 0, 1, "nan", 2, 4, 3, 4, 7, 4, 1, 5, 5, 3, "nan", 6, 0, 6, 7, 2, 9, 8, 4, "nan", 9, 1, 10, 10, 3, 13]}]},
+       {"save": true, "on": "$imp", "as": "$blob", "expect": [{"of": "format", "text": "mojolearn-meta-1"}]},
+       {"method": "transform", "on": "$imp", "as": "$t0", "arrays": [{"key": "X", "dtype": "F32", "rows": 10, "cols": 3, "data": [1, 0, 1, "nan", 2, 4, 3, 4, 7, 4, 1, 5, 5, 3, "nan", 6, 0, 6, 7, 2, 9, 8, 4, "nan", 9, 1, 10, 10, 3, 13]}],
+        "expect": [{"shape": [10, 3]}, {"finite": true}]},
+       {"save": true, "on": "$imp", "as": "$blob1", "expect": [{"of": "format", "text": "mojolearn-meta-1"}]},
+       {"method": "transform", "on": "$imp", "as": "$t1", "arrays": [{"key": "X", "dtype": "F32", "rows": 10, "cols": 3, "data": [1, 0, 1, "nan", 2, 4, 3, 4, 7, 4, 1, 5, 5, 3, "nan", 6, 0, 6, 7, 2, 9, 8, 4, "nan", 9, 1, 10, 10, 3, 13]}]},
+       {"load": "$blob", "estimator": "IterativeImputer", "as": "$l"},
+       {"method": "transform", "on": "$l", "arrays": [{"key": "X", "dtype": "F32", "rows": 10, "cols": 3, "data": [1, 0, 1, "nan", 2, 4, 3, 4, 7, 4, 1, 5, 5, 3, "nan", 6, 0, 6, 7, 2, 9, 8, 4, "nan", 9, 1, 10, 10, 3, 13]}],
+        "expect": [{"same_as": "$t0"}]},
+       {"load": "$blob1", "estimator": "IterativeImputer", "as": "$l1"},
+       {"method": "transform", "on": "$l1", "arrays": [{"key": "X", "dtype": "F32", "rows": 10, "cols": 3, "data": [1, 0, 1, "nan", 2, 4, 3, 4, 7, 4, 1, 5, 5, 3, "nan", 6, 0, 6, 7, 2, 9, 8, 4, "nan", 9, 1, 10, 10, 3, 13]}],
+        "expect": [{"same_as": "$t1"}]}
+     ]}
+  ]
+}
