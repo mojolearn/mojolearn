@@ -35,6 +35,7 @@ from core.native_json_value import (
     json_write,
 )
 from autograd.import_reader import onnx_info, onnx_buffers
+from autograd.import_reader import DT_F32, DT_F16, DT_BF16, DT_F64, DT_I64, DT_I32, DT_BOOL  # the words' dtypes
 
 #: autograd/import_reader.mojo ONNX_READ_MAGIC / ONNX_READ_VERSION (the door's `_header` :51)
 comptime _MAGIC = 0x4f4e5852
@@ -57,22 +58,26 @@ struct GraphBlocks(Movable):
 
 
 def onnx_dtype_name(code: Int) raises -> String:
-    """importers/_graph.py ONNX_DTYPE (the door indexes that dict: a code outside it is Python's KeyError)."""
-    if code == 1:
+    """The dtype name of a metadata word. The word is the READER's IR dtype (autograd/import_reader.mojo's layout:
+    "dtype: 0 f32, 1 f16, 2 bf16, 3 f64, 4 i64, 5 i32, 6 bool"; `ir_dtype` already mapped the file's ONNX code), which
+    the old reader door indexed its dtype names by (216b2387dc bindings/autograd_reader_frontend_pyapi_door.mojo:91
+    `k_dtypes[c.take()]`). Lane fix-round2b: this read the word as an ONNX TensorProto code, so every float32 value
+    (IR 0) was refused "KeyError: 0" (identity.cover2.onnx-read.import) and the other dtypes were misnamed."""
+    if code == DT_F32:
         return "f32"
-    if code == 10:
+    if code == DT_F16:
         return "f16"
-    if code == 16:
+    if code == DT_BF16:
         return "bf16"
-    if code == 11:
+    if code == DT_F64:
         return "f64"
-    if code == 7:
+    if code == DT_I64:
         return "i64"
-    if code == 6:
+    if code == DT_I32:
         return "i32"
-    if code == 9:
+    if code == DT_BOOL:
         return "bool"
-    raise Error("KeyError: " + String(code))
+    raise Error("RuntimeError: ONNX reader metadata names dtype " + String(code) + ", which is not a reader dtype")
 
 
 struct _Cursor(Movable):
