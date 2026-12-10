@@ -1714,8 +1714,22 @@ def _named_states(n: Int, kinds: Int, integers: Int, handles: Int, mut named: Li
                     var src = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=at)
                     for k in range(count):  # small-loop(the handles of one list value)
                         named.append(Int(src[k]))
-        elif kind == CAPI_VALUE_TENSORS or kind == CAPI_VALUE_TREE:
-            cross = True  # (a session's tensors, a nested value that may carry handles: the process lock)
+        elif kind == CAPI_VALUE_TREE:
+            cross = True  # (a nested value that may carry handles: the process lock)
+            # lane core-audit2: a TREE's ESTIMATOR nodes name states too (a grid of Sequentials, a dict holding a
+            # Generator): their handles join `named`, so a STATE_LOCKED state reached through a TREE is locked as one
+            # given as an ESTIMATOR value (before, only the process lock was taken and that state's own one-state calls,
+            # which take only its own lock, ran beside the reader). One scan of the node words, only for a TREE value
+            if handles != 0 and integers != 0:
+                var t_n = Int(integer_words[i])
+                var t_at = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=handles)[i]
+                if t_at != 0 and t_n > 0 and t_n <= 16777216:  # (the decode's bound; it refuses the rest in words)
+                    var w = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=t_at)
+                    for k in range(t_n):  # small-loop(the nodes of one caller's nested value, once per call)
+                        if (Int(w[2 * k]) & 255) == SCHEMA_VALUE_ESTIMATOR:
+                            named.append(Int(w[2 * k + 1]))
+        elif kind == CAPI_VALUE_TENSORS:
+            cross = True  # (a session's tensors: the process lock)
     return cross
 
 
@@ -4348,6 +4362,17 @@ def _new_named(name: Int, n: Int, keys: Int, kinds: Int, numbers: Int, integers:
         var index = _estimator_index(name)
         ref e = schema_estimator_ref(index)[]
         lock = ProcessLockHold(process_lock_if(e.family == MEMBER_FAMILY_ENSEMBLE))  # one compare otherwise
+        if takes_handles:
+            # lane core-audit2: a construction given a state of a MEMBER_STATE_LOCKED kind (a Pipeline given a Sequential,
+            # a search given a Generator) reads its record below (`_c_named` copies its settings) while that state's own
+            # calls take only its own lock: the process lock first (a META's, taken above) then those states' own
+            # locks, as a function call given one takes them (`_named_state_locks`; its docstring named this case, no
+            # construction applied it). One kind compare per value; a lookup per named handle only
+            var named = List[Int]()
+            if _named_states(n, kinds, integers, handles, named) and _names_state_locked(named):
+                if e.family != MEMBER_FAMILY_ENSEMBLE:
+                    lock = ProcessLockHold(process_lock_at())
+                _add_state_locks(named^, lock)
         # ABI 8 (spec C27, C31): a c_pending estimator and an unrouted family are refused before anything else
         var first = member_host_named_refusal(e)
         if first.byte_length() > 0:
@@ -5382,6 +5407,26 @@ def _estimator_set_params_locked(state: Int, n: Int, keys: Int, kinds: Int, numb
             foreign_ok = own[].library == MEMBER_STATE_LIBRARY and own[].family == MEMBER_FAMILY_ENSEMBLE
         except:
             pass  # a stale handle: refused below in the entry's words
+    # lane core-audit2: THE LOCKS BEFORE THE VALUES ARE DECODED (`_c_named` reads the named estimators' records), as
+    # mojolearn_member_call_named takes them (`_call_locks`, "before any value is decoded"); a forwarded set_params
+    # takes them in the library that runs it. The process lock is taken FIRST, always, for a META state (its
+    # admission is made again: the nested kinds' NEW runs whatever its mask said before) and for a MEMBER_STATE_LOCKED
+    # state (a set_params may move it to another library: that library's restore takes the process lock, which must
+    # never be taken after a state lock), then the own lock of every named STATE_LOCKED state, the receiver's
+    # included, in ascending handle order; every other kind: `_call_locks`. Once per set_params
+    try:
+        var pre = member_state_find(state)
+        if not column_forward_owned(pre[].library):
+            if pre[].family == MEMBER_FAMILY_ENSEMBLE or (pre[].record.mask & MEMBER_STATE_LOCKED) != 0:
+                lock = ProcessLockHold(pre[].process_lock, 0)  # (mask 0: taken)
+                var named = List[Int]()
+                _ = _named_states(n, kinds, integers, handles, named)
+                named.append(state)
+                _add_state_locks(named^, lock)
+            else:
+                _call_locks(pre, state, n, kinds, integers, handles, lock)
+    except:
+        pass  # a stale handle: refused below in the entry's words (nothing taken)
     var given = _c_named(n, keys, kinds, numbers, integers, texts, tuples, handles, True, List[String](),
                          "mojolearn_estimator_set_params", lends=True,  # a construction: LENT arrays are views
                          foreign_ok=foreign_ok)
@@ -5413,14 +5458,7 @@ def _estimator_set_params_locked(state: Int, n: Int, keys: Int, kinds: Int, numb
                 return _set_params_home(state, entry[].family, entry[].library, n, keys, kinds, numbers, integers,
                                         texts, tuples, handles)
             return column_call9(address, state, n, keys, kinds, numbers, integers, texts, tuples, handles)
-        # the process lock: the state's rule, and always for a META state (its admission is made again: the nested
-        # kinds' NEW runs whatever its mask said before)
-        if entry[].family == MEMBER_FAMILY_ENSEMBLE:
-            lock = ProcessLockHold(entry[].process_lock, 0)
-        else:
-            # lane core10 (item 5): a STATE_LOCKED kind's set_params as its calls (`_call_locks`); the process lock
-            # rule for every other kind, as before
-            _call_locks(entry, state, n, kinds, integers, handles, lock)
+        # (the locks: taken above, before the values were decoded; lane core-audit2)
         if entry[].index_base != 0 and entry[].record.named():
             # lane core9 (thin8-g2 FOR core9 1): a 1-based state's set_params takes its position params in that base,
             # as its construction did ("__index_base__"): no adapter marks a position param MOJOLEARN_VALUE_BASE1.
@@ -6013,6 +6051,15 @@ def _estimator_grid_locked(state: Int, grid: Int, key: Int, n: Int, kinds: Int, 
         var order = List[String](capacity=max(n, 0))
         for _ in range(n):  # small-loop(the candidates of one grid entry: each named by the key)
             order.append(wanted.copy())
+        # lane core-audit2: the locks BEFORE the candidates are decoded (`_c_named` reads a candidate estimator's record:
+        # a grid of Sequentials), by the call rule (`_call_locks`: the search's own rule, plus the process lock and every
+        # named STATE_LOCKED candidate's own lock); a forwarded grid entry takes them in the library that runs it
+        try:
+            var pre = member_state_find(state)
+            if not column_forward_owned(pre[].library):
+                _call_locks(pre, state, n, kinds, integers, handles, lock)
+        except:
+            pass  # a stale handle: refused below in the entry's words (nothing taken)
         var given = _c_named(n, 0, kinds, numbers, integers, texts, tuples, handles, True, order,
                              "mojolearn_estimator_grid")
         if given.refusal.byte_length() > 0:
@@ -6029,7 +6076,6 @@ def _estimator_grid_locked(state: Int, grid: Int, key: Int, n: Int, kinds: Int, 
                 var address = _fwd(_FW_GRID, "mojolearn_estimator_grid", entry[].library)  # first: a refusal frees them once
                 _free_made_all(given)  # this library's decoding's folds splitters (the CPU library makes its own)
                 return column_call10(address, state, grid, key, n, kinds, numbers, integers, texts, tuples, handles)
-            lock = ProcessLockHold(entry[].process_lock, entry[].record.mask, entry[].state_lock)
             member_host_grid(entry[].record, grid, wanted, given.values)
         except error:
             _free_made_all(given)  # (lane wiring-core) a refused entry: nothing names its folds splitters
