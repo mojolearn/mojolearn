@@ -66,7 +66,9 @@ jobs:
         uses: actions/cache@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
         with:
           path: ${{ runner.temp }}/toolchains
-          key: adapter-toolchains-${{ matrix.adapter }}-${{ hashFiles('lean/lean-toolchain', 'rust/Cargo.toml', 'go/mojolearn/go.mod', 'julia/Mojolearn.jl/Project.toml') }}
+          # (audit cicd-eval: the script's pinned Go / Julia / Rust versions are in the key too; the script also keeps
+          # each toolchain in a directory named by its version, so a prefix-restored older cache is never run)
+          key: adapter-toolchains-${{ matrix.adapter }}-${{ hashFiles('lean/lean-toolchain', 'rust/Cargo.toml', 'go/mojolearn/go.mod', 'julia/Mojolearn.jl/Project.toml', 'tools/ops/adapter_tests_job.sh') }}
           restore-keys: adapter-toolchains-${{ matrix.adapter }}-
       - name: Fetch the build's C library (sha256 checked)
         env:
@@ -83,6 +85,8 @@ jobs:
           echo "AT_LIB_DIR=$dir" >> "$GITHUB_ENV"
           echo "AT_RUNTIME_LIB_DIR=$dir" >> "$GITHUB_ENV"
       - name: The ${{ matrix.adapter }} adapter's own tests (tools/ops/adapter_tests_job.sh)
+        # (audit cicd-eval: the adapter name reaches the script through the environment only; it came from a dispatch
+        # input, and was also spliced into the script text below)
         env:
           AT_ADAPTERS: ${{ matrix.adapter }}
           AT_BLOCKING: ${{ inputs.blocking }}
@@ -91,12 +95,13 @@ jobs:
           MOJOLEARN_RESULTS_DIR: ${{ runner.temp }}/adapter-out
           CPU_CHECKS_HOME: ${{ runner.temp }}/cpu-checks
         run: |
+          case "$AT_ADAPTERS" in *[!a-z]*|"") echo "adapter name '$AT_ADAPTERS' is not one word"; exit 2 ;; esac
           rc=0   # `bash -eo pipefail`: capture the rc, so the summary always prints
           bash tools/ops/adapter_tests_job.sh > "$RUNNER_TEMP/adapter.log" 2>&1 || rc=$?
           tail -n 30 "$RUNNER_TEMP/adapter.log"
           cp "$RUNNER_TEMP/adapter.log" "$RUNNER_TEMP/adapter-out/" 2> /dev/null || true
           # reporting (blocking 0): the job is still red when its adapter is, so the run page shows which
-          if [ "$rc" -eq 0 ] && ! grep -q '^- ${{ matrix.adapter }}: green' "$RUNNER_TEMP/adapter-out/SUMMARY.md" 2> /dev/null; then
+          if [ "$rc" -eq 0 ] && ! grep -q "^- $AT_ADAPTERS: green" "$RUNNER_TEMP/adapter-out/SUMMARY.md" 2> /dev/null; then
             rc=1
           fi
           exit "$rc"
