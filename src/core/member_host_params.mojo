@@ -78,6 +78,7 @@ from core.seam_meta import (
 from core.meta_words import (
     MetaNested, META_BLOCK_NESTED, META_EXPORT_RELEASE, META_ITERIMP, meta_admit_search_serves,
 )
+from core.member_held_block import MEMBER_BLOCK_HELD  # audit iterimp-save: a conformal class's carried held states
 from core.member_host_door import (
     MemberNamed, member_host_new_named, member_host_new_admitted, member_host_nested_fit, member_host_names,
     member_host_set_params_refusal,
@@ -775,10 +776,25 @@ def _set_plain(mut plan: MemberPlan, mut state: Int, mut record: MemberSchemaRec
             var words = ("NotImplementedError: mojolearn core C API: set_params of a fitted " + record.name
                 + " cannot carry its fit into the new parameters (" + String(error) + "); the new parameters take "
                 + "effect at the next fit, which fits again")
+            _carry_release(plan, state, made.plan, made.state)  # lane iterimp-save: the old state's nested states back
             _free_made(made)  # a carry refused part-way may have imported some blocks: the waiting state is made anew
             var waiting = _made_with_grids(record.index, merged_keys, merged_values, grid_keys, grid_values)
             _wait(record, waiting^, words^, len(grid_keys) > 0, cv_given)
             return
+        # what the fit kept beside the blocks: its labels and fitted shape (and its call-stage refusal). Audit
+        # iterimp-save: done BEFORE the old state lets go of its nested states, so a raise here hands them back from the
+        # new state before it is freed (one owner, the old state, which keeps its fit); was after the release, where a
+        # raise left the new state (never freed) the only owner of what the caller's old state still transforms with
+        try:
+            made.record.labels = record.labels.copy()
+            made.record.fitted_shape = record.fitted_shape.copy()
+            made.record.call_refusal = record.call_refusal.copy()
+            made.record.fitted = True
+            _keep_available(made.record, record)
+        except error:
+            _carry_release(plan, state, made.plan, made.state)
+            _free_made(made)
+            raise error^
         if plan.family == MEMBER_FAMILY_ENSEMBLE and plan.kind != META_ITERIMP:
             # the carried nested states are the new state's now: the old state lets go of them (META_EXPORT_RELEASE,
             # THE NESTED ADOPTION) so its FREE below does not free them (lane META-SAVE)
@@ -789,12 +805,22 @@ def _set_plain(mut plan: MemberPlan, mut state: Int, mut record: MemberSchemaRec
                 release.flags = META_EXPORT_RELEASE
                 release.classes = u
                 _ = member_call(plan.member, MEMBER_OP_EXPORT, release)
-        # what the fit kept beside the blocks: its labels and fitted shape (and its call-stage refusal)
-        made.record.labels = record.labels.copy()
-        made.record.fitted_shape = record.fitted_shape.copy()
-        made.record.call_refusal = record.call_refusal.copy()
-        made.record.fitted = True
-        _keep_available(made.record, record)
+        elif plan.family == MEMBER_FAMILY_ENSEMBLE:
+            # lane iterimp-save: an IterativeImputer's carried step states (its save walk's META_BLOCK_NESTED,
+            # x_prep/meta_iterimp_owner.mojo) are the new state's now: the old one lets go of every one (-1)
+            var release = MemberCall(plan.route, state)
+            release.block = META_BLOCK_NESTED
+            release.flags = META_EXPORT_RELEASE
+            release.classes = -1
+            _ = member_call(plan.member, MEMBER_OP_EXPORT, release)
+        elif plan.family == MEMBER_FAMILY_CONFORMAL:
+            # audit iterimp-save: a conformal class's held estimator_ / estimators_ (its walk's MEMBER_BLOCK_HELD,
+            # taken OWNED by the new state's import) are the new state's now: the old one lets go of them, else its
+            # FREE below freed the states the new one predicts with (conformal/conformal_member.mojo `_export`)
+            var release = MemberCall(plan.route, state)
+            release.block = MEMBER_BLOCK_HELD
+            release.flags = META_EXPORT_RELEASE
+            _ = member_call(plan.member, MEMBER_OP_EXPORT, release)
     # the old member state goes (its META plan store entry with it), the new one takes the owner's place: the caller's
     # handle and its holders stay
     var old = MemberCall(plan.route, state)
@@ -987,6 +1013,52 @@ def member_host_grid_value(mut record: MemberSchemaRecord, key: String, value: S
         raise error^
     # lane wire6 (audit-move-a W3): a list of one dict reads back as a list (get_params answers the caller's form)
     record.grid_listed = tree_grid_listed(value)
+
+
+def _carry_release(from_plan: MemberPlan, from_state: Int, to_plan: MemberPlan, to_state: Int):
+    """A REFUSED carry (lane iterimp-save, 2026-12-10): the nested states the new state `to_state` may have taken from
+    the old one (a META's META_BLOCK_NESTED import, an IterativeImputer's step states: they are the OLD state's, which
+    keeps its fit) are released from the new state (META_EXPORT_RELEASE, THE NESTED ADOPTION) before the caller frees
+    it, so its FREE frees only what it made itself (before, a carry refused after that import freed the old state's
+    nested states under it). A META releases them one index at a time up to the old state's count, an IterativeImputer
+    all at once (-1); an index the new state does not hold is refused by its member and skipped. Never raises; on the
+    refusal path only, once per refused carry; nothing for any other family. Audit iterimp-save: a conformal class's
+    held estimators (MEMBER_BLOCK_HELD, taken owned by the new state's import) likewise, all at once."""
+    if to_plan.family == MEMBER_FAMILY_CONFORMAL:
+        try:
+            var release = MemberCall(to_plan.route, to_state)
+            release.block = MEMBER_BLOCK_HELD
+            release.flags = META_EXPORT_RELEASE
+            _ = member_call(to_plan.member, MEMBER_OP_EXPORT, release)
+        except:
+            pass  # nothing taken
+        return
+    if to_plan.family != MEMBER_FAMILY_ENSEMBLE:
+        return
+    if to_plan.kind == META_ITERIMP:
+        try:
+            var release = MemberCall(to_plan.route, to_state)
+            release.block = META_BLOCK_NESTED
+            release.flags = META_EXPORT_RELEASE
+            release.classes = -1
+            _ = member_call(to_plan.member, MEMBER_OP_EXPORT, release)
+        except:
+            pass  # nothing taken
+        return
+    var count = 0
+    try:
+        count = len(seam_meta_state_view(from_state).states)
+    except:
+        return  # the old state answers no view: nothing was carried
+    for u in range(count):  # small-loop(the nested states of one META, on a refused carry only)
+        try:
+            var release = MemberCall(to_plan.route, to_state)
+            release.block = META_BLOCK_NESTED
+            release.flags = META_EXPORT_RELEASE
+            release.classes = u
+            _ = member_call(to_plan.member, MEMBER_OP_EXPORT, release)
+        except:
+            pass  # not taken (the import refused before it): nothing to hand back
 
 
 def member_host_carry_fit(from_plan: MemberPlan, from_state: Int, to_plan: MemberPlan, to_state: Int,
