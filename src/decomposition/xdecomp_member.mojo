@@ -3074,6 +3074,23 @@ def _export_rp(slot: _Slot, call: _Call) raises:
 def _import_rp(slot: _Slot, call: _Call) raises:
     var estimator = _name(slot)
     var block = call[].block
+    if slot[].fitted and (call[].flags & MEMBER_IMPORT_DONE) == 0 and len(slot[].blocks) == 2 and (
+            block == XDECOMP_BLOCK_COMPONENTS or block == XDECOMP_BLOCK_RP_INVERSE):
+        # lane core10 (api-fix FOR core10 4; core/member_schema_run.mojo `schema_attribute_assign`: an IMPORT of ONE
+        # block with flags 0 into a FITTED state is an attribute assignment, `components_ = a`): that block replaced at
+        # its fitted size, the state kept fitted (was: cleared, so the assignment unfitted the projection). A load
+        # walk imports into a fresh state, which is never fitted here. Once per assignment
+        var at = block - XDECOMP_BLOCK_COMPONENTS
+        var size = call[].x.rows * call[].x.cols
+        if size != len(slot[].blocks[at]):
+            raise Error("ValueError: " + estimator + ": the assigned block has " + String(size) + " values, the fitted "
+                + "one " + String(len(slot[].blocks[at])))
+        var words = List[Float32](length=size, fill=0.0)
+        if size > 0:
+            _dense(call[].x, "a fitted block", estimator)
+            unsafe_memcpy(dest=words.unsafe_ptr(), src=_F32P(unsafe_from_address=call[].x.data), count=size)
+        slot[].blocks[at] = words^
+        return
     if slot[].fitted or len(slot[].blocks) != 2:
         slot[].clear()
         slot[].blocks.append(List[Float32]())
