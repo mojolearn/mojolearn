@@ -108,7 +108,7 @@ from umap.graph_out import (
 from x_ann.seam_graph import seam_ivf_graph_host  # one whole graph build through the nbr stack's entry
 from x_ann.host.ann_host_cells import ann_span, ann_task_count, ann_tasks
 from x_ann.knn_graph_plan import knn_graph_plan, KG_METHOD_IVF
-from umap.sparse_graph_cells import SparseFuzzySimplicialGraph
+from umap.sparse_graph_cells import SparseFuzzySimplicialGraph, validate_sparse_weights
 from umap.host.sparse_graph_host import (
     host_categorical_intersection,
     host_general_intersection,
@@ -342,31 +342,8 @@ def host_umap_neighbors_graph(
     return len(graph.indices)
 
 
-def host_validate_sparse_weights(graph: SparseFuzzySimplicialGraph) raises -> Float32:
-    """`validate_sparse_weights`, `sparse_optimizer.mojo:21-44`, verbatim."""
-    var n = graph.n_samples
-    if n < 2 or len(graph.offsets) != n + 1 or len(graph.indices) != len(graph.values):
-        raise Error("UMAP sparse graph shape mismatch")
-    if graph.offsets[0] != 0 or graph.offsets[n] != len(graph.values):
-        raise Error("UMAP sparse graph terminal offset mismatch")
-    var max_weight = Float32(0.0)
-    for row in range(n):
-        var begin = graph.offsets[row]
-        var end = graph.offsets[row + 1]
-        if begin < 0 or end < begin or end > len(graph.values):
-            raise Error("UMAP sparse graph offset out of range")
-        var previous = -1
-        for edge in range(begin, end):
-            var col = Int(graph.indices[edge])
-            var weight = graph.values[edge]
-            if col <= previous or col >= n or col == row:
-                raise Error("UMAP sparse graph needs unique sorted nonself columns")
-            previous = col
-            if not _finite(weight) or weight < Float32(0.0):
-                raise Error("UMAP sparse graph weight is invalid")
-            if weight > max_weight:
-                max_weight = weight
-    return max_weight
+# host_validate_sparse_weights: deleted by lane dedup-core (2026-12-10); the one body is
+# umap/sparse_graph_cells.mojo `validate_sparse_weights` (this copy was byte-identical).
 
 
 def host_umap_spectral_initialize(
@@ -421,7 +398,7 @@ def _host_spectral_coo(graph: SparseFuzzySimplicialGraph, n_components: Int) rai
     """The spectral start's refusals and positive row-major COO, the one
     body of the default and the opt-in start (the 0f0842675b statements of
     `host_umap_spectral_initialize` up to its solve, in their order)."""
-    _ = host_validate_sparse_weights(graph)
+    _ = validate_sparse_weights(graph)
     var rows = List[Int32]()
     var cols = List[Int32]()
     var vals = List[Float32]()
@@ -785,7 +762,7 @@ def host_optimize_sparse_layout(
         raise Error("UMAP optimizer negative sampling parameters are invalid")
     if not (a > Float32(0.0)) or not (b > Float32(0.0)):
         raise Error("UMAP optimizer curve parameters must be positive")
-    var max_weight = host_validate_sparse_weights(graph)
+    var max_weight = validate_sparse_weights(graph)
     if not (max_weight > Float32(0.0)):
         raise Error("UMAP optimizer graph has no positive edges")
     for i in range(len(initial_embedding)):

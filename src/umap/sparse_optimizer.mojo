@@ -23,32 +23,9 @@ from umap.optimizer_fast import (
     umap_jacobi_epoch_kernel,
 )
 from umap.sparse_graph import SparseFuzzySimplicialGraph
-
-
-def validate_sparse_weights(graph: SparseFuzzySimplicialGraph) raises -> Float32:
-    var n = graph.n_samples
-    if n < 2 or len(graph.offsets) != n + 1 or len(graph.indices) != len(graph.values):
-        raise Error("UMAP sparse graph shape mismatch")
-    if graph.offsets[0] != 0 or graph.offsets[n] != len(graph.values):
-        raise Error("UMAP sparse graph terminal offset mismatch")
-    var max_weight = Float32(0.0)
-    for row in range(n):
-        var begin = graph.offsets[row]
-        var end = graph.offsets[row + 1]
-        if begin < 0 or end < begin or end > len(graph.values):
-            raise Error("UMAP sparse graph offset out of range")
-        var previous = -1
-        for edge in range(begin, end):
-            var col = Int(graph.indices[edge])
-            var weight = graph.values[edge]
-            if col <= previous or col >= n or col == row:
-                raise Error("UMAP sparse graph needs unique sorted nonself columns")
-            previous = col
-            if not _finite(weight) or weight < Float32(0.0):
-                raise Error("UMAP sparse graph weight is invalid")
-            if weight > max_weight:
-                max_weight = weight
-    return max_weight
+# validate_sparse_weights: the one body shared with the CPU column (lane dedup-core, 2026-12-10); imported here so
+# its importers (umap/checks/sparse_estimator_check.mojo) are unchanged.
+from umap.sparse_graph_cells import validate_sparse_weights
 
 
 def optimize_sparse_layout_identical_reference(
