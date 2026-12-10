@@ -25,6 +25,9 @@ together, except the state locks of level 2, taken after level 1 in ascending ha
                                                                            of member_family_host_context
   4      a HOST SPLIT's join                    the runtime's wait         core/host_parallel.mojo         5 (in its tasks
          (core/host_parallel.mojo)              (sync_parallelize)         `host_parallelize`              only)
+         ONE outside caller's split on the pool at a time (THE POOL GATE, lane fix-locks audit: a try-acquire of one
+         word, never a wait; a caller that finds it held runs its items in its own thread). Several outside threads
+         inside `sync_parallelize` at once hung the CPU box (abi10, four threads, 3 of 3; MOJOLEARN_CPU_THREADS=1 passed).
   5      a LEAF: a family registry lock         pthread mutex (registry)   one registry / store step       NOTHING
          (core/registry_lock.mojo), a store's   or spin word; NOT
          or slot's word (core/shared_slot.mojo  re-entrant
