@@ -566,11 +566,7 @@ def _exception(text):
     elif word == "KeyError":
         cls = _CoreKeyError
     elif word in _EXCEPTION_CLASSES:
-        cls = _EXCEPTION_CLASSES[word]  # lane parity: UnsupportedModel, GradcheckError
-    elif word == "ValueError" and message.split("\n", 1)[0].endswith("cannot be imported:"):
-        # (lane old-python-core) an import refused construct by construct is the package's UnsupportedModel (a
-        # ValueError), with its problems, as the core's text documents (autograd/import_refusal.mojo)
-        cls = UnsupportedModel
+        cls = _EXCEPTION_CLASSES[word]  # lane parity: UnsupportedModel (the core's own word), GradcheckError
     else:
         cls = getattr(builtins, word, None) if word else None
         if not (isinstance(cls, type) and issubclass(cls, Exception)):

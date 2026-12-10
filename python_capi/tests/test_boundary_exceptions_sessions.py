@@ -51,12 +51,12 @@ def test_the_exception_text_rules_of_the_adapter():
     assert ml.core_text(e) == "LinAlgError: the matrix is singular"
     e = rt._exception("ValueError: bad file\n@source: /tmp/m.onnx")
     assert isinstance(e, ValueError) and str(e) == "bad file" and e.source == "/tmp/m.onnx"
-    e = rt._exception("ValueError: 2 nodes of m.onnx cannot be imported:\n  n1 (Foo): no rule\n  n2: no shape"
+    e = rt._exception("UnsupportedModel: 2 nodes of m.onnx cannot be imported:\n  n1 (Foo): no rule\n  n2: no shape"
                       "\n@problem: n1\tFoo\tno rule\n@problem: n2\t\tno shape")
     assert isinstance(e, rt.UnsupportedModel) and isinstance(e, ValueError)
     assert e.problems == (("n1", "Foo", "no rule"), ("n2", None, "no shape"))
     assert str(e) == "2 nodes of m.onnx cannot be imported:\n  n1 (Foo): no rule\n  n2: no shape"
-    e = rt._exception("ValueError: 1 node of m.onnx cannot be imported:\n  w: x\n@problem: w\t\tx\n@source: m.onnx")
+    e = rt._exception("UnsupportedModel: 1 node of m.onnx cannot be imported:\n  w: x\n@problem: w\t\tx\n@source: m.onnx")
     assert e.problems == (("w", None, "x"),) and e.source == "m.onnx"
 
 
