@@ -656,6 +656,19 @@ def member_host_shape(plan: MemberPlan, state: Int, kind_mask: Int, kind: Int, k
         shape[0] = Int(words[0])
         shape[1] = Int(words[3])
         shape[2] = Int(words[4]) if (kind_mask & MEMBER_CAN_CLASSIFIER) != 0 else 0
+    elif family == MEMBER_FAMILY_XLINEAR:
+        # lane fix-verify (round 1: identity.nested-meta.voting-ridge- / multioutput- / rfe-class-weight-dict refused
+        # "no fitted-shape reading for the XLinear member family"): a META's own nested RidgeClassifier /
+        # LogisticRegressionCV / XLinear regressor (made from its plan, no record) answers from its COEF block, T x
+        # features (x_linear/xlinear_member.mojo: a classifier's T is 1 for two classes, else the class count; a
+        # regressor's T its targets), as the Logistic and tree families above answer from theirs. One export view
+        var c = _export_view(plan, state, MEMBER_BLOCK_COEF)
+        shape[0] = c.cols
+        if (kind_mask & MEMBER_CAN_CLASSIFIER) != 0:
+            shape[1] = 1
+            shape[2] = 2 if c.rows <= 1 else c.rows
+        else:
+            shape[1] = c.rows
     else:
         raise Error("NotImplementedError: mojolearn core: no fitted-shape reading for the "
             + member_family_name(family) + " member family (a state made by name answers the shape of its last fit; "
