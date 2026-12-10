@@ -57,7 +57,8 @@ from kernel_methods.checks.random_features import (
 from kernel_methods.estimator import _family_ctx
 from core.staged_download import download_f32_into, DOWNLOAD_CHUNK_FLOATS, _stage_take, _stage_give, _stage_enqueue
 from std.memory import unsafe_memcpy
-from core.shared_slot import SharedSlot
+from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
+from core.ctx_key import ctx_cache_key
 
 
 # KM_FAST_RBF_RESIDENT, DEFAULT in FAST + Apple (lane/apple-fast-w2-kfeat):
@@ -161,17 +162,65 @@ def _rbf_pipe_block(
     _ = zs^
 
 
+# THE STAGE IS TAKEN, NOT SHARED (lane lock-audit-b, 2026-12-10). It was one pair for the process, made on the first
+# caller's context with no lock (`if not st[].part: st[].part = ...`) and written by every call's scan kernels: the
+# kernel approximation member is MEMBER_GIL_FREE (lane lock-device), so two RBFSampler fits on two GPUs (two
+# device-work locks) raced on the lazy creation, wrote each other's partials and launched on a buffer of another
+# device's context. Now a call takes the kept pair out under the slot's lock word (one swap), owns it for the call
+# and gives it back (core/staged_download.mojo `_stage_take` / `_stage_give`'s form): a pair is never in two calls
+# and never used on another context (`key`, core/ctx_key.mojo). A second call at once makes its own pair (as the
+# first call ever did); the give keeps one. Per call: two uncontended lock-word pairs, no allocation on a hit.
 struct _RbfStage(Defaultable, Movable):
-    """The scan partials (device) and their pinned mirror, kept for the process."""
+    """The scan partials (device) and their pinned mirror kept between calls, made on the context `key` names."""
     var part: Optional[DeviceBuffer[DType.int32]]
     var host: Optional[HostBuffer[DType.int32]]
+    var key: Int
+    var lock: List[Int64]
 
     def __init__(out self):
+        # side-effect free (core/shared_slot.mojo FIRST CREATION)
         self.part = Optional[DeviceBuffer[DType.int32]]()
         self.host = Optional[HostBuffer[DType.int32]]()
+        self.key = 0
+        self.lock = List[Int64](length=1, fill=Int64(0))
 
 
-comptime _RBF_STAGE = SharedSlot[_RbfStage, "MojolearnKmRbfResidentStageFastV1"]
+# V2 (lane lock-audit-b): `key` and `lock` added (core/shared_slot.mojo THE RULE: name and version move together).
+comptime _RBF_STAGE = SharedSlot[_RbfStage, "MojolearnKmRbfResidentStageFastV2", 2]
+
+
+def _rbf_scan_take(ctx: DeviceContext, mut part: Optional[DeviceBuffer[DType.int32]],
+                   mut host: Optional[HostBuffer[DType.int32]]) raises:
+    """Into the caller's empty `part` / `host`: the kept pair when it was made on `ctx`, else a new pair (SCAN_BLOCKS
+    partials plus one slot for their device-folded minimum; one int32 pinned word). The slot's lock word is held for
+    the swap only."""
+    var st = _RBF_STAGE.get_or_create_ptr()
+    var key = ctx_cache_key(ctx)
+    var word = rebind[MutPointer[Int64, MutUntrackedOrigin]](st[].lock.unsafe_ptr())
+    shared_slot_lock(word)
+    if st[].key == key:
+        swap(part, st[].part)
+        swap(host, st[].host)
+    shared_slot_unlock(word)
+    if not part or not host:
+        part = ctx.enqueue_create_buffer[DType.int32](SCAN_BLOCKS + 1)
+        host = ctx.enqueue_create_host_buffer[DType.int32](1)
+
+
+def _rbf_scan_give(ctx: DeviceContext, mut part: Optional[DeviceBuffer[DType.int32]],
+                   mut host: Optional[HostBuffer[DType.int32]]) raises:
+    """Keep the caller's pair (made on `ctx`, its work drained) for the next call when the slot holds none or holds
+    another context's; what the swap leaves in `part` / `host` is freed by the caller after this returns, never under
+    the lock word."""
+    var st = _RBF_STAGE.get_or_create_ptr()
+    var key = ctx_cache_key(ctx)
+    var word = rebind[MutPointer[Int64, MutUntrackedOrigin]](st[].lock.unsafe_ptr())
+    shared_slot_lock(word)
+    if not st[].part or st[].key != key:
+        st[].key = key
+        swap(part, st[].part)
+        swap(host, st[].host)
+    shared_slot_unlock(word)
 
 
 def _rbf_gemm(
@@ -205,6 +254,8 @@ def _rbf_unpiped(
     mut dw: DeviceBuffer[DType.float32],
     mut db: DeviceBuffer[DType.float32],
     mut dz: DeviceBuffer[DType.float32],
+    mut part: Optional[DeviceBuffer[DType.int32]],
+    mut host: Optional[HostBuffer[DType.int32]],
     xaddr: Int,
     w_addr: Int,
     b_addr: Int,
@@ -218,22 +269,22 @@ def _rbf_unpiped(
     scale: Float32,
 ) raises:
     """Main's (STAGED) sequence after the W and b draws: X up, the scan, the
-    GEMM, the epilogue, the small downloads, the projection down; waits."""
-    var st = _RBF_STAGE.get_or_create_ptr()
+    GEMM, the epilogue, the small downloads, the projection down; waits.
+    `part` / `host`: the call's own scan pair (`_rbf_scan_take`)."""
     ctx.enqueue_copy(dst_buf=dx, src_ptr=MutPointer[Float32, MutAnyOrigin](unsafe_from_address=xaddr))
     ctx.enqueue_function[nonfinite_partial_kernel](
-        st[].part.value().unsafe_ptr(), dx.unsafe_ptr(), Int32(nx),
+        part.value().unsafe_ptr(), dx.unsafe_ptr(), Int32(nx),
         grid_dim=(blocks, 1, 1), block_dim=(SCAN_TPB, 1, 1),
     )
     # the partials fold on the device into slot SCAN_BLOCKS: one word home
     ctx.enqueue_function[min_partials_kernel](
-        st[].part.value().unsafe_ptr() + SCAN_BLOCKS, st[].part.value().unsafe_ptr(),
+        part.value().unsafe_ptr() + SCAN_BLOCKS, part.value().unsafe_ptr(),
         Int32(blocks), grid_dim=(1, 1, 1), block_dim=(SCAN_TPB, 1, 1),
     )
     _rbf_gemm(ctx, dz, dx, dw, m, q, d)
     km_feature_map_epilogue(ctx, dz, db, m, q, scale, KM_RF_TPB, KMSAB_NONE)
-    var psub = st[].part.value().create_sub_buffer[DType.int32](SCAN_BLOCKS, 1)
-    ctx.enqueue_copy(dst_ptr=st[].host.value().unsafe_ptr(), src_buf=psub)
+    var psub = part.value().create_sub_buffer[DType.int32](SCAN_BLOCKS, 1)
+    ctx.enqueue_copy(dst_ptr=host.value().unsafe_ptr(), src_buf=psub)
     ctx.enqueue_copy(dst_ptr=MutPointer[Float32, MutAnyOrigin](unsafe_from_address=w_addr), src_buf=dw)
     ctx.enqueue_copy(dst_ptr=MutPointer[Float32, MutAnyOrigin](unsafe_from_address=b_addr), src_buf=db)
     # waits inside (its first wait covers everything queued above)
@@ -285,11 +336,10 @@ def rbf_sampler_fit_transform_resident(
     var sigma = km_weight_sigma(gamma)
     var scale = km_feature_scale(q)
     var ctx = _family_ctx()
-    var st = _RBF_STAGE.get_or_create_ptr()
-    if not st[].part:
-        # SCAN_BLOCKS partials plus one slot for their device-folded minimum
-        st[].part = ctx.enqueue_create_buffer[DType.int32](SCAN_BLOCKS + 1)
-        st[].host = ctx.enqueue_create_host_buffer[DType.int32](1)
+    # the call's own scan pair (taken from the kept one on this context, else made; given back below)
+    var part = Optional[DeviceBuffer[DType.int32]]()
+    var host = Optional[HostBuffer[DType.int32]]()
+    _rbf_scan_take(ctx, part, host)
     var dw = pool_take["MojolearnKmRbfResWV3"](ctx, d * q)
     var db = pool_take["MojolearnKmRbfResBV3"](ctx, q)
     var dx = pool_take["MojolearnKmRbfResXV3"](ctx, nx)
@@ -316,16 +366,16 @@ def rbf_sampler_fit_transform_resident(
                     if k + 2 == nb:
                         # behind the last block: the scan of the whole X, the partials, W and b
                         ctx.enqueue_function[nonfinite_partial_kernel](
-                            st[].part.value().unsafe_ptr(), dx.unsafe_ptr(), Int32(nx),
+                            part.value().unsafe_ptr(), dx.unsafe_ptr(), Int32(nx),
                             grid_dim=(blocks, 1, 1), block_dim=(SCAN_TPB, 1, 1),
                         )
                         # the partials fold on the device into slot SCAN_BLOCKS: one word home
                         ctx.enqueue_function[min_partials_kernel](
-                            st[].part.value().unsafe_ptr() + SCAN_BLOCKS, st[].part.value().unsafe_ptr(),
+                            part.value().unsafe_ptr() + SCAN_BLOCKS, part.value().unsafe_ptr(),
                             Int32(blocks), grid_dim=(1, 1, 1), block_dim=(SCAN_TPB, 1, 1),
                         )
-                        var tsub = st[].part.value().create_sub_buffer[DType.int32](SCAN_BLOCKS, 1)
-                        ctx.enqueue_copy(dst_ptr=st[].host.value().unsafe_ptr(), src_buf=tsub)
+                        var tsub = part.value().create_sub_buffer[DType.int32](SCAN_BLOCKS, 1)
+                        ctx.enqueue_copy(dst_ptr=host.value().unsafe_ptr(), src_buf=tsub)
                         ctx.enqueue_copy(dst_ptr=MutPointer[Float32, MutAnyOrigin](unsafe_from_address=w_addr), src_buf=dw)
                         ctx.enqueue_copy(dst_ptr=MutPointer[Float32, MutAnyOrigin](unsafe_from_address=b_addr), src_buf=db)
                         _ = tsub^
@@ -333,8 +383,10 @@ def rbf_sampler_fit_transform_resident(
             _stage_give[_RBF_STAGE_POOL](ctx, stages.pop())
             _stage_give[_RBF_STAGE_POOL](ctx, stages.pop())
     if not piped:
-        _rbf_unpiped(ctx, dx, dw, db, dz, xaddr, w_addr, b_addr, z_addr, m, d, q, nx, nz, blocks, scale)
-    var best = st[].host.value().unsafe_ptr()[0]
+        _rbf_unpiped(ctx, dx, dw, db, dz, part, host, xaddr, w_addr, b_addr, z_addr, m, d, q, nx, nz, blocks, scale)
+    var best = host.value().unsafe_ptr()[0]
+    # every launch on the pair was drained above (the last wait read `best`): the pair goes back for the next call
+    _rbf_scan_give(ctx, part, host)
     var bad = -1 if best == NONFINITE_NONE else Int(best)
     var is_nan = False
     if bad >= 0:

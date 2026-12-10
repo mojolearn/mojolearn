@@ -626,8 +626,9 @@ def _kernel_approx_member(operation: Int, address: Int) raises -> Int:
         # MEMBER_GIL_FREE (THE GIL RULE, core/member_abi.mojo; lane lock-device, 2026-12-09; was none): the store
         # (lock word), the arena cache (lock), the device pools and download stages (core/device_pool.mojo,
         # core/staged_download.mojo: per context, locked), the API tables; RBFSampler's resident scan stage
-        # (kernel_methods/rbf_resident.mojo `_RBF_STAGE`) lives on the family's one context and is used only under
-        # that device's device-work lock. So its C calls take no process lock.
+        # (kernel_methods/rbf_resident.mojo `_RBF_STAGE`) is taken out by a call under the slot's lock word and given
+        # back, keyed by context (lane lock-audit-b: it was one unlocked pair shared by every device's calls). So its
+        # C calls take no process lock.
         return bits | MEMBER_GIL_FREE
     if operation == MEMBER_OP_NEW:
         if call[].param_count != _PARAMS or not call[].params:
