@@ -1014,68 +1014,84 @@ KEY_TOOLCHAIN = ("pixi.toml", "pixi.lock")
 #: lane and kept every key, so a reuse would have taken a stale verdict. The staging (`stage` here,
 #: packaging/native/stage.py) is not listed: the key reads the staged tree itself, so a staging change that moves a
 #: compiled byte moves the key and one that does not, does not. Repo-relative; a missing file hashes as "-".
-KEY_BUILD = ("tools/ops/capi_build.sh", "tools/ops/host_math.py", "tools/ops/portable_math/portable_math.c",
-             "tools/ops/portable_math/powers_of_ten.h")
-_TASKS_HEADER_RE = re.compile(r"^\[\s*(?:[^\]]*\.)?tasks(?:\.[^\]]*)?\s*\]\s*$")
+#: AUDIT cicd-eval (2026-12-10): the list held capi_build.sh and the host math stage only; the split build's own
+#: per-unit passes (capi_split.py `build`: the PTX .rn pin, the native-cubin fatbin with the pinned ptxas, the host
+#: math rename, all of which REWRITE a unit's bytes) and the selector library every column loads through were not in
+#: it. The audits (hip / air / ISA baselines) change no byte but decide whether a library exists; they are cheap to key.
+KEY_BUILD = ("tools/ops/capi_build.sh", "tools/ops/capi_split.py", "tools/ops/host_math.py",
+             "tools/ops/portable_math/portable_math.c", "tools/ops/portable_math/powers_of_ten.h",
+             "tools/ops/ptx_contract.py", "tools/ops/cubin_contract.py", "tools/ops/hip_contract.py",
+             "tools/ops/air_contract.py", "tools/ops/isa_baseline_linux.py", "tools/ops/isa_baseline_macos.py",
+             "adapters/select/mojolearn_select.c")
+#: THE BUILD ENVIRONMENT THAT CHANGES A LIBRARY'S BYTES (audit cicd-eval, 2026-12-10): the stage switches
+#: (MOJOLEARN_PTX_RN_PIN, MOJOLEARN_HOST_MATH_OWNED), the NVIDIA code format, the compiler's thread count (the -j all
+#: build came out with WRONG CONSTANTS, capi_build.sh "ONE COMPILER THREAD") and the target CPU pins (also in the
+#: flags when they are passed; keyed here for a key computed without --flags). Their values, "-" when unset.
+KEY_ENV = ("MOJOLEARN_PTX_RN_PIN", "MOJOLEARN_HOST_MATH_OWNED", "MOJOLEARN_CUDA_CODE_FORMAT", "MOJOLEARN_COMPILE_JOBS",
+           "MOJOLEARN_LINUX_CPU", "MOJOLEARN_LINUX_CPU_FEATURES", "MOJOLEARN_APPLE_ACCELERATOR", "CC")
+#: a pixi.toml task table header: [tasks], [tasks.<name>], [feature.<f>.tasks(.<name>)], [target.<t>.tasks(.<name>)],
+#: [feature.<f>.target.<t>.tasks(.<name>)]. AUDIT cicd-eval: was `(?:[^\]]*\.)?tasks(?:\.[^\]]*)?`, which also
+#: matched a FEATURE NAMED tasks ([feature.tasks.dependencies]) and dropped its dependencies from the key
+_TASKS_HEADER_RE = re.compile(rb"^\[\s*(?:feature\.[^.\]\s]+\.)?(?:target\.[^.\]\s]+\.)?tasks(?:\.[^\]]+)?\s*\]\s*$")
 
 
-def _module_bytes(data):
-    """A Mojo module's bytes as the key reads them (lane cicd-eval, 2026-12-10: the key was TOO WIDE, a comment-only
-    edit of a shared module moved every unit's key, so every unit ran again): whole-line comments, trailing blanks and
-    blank lines out; every other byte kept, code, strings and docstrings included. A line inside a triple-quoted
-    string is kept whatever it starts with (a data literal may hold `#` lines). A trailing comment after code stays
-    (cutting it would need a tokenizer to tell a `#` in a string). What a comment-only edit can still move is a line
-    number, which no lane's digest reads."""
-    keep, quote = [], None
-    for line in data.split(b"\n"):
-        if quote is None:
-            line = line.rstrip(b" \t\r")
-            if not line or line.lstrip(b" \t").startswith(b"#"):
-                continue
-        keep.append(line)
-        # the triple-quote state after this line (an odd count of the open delimiter flips it)
-        for q in (b'"""', b"'''"):
-            if quote in (None, q) and line.count(q) % 2 == 1:
-                quote = None if quote == q else q
-    return b"\n".join(keep)
+# AUDIT cicd-eval (2026-12-10): `_module_bytes` (the lane's "a comment-only edit moves no key") is REMOVED and the
+# modules are keyed by their RAW BYTES again. It dropped every line that began with `#` outside what a line-count
+# triple-quote tracker thought was a string, and the tracker is wrong on this tree: src/nlme/hd.mojo:184 (`"""... phi'''
+# ..."""`, one `'''` inside a closed docstring) flips it into a `'''` string, src/checks/native_tests/
+# pretokenize_gpu_identity.mojo:29 (`"... ''' ..."`) likewise; after such a line it can sit OUTSIDE a real `"""` data
+# literal (the fixture texts of checks/native_tests/*_check.mojo, `comptime ORACLE = """...`) and drop that literal's
+# `#` lines: a data change that moves no key, the one defect a reuse key must not have. A correct normaliser needs a
+# Mojo tokenizer (string prefixes, escapes, nested quotes in interpolations) with tests that run; until then a
+# comment-only edit re-runs the units that hold the module (wide, never wrong). OWED, recorded in cicd-eval-AUDIT.md.
 
 
 def _pin_bytes(rel, data):
-    """A toolchain pin's bytes as the key reads them: pixi.toml without its task tables ([tasks], [tasks.x],
-    [feature.f.tasks], [target.t.tasks]: how a command is spelled; v0.9.0's tools/release_reuse.py read pixi.toml the
-    same way, "dependencies, not tasks"); every other file whole."""
+    """A toolchain pin's bytes as the key reads them: pixi.toml without its task tables (`_TASKS_HEADER_RE`: how a
+    command is spelled; the build calls `pixi run bash ...` and `pixi run mojo ...` directly, never a task, and
+    v0.9.0's tools/release_reuse.py read pixi.toml the same way, "dependencies, not tasks"); every other file whole.
+    Bytes in, bytes out (no decode: two different bytes never read the same). A line inside a multi-line value that
+    starts with `[` ends a skipped task table early, which keeps MORE in the key, never less."""
     if rel != "pixi.toml":
         return data
     keep, skipping = [], False
-    for line in data.decode("utf-8", "replace").splitlines():
-        if line.lstrip().startswith("["):
+    for line in data.split(b"\n"):
+        if line.lstrip().startswith(b"["):
             skipping = bool(_TASKS_HEADER_RE.match(line.strip()))
         if not skipping:
             keep.append(line)
-    return "\n".join(keep).encode()
+    return b"\n".join(keep)
 
 
 def _closure_digest(tree, rel, skip=()):
-    """sha256 over the staged modules `rel` reaches (path and `_module_bytes`, in path order), less `skip`."""
+    """sha256 over the staged modules `rel` reaches (path and raw bytes, in path order), less `skip`."""
     order, _missing = closure(tree, rel)
     h = hashlib.sha256()
     for path in sorted(p.relative_to(tree).as_posix() for p in order):
         if path in skip:
             continue
-        data = (tree / path).read_bytes()
-        if path.endswith(".mojo") or path.endswith(".🔥"):
-            data = _module_bytes(data)
-        h.update(path.encode() + b"\0" + hashlib.sha256(data).digest())
+        h.update(path.encode() + b"\0" + hashlib.sha256((tree / path).read_bytes()).digest())
     return h.hexdigest(), len(order)
 
 
-def verify_keys(m, target, mode):
+def _cc_identity():
+    """The C compiler that builds libMojolearnMath and the selector (`$CC`, else `cc`): its `--version` first line,
+    "-" when there is none (audit cicd-eval: the owned host math's bits are that compiler's output)."""
+    try:
+        p = subprocess.run([os.environ.get("CC") or "cc", "--version"], capture_output=True, text=True, timeout=60)
+        return (p.stdout or p.stderr).strip().splitlines()[0] if (p.stdout or p.stderr).strip() else "-"
+    except (OSError, subprocess.SubprocessError):
+        return "-"
+
+
+def verify_keys(m, target, mode, flags=None):
     """THE VERIFY'S REUSE KEY PER UNIT (tools/ops/core_verify_column.sh --reuse-unchanged): sha256 of the unit's
     source closure as the split stage compiles it (its root, or its rows when the root is not written yet), the
     front's closure less the verify index (the front runs every lane: core/verify_run.mojo), the unit's recorded
-    references (core/verify_references/<unit>.json), the column's compile flags, the toolchain pin (pixi.toml less its
-    tasks, pixi.lock) and the build steps after the compile (KEY_BUILD); modules are read less their whole-line
-    comments (`_module_bytes`), so a comment-only edit moves no key. Two runs with
+    references (core/verify_references/<unit>.json), the target and mode, the column's compile flags (`flags`, the
+    flags the build actually passed, as capi_build.sh hands them; else `capi_build.sh --print-flags` here), the
+    toolchain pin (pixi.toml less its tasks, pixi.lock), the build steps after the compile (KEY_BUILD), the build
+    environment (KEY_ENV) and the C compiler; modules are read as raw bytes. Two runs with
     equal keys ran the same source with the same compiler and flags against the same references: the operator may
     reuse the earlier verdict (reuse stays opt-in). Staged once; each closure walk is serial by nature (an import
     walk over a few thousand small files, seconds). Returns {unit: {"key", "modules"}}."""
@@ -1092,7 +1108,11 @@ def verify_keys(m, target, mode):
         front_digest, _n = _closure_digest(tree, ROOT_MODULE, KEY_FRONT_SKIP)
         common = hashlib.sha256()
         common.update(b"front\0" + front_digest.encode())
-        common.update(b"flags\0" + " ".join(target_flags(target, mode)).encode())
+        common.update(b"column\0" + target.encode() + b"\0" + mode.encode())
+        common.update(b"flags\0" + " ".join(flags if flags is not None else target_flags(target, mode)).encode())
+        for env_name in KEY_ENV:
+            common.update(b"env\0" + env_name.encode() + b"\0" + os.environ.get(env_name, "-").encode())
+        common.update(b"cc\0" + _cc_identity().encode())
         for rel in KEY_TOOLCHAIN:
             p = REPO / rel
             common.update(rel.encode() + b"\0" + (hashlib.sha256(_pin_bytes(rel, p.read_bytes())).digest()
@@ -1115,6 +1135,10 @@ def verify_keys(m, target, mode):
             h.update(common.digest())
             h.update(b"unit\0" + name.encode() + b"\0" + digest.encode())
             h.update(b"refs\0" + (hashlib.sha256(refs.read_bytes()).digest() if refs.is_file() else b"-"))
+            # audit cicd-eval (2026-12-10): the unit's own lane table (its fixtures and lanes), named here whether or
+            # not a closure walk reaches it (the front's walk skips the index that imports the tables)
+            table = SRC / "core" / ("verify_table_%s.mojo" % name)
+            h.update(b"table\0" + (hashlib.sha256(table.read_bytes()).digest() if table.is_file() else b"-"))
             # audit verify-parts (2026-12-09): THE UNITS ITS LANES REACH. The front runs a lane through the core hubs,
             # which make a nested state (a META's member, a search's estimator, a lane's VerifyMake) in the unit of
             # ITS family: the verdict of unit `name` then also depends on that unit's source. Every class its table
@@ -1188,12 +1212,30 @@ def main(argv=None):
     k.add_argument("--target", default="host")
     k.add_argument("--mode", default="identical")
     k.add_argument("--json", required=True, help="write {schema, target, mode, units: {unit: {key, modules}}} here")
+    # audit cicd-eval (2026-12-10): THE KEYS OF A BUILT LIBRARY. capi_build.sh writes them beside the library it built,
+    # from the tree and the flags it compiled with (--flags=...), and names the files it wrote (--library, repeatable):
+    # their sha256 go into the JSON, so core_verify_column.sh reuses a verdict only for the library these keys
+    # describe (a key computed from the verifier's checkout said nothing about the library in --lib-dir)
+    k.add_argument("--flags", default=None, help="the compile flags the build passed (default: capi_build.sh --print-flags)")
+    k.add_argument("--library", action="append", default=[], help="a built file the keys describe (its sha256 recorded)")
     args = ap.parse_args(argv)
     m = load_map()
     if args.cmd == "keys":
-        units = verify_keys(m, args.target, args.mode)
+        units = verify_keys(m, args.target, args.mode, None if args.flags is None else args.flags.split())
+        libraries = {}
+        for lib in args.library:
+            p = Path(lib)
+            if not p.is_file():
+                libraries[p.name] = "-"
+                continue
+            hl = hashlib.sha256()
+            with open(p, "rb") as fh:
+                for chunk in iter(lambda: fh.read(1 << 24), b""):
+                    hl.update(chunk)
+            libraries[p.name] = hl.hexdigest()
         Path(args.json).write_text(json.dumps({"schema": "mojolearn.verify-unit-keys.v1", "target": args.target,
-                                               "mode": args.mode, "units": units}, indent=1, sort_keys=True) + "\n")
+                                               "mode": args.mode, "units": units, "libraries": libraries},
+                                              indent=1, sort_keys=True) + "\n")
         print("capi_split: verify keys of %d units -> %s" % (len(units), args.json))
         return 0
     if args.cmd == "check":
