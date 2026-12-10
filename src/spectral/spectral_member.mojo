@@ -142,7 +142,6 @@ released at its next fit, import or free. Serial by nature here: the store's
 bookkeeping.
 """
 from std.memory import bitcast, unsafe_memcpy
-from std.sys.info import size_of
 from std.atomic import Atomic, Ordering
 from core.member_abi import (
     MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_HOME_DEVICE,
@@ -161,7 +160,8 @@ from core.reference_query_admit import reference_query_finite, reference_affinit
 from core.member_families import MEMBER_FAMILY_SPECTRAL
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
-from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
+from core.shared_slot import shared_slot_lock, shared_slot_unlock
+from core.member_store import MemberStore
 from x_cluster.spectral_assignment_api import (
     SpectralAssignmentDriver, SpectralAssignmentOutput, SpectralAssignmentRequest,
 )
@@ -239,8 +239,7 @@ comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
 
 
 struct SpectralMemberSlot(Copyable, Movable, Defaultable):
-    var generation: Int
-    var live: Bool
+    # the store's words (generation, live) are the cell's (core/member_store.mojo, lane store-rollout 2026-12-10)
     # Lane mf-member8: 0 SpectralClustering, 1 SpectralEmbedding (its two
     # flags and its automatic-setting word).
     var kind: Int
@@ -290,8 +289,6 @@ struct SpectralMemberSlot(Copyable, Movable, Defaultable):
     var scalars: List[Float64]
 
     def __init__(out self):
-        self.generation = 0
-        self.live = False
         self.kind = _KIND_SPECTRAL
         self.drop_first = True
         self.norm_laplacian = True
@@ -352,107 +349,45 @@ struct SpectralMemberSlot(Copyable, Movable, Defaultable):
             Int(self.diagonal.unsafe_ptr()), Int(self.centroids.unsafe_ptr()))
 
 
-struct SpectralMemberStore(Defaultable, Movable):
-    var synchronization: List[Int64]
-    var chunks: List[List[SpectralMemberSlot]]
-    var free: List[Int]
-    var count: Int
-
-    def __init__(out self):
-        # Side-effect-free even when the process slot's initializers race.
-        self.synchronization = List[Int64](length=2, fill=0)
-        self.chunks = List[List[SpectralMemberSlot]]()
-        self.free = List[Int]()
-        self.count = 0
-
-
+# THE STORE (lane store-rollout, 2026-12-10): core/member_store.mojo, the process this file carried as
+# SpectralMemberStore / _slot_address / _lookup and the store half of _mint (same lock, same handle words, same
+# refusals; FREE's lists are freed after the unlock; THE FIRST-PREDICT RACE takes the same word through
+# `lock_word()`). V4: the store became MemberStoreTable[SpectralMemberSlot] (generation / live moved from the slot to
+# the store's cell); name and version moved together.
 # V3 (audit XC, wave 6): SpectralMemberSlot gained `no_affinity_rows`, `se_flags`, `se_store_slot` this wave (THE
 # RULE, core/shared_slot.mojo).
-comptime _STORE = SharedSlot[SpectralMemberStore, "MojolearnSpectralMemberStoreV3", 3]
+comptime _STORE = MemberStore[SpectralMemberSlot, "MojolearnSpectralMemberStoreV4", 4, "SpectralClustering", _CHUNK, _INDEX_SPAN]
 comptime _Slot = MutPointer[SpectralMemberSlot, MutUntrackedOrigin]
 comptime _Call = MutPointer[MemberCall, MutUntrackedOrigin]
 comptime _Words = MutPointer[Float64, MutUntrackedOrigin]
 
 
-def _slot_address(index: Int) raises -> Int:
-    # Under the store's lock. A chunk's buffer is allocated once and never
-    # grows, so the address stays valid after the lock is released.
-    var store = _STORE.get_or_create_ptr()
-    return Int(store[].chunks[index // _CHUNK].unsafe_ptr()) + (index % _CHUNK) * size_of[SpectralMemberSlot]()
-
-
 def _mint(words: _Words, count: Int) raises -> Int:
-    var store = _STORE.get_or_create_ptr()
-    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
-    shared_slot_lock(lock)
-    try:
-        var index = -1
-        if len(store[].free) > 0:
-            index = store[].free.pop()
-        else:
-            if store[].count >= _INDEX_SPAN - 1:
-                raise Error("RuntimeError: mojolearn: too many live SpectralClustering member states")
-            if store[].count == len(store[].chunks) * _CHUNK:
-                store[].chunks.append(List[SpectralMemberSlot](length=_CHUNK, fill=SpectralMemberSlot()))
-            index = store[].count
-            store[].count += 1
-        var slot = _Slot(unsafe_from_address=_slot_address(index))
-        slot[].generation += 1
-        slot[].live = True
-        slot[].clusters = Int(words[1])
-        slot[].components = Int(words[2])
-        slot[].initializations = Int(words[3])
-        slot[].neighbors = Int(words[4])
-        slot[].tolerance = words[5]
-        slot[].seed = Int(bitcast[DType.int64](words[6]))
-        slot[].assignment = Int(words[7])
-        slot[].affinity = Int(words[8])
-        slot[].keep_state = words[9] != 0.0
-        slot[].gamma = words[10]
-        slot[].fit_dense = words[11] != 0.0
-        slot[].kind = Int(words[0])
-        slot[].no_affinity_rows = False
-        slot[].se_store_slot = -1
-        slot[].se_flags = 0
-        if slot[].kind == _KIND_EMBEDDING:
-            slot[].drop_first = words[12] != 0.0
-            slot[].norm_laplacian = words[13] != 0.0
-            slot[].automatic = Int(words[14])
-            if count > _SE_WORDS:
-                slot[].se_store_slot = Int(words[15])
-                slot[].se_flags = Int(words[16])
-        elif count > _WORDS:
-            slot[].no_affinity_rows = (Int(words[12]) & 1) != 0
-        slot[].clear()
-        slot[].handle = -1
-        slot[].rows_slot = -1
-        return slot[].generation * _INDEX_SPAN + index + 1
-    finally:
-        shared_slot_unlock(lock)
-
-
-def _lookup(handle: Int, release: Bool) raises -> Int:
-    """The slot address of a live handle. A released handle, a handle of
-    another store or a made-up integer is refused: never a stale read."""
-    var store = _STORE.get_or_create_ptr()
-    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
-    shared_slot_lock(lock)
-    try:
-        var index = handle % _INDEX_SPAN - 1
-        if handle <= 0 or index < 0 or index >= store[].count:
-            raise Error("NotFittedError: this member state was released or never created")
-        var address = _slot_address(index)
-        var slot = _Slot(unsafe_from_address=address)
-        if not slot[].live or slot[].generation != handle // _INDEX_SPAN:
-            raise Error("NotFittedError: this member state was released or never created")
-        if release:
-            slot[].live = False
-            slot[].handle = -1
-            slot[].clear()
-            store[].free.append(index)
-        return address
-    finally:
-        shared_slot_unlock(lock)
+    """A new state holding the kind's NEW words (built here, outside the store's lock; a default state is clear,
+    with no resident handle and no fitted-rows slot)."""
+    var state = SpectralMemberSlot()
+    state.clusters = Int(words[1])
+    state.components = Int(words[2])
+    state.initializations = Int(words[3])
+    state.neighbors = Int(words[4])
+    state.tolerance = words[5]
+    state.seed = Int(bitcast[DType.int64](words[6]))
+    state.assignment = Int(words[7])
+    state.affinity = Int(words[8])
+    state.keep_state = words[9] != 0.0
+    state.gamma = words[10]
+    state.fit_dense = words[11] != 0.0
+    state.kind = Int(words[0])
+    if state.kind == _KIND_EMBEDDING:
+        state.drop_first = words[12] != 0.0
+        state.norm_laplacian = words[13] != 0.0
+        state.automatic = Int(words[14])
+        if count > _SE_WORDS:
+            state.se_store_slot = Int(words[15])
+            state.se_flags = Int(words[16])
+    elif count > _WORDS:
+        state.no_affinity_rows = (Int(words[12]) & 1) != 0
+    return _STORE.mint(state^)
 
 
 def _query_driver(call: _Call) raises -> SpectralDriver:
@@ -479,8 +414,7 @@ def _resident_keep(slot: _Slot, call: _Call, handle: Int) raises:
     handle the slot keeps; the other copy is released at once (never leaked,
     never a handle overwritten under a reader). Only the build path takes the
     lock (once per fitted state; a predict that finds the handle takes none)."""
-    var store = _STORE.get_or_create_ptr()
-    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
+    var lock = _STORE.lock_word()  # the store's lock word, as before (core/member_store.mojo)
     var spare = handle
     shared_slot_lock(lock)
     if slot[].handle < 0:
@@ -1606,7 +1540,7 @@ def _spectral_member(operation: Int, address: Int) raises -> Int:
         # Lane mf-member8: a SpectralEmbedding state fits and exports (it
         # owns its embedding; it reads no fit buffer after FIT).
         if call[].state != 0:
-            var held = _Slot(unsafe_from_address=_lookup(call[].state, False))
+            var held = _Slot(unsafe_from_address=_STORE.lookup(call[].state))
             if held[].kind == SPECTRAL_KIND_DIFFMAP:
                 # Kind 2: fit (the door's form keeps nothing; the C form keeps the map), the pseudotime query
                 # (PREDICT with MEMBER_FAMILY_QUERY), export and import of the map (lane N-SIGSPEC, pass 3). No
@@ -1662,12 +1596,12 @@ def _spectral_member(operation: Int, address: Int) raises -> Int:
         call[].state = _mint(words, call[].param_count)
         return 0
     if operation == MEMBER_OP_FREE:
-        var held = _Slot(unsafe_from_address=_lookup(call[].state, False))
+        var held = _Slot(unsafe_from_address=_STORE.lookup(call[].state))
         try:
             _release_resident(held, call)
             _drop_rows_slot(held)
         finally:
-            _ = _lookup(call[].state, True)
+            _ = _STORE.release(call[].state)  # the state's lists are freed here, after the store's unlock
         call[].state = 0
         return 0
     if operation == MEMBER_OP_OUTPUTS and call[].state != 0 and (call[].flags & MEMBER_FAMILY_QUERY) != 0:
@@ -1676,7 +1610,7 @@ def _spectral_member(operation: Int, address: Int) raises -> Int:
         # `member_host_call_result`): the fitted map's n pseudotimes, one float32 column (`diffmap_pseudotime` writes
         # n). Any other query is refused in member-ABI words (the core's "not sized" refusal). One bit test for every
         # other OUTPUTS ask
-        var asked = _Slot(unsafe_from_address=_lookup(call[].state, False))
+        var asked = _Slot(unsafe_from_address=_STORE.lookup(call[].state))
         if asked[].kind != SPECTRAL_KIND_DIFFMAP or call[].block != DIFFMAP_PSEUDOTIME:
             raise Error("member ABI: a spectral member sizes no family query " + String(call[].block))
         if not asked[].fitted:
@@ -1700,7 +1634,7 @@ def _spectral_member(operation: Int, address: Int) raises -> Int:
             # same one lookup (the pseudotime query is not sized by OUTPUTS: core/member_host_door.mojo `_apply`)
             var embedding = -1
             if call[].state != 0:
-                var held = _Slot(unsafe_from_address=_lookup(call[].state, False))
+                var held = _Slot(unsafe_from_address=_STORE.lookup(call[].state))
                 if held[].kind == _KIND_EMBEDDING or held[].kind == SPECTRAL_KIND_DIFFMAP:
                     embedding = held[].components
             elif call[].params != 0 and call[].param_count >= 3:
@@ -1711,7 +1645,7 @@ def _spectral_member(operation: Int, address: Int) raises -> Int:
                 call[].out_cols = embedding
                 call[].out_dtype = MEMBER_F32
         return 0
-    var slot = _Slot(unsafe_from_address=_lookup(call[].state, False))
+    var slot = _Slot(unsafe_from_address=_STORE.lookup(call[].state))
     if slot[].kind == SPECTRAL_KIND_DIFFMAP:
         _dm_operation(slot, call, operation)
         return 0
