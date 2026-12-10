@@ -836,6 +836,19 @@ func caseFunctionArray(a caseNode) (fnArray, error) {
 		return shapedCaseArray(key, caseElems[uint32](data), a), nil
 	case "I8":
 		return shapedCaseArray(key, caseElems[int8](data), a), nil
+	case "DATETIME_NS":
+		// lane arrow-y: int64 nanoseconds since the epoch as Go's datetime column (Times, MOJOLEARN_DTYPE_DATETIME_NS,
+		// 8 bytes each); Times holds one column
+		cols := int(a.field("cols").number())
+		if cols > 1 {
+			return fnArray{}, fmt.Errorf("a DATETIME_NS case array of %d columns has no Go form (Times is one column)",
+				cols)
+		}
+		rank := 1
+		if cols == 1 {
+			rank = 2
+		}
+		return fnArray{name: key, array: &Times{ns: caseElems[int64](data)}, rank: rank}, nil
 	case "BF16":
 		// (W2: a BF16 case element is given as its raw 16 bits)
 		bits := make([]BFloat16, len(data.items))
@@ -880,6 +893,9 @@ func caseExpectation(x caseNode) (functionExpect, error) {
 		switch w := dt.text(); w {
 		case "TEXT", "text":
 			e.dtype = Text
+		case "DATETIME_NS":
+			// lane arrow-y: Go answers a datetime output as its int64 nanoseconds (newMatrixOf / newTensorOf)
+			e.dtype = Int64
 		default:
 			d, ok := goCaseDTypes[w]
 			if !ok {
