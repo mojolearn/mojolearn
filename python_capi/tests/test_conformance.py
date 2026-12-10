@@ -759,6 +759,17 @@ def test_digest_device_and_numeric_mode(case):
 # ---- the function cases
 
 
+def python_path(path):
+    """lane owed-py: the function's path as Python holds it: "<Alias>.<name>" of a public alias class (the manifest's
+    alias_of + public_alias: LanguageModelTrainer IS SmallByteLanguageModelTrainer in Python) is the target class's
+    method, "<Target>.<name>" (the template attaches only the target's; python_template.py `python_functions`)."""
+    cls, dot, leaf = path.partition(".")
+    e = _api()["estimators"].get(cls) if dot else None
+    if e and e.get("alias_of") and e.get("public_alias") and (e["alias_of"] + "." + leaf) in _api()["functions"]:
+        return e["alias_of"] + "." + leaf
+    return path
+
+
 def function_of(path):
     obj = ml
     for part in path.split("."):
@@ -1112,7 +1123,9 @@ FUNCTION_CASES = [f for f in C.FUNCTION_CASES if not f.get("skip")]
 
 @pytest.mark.parametrize("entry", FUNCTION_CASES, ids=[f["function"] for f in FUNCTION_CASES])
 def test_function_cases(entry):
-    fn = function_of(entry["function"])
+    # (lane owed-py: an alias class's method is its target's in Python, `python_path`)
+    held = python_path(entry["function"])
+    fn = function_of(held)
     assert fn is not None, "%s is served by the core and not generated" % entry["function"]
     if entry.get("owes_case") or not entry.get("cases"):
         pytest.skip("the function's lane owes an inline case (capi/tests/conformance.cases)")
@@ -1124,7 +1137,7 @@ def test_function_cases(entry):
             # others replay, the test is then skipped with every reason)
             left.append("%s: %s" % (case.get("source") or "", why))
             continue
-        path = entry["function"]
+        path = held
         kwargs = function_kwargs(fn, path, case)
         if isinstance(kwargs, str):
             left.append("%s: %s" % (case.get("source") or "", kwargs))
@@ -1213,10 +1226,14 @@ def test_function_cases(entry):
     # (audit fix-py-conf: the unknown keyword rides on a SERVED case: a refusal case's own keywords are refused first,
     # logistic_inference's first case gives `penalty`, refused "unexpected keyword argument 'penalty'" before `bogus`)
     passable = [c for c in entry["cases"] if not case_left(c) and not c.get("refusal")]
-    passable = [k for k in (function_kwargs(fn, entry["function"], c) for c in passable) if not isinstance(k, str)]
+    passable = [k for k in (function_kwargs(fn, held, c) for c in passable) if not isinstance(k, str)]
     if passable:
         kwargs = dict(passable[0], bogus=True)
-        refuses(lambda: call_function(fn, entry["function"], kwargs), entry["unknown_keyword"])
+        # (lane owed-py: Python's words name the def it runs, the target class's method for an alias's path)
+        unknown = entry["unknown_keyword"]
+        if held != entry["function"]:
+            unknown = unknown.replace(entry["function"] + "(", held + "(", 1)
+        refuses(lambda: call_function(fn, held, kwargs), unknown)
     if left:
         pytest.skip("LEFT: " + "; ".join(left))
 
@@ -2217,7 +2234,7 @@ class _MemberCase:
         array and value as a keyword; an ARRAY LIST's items in order, `case_arrays`' rule; *arrays positional,
         `call_function`); its answer read by the function's output names (`_function_fields`). A path Python does
         not offer is the call's refusal (AttributeError, as an unknown method)."""
-        path = call["name"]
+        path = python_path(call["name"])  # (lane owed-py: an alias class's method is its target's)
         fn = function_of(path)
         if fn is None:
             raise AttributeError("mojolearn_capi offers no function %s" % path)

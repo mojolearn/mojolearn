@@ -1081,7 +1081,22 @@ def python_functions(plans, estimator_names):
             continue
         names[(f["module"], f["name"])] = f["path"]
         out.append(f)
-    return out, left
+    # lane owed-py (audit fix-py-conf: SmallByteLanguageModelTrainer.parameter_registry answered in
+    # "LanguageModelTrainer.parameter_registry()"'s words): a public alias's class-level method whose target class has
+    # the same method is that method in Python, where the alias IS the target class (`Alias = Target`); attaching the
+    # alias's def too replaced the target's. Listed with its reason, never silently dropped
+    aliases = {e["name"]: e["alias_of"] for e in _plans_of(plans)["estimators"]
+               if e.get("alias_of") and e.get("public_alias")}
+    own = {(f["class_method_of"], f["class_method"]) for f in out if f.get("class_method_of")}
+    kept = []
+    for f in out:
+        target = aliases.get(f.get("class_method_of"))
+        if target is not None and (target, f["class_method"]) in own:
+            left.append((f["path"], None, "Python: %s is the class %s itself; this is its %s" % (
+                f["class_method_of"], target, f["class_method"])))
+            continue
+        kept.append(f)
+    return kept, left
 
 
 def _deep_tuple(v):
