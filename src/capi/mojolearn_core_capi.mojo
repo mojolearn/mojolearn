@@ -2199,11 +2199,12 @@ def _fit_output_after_fit(entry: MemberStatePtr, mut call: MemberCall, query: In
                           named: _Named, var name: String, mut kept: List[ResultArray]) raises:
     """A FIT OUTPUT WHOSE WIDTH ONLY THE FIT DECIDES, asked with no dst (`_fit_output_result`), in ONE fit (fix-csmoke
     audit: the lane fitted twice). A kind with MEMBER_FIT_OUTPUT_HELD (its fit output is not its operation over the
-    training rows: TargetEncoder's cross-fitted encoding, IterativeImputer's last imputation round) is fitted once with
-    `query`, no dst and `call.result_sink`, and appends its output as one field, kept under `name`. Any other kind (its
-    member's fit_output body is its operation run after its fit: OneHotEncoder, SimpleImputer, a one-hot
-    KBinsDiscretizer, VarianceThreshold, HighlyVariableGenes, LabelBinarizer, MultiLabelBinarizer, PCA with
-    n_components None / a fraction / 'mle', TruncatedSVD, a random projection's 'auto') is fitted once with no output,
+    training rows: TargetEncoder's cross-fitted encoding, IterativeImputer's last imputation round; or is computed by
+    the fit itself: PCA with n_components None / a fraction / 'mle', whose fit projects the rows it factors, lane
+    fix-round2b) is fitted once with `query`, no dst and `call.result_sink`, and appends its output as one field, kept
+    under `name`. Any other kind (its member's fit_output body is its operation run after its fit: OneHotEncoder,
+    SimpleImputer, a one-hot KBinsDiscretizer, VarianceThreshold, HighlyVariableGenes, LabelBinarizer,
+    MultiLabelBinarizer, TruncatedSVD, a random projection's 'auto') is fitted once with no output,
     then its operation runs on the fitted state over the views the C root admitted, sized and allocated from that state
     (`member_host_call_result`, the ABI 11 body), its field kept under `name`. Once per such fit."""
     if (entry[].record.mask & MEMBER_FIT_OUTPUT_HELD) != 0:
@@ -2258,7 +2259,7 @@ def _fit_output_result(entry: MemberStatePtr, mut call: MemberCall, query: Int, 
     - a width only the fit decides (`member_present_width_after_fit`: OneHotEncoder's categories, VarianceThreshold's
       kept columns, a binarizer's classes, TargetEncoder's target outputs): ONE FIT (fix-csmoke audit: the lane ran a
       plain fit to size and then the fit of the output, two fits of one public call; Care). A kind whose fit output is
-      its own (MEMBER_FIT_OUTPUT_HELD: TargetEncoder's cross-fitting, IterativeImputer's last round) is fitted once
+      its own (MEMBER_FIT_OUTPUT_HELD: TargetEncoder's cross-fitting, IterativeImputer's last round, PCA's projection) is fitted once
       with `query`, no dst and the result list as `result_sink`, and appends that output itself (core/sparse_result.mojo
       `dense_f32_result`); every other such kind, whose fit output is its operation over the training rows (the
       member's own fit_output body runs that operation after its fit), is fitted once with no output and its
