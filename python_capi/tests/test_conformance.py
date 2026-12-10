@@ -1042,7 +1042,9 @@ def by_name(path, out):
             and any(hasattr(out, n) for n in names):
         # a record class's object (lowbit.BF16Weight): its outputs as its attributes
         return {n: getattr(out, n) for n in names if hasattr(out, n)}
-    return {names[0]: out}
+    # (a function of no visible output, parallel_classical.fit_arima answering its estimator: the one answer unnamed;
+    # names[0] raised IndexError)
+    return {names[0]: out} if names else {"": out}
 
 
 FUNCTION_CASES = [f for f in C.FUNCTION_CASES if not f.get("skip")]
