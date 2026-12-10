@@ -21,8 +21,8 @@
 %
 % POSITIONS COUNT FROM 1 (Andrew, 2026-12-08: MATLAB presents 1-based indices like Julia and R): every model is made
 % with the library's index base 1 ('index_base'), every function call sends "__index_base__" 1, a position parameter
-% and explicit fold rows are given from 1 and sent with MOJOLEARN_VALUE_BASE1: the CORE adds or takes the 1; this
-% adapter shifts nothing. Labels (cluster labels, class codes) are labels, not positions: as the core answers them
+% is given from 1 and sent as given (the core takes it from that base), explicit fold rows are sent with
+% MOJOLEARN_VALUE_BASE1: the CORE adds or takes the 1; this adapter shifts nothing. Labels (cluster labels, class codes) are labels, not positions: as the core answers them
 % (matlab/README.md).
 %
 % THREADS (capi/mojolearn_core.h "THREADS"): MATLAB and Octave call the gateway from their one interpreter thread, one

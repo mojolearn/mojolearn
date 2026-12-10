@@ -1818,29 +1818,13 @@ static void ml_tree_node(ml_tree *t, const mxArray *x, const char *key) {  /* dr
     ml_fail("%s: a %s is not a value the core takes inside a nested value", key, mxGetClassName(x));
 }
 
-static void ml_value_of_given(const mxArray *v, const char *key, const char *types, ml_named *out, int64_t i);
-
-/* lane leftovers-b (Andrew, 2026-12-08: MATLAB presents 1-based indices like Julia and R): a parameter the manifest
- * marks positions (its value type carries "positions": matlab_template.py `value_type`) goes as given with
- * MOJOLEARN_VALUE_BASE1 on a number kind; the core takes 1 off each element once. A logical (a mask) and None are no
- * positions. One bit test per value. `marking`: the types read for the mark (NULL at a construction, whose positions
- * the core takes by its "__index_base__": lane thin8-g2) */
-static void ml_value_of(const mxArray *v, const char *key, const char *marking, const char *types, ml_named *out,
-                        int64_t i) {
-    ml_value_of_given(v, key, types, out, i);
-    if (marking != NULL && ml_type_has(marking, "positions") && !mxIsLogical(v)) {
-        /* (lane thin8-g2: a described matrix is marked too, its STRIDED flag kept. Lane thin9-g2, core10: a double
-         * scalar, FLOAT | UNTYPED, is marked too: the core takes BASE1 off before its UNTYPED test and shifts it with
-         * the others; it was read 0-based) */
-        int64_t k = out->kinds[i] & ~(int64_t)(MOJOLEARN_VALUE_STRIDED | MOJOLEARN_VALUE_UNTYPED);
-        if (k == MOJOLEARN_VALUE_INT || k == MOJOLEARN_VALUE_INTEGERS || k == MOJOLEARN_VALUE_NUMBERS ||
-            k == MOJOLEARN_VALUE_ARRAY || k == MOJOLEARN_VALUE_FLOAT) {
-            out->kinds[i] |= MOJOLEARN_VALUE_BASE1;
-        }
-    }
-}
-
-static void ml_value_of_given(const mxArray *v, const char *key, const char *types, ml_named *out, int64_t i) {
+/* POSITIONS (lane leftovers-b, Andrew, 2026-12-08: MATLAB presents 1-based indices like Julia and R): a parameter the
+ * manifest marks positions goes as given, from 1, unmarked; the core takes it from the base: a construction's by its
+ * "__index_base__" (lane thin8-g2), set_params' and a method's keywords by the state's base (core9; lane last-g2, core11
+ * `_call_named_body`), a function's by "__index_base__" (thin9-g2). (Deleted, lane last-g2: `ml_value_of`'s per-value
+ * MOJOLEARN_VALUE_BASE1 mark of a method keyword of positions, its `marking` types and ml_named_with's
+ * `mark_positions`, which core11 would shift twice.) */
+static void ml_value_of(const mxArray *v, const char *key, const char *types, ml_named *out, int64_t i) {
     out->kinds[i] = MOJOLEARN_VALUE_NONE;
     out->numbers[i] = 0.0;
     out->integers[i] = 0;
@@ -2156,12 +2140,9 @@ static void ml_value_of_given(const mxArray *v, const char *key, const char *typ
 }
 
 /* The named values of keys (a cell of texts) / values (a cell) / types (a cell of the manifest's value types, "" where
- * unknown), each array mxMalloc'd for this call. `mark_positions`: 0 for a CONSTRUCTION (lane thin8-g2, capi-root2
- * J3: +mojolearn/Model.m sends the reserved "__index_base__" 1 and the core takes the schema's position params from 1)
- * and a set_params (core9: the state's own base), 1 for a method's keywords and a function's values (a position value
- * marked BASE1). */
-static void ml_named_with(const mxArray *keys, const mxArray *values, const mxArray *types, ml_named *v,
-                          int mark_positions) {
+ * unknown), each array mxMalloc'd for this call. Positions go as given (`ml_value_of`: the core takes them from the
+ * base). (Lane last-g2: `ml_named_with` and its `mark_positions` merged into this one reader.) */
+static void ml_named_of(const mxArray *keys, const mxArray *values, const mxArray *types, ml_named *v) {
     memset(v, 0, sizeof *v);
     if (ml_is_none(keys) || mxGetNumberOfElements(keys) == 0) return;
     if (!mxIsCell(keys) || !mxIsCell(values) || mxGetNumberOfElements(values) != mxGetNumberOfElements(keys) ||
@@ -2184,12 +2165,8 @@ static void ml_named_with(const mxArray *keys, const mxArray *values, const mxAr
             const mxArray *te = mxGetCell(types, (mwIndex)i);
             if (te != NULL && mxIsChar(te) && mxGetNumberOfElements(te) > 0) t = ml_text(te, "a value type");
         }
-        ml_value_of(mxGetCell(values, (mwIndex)i), v->keys[i], mark_positions ? t : NULL, t, v, (int64_t)i);
+        ml_value_of(mxGetCell(values, (mwIndex)i), v->keys[i], t, v, (int64_t)i);
     }
-}
-
-static void ml_named_of(const mxArray *keys, const mxArray *values, const mxArray *types, ml_named *v) {
-    ml_named_with(keys, values, types, v, 1);
 }
 
 /* ---- notices and RESULT fields --------------------------------------------------------------------------------- */
@@ -2535,7 +2512,7 @@ static void cmd_new(ML_ARGS) {
     ml_load();
     char *name = ml_text(prhs[1], "estimator");
     ml_named v;
-    ml_named_with(prhs[2], prhs[3], prhs[4], &v, 0);  /* (a construction: "__index_base__", no marks: thin8-g2) */
+    ml_named_of(prhs[2], prhs[3], prhs[4], &v);  /* (a construction: "__index_base__": thin8-g2) */
     int64_t family = -1, state = 0;
     /* ABI 9: one construction call for every estimator (new_named's body with the nested estimators' handles). No
      * value is LENT (MOJOLEARN_VALUE_LENT): neither MATLAB nor Octave promises that a MEX input's data stays at its
@@ -2563,7 +2540,7 @@ static void cmd_new_framework(ML_ARGS) {
     ml_load();
     char *framework = ml_text(prhs[1], "framework"), *model = ml_text(prhs[2], "model"), *mode = ml_text(prhs[3], "mode");
     ml_named v;
-    ml_named_with(prhs[4], prhs[5], prhs[6], &v, 0);
+    ml_named_of(prhs[4], prhs[5], prhs[6], &v);
     int64_t family = -1, state = 0, length = 0;
     ML_CHECK("estimator_new_framework", ml_estimator_new_framework(framework, model, mode, v.n, v.keys, v.kinds,
                                                                    v.numbers, v.integers, v.texts, v.tuples, v.handles,
@@ -3123,7 +3100,7 @@ static void cmd_new_block(ML_ARGS) {
     ml_load();
     char *name = ml_text(prhs[1], "estimator");
     ml_named v;
-    ml_named_with(prhs[2], prhs[3], prhs[4], &v, 0);  /* (a construction: "__index_base__", no marks: thin8-g2) */
+    ml_named_of(prhs[2], prhs[3], prhs[4], &v);  /* (a construction: "__index_base__": thin8-g2) */
     const mxArray *akeys_in = prhs[5], *arrays = prhs[6];
     size_t na = mxIsCell(arrays) ? mxGetNumberOfElements(arrays) : 0;
     if (na > 0 && (!mxIsCell(akeys_in) || mxGetNumberOfElements(akeys_in) != na)) {
@@ -3549,7 +3526,7 @@ static void cmd_set_params(ML_ARGS) {
     ml_named v;
     /* (lane thin8-g2, core9 item 3: the core takes a 1-based state's position params in its base at set_params too;
      * deleted: their BASE1 marks here) */
-    ml_named_with(prhs[2], prhs[3], prhs[4], &v, 0);
+    ml_named_of(prhs[2], prhs[3], prhs[4], &v);
     ML_CHECK("estimator_set_params", ml_estimator_set_params(state, v.n, v.keys, v.kinds, v.numbers, v.integers, v.texts,
                                                              v.tuples, v.handles));
 }
@@ -4063,7 +4040,7 @@ static void cmd_function_call(ML_ARGS) {
     ml_named v;
     /* (lane thin9-g2, core10: the function's position values go unmarked: the core takes its position params from 1 by
      * the "__index_base__" Model.m sends; a BASE1 mark beside it shifted them twice) */
-    ml_named_with(prhs[2], prhs[3], prhs[4], &v, 0);
+    ml_named_of(prhs[2], prhs[3], prhs[4], &v);
     const mxArray *akeys_in = prhs[5], *arrays = prhs[6], *ranks_in = prhs[7];
     /* adapters4 (genfix4 G4-1): an optional 9th argument, the outputs of one RESULT field per key (a cellstr) */
     const mxArray *by_key = nrhs > 8 && mxIsCell(prhs[8]) ? prhs[8] : NULL;
