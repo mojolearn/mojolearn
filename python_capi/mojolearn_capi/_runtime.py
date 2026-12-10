@@ -300,7 +300,6 @@ _LIB, _RUNTIME_LIBS, LIBRARY_NAME = _load()
 # int64_t *` POINTER(c_int64) (a byref or a c_int64 array); `double *` POINTER(c_double); `const char *const *`
 # POINTER(c_char_p) (a c_char_p array).
 
-_I, _V, _S = c_int64, c_void_p, c_char_p
 _PI, _PD, _PS = POINTER(c_int64), POINTER(c_double), POINTER(c_char_p)
 
 # lane thin6-core (item 5): the table is GENERATED from src/capi/mojolearn_core.h (_generated_constants.C_SIGNATURES,
@@ -1374,8 +1373,9 @@ def _int64_buffer(values, arg="classes"):
         raise TypeError("%s holds a value that is not an int" % arg) from None
 
 
-def _weights_in(w):
-    return _array_in(w, "sample_weight")
+def _w_in(w):
+    """sample_weight as its descriptor (rank 0 a weight for every row, the core's), or no weights."""
+    return _NO_IN if w is None else _array_in(w, "sample_weight")
 
 
 # THE LABELS RULE (capi/mojolearn_core.h `classes`; ABI 14, core-labels-out rows 4-7: no adapter encodes, maps or
@@ -5004,9 +5004,9 @@ class _Estimator:
         # the method's schema inputs (labels encoded, targets cast, a y taken as given kept) and refuses in its words;
         # a waiting set_params is applied by the core before the fit (core-params row 16). A y is TEXT or described:
         # the descriptor says its rank (lane py-thin: the dense y's LAYOUT_Y_MATRIX word went with the dense path)
-        ya = _NO_IN if y is None or not slot.takes_y else _y_in(y)
+        ya = self._call_y(slot, y)
         classes = CLASSES_GIVEN if ya.addr is not None else 0
-        wa = _NO_IN if w is None else _weights_in(w)
+        wa = _w_in(w)
         # adapters3 (wire6 W6-1): X's column names as the reserved "feature_names_in" (none: the core forgets old ones)
         named = _call_values(kw, inputs, cols_x, cols_y, X) or _EMPTY
         n, keys, kinds, numbers, integers, texts, tuples, _h, keep = named.c()
@@ -5201,7 +5201,7 @@ class _Estimator:
             kw, block = _keyword_array_block(slot, kw)
         named = _call_values(kw, inputs, cols_x, cols_y, X)  # (wire6 W6-1: the core checks X's names against the fit's)
         if slot.output == _OUT["scalar"]:
-            wa = _NO_IN if w is None else _weights_in(w)
+            wa = _w_in(w)
             value = c_double(0.0)
             with d["_lock"]:
                 self._call(slot, self._live(), x, ya, wa, named, None, 0, 0, 0, byref(value), block=block)
@@ -5270,8 +5270,8 @@ class _Estimator:
             block = _block_arrays((("X", 0, (X.form,), False, True),), (X,))
             X = None
         x = _NO_IN if (cols_x is not None or ragged or raw) else self._call_x(slot, X)
-        ya = _NO_IN if y is None or not slot.takes_y else _y_in(y)  # as the caller holds it (the core routes it)
-        wa = _NO_IN if w is None else _weights_in(w)
+        ya = self._call_y(slot, y)  # as the caller holds it (the core routes it)
+        wa = _w_in(w)
         named = _call_values(kw, inputs, cols_x, cols_y, X)  # (adapters3, wire6 W6-1)
         n, keys, kinds, numbers, integers, texts, tuples, handles, keep = (named or _EMPTY).c()
         value = c_double(0.0)
@@ -5555,8 +5555,8 @@ class _Estimator:
         na, _k, aaddr, aranks, ashapes, adtypes, akeep = _block_arrays(specs, tuple(a for _, a in pairs))
         akeys = (c_char_p * na)(*[key.encode("utf-8") for key, _ in pairs]) if na else None
         x = _NO_IN if (X is None and not slot.inputs & _IN["X"]) else _x_in(X, xdtype=slot.xdtype)
-        ya = _NO_IN if y is None or not slot.takes_y else _y_in(y)  # ABI 14: as the caller holds it
-        wa = _NO_IN if w is None else _weights_in(w)
+        ya = self._call_y(slot, y)  # ABI 14: as the caller holds it
+        wa = _w_in(w)
         # (adapters3, wire6 W6-1: X's column names as the reserved "feature_names_in")
         named = _with_feature_names(_keywords(rest), X) or _EMPTY
         n, keys, kinds, numbers, integers, texts, tuples, handles, keep = named.c()
