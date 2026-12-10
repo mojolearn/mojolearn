@@ -1790,7 +1790,9 @@ int64_t mojolearn_estimator_method_for(int64_t state, int64_t method, int64_t n,
  * (n_arrays > 0), taken here with result NULL. ANY fit_output (fit_transform, fit_predict) asked here with n_dst 0
  * and result not NULL is sized, allocated and kept by the core as the RESULT field named as the method's output (ABI
  * 11's rule for a fit); mojolearn_member_output_form answers a fit output whose width only its fit decides
- * (OneHotEncoder's categories, a binarizer's classes) as MOJOLEARN_CALL_FORM_RESULT, rank 0, cols 0, dtype -1: ask it
+ * (OneHotEncoder's categories, a binarizer's classes; a forecaster's forecast(y, h), sized by h and the fitted series)
+ * as MOJOLEARN_CALL_FORM_RESULT, rank 0, cols 0, dtype -1; the core fits ONCE (the fit holds its own output, or its
+ * operation runs on the fitted state): ask it
  * this way. A TEXT y (MOJOLEARN_DTYPE_TEXT, y_rows x 1) is
  * SCORE's or TRANSFORM's (a label transformer, a splitter). The keywords:
  * n_keywords values (kinds, numbers, integers, texts, tuples, handles as mojolearn_estimator_new_with_handles) named by
