@@ -6222,9 +6222,17 @@ class _Estimator:
         not from the argument it was given. Needs no fit."""
         return "fast" if self._used()[1] == MODE_FAST else "identical"
 
-    def vendor_used(self):
+    def vendor_used(self, *, numeric_mode=None):
         """The backend this estimator runs on: ``'cpu'``, ``'metal'``, ``'cuda'`` or ``'hip'``, read from the
-        library it runs on. Needs no fit."""
+        library it runs on. Needs no fit.
+
+        Parameters
+        ----------
+        numeric_mode : {'identical', 'fast'}, optional
+            The mode of the calls asked about. The backend is the device's vendor in either mode, so the answer is
+            the same; the keyword is taken as the old RandomSurvivalForest.vendor_used took it."""
+        # lane api-fix (api-parity2-a row 62): the old keyword; the core's answer (mojolearn_member_used, the state's
+        # route record) does not depend on it
         v = self._used()[0]
         return _VENDORS[v] if 0 <= v < len(_VENDORS) else "unknown"
 
