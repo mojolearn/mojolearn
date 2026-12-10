@@ -3806,8 +3806,9 @@ static void cmd_function_find(ML_ARGS) {
  * its own): a struct {mojolearn_shaped: true, data, shape} (mojolearn.Model.shaped) states the rank and extents itself
  * (shape the logical extents, data a MATLAB array of that size); else a declared rank 0 is one element, 1 a vector of
  * every element, 2 a matrix, 1-or-2 a vector when one extent is 1 (else a matrix), 2-or-3 and any rank MATLAB's own
- * rank (a vector rank 1). A rank-2 array goes by pointer with MOJOLEARN_LAYOUT_COLUMN_MAJOR; above 2 it is reordered
- * once into row-major. A cell of texts is TEXT [values]; complex data are interleaved once (C64 single, C128 double);
+ * rank (a vector rank 1). A rank-2 array goes by pointer with MOJOLEARN_LAYOUT_COLUMN_MAJOR; above 2 it is DESCRIBED
+ * as MATLAB holds it (lane thin8-g2). A cell of texts is TEXT [values]; complex data are interleaved once (C64 single,
+ * C128 double; rank 2 and above described);
  * a logical is uint8 (a mask); double / single / int32 / int64 / uint8 / int8 / uint32 go as they are; int16 / uint16
  * are widened to double, uint64 to int64. A datetime (Model.m's {ml_datetime_ns}) is MOJOLEARN_DTYPE_DATETIME_NS. */
 typedef struct {
@@ -3916,10 +3917,15 @@ static void ml_farray_of(const mxArray *a, int64_t declared, const char *key, ml
         }
         dt = single ? MOJOLEARN_DTYPE_C64 : MOJOLEARN_DTYPE_C128;
         elem = 2 * part;
-        if (f->rank >= 2) {  /* complex goes row-major (one more reorder of the pairs) */
-            unsigned char *rm = (unsigned char *)mxMalloc((numel ? numel : 1) * elem);
-            ml_reorder(pairs, rm, (int)f->rank, f->shape, elem, 0);
-            pairs = rm;
+        if (f->rank >= 2) {
+            /* lane thin8-g2 (mrun-g2's MATLAB gap): the interleaved pairs in MATLAB's column-major order, DESCRIBED
+             * (`ml_strided_col`, the gateway's one describer); the core converts once. (Deleted: the second reorder of
+             * the pairs into row-major here.) */
+            mojolearn_strided *st = (mojolearn_strided *)mxMalloc(sizeof *st);
+            ml_strided_col(st, pairs, dt, (int)f->rank, f->shape, elem);
+            f->data = (const void *)st;
+            f->dtype = MOJOLEARN_LAYOUT_STRIDED;
+            return;
         }
         f->data = pairs;
         f->dtype = dt;
@@ -3950,10 +3956,12 @@ static void ml_farray_of(const mxArray *a, int64_t declared, const char *key, ml
         f->data = data;
         f->dtype = dt | MOJOLEARN_LAYOUT_COLUMN_MAJOR;
     } else if (f->rank > 2) {
-        unsigned char *rm = (unsigned char *)mxMalloc((numel ? numel : 1) * elem);
-        ml_reorder((const unsigned char *)data, rm, (int)f->rank, f->shape, elem, 0);
-        f->data = rm;
-        f->dtype = dt;
+        /* lane thin8-g2 (mrun-g2's MATLAB gap): an array of rank above 2 AS MATLAB HOLDS IT, one column-major strided
+         * descriptor (`ml_strided_col`); the core converts it once. (Deleted: the reorder copy into row-major.) */
+        mojolearn_strided *st = (mojolearn_strided *)mxMalloc(sizeof *st);
+        ml_strided_col(st, data, dt, (int)f->rank, f->shape, elem);
+        f->data = (const void *)st;
+        f->dtype = MOJOLEARN_LAYOUT_STRIDED;
     } else {
         f->data = data;
         f->dtype = dt;
