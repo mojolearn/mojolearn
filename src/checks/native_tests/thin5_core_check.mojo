@@ -12,6 +12,8 @@ checked on the host column through the core bodies the C library calls:
   refused in words; each key's answer equals the call of that key's array alone (the same bytes, moved).
   A METHOD OUTPUT'S CONTAINER (was `_contain` / `.one`: Session.shape a tuple of ints, learning_rates a list of
   floats): `member_result_container` writes the items and the nesting; a TEXT field refused; an absent one untouched.
+  Lane core-audit added: a dict of one key and of none, a container of one, an empty and a (2, 3) rows container, a
+  strided BOOL32 descriptor refused.
 
 Cost: no state, no fit: arrays built in memory, a few small calls. The tests are independent units, run by TestSuite
 (each its own case).
@@ -26,6 +28,12 @@ from core.member_schema_types import (
 )
 from core.result_store import ResultArray, result_at, result_release, RESULT_DTYPE_TEXT
 from core.member_container_result import member_result_container
+# lane core-audit: the nesting the added cases read, the int32 rows and the strided BOOL32 refusal
+from core.result_store import (
+    RESULT_NESTING, RESULT_NESTING_FORMS, RESULT_NESTING_COUNTS, RESULT_FORM_LIST, RESULT_FORM_TUPLE,
+)
+from core.member_abi import MEMBER_I32, MEMBER_BOOL32
+from core.admission_array import admission_array, ADMIT_STRIDED_WORDS, ADMIT_ACCEPT_CORE_REALS, ADMIT_RANK_2
 
 
 def _draws(n: Int) -> List[Float64]:
@@ -274,6 +282,127 @@ def test_method_output_container() raises:
     except e:
         said = String(e)
     require(said.find("container of numbers only") >= 0, "a TEXT output was not refused: " + said)
+
+
+def _nested(fields: List[ResultArray], path: String) raises -> Tuple[Int, Int]:
+    """(form, count) the "@nesting" fields declare for `path`; (0, -1) when not listed (lane core-audit)."""
+    var p = _index_of(fields, String(RESULT_NESTING))
+    var f = _index_of(fields, String(RESULT_NESTING_FORMS))
+    var c = _index_of(fields, String(RESULT_NESTING_COUNTS))
+    if p < 0 or f < 0 or c < 0:
+        return (0, -1)
+    var text = fields[p].data.copy()
+    var start = 0
+    var k = 0
+    for b in range(len(text)):  # small-loop(the listed paths' bytes)
+        if text[b] == 0:
+            var span = Span(unsafe_ptr=text.unsafe_ptr() + start, length=b - start)
+            if String(StringSlice(unsafe_from_utf8=span)) == path:
+                var forms = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(fields[f].data.unsafe_ptr()))
+                var counts = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(fields[c].data.unsafe_ptr()))
+                return (Int(forms[k]), Int(counts[k]))
+            start = b + 1
+            k += 1
+    return (0, -1)
+
+
+def test_per_key_one_key_and_none() raises:
+    """Lane core-audit: a dict of ONE array answers that one key ("<key>"), the same bytes as its own call; a dict of
+    NO arrays sends no item (the C form has no empty dict), so the call is the plain one with `data` missing, refused
+    in Python's words (bayes.rhat's `data` is a required positional argument)."""
+    var id = function_find(String("bayes.rhat"))
+    var data = _draws(2 * 8 * 3)
+    var shape: List[Int64] = [2, 8, 3]
+    var no_keys = List[String]()
+    var no_values = List[SchemaValue]()
+    var no_dsts = List[FunctionView]()
+    var akeys: List[String] = [String("data.only")]
+    var arrays = List[FunctionView]()
+    arrays.append(_view(data, shape))
+    var h = function_run(id, no_keys, no_values, akeys, arrays, no_dsts, 0, 0)
+    var got = _field_bytes(h, String("only"))
+    var public = 0
+    var r = result_at(h)
+    for f in range(len(r[].arrays)):  # small-loop(the answer's fields)
+        if not r[].arrays[f].name.startswith("@"):
+            public += 1
+    result_release(h)
+    var one: List[String] = [String("data")]
+    var ha = function_run(id, no_keys, no_values, one, arrays, no_dsts, 0, 0)
+    var want = _field_bytes(ha, String("rhat"))
+    result_release(ha)
+    require(public == 1 and len(got) == 24 and len(got) == len(want), "a dict of one key is not answered as that key")
+    for i in range(len(got)):  # small-loop(the answer's bytes)
+        require(got[i] == want[i], "the one key's answer differs from its own call at byte " + String(i))
+    var none_keys = List[String]()
+    var none_arrays = List[FunctionView]()
+    var said = String("")
+    try:
+        _ = function_run(id, no_keys, no_values, none_keys, none_arrays, no_dsts, 0, 0)
+    except e:
+        said = String(e)
+    require(said.find("missing 1 required positional argument") >= 0 and said.find("data") >= 0,
+            "a dict of no arrays is not refused as data missing: " + said)
+    _ = len(data)  # read through the views above
+    _ = len(shape)
+
+
+def test_method_container_of_one_and_rows() raises:
+    """Lane core-audit: a container of ONE item is a 1-tuple (never the bare item); an empty rows container is an empty
+    LIST; a (2, 3) int32 field with `rows` is a LIST of two LIST rows of three int32 items (the read's class)."""
+    var one = List[ResultArray]()
+    var five: List[Int64] = [5]
+    one.append(_i64_field(String("shape"), five))
+    var no_types = List[Int]()
+    member_result_container(one, String("shape"), SCHEMA_CONTAINER_TUPLE, no_types, False)
+    var root = _nested(one, String("shape"))
+    require(root[0] == RESULT_FORM_TUPLE and root[1] == 1 and _index_of(one, String("shape.0")) >= 0,
+            "a container of one is not a TUPLE of 1")
+    var empty = List[ResultArray]()
+    var nothing = List[Int64]()
+    empty.append(_i64_field(String("rows"), nothing))
+    empty[0].rows = 0
+    member_result_container(empty, String("rows"), SCHEMA_CONTAINER_LIST, no_types, True)
+    var e_root = _nested(empty, String("rows"))
+    require(e_root[0] == RESULT_FORM_LIST and e_root[1] == 0, "an empty rows container is not an empty LIST")
+    var grid = List[ResultArray]()
+    var words = List[UInt8](length=24, fill=UInt8(0))
+    for i in range(6):  # small-loop(six int32 values)
+        MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=Int(words.unsafe_ptr()))[i] = Int32(i)
+    grid.append(ResultArray(String("g"), MEMBER_I32, 2, 2, 3, words^))
+    member_result_container(grid, String("g"), SCHEMA_CONTAINER_LIST, no_types, True)
+    var g_root = _nested(grid, String("g"))
+    var g_row = _nested(grid, String("g.1"))
+    var last = _index_of(grid, String("g.1.2"))
+    require(g_root[0] == RESULT_FORM_LIST and g_root[1] == 2 and g_row[0] == RESULT_FORM_LIST and g_row[1] == 3,
+            "a (2, 3) rows container is not a LIST of two LIST rows of 3")
+    require(last >= 0 and grid[last].dtype == MEMBER_I32 and grid[last].rank == 0
+            and MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=Int(grid[last].data.unsafe_ptr()))[] == 5,
+            "g.1.2 is not the int32 item 5")
+
+
+def test_bool32_strided_refused() raises:
+    """Lane core-audit (thin5-core D2 e): R's 4-byte logical travels as a DENSE y only; a STRIDED descriptor of BOOL32
+    (here every other row of a 4 x 2 block) is refused in words naming it, never read as int32 or float."""
+    var words = List[Int32](length=8, fill=Int32(1))
+    var desc = List[Int64](length=ADMIT_STRIDED_WORDS, fill=Int64(0))
+    desc[0] = Int64(Int(words.unsafe_ptr()))
+    desc[1] = Int64(MEMBER_BOOL32)
+    desc[2] = 2
+    desc[6] = 2  # two rows (every other one of four)
+    desc[7] = 2
+    desc[14] = 16  # byte stride of a row: two rows of 2 x 4 bytes
+    desc[15] = 4
+    var held = List[UInt64]()
+    var said = String("")
+    try:
+        _ = admission_array(Int(desc.unsafe_ptr()), ADMIT_ACCEPT_CORE_REALS, ADMIT_RANK_2, String("y"), False, False,
+                            held)
+    except e:
+        said = String(e)
+    require(said.find("bool32 (4-byte logical)") >= 0, "a strided BOOL32 descriptor was not refused in words: " + said)
+    _ = len(words)  # read through the descriptor's address above
+    _ = len(desc)
 
 
 def main() raises:

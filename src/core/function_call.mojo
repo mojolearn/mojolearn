@@ -126,6 +126,11 @@ from core.member_param_tree import member_param_json_texts, tree_digest_structur
 # lane adapters-thin (rows 2, 20): the nested function outputs (`_nest_outputs`)
 from core.result_store import ResultNesting
 from core.result_store import result_release  # lane thin5-core (D3): a dict key's own RESULT, moved then released
+# lane core-audit: a dict key's nesting, notices and owned states joined into the per-key RESULT (`_per_key_call`)
+from core.result_store import (
+    result_release_states, result_hold_states, RESULT_NESTING, RESULT_NESTING_FORMS, RESULT_NESTING_COUNTS,
+    RESULT_NOTICES, RESULT_NOTICE_CATEGORIES,
+)
 from core.member_result import member_result_list_by
 from core.member_result import member_result_reshape  # lane thin5-core (D3): a tail_of output's layout
 # lane thin2-core (THE RESULT CONTAINERS, rows 16-17, 32): the (family, handle) rows and the text forms (`_nest_outputs`)
@@ -750,6 +755,9 @@ struct FunctionPlan(Movable):
     # some output's dtype follows an input ("dtype_follows", lane wire6); once per plan (lane care-spine: was a scan of
     # the outputs per call)
     var dtype_follows: Bool
+    # lane core-audit: a `per_key` function's item prefix "<array>." built once here (was a String built per call by
+    # `function_per_key_given`); "" for every other function
+    var per_key_prefix: String
 
     def __init__(out self, id: Int, var params: SchemaEstimator, var layout: FunctionLayout, var route: FunctionRoute):
         self.id = id
@@ -763,6 +771,7 @@ struct FunctionPlan(Movable):
         self.process_lock = 0
         self.labels_arrays = False
         self.dtype_follows = False
+        self.per_key_prefix = String("")
         self.device_param = -1
         # audit P3-F0-AUDIT: the stages any param is checked at (bits 1 << SCHEMA_STAGE_*), so a call runs the
         # reader only at those (each `schema_check_at` re-matches every key and copies every value), and the param
@@ -1051,6 +1060,8 @@ def function_plan_make(id: Int, var params: SchemaEstimator, var layout: Functio
         plan.work = device_work_at(entry_ref_vendor(plan.route.entry))
     # THE PROCESS LOCK (lane lock-core's design; core/process_lock.mojo): resolved here, once per function per process
     plan.process_lock = process_lock_at()
+    if plan.layout.per_key >= 0:
+        plan.per_key_prefix = plan.layout.arrays[plan.layout.per_key].name + "."  # (lane core-audit: once per plan)
     return plan^
 
 
@@ -2055,9 +2066,8 @@ def _function_call_one(plan: FunctionPlan, keys: List[String], values: List[Sche
 def function_per_key_given(plan: FunctionPlan, array_keys: List[String]) -> Bool:
     """Some array key of the call is "<array>.<key>" of the function's `per_key` array: a DICT of arrays given for it
     (lane thin5-core, D3). The caller tests `per_key >= 0` first. A pass over the call's few array keys."""
-    var prefix = plan.layout.arrays[plan.layout.per_key].name + "."
     for i in range(len(array_keys)):  # small-loop(the call's array keys)
-        if array_keys[i].startswith(prefix):
+        if array_keys[i].startswith(plan.per_key_prefix):
             return True
     return False
 
@@ -2078,7 +2088,7 @@ def _per_key_call(plan: FunctionPlan, keys: List[String], values: List[SchemaVal
             raise Error("ValueError: mojolearn core C API: " + lay.name + "() given a dict of arrays answers in the "
                 + "result, one field per key; pass no dst")
     var data = lay.arrays[lay.per_key].name.copy()
-    var prefix = data + "."
+    ref prefix = plan.per_key_prefix
     # the dict's keys in the order given, and every other array of the call
     var given_names = List[String]()
     var given_at = List[Int]()
@@ -2121,7 +2131,14 @@ def _per_key_call(plan: FunctionPlan, keys: List[String], values: List[SchemaVal
                 + ", which is not in the data")
         pick.append(found)
     var one_output = len(plan.visible) == 1 and not lay.result_object
+    var output = lay.outputs[plan.visible[0]].name.copy() if one_output else String("")
     var joined = List[ResultArray]()
+    # (lane core-audit: each key's own nesting, notices and owned states join the one RESULT, renamed under the key;
+    # thin5-core dropped them and named every field of a one-output answer "<key>", several fields one name)
+    var nesting = ResultNesting()
+    var notice_texts = List[String]()
+    var notice_categories = List[Int]()
+    var owned_states = List[Int]()
     for s in range(len(pick)):  # driver-loop: over the dict's selected keys (each call the whole function)
         var item = given_at[pick[s]]
         var inner_akeys = List[String]()
@@ -2145,18 +2162,73 @@ def _per_key_call(plan: FunctionPlan, keys: List[String], values: List[SchemaVal
         except error:
             result_release(handle)
             raise error^
-        result_release(handle)
+        # (the key's table states, if any, move to the joined RESULT: freed once with it, never with the key's)
+        owned_states.extend(result_release_states(handle))
+        var at_paths = _field_at(fields, RESULT_NESTING)
+        var at_forms = _field_at(fields, RESULT_NESTING_FORMS)
+        var at_counts = _field_at(fields, RESULT_NESTING_COUNTS)
+        if at_paths >= 0 and at_forms >= 0 and at_counts >= 0:
+            var paths = _field_texts(fields[at_paths])
+            var forms = _ints_of(fields[at_forms])
+            var counts = _ints_of(fields[at_counts])
+            for p in range(min(len(paths), min(len(forms), len(counts)))):  # small-loop(one key's listed paths)
+                var path = _per_key_name(selected[s], paths[p], output, one_output)
+                if forms[p] == RESULT_FORM_TUPLE:
+                    nesting.as_tuple(path, counts[p])
+                else:
+                    nesting.as_list(path, counts[p])
+        var at_notices = _field_at(fields, RESULT_NOTICES)
+        var at_categories = _field_at(fields, RESULT_NOTICE_CATEGORIES)
+        if at_notices >= 0 and at_categories >= 0:
+            notice_texts.extend(_field_texts(fields[at_notices]))
+            notice_categories.extend(_ints_of(fields[at_categories]))
         for f in range(len(fields)):  # small-loop(one key's answer fields)
-            if fields[f].name.startswith("@") or fields[f].name == "notices" or fields[f].name == "notice_categories":
-                continue  # (a key's own nesting / notices are not this RESULT's)
-            var name = selected[s].copy() if one_output else selected[s] + "." + fields[f].name
+            if (fields[f].name.startswith("@") or fields[f].name == RESULT_NOTICES
+                    or fields[f].name == RESULT_NOTICE_CATEGORIES):
+                continue  # (read above: the key's nesting and notices, renamed into this RESULT's)
+            var name = _per_key_name(selected[s], fields[f].name, output, one_output)
             var moved = ResultArray(String(""), 0, 0, 0, 0, List[UInt8]())
             swap(moved, fields[f])  # (the key's field moves: its bytes are not copied)
             moved.name = name^
             joined.append(moved^)
-    if len(joined) == 0:
+    if len(joined) == 0 and len(owned_states) == 0:
         return 0
-    return result_mint(plan.id, joined^)
+    var declared = nesting.fields()
+    for d in range(len(declared)):  # small-loop(the three nesting fields)
+        joined.append(declared[d].copy())
+    result_notices_append(joined, notice_texts, notice_categories)
+    var minted = result_mint(plan.id, joined^)
+    if len(owned_states) > 0:
+        result_hold_states(minted, owned_states)
+    return minted
+
+
+def _per_key_name(key: String, name: String, output: String, one_output: Bool) -> String:
+    """A key's field or nesting path renamed into the per-key RESULT (lane core-audit): under "<key>" ("" the key's
+    root: "<key>"); a one-output function's answer "<output>[.rest]" is "<key>[.rest]" (Python's {key: answer})."""
+    if name.byte_length() == 0:
+        return key.copy()
+    if one_output:
+        if name == output:
+            return key.copy()
+        if name.startswith(output + "."):
+            return key + String(name[byte=output.byte_length():])
+    return key + "." + name
+
+
+def _field_texts(field: ResultArray) raises -> List[String]:
+    """A TEXT field's NUL-ended values (a RESULT's "@nesting" paths or notices). Once per such field read."""
+    var out = List[String]()
+    var start = 0
+    var n = len(field.data)
+    var at = Int(field.data.unsafe_ptr())
+    for b in range(n):  # small-loop(the bytes of one text field: a handful of paths or notices)
+        if field.data[b] == 0:
+            var span = Span(unsafe_ptr=Pointer[UInt8, ImmUntrackedOrigin](unsafe_from_address=at + start),
+                            length=b - start)
+            out.append(String(from_utf8=span))
+            start = b + 1
+    return out^
 
 
 def _param_tree_structure(e: SchemaEstimator, key: String) -> Bool:

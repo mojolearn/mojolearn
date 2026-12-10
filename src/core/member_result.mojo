@@ -508,6 +508,9 @@ def member_result_reshape(mut field: ResultArray, var dims: List[Int]):
     answer in X's shape (lane thin4-core, capi `_x_answer_result`). Once per such field."""
     var n = len(dims)
     field.shape = List[Int]()
+    # (lane core-audit: a layout with a zero extent past the first holds no element; `cols` 0 alone reads as a vector
+    # of `rows`, so the zero-width mark says it, as `result_zero_width` does; any other layout clears a stale mark)
+    field.zero_width = False
     if n == 0:
         field.rank = 0
         field.rows = 1
@@ -520,6 +523,7 @@ def member_result_reshape(mut field: ResultArray, var dims: List[Int]):
         field.rank = 2
         field.rows = dims[0]
         field.cols = dims[1]
+        field.zero_width = dims[1] == 0
     else:
         var rest = 1
         for a in range(1, n):  # small-loop(the extents after the first: at most 7)
@@ -527,6 +531,7 @@ def member_result_reshape(mut field: ResultArray, var dims: List[Int]):
         field.rank = n
         field.rows = dims[0]
         field.cols = rest
+        field.zero_width = rest == 0
         field.shape = dims^
 
 
@@ -573,14 +578,18 @@ def member_result_list_by(mut result: List[ResultArray], at: Int, sizes: List[In
     sizes[j] rows after the earlier parts', in the field's rank), and "<name>" listed in `nesting` as a LIST of
     len(sizes) items. Sizes that do not cover the field are refused in the SPLIT rule's words. The parts take the
     field's dtype; the field's bytes are copied once (one memcpy per row of a part, or per part)."""
-    var whole = result[at].copy()
-    var name = whole.name.copy()
-    var rows = whole.rows
-    var cols = whole.cols if whole.cols > 0 else 1
-    if whole.dtype == SCHEMA_DTYPE_TEXT:
+    # (lane core-audit: the field's words are read into locals and its bytes SWAPPED out, not copied, and each part
+    # MOVES into the result: the field was copied whole and every part copied again before)
+    var name = result[at].name.copy()
+    var rows = result[at].rows
+    var cols = result[at].cols if result[at].cols > 0 else 1
+    var dtype = result[at].dtype
+    var rank = result[at].rank
+    var whole_cols = result[at].cols
+    if dtype == SCHEMA_DTYPE_TEXT:
         raise Error("RuntimeError: mojolearn core: the list output " + name + " is TEXT (a list of numbers only)")
-    if whole.rank > 2:
-        raise Error("RuntimeError: mojolearn core: the list output " + name + " has rank " + String(whole.rank))
+    if rank > 2:
+        raise Error("RuntimeError: mojolearn core: the list output " + name + " has rank " + String(rank))
     var total = 0
     for j in range(len(sizes)):  # small-loop(the list's items)
         total += sizes[j]
@@ -588,8 +597,10 @@ def member_result_list_by(mut result: List[ResultArray], at: Int, sizes: List[In
     if total != extent:
         raise Error("RuntimeError: mojolearn: the per-output counts of " + name + " cover " + String(total)
             + " of the answer's " + String(extent) + (String(" columns") if by_cols else String(" rows")))
-    var item = whole.byte_count() // max(whole.count(), 1)
-    var src = Int(whole.data.unsafe_ptr())
+    var item = result[at].byte_count() // max(result[at].count(), 1)
+    var whole_data = List[UInt8]()
+    swap(whole_data, result[at].data)
+    var src = Int(whole_data.unsafe_ptr())
     var parts = List[ResultArray]()
     var start = 0
     for j in range(len(sizes)):  # small-loop(the list's items)
@@ -603,7 +614,7 @@ def member_result_list_by(mut result: List[ResultArray], at: Int, sizes: List[In
                                       data.unsafe_ptr()) + r * k * item),
                                   src=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=src
                                       + (r * cols + start) * item), count=k * item)
-            parts.append(ResultArray(name + "." + String(j), whole.dtype, 2, rows, k, data^))
+            parts.append(ResultArray(name + "." + String(j), dtype, 2, rows, k, data^))
         else:
             var width = cols * item
             data = List[UInt8](length=max(k * width, 8), fill=UInt8(0))
@@ -611,13 +622,15 @@ def member_result_list_by(mut result: List[ResultArray], at: Int, sizes: List[In
                 unsafe_memcpy(dest=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=Int(data.unsafe_ptr())),
                               src=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=src + start * width),
                               count=k * width)
-            parts.append(ResultArray(name + "." + String(j), whole.dtype, whole.rank, k,
-                                     whole.cols if whole.rank == 2 else 0, data^))
+            parts.append(ResultArray(name + "." + String(j), dtype, rank, k,
+                                     whole_cols if rank == 2 else 0, data^))
         start += k
-    _ = len(whole.data)  # read through `src` above
+    _ = len(whole_data)  # read through `src` above
     _ = result.pop(at)
     for j in range(len(parts)):  # small-loop(the list's items)
-        result.insert(at + j, parts[j].copy())
+        var moved = ResultArray(String(""), 0, 0, 0, 0, List[UInt8]())
+        swap(moved, parts[j])  # (the part moves: its bytes are not copied again)
+        result.insert(at + j, moved^)
     nesting.as_list(name, len(sizes))
 
 

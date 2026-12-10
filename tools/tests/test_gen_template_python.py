@@ -461,7 +461,8 @@ def test_rank3_output_construct_input_by_name_and_construct_with():
                      methods=[method("fit", inputs=(), arrays=[{"name": "batches", "role": "data", "dtypes": ["I32"],
                                                                  "rank": 4}])])
     text = estimators_text(manifest(block, feed))
-    assert "rank3=True" in text
+    # (lane core-audit: the `rank3` slot word is gone: no reader since the core answers a staged output at rank 3)
+    assert "rank3=True" not in text
     assert "_DELIVERED = frozenset(('weights',))" in text
     # ABI 14 (core-state row 28): the named arrays are the construction's block, in ONE call
     assert "self._construct((weights,), None, arrays=list((weights or {}).items()), x=None, trees=None)" in text

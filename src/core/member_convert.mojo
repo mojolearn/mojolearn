@@ -186,6 +186,14 @@ def _to[S: DType](src: Int, src_stride: Int, dst: Int, dst_dtype: Int, rows: Int
         # every other source keeps the old refusal. One compare more only for a dst that was refused before.
         comptime if S == DType.int64 or S == DType.float64:
             _to_label[S](src, src_stride, dst, dst_dtype, rows, cols, column_major)
+        elif S == DType.uint8:
+            # lane core-audit (thin7-core's bool attributes): one-byte flags (a U8 / BOOL source) written as booleans,
+            # v != 0, by the same row tasks (was a serial loop of its own in member_schema_run `_copy_converted`)
+            if dst_dtype == MEMBER_BOOL:
+                _convert[S, DType.bool](src, src_stride, dst, rows, cols, column_major)
+            else:
+                raise Error("TypeError: mojolearn core: an output is written as float32, float64, int32, int64 or "
+                    + "bool, not dtype " + String(dst_dtype))
         else:
             raise Error("TypeError: mojolearn core: an output is written as float32, float64, int32 or int64, not "
                 + "dtype " + String(dst_dtype))
