@@ -77,9 +77,9 @@ xl_call <- function(method, model, X) {
          stop("the R runner has no call for method ", method))
 }
 
-# the function every public R fit method calls (fit, fit_transform, fit_predict: r/mojolearn/R/model.R): list(model =
-# the fitted model, output = the fit's own output, as R gives it)
-xl_fit_method <- get(".ml_fit", envir = asNamespace("mojolearn"))
+# (lane thin8-g2: the public fit_transform / fit_predict answer carries the model they fitted as attr "model"; the
+# private `.ml_fit` the runner called for it is no longer needed)
+xl_fit_methods <- list(fit_transform = fit_transform, fit_predict = fit_predict)
 
 xl_run <- function(c, inputs) {
   ctor <- get(c$ctor, envir = asNamespace("mojolearn"))
@@ -91,14 +91,13 @@ xl_run <- function(c, inputs) {
   if (is.null(fit_out)) {
     model <- if (is.null(y)) fit(model, X) else fit(model, X, y)
   } else {
-    # ONE fit gives the fit's output AND the model the attributes are read from. R's public fit_transform is
-    # `.ml_fit(model, "fit_transform", X, y, sample_weight)$output` (r/mojolearn/R/model.R
-    # `fit_transform.mojolearn_model`): R's value semantics drop the fitted model it made. The runner calls that same
-    # function once and keeps both halves of its answer, so no second fit is needed (a second fit could hide a fit
-    # that does not repeat itself).
-    fitted <- xl_fit_method(model, c$fit$method, X, y, NULL)
-    xl_put(c$id, fit_out, fitted$output)
-    model <- fitted$model
+    # ONE fit gives the fit's output AND the model the attributes are read from: the public fit_transform /
+    # fit_predict answer carries the model it fitted as its attribute "model" (r/mojolearn/R/model.R
+    # `.ml_fitted_output`), so no second fit is needed (a second fit could hide a fit that does not repeat itself).
+    out <- xl_fit_methods[[c$fit$method]](model, X, y)
+    model <- attr(out, "model")
+    attr(out, "model") <- NULL
+    xl_put(c$id, fit_out, out)
   }
   for (o in c$outputs) {
     if (isTRUE(o$fit)) next
