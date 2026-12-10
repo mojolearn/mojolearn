@@ -134,6 +134,10 @@ run_unit() {
         rc=$?
         # the library leaves the box with the results, at once
         [ "$rc" = 0 ] && { cp -p "build/capi/$(libname "$t" "$m")" "$RES/libs/" || rc=3; }
+        # its verify reuse keys travel with it (audit cicd-eval: capi_build.sh writes them; core_verify_column.sh
+        # --reuse-unchanged takes a verdict only through them); a missing file only makes the library not reusable
+        [ "$rc" = 0 ] && [ -f "build/capi/$(libname "$t" "$m" | sed 's/\.so$//').unit-keys.json" ] \
+            && cp -p "build/capi/$(libname "$t" "$m" | sed 's/\.so$//').unit-keys.json" "$RES/libs/"
         echo $rc > "$RES/rc/$name"
     ) > "$RES/logs/$name.log" 2>&1 < /dev/null 7>&- 8>&- 9>&- &
     UNIT_PID=$!
@@ -147,13 +151,24 @@ say "PARALLEL PLAN: ${#QUEUE[@]} libraries, one compiler thread each, side by si
 # in two builds that ran beside other build jobs on cpc1 and not in a build alone (WAITING_ON 0e). Every job that
 # compiles the library or its checks takes $BASE/build.lock for its compile stage (this job, cpu_box_checks_job.sh's
 # build-cpu, compile_round_job.sh); a second job waits here, its wait in the log. Inside this job the libraries still
-# run side by side as memory admits.
-exec 7> "$BASE/build.lock"
+# run side by side as memory admits. (Audit cicd-eval: tools/ops/build_lock_lib.sh: a dead holder cannot leave the
+# lock behind, flock(2); a live holder that never ends is logged every minute and given up on after BUILD_LOCK_WAIT,
+# so this job ends red naming it instead of waiting forever.)
+. "$TOOLS/tools/ops/build_lock_lib.sh"
+BUILD_LOCK="$BASE/build.lock"; BUILD_LOCK_WHO="capi_release_build_job $TAG"
 LOCK_T=$(date +%s)
-flock 7
+if ! build_lock_take 7 2>> "$RES/logs/build-lock.log"; then
+    say "no build lock after $(( $(date +%s) - LOCK_T ))s: $(tail -n 1 "$RES/logs/build-lock.log")"
+    kill "$SAMPLER" 2> /dev/null
+    { echo "# CPU box checks $SHA suite capi-release-build"; echo
+      echo "libraries: ${#UNITS[@]} built: 0 failed: 0 not run: ${#UNITS[@]}"
+      echo "result: red: no build lock ($(tail -n 1 "$RES/logs/build-lock.log" | cut -c1-200))"; } > "$RES/SUMMARY.md"
+    printf '%s\n' 'logs/build-lock.log' >> "$RES/persist-keep.txt"
+    exit 75
+fi
 say "build lock taken after $(( $(date +%s) - LOCK_T ))s"
 sched_loop
-flock -u 7; exec 7>&-
+build_lock_release 7
 kill "$SAMPLER" 2> /dev/null
 
 for t in "$RES"/time/*.txt; do
