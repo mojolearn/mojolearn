@@ -149,6 +149,8 @@ error_score rule applies as scikit-learn's scorer error would.
 """
 from std.memory import bitcast
 from core.arena_prog_run import MetricRoute
+from core.arena_prog_run import metric_inputs_run  # audit seams: `label_accuracy_value`'s run (back from core)
+from core.labels_accuracy_plan import label_accuracy_plan  # audit seams: its plan
 # LANE seams (2026-12-10): THIS MODULE IS THE SCORER'S VALUE, the metrics' half of the former
 # model_selection/msel_scorer_run.mojo (moved here by git mv; the module note above is unchanged). Its table half (the
 # codes, `MselScorer`, the rows, the lookups, the group words and the predicates) moved unchanged to
@@ -172,7 +174,7 @@ from core.msel_scorer_words import (
     SCORER_NUMBER_WORDS, SCORER_NUMERIC_WORDS, SCORER_POSITIVE_ABSENT, SCORER_POSITIVE_KIND, SCORER_REAL_WORDS,
     SCORER_WEIGHTS_EMPTY, _CL_AMI, _CL_PAIR, _CNT_CORRECT, _CNT_HAMMING, _F_ACCURACY, _F_AP, _F_BINARY, _F_BRIER,
     _F_CLR, _F_CLUSTER, _F_COUNT, _F_D2P, _F_HINGE, _F_KAPPA, _F_LABEL, _F_LOG_LOSS, _F_REG, _F_ROC, _F_TOP_K,
-    _kernel_row, _multi_type, _nan64, label_accuracy_value, msel_scorer_float_labels, msel_scorer_float_proba,
+    _kernel_row, _multi_type, _nan64, msel_scorer_float_labels, msel_scorer_float_proba,
     msel_scorer_pos_words, msel_scorer_positive_kind,
 )
 from core.entry_table import EntryRef, entry_ref_unresolved
@@ -194,6 +196,33 @@ from core.member_abi import (
 
 # (lane seams, 2026-12-10: the scorer table, from SCORER_MEMBER through `msel_scorer_d2_proba`, moved unchanged to
 # core/msel_scorer_words.mojo, imported back above.)
+
+
+# audit seams (2026-12-10): accuracy's program run stays with the scorer's VALUE (its only caller is `msel_scorer_value` below, once per scored side);
+# core/msel_scorer_words.mojo holds the table's words and rules only. Statements unchanged from
+# model_selection/msel_scorer_run.mojo at f53987b0d1.
+def label_accuracy_value(route: MetricRoute, truth: Int, pred: Int, count: Int, classes: Int) raises -> Float64:
+    """`label_accuracy_value` unweighted."""
+    return label_accuracy_value(route, truth, pred, count, classes, 0)
+
+
+def label_accuracy_value(route: MetricRoute, truth: Int, pred: Int, count: Int, classes: Int,
+                         w: Int) raises -> Float64:
+    """`accuracy_score(y_true, y_pred)` of one side through the native metric
+    program (the plan `labels_accuracy` runs; codes in 0 .. classes-1; was
+    core/msel_search_run.mojo `_accuracy`). `w` (lane mf-score6): count
+    float32 sample weights (0: none), the program's third input as the
+    door's weighted accuracy reads them."""
+    var acc = label_accuracy_plan(count, classes, w != 0)
+    var addresses: List[Int] = [truth, pred]
+    var sizes: List[Int] = [count, count]
+    if w != 0:
+        addresses.append(w)
+        sizes.append(count)
+    var arena = metric_inputs_run(route, acc.program, addresses, sizes)
+    var value = arena.f64(acc.result_offset + 8)
+    _ = acc^
+    return value
 
 
 def _target_words(values: List[Float64], two_d: Bool, cols: Int) -> String:

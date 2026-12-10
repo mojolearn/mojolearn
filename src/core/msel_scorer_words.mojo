@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
 """THE SEARCH SCORERS' TABLE (lane seams, 2026-12-10): the scorer codes and words, `MselScorer` and
 `MselScorerOptions`, the table and its lookups (`msel_scorer_row`, `msel_scorer_code`, `msel_scorer_metric_code`),
-the scorer word group's one writer and one reader, the row predicates, accuracy's one program and a target block's
-`type_of_target`. Moved UNCHANGED out of model_selection/msel_scorer_run.mojo (layer-ens-audit.md 'Owed': the six
+the scorer word group's one writer and one reader, the row predicates and a target block's `type_of_target` (audit
+seams: accuracy's program run went back to the value, metrics/msel_scorer_run.mojo). Moved UNCHANGED out of model_selection/msel_scorer_run.mojo (layer-ens-audit.md 'Owed': the six
 rule-b edges model_selection/msel_scorer_run.mojo -> metrics/*), whose other half, the scorer's VALUE over the metric
 runs (`msel_scorer_value`), is metrics/msel_scorer_run.mojo, reached by the model-selection code through
 core/seam_scorer.mojo. Shared by both groups (the search admission and RUN, the scorer function, the META member on
@@ -12,9 +12,7 @@ core/metric_codes.mojo's). The module note of metrics/msel_scorer_run.mojo is th
 Everything here is resolved ONCE per RUN, admission or scorer call (the table rows, the options, the group words);
 nothing is called per row or per element but `type_of_target`'s one scan of a refusal's block. No state.
 """
-from core.arena_prog_run import MetricRoute, metric_inputs_run
 from core.entry_table import EntryRef, entry_ref_unresolved
-from core.labels_accuracy_plan import label_accuracy_plan
 from core.member_abi import (
     MEMBER_OP_PREDICT, MEMBER_OP_PREDICT_PROBA, MEMBER_OP_DECISION, MEMBER_OP_TRANSFORM, MEMBER_F64,
 )
@@ -696,28 +694,8 @@ def msel_scorer_row(code: Int) raises -> MselScorer:
     return t[code - 2]
 
 
-def label_accuracy_value(route: MetricRoute, truth: Int, pred: Int, count: Int, classes: Int) raises -> Float64:
-    """`label_accuracy_value` unweighted."""
-    return label_accuracy_value(route, truth, pred, count, classes, 0)
-
-
-def label_accuracy_value(route: MetricRoute, truth: Int, pred: Int, count: Int, classes: Int,
-                         w: Int) raises -> Float64:
-    """`accuracy_score(y_true, y_pred)` of one side through the native metric
-    program (the plan `labels_accuracy` runs; codes in 0 .. classes-1; was
-    core/msel_search_run.mojo `_accuracy`). `w` (lane mf-score6): count
-    float32 sample weights (0: none), the program's third input as the
-    door's weighted accuracy reads them."""
-    var acc = label_accuracy_plan(count, classes, w != 0)
-    var addresses: List[Int] = [truth, pred]
-    var sizes: List[Int] = [count, count]
-    if w != 0:
-        addresses.append(w)
-        sizes.append(count)
-    var arena = metric_inputs_run(route, acc.program, addresses, sizes)
-    var value = arena.f64(acc.result_offset + 8)
-    _ = acc^
-    return value
+# (audit seams, 2026-12-10: `label_accuracy_value`, accuracy's metric program run, is the scorer VALUE's, not the
+# table's: moved unchanged to metrics/msel_scorer_run.mojo, its only caller; core holds no metric computation.)
 
 
 def msel_scorer_code(name: String, has_decision: Bool) -> Int:
