@@ -70,7 +70,6 @@ the handle lookup); one state is used by one thread at a time (the C library's T
 here: the store's bookkeeping; the requests split their work across the host cores or the device as they do for the
 door.
 """
-from std.sys.info import size_of
 from core.member_abi import MEMBER_GIL_FREE
 from core.member_abi import (
     MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_HOME_HOST,
@@ -83,7 +82,7 @@ from core.member_abi import (
 )
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
-from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
+from core.member_store import MemberStore
 from core.device_route import DeviceRoute, DEVICE_CPU
 from core.entry_table import entry_ref_call
 from core.host_finite_scan import host_all_finite_f32
@@ -167,8 +166,7 @@ comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
 
 
 struct GeoMemberSlot(Copyable, Movable, Defaultable):
-    var generation: Int
-    var live: Bool
+    # the store's words (generation, live) are the cell's (core/member_store.mojo, lane store-rollout 2026-12-10)
     var est: Int
     var fitted: Bool
     # VariogramModel's constructor words
@@ -230,8 +228,6 @@ struct GeoMemberSlot(Copyable, Movable, Defaultable):
     var sout: List[Float32]
 
     def __init__(out self):
-        self.generation = 0
-        self.live = False
         self.est = -1
         self.fitted = False
         self.vm_model = 0
@@ -285,82 +281,21 @@ struct GeoMemberSlot(Copyable, Movable, Defaultable):
         self.sout = List[Float32]()
 
 
-struct GeoMemberStore(Defaultable, Movable):
-    var synchronization: List[Int64]
-    var chunks: List[List[GeoMemberSlot]]
-    var free: List[Int]
-    var count: Int
-
-    def __init__(out self):
-        # Side-effect-free even when the process slot's initializers race.
-        self.synchronization = List[Int64](length=2, fill=0)
-        self.chunks = List[List[GeoMemberSlot]]()
-        self.free = List[Int]()
-        self.count = 0
-
-
+# THE STORE (lane store-rollout, 2026-12-10): core/member_store.mojo, the process this file carried as GeoMemberStore
+# / _slot_address / _lookup and the store half of _mint (same lock, same handle words, same refusals; FREE's state is
+# freed after the unlock). V3: the store became MemberStoreTable[GeoMemberSlot] (generation / live moved from the slot
+# to the store's cell); name and version moved together.
 # V2 (THE RULE, core/shared_slot.mojo: bump on a change of GeoMemberSlot): audit-p3-n-geo added zin, out_rank,
 # out_steps (V1: the lane's first layout).
-comptime _STORE = SharedSlot[GeoMemberStore, "MojolearnGeostatMemberStoreV2", 2]  # version 2 with its V2 name (lane concurrency, THE RULE)
+comptime _STORE = MemberStore[GeoMemberSlot, "MojolearnGeostatMemberStoreV3", 3, "geostat", _CHUNK, _INDEX_SPAN]
 comptime _Slot = MutPointer[GeoMemberSlot, MutUntrackedOrigin]
 comptime _Call = MutPointer[MemberCall, MutUntrackedOrigin]
 
 
-def _slot_address(index: Int) raises -> Int:
-    # Under the store's lock. A chunk's buffer is allocated once and never grows, so the address stays valid after
-    # the lock is released.
-    var store = _STORE.get_or_create_ptr()
-    return Int(store[].chunks[index // _CHUNK].unsafe_ptr()) + (index % _CHUNK) * size_of[GeoMemberSlot]()
-
-
 def _mint() raises -> Int:
-    """A fresh live slot (its words are written by the caller, which owns it from here)."""
-    var store = _STORE.get_or_create_ptr()
-    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
-    shared_slot_lock(lock)
-    try:
-        var index = -1
-        if len(store[].free) > 0:
-            index = store[].free.pop()
-        else:
-            if store[].count >= _INDEX_SPAN - 1:
-                raise Error("RuntimeError: mojolearn: too many live geostat member states")
-            if store[].count == len(store[].chunks) * _CHUNK:
-                store[].chunks.append(List[GeoMemberSlot](length=_CHUNK, fill=GeoMemberSlot()))
-            index = store[].count
-            store[].count += 1
-        var slot = _Slot(unsafe_from_address=_slot_address(index))
-        var generation = slot[].generation + 1
-        slot[] = GeoMemberSlot()
-        slot[].generation = generation
-        slot[].live = True
-        return generation * _INDEX_SPAN + index + 1
-    finally:
-        shared_slot_unlock(lock)
-
-
-def _lookup(handle: Int, release: Bool) raises -> Int:
-    """The slot address of a live handle. A released handle, a handle of another store or a made-up integer is
-    refused: never a stale read."""
-    var store = _STORE.get_or_create_ptr()
-    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
-    shared_slot_lock(lock)
-    try:
-        var index = handle % _INDEX_SPAN - 1
-        if handle <= 0 or index < 0 or index >= store[].count:
-            raise Error("NotFittedError: this member state was released or never created")
-        var address = _slot_address(index)
-        var slot = _Slot(unsafe_from_address=address)
-        if not slot[].live or slot[].generation != handle // _INDEX_SPAN:
-            raise Error("NotFittedError: this member state was released or never created")
-        if release:
-            var generation = slot[].generation
-            slot[] = GeoMemberSlot()  # every list goes with the state
-            slot[].generation = generation
-            store[].free.append(index)
-        return address
-    finally:
-        shared_slot_unlock(lock)
+    """A fresh live state (its words are written by the caller, which owns it from here)."""
+    var state = GeoMemberSlot()
+    return _STORE.mint(state^)
 
 
 def _est_name(est: Int) -> String:
@@ -1178,7 +1113,7 @@ def _capabilities(call: _Call) raises -> Int:
     var kriging = MEMBER_CAN_FIT | MEMBER_CAN_PREDICT | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT | MEMBER_CAN_TEST_ROWS
     if call[].state == 0:
         return variogram | kriging
-    var slot = _Slot(unsafe_from_address=_lookup(call[].state, False))
+    var slot = _Slot(unsafe_from_address=_STORE.lookup(call[].state))
     return variogram if slot[].est == GEO_EST_VARIOGRAM else kriging
 
 
@@ -1194,7 +1129,7 @@ def _geostat_member(operation: Int, address: Int) raises -> Int:
         if est < GEO_EST_VARIOGRAM or est > GEO_EST_ORDINARY3D:
             raise Error("member ABI: a geostat member's kind is 0 .. 4, got " + String(est))
         var handle = _mint()
-        var slot = _Slot(unsafe_from_address=_lookup(handle, False))
+        var slot = _Slot(unsafe_from_address=_STORE.lookup(handle))
         slot[].est = est
         try:
             if est == GEO_EST_VARIOGRAM:
@@ -1202,12 +1137,12 @@ def _geostat_member(operation: Int, address: Int) raises -> Int:
             else:
                 _krige_new(slot, call[].route, words, call[].param_count)
         except error:
-            _ = _lookup(handle, True)  # a refused construction leaves no state
+            _ = _STORE.release(handle)  # a refused construction leaves no state
             raise error^
         call[].state = handle
         return 0
     if operation == MEMBER_OP_FREE:
-        _ = _lookup(call[].state, True)
+        _ = _STORE.release(call[].state)  # the state's lists are freed here, after the store's unlock
         call[].state = 0
         return 0
     if operation == MEMBER_OP_OUTPUTS:
@@ -1216,7 +1151,7 @@ def _geostat_member(operation: Int, address: Int) raises -> Int:
         call[].out_dtype = MEMBER_F32
         call[].classes = 0
         return 0
-    var slot = _Slot(unsafe_from_address=_lookup(call[].state, False))
+    var slot = _Slot(unsafe_from_address=_STORE.lookup(call[].state))
     var est = slot[].est
     if operation == MEMBER_OP_FIT:
         if est == GEO_EST_VARIOGRAM:
