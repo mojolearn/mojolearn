@@ -165,10 +165,13 @@ classdef Model < handle
             end
             x = [];
             if strcmp(s.construct_input, 'data')
-                if isvector(data)
-                    data = reshape(data, 1, []);
-                end
                 x = data;
+                if isvector(data) && ~isstruct(data)
+                    % (lane thin8-g2, capi-root2 thin7 FOR 6: a vector of data is Python's 1-D data, the gateway's
+                    % rank-1 descriptor, and the core reads a construction's rank-1 data as ONE row. Deleted: the
+                    % 1 x n reshape that decided it here.)
+                    x = mojolearn.Model.shaped(data, numel(data));
+                end
             end
             obj.Estimator = estimator;
             obj.Params = [names; values];
@@ -300,9 +303,8 @@ classdef Model < handle
             v = struct();
             mex = @mojolearn.internal.mojolearn_mex;  % (resolved once, outside the loop)
             for k = 1:numel(s.param_names)
-                if any(strcmp(s.readings{k}, {'param_grid'}))
-                    continue;  % (a grid is handed to the core entry by entry, not a value it holds)
-                end
+                % (lane thin8-g2, core8 g2 #6: a grid is read back whole too, mojolearn_estimator_get_param_tree;
+                % deleted: its skip here)
                 v.(mojolearn.Model.field_name(s.param_names{k})) = obj.param_value(mex('get_param', h, s.param_names{k}));
             end
         end
@@ -830,6 +832,12 @@ classdef Model < handle
                     core_values{k} = mojolearn.Model.core_value(values{k});
                 end
             end
+            % lane thin8-g2 (capi-root2 J3): the construction's positions are given from 1: the reserved
+            % "__index_base__" 1 (as every function call sends it); the core takes the schema's position params from 1
+            % once (-1 "no position" kept). (Deleted: the gateway's BASE1 mark per position param at a construction.)
+            names = [names, {'__index_base__'}];
+            core_values = [core_values, {int64(1)}];
+            types = [types, {''}];
             % (adapters3: the construction's array block and X in the same call, 'new_block'; none: 'new')
             held = {};
             if nargin < 5 || (isempty(keys) && isempty(x))
@@ -1169,14 +1177,9 @@ classdef Model < handle
                 % method's X refuses a table in the gateway's words
                 X = mojolearn.Model.table_in(X);
             end
-            if ndims(X) == 4 && ~(isfield(c.inputs, 'x4') && bitand(inputs, c.inputs.x4)) && ~isfield(mi, 'xform')
-                % lane forms-b round 2 (MOJOLEARN_INPUT_X4): only a method of images takes an n x c x h x w X (the
-                % gateway passes it as n rows of c*h*w in C order); any other method's X is a matrix or rows x steps
-                % x features. (thin5-g2: a method stating an x form takes an array of any rank as MATLAB holds it,
-                % the core refusing a rank it does not take in its words: not refused here)
-                error('mojolearn:ValueError', ['X of rank 4 (n x c x h x w) is taken only by a method of images; ' ...
-                      'this method takes a matrix or a rows x steps x features array']);
-            end
+            % (lane thin8-g2, capi-root2 M1 X4: an n x c x h x w X goes as MATLAB holds it, one descriptor; the core
+            % takes it for a method of images and refuses a rank another method does not take, in its words. Deleted:
+            % the rank-4 refusal by the input mask here.)
         end
 
         % (Deleted, lane runtime-decisions: exog_rows and series_of, the regressors' layout by the series count; the
@@ -1261,23 +1264,9 @@ classdef Model < handle
                 v = struct('ml_tensors', int64(cellfun(@(t) t.Id, v(:).')));
             elseif iscell(v) && ~isempty(v) && all(cellfun(@(e) isa(e, 'uint8'), v))
                 v = struct('ml_bytes', {v});
-            elseif iscell(v) && ~isempty(v) && all(cellfun(@iscell, v))
-                % lane adapt2 (nn1b W4, offer.tuple_texts): a cell of tuples (cells), each one text of its fields
-                % joined by the unit separator (a whole number in decimal)
-                v = cellfun(@(t) strjoin(cellfun(@mojolearn.Model.tuple_field, t, 'UniformOutput', false), ...
-                                         char(31)), v, 'UniformOutput', false);
             end
-        end
-
-        function t = tuple_field(f)
-            % one field of a tuple text: a text as it is, a number in decimal (integers without a point)
-            if ischar(f) || mojolearn.Model.is_string(f)
-                t = char(f);
-            elseif isnumeric(f) && f == round(f)
-                t = sprintf('%d', int64(f));
-            else
-                t = sprintf('%.17g', double(f));
-            end
+            % (lane thin8-g2, core8 g2 #5: a cell of tuples (cells) is a nested value, ONE TREE packed by the gateway,
+            % which the core decodes; deleted: the "\x1f"-joined tuple texts and `tuple_field`)
         end
 
         % (thin4-g2, D3: `digest_tree`, `digest_tree_node` and `tree_put`, the second value-tree packer, are deleted:
@@ -1332,8 +1321,8 @@ classdef Model < handle
         end
 
         function out = result_value(names, values, mi, n, meta)
-            % A RESULT's fields as the method's outputs: in Python's tuple order (the manifest's outputs) when the
-            % method has several, else the one nested reading of the RESULT (`read_result`: VALUE its one field,
+            % A RESULT's fields as the method's outputs: in Python's tuple order (the core's) when the method has
+            % several, else the one nested reading of the RESULT (`read_result`: VALUE its one field,
             % FIELDS a struct, dotted names nested: a nested_result method's "a.b" is s.a.b); new states adopted as
             % models. A cell of n outputs. (lane adapters-thin K1 / K6: the "one field -> the value" rule of its own and
             % the "a__b" nesting deleted)
@@ -1343,14 +1332,11 @@ classdef Model < handle
             values = cellfun(@(v) mojolearn.Model.adopt_field(v), values, 'UniformOutput', false);
             out = cell(1, n);
             if numel(mi.outputs) > 1
-                order = [mi.outputs, setdiff(names, mi.outputs, 'stable')];
-                for k = 1:n
-                    if k <= numel(order)
-                        j = find(strcmp(names, order{k}), 1);
-                        if ~isempty(j)
-                            out{k} = values{j};
-                        end
-                    end
+                % (lane thin8-g2, core8 g2b J6: the fields arrive in Python's tuple order, the core's
+                % `_result_in_output_order`, an output absent for these keywords left out as Python leaves it out;
+                % deleted: the reorder by the manifest's outputs)
+                for k = 1:min(n, numel(values))
+                    out{k} = values{k};
                 end
                 % (thin-g2 audit: one output asked of a method of several is its FIRST output, as at ff270fa293; only
                 % a nested result (dotted names: a nested_result method, which mi.nested marked before) is its struct)
@@ -1731,15 +1717,13 @@ classdef Model < handle
             % the core from this X). A fit whose outputs are a RESULT goes through call_named with op FIT.
             c = mojolearn.Model.consts();
             h = obj.live();
-            inputs = core(3);
             partial = core(1) == mojolearn.Model.OP_PARTIAL_FIT;
             % ABI 14 (core-labels-out row 4; lane adapters2): y AS MATLAB HOLDS IT (`labels`: MATLAB's text types as a
             % cell of texts, a logical as 0 / 1), the mex passing MOJOLEARN_CLASSES_GIVEN: the core routes it by the
-            % method's schema (labels encoded, targets cast, a y taken as given kept, a series in its form). A method
-            % that takes no y sends none.
-            if ~bitand(inputs, c.inputs.y)
-                y = [];
-            elseif ~isempty(y) || iscell(y)
+            % method's schema (labels encoded, targets cast, a y taken as given kept, a series in its form). (Lane
+            % thin8-g2, capi-root2 J1: a y given to a method that reads none is sent too; the core ignores it, as
+            % Python does, in mojolearn_member_fit and _call_named. Deleted: the input-mask test here.)
+            if ~isempty(y) || iscell(y)
                 y = mojolearn.Model.labels(y);
             end
             [kk, kv, kt] = mojolearn.Model.keywords(kw, mi);
@@ -1750,6 +1734,15 @@ classdef Model < handle
                 fv = cellfun(@(v) mojolearn.Model.adopt_field(v), fv, 'UniformOutput', false);  % (states first)
                 mojolearn.Model.warn(nt, nc);
                 out = mojolearn.Model.result_value(fn, fv, mi, max(nargout, 1), meta);
+            elseif core(2) == 0 && any(cellfun(@(v) isstruct(v) && isscalar(v) && (isfield(v, 'ml_estimator') || ...
+                    isfield(v, 'ml_estimators') || isfield(v, 'ml_tensors') || isfield(v, 'ml_bytes')), kv))
+                % lane thin8-g2 (capi-root2 thin7 FOR 8, core8 item 1): a fit / partial_fit given models (tensors, byte
+                % lists) as keywords goes through mojolearn_member_call_named, the entry that carries their handles
+                % (mojolearn_member_fit takes none); the core routes y as given and fits. One scan of the few keywords.
+                [~, ~, ~, ~, nt, nc] = mojolearn.internal.mojolearn_mex('call_named', h, obj.Family, core(1), 0, X, ...
+                                                                        y, w, kk, kv, kt, 0, [], [], 0);
+                mojolearn.Model.warn(nt, nc);
+                out = {[]};
             else
                 % (lane adapters-thin K2: a training-rows output the core presents in a RESULT: TEXT labels, the list)
                 out = {mojolearn.Model.formed_value(mojolearn.internal.mojolearn_mex('fit', h, obj.Family, X, y, w, ...
@@ -1886,7 +1879,9 @@ classdef Model < handle
             if r.ragged && ~isempty(X)
                 % thin4-g2 (thin3-core row 31, core/member_call_forms.mojo member_call_ragged): a RAGGED X (lm1 G4) is
                 % the array block's entries named 'X', one row vector per item (uint8 bytes, a text's UTF-8 bytes, or
-                % int64 ids), no y; the core joins them once. (Deleted: the join here and the lengths sent as y.)
+                % ids as MATLAB holds them: lane thin8-g2, capi-root2 g2 #1, the core casts double / int32 ids to int64
+                % once and refuses a non-whole one in words; deleted: the int64() conversion here), no y; the core joins
+                % them once. (Deleted: the join here and the lengths sent as y.)
                 items = X;
                 if ~iscell(items), items = cellstr(items); end
                 for k = 1:numel(items)
@@ -1897,7 +1892,7 @@ classdef Model < handle
                             part = uint8(items{k}(:).');
                         end
                     else
-                        part = int64(items{k}(:).');
+                        part = items{k};
                     end
                     keys{end + 1} = 'X'; %#ok<AGROW>
                     arrays{end + 1} = reshape(part, 1, []); %#ok<AGROW>
@@ -2203,7 +2198,28 @@ classdef Model < handle
             % A parameter as the gateway read it, in MATLAB's form: a nested estimator as the model given at
             % construction (matched by its handle), a list of them as a cell ({name, model} rows when named), a dict
             % as a struct.
+            if iscell(v) && ~iscellstr(v)
+                % lane thin8-g2 (core8 g2 #6): a nested value's list (the gateway's `ml_tree_out`): each item read so
+                v = cellfun(@(e) obj.param_value(e), v, 'UniformOutput', false);
+                return;
+            end
             if ~isstruct(v)
+                return;
+            end
+            if isfield(v, 'ml_tree_keys')
+                % lane thin8-g2 (core8 g2 #6): a nested value's dict (a param_grid's, as the core holds it): a struct of
+                % its keys' field names (a key that is no name kept as {key, value} rows), each value read so
+                keys = v.ml_tree_keys;
+                vals = cellfun(@(e) obj.param_value(e), v.ml_tree_values, 'UniformOutput', false);
+                if all(cellfun(@ischar, keys))
+                    s = struct();
+                    for k = 1:numel(keys)  % driver-loop: over the dict's entries
+                        s.(mojolearn.Model.field_name(keys{k})) = vals{k};
+                    end
+                    v = s;
+                else
+                    v = [keys(:), vals(:)];
+                end
                 return;
             end
             if isfield(v, 'ml_estimator')
@@ -2220,19 +2236,9 @@ classdef Model < handle
                 else
                     v = items(:);
                 end
-            elseif isfield(v, 'ml_dict_keys')
-                keys = v.ml_dict_keys;
-                vals = v.values;
-                if all(cellfun(@ischar, keys))
-                    s = struct();
-                    for k = 1:numel(keys)
-                        s.(mojolearn.Model.field_name(keys{k})) = vals(k);
-                    end
-                    v = s;
-                else
-                    v = [keys(:), num2cell(vals(:))];
-                end
             end
+            % (lane thin8-g2, core9 item 4: a DICT arrives as a TREE dict, {ml_tree_keys, ml_tree_values} above; deleted:
+            % the {ml_dict_keys, values} reading)
         end
 
         function m = nested_model(obj, h)

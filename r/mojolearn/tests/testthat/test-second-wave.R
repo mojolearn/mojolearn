@@ -1,8 +1,10 @@
 # SPDX-License-Identifier: Apache-2.0
 # lane adapt2: one light case per second-wave form (tools/ops/adapter_templates/offer.py names each)
 
-test_that("a list of tuples is one text per tuple, its fields joined by the unit separator", {
-  expect_identical(tuple_texts(list(list("w", 1), list("b", 2))), c("w\x1f1", "b\x1f2"))
+test_that("a list of tuples is ONE TREE value (lane thin8-g2: tuple_texts deleted)", {
+  v <- mojolearn:::.ml_values("KMeans", list(named = list(list("w", 1), list("b", 2))), types = NULL,
+                              readings = NULL, pos_params = character(0))
+  expect_identical(bitwAnd(as.integer(v$kinds[[1L]]), 255L), 16L)
 })
 
 test_that("every construction ARRAY is lent at any size (the core decides view or copy)", {

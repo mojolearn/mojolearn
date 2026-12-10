@@ -70,11 +70,14 @@ RUNTIME_EXPORTS = ["fit", "fit_predict", "fit_transform", "predict_proba", "inve
                    # ABI 10 (lane A3-R): partial_fit, the training digest, what a model runs on, the parameters as the
                    # core holds them, set_params, model files (R/model.R)
                    "partial_fit", "training_digest", "numeric_mode_used", "vendor_used", "get_params", "set_params",
+                   # lane thin8-g2: scikit-learn's clone (mojolearn_estimator_clone)
+                   "clone_model",
                    "save_model", "load_model", "model_format",
                    # ABI 11 (lane W2-GEN): the manifest's package version
                    "mojolearn_version",
-                   # lane adapt2: an optimizer's held arrays as its steps left them; a list of tuples' texts
-                   "held_params", "tuple_texts",
+                   # lane adapt2: an optimizer's held arrays as its steps left them (lane thin8-g2: tuple_texts
+                   # deleted, a list of tuples is one TREE)
+                   "held_params",
                    # lane adapters2 (genfix3 G3-3): check() of a result object
                    "check_result_object"]
 S3 = [("fit", "mojolearn_model"), ("fit_predict", "mojolearn_model"), ("fit_transform", "mojolearn_model"),
@@ -437,13 +440,11 @@ def method_data(m):
     if m.get("query") is not None:
         text += ", query = %dL" % m["query"]  # the core's query word (C24); the glue reads it from the core too
     # lane W2-GEN (features 2, 3): the call form R takes (R/model.R `.ml_call_named`): "result" (every output kept in
-    # a RESULT: n_dst 0), "names" (op NAMES: the RESULT's TEXT field "names"); the outputs' order (Python's tuple)
+    # a RESULT: n_dst 0), "names" (op NAMES: the RESULT's TEXT field "names"). (Lane thin8-g2, core8 g2b J6: no
+    # `outputs` order: the core keeps a RESULT's fields in the output order.)
     form = r_call(m)
     if form:
         text += ", call = %s" % json.dumps(form)
-        outs = [o["name"] for o in m.get("outputs") or []]
-        if len(outs) > 1:
-            text += ", outputs = c(%s)" % ", ".join(json.dumps(n) for n in outs)
     # (lane adapters-thin K6: no `nested`: a nested_result RESULT arrives with dotted names, read nested by
     # R/model.R `.ml_result_read`)
     if not m.get("x_table") and any(i["name"] == "X" for i in m.get("inputs") or []):
@@ -1506,6 +1507,11 @@ RUNTIME_DOCS = [
      "(else the core refuses in words).",
      [("set_params", None, "model, ...")], [("model", "a model."), ("...", "the parameters, by name.")],
      "the new model."),
+    # lane thin8-g2 (core8, mrun-g2's R skip): scikit-learn's clone over mojolearn_estimator_clone (R/model.R)
+    ("clone_model", "An unfitted copy of a model",
+     "scikit-learn's clone(): a new, unfitted model with the same parameters (nested models as the core clones them); "
+     "the model itself is not changed.",
+     [("clone_model", None, "model")], [("model", "a model.")], "the new, unfitted model."),
     ("save_model", "Save a fitted model as a model file",
      "The bytes of the file the Python package's save writes: it loads in Python, in every language of the core and "
      "back with load_model().",
@@ -1578,11 +1584,6 @@ RUNTIME_DOCS = [
      "this reads them as its steps left them.",
      [("held_params", None, "model")], [("model", "a model made with held arrays.")],
      "a list of numeric vectors (or matrices), one per array given at construction; NULL for any other model."),
-    ("tuple_texts", "A list of tuples as texts",
-     "A keyword whose Python value is a list of tuples takes one text per tuple: its fields joined by the unit "
-     "separator.",
-     [("tuple_texts", None, "tuples")], [("tuples", "a list of vectors or lists, each one tuple's fields.")],
-     "a character vector, one text per tuple."),
     # lane adapters2 (genfix3 G3-3): check() of a result object (R/model.R)
     ("check_result_object", "check() of a result object",
      "Python's check(result): the report for a result object of this package (its class is read), or for a class "

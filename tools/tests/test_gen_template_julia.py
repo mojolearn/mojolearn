@@ -108,8 +108,10 @@ def test_result_form_outputs_positions():
     kn = method("kneighbors", outputs=[{"name": "distances", "kind": "rows"},
                                        {"name": "indices", "kind": "rows", "positions": True}])
     text = estimators_text(manifest([estimator(methods=[fit(), kn])]))
+    # (lane thin8-g2: no `outputs` order: the core keeps a RESULT's fields in the output order)
     assert ('const _M_Est_kneighbors = _Method("Est", "kneighbors", :one, _NO_TYPES; call = :result, '
-            'outputs = String["distances", "indices"], x_table = true)') in text
+            'x_table = true)') in text
+    assert "outputs = String" not in text
     # thin6-g2 (decided item 4): no positions list on a method (the core writes them in Julia's base, "none" -1)
     assert "positions = String" not in text
     # (lane thin-g2, Layer 2: a plain method is its entry of the estimator table; src/runtime.jl `_define_estimators`

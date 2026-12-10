@@ -129,7 +129,8 @@
     X(function_outputs) X(function_output_dtypes) X(function_call) X(result_get) X(result_shape) X(result_count)       \
     X(result_name)                                                                                                      \
     X(result_notice) X(result_free) X(result_form) X(verify_run) X(verify_coverage)                                \
-    X(estimator_attribute_shape_n) X(estimator_get_param_times) X(estimator_index_base)
+    X(estimator_attribute_shape_n) X(estimator_get_param_times) X(estimator_index_base)                              \
+    X(estimator_get_param_tree)
 
 #define ML_DECLARE(name) static __typeof__(&mojolearn_##name) ml_##name = NULL;
 ML_ENTRIES(ML_DECLARE)
@@ -622,7 +623,17 @@ static char *ml_pack_texts(const mxArray *c, const char *what, int64_t *count, s
     size_t bytes = 0;
     for (size_t i = 0; i < n; i++) {  /* one label of the caller's: its UTF-8 bytes */
         const mxArray *e = mxGetCell(c, (mwIndex)i);
-        if (e == NULL) ml_fail("%s holds an empty cell: every value is a text", what);
+        if (e == NULL || ml_is_none(e)) {
+            /* lane thin8-g2 (core9 item 9, capi/mojolearn_core.h MOJOLEARN_TEXT_NA): an unset cell or [] is the
+             * missing label, the one byte 0xFF; the core refuses it in scikit-learn's words where it takes labels
+             * (deleted: this gateway's empty-cell refusal) */
+            parts[i] = (char *)mxMalloc(2);
+            parts[i][0] = (char)MOJOLEARN_TEXT_NA;
+            parts[i][1] = '\0';
+            lens[i] = 1;
+            bytes += 2;
+            continue;
+        }
         parts[i] = ml_utf8(e, what, &lens[i]);
         if (memchr(parts[i], '\0', lens[i]) != NULL) {
             ml_fail("%s holds a text with a NUL character, which the core cannot read as one value", what);
@@ -1169,26 +1180,15 @@ static void ml_x_of(const mxArray *X, ml_xarg *x, int xform) {
         ml_x_described(X, ext, (int)nd, x);
         return;
     }
-    if (nd == 4) {
-        /* ABI 15 (lane forms-b round 2, MOJOLEARN_INPUT_X4: a CNN's n x c x h x w images; +mojolearn/Model.m lets a
-         * rank-4 X reach only a method whose input mask has the X4 bit): n rows of c * h * w in C order, the one
-         * reorder of MATLAB's column-major array into that row-major form (a strided descriptor cannot express it) */
-        if (dt < 0) ml_fail("X of rank 4 is double, single, int32 or int64");
-        int64_t ext[4] = {(int64_t)d[0], (int64_t)d[1], (int64_t)d[2], (int64_t)d[3]};
-        int64_t n = ext[0] * ext[1] * ext[2] * ext[3];
-        size_t elem = mxGetElementSize(X);
-        unsigned char *rm = (unsigned char *)mxMalloc(n > 0 ? (size_t)n * elem : 1);
-        ml_reorder((const unsigned char *)data, rm, 4, ext, elem, 0);
-        x->data = n > 0 ? (const void *)rm : (const void *)&ml_no_rows;
-        x->rows = ext[0];
-        x->cols = ext[1] * ext[2] * ext[3];
-        x->dtype = dt;  /* row-major (no column-major flag) */
-        return;
-    }
-    if (nd != 2 && nd != 3) ml_fail("X is a matrix (rows x features), a rows x steps x features array or n x c x h x w images");
-    if (nd == 3 || dt < 0) {
-        /* rank 3, or a class the core reads through a descriptor: described as it is (lane adapters-cost) */
-        const int64_t ext[3] = {(int64_t)d[0], (int64_t)d[1], nd == 3 ? (int64_t)d[2] : 1};
+    if (nd > 8) ml_fail("X has %d dimensions; an array has at most 8", (int)nd);
+    if (nd >= 3 || dt < 0) {
+        /* rank 3 .. 8, or a class the core reads through a descriptor: described as it is, one column-major strided
+         * descriptor (lane adapters-cost). Lane thin8-g2 (capi-root2 thin7 FOR 2 / M1 X4): a CNN's n x c x h x w X
+         * too: the core admits a rank-4 descriptor for a method of images (`_strided_in` METHOD_X_IMAGES) and refuses
+         * a rank another method does not take in its words. (Deleted: the rank-4 reorder into C order here, a copy per
+         * call, and +mojolearn/Model.m's rank-4 refusal.) */
+        int64_t ext[8] = {0, 0, 0, 0, 0, 0, 0, 0};
+        for (mwSize a = 0; a < nd; a++) ext[a] = (int64_t)d[a];  /* driver-loop: over X's axes (at most 8) */
         ml_x_described(X, ext, (int)nd, x);
         return;
     }
@@ -1316,6 +1316,27 @@ static int64_t ml_value_rows(const mxArray *v, const int64_t *shaped, const char
     }
     *cols = (int64_t)n;
     return (int64_t)m;
+}
+
+/* lane thin8-g2 (mrun-g2's MATLAB gap: an ARRAY / INTEGERS matrix value was transposed here into a row-major copy): a
+ * MATRIX value AS MATLAB HOLDS IT, one column-major mojolearn_strided (`ml_strided_col`, the gateway's one describer)
+ * with MOJOLEARN_VALUE_STRIDED or-ed into its kind; the core admits and converts it once. 1 when described; 0 for a
+ * vector, one row or one column (their one order: the encodings below) or a class with no descriptor dtype. The
+ * descriptor is mxMalloc'd for this command (no MEX value is lent). */
+static int ml_value_described(const mxArray *v, const int64_t *shaped, const char *key, int64_t kind, ml_named *out,
+                              int64_t i) {
+    int64_t cols = 0;
+    int64_t m = ml_value_rows(v, shaped, key, &cols);
+    int64_t dt = ml_class_dtype(mxGetClassID(v));
+    if (cols <= 1 || m <= 1 || dt < 0 || mxIsLogical(v)) return 0;
+    mojolearn_strided *st = (mojolearn_strided *)mxMalloc(sizeof *st);
+    int64_t ext[2] = {m, cols};
+    ml_strided_col(st, mxGetData(v), dt, 2, ext, mxGetElementSize(v));
+    out->kinds[i] = kind | MOJOLEARN_VALUE_STRIDED;
+    out->tuples[i] = (const double *)(const void *)st;
+    out->numbers[i] = (double)cols;
+    out->integers[i] = (int64_t)mxGetNumberOfElements(v);
+    return 1;
 }
 
 /* A numeric array's elements ROW-MAJOR as float64 (the ARRAY / NUMBERS encoding: a vector as it is, a matrix
@@ -1485,12 +1506,15 @@ static void ml_tree_scalar(ml_tree *t, int64_t j, const mxArray *x, const double
     if (mxIsLogical(x)) {
         t->words[2 * j] = MOJOLEARN_VALUE_BOOL;
         t->numbers[j] = d != 0.0;
-    } else if (ml_whole(d, &whole)) {
+    } else if (ml_is_integer_class(mxGetClassID(x)) && ml_whole(d, &whole)) {
         t->words[2 * j] = MOJOLEARN_VALUE_INT;
         t->words[2 * j + 1] = whole;
         t->numbers[j] = d;
     } else {
-        t->words[2 * j] = MOJOLEARN_VALUE_FLOAT;
+        /* lane thin8-g2 (core8 g2 #4, core9 item 12): a double / single element is a FLOAT marked
+         * MOJOLEARN_VALUE_UNTYPED: the core applies the int-or-float rule by the nested parameter's value type, reads a
+         * whole one as a fold's row and writes it as a JSON int. (Deleted: the whole-double -> INT rule here.) */
+        t->words[2 * j] = MOJOLEARN_VALUE_FLOAT | MOJOLEARN_VALUE_UNTYPED;
         t->numbers[j] = d;
     }
     (void)key;
@@ -1740,14 +1764,19 @@ static void ml_value_of_given(const mxArray *v, const char *key, const char *typ
 /* lane leftovers-b (Andrew, 2026-12-08: MATLAB presents 1-based indices like Julia and R): a parameter the manifest
  * marks positions (its value type carries "positions": matlab_template.py `value_type`) goes as given with
  * MOJOLEARN_VALUE_BASE1 on a number kind; the core takes 1 off each element once. A logical (a mask) and None are no
- * positions. One bit test per value */
-static void ml_value_of(const mxArray *v, const char *key, const char *types, ml_named *out, int64_t i) {
+ * positions. One bit test per value. `marking`: the types read for the mark (NULL at a construction, whose positions
+ * the core takes by its "__index_base__": lane thin8-g2) */
+static void ml_value_of(const mxArray *v, const char *key, const char *marking, const char *types, ml_named *out,
+                        int64_t i) {
     ml_value_of_given(v, key, types, out, i);
-    if (types != NULL && ml_type_has(types, "positions") && !mxIsLogical(v)) {
-        int64_t k = out->kinds[i];
+    if (marking != NULL && ml_type_has(marking, "positions") && !mxIsLogical(v)) {
+        /* (lane thin8-g2: a described matrix is marked too, its STRIDED flag kept. A double scalar is FLOAT | UNTYPED
+         * since K7 row 25 and goes unmarked: the core refuses BASE1 beside UNTYPED today, thin8-g2-RESULT "FOR
+         * core9" 6) */
+        int64_t k = out->kinds[i] & ~(int64_t)MOJOLEARN_VALUE_STRIDED;
         if (k == MOJOLEARN_VALUE_INT || k == MOJOLEARN_VALUE_INTEGERS || k == MOJOLEARN_VALUE_NUMBERS ||
             k == MOJOLEARN_VALUE_ARRAY || k == MOJOLEARN_VALUE_FLOAT) {
-            out->kinds[i] = k | MOJOLEARN_VALUE_BASE1;
+            out->kinds[i] |= MOJOLEARN_VALUE_BASE1;
         }
     }
 }
@@ -2038,6 +2067,7 @@ static void ml_value_of_given(const mxArray *v, const char *key, const char *typ
     }
     if ((ml_is_integer_class(cls) && (listy || ml_type_has(types, "integers"))) ||
         (ml_type_has(types, "integers") && !listy)) {
+        if (ml_value_described(v, shaped, key, MOJOLEARN_VALUE_INTEGERS, out, i)) return;  /* (a matrix: thin8-g2) */
         int64_t cols = 0;
         out->kinds[i] = MOJOLEARN_VALUE_INTEGERS;
         out->tuples[i] = (const double *)(const void *)ml_row_major_int64(v, shaped, key, &cols);
@@ -2046,6 +2076,7 @@ static void ml_value_of_given(const mxArray *v, const char *key, const char *typ
         return;
     }
     if (ml_type_has(types, "array")) {
+        if (ml_value_described(v, shaped, key, MOJOLEARN_VALUE_ARRAY, out, i)) return;  /* (a matrix: thin8-g2) */
         int64_t cols = 0;
         out->kinds[i] = MOJOLEARN_VALUE_ARRAY;
         out->tuples[i] = ml_row_major_doubles(v, shaped, key, &cols);
@@ -2066,8 +2097,12 @@ static void ml_value_of_given(const mxArray *v, const char *key, const char *typ
 }
 
 /* The named values of keys (a cell of texts) / values (a cell) / types (a cell of the manifest's value types, "" where
- * unknown), each array mxMalloc'd for this call. */
-static void ml_named_of(const mxArray *keys, const mxArray *values, const mxArray *types, ml_named *v) {
+ * unknown), each array mxMalloc'd for this call. `mark_positions`: 0 for a CONSTRUCTION (lane thin8-g2, capi-root2
+ * J3: +mojolearn/Model.m sends the reserved "__index_base__" 1 and the core takes the schema's position params from 1)
+ * and a set_params (core9: the state's own base), 1 for a method's keywords and a function's values (a position value
+ * marked BASE1). */
+static void ml_named_with(const mxArray *keys, const mxArray *values, const mxArray *types, ml_named *v,
+                          int mark_positions) {
     memset(v, 0, sizeof *v);
     if (ml_is_none(keys) || mxGetNumberOfElements(keys) == 0) return;
     if (!mxIsCell(keys) || !mxIsCell(values) || mxGetNumberOfElements(values) != mxGetNumberOfElements(keys) ||
@@ -2090,8 +2125,12 @@ static void ml_named_of(const mxArray *keys, const mxArray *values, const mxArra
             const mxArray *te = mxGetCell(types, (mwIndex)i);
             if (te != NULL && mxIsChar(te) && mxGetNumberOfElements(te) > 0) t = ml_text(te, "a value type");
         }
-        ml_value_of(mxGetCell(values, (mwIndex)i), v->keys[i], t, v, (int64_t)i);
+        ml_value_of(mxGetCell(values, (mwIndex)i), v->keys[i], mark_positions ? t : NULL, t, v, (int64_t)i);
     }
+}
+
+static void ml_named_of(const mxArray *keys, const mxArray *values, const mxArray *types, ml_named *v) {
+    ml_named_with(keys, values, types, v, 1);
 }
 
 /* ---- notices and RESULT fields --------------------------------------------------------------------------------- */
@@ -2450,7 +2489,7 @@ static void cmd_new(ML_ARGS) {
     ml_load();
     char *name = ml_text(prhs[1], "estimator");
     ml_named v;
-    ml_named_of(prhs[2], prhs[3], prhs[4], &v);
+    ml_named_with(prhs[2], prhs[3], prhs[4], &v, 0);  /* (a construction: "__index_base__", no marks: thin8-g2) */
     int64_t family = -1, state = 0;
     /* ABI 9: one construction call for every estimator (new_named's body with the nested estimators' handles). No
      * value is LENT (MOJOLEARN_VALUE_LENT): neither MATLAB nor Octave promises that a MEX input's data stays at its
@@ -3016,7 +3055,7 @@ static void cmd_new_block(ML_ARGS) {
     ml_load();
     char *name = ml_text(prhs[1], "estimator");
     ml_named v;
-    ml_named_of(prhs[2], prhs[3], prhs[4], &v);
+    ml_named_with(prhs[2], prhs[3], prhs[4], &v, 0);  /* (a construction: "__index_base__", no marks: thin8-g2) */
     const mxArray *akeys_in = prhs[5], *arrays = prhs[6];
     size_t na = mxIsCell(arrays) ? mxGetNumberOfElements(arrays) : 0;
     if (na > 0 && (!mxIsCell(akeys_in) || mxGetNumberOfElements(akeys_in) != na)) {
@@ -3422,9 +3461,60 @@ static void cmd_set_params(ML_ARGS) {
     ML_NEED(5);
     int64_t state = ml_i64(prhs[1], "handle");
     ml_named v;
-    ml_named_of(prhs[2], prhs[3], prhs[4], &v);
+    /* (lane thin8-g2, core9 item 3: the core takes a 1-based state's position params in its base at set_params too;
+     * deleted: their BASE1 marks here) */
+    ml_named_with(prhs[2], prhs[3], prhs[4], &v, 0);
     ML_CHECK("estimator_set_params", ml_estimator_set_params(state, v.n, v.keys, v.kinds, v.numbers, v.integers, v.texts,
                                                              v.tuples, v.handles));
+}
+
+/* lane thin8-g2 (core8 g2 #6): node *j of a TREE get_params() answered (the wire form: node words `w`, numbers `d`, the
+ * node texts in `tb` at offsets `at`) as MATLAB's value, pre-order: None []; a bool a logical; an INT a double (an int64
+ * beyond 2^53; an untyped FLOAT the core resolved to INT answers word 0 and its number); a FLOAT a double; a TEXT a char
+ * row; a model {ml_estimator: its handle} (Model.m maps it to the model given); a DICT {ml_tree_keys, ml_tree_values}
+ * (two row cells; Model.m makes the struct, its field names as `field_name` makes them); a LIST / TUPLE a row cell.
+ * The structure walk only (a param_grid's few nodes); nothing is decided here. */
+static mxArray *ml_tree_out(const int64_t *w, const double *d, const char *tb, const int64_t *at, int64_t n,
+                            int64_t *j) {  /* driver-loop: over the value's nodes */
+    if (*j >= n) ml_fail("mojolearn: a nested value's nodes end early");
+    int64_t k = (*j)++;
+    int64_t kind = w[2 * k] & 255, count = w[2 * k] >> 8, exact = w[2 * k + 1];
+    if (kind == MOJOLEARN_VALUE_NONE) return mxCreateDoubleMatrix(0, 0, mxREAL);
+    if (kind == MOJOLEARN_VALUE_BOOL) return mxCreateLogicalScalar(d[k] != 0.0);
+    if (kind == MOJOLEARN_VALUE_INT) {
+        int64_t x = exact != 0 ? exact : (int64_t)d[k];
+        return (x > 9007199254740992LL || x < -9007199254740992LL) ? ml_scalar_i64(x) : ml_scalar((double)x);
+    }
+    if (kind == MOJOLEARN_VALUE_FLOAT) return ml_scalar(d[k]);
+    if (kind == MOJOLEARN_VALUE_TEXT) {
+        size_t len = exact > 0 ? (size_t)(exact - 1) : strlen(tb + at[k]);
+        return ml_str(tb + at[k], len);
+    }
+    if (kind == MOJOLEARN_VALUE_ESTIMATOR) {
+        static const char *f[] = {"ml_estimator"};
+        mxArray *s = mxCreateStructMatrix(1, 1, 1, f);
+        mxSetField(s, 0, "ml_estimator", ml_scalar_i64(exact));
+        return s;
+    }
+    if (kind == MOJOLEARN_TREE_DICT) {
+        static const char *f[] = {"ml_tree_keys", "ml_tree_values"};
+        mxArray *s = mxCreateStructMatrix(1, 1, 2, f);
+        mxArray *ks = mxCreateCellMatrix(1, (mwSize)count), *vs = mxCreateCellMatrix(1, (mwSize)count);
+        for (int64_t e = 0; e < count; e++) {  /* small-loop(the dict's entries: key node, value node) */
+            mxSetCell(ks, (mwIndex)e, ml_tree_out(w, d, tb, at, n, j));
+            mxSetCell(vs, (mwIndex)e, ml_tree_out(w, d, tb, at, n, j));
+        }
+        mxSetField(s, 0, "ml_tree_keys", ks);
+        mxSetField(s, 0, "ml_tree_values", vs);
+        return s;
+    }
+    if (kind == MOJOLEARN_TREE_LIST || kind == MOJOLEARN_TREE_TUPLE) {
+        mxArray *c = mxCreateCellMatrix(1, (mwSize)count);
+        for (int64_t e = 0; e < count; e++) mxSetCell(c, (mwIndex)e, ml_tree_out(w, d, tb, at, n, j));
+        return c;
+    }
+    ml_fail("mojolearn: a nested value's node of kind %lld, which MATLAB does not read back", (long long)kind);
+    return NULL;
 }
 
 /* 'get_param', handle, key -> the value as MATLAB holds it (get_params()[key]): None []; int a double (an int64 beyond
@@ -3462,6 +3552,31 @@ static void cmd_get_param(ML_ARGS) {
             return;
         }
         case MOJOLEARN_VALUE_CALLABLE: plhs[0] = ml_str(text, (size_t)length); return;
+        case MOJOLEARN_VALUE_TREE:
+        case MOJOLEARN_VALUE_DICT: {
+            /* lane thin8-g2 (core8 g2 #6; mojolearn_estimator_get_param_tree): a NESTED value (a param_grid, param
+             * groups; core9 item 4: a DICT too, a TREE_DICT of its text / number keys and values) whole, as the core
+             * holds it, sized by a first call, decoded node by node (`ml_tree_out`). (Deleted: the DICT items branch
+             * below, its {ml_dict_keys, values} and the numeric-key split.) */
+            int64_t n = 0, tl = 0;
+            ML_CHECK("estimator_get_param_tree", ml_estimator_get_param_tree(state, key, &n, NULL, NULL, NULL, 0, &tl));
+            if (n < 1 || n > (int64_t)1 << 32 || tl < 0) ml_fail("mojolearn: %s answered %lld nodes", key, (long long)n);
+            int64_t *w = (int64_t *)mxMalloc(sizeof(int64_t) * (size_t)(2 * n));
+            double *d = (double *)mxMalloc(sizeof(double) * (size_t)n);
+            char *tb = (char *)mxMalloc((size_t)tl + 1);
+            ML_CHECK("estimator_get_param_tree", ml_estimator_get_param_tree(state, key, &n, w, d, tb, tl + 1, &tl));
+            int64_t *at = (int64_t *)mxMalloc(sizeof(int64_t) * (size_t)n);
+            int64_t off = 0;
+            for (int64_t k = 0; k < n; k++) {  /* small-loop(the node texts, NUL-ended back to back) */
+                at[k] = off;
+                int64_t len = (w[2 * k] & 255) == MOJOLEARN_VALUE_TEXT && w[2 * k + 1] > 0 ? w[2 * k + 1] - 1 : 0;
+                if (len == 0) while (off + len < tl && tb[off + len] != '\0') len++;
+                off += len + 1;
+            }
+            int64_t j = 0;
+            plhs[0] = ml_tree_out(w, d, tb, at, n, &j);
+            return;
+        }
         default: break;
     }
     /* a value with elements (mojolearn_estimator_get_param_items) */
@@ -3515,31 +3630,6 @@ static void cmd_get_param(ML_ARGS) {
             start = end + 1;
         }
         plhs[0] = c;
-        return;
-    }
-    if (kind == MOJOLEARN_VALUE_DICT) {
-        static const char *f[] = {"ml_dict_keys", "values"};
-        plhs[0] = mxCreateStructMatrix(1, 1, 2, f);
-        mxArray *keys = mxCreateCellMatrix(1, (mwSize)count);
-        mxArray *vals = mxCreateDoubleMatrix(1, (mwSize)count, mxREAL);
-        if (tlen > 0 || count == 0) {
-            int64_t start = 0;
-            for (int64_t k = 0; k < count; k++) {
-                int64_t end = start;
-                while (end < tlen && tbuf[end] != ML_SEP[0]) end++;
-                mxSetCell(keys, (mwIndex)k, ml_str(tbuf + start, (size_t)(end - start)));
-                start = end + 1;
-                mxGetPr(vals)[k] = nums[k];
-            }
-        } else {
-            /* numeric keys: the n keys then the n values */
-            for (int64_t k = 0; k < count; k++) {
-                mxSetCell(keys, (mwIndex)k, ml_scalar(nums[k]));
-                mxGetPr(vals)[k] = nums[count + k];
-            }
-        }
-        mxSetField(plhs[0], 0, "ml_dict_keys", keys);
-        mxSetField(plhs[0], 0, "values", vals);
         return;
     }
     if (kind == MOJOLEARN_VALUE_ESTIMATOR_LIST) {
@@ -3700,8 +3790,9 @@ static void cmd_function_find(ML_ARGS) {
  * its own): a struct {mojolearn_shaped: true, data, shape} (mojolearn.Model.shaped) states the rank and extents itself
  * (shape the logical extents, data a MATLAB array of that size); else a declared rank 0 is one element, 1 a vector of
  * every element, 2 a matrix, 1-or-2 a vector when one extent is 1 (else a matrix), 2-or-3 and any rank MATLAB's own
- * rank (a vector rank 1). A rank-2 array goes by pointer with MOJOLEARN_LAYOUT_COLUMN_MAJOR; above 2 it is reordered
- * once into row-major. A cell of texts is TEXT [values]; complex data are interleaved once (C64 single, C128 double);
+ * rank (a vector rank 1). A rank-2 array goes by pointer with MOJOLEARN_LAYOUT_COLUMN_MAJOR; above 2 it is DESCRIBED
+ * as MATLAB holds it (lane thin8-g2). A cell of texts is TEXT [values]; complex data are interleaved once (C64 single,
+ * C128 double; rank 2 and above described);
  * a logical is uint8 (a mask); double / single / int32 / int64 / uint8 / int8 / uint32 go as they are; int16 / uint16
  * are widened to double, uint64 to int64. A datetime (Model.m's {ml_datetime_ns}) is MOJOLEARN_DTYPE_DATETIME_NS. */
 typedef struct {
@@ -3810,10 +3901,15 @@ static void ml_farray_of(const mxArray *a, int64_t declared, const char *key, ml
         }
         dt = single ? MOJOLEARN_DTYPE_C64 : MOJOLEARN_DTYPE_C128;
         elem = 2 * part;
-        if (f->rank >= 2) {  /* complex goes row-major (one more reorder of the pairs) */
-            unsigned char *rm = (unsigned char *)mxMalloc((numel ? numel : 1) * elem);
-            ml_reorder(pairs, rm, (int)f->rank, f->shape, elem, 0);
-            pairs = rm;
+        if (f->rank >= 2) {
+            /* lane thin8-g2 (mrun-g2's MATLAB gap): the interleaved pairs in MATLAB's column-major order, DESCRIBED
+             * (`ml_strided_col`, the gateway's one describer); the core converts once. (Deleted: the second reorder of
+             * the pairs into row-major here.) */
+            mojolearn_strided *st = (mojolearn_strided *)mxMalloc(sizeof *st);
+            ml_strided_col(st, pairs, dt, (int)f->rank, f->shape, elem);
+            f->data = (const void *)st;
+            f->dtype = MOJOLEARN_LAYOUT_STRIDED;
+            return;
         }
         f->data = pairs;
         f->dtype = dt;
@@ -3844,10 +3940,12 @@ static void ml_farray_of(const mxArray *a, int64_t declared, const char *key, ml
         f->data = data;
         f->dtype = dt | MOJOLEARN_LAYOUT_COLUMN_MAJOR;
     } else if (f->rank > 2) {
-        unsigned char *rm = (unsigned char *)mxMalloc((numel ? numel : 1) * elem);
-        ml_reorder((const unsigned char *)data, rm, (int)f->rank, f->shape, elem, 0);
-        f->data = rm;
-        f->dtype = dt;
+        /* lane thin8-g2 (mrun-g2's MATLAB gap): an array of rank above 2 AS MATLAB HOLDS IT, one column-major strided
+         * descriptor (`ml_strided_col`); the core converts it once. (Deleted: the reorder copy into row-major.) */
+        mojolearn_strided *st = (mojolearn_strided *)mxMalloc(sizeof *st);
+        ml_strided_col(st, data, dt, (int)f->rank, f->shape, elem);
+        f->data = (const void *)st;
+        f->dtype = MOJOLEARN_LAYOUT_STRIDED;
     } else {
         f->data = data;
         f->dtype = dt;
@@ -3965,8 +4063,31 @@ static void cmd_function_call(ML_ARGS) {
                                                v.handles, (int64_t)na, akeys, adata, aranks, ashapes, adtypes, n_out,
                                                (void *const *)dsts, dranks, dshapes, ddtypes, values, n_out, &result));
     g_held_result = result;  /* freed by any later error of this command (ml_release_held) */
+    /* lane thin8-g2 (core8; capi/mojolearn_core.h mojolearn_function_call "@present"): which visible outputs exist for
+     * these values, one byte per output in mojolearn_function_output's order, kept by the core only when one is absent
+     * (a RESULT is then always made). Read by name: a RESULT without the field (its shape refused) has every output. An
+     * absent output is [] (its scalar's NaN and its dst's bytes are not read). Once per call. */
+    unsigned char *present = NULL;
+    if (result != 0) {
+        int64_t prank = 0, pshape[ML_RANK_MAX];
+        if (ml_result_shape(result, "@present", &prank, pshape) == 0) {
+            int64_t prows = 0, pcols = 0, pdtype = 0;
+            present = (unsigned char *)mxMalloc(no);
+            memset(present, 1, no);
+            int64_t prc = ml_result_get(result, "@present", present, (int64_t)no, MOJOLEARN_DTYPE_U8, &prows, &pcols,
+                                        &pdtype);
+            if (prc != 0) ml_raise_core_freeing("result_get", prc, result);
+        }
+    }
     int64_t scalar = 0;
     for (int64_t k = 0; k < n_out; k++) {
+        if (present != NULL && present[k] == 0) {
+            if (okind[k] == MOJOLEARN_OUTPUT_KIND_SCALAR) scalar++;
+            mxArray *unread = mxGetCell(outs, (mwIndex)k);  /* (an absent output's dst, never written: freed once) */
+            if (unread != NULL) mxDestroyArray(unread);
+            mxSetCell(outs, (mwIndex)k, mxCreateDoubleMatrix(0, 0, mxREAL));  /* absent for these values: [] */
+            continue;
+        }
         if (okind[k] == MOJOLEARN_OUTPUT_KIND_SCALAR) {
             double x = values[scalar++];
             /* thin6-g2 (thin6-core M3): a scalar flag output is answered as MOJOLEARN_DTYPE_BOOL, its value word 0 / 1:

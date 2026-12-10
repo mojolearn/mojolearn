@@ -167,12 +167,13 @@ def test_g08_w4_config_answers_the_ordered_dict():
     assert "_ordered_answer(" not in template and "def _ordered_answer(" not in runtime
     # the generated reads, field by field in the core's order
     julia = (ROOT / "julia" / "Mojolearn.jl" / "src" / "estimators_generated.jl").read_text()
-    assert ('const _M_WarmupLinearLR_config = _Method("WarmupLinearLR", "config", :none, _NO_TYPES; call = :result, '
-            'outputs = String[%s])' % ", ".join('"%s"' % n for n in order)) in julia
+    # (lane thin8-g2: no `outputs` order in Julia: the core keeps a RESULT's fields in the output order)
+    assert ('const _M_WarmupLinearLR_config = _Method("WarmupLinearLR", "config", :none, _NO_TYPES; call = :result)'
+            in julia)
     r = (ROOT / "r" / "mojolearn" / "R" / "estimators_generated.R").read_text()
     r_block = r[r.index("  WarmupLinearLR = list("):r.index("  WarmupLinearLR.from_config = list(")]
-    assert ('config = list(output = "result", shape = NULL, query = 4L, call = "result", outputs = c(%s))'
-            % ", ".join('"%s"' % n for n in order)) in r_block
+    # (lane thin8-g2: no `outputs` order in R either)
+    assert 'config = list(output = "result", shape = NULL, query = 4L, call = "result")' in r_block
     matlab = (ROOT / "matlab" / "mojolearn" / "+mojolearn" / "+internal" / "ml_schema_data.m").read_text()
     start = matlab.index("s.name = 'WarmupLinearLR';")
     m_block = matlab[start:matlab.index("s.name = ", start + 1)]

@@ -134,8 +134,8 @@ def base_refusal(name, what):
 # to one is not offered.
 RUNTIME_NAMES = {
     "Mojolearn", "Estimator", "AbstractEstimator", "MojolearnError", "attribute",
-    # lane adapt2: a list of tuples' texts, digest's record value
-    "tuple_texts", "DigestRecord", "check_result",
+    # lane adapt2: digest's record value (lane thin8-g2: tuple_texts deleted, a list of tuples is one TREE)
+    "DigestRecord", "check_result",
     "fitted_digest", "mojolearn_column", "set_params!", "get_params", "save_state", "restore_state", "SavedState",
     "SCHEMA_HASH", "Libdl",
     # pass 3 wave 1 (W1C-GEN reserved them; lane A3-JULIA's runtime defines them, src/runtime.jl): the functions the
@@ -144,7 +144,8 @@ RUNTIME_NAMES = {
     "attribute_shape", "result", "model_format", "mojolearn_version"}
 # The fields of the runtime's `Estimator` (src/runtime.jl): an attribute of the same name cannot be a property
 # (`model.name`); it stays readable as attribute(model, :name).
-MODEL_FIELDS = ("handle", "family", "mask", "session", "params", "fitted", "state_lock", "grid", "lent", "held")
+# (lane thin8-g2: "grid" deleted, the core answers the grid it holds)
+MODEL_FIELDS = ("handle", "family", "mask", "session", "params", "fitted", "state_lock", "lent", "held")
 #: the Julia protocol of a method the manifest marks "protocol" (Python's __len__ / __iter__ / __getitem__ / __call__):
 #: Base's function, extended for the estimator's type (not a package-level name: it shadows nothing), and the runtime
 #: body; "call" makes the model a functor (`model(X; kwargs...)`, Julia's form of Python's model(X))
@@ -1110,17 +1111,15 @@ def jl_strings(names):
 
 
 def slot_keywords(e, m):
-    """The generated slot's manifest-read keywords (src/runtime.jl `_Method`): its call form, its outputs' order, the
-    outputs and keywords that are positions, Python's result object, a nested result and an X of its own dtype; empty
+    """The generated slot's manifest-read keywords (src/runtime.jl `_Method`): its call form, the keywords that are
+    positions, Python's result object, a nested result and an X of its own dtype; empty
     for a method with none of them (the slot reads as before)."""
     m = _plan_of(m)
     out = []
     call = julia_call(m)
     if call != ":core":
         out.append("call = %s" % call)
-        names = [o["name"] for o in m["outputs"]]
-        if names:
-            out.append("outputs = %s" % jl_strings(names))
+        # (lane thin8-g2, core8 g2b J6: no `outputs` order: the core keeps a RESULT's fields in the output order)
     # (thin6-g2: no `positions` of outputs: the core writes them in Julia's base, "none" -1, read as written)
     pp = [q["name"] for q in m["params"] if q["positions"]]
     if pp:
@@ -1282,7 +1281,7 @@ def method_def(e, m, defs=None):
 
 def python_order_def(m, model, slot, po):
     """thin6-g2: the method line of a `python_order` method: Julia's positional arguments in Python's order. X and y
-    are the call's X / y (y sent where the C method reads one, as `plan.call_args`), an input's alias is handed to its
+    are the call's X / y (y sent whenever given, as `plan.call_args`), an input's alias is handed to its
     input when that is not given, an unused name is taken and dropped, another input or a positional keyword goes with
     the keywords (not given: `_UNSET`, not sent). An argument is required while every earlier one is and its input is
     not optional; every later one takes a default (`nothing`, or `_UNSET` for a keyword). Layout only: the core checks
@@ -1314,7 +1313,9 @@ def python_order_def(m, model, slot, po):
             else:
                 merged.append("%s = %s" % (keyword(target), keyword(name)))
     x = given.get("X", "nothing")
-    y = given.get("y", "nothing") if (fit or m["op"] in plan.Y_CALL_OPS) else "nothing"
+    # (lane thin8-g2, core9 item 4: a y given is sent on every call, the core ignores one its method does not read;
+    # deleted: the plan.Y_CALL_OPS test)
+    y = given.get("y", "nothing")
     weight = m["takes_weight"] and (fit or m["op"] == "SCORE") and "sample_weight" not in dict(po)
     kw = "kwargs"
     if merged:

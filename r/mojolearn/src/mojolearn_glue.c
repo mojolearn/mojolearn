@@ -301,26 +301,40 @@ static void *ml_alloc(int64_t count, size_t elem);  /* below */
  * columns are the data frame's, an argument of the .Call: all alive until the C call returns (the core copies what a
  * fitted model keeps). Reached only for a table (one TYPEOF test in `ml_x`). */
 
-/* A rank-1 strided descriptor of `n` elements of `dtype`, `item` bytes apart (R_alloc'd) */
-static const mojolearn_strided *ml_strided1(const void *data, int64_t dtype, int64_t n, int64_t item) {
+/* THE ONE DESCRIBER of R memory (lane thin8-g2, item 3: X of rank 1, 2 (int32) and 3 .. 8, a table's number pieces, a
+ * date-time array and an ARRAY / INTEGERS matrix value were each laid out by their own copy of these lines): ONE
+ * mojolearn_strided over `data`, `rank` (<= 8) `extents` in the caller's axis order, `item`-byte elements, byte strides
+ * column-major (R's own order: axis 0 fastest) when `colmajor`, else C order (the last axis fastest); `flags` its
+ * flags word (MOJOLEARN_STRIDED_INT_NA for R's int32). R_alloc'd for this .Call. Small-loop over the axes only. */
+static mojolearn_strided *ml_strided(const void *data, int64_t dtype, int64_t flags, int64_t rank,
+                                     const int64_t *extents, int64_t item, int colmajor) {
     mojolearn_strided *d = (mojolearn_strided *)ml_alloc(1, sizeof(mojolearn_strided));
     memset(d, 0, sizeof(mojolearn_strided));
     d->data = data;
     d->dtype = dtype;
-    d->rank = 1;
-    d->extent0 = n;
-    d->stride0 = item;
+    d->flags = flags;
+    d->rank = rank;
+    int64_t *ext = &d->extent0, *str = &d->stride0;  /* words 6 .. 13 and 14 .. 21, axis 0 first */
+    int64_t step = item;
+    for (int64_t k = 0; k < rank && k < 8; k++) {  /* small-loop(the array's axes) */
+        int64_t ax = colmajor ? k : rank - 1 - k;
+        ext[ax] = extents[ax];
+        str[ax] = step;
+        step *= extents[ax] > 0 ? extents[ax] : 1;
+    }
     return d;
+}
+
+/* A rank-1 strided descriptor of `n` elements of `dtype`, `item` bytes apart (R_alloc'd) */
+static const mojolearn_strided *ml_strided1(const void *data, int64_t dtype, int64_t n, int64_t item) {
+    return ml_strided(data, dtype, 0, 1, &n, item, 1);
 }
 
 /* R's int32 elements (an integer or logical vector / array): MOJOLEARN_DTYPE_I32 with MOJOLEARN_STRIDED_INT_NA, so
  * the core reads NA_integer_ and a logical NA (both INT_MIN) as NaN when it converts them once (lane old-python-core
  * r3 NA; no copy here) */
 static const mojolearn_strided *ml_strided1_na(const int *data, int64_t n) {
-    mojolearn_strided *d = (mojolearn_strided *)ml_strided1((const void *)data, MOJOLEARN_DTYPE_I32, n,
-                                                            (int64_t)sizeof(int));
-    d->flags = MOJOLEARN_STRIDED_INT_NA;
-    return d;
+    return ml_strided((const void *)data, MOJOLEARN_DTYPE_I32, MOJOLEARN_STRIDED_INT_NA, 1, &n, (int64_t)sizeof(int), 1);
 }
 
 /* One CELLS piece of R's character vector `s`: one pass for the lengths (each value read in UTF-8 once), one copy */
@@ -440,22 +454,19 @@ static const void *ml_x(SEXP X, ml_sparse_counted *sp, int64_t *rows, int64_t *c
          * the product of the other extents; a rank-3 X's steps travel in MOJOLEARN_X_STEPS). R_alloc'd for this
          * .Call. (Was: rank 3 only; R/model.R `.check_x` refused any higher rank.) */
         int r = (int)XLENGTH(dim);
-        mojolearn_strided *d = (mojolearn_strided *)ml_alloc(1, sizeof(mojolearn_strided));
-        memset(d, 0, sizeof(mojolearn_strided));
-        d->data = ints ? (const void *)(TYPEOF(X) == LGLSXP ? LOGICAL(X) : INTEGER(X)) : (const void *)REAL(X);
-        d->dtype = ints ? MOJOLEARN_DTYPE_I32 : MOJOLEARN_DTYPE_F64;
-        d->flags = ints ? MOJOLEARN_STRIDED_INT_NA : 0;
-        d->rank = r;
-        int64_t *extent = &d->extent0, *stride = &d->stride0;  /* words 6 .. 13 and 14 .. 21, axis 0 first */
-        int64_t step = ints ? (int64_t)sizeof(int) : (int64_t)sizeof(double), rest = 1;
+        int64_t ext[8] = {0, 0, 0, 0, 0, 0, 0, 0}, rest = 1;
         for (int a = 0; a < r && a < 8; a++) {  /* driver-loop: over X's axes (at most 8) */
-            int64_t e = INTEGER(dim)[a];
-            extent[a] = e;
-            stride[a] = step;
-            step *= e > 0 ? e : 1;
-            if (a > 0) rest *= e;
+            ext[a] = INTEGER(dim)[a];
+            if (a > 0) rest *= ext[a];
         }
-        *rows = INTEGER(dim)[0];
+        /* (a rank above 8 keeps its rank word: the core refuses it in its words) */
+        mojolearn_strided *d = ml_strided(ints ? (const void *)(TYPEOF(X) == LGLSXP ? LOGICAL(X) : INTEGER(X))
+                                               : (const void *)REAL(X),
+                                          ints ? MOJOLEARN_DTYPE_I32 : MOJOLEARN_DTYPE_F64,
+                                          ints ? MOJOLEARN_STRIDED_INT_NA : 0, r < 8 ? r : 8, ext,
+                                          ints ? (int64_t)sizeof(int) : (int64_t)sizeof(double), 1);
+        d->rank = r;
+        *rows = ext[0];
         *cols = rest;
         *dtype = MOJOLEARN_LAYOUT_STRIDED;
         return (const void *)d;
@@ -466,34 +477,22 @@ static const void *ml_x(SEXP X, ml_sparse_counted *sp, int64_t *rows, int64_t *c
          * *cols MOJOLEARN_FEATURES_VECTOR, so mojolearn_member_output_form sizes it by the method's vector form and
          * the core refuses it, in its words, for a method that takes none (the call reads the descriptor's shape, not
          * the words). R_alloc'd for this .Call. */
-        mojolearn_strided *d = (mojolearn_strided *)ml_alloc(1, sizeof(mojolearn_strided));
-        memset(d, 0, sizeof(mojolearn_strided));
-        d->data = ints ? (const void *)(TYPEOF(X) == LGLSXP ? LOGICAL(X) : INTEGER(X)) : (const void *)REAL(X);
-        d->dtype = ints ? MOJOLEARN_DTYPE_I32 : MOJOLEARN_DTYPE_F64;
-        d->flags = ints ? MOJOLEARN_STRIDED_INT_NA : 0;
-        d->rank = 1;
-        d->extent0 = (int64_t)XLENGTH(X);
-        d->stride0 = ints ? (int64_t)sizeof(int) : (int64_t)sizeof(double);
-        *rows = (int64_t)XLENGTH(X);
+        int64_t n = (int64_t)XLENGTH(X);
+        const void *d = ints ? (const void *)ml_strided1_na(TYPEOF(X) == LGLSXP ? LOGICAL(X) : INTEGER(X), n)
+                             : (const void *)ml_strided1((const void *)REAL(X), MOJOLEARN_DTYPE_F64, n,
+                                                         (int64_t)sizeof(double));
+        *rows = n;
         *cols = MOJOLEARN_FEATURES_VECTOR;
         *dtype = MOJOLEARN_LAYOUT_STRIDED;
-        return (const void *)d;
+        return d;
     }
     ml_matrix_shape(X, rows, cols);
     if (ints) {
         /* an integer or logical matrix: one rank-2 strided descriptor of R's column-major int32 */
-        mojolearn_strided *d = (mojolearn_strided *)ml_alloc(1, sizeof(mojolearn_strided));
-        memset(d, 0, sizeof(mojolearn_strided));
-        d->data = (const void *)(TYPEOF(X) == LGLSXP ? LOGICAL(X) : INTEGER(X));
-        d->dtype = MOJOLEARN_DTYPE_I32;
-        d->flags = MOJOLEARN_STRIDED_INT_NA;
-        d->rank = 2;
-        d->extent0 = *rows;
-        d->extent1 = *cols;
-        d->stride0 = (int64_t)sizeof(int);
-        d->stride1 = d->stride0 * (*rows > 0 ? *rows : 1);
+        int64_t ext[2] = {*rows, *cols};
         *dtype = MOJOLEARN_LAYOUT_STRIDED;
-        return (const void *)d;
+        return (const void *)ml_strided((const void *)(TYPEOF(X) == LGLSXP ? LOGICAL(X) : INTEGER(X)),
+                                        MOJOLEARN_DTYPE_I32, MOJOLEARN_STRIDED_INT_NA, 2, ext, (int64_t)sizeof(int), 1);
     }
     return (const void *)REAL(X);
 }
@@ -517,18 +516,22 @@ static const void *ml_weights(SEXP v, int64_t *n) {
 /* TEXT LABELS (ABI 9 amended, capi/mojolearn_core.h "THE LABELS RULE"): R's character labels (a character vector; a
  * factor arrives as.character'ed from R/model.R) as ONE buffer of the values' UTF-8 bytes, each followed by a NUL
  * (MOJOLEARN_DTYPE_TEXT): the one copy of the labels this adapter makes, R_alloc'd for this .Call. Each value is read
- * in UTF-8 (translateCharUTF8: enc2utf8's C form; the value's own bytes when it is ASCII or UTF-8 already). R's NA is
- * a value the core cannot see in text: refused here. Two passes over the n value pointers (the lengths, then the
- * copy); no sort, no lookup: the core encodes. *count the values. */
+ * in UTF-8 (translateCharUTF8: enc2utf8's C form; the value's own bytes when it is ASCII or UTF-8 already). Lane
+ * thin8-g2 (core9 item 9, capi/mojolearn_core.h MOJOLEARN_TEXT_NA): R's NA is the one byte 0xFF (+ its NUL), the
+ * missing label; the core refuses it in scikit-learn's words where it takes labels (deleted: this glue's own NA
+ * refusal). Two passes over the n value pointers (the lengths, then the copy); no sort, no lookup: the core encodes.
+ * *count the values. */
+static const char ml_text_na[2] = {(char)MOJOLEARN_TEXT_NA, '\0'};
+
 static const void *ml_text(SEXP v, const char *what, int64_t *count) {
+    (void)what;
     R_xlen_t n = XLENGTH(v);
     *count = (int64_t)n;
     const char **at = (const char **)ml_alloc((int64_t)n, sizeof(char *));
     size_t bytes = 0;
     for (R_xlen_t i = 0; i < n; i++) {  /* one label of the caller's: its UTF-8 bytes */
         SEXP s = STRING_ELT(v, i);
-        if (s == NA_STRING) Rf_error("%s has NA labels: a label must be a class", what);
-        at[i] = translateCharUTF8(s);
+        at[i] = s == NA_STRING ? ml_text_na : translateCharUTF8(s);
         bytes += strlen(at[i]) + 1;
     }
     char *buf = (char *)ml_alloc(bytes > 0 ? (int64_t)bytes : 1, 1);
@@ -738,6 +741,30 @@ static void ml_named_of(SEXP keys, SEXP kinds, SEXP numbers, SEXP integers, SEXP
         out->integers[i] = 0;
         out->tuples[i] = NULL;
         out->handles[i] = NULL;
+        if ((kind & MOJOLEARN_VALUE_STRIDED) != 0 &&
+            ((kind & ~(int64_t)MOJOLEARN_VALUE_STRIDED) == MOJOLEARN_VALUE_ARRAY ||
+             (kind & ~(int64_t)MOJOLEARN_VALUE_STRIDED) == MOJOLEARN_VALUE_INTEGERS)) {
+            /* lane thin8-g2 (mrun-g2: R's ARRAY / INTEGERS matrix values were copied row-major by R/model.R): the
+             * matrix AS R HOLDS IT, one mojolearn_strided (rank 2, column-major byte strides) of R's doubles, int32
+             * (MOJOLEARN_STRIDED_INT_NA: the core reads NA as NaN and refuses it where it takes whole numbers) or
+             * bit64::integer64 words (bits[i]); the core admits and converts it once (MOJOLEARN_VALUE_STRIDED). Never
+             * LENT (R/model.R `.ml_lend` flags a plain ARRAY only), so the descriptor lives for this .Call. */
+            SEXP tv = VECTOR_ELT(tuples, i);
+            SEXP dim = Rf_getAttrib(tv, R_DimSymbol);
+            if ((TYPEOF(tv) != REALSXP && TYPEOF(tv) != INTSXP) || TYPEOF(dim) != INTSXP || XLENGTH(dim) != 2) {
+                Rf_error("mojolearn: %s: a described value is a double or integer matrix", out->keys[i]);
+            }
+            int ints = TYPEOF(tv) == INTSXP;
+            int64_t ext[2] = {INTEGER(dim)[0], INTEGER(dim)[1]};
+            mojolearn_strided *d = ml_strided(ints ? (const void *)INTEGER(tv) : (const void *)REAL(tv),
+                                              ints ? MOJOLEARN_DTYPE_I32
+                                                   : (LOGICAL(bits)[i] == TRUE ? MOJOLEARN_DTYPE_I64 : MOJOLEARN_DTYPE_F64),
+                                              ints ? MOJOLEARN_STRIDED_INT_NA : 0, 2, ext,
+                                              ints ? (int64_t)sizeof(int) : (int64_t)sizeof(double), 1);
+            out->tuples[i] = (const double *)(const void *)d;
+            out->integers[i] = (int64_t)XLENGTH(tv);
+            continue;
+        }
         if (kind == MOJOLEARN_VALUE_NUMBERS || kind == MOJOLEARN_VALUE_ARRAY) {
             /* a tuple of numbers, or (ABI 8) an ARRAY: the R double vector as it is (borrowed for the call; R/model.R
              * hands an array's elements row-major and its column count in numbers[i]), its length in integers */
@@ -1268,20 +1295,9 @@ static void ml_arrays_of(SEXP array_keys, SEXP arrays, ml_arrays *ab) {
             if (TYPEOF(data) != REALSXP) Rf_error("mojolearn: %s: an int64 array is a bit64::integer64 vector", akeys[i]);
             adata[i] = (const void *)REAL(data);
             adtypes[i] = MOJOLEARN_DTYPE_I64 | layout;
-        } else if (!strcmp(form, "i64")) {
-            /* thin4-g2 (thin3-core row 31): an item of a RAGGED X given as ids (R/model.R `.ml_call_rich`): R's numbers
-             * (double or integer) as int64 words once, as `ml_int64_tagged` made the joined X before (R has no int64
-             * vector; the core takes a ragged X's items in int64 exactly, core/member_call_forms.mojo
-             * member_call_ragged). R_alloc'd for this .Call. */
-            if (TYPEOF(data) != INTSXP && TYPEOF(data) != REALSXP) Rf_error("mojolearn: %s: ids are a numeric vector", akeys[i]);
-            R_xlen_t m = XLENGTH(data);
-            int64_t *ids = (int64_t *)ml_alloc((int64_t)(m > 0 ? m : 1), sizeof(int64_t));
-            const double *rv = TYPEOF(data) == REALSXP ? REAL(data) : NULL;
-            const int *iv = rv == NULL ? INTEGER(data) : NULL;  /* taken once */
-            for (R_xlen_t k = 0; k < m; k++) ids[k] = rv != NULL ? (int64_t)rv[k] : (int64_t)iv[k];  /* one conversion */
-            adata[i] = ids;
-            adtypes[i] = MOJOLEARN_DTYPE_I64;
         } else if (form[0] != '\0') {
+            /* (lane thin8-g2, capi-root2 g2 #1 / R5: the "i64" form, a ragged X's ids made int64 here, is deleted: the
+             * ids go as R holds them, double or int32, below, and the core casts them once in its parallel join) */
             /* ABI 11 (THE ONE dtype table; GEN's R glue need (d), lane AUDIT-W2-CAPI: the forms R/model.R
              * `.ml_function_array` tags reached the double / integer branches below, so a complex or raw array was
              * refused and a date-time went as float64 seconds * 1e9): each converted ONCE into the core's dtype */
@@ -1344,30 +1360,37 @@ static void ml_arrays_of(SEXP array_keys, SEXP arrays, ml_arrays *ab) {
                  * NaT, outside int64 refused in words). Deleted: this glue's per-element conversion and its buffer.
                  * The descriptor lives in R_alloc memory until the .Call returns (after the call). */
                 int colmajor = Rf_asLogical(VECTOR_ELT(a, 2)) == TRUE;
-                int64_t ext[8] = {0, 0, 0, 0, 0, 0, 0, 0}, str[8] = {0, 0, 0, 0, 0, 0, 0, 0};
-                int64_t step = (int64_t)sizeof(double);
-                for (int64_t k = 0; k < aranks[i]; k++) {  /* small-loop(the array's axes) */
-                    int64_t ax = colmajor ? k : aranks[i] - 1 - k;
-                    ext[ax] = extents[ax];
-                    str[ax] = step;
-                    step *= extents[ax] > 0 ? extents[ax] : 1;
-                }
-                mojolearn_strided *d = (mojolearn_strided *)ml_alloc(1, sizeof(mojolearn_strided));
-                memset(d, 0, sizeof(mojolearn_strided));
-                d->data = (const void *)REAL(data);
-                d->dtype = MOJOLEARN_DTYPE_DATETIME_F64;
-                d->rank = aranks[i];
+                mojolearn_strided *d = ml_strided((const void *)REAL(data), MOJOLEARN_DTYPE_DATETIME_F64, 0, aranks[i],
+                                                  extents, (int64_t)sizeof(double), colmajor);
                 d->unit = 7;
                 d->count = 1;
-                d->extent0 = ext[0]; d->extent1 = ext[1]; d->extent2 = ext[2]; d->extent3 = ext[3];
-                d->extent4 = ext[4]; d->extent5 = ext[5]; d->extent6 = ext[6]; d->extent7 = ext[7];
-                d->stride0 = str[0]; d->stride1 = str[1]; d->stride2 = str[2]; d->stride3 = str[3];
-                d->stride4 = str[4]; d->stride5 = str[5]; d->stride6 = str[6]; d->stride7 = str[7];
                 adata[i] = (const void *)d;
                 adtypes[i] = MOJOLEARN_LAYOUT_STRIDED;
             } else {
                 Rf_error("mojolearn: %s: an array of form '%s' does not hold that R type", akeys[i], form);
             }
+            if (aranks[i] > 2 && strcmp(form, "datetime") != 0 && strcmp(form, "f32io") != 0 &&
+                Rf_asLogical(VECTOR_ELT(a, 2)) == TRUE) {
+                /* lane thin8-g2 (mrun-g2's R gap): a complex / raw / logical / int8 / uint32 array of rank above 2 AS
+                 * R HOLDS IT, column-major: its element pointer above, described once (`ml_strided`); R/model.R's
+                 * row-major aperm copy is deleted */
+                int64_t code = adtypes[i] & 255;
+                int64_t item = code == MOJOLEARN_DTYPE_C128 ? 16
+                               : (code == MOJOLEARN_DTYPE_F64 || code == MOJOLEARN_DTYPE_C64) ? 8
+                               : (code == MOJOLEARN_DTYPE_U8 || code == MOJOLEARN_DTYPE_BOOL) ? 1 : 4;
+                adata[i] = (const void *)ml_strided(adata[i], code, 0, aranks[i], extents, item, 1);
+                adtypes[i] = MOJOLEARN_LAYOUT_STRIDED;
+            }
+        } else if ((TYPEOF(data) == REALSXP || TYPEOF(data) == INTSXP) && aranks[i] > 2 &&
+                   Rf_asLogical(VECTOR_ELT(a, 2)) == TRUE) {
+            /* lane thin8-g2 (mrun-g2's R gap): an array of rank above 2 AS R HOLDS IT, column-major: one strided
+             * descriptor of R's doubles or int32 (`ml_strided`), the core converts it once. (Deleted: R/model.R
+             * `.ml_function_array`'s row-major aperm copy.) */
+            int ints = TYPEOF(data) == INTSXP;
+            adata[i] = (const void *)ml_strided(ints ? (const void *)INTEGER(data) : (const void *)REAL(data),
+                                                ints ? MOJOLEARN_DTYPE_I32 : MOJOLEARN_DTYPE_F64, 0, aranks[i], extents,
+                                                ints ? (int64_t)sizeof(int) : (int64_t)sizeof(double), 1);
+            adtypes[i] = MOJOLEARN_LAYOUT_STRIDED;
         } else if (TYPEOF(data) == REALSXP) {
             adata[i] = REAL(data);
             adtypes[i] = MOJOLEARN_DTYPE_F64 | layout;
@@ -1464,8 +1487,29 @@ static SEXP ml_function_call_body(int64_t id, ml_named *vp, ml_arrays *ab, SEXP 
                                                       n_out,
                                                       (void *const *)dsts, dranks, dshapes, ddtypes, values, n_out,
                                                       &result));
+    /* lane thin8-g2 (core8; capi/mojolearn_core.h mojolearn_function_call "@present"): which visible outputs exist
+     * for these values, one byte per output in mojolearn_function_output's order, kept by the core only when one is
+     * absent (a RESULT is then always made). Read by name: a RESULT without the field (its shape refused) has every
+     * output. An absent output stays NULL (its scalar's NaN and its dst's bytes are not read). Once per call. */
+    unsigned char *present = NULL;
+    if (result != 0) {
+        int64_t prank = 0, pshape[MOJOLEARN_FUNCTION_RANK_MAX];
+        if (mojolearn_result_shape(result, "@present", &prank, pshape) == 0) {
+            int64_t prows = 0, pcols = 0, pdtype = 0;
+            present = (unsigned char *)ml_alloc(n_out > 0 ? n_out : 1, 1);
+            memset(present, 1, (size_t)(n_out > 0 ? n_out : 1));
+            int64_t prc = mojolearn_result_get(result, "@present", present, n_out > 0 ? n_out : 1, MOJOLEARN_DTYPE_U8,
+                                               &prows, &pcols, &pdtype);
+            if (prc != 0) ml_raise_core_freeing("result_get", prc, result);
+        }
+    }
     int64_t scalar = 0;
     for (int64_t k = 0; k < n_out; k++) {
+        if (present != NULL && present[k] == 0) {
+            if (okind[k] == MOJOLEARN_OUTPUT_KIND_SCALAR) scalar++;
+            SET_VECTOR_ELT(out, (R_xlen_t)k, R_NilValue);  /* absent for these values: NULL */
+            continue;
+        }
         if (okind[k] == MOJOLEARN_OUTPUT_KIND_SCALAR) {
             double x = values[scalar++];
             /* thin6-g2 (thin6-core M3): a scalar flag output is answered as MOJOLEARN_DTYPE_BOOL, value word 0 / 1: R's
@@ -2699,23 +2743,56 @@ SEXP ml_get_param(SEXP state, SEXP key_) {
         UNPROTECT(2);
         return out;
     }
+    if (kind == MOJOLEARN_VALUE_TREE || kind == MOJOLEARN_VALUE_DICT) {
+        /* lane thin8-g2 (core8 g2 #6; mojolearn_estimator_get_param_tree): a NESTED value (a param_grid, param groups;
+         * core9 item 4: a DICT too, answered as a TREE_DICT of its text / number keys and values: the items branch's
+         * dict key split below is no longer reached)
+         * whole, in the TREE form a caller sends, sized by a first call: `integers` its 2n node words (as doubles: every
+         * word is a kind | count << 8 or an exact int / handle), `numbers` its n node numbers, `texts` its n node texts
+         * (a character vector). R/model.R `.ml_tree_value` decodes the nodes; nothing is decided here. */
+        int64_t n = 0, tlen = 0;
+        ML_CHECK("estimator_get_param_tree",
+                 mojolearn_estimator_get_param_tree(h->state, key, &n, NULL, NULL, NULL, 0, &tlen));
+        if (n < 1 || n > INT_MAX / 2 || tlen < 0) Rf_error("mojolearn: %s answered %lld nodes", key, (long long)n);
+        int64_t *words = (int64_t *)ml_alloc(2 * n, sizeof(int64_t));
+        char *tbuf = (char *)ml_alloc(tlen + 1, 1);
+        SEXP nv = PROTECT(Rf_allocVector(REALSXP, (R_xlen_t)n));
+        ML_CHECK("estimator_get_param_tree",
+                 mojolearn_estimator_get_param_tree(h->state, key, &n, words, REAL(nv), tbuf, tlen + 1, &tlen));
+        SEXP wv = PROTECT(Rf_allocVector(REALSXP, (R_xlen_t)(2 * n)));
+        double *wvd = REAL(wv);  /* taken once */
+        for (int64_t k = 0; k < 2 * n; k++) wvd[k] = (double)words[k];  /* small-loop(the value's node words) */
+        SEXP tv = PROTECT(Rf_allocVector(STRSXP, (R_xlen_t)n));
+        int64_t at = 0;
+        for (int64_t k = 0; k < n && at <= tlen; k++) {  /* small-loop(the value's node texts, NUL-ended back to back) */
+            int64_t len = 0;
+            while (at + len < tlen && tbuf[at + len] != '\0') len++;  /* small-loop(one node's text) */
+            SET_STRING_ELT(tv, (R_xlen_t)k, Rf_mkCharLenCE(tbuf + at, (int)len, CE_UTF8));
+            at += len + 1;
+        }
+        SET_VECTOR_ELT(out, 6, nv);
+        SET_VECTOR_ELT(out, 7, wv);
+        SET_VECTOR_ELT(out, 9, tv);
+        UNPROTECT(4);
+        return out;
+    }
     /* (ABI 11: `number` is an ARRAY's column count) */
     int is_ints = kind == MOJOLEARN_VALUE_INTEGERS;
-    int with_items = kind == MOJOLEARN_VALUE_NUMBERS || kind == MOJOLEARN_VALUE_ARRAY || kind == MOJOLEARN_VALUE_DICT ||
-                     is_ints || kind == MOJOLEARN_VALUE_TEXTS || kind == MOJOLEARN_VALUE_ESTIMATOR_LIST;
+    int with_items = kind == MOJOLEARN_VALUE_NUMBERS || kind == MOJOLEARN_VALUE_ARRAY || is_ints ||
+                     kind == MOJOLEARN_VALUE_TEXTS || kind == MOJOLEARN_VALUE_ESTIMATOR_LIST;
     if (with_items) {
         int64_t count = 0, tlen = 0;
         ML_CHECK("estimator_get_param_items", mojolearn_estimator_get_param_items(h->state, key, NULL, 0, NULL, 0, NULL, 0,
                                                                                   &count, &tlen));
         if (count < 0 || count > INT_MAX / 2 || tlen < 0) Rf_error("mojolearn: %s answered %lld items", key, (long long)count);
-        /* the doubles: at most 2 per item (a dict with numeric keys: its keys then its values) */
+        /* the doubles: one per item (lane thin8-g2: a DICT is read as a TREE above) */
         double *nums = (double *)ml_alloc(2 * count > 0 ? 2 * count : 1, sizeof(double));
         int64_t *ints = (int64_t *)ml_alloc(count > 0 ? count : 1, sizeof(int64_t));
         char *tbuf = (char *)ml_alloc(tlen + 1, 1);
         tbuf[0] = '\0';
         ML_CHECK("estimator_get_param_items", mojolearn_estimator_get_param_items(h->state, key, nums, 2 * count, ints,
                                                                                   count, tbuf, tlen + 1, &count, &tlen));
-        int64_t n_numbers = kind == MOJOLEARN_VALUE_DICT && tlen == 0 ? 2 * count : count;
+        int64_t n_numbers = count;
         if (is_ints || kind == MOJOLEARN_VALUE_TEXTS || kind == MOJOLEARN_VALUE_ESTIMATOR_LIST) {
             n_numbers = 0;
         }
