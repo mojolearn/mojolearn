@@ -144,7 +144,7 @@ RUNTIME_NAMES = {
     # thin5-g1 (runtime_params.go: the generated estimator's common bodies); lane go-api: newPlain for a class of no
     # parameter struct, selfOr / scalarAs for the methods of form self and the scalar non-SCORE ones
     "wrapped", "newFrom", "newPlain", "newOf", "newPlainOf", "restoreOf", "loadOf", "loadFileOf", "answerAs",
-    "selfOr", "scalarAs",
+    "selfOr", "scalarAs", "namedKeywordArrays",
     # lane go-api (runtime_forms.go / runtime.go: the typed reads of text, BOOL and ESTIMATOR attributes)
     "attributeText", "attributeJSON", "attributeBools", "attributeBool", "attributeOptionalBool",
     "attributeBoolVector", "attributeEstimator",
@@ -568,10 +568,12 @@ def go_method_reason(m):
         # block's to / load_state_dict, a session's close) is THE DYNAMIC CALL with the method's data (Model.callSelf:
         # one mojolearn_member_call_named, its declared arrays in the ARRAY BLOCK by name), the call the member cases
         # replay; the method returns the model (self_method_go)
+        # (audit go-api: a NAMED block is the method's one map argument, self_method_go; a variadic or held array
+        # outside a named block has no positional form here; no such method is in the manifest today)
         odd = [a["name"] for a in m.get("arrays") or [] if a.get("variadic") or a.get("held") or a.get("held_by")]
-        if odd or m.get("arrays_named"):
-            return ("Go runtime: a method of form self whose array block is %s has no Go form" % (
-                "named" if m.get("arrays_named") else "variadic or held (%s)" % ", ".join(odd)))
+        if odd and not m.get("arrays_named"):
+            return "Go runtime: a method of form self whose array block is variadic or held (%s) has no Go form" % (
+                ", ".join(odd))
         return None
     return "Go runtime: an output of form %s has no call form in this runtime" % form
 
@@ -1533,7 +1535,14 @@ def self_method_go(names, t, m, var, made, call_options, answer=None):
     x_arg = "x" if "x" in args else "nil"
     y_arg = "y" if "y" in args else "nil"
     sends = []
-    for a in m.get("arrays") or []:
+    named = None
+    if m.get("arrays_named"):
+        # audit go-api: a NAMED block (the NN blocks' load_state_dict) is Python's one dict, a map[string]Array whose
+        # entries go in the array block under their names (runtime_member.go namedKeywordArrays; was not offered)
+        named = go_arg(m.get("python_dict_keyword") or "state_dict", names, fixed)
+        fixed.add(named)
+        formals.append("%s map[string]Array" % named)
+    for a in ([] if named else m.get("arrays") or []):
         arg = go_arg(a["name"], names, fixed)
         fixed.add(arg)
         formals.append("%s Array" % arg)
@@ -1544,12 +1553,17 @@ def self_method_go(names, t, m, var, made, call_options, answer=None):
         formals.append(formal)
         sends.append(send)
     opts = "append([]CallOption{%s}, opts...)" % ", ".join(sends) if sends else "opts"
+    if named:
+        opts = "namedKeywordArrays(%s, %s)" % (named, opts)
     call = "e.base().callSelf(%s, %s, %s, %s)" % (var, x_arg, y_arg, opts)
     sig = ", ".join(formals + ["opts ...CallOption"])
     doc = "// %s runs the Python method %s" % (go, m["public"])
     if m.get("go_taken"):
         doc += " (its Go name: %s is another member's of this type, the package's names rule)" % m["go_taken"]
-    if m.get("arrays"):
+    if named:
+        doc += (", its arrays given in %s by their names (%s), each sent under its name" % (
+            named, ", ".join(a["name"] for a in m.get("arrays") or [])))
+    elif m.get("arrays"):
         doc += ", its arrays sent by their names (%s)" % ", ".join(a["name"] for a in m["arrays"])
     if m.get("dict_keywords"):
         doc += ("; Python's one dict %s holds its keywords: give each entry as Keyword(name, v), an array as "

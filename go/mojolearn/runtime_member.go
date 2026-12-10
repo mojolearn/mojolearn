@@ -109,6 +109,19 @@ func (m *Model) callSelf(md *methodInfo, x, y Array, opts []CallOption) error {
 	return err
 }
 
+// namedKeywordArrays is a method's NAMED array block given as one map (Python's one dict argument: a block's
+// load_state_dict(state_dict)) as one KeywordArrays option per entry, in the keys' sorted order (namedArrays: a Go map
+// has no order; the core matches the names), before opts; blockOf sends each under its name, by view, no copy (a nil
+// entry is absent). Audit go-api: a method of form self with a named block was not offered.
+func namedKeywordArrays(named map[string]Array, opts []CallOption) []CallOption {
+	arrays, keys := namedArrays(named)
+	out := make([]CallOption, 0, len(keys)+len(opts))
+	for i, k := range keys { // driver-loop: over the caller's named arrays (one block's few), once per call
+		out = append(out, KeywordArrays(k, arrays[i]))
+	}
+	return append(out, opts...)
+}
+
 // callDynamic is CallMethod's call once the method's data is known (CallMethod: asked of the core by name; a generated
 // method: its own; lane go-api moved the body here unchanged): a plain fit or a partial fit is Model.fit, every other
 // call ONE mojolearn_member_call_named with the call's keyword arrays in its array block and a RESULT, read once.

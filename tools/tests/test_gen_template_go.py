@@ -711,6 +711,19 @@ def test_a_method_answering_the_model_and_a_number_of_another_operation():
     # a declared array is a positional Array, sent in the array block by its core name
     assert "func (e *T) LoadStateDict(normWeight Array, opts ...CallOption) (*T, error) {" in text
     assert 'KeywordArrays("norm.weight", normWeight)' in text
+    # audit go-api: a NAMED block (an NN block's load_state_dict) is Python's one dict, a map whose entries go under
+    # their names (was NOT OFFERED: "a method of form self whose array block is named")
+    named = method("load_state_dict", "TRANSFORM", "self", inputs=[], positional=["strict"], query=4,
+                   arrays_named=True, params=[{"name": "strict", "value": "bool", "default": True,
+                                               "keyword_only": False, "stage": "call", "doc": "S."}],
+                   arrays=[{"name": "norm.weight", "role": "input", "dtypes": ["F32"], "rank": [1, 1],
+                            "optional": False, "variadic": False}])
+    blocked = render(manifest([estimator("Block", methods=[method(), named])]))[ESTIMATORS]
+    assert "NOT OFFERED" not in blocked
+    assert ("func (e *Block) LoadStateDict(stateDict map[string]Array, opts ...CallOption) (*Block, error) {\n"
+            "\treturn selfOr(e, e.base().callSelf(blockLoadStateDictMethod, nil, nil, "
+            "namedKeywordArrays(stateDict, opts)))\n}") in blocked
+    assert go_template.unused_parameters(blocked) == []
     assert ("func (e *T) GetDepth(opts ...CallOption) (int64, error) {\n"
             "\treturn scalarAs[int64](e.base().callDynamic(tGetDepthMethod, nil, nil, opts))\n}") in text
     assert go_template.unused_parameters(text) == []
