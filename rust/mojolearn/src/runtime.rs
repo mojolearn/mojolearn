@@ -3232,6 +3232,9 @@ struct OutForm {
     #[allow(dead_code)] // the rank the core presents (a matrix and a vector are both rows x cols here)
     rank: i64,
     via_result: bool,
+    /// audit of lane fix-round2b (MOJOLEARN_CALL_FORM_KEYWORDS): an answer the call's keywords size (the spherical
+    /// transforms' pairs=true); rows / cols / dtype are the answer WITHOUT keywords
+    keyword_sized: bool,
 }
 
 /// The labels a RESULT answers (ABI 14: TEXT labels the core wrote as the labels themselves, or numbers): its first
@@ -3256,15 +3259,16 @@ fn labels_of(outputs: Outputs) -> Result<Labels> {
     Err(Error::adapter("RuntimeError", "mojolearn core answered no labels field"))
 }
 
-/// The array a RESULT answers for a rows output the core presents in a RESULT (lane fix-round2b: a field-form method):
-/// its first output field, in the dtype and shape the core gave it. Layout only.
+/// The array a RESULT answers for a rows output the core sizes by the call's keywords (lane fix-round2b: a field-form
+/// method): its first output field, in the dtype and shape the core gave it, MOVED out of the call's outputs (audit of
+/// lane fix-round2b: the lane cloned it, a second copy of the whole output per call). Layout only.
 fn array_of(outputs: Outputs) -> Result<NdArray> {
-    for (name, out) in outputs.iter() {
+    for (name, out) in outputs.items.into_iter() {
         if name.starts_with('@') {
             continue;
         }
         return match out {
-            FunctionOutput::Array(a) => Ok(a.clone()),
+            FunctionOutput::Array(a) => Ok(a),
             _ => Err(Error::adapter("RuntimeError", format!("mojolearn core answered {name} of another form"))),
         };
     }
@@ -4048,6 +4052,7 @@ impl Estimator {
             dtype: form[2],
             rank: form[3],
             via_result: form[7] == sys::MOJOLEARN_CALL_FORM_RESULT,
+            keyword_sized: form[7] == sys::MOJOLEARN_CALL_FORM_KEYWORDS,
         })
     }
 
@@ -4167,10 +4172,10 @@ impl Estimator {
     #[allow(dead_code)] // a target of the GENERATED wrappers: used when the manifest has such an output
     pub(crate) fn call_rows_any(&self, info: MethodInfo, x: View<'_>, options: Option<&Options<'_>>) -> Result<NdArray> {
         let f = self.output_form(info.op, info.flags(), &x, 0, -1)?;
-        if f.via_result {
-            // lane fix-round2b: an output the core presents in a RESULT (a field-form method, the spherical transforms:
-            // its dtype follows the call's keywords, pairs=True, and its shape X's fields): the one named call with no
-            // dst, its first array field as the core shaped it
+        if f.keyword_sized && options.is_some_and(|o| !o.keywords.is_empty()) {
+            // lane fix-round2b, audit: an answer the call's keywords size (MOJOLEARN_CALL_FORM_KEYWORDS: the spherical
+            // transforms' pairs=true, float32 pairs) asked WITH keywords: the one named call with no dst, its first array
+            // field as the core shaped it, moved out. Without keywords the dst below, written by the core (no copy)
             let outputs = self.named_raw(info.op, info.flags(), &x, &YArg::none(), options, ptr::null_mut())?;
             return array_of(outputs);
         }
@@ -4185,9 +4190,11 @@ impl Estimator {
     pub(crate) fn call_into<T: Element>(&self, info: MethodInfo, x: View<'_>, dst: MatrixViewMut<'_, T>, options: Option<&Options<'_>>) -> Result<()> {
         let f = self.output_form(info.op, info.flags(), &x, 0, -1)?;
         let (rows, cols) = (f.rows, f.cols);
-        // lane fix-round2b: an output presented in a RESULT (a field-form method: pairs=True writes twice the columns
-        // the keyword-free form answers) is not sized here: the call checks the caller's dst in the core's words
-        if !f.via_result && (dst.rows != rows || dst.cols != cols) {
+        // lane fix-round2b, audit: an answer the call's keywords size (MOJOLEARN_CALL_FORM_KEYWORDS: pairs=true writes
+        // twice the columns the keyword-free form answers), asked with keywords, is not sized here: the core checks the
+        // caller's dst in its own words and writes straight into it
+        let keyworded = options.is_some_and(|o| !o.keywords.is_empty());
+        if !(f.keyword_sized && keyworded) && (dst.rows != rows || dst.cols != cols) {
             return Err(Error::adapter(
                 "ValueError",
                 format!("{}: the output is {rows} x {cols}, and dst is {} x {}", self.name(), dst.rows, dst.cols),
