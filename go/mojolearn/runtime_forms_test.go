@@ -6,6 +6,7 @@ package mojolearn
 
 import (
 	"reflect"
+	"strings"
 	"testing"
 	"unsafe"
 )
@@ -24,6 +25,58 @@ func TestFoldPairsAreOneTree(t *testing.T) {
 	got := unsafe.Slice((*int64)(unsafe.Pointer(p.handles[0])), 8)
 	if want := []int64{20 | 2<<8, 0, 20 | 2<<8, 0, 20 | 2<<8, 0, 0, 0}; !reflect.DeepEqual(got, want) {
 		t.Errorf("folds tree words %v; want %v", got, want)
+	}
+}
+
+// THE TYPED PARAMETER STRUCT (lane go-api, brief go-typed): the struct type is read once into its packed form; a field
+// not given is not sent, NoneOf sends None, a []float64 is Numbers in a constructor and VectorValue in a method's Args,
+// Set / Arg by name take the field's kind, and a struct of another method given to Args is refused in words.
+func TestTheTypedParameterStruct(t *testing.T) {
+	type params struct {
+		A Opt[int]       `ml:"a"`
+		B Opt[float64]   `ml:"b_b"`
+		C Opt[string]    `ml:"c"`
+		D Opt[[]float64] `ml:"d"`
+	}
+	typ := reflect.TypeOf(params{})
+	s := paramSetOf(typ, false)
+	if s.err != nil {
+		t.Fatal(s.err)
+	}
+	if again := paramSetOf(typ, false); again != s {
+		t.Error("a struct type was read twice")
+	}
+	opts, err := structOptions(s, reflect.ValueOf(params{A: Some(3), C: NoneOf[string](), D: Some([]float64{1, 2})}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var keys []string
+	for _, o := range opts {
+		keys = append(keys, o.key)
+	}
+	if !reflect.DeepEqual(keys, []string{"a", "c", "d"}) {
+		t.Fatalf("sent %v; want a, c, d (b not given)", keys)
+	}
+	if !reflect.DeepEqual(opts[0].value, Int(3)) || !reflect.DeepEqual(opts[1].value, None()) ||
+		!reflect.DeepEqual(opts[2].value, Numbers(1, 2)) {
+		t.Errorf("values %#v; want Int(3), None(), Numbers(1, 2)", opts)
+	}
+	if v, err := s.valueOf("b_b", 2, paramNumbers); err != nil || !reflect.DeepEqual(v, Float(2)) {
+		t.Errorf("Set(\"b_b\", 2) = %#v, %v; want Float(2) (the field's kind)", v, err)
+	}
+	kw := paramSetOf(typ, true)
+	keys, values, err := argsValues(kw, "fit", params{D: Some([]float64{1})}, nil, nil)
+	if err != nil || !reflect.DeepEqual(keys, []string{"d"}) || !reflect.DeepEqual(values[0], VectorValue([]float64{1})) {
+		t.Errorf("Args = %v %#v, %v; want d as a VectorValue", keys, values, err)
+	}
+	type other struct {
+		A Opt[int] `ml:"a"`
+	}
+	if _, _, err := argsValues(kw, "fit", other{}, nil, nil); err == nil || !strings.Contains(err.Error(), "fit takes") {
+		t.Errorf("another struct given to Args: %v; want a TypeError naming the method", err)
+	}
+	if bad := paramSetOf(reflect.TypeOf(struct{ A int }{}), true); bad.err == nil {
+		t.Error("a struct of no Opt field was taken as a parameter struct")
 	}
 }
 

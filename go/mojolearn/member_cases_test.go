@@ -7,8 +7,8 @@
 // each call in order through this package's API: a method by its Python name (Model.CallMethod: X / y / SampleWeight,
 // its keyword values, KeywordArrays for the arrays its block takes), an attribute (Model.Attribute, its stored dtype
 // Model.AttributeDType, Model.AttributeShape), a save (MarshalBinary, ModelFormat), a load (Load), a make (NewModel), a
-// clone (CloneEstimator), set_params (SetParams), a digest (Digest); version 2: a public function (the generated
-// function's call, or one found by its path), a handle attribute's models (Model.Estimators: the `result` call), the
+// clone (CloneEstimator), set_params (SetParams), a digest (IdentityDigest); version 2: a public function (the generated
+// function's call, or one found by its path), a RESULT attribute's fields or models (Model.AttributeResult: the `result` call), the
 // training digest (TrainingDigest), get_params()[key] (the one get_param read Model.Param makes), state outputs taken as
 // models (a function's model outputs; (family, handle) words through the package's answeredModel). After each call,
 // the refusal that applies on this library's column or else every expectation that applies. NO per-case code.
@@ -1728,12 +1728,23 @@ func (c *mcCase) getParam(model *Model, key string) (*mcSlot, error) {
 		"text": textField(text)}}, nil
 }
 
-// result is version 2's handle attribute read (Model.Estimators: its models, owned by the case): field `name` their
-// state handles, "family" their families
+// result is version 2's RESULT attribute read (Model.AttributeResult; lane go-api, fix-round2's owed read: was only an
+// estimator-valued one, so p3vote's {"result": "classes_"} could not pass): an estimator-valued attribute gives its
+// models, owned by the case (field `name` their state handles, "family" their families); any other its fields by
+// name, read as a method's answer is (the dotted "<output>.<j>" walk included)
 func (c *mcCase) result(model *Model, name string) (*mcSlot, error) {
-	models, err := model.AttributeModels(name)
+	out, err := model.AttributeResult(name)
 	if err != nil {
 		return nil, err
+	}
+	o, _ := out.Get(name)
+	states, isStates := o.Container.([]Estimator)
+	if !isStates {
+		return &mcSlot{outs: out, value: math.NaN(), answer: true}, nil
+	}
+	models := make([]*Model, len(states))
+	for i, s := range states {
+		models[i] = s.base()
 	}
 	c.models = append(c.models, models...)
 	fam := make([]int64, len(models))
@@ -1867,7 +1878,7 @@ func (c *mcCase) runCall(call caseNode) {
 	case "digest", "training_digest":
 		var d string
 		if op == "digest" {
-			d, err = model.Digest()
+			d, err = model.IdentityDigest()
 		} else {
 			d, err = model.TrainingDigest()
 		}
