@@ -551,6 +551,63 @@
        {"method": "predict_proba", "on": "$l", "arrays": [{"key": "X", "dtype": "F32", "rows": 8, "cols": 3, "data": [0, 1, 2, 0.5, 1.5, 2.5, 1, 0, 1, 0.25, 2, 0.5, 10, 11, 12, 10.5, 11.5, 12.5, 11, 10, 11, 10.25, 12, 10.5]}], "expect": [{"same_as": "$q0"}]},
        {"digest": true, "on": "$l", "refusal": {"any": true, "or_served": true}, "expect": [{"of": "digest", "same_as": "$d0.digest"}]},
        {"training_digest": true, "on": "$l", "refusal": {"any": true, "or_served": true}, "expect": [{"of": "digest", "same_as": "$t0.digest"}]}
+     ]},
+    {"name": "p1b_cooperative_forest", "fixture": "capi/tests/smoke_p1b.h:63-98 (5962180d95) p1b_cooperative: RandomForestRegressor(n_estimators 4, random_state 0, inference_engine 'parallel_groves') fitted on the 6 x 3 rows (y as given); ParallelForestPredictor(estimator = it, devices (0,)): on the CPU column its predict is refused in the old pool's words (core/parallel_plan_run.mojo plan_vendor_admit); on a GPU library it equals the forest's own predict word for word (version 2 construct ref)",
+     "calls": [
+       {"make": {"estimator": "RandomForestRegressor", "construct": [{"param": "n_estimators", "kind": "int", "value": 4}, {"param": "random_state", "kind": "int", "value": 0}, {"param": "inference_engine", "kind": "str", "value": "parallel_groves"}]}, "as": "$forest"},
+       {"method": "fit", "on": "$forest", "classes": -2, "arrays": [{"key": "X", "dtype": "F32", "rows": 6, "cols": 3, "data": [0.5, 1.0, -2.0, 1.5, 0.0, 3.0, -1.0, 2.5, 0.25, 2.0, -0.5, 1.0, 3.5, 1.25, -1.5, -2.5, 0.75, 2.0]}, {"key": "y", "dtype": "F32", "rows": 6, "cols": 0, "data": [1.0, 2.0, 0.5, 3.0, 2.5, -1.0]}]},
+       {"method": "predict", "on": "$forest", "as": "$pf", "arrays": [{"key": "X", "dtype": "F32", "rows": 6, "cols": 3, "data": [0.5, 1.0, -2.0, 1.5, 0.0, 3.0, -1.0, 2.5, 0.25, 2.0, -0.5, 1.0, 3.5, 1.25, -1.5, -2.5, 0.75, 2.0]}]},
+       {"make": {"estimator": "ParallelForestPredictor", "construct": [{"param": "estimator", "ref": "$forest"}, {"param": "devices", "kind": "numbers", "value": [0]}]}, "as": "$pool"},
+       {"method": "predict", "on": "$pool", "arrays": [{"key": "X", "dtype": "F32", "rows": 6, "cols": 3, "data": [0.5, 1.0, -2.0, 1.5, 0.0, 3.0, -1.0, 2.5, 0.25, 2.0, -0.5, 1.0, 3.5, 1.25, -1.5, -2.5, 0.75, 2.0]}],
+        "refusal": [{"text": "NotImplementedError: no CPU implementation of the cooperative multi-GPU driver forest_predict yet: its shards are device row tiles, chunks or ranges inside the GPU binding, which no host binding restates", "column": "cpu"}],
+        "expect": [{"same_as": "$pf"}]}
+     ]},
+    {"name": "p1b_cross_val_score_line", "fixture": "capi/tests/smoke_p1b.h:100-129 (5962180d95) p1b_cross_val_score: parallel_model_selection.cross_val_score(estimator = LinearRegression(), devices (0,), cv 2) on y = 2 x + 1 (x = 0 .. 7, float32, X 8 x 1, y rank 1): both folds score R^2 = 1 within 1e-4 (version 2 function + a ref value)",
+     "calls": [
+       {"make": {"estimator": "LinearRegression"}, "as": "$lr"},
+       {"function": "parallel_model_selection.cross_val_score",
+        "values": [{"key": "estimator", "ref": "$lr"}, {"key": "devices", "kind": "numbers", "tuple": [0]}, {"key": "cv", "kind": "int", "integer": 2}],
+        "arrays": [{"key": "X", "dtype": "F32", "shape": [8, 1], "data": [0, 1, 2, 3, 4, 5, 6, 7]}, {"key": "y", "dtype": "F32", "shape": [8], "data": [1, 3, 5, 7, 9, 11, 13, 15]}],
+        "expect": [{"of": "scores", "count": 2, "values": [1, 1], "tolerance": 1e-4}]}
+     ]},
+    {"name": "p1b_cv_scoring_r2", "fixture": "capi/tests/smoke_p1b.h:279-310 (5962180d95) p1b_cv_scoring: parallel_model_selection.cross_val_score(estimator = LinearRegression(), devices (0,), cv 2, scoring 'r2') on y = 2 x + 1: both folds 1 within 1e-4 (version 2 function + a ref value)",
+     "calls": [
+       {"make": {"estimator": "LinearRegression"}, "as": "$lr"},
+       {"function": "parallel_model_selection.cross_val_score",
+        "values": [{"key": "estimator", "ref": "$lr"}, {"key": "devices", "kind": "numbers", "tuple": [0]}, {"key": "cv", "kind": "int", "integer": 2}, {"key": "scoring", "kind": "str", "text": "r2"}],
+        "arrays": [{"key": "X", "dtype": "F32", "shape": [8, 1], "data": [0, 1, 2, 3, 4, 5, 6, 7]}, {"key": "y", "dtype": "F32", "shape": [8], "data": [1, 3, 5, 7, 9, 11, 13, 15]}],
+        "expect": [{"of": "scores", "count": 2, "values": [1, 1], "tolerance": 1e-4}]}
+     ]},
+    {"name": "p1b_queries_kneighbors", "fixture": "capi/tests/smoke_p1b.h:131-185 (5962180d95) p1b_queries: NearestNeighbors(n_neighbors 2) fitted on the 6 x 3 rows; ParallelQueries(estimator = it, devices (0,), rows_per_shard 2).query(method 'kneighbors') answers the estimator's own kneighbors distances and indices word for word, and again (the cached twins: lane p1b2) (version 2 construct ref)",
+     "calls": [
+       {"make": {"estimator": "NearestNeighbors", "construct": [{"param": "n_neighbors", "kind": "int", "value": 2}]}, "as": "$nn"},
+       {"method": "fit", "on": "$nn", "arrays": [{"key": "X", "dtype": "F32", "rows": 6, "cols": 3, "data": [0.5, 1.0, -2.0, 1.5, 0.0, 3.0, -1.0, 2.5, 0.25, 2.0, -0.5, 1.0, 3.5, 1.25, -1.5, -2.5, 0.75, 2.0]}]},
+       {"method": "kneighbors", "on": "$nn", "as": "$k", "arrays": [{"key": "X", "dtype": "F32", "rows": 6, "cols": 3, "data": [0.5, 1.0, -2.0, 1.5, 0.0, 3.0, -1.0, 2.5, 0.25, 2.0, -0.5, 1.0, 3.5, 1.25, -1.5, -2.5, 0.75, 2.0]}]},
+       {"make": {"estimator": "ParallelQueries", "construct": [{"param": "estimator", "ref": "$nn"}, {"param": "devices", "kind": "numbers", "value": [0]}, {"param": "rows_per_shard", "kind": "int", "value": 2}]}, "as": "$h"},
+       {"method": "query", "on": "$h", "values": [{"key": "method", "kind": "str", "text": "kneighbors"}], "arrays": [{"key": "X", "dtype": "F32", "rows": 6, "cols": 3, "data": [0.5, 1.0, -2.0, 1.5, 0.0, 3.0, -1.0, 2.5, 0.25, 2.0, -0.5, 1.0, 3.5, 1.25, -1.5, -2.5, 0.75, 2.0]}],
+        "expect": [{"of": "distances", "same_as": "$k.distances"}, {"of": "indices", "same_as": "$k.indices"}]},
+       {"method": "query", "on": "$h", "values": [{"key": "method", "kind": "str", "text": "kneighbors"}], "arrays": [{"key": "X", "dtype": "F32", "rows": 6, "cols": 3, "data": [0.5, 1.0, -2.0, 1.5, 0.0, 3.0, -1.0, 2.5, 0.25, 2.0, -0.5, 1.0, 3.5, 1.25, -1.5, -2.5, 0.75, 2.0]}],
+        "expect": [{"of": "distances", "same_as": "$k.distances"}, {"of": "indices", "same_as": "$k.indices"}]}
+     ]},
+    {"name": "p1b_reference_sharded", "fixture": "capi/tests/smoke_p1b.h:187-231 (5962180d95) p1b_reference: KNeighborsClassifier(n_neighbors 2, algorithm 'brute') fitted on the 6 x 3 rows with labels [0, 1, 0, 1, 1, 0] (float32, as given); ReferenceShardedNeighbors(estimator = it, devices (0,), reference_rows_per_shard 2, query_rows_per_shard 4): its predict and kneighbors equal the classifier's own word for word (version 2 construct ref)",
+     "calls": [
+       {"make": {"estimator": "KNeighborsClassifier", "construct": [{"param": "n_neighbors", "kind": "int", "value": 2}, {"param": "algorithm", "kind": "str", "value": "brute"}]}, "as": "$knn"},
+       {"method": "fit", "on": "$knn", "classes": -2, "arrays": [{"key": "X", "dtype": "F32", "rows": 6, "cols": 3, "data": [0.5, 1.0, -2.0, 1.5, 0.0, 3.0, -1.0, 2.5, 0.25, 2.0, -0.5, 1.0, 3.5, 1.25, -1.5, -2.5, 0.75, 2.0]}, {"key": "y", "dtype": "F32", "rows": 6, "cols": 0, "data": [0.0, 1.0, 0.0, 1.0, 1.0, 0.0]}]},
+       {"method": "predict", "on": "$knn", "as": "$p0", "arrays": [{"key": "X", "dtype": "F32", "rows": 6, "cols": 3, "data": [0.5, 1.0, -2.0, 1.5, 0.0, 3.0, -1.0, 2.5, 0.25, 2.0, -0.5, 1.0, 3.5, 1.25, -1.5, -2.5, 0.75, 2.0]}]},
+       {"method": "kneighbors", "on": "$knn", "as": "$k0", "arrays": [{"key": "X", "dtype": "F32", "rows": 6, "cols": 3, "data": [0.5, 1.0, -2.0, 1.5, 0.0, 3.0, -1.0, 2.5, 0.25, 2.0, -0.5, 1.0, 3.5, 1.25, -1.5, -2.5, 0.75, 2.0]}]},
+       {"make": {"estimator": "ReferenceShardedNeighbors", "construct": [{"param": "estimator", "ref": "$knn"}, {"param": "devices", "kind": "numbers", "value": [0]}, {"param": "reference_rows_per_shard", "kind": "int", "value": 2}, {"param": "query_rows_per_shard", "kind": "int", "value": 4}]}, "as": "$h"},
+       {"method": "predict", "on": "$h", "arrays": [{"key": "X", "dtype": "F32", "rows": 6, "cols": 3, "data": [0.5, 1.0, -2.0, 1.5, 0.0, 3.0, -1.0, 2.5, 0.25, 2.0, -0.5, 1.0, 3.5, 1.25, -1.5, -2.5, 0.75, 2.0]}], "expect": [{"same_as": "$p0"}]},
+       {"method": "kneighbors", "on": "$h", "arrays": [{"key": "X", "dtype": "F32", "rows": 6, "cols": 3, "data": [0.5, 1.0, -2.0, 1.5, 0.0, 3.0, -1.0, 2.5, 0.25, 2.0, -0.5, 1.0, 3.5, 1.25, -1.5, -2.5, 0.75, 2.0]}],
+        "expect": [{"of": "distances", "same_as": "$k0.distances"}, {"of": "indices", "same_as": "$k0.indices"}]}
+     ]},
+    {"name": "p1b_radius_queries", "fixture": "capi/tests/smoke_p1b.h:233-277 (5962180d95) p1b_radius: RadiusNeighbors(radius 3.0) fitted on the 6 x 3 rows; ParallelQueries(estimator = it, devices (0,), rows_per_shard 2).query(method 'radius_neighbors') (blocks of 2 query rows, joined) answers the estimator's own CSR: the same row starts (indptr) and indices (version 2 construct ref)",
+     "calls": [
+       {"make": {"estimator": "RadiusNeighbors", "construct": [{"param": "radius", "kind": "float", "value": 3.0}]}, "as": "$rn"},
+       {"method": "fit", "on": "$rn", "arrays": [{"key": "X", "dtype": "F32", "rows": 6, "cols": 3, "data": [0.5, 1.0, -2.0, 1.5, 0.0, 3.0, -1.0, 2.5, 0.25, 2.0, -0.5, 1.0, 3.5, 1.25, -1.5, -2.5, 0.75, 2.0]}]},
+       {"method": "radius_neighbors", "on": "$rn", "as": "$r0", "arrays": [{"key": "X", "dtype": "F32", "rows": 6, "cols": 3, "data": [0.5, 1.0, -2.0, 1.5, 0.0, 3.0, -1.0, 2.5, 0.25, 2.0, -0.5, 1.0, 3.5, 1.25, -1.5, -2.5, 0.75, 2.0]}]},
+       {"make": {"estimator": "ParallelQueries", "construct": [{"param": "estimator", "ref": "$rn"}, {"param": "devices", "kind": "numbers", "value": [0]}, {"param": "rows_per_shard", "kind": "int", "value": 2}]}, "as": "$h"},
+       {"method": "query", "on": "$h", "values": [{"key": "method", "kind": "str", "text": "radius_neighbors"}], "arrays": [{"key": "X", "dtype": "F32", "rows": 6, "cols": 3, "data": [0.5, 1.0, -2.0, 1.5, 0.0, 3.0, -1.0, 2.5, 0.25, 2.0, -0.5, 1.0, 3.5, 1.25, -1.5, -2.5, 0.75, 2.0]}],
+        "expect": [{"of": "indptr", "same_as": "$r0.indptr"}, {"of": "indices", "same_as": "$r0.indices"}]}
      ]}
   ]
 }
