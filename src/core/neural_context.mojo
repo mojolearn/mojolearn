@@ -63,12 +63,27 @@ context on that device instead (kept in the same slot, one per device,
 created on first use), so the root follows the selection and no context is
 created and destroyed per call. Without a plan nothing changes. The root
 device enters no value: the same kernels run in the same order on it.
+
+KEYED BY THE HELD RECORD (lane driver-ctx2, 2026-12-10; lane driver-ctx's "FOR core owner"). The device-work lock
+(core/device_work_lock.mojo) guards a device's contexts by ONE record per device, and the record a thread's work
+holds is not always its plan root's: a thread that owns device 0's record keeps it under any plan it binds (ROOT-0
+NESTING), so ParallelCausalLM's Mamba layers, retargeted to their owner k by a held plan
+(transformer/causal_lm_core.mojo, causal_host_decode_run.mojo `device_plan_retarget`), ran on device k's root
+context under record 0 while a thread whose record is k (a ParallelX unit on device k) used the same context under
+record k. Now a plan root above 0 is compared with the held record's device (`device_work_held_device_at`, the
+table's address cached in the slot): equal, the slot's context of that device as before; different, the context
+kept for (slot name, held device, root) (`keyed_device_ctx`), which only holders of that one record ever get. A
+root of 0 (every single-GPU process, Apple included) reads nothing new. The keyed store is the one
+core/driver_device_ctx.mojo's drivers use (moved here from there, so both get the same context for one key).
+Bits: none move (which stream runs the same kernels in the same order).
 """
 from core.host_column import HOST_COLUMN
 from std.atomic import Atomic, Ordering
+from std.memory import alloc
 from max.gpu.host import DeviceContext
 
 from core.device_plan import DevicePlan, device_plan_current
+from core.device_work_lock import device_work_words, device_work_held_device_at
 from core.shared_slot import shared_slot_lock, shared_slot_unlock, shared_slot_wait_lock, SharedSlot
 
 #: Layout version of `_NeuralContext` (core/shared_slot.mojo rule): bump on
@@ -82,6 +97,9 @@ from core.shared_slot import shared_slot_lock, shared_slot_unlock, shared_slot_w
 #: creator made the words and reserved the list (`_fast_words`), so a process
 #: mixing a module built before this note with one built after shares the slot
 #: safely (the older creator: every reader takes the locked scan, as before).
+#: Still 3 (driver-ctx2, 2026-12-10): the keyed-pair words and the table word
+#: (_PAIR_AT, _WORK_AT) extend the same list the same way (`_pair_words`); a
+#: creator without them makes every keyed read take the store's locked scan.
 comptime _NEURAL_CONTEXT_LAYOUT = 3
 
 #: `device_lock` word 1: 0 until the root context is stored, then 1 for the
@@ -101,6 +119,20 @@ comptime _DEVICE_AT = 2
 comptime _FAST_DEVICES = 64
 comptime _CONTEXT_CAPACITY = 64
 
+#: `device_lock` words _PAIR_AT + c * _PAIR_DEVICES + k (c, k < _PAIR_DEVICES), an EXTENSION as the _DEVICE_AT words
+#: are (lane driver-ctx2: a layout-3 reader never reads them; a creator built before them made none, `_pair_words`):
+#: 0 until the keyed context of (held device c, device k) of this slot name is stored, then that context's address
+#: (allocated once in the keyed store, never moved or freed), so a keyed read after the first is one acquire load
+#: and no lock (it sits per placed Mamba layer per token, as the _DEVICE_AT words do)
+comptime _PAIR_AT = _DEVICE_AT + _FAST_DEVICES
+comptime _PAIR_DEVICES = 16
+#: `device_lock` word _WORK_AT (same extension): 0, then the device-work table's address (core/device_work_lock.mojo
+#: `device_work_words`, process-lifetime), cached at the first held read so a root above 0 does no named-slot read
+comptime _WORK_AT = _PAIR_AT + _PAIR_DEVICES * _PAIR_DEVICES
+comptime _LOCK_WORDS = _WORK_AT + 1
+#: words per keyed entry in `_KeyedContexts.keys`: the slot name's identity, the held device, the device, the address
+comptime _KEY_WORDS = 4
+
 
 @always_inline
 def _fast_words(slot_lock_len: Int, contexts_capacity: Int) -> Bool:
@@ -108,6 +140,12 @@ def _fast_words(slot_lock_len: Int, contexts_capacity: Int) -> Bool:
     context list (a creator built before them made two words and no
     reservation: then no word is read past word 1 and nothing is published)."""
     return slot_lock_len >= _DEVICE_AT + _FAST_DEVICES and contexts_capacity >= _CONTEXT_CAPACITY
+
+
+@always_inline
+def _pair_words(slot_lock_len: Int) -> Bool:
+    """The slot's creator made the keyed-pair words and the table word (lane driver-ctx2)."""
+    return slot_lock_len >= _LOCK_WORDS
 
 
 struct _NeuralContext(Defaultable, Movable):
@@ -129,7 +167,25 @@ struct _NeuralContext(Defaultable, Movable):
         self.device_ids = List[Int]()
         # reserved once: a stored context never moves (_DEVICE_AT note)
         self.device_contexts = List[DeviceContext](capacity=_CONTEXT_CAPACITY)
-        self.device_lock = List[Int64](length=_DEVICE_AT + _FAST_DEVICES, fill=Int64(0))
+        self.device_lock = List[Int64](length=_LOCK_WORDS, fill=Int64(0))
+
+
+struct _KeyedContexts(Defaultable, Movable):
+    """The keyed contexts of the process (module note, KEYED BY THE HELD RECORD; core/driver_device_ctx.mojo): entry i
+    is `keys[4 i .. 4 i + 3]` = (identity of the slot name: the address of its `_NeuralContext` slot, process-unique;
+    held device; device; the address of the entry's DeviceContext, allocated once and never moved or freed). Read and
+    grown under `lock[0]`; a slot's published pair word is the lock-free read."""
+
+    var keys: List[Int]
+    var lock: List[Int64]
+
+    def __init__(out self):
+        # side-effect free (core/shared_slot.mojo, first creation): no context here
+        self.keys = List[Int]()
+        self.lock = List[Int64](length=1, fill=Int64(0))
+
+
+comptime _KEYED = SharedSlot[_KeyedContexts, "MojolearnKeyedDeviceContextsV1", 1]
 
 
 def neural_device_plan() raises -> DevicePlan:
@@ -146,12 +202,101 @@ def process_ctx[name: StaticString]() raises -> DeviceContext:
     return process_ctx[name](neural_device_plan())
 
 
+comptime _SlotPtr = UnsafePointer[_NeuralContext, MutUntrackedOrigin]
+
+
 def process_ctx[name: StaticString](dplan: DevicePlan) raises -> DeviceContext:
-    """`process_ctx` on the root of a plan the entry already read."""
+    """`process_ctx` on the root of a plan the entry already read. A root above 0 that is not the device of the
+    record the calling thread holds takes the keyed context of (held device, root) (module note, KEYED BY THE HELD
+    RECORD); a root of 0 reads nothing more than before."""
     comptime SLOT = SharedSlot[_NeuralContext, name, _NEURAL_CONTEXT_LAYOUT]
     var slot = SLOT.get_or_create_ptr()
-    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](slot[].device_lock.unsafe_ptr())
     var root = dplan.root
+    if root > 0:
+        var held = _held_device(slot)
+        if held != root:
+            return _keyed_ctx(slot, held, root)
+    return _slot_ctx(slot, root)
+
+
+def device_slot_ctx[name: StaticString](device: Int) raises -> DeviceContext:
+    """The context slot `name` keeps for `device` (its root context for device 0), with no record compare: for a
+    caller that already knows the held record's device is `device` (core/driver_device_ctx.mojo `driver_keyed_ctx`).
+    Called once per rank per driver call, never per step."""
+    comptime SLOT = SharedSlot[_NeuralContext, name, _NEURAL_CONTEXT_LAYOUT]
+    return _slot_ctx(SLOT.get_or_create_ptr(), device)
+
+
+def keyed_device_ctx[name: StaticString](held: Int, device: Int) raises -> DeviceContext:
+    """The context of slot `name` on `device` kept for holders of device `held`'s record only (module note), created
+    on first use and kept for the process. `held` != `device` (equal: `device_slot_ctx`)."""
+    comptime SLOT = SharedSlot[_NeuralContext, name, _NEURAL_CONTEXT_LAYOUT]
+    return _keyed_ctx(SLOT.get_or_create_ptr(), held, device)
+
+
+@always_inline
+def _held_device(slot: _SlotPtr) -> Int:
+    """`device_work_held_device` with the table's address from the slot's cached word (one acquire load after the
+    first call; a slot made by an older module has no word: one named-slot read per call there)."""
+    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](slot[].device_lock.unsafe_ptr())
+    var cached = _pair_words(len(slot[].device_lock))
+    var at = 0
+    if cached:
+        at = Int(Atomic.load[ordering=Ordering.ACQUIRE](lock + _WORK_AT))
+    if at == 0:
+        at = device_work_words()
+        if cached and at != 0:
+            # the table is process-lifetime: every writer stores the same word
+            Atomic.store[ordering=Ordering.RELEASE](lock + _WORK_AT, Int64(at))
+    return device_work_held_device_at(at)
+
+
+def _keyed_ctx(slot: _SlotPtr, held: Int, device: Int) raises -> DeviceContext:
+    """The (slot, held, device) context of the keyed store: the slot's published pair word when both devices are
+    below _PAIR_DEVICES (one acquire load, no lock), else (and at the first use) the store's scan under its lock."""
+    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](slot[].device_lock.unsafe_ptr())
+    var paired = (held >= 0 and held < _PAIR_DEVICES and device >= 0 and device < _PAIR_DEVICES
+                  and _pair_words(len(slot[].device_lock)))
+    var index = _PAIR_AT + held * _PAIR_DEVICES + device
+    if paired:
+        var published = Int(Atomic.load[ordering=Ordering.ACQUIRE](lock + index))
+        if published != 0:
+            return MutPointer[DeviceContext, MutUntrackedOrigin](unsafe_from_address=published)[].copy()
+    var ident = Int(slot)
+    var keyed = _KEYED.get_or_create_ptr()
+    var klock = rebind[MutPointer[Int64, MutUntrackedOrigin]](keyed[].lock.unsafe_ptr())
+    # held across a context's creation (a driver's start-up), so a waiter yields
+    shared_slot_wait_lock(klock)
+    try:
+        var at = 0
+        for k in range(0, len(keyed[].keys), _KEY_WORDS):  # small-loop(keyed contexts: devices squared per name)
+            if keyed[].keys[k] == ident and keyed[].keys[k + 1] == held and keyed[].keys[k + 2] == device:
+                at = keyed[].keys[k + 3]
+                break
+        if at == 0:
+            var made = DeviceContext(device_id=device)
+            var kept = alloc[DeviceContext](1)
+            kept.unsafe_write(made^)
+            at = Int(kept)
+            keyed[].keys.append(ident)
+            keyed[].keys.append(held)
+            keyed[].keys.append(device)
+            keyed[].keys.append(at)
+        if paired:
+            # the context is written before this release; it is never moved, replaced or freed
+            Atomic.store[ordering=Ordering.RELEASE](lock + index, Int64(at))
+        var found = MutPointer[DeviceContext, MutUntrackedOrigin](unsafe_from_address=at)[].copy()
+        shared_slot_unlock(klock)
+        return found^
+    except error:
+        shared_slot_unlock(klock)
+        raise error^
+
+
+def _slot_ctx(slot: _SlotPtr, root: Int) raises -> DeviceContext:
+    """The slot's own context of device `root` (its root context for a root of 0 or none): the old `process_ctx`
+    body, unchanged."""
+    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](slot[].device_lock.unsafe_ptr())
     if root > 0:
         # a published device context: one acquire load, no lock (_DEVICE_AT note); two length compares say
         # the creator made the words (_fast_words: a slot made by an older module has none)

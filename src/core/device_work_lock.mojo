@@ -397,6 +397,24 @@ def device_work_words() -> Int:
         return 0
 
 
+def device_work_held_device() -> Int:
+    """The device of the record the calling thread's device work takes now (`_record` with no ROOT-0 address, the
+    selection `_take` makes: device 0's when this thread owns it, else its bound plan's root while any plan is bound,
+    else the lending record's device in a lent split's task, else 0). 0 when the table cannot be made (then nothing is
+    locked). One named-slot read (the table), then `device_work_held_device_at`."""
+    return device_work_held_device_at(device_work_words())
+
+
+def device_work_held_device_at(words: Int) -> Int:
+    """`device_work_held_device` on the table at `words` (`device_work_words`, resolved once by the caller; 0: device
+    0). Cost: one load of the guests' key word (one getspecific once the process ran a host split), one load of the
+    bound-plan count and, while a plan is bound in the process, one owner load and a scan of at most 64 words."""
+    if words == 0:
+        return 0
+    var table = _Words(unsafe_from_address=words)
+    return Int(_record(table, _me(), _guest_mark(table), False)[_INDEX])
+
+
 # lane leftovers-a: device_work_region_word removed (the region count is no longer kept: each host task marks its
 # own thread, module note HOST SPLITS)
 
