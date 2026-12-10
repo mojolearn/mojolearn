@@ -17,6 +17,7 @@ from core.verify_types import (
     VerifyLane, VerifyArray, VerifyFixture, verify_hex_bytes, VERIFY_KIND_ESTIMATOR, VERIFY_KIND_FUNCTION,
     VerifyRef, VerifyMake, VerifyGrid, VerifyCall,
 )
+from core.verify_types import _kv, _ki, _kf, _kb, _kt, _kn, _kc
 # lane integ2 (lm1b W-V1): a BYTES value from its hex texts
 from core.schema_bytes_value import schema_bytes_value_hex
 from core.split_verify import verify_ask_at
@@ -95,219 +96,163 @@ def _tree_value(exact: List[Int64], numbers: List[Float64], texts: List[String])
 
 
 def _lane_0() raises -> VerifyLane:
-    var lane = VerifyLane(String("RobustScaler"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("RobustScaler"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_1() raises -> VerifyLane:
-    var lane = VerifyLane(String("MaxAbsScaler"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("MaxAbsScaler"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_2() raises -> VerifyLane:
-    var lane = VerifyLane(String("Binarizer"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("Binarizer"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_3() raises -> VerifyLane:
-    var lane = VerifyLane(String("Normalizer"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("Normalizer"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_4() raises -> VerifyLane:
-    var lane = VerifyLane(String("PolynomialFeatures"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("PolynomialFeatures"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_5() raises -> VerifyLane:
-    var lane = VerifyLane(String("QuantileTransformer"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("QuantileTransformer"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_6() raises -> VerifyLane:
-    var lane = VerifyLane(String("PowerTransformer"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("PowerTransformer"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_7() raises -> VerifyLane:
-    var lane = VerifyLane(String("SimpleImputer"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("SimpleImputer"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_8() raises -> VerifyLane:
-    var lane = VerifyLane(String("KBinsDiscretizer"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("KBinsDiscretizer"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_9() raises -> VerifyLane:
-    var lane = VerifyLane(String("SplineTransformer"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("SplineTransformer"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_10() raises -> VerifyLane:
-    var lane = VerifyLane(String("OrdinalEncoder"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("OrdinalEncoder"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_11() raises -> VerifyLane:
-    var lane = VerifyLane(String("OneHotEncoder"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("OneHotEncoder"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_12() raises -> VerifyLane:
-    var lane = VerifyLane(String("TargetEncoder"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("TargetEncoder"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_13() raises -> VerifyLane:
-    var lane = VerifyLane(String("Log1pTransformer"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("Log1pTransformer"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_14() raises -> VerifyLane:
-    var lane = VerifyLane(String("ArcsinhTransformer"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("ArcsinhTransformer"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_15() raises -> VerifyLane:
-    var lane = VerifyLane(String("TotalCountNormalizer"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("TotalCountNormalizer"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_16() raises -> VerifyLane:
-    var lane = VerifyLane(String("ClippedStandardScaler"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("ClippedStandardScaler"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_17() raises -> VerifyLane:
-    var lane = VerifyLane(String("RegressOut"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("RegressOut"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_18() raises -> VerifyLane:
-    var lane = VerifyLane(String("HighlyVariableGenes"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("HighlyVariableGenes"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_19() raises -> VerifyLane:
-    var lane = VerifyLane(String("LabelEncoder"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 1
+    var lane = VerifyLane(String("LabelEncoder"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 1)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_20() raises -> VerifyLane:
-    var lane = VerifyLane(String("LabelBinarizer"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 1
+    var lane = VerifyLane(String("LabelBinarizer"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 1)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_21() raises -> VerifyLane:
-    var lane = VerifyLane(String("MultiLabelBinarizer"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 2
+    var lane = VerifyLane(String("MultiLabelBinarizer"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 2)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_22() raises -> VerifyLane:
-    var lane = VerifyLane(String("Scrublet"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 1
-    lane.fit_form = 0
-    lane.keys.append(String("n_prin_comps"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(2), String("")))
-    lane.keys.append(String("threshold"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.5, String("")))
+    var lane = VerifyLane(String("Scrublet"), VERIFY_KIND_ESTIMATOR, String(""), False, 1, 0)
+    _ki(lane.keys, lane.values, String("n_prin_comps"), 2)
+    _kf(lane.keys, lane.values, String("threshold"), 0.5)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_23() raises -> VerifyLane:
-    var lane = VerifyLane(String("VarianceThreshold"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("VarianceThreshold"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_24() raises -> VerifyLane:
-    var lane = VerifyLane(String("SelectKBest"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 6
-    lane.fit_form = 0
-    lane.keys.append(String("k"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(2), String("")))
+    var lane = VerifyLane(String("SelectKBest"), VERIFY_KIND_ESTIMATOR, String(""), False, 6, 0)
+    _ki(lane.keys, lane.values, String("k"), 2)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_25() raises -> VerifyLane:
-    var lane = VerifyLane(String("MultiLabelBinarizer.classes_fit_transform"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 2
+    var lane = VerifyLane(String("MultiLabelBinarizer.classes_fit_transform"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 2)
     lane.estimator = String("MultiLabelBinarizer")
     lane.fit_method = String("fit_transform")
-    lane.keys.append(String("classes"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_ARRAY, _f64([3.0, 1.0, 2.0]), 0, List[String]()))
+    _kv(lane.keys, lane.values, String("classes"), SchemaValue(SCHEMA_VALUE_ARRAY, _f64([3.0, 1.0, 2.0]), 0, List[String]()))
     lane.fit_arrays.append(VerifyArray(String("y"), 3, _shape([Int64(5)]), verify_hex_bytes(String("01000000000000000200000000000000030000000000000002000000000000000300000000000000"))))
     lane.fit_arrays.append(VerifyArray(String("X"), 0, _shape([Int64(3), Int64(1)]), verify_hex_bytes(String("000000400000803f00000040"))))
     lane.fit_dst_dtype = 2
@@ -316,9 +261,7 @@ def _lane_25() raises -> VerifyLane:
 
 
 def _lane_26() raises -> VerifyLane:
-    var lane = VerifyLane(String("LabelBinarizer.indicator_fit_transform"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 1
+    var lane = VerifyLane(String("LabelBinarizer.indicator_fit_transform"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 1)
     lane.estimator = String("LabelBinarizer")
     lane.fit_method = String("fit_transform")
     lane.fit_arrays.append(VerifyArray(String("y"), 2, _shape([Int64(4), Int64(3)]), verify_hex_bytes(String("000000000100000001000000010000000000000000000000000000000000000001000000010000000100000000000000"))))
@@ -328,9 +271,7 @@ def _lane_26() raises -> VerifyLane:
 
 
 def _lane_27() raises -> VerifyLane:
-    var lane = VerifyLane(String("LabelBinarizer.labels_fit_transform"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 1
+    var lane = VerifyLane(String("LabelBinarizer.labels_fit_transform"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 1)
     lane.estimator = String("LabelBinarizer")
     lane.fit_method = String("fit_transform")
     lane.fit_arrays.append(VerifyArray(String("y"), 3, _shape([Int64(4)]), verify_hex_bytes(String("140000000000000015000000000000000a000000000000001400000000000000"))))
@@ -340,19 +281,14 @@ def _lane_27() raises -> VerifyLane:
 
 
 def _lane_28() raises -> VerifyLane:
-    var lane = VerifyLane(String("TargetEncoder.cv_splitter"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("TargetEncoder.cv_splitter"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     var make_0 = VerifyMake(String("KFold"))
-    make_0.keys.append(String("n_splits"))
-    make_0.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(2), String("")))
+    _ki(make_0.keys, make_0.values, String("n_splits"), 2)
     lane.makes.append(make_0^)
     lane.estimator = String("TargetEncoder")
     lane.fit_method = String("fit_transform")
-    lane.keys.append(String("target_type"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("continuous")))
-    lane.keys.append(String("shuffle"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String("")))
+    _kt(lane.keys, lane.values, String("target_type"), String("continuous"))
+    _kb(lane.keys, lane.values, String("shuffle"), False)
     lane.refs.append(VerifyRef(String("cv"), False, _ints([0]), List[String]()))
     lane.fit_arrays.append(VerifyArray(String("y"), 0, _shape([Int64(6)]), verify_hex_bytes(String("0000803f0000004000004040000080400000a0400000c040"))))
     lane.fit_arrays.append(VerifyArray(String("X"), 0, _shape([Int64(6), Int64(1)]), verify_hex_bytes(String("000000000000803f000000000000803f000000000000803f"))))
@@ -362,49 +298,37 @@ def _lane_28() raises -> VerifyLane:
 
 
 def _lane_29() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.generic-params-prep.set-params"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.generic-params-prep.set-params"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("PolynomialFeatures")
     lane.roundtrip = True
-    lane.set_keys.append(String("degree"))
-    lane.set_values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
+    _ki(lane.set_keys, lane.set_values, String("degree"), 3)
     lane.same_as = String("identity.generic-params-prep.constructed")
     return lane^
 
 
 def _lane_30() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.generic-params-prep.constructed"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.generic-params-prep.constructed"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("PolynomialFeatures")
-    lane.keys.append(String("degree"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
+    _ki(lane.keys, lane.values, String("degree"), 3)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_31() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.public-set-params.poly-refit"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.public-set-params.poly-refit"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("PolynomialFeatures")
     lane.roundtrip = True
-    lane.set_keys.append(String("degree"))
-    lane.set_values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
+    _ki(lane.set_keys, lane.set_values, String("degree"), 3)
     lane.set_after_fit = True
     lane.same_as = String("identity.generic-params-prep.constructed")
     return lane^
 
 
 def _lane_32() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-prep-binarizer-fit-transform"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-prep-binarizer-fit-transform"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("Binarizer")
     lane.fit_method = String("fit_transform")
-    lane.keys.append(String("threshold"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.3, String("")))
+    _kf(lane.keys, lane.values, String("threshold"), 0.3)
     lane.fit_arrays.append(VerifyArray(String("X"), 0, _shape([Int64(12), Int64(3)]), verify_hex_bytes(String("000000bf0000803e0000803f00000000000040bf0000003f0000003f00000000000080be000080be0000003f0000403f0000803e000000bf000000000000803f0000403f000000bf000018410000244100003041000020410000144100002841000028410000204100001c4100001c410000284100002c410000244100001841000020410000304100002c4100001841"))))
     lane.fit_dst_dtype = 0
     lane.fit_dst_shape = _shape([Int64(12), Int64(3)])
@@ -412,9 +336,7 @@ def _lane_32() raises -> VerifyLane:
 
 
 def _lane_33() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-prep-maxabs-scaler-fit-transform"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-prep-maxabs-scaler-fit-transform"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("MaxAbsScaler")
     lane.fit_method = String("fit_transform")
     lane.fit_arrays.append(VerifyArray(String("X"), 0, _shape([Int64(12), Int64(3)]), verify_hex_bytes(String("000000bf0000803e0000803f00000000000040bf0000003f0000003f00000000000080be000080be0000003f0000403f0000803e000000bf000000000000803f0000403f000000bf000018410000244100003041000020410000144100002841000028410000204100001c4100001c410000284100002c410000244100001841000020410000304100002c4100001841"))))
@@ -424,9 +346,7 @@ def _lane_33() raises -> VerifyLane:
 
 
 def _lane_34() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-prep-robust-scaler-fit-transform"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-prep-robust-scaler-fit-transform"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("RobustScaler")
     lane.fit_method = String("fit_transform")
     lane.fit_arrays.append(VerifyArray(String("X"), 0, _shape([Int64(12), Int64(3)]), verify_hex_bytes(String("000000bf0000803e0000803f00000000000040bf0000003f0000003f00000000000080be000080be0000003f0000403f0000803e000000bf000000000000803f0000403f000000bf000018410000244100003041000020410000144100002841000028410000204100001c4100001c410000284100002c410000244100001841000020410000304100002c4100001841"))))
@@ -436,13 +356,10 @@ def _lane_34() raises -> VerifyLane:
 
 
 def _lane_35() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-prep-normalizer-fit-transform"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-prep-normalizer-fit-transform"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("Normalizer")
     lane.fit_method = String("fit_transform")
-    lane.keys.append(String("norm"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("l1")))
+    _kt(lane.keys, lane.values, String("norm"), String("l1"))
     lane.fit_arrays.append(VerifyArray(String("X"), 0, _shape([Int64(12), Int64(3)]), verify_hex_bytes(String("000000bf0000803e0000803f00000000000040bf0000003f0000003f00000000000080be000080be0000003f0000403f0000803e000000bf000000000000803f0000403f000000bf000018410000244100003041000020410000144100002841000028410000204100001c4100001c410000284100002c410000244100001841000020410000304100002c4100001841"))))
     lane.fit_dst_dtype = 0
     lane.fit_dst_shape = _shape([Int64(12), Int64(3)])
@@ -450,13 +367,10 @@ def _lane_35() raises -> VerifyLane:
 
 
 def _lane_36() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-prep-normalizer-fit-transform.l2"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-prep-normalizer-fit-transform.l2"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("Normalizer")
     lane.fit_method = String("fit_transform")
-    lane.keys.append(String("norm"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("l2")))
+    _kt(lane.keys, lane.values, String("norm"), String("l2"))
     lane.fit_arrays.append(VerifyArray(String("X"), 0, _shape([Int64(12), Int64(3)]), verify_hex_bytes(String("000000bf0000803e0000803f00000000000040bf0000003f0000003f00000000000080be000080be0000003f0000403f0000803e000000bf000000000000803f0000403f000000bf000018410000244100003041000020410000144100002841000028410000204100001c4100001c410000284100002c410000244100001841000020410000304100002c4100001841"))))
     lane.fit_dst_dtype = 0
     lane.fit_dst_shape = _shape([Int64(12), Int64(3)])
@@ -464,13 +378,10 @@ def _lane_36() raises -> VerifyLane:
 
 
 def _lane_37() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-prep-normalizer-fit-transform.max"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-prep-normalizer-fit-transform.max"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("Normalizer")
     lane.fit_method = String("fit_transform")
-    lane.keys.append(String("norm"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("max")))
+    _kt(lane.keys, lane.values, String("norm"), String("max"))
     lane.fit_arrays.append(VerifyArray(String("X"), 0, _shape([Int64(12), Int64(3)]), verify_hex_bytes(String("000000bf0000803e0000803f00000000000040bf0000003f0000003f00000000000080be000080be0000003f0000403f0000803e000000bf000000000000803f0000403f000000bf000018410000244100003041000020410000144100002841000028410000204100001c4100001c410000284100002c410000244100001841000020410000304100002c4100001841"))))
     lane.fit_dst_dtype = 0
     lane.fit_dst_shape = _shape([Int64(12), Int64(3)])
@@ -478,24 +389,18 @@ def _lane_37() raises -> VerifyLane:
 
 
 def _lane_38() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-prep-variance-threshold-fit-transform"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-prep-variance-threshold-fit-transform"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("VarianceThreshold")
-    lane.keys.append(String("threshold"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.3, String("")))
+    _kf(lane.keys, lane.values, String("threshold"), 0.3)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_39() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-prep-variance-threshold-fit-transform.fit_transform"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-prep-variance-threshold-fit-transform.fit_transform"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("VarianceThreshold")
     lane.fit_method = String("fit_transform")
-    lane.keys.append(String("threshold"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.3, String("")))
+    _kf(lane.keys, lane.values, String("threshold"), 0.3)
     lane.fit_arrays.append(VerifyArray(String("X"), 0, _shape([Int64(12), Int64(3)]), verify_hex_bytes(String("000000bf0000803e0000803f00000000000040bf0000003f0000003f00000000000080be000080be0000003f0000403f0000803e000000bf000000000000803f0000403f000000bf000018410000244100003041000020410000144100002841000028410000204100001c4100001c410000284100002c410000244100001841000020410000304100002c4100001841"))))
     lane.fit_dst_dtype = 0
     lane.fit_dst_shape = _shape([Int64(12), Int64(3)])
@@ -503,15 +408,11 @@ def _lane_39() raises -> VerifyLane:
 
 
 def _lane_40() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-prep-simple-imputer-fit-transform"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-prep-simple-imputer-fit-transform"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("SimpleImputer")
     lane.fit_method = String("fit_transform")
-    lane.keys.append(String("strategy"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("mean")))
-    lane.keys.append(String("missing_values"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.0, String("")))
+    _kt(lane.keys, lane.values, String("strategy"), String("mean"))
+    _kf(lane.keys, lane.values, String("missing_values"), 0.0)
     lane.fit_arrays.append(VerifyArray(String("X"), 0, _shape([Int64(12), Int64(3)]), verify_hex_bytes(String("000000bf0000803e0000803f00000000000040bf0000003f0000003f00000000000080be000080be0000003f0000403f0000803e000000bf000000000000803f0000403f000000bf000018410000244100003041000020410000144100002841000028410000204100001c4100001c410000284100002c410000244100001841000020410000304100002c4100001841"))))
     lane.fit_dst_dtype = 0
     lane.fit_dst_shape = _shape([Int64(12), Int64(3)])
@@ -519,15 +420,11 @@ def _lane_40() raises -> VerifyLane:
 
 
 def _lane_41() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-prep-simple-imputer-fit-transform.median"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-prep-simple-imputer-fit-transform.median"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("SimpleImputer")
     lane.fit_method = String("fit_transform")
-    lane.keys.append(String("strategy"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("median")))
-    lane.keys.append(String("missing_values"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.0, String("")))
+    _kt(lane.keys, lane.values, String("strategy"), String("median"))
+    _kf(lane.keys, lane.values, String("missing_values"), 0.0)
     lane.fit_arrays.append(VerifyArray(String("X"), 0, _shape([Int64(12), Int64(3)]), verify_hex_bytes(String("000000bf0000803e0000803f00000000000040bf0000003f0000003f00000000000080be000080be0000003f0000403f0000803e000000bf000000000000803f0000403f000000bf000018410000244100003041000020410000144100002841000028410000204100001c4100001c410000284100002c410000244100001841000020410000304100002c4100001841"))))
     lane.fit_dst_dtype = 0
     lane.fit_dst_shape = _shape([Int64(12), Int64(3)])
@@ -535,15 +432,11 @@ def _lane_41() raises -> VerifyLane:
 
 
 def _lane_42() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-prep-simple-imputer-fit-transform.most_frequent"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-prep-simple-imputer-fit-transform.most_frequent"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("SimpleImputer")
     lane.fit_method = String("fit_transform")
-    lane.keys.append(String("strategy"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("most_frequent")))
-    lane.keys.append(String("missing_values"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.0, String("")))
+    _kt(lane.keys, lane.values, String("strategy"), String("most_frequent"))
+    _kf(lane.keys, lane.values, String("missing_values"), 0.0)
     lane.fit_arrays.append(VerifyArray(String("X"), 0, _shape([Int64(12), Int64(3)]), verify_hex_bytes(String("000000bf0000803e0000803f00000000000040bf0000003f0000003f00000000000080be000080be0000003f0000403f0000803e000000bf000000000000803f0000403f000000bf000018410000244100003041000020410000144100002841000028410000204100001c4100001c410000284100002c410000244100001841000020410000304100002c4100001841"))))
     lane.fit_dst_dtype = 0
     lane.fit_dst_shape = _shape([Int64(12), Int64(3)])
@@ -551,13 +444,10 @@ def _lane_42() raises -> VerifyLane:
 
 
 def _lane_43() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-prep-spline-options-fit-transform"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-prep-spline-options-fit-transform"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("SplineTransformer")
     lane.fit_method = String("fit_transform")
-    lane.keys.append(String("extrapolation"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("linear")))
+    _kt(lane.keys, lane.values, String("extrapolation"), String("linear"))
     lane.fit_arrays.append(VerifyArray(String("X"), 0, _shape([Int64(12), Int64(3)]), verify_hex_bytes(String("000000bf0000803e0000803f00000000000040bf0000003f0000003f00000000000080be000080be0000003f0000403f0000803e000000bf000000000000803f0000403f000000bf000018410000244100003041000020410000144100002841000028410000204100001c4100001c410000284100002c410000244100001841000020410000304100002c4100001841"))))
     lane.fit_dst_dtype = 0
     lane.fit_dst_shape = _shape([Int64(12), Int64(21)])
@@ -565,15 +455,11 @@ def _lane_43() raises -> VerifyLane:
 
 
 def _lane_44() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-prep-encoder-categories-fit-transform"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-prep-encoder-categories-fit-transform"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("OrdinalEncoder")
     lane.fit_method = String("fit_transform")
-    lane.keys.append(String("handle_unknown"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("use_encoded_value")))
-    lane.keys.append(String("unknown_value"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, -1.0, String("")))
+    _kt(lane.keys, lane.values, String("handle_unknown"), String("use_encoded_value"))
+    _kf(lane.keys, lane.values, String("unknown_value"), -1.0)
     lane.fit_arrays.append(VerifyArray(String("X"), 0, _shape([Int64(12), Int64(2)]), verify_hex_bytes(String("00000000000000000000803f0000803f0000004000000000000000000000803f0000803f00000000000000400000803f00000000000000000000803f0000803f0000004000000000000000000000803f0000803f00000000000000400000803f"))))
     lane.fit_dst_dtype = 0
     lane.fit_dst_shape = _shape([Int64(12), Int64(2)])
@@ -581,13 +467,10 @@ def _lane_44() raises -> VerifyLane:
 
 
 def _lane_45() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-prep-encoder-categories-fit-transform.onehot"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-prep-encoder-categories-fit-transform.onehot"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("OneHotEncoder")
     lane.fit_method = String("fit_transform")
-    lane.keys.append(String("handle_unknown"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("ignore")))
+    _kt(lane.keys, lane.values, String("handle_unknown"), String("ignore"))
     lane.fit_arrays.append(VerifyArray(String("X"), 0, _shape([Int64(12), Int64(2)]), verify_hex_bytes(String("00000000000000000000803f0000803f0000004000000000000000000000803f0000803f00000000000000400000803f00000000000000000000803f0000803f0000004000000000000000000000803f0000803f00000000000000400000803f"))))
     lane.fit_dst_dtype = 0
     lane.fit_dst_shape = _shape([Int64(12), Int64(5)])
@@ -595,15 +478,11 @@ def _lane_45() raises -> VerifyLane:
 
 
 def _lane_46() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-prep-inverse-transforms-fit-transform"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-prep-inverse-transforms-fit-transform"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("QuantileTransformer")
     lane.fit_method = String("fit_transform")
-    lane.keys.append(String("n_quantiles"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(10), String("")))
-    lane.keys.append(String("random_state"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(5), String("")))
+    _ki(lane.keys, lane.values, String("n_quantiles"), 10)
+    _ki(lane.keys, lane.values, String("random_state"), 5)
     lane.fit_arrays.append(VerifyArray(String("X"), 0, _shape([Int64(12), Int64(3)]), verify_hex_bytes(String("000000bf0000803e0000803f00000000000040bf0000003f0000003f00000000000080be000080be0000003f0000403f0000803e000000bf000000000000803f0000403f000000bf000018410000244100003041000020410000144100002841000028410000204100001c4100001c410000284100002c410000244100001841000020410000304100002c4100001841"))))
     lane.fit_dst_dtype = 0
     lane.fit_dst_shape = _shape([Int64(12), Int64(3)])
@@ -611,9 +490,7 @@ def _lane_46() raises -> VerifyLane:
 
 
 def _lane_47() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-prep-inverse-transforms-fit-transform.power"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-prep-inverse-transforms-fit-transform.power"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("PowerTransformer")
     lane.fit_method = String("fit_transform")
     lane.fit_arrays.append(VerifyArray(String("X"), 0, _shape([Int64(12), Int64(3)]), verify_hex_bytes(String("000000bf0000803e0000803f00000000000040bf0000003f0000003f00000000000080be000080be0000003f0000403f0000803e000000bf000000000000803f0000403f000000bf000018410000244100003041000020410000144100002841000028410000204100001c4100001c410000284100002c410000244100001841000020410000304100002c4100001841"))))
@@ -623,17 +500,12 @@ def _lane_47() raises -> VerifyLane:
 
 
 def _lane_48() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-prep-inverse-transforms-fit-transform.kbins"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-prep-inverse-transforms-fit-transform.kbins"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("KBinsDiscretizer")
     lane.fit_method = String("fit_transform")
-    lane.keys.append(String("n_bins"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(4), String("")))
-    lane.keys.append(String("encode"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("ordinal")))
-    lane.keys.append(String("strategy"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("kmeans")))
+    _ki(lane.keys, lane.values, String("n_bins"), 4)
+    _kt(lane.keys, lane.values, String("encode"), String("ordinal"))
+    _kt(lane.keys, lane.values, String("strategy"), String("kmeans"))
     lane.fit_arrays.append(VerifyArray(String("X"), 0, _shape([Int64(12), Int64(3)]), verify_hex_bytes(String("000000bf0000803e0000803f00000000000040bf0000003f0000003f00000000000080be000080be0000003f0000403f0000803e000000bf000000000000803f0000403f000000bf000018410000244100003041000020410000144100002841000028410000204100001c4100001c410000284100002c410000244100001841000020410000304100002c4100001841"))))
     lane.fit_dst_dtype = 0
     lane.fit_dst_shape = _shape([Int64(12), Int64(3)])
@@ -641,15 +513,11 @@ def _lane_48() raises -> VerifyLane:
 
 
 def _lane_49() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-prep-inverse-transforms-fit-transform.labels"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 1
+    var lane = VerifyLane(String("identity.x-prep-inverse-transforms-fit-transform.labels"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 1)
     lane.estimator = String("LabelBinarizer")
     lane.fit_method = String("fit_transform")
-    lane.keys.append(String("neg_label"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(-1), String("")))
-    lane.keys.append(String("pos_label"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(2), String("")))
+    _ki(lane.keys, lane.values, String("neg_label"), -1)
+    _ki(lane.keys, lane.values, String("pos_label"), 2)
     lane.fit_arrays.append(VerifyArray(String("y"), 3, _shape([Int64(12)]), verify_hex_bytes(String("0300000000000000070000000000000007000000000000000b0000000000000003000000000000000b00000000000000070000000000000003000000000000000b00000000000000070000000000000003000000000000000b00000000000000"))))
     lane.fit_dst_dtype = 2
     lane.fit_dst_shape = _shape([Int64(12), Int64(3)])
@@ -657,9 +525,7 @@ def _lane_49() raises -> VerifyLane:
 
 
 def _lane_50() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-prep-label-encoder-inverse"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 6
-    lane.fit_form = 1
+    var lane = VerifyLane(String("identity.x-prep-label-encoder-inverse"), VERIFY_KIND_ESTIMATOR, String(""), False, 6, 1)
     lane.estimator = String("LabelEncoder")
     var call_0 = VerifyCall(String("inverse_transform"))
     call_0.arrays.append(VerifyArray(String("y"), 2, _shape([Int64(12)]), verify_hex_bytes(String("000000000000000000000000000000000000000000000000010000000100000001000000010000000100000001000000"))))
@@ -670,9 +536,7 @@ def _lane_50() raises -> VerifyLane:
 
 
 def _lane_51() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-prep-multilabel-binarizer-fit-calls"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 2
+    var lane = VerifyLane(String("identity.x-prep-multilabel-binarizer-fit-calls"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 2)
     lane.estimator = String("MultiLabelBinarizer")
     lane.fit_method = String("fit_transform")
     lane.fit_arrays.append(VerifyArray(String("X"), 0, _shape([Int64(3), Int64(1)]), verify_hex_bytes(String("000000400000803f00000040"))))
@@ -683,15 +547,11 @@ def _lane_51() raises -> VerifyLane:
 
 
 def _lane_52() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-prep-mi-discrete-fit-transform"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 6
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-prep-mi-discrete-fit-transform"), VERIFY_KIND_ESTIMATOR, String(""), False, 6, 0)
     lane.estimator = String("SelectKBest")
     lane.fit_method = String("fit_transform")
-    lane.keys.append(String("k"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(2), String("")))
-    lane.keys.append(String("score_func"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("mutual_info_classif")))
+    _ki(lane.keys, lane.values, String("k"), 2)
+    _kt(lane.keys, lane.values, String("score_func"), String("mutual_info_classif"))
     lane.fit_arrays.append(VerifyArray(String("X"), 0, _shape([Int64(12), Int64(3)]), verify_hex_bytes(String("000000bf0000803e0000803f00000000000040bf0000003f0000003f00000000000080be000080be0000003f0000403f0000803e000000bf000000000000803f0000403f000000bf000018410000244100003041000020410000144100002841000028410000204100001c4100001c410000284100002c410000244100001841000020410000304100002c4100001841"))))
     lane.fit_arrays.append(VerifyArray(String("y"), 0, _shape([Int64(12)]), verify_hex_bytes(String("0000000000000000000000000000000000000000000000000000803f0000803f0000803f0000803f0000803f0000803f"))))
     lane.fit_dst_dtype = 0
@@ -700,68 +560,47 @@ def _lane_52() raises -> VerifyLane:
 
 
 def _lane_53() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-prep-mi-discrete-fit-transform.scores"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 6
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-prep-mi-discrete-fit-transform.scores"), VERIFY_KIND_ESTIMATOR, String(""), False, 6, 0)
     lane.estimator = String("SelectKBest")
-    lane.keys.append(String("k"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(2), String("")))
-    lane.keys.append(String("score_func"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("mutual_info_classif")))
+    _ki(lane.keys, lane.values, String("k"), 2)
+    _kt(lane.keys, lane.values, String("score_func"), String("mutual_info_classif"))
     lane.roundtrip = True
     return lane^
 
 
 def _lane_54() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-prep-robust-scaler-unit-variance"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-prep-robust-scaler-unit-variance"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("RobustScaler")
-    lane.keys.append(String("unit_variance"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_BOOL, 1.0, String("")))
-    lane.keys.append(String("quantile_range"))
-    lane.values.append(SchemaValue(_f64([10.0, 90.0])))
+    _kb(lane.keys, lane.values, String("unit_variance"), True)
+    _kv(lane.keys, lane.values, String("quantile_range"), SchemaValue(_f64([10.0, 90.0])))
     lane.roundtrip = True
     return lane^
 
 
 def _lane_55() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-prep-ordinal-encoder"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 1
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-prep-ordinal-encoder"), VERIFY_KIND_ESTIMATOR, String(""), False, 1, 0)
     lane.estimator = String("OrdinalEncoder")
-    lane.keys.append(String("handle_unknown"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("use_encoded_value")))
-    lane.keys.append(String("unknown_value"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, -1.0, String("")))
+    _kt(lane.keys, lane.values, String("handle_unknown"), String("use_encoded_value"))
+    _kf(lane.keys, lane.values, String("unknown_value"), -1.0)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_56() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-prep-onehot-encoder"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 1
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-prep-onehot-encoder"), VERIFY_KIND_ESTIMATOR, String(""), False, 1, 0)
     lane.estimator = String("OneHotEncoder")
-    lane.keys.append(String("handle_unknown"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("ignore")))
-    lane.keys.append(String("drop"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("if_binary")))
+    _kt(lane.keys, lane.values, String("handle_unknown"), String("ignore"))
+    _kt(lane.keys, lane.values, String("drop"), String("if_binary"))
     lane.roundtrip = True
     return lane^
 
 
 def _lane_57() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-prep-encoder-options"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 1
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-prep-encoder-options"), VERIFY_KIND_ESTIMATOR, String(""), False, 1, 0)
     lane.estimator = String("OrdinalEncoder")
-    lane.keys.append(String("handle_unknown"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("use_encoded_value")))
-    lane.keys.append(String("unknown_value"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, -1.0, String("")))
-    lane.keys.append(String("encoded_missing_value"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, -2.0, String("")))
+    _kt(lane.keys, lane.values, String("handle_unknown"), String("use_encoded_value"))
+    _kf(lane.keys, lane.values, String("unknown_value"), -1.0)
+    _kf(lane.keys, lane.values, String("encoded_missing_value"), -2.0)
     lane.call_method = String("transform")
     lane.call_input = 1
     lane.batch = True
@@ -770,16 +609,11 @@ def _lane_57() raises -> VerifyLane:
 
 
 def _lane_58() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-prep-encoder-categories"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 1
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-prep-encoder-categories"), VERIFY_KIND_ESTIMATOR, String(""), False, 1, 0)
     lane.estimator = String("OrdinalEncoder")
-    lane.keys.append(String("categories"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_ARRAY, _f64([0.0, 2.0, 3.0, 4.0, 5.0, 12.5, 0.0, 2.0, 3.0, 4.0, 5.0, 12.5, 0.0, 2.0, 3.0, 4.0, 5.0, 12.5]), 6, List[String]()))
-    lane.keys.append(String("handle_unknown"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("use_encoded_value")))
-    lane.keys.append(String("unknown_value"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, -1.0, String("")))
+    _kv(lane.keys, lane.values, String("categories"), SchemaValue(SCHEMA_VALUE_ARRAY, _f64([0.0, 2.0, 3.0, 4.0, 5.0, 12.5, 0.0, 2.0, 3.0, 4.0, 5.0, 12.5, 0.0, 2.0, 3.0, 4.0, 5.0, 12.5]), 6, List[String]()))
+    _kt(lane.keys, lane.values, String("handle_unknown"), String("use_encoded_value"))
+    _kf(lane.keys, lane.values, String("unknown_value"), -1.0)
     lane.call_method = String("transform")
     lane.call_input = 1
     lane.batch = True
@@ -788,15 +622,11 @@ def _lane_58() raises -> VerifyLane:
 
 
 def _lane_59() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-prep-target-encoder"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-prep-target-encoder"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("TargetEncoder")
     lane.fit_method = String("fit_transform")
-    lane.keys.append(String("random_state"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
-    lane.keys.append(String("target_type"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("continuous")))
+    _ki(lane.keys, lane.values, String("random_state"), 3)
+    _kt(lane.keys, lane.values, String("target_type"), String("continuous"))
     lane.fit_arrays.append(VerifyArray(String("y"), 0, _shape([Int64(12)]), verify_hex_bytes(String("0000803f000020400000003f0000404000000040000090400000c03f00006040000010400000403f0000a04000003040"))))
     lane.fit_arrays.append(VerifyArray(String("X"), 0, _shape([Int64(12), Int64(1)]), verify_hex_bytes(String("000000000000803f00000040000000000000803f00000040000000000000803f00000040000000000000803f0000803f"))))
     lane.fit_dst_dtype = 0
@@ -805,42 +635,29 @@ def _lane_59() raises -> VerifyLane:
 
 
 def _lane_60() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-prep-simple-imputer"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-prep-simple-imputer"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("SimpleImputer")
-    lane.keys.append(String("strategy"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("median")))
-    lane.keys.append(String("missing_values"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.0, String("")))
+    _kt(lane.keys, lane.values, String("strategy"), String("median"))
+    _kf(lane.keys, lane.values, String("missing_values"), 0.0)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_61() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-prep-simple-imputer.most_frequent"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-prep-simple-imputer.most_frequent"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("SimpleImputer")
-    lane.keys.append(String("strategy"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("most_frequent")))
-    lane.keys.append(String("missing_values"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.0, String("")))
+    _kt(lane.keys, lane.values, String("strategy"), String("most_frequent"))
+    _kf(lane.keys, lane.values, String("missing_values"), 0.0)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_62() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-prep-simple-imputer-indicator"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-prep-simple-imputer-indicator"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("SimpleImputer")
-    lane.keys.append(String("strategy"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("mean")))
-    lane.keys.append(String("add_indicator"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_BOOL, 1.0, String("")))
-    lane.keys.append(String("missing_values"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.0, String("")))
+    _kt(lane.keys, lane.values, String("strategy"), String("mean"))
+    _kb(lane.keys, lane.values, String("add_indicator"), True)
+    _kf(lane.keys, lane.values, String("missing_values"), 0.0)
     lane.call_method = String("transform")
     lane.call_input = 1
     lane.batch = True
@@ -849,74 +666,50 @@ def _lane_62() raises -> VerifyLane:
 
 
 def _lane_63() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-prep-kbins"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-prep-kbins"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("KBinsDiscretizer")
-    lane.keys.append(String("strategy"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("kmeans")))
-    lane.keys.append(String("encode"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("ordinal")))
-    lane.keys.append(String("n_bins"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
+    _kt(lane.keys, lane.values, String("strategy"), String("kmeans"))
+    _kt(lane.keys, lane.values, String("encode"), String("ordinal"))
+    _ki(lane.keys, lane.values, String("n_bins"), 3)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_64() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-prep-kbins.uniform"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-prep-kbins.uniform"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("KBinsDiscretizer")
-    lane.keys.append(String("strategy"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("uniform")))
-    lane.keys.append(String("encode"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("ordinal")))
-    lane.keys.append(String("n_bins"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(4), String("")))
+    _kt(lane.keys, lane.values, String("strategy"), String("uniform"))
+    _kt(lane.keys, lane.values, String("encode"), String("ordinal"))
+    _ki(lane.keys, lane.values, String("n_bins"), 4)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_65() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-prep-quantile-transformer"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-prep-quantile-transformer"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("QuantileTransformer")
-    lane.keys.append(String("output_distribution"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("normal")))
-    lane.keys.append(String("n_quantiles"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(10), String("")))
-    lane.keys.append(String("random_state"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(5), String("")))
+    _kt(lane.keys, lane.values, String("output_distribution"), String("normal"))
+    _ki(lane.keys, lane.values, String("n_quantiles"), 10)
+    _ki(lane.keys, lane.values, String("random_state"), 5)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_66() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-prep-power-transformer"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 4
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-prep-power-transformer"), VERIFY_KIND_ESTIMATOR, String(""), False, 4, 0)
     lane.estimator = String("PowerTransformer")
-    lane.keys.append(String("method"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("box-cox")))
-    lane.keys.append(String("standardize"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String("")))
+    _kt(lane.keys, lane.values, String("method"), String("box-cox"))
+    _kb(lane.keys, lane.values, String("standardize"), False)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_67() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-prep-inverse-transforms"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-prep-inverse-transforms"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("QuantileTransformer")
-    lane.keys.append(String("output_distribution"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("normal")))
-    lane.keys.append(String("n_quantiles"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(10), String("")))
-    lane.keys.append(String("random_state"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(5), String("")))
+    _kt(lane.keys, lane.values, String("output_distribution"), String("normal"))
+    _ki(lane.keys, lane.values, String("n_quantiles"), 10)
+    _ki(lane.keys, lane.values, String("random_state"), 5)
     lane.call_method = String("inverse_transform")
     lane.call_input = 1
     lane.batch = True
@@ -925,12 +718,9 @@ def _lane_67() raises -> VerifyLane:
 
 
 def _lane_68() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-prep-normalizer"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-prep-normalizer"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("Normalizer")
-    lane.keys.append(String("norm"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("l1")))
+    _kt(lane.keys, lane.values, String("norm"), String("l1"))
     lane.call_method = String("transform")
     lane.call_input = 1
     lane.batch = True
@@ -939,12 +729,9 @@ def _lane_68() raises -> VerifyLane:
 
 
 def _lane_69() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-prep-normalizer.max"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-prep-normalizer.max"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("Normalizer")
-    lane.keys.append(String("norm"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("max")))
+    _kt(lane.keys, lane.values, String("norm"), String("max"))
     lane.call_method = String("transform")
     lane.call_input = 1
     lane.batch = True
@@ -953,12 +740,9 @@ def _lane_69() raises -> VerifyLane:
 
 
 def _lane_70() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-prep-polynomial-features"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-prep-polynomial-features"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("PolynomialFeatures")
-    lane.keys.append(String("degree"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
+    _ki(lane.keys, lane.values, String("degree"), 3)
     lane.call_method = String("transform")
     lane.call_input = 1
     lane.batch = True
@@ -967,16 +751,11 @@ def _lane_70() raises -> VerifyLane:
 
 
 def _lane_71() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-prep-polynomial-features.interaction"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-prep-polynomial-features.interaction"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("PolynomialFeatures")
-    lane.keys.append(String("degree"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(2), String("")))
-    lane.keys.append(String("interaction_only"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_BOOL, 1.0, String("")))
-    lane.keys.append(String("include_bias"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String("")))
+    _ki(lane.keys, lane.values, String("degree"), 2)
+    _kb(lane.keys, lane.values, String("interaction_only"), True)
+    _kb(lane.keys, lane.values, String("include_bias"), False)
     lane.call_method = String("transform")
     lane.call_input = 1
     lane.batch = True
@@ -985,20 +764,13 @@ def _lane_71() raises -> VerifyLane:
 
 
 def _lane_72() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-prep-spline-transformer"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-prep-spline-transformer"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("SplineTransformer")
-    lane.keys.append(String("n_knots"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(6), String("")))
-    lane.keys.append(String("degree"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(2), String("")))
-    lane.keys.append(String("knots"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("quantile")))
-    lane.keys.append(String("extrapolation"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("continue")))
-    lane.keys.append(String("include_bias"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String("")))
+    _ki(lane.keys, lane.values, String("n_knots"), 6)
+    _ki(lane.keys, lane.values, String("degree"), 2)
+    _kt(lane.keys, lane.values, String("knots"), String("quantile"))
+    _kt(lane.keys, lane.values, String("extrapolation"), String("continue"))
+    _kb(lane.keys, lane.values, String("include_bias"), False)
     lane.call_method = String("transform")
     lane.call_input = 1
     lane.batch = True
@@ -1007,12 +779,9 @@ def _lane_72() raises -> VerifyLane:
 
 
 def _lane_73() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-prep-binarizer"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-prep-binarizer"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("Binarizer")
-    lane.keys.append(String("threshold"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.3, String("")))
+    _kf(lane.keys, lane.values, String("threshold"), 0.3)
     lane.call_method = String("transform")
     lane.call_input = 1
     lane.batch = True
@@ -1021,15 +790,11 @@ def _lane_73() raises -> VerifyLane:
 
 
 def _lane_74() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-prep-label-binarizer"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 1
+    var lane = VerifyLane(String("identity.x-prep-label-binarizer"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 1)
     lane.estimator = String("LabelBinarizer")
     lane.fit_method = String("fit_transform")
-    lane.keys.append(String("neg_label"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(-1), String("")))
-    lane.keys.append(String("pos_label"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(2), String("")))
+    _ki(lane.keys, lane.values, String("neg_label"), -1)
+    _ki(lane.keys, lane.values, String("pos_label"), 2)
     lane.fit_arrays.append(VerifyArray(String("y"), 3, _shape([Int64(4)]), verify_hex_bytes(String("140000000000000015000000000000000a000000000000001400000000000000"))))
     lane.fit_dst_dtype = 2
     lane.fit_dst_shape = _shape([Int64(4), Int64(3)])
@@ -1037,28 +802,20 @@ def _lane_74() raises -> VerifyLane:
 
 
 def _lane_75() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-prep-mutual-info"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-prep-mutual-info"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("SelectKBest")
-    lane.keys.append(String("k"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(2), String("")))
-    lane.keys.append(String("score_func"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("mutual_info_regression")))
+    _ki(lane.keys, lane.values, String("k"), 2)
+    _kt(lane.keys, lane.values, String("score_func"), String("mutual_info_regression"))
     lane.roundtrip = True
     return lane^
 
 
 def _lane_76() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-prep-label-binarizer-multilabel"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 1
+    var lane = VerifyLane(String("identity.x-prep-label-binarizer-multilabel"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 1)
     lane.estimator = String("LabelBinarizer")
     lane.fit_method = String("fit_transform")
-    lane.keys.append(String("neg_label"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(-1), String("")))
-    lane.keys.append(String("pos_label"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(2), String("")))
+    _ki(lane.keys, lane.values, String("neg_label"), -1)
+    _ki(lane.keys, lane.values, String("pos_label"), 2)
     lane.fit_arrays.append(VerifyArray(String("y"), 2, _shape([Int64(4), Int64(3)]), verify_hex_bytes(String("000000000100000001000000010000000000000000000000000000000000000001000000010000000100000000000000"))))
     lane.fit_dst_dtype = 2
     lane.fit_dst_shape = _shape([Int64(4), Int64(3)])
@@ -1066,29 +823,20 @@ def _lane_76() raises -> VerifyLane:
 
 
 def _lane_77() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-prep-infrequent"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 1
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-prep-infrequent"), VERIFY_KIND_ESTIMATOR, String(""), False, 1, 0)
     lane.estimator = String("OneHotEncoder")
-    lane.keys.append(String("min_frequency"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(2), String("")))
-    lane.keys.append(String("handle_unknown"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("infrequent_if_exist")))
+    _ki(lane.keys, lane.values, String("min_frequency"), 2)
+    _kt(lane.keys, lane.values, String("handle_unknown"), String("infrequent_if_exist"))
     lane.roundtrip = True
     return lane^
 
 
 def _lane_78() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-prep-infrequent.ordinal_max_categories"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 1
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-prep-infrequent.ordinal_max_categories"), VERIFY_KIND_ESTIMATOR, String(""), False, 1, 0)
     lane.estimator = String("OrdinalEncoder")
-    lane.keys.append(String("max_categories"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
-    lane.keys.append(String("handle_unknown"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("use_encoded_value")))
-    lane.keys.append(String("unknown_value"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, -1.0, String("")))
+    _ki(lane.keys, lane.values, String("max_categories"), 3)
+    _kt(lane.keys, lane.values, String("handle_unknown"), String("use_encoded_value"))
+    _kf(lane.keys, lane.values, String("unknown_value"), -1.0)
     lane.call_method = String("transform")
     lane.call_input = 1
     lane.batch = True
@@ -1097,30 +845,21 @@ def _lane_78() raises -> VerifyLane:
 
 
 def _lane_79() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-prep-kbins-methods"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-prep-kbins-methods"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("KBinsDiscretizer")
-    lane.keys.append(String("n_bins"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
-    lane.keys.append(String("quantile_method"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("hazen")))
+    _ki(lane.keys, lane.values, String("n_bins"), 3)
+    _kt(lane.keys, lane.values, String("quantile_method"), String("hazen"))
     lane.roundtrip = True
     return lane^
 
 
 def _lane_80() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-prep-kbins-weights"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-prep-kbins-weights"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("KBinsDiscretizer")
     lane.fit_method = String("")
-    lane.keys.append(String("n_bins"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
-    lane.keys.append(String("encode"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("ordinal")))
-    lane.keys.append(String("strategy"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("kmeans")))
+    _ki(lane.keys, lane.values, String("n_bins"), 3)
+    _kt(lane.keys, lane.values, String("encode"), String("ordinal"))
+    _kt(lane.keys, lane.values, String("strategy"), String("kmeans"))
     var call_0 = VerifyCall(String("fit"))
     call_0.arrays.append(VerifyArray(String("X"), 0, _shape([Int64(12), Int64(3)]), verify_hex_bytes(String("000080be000000000000803e000000000000803e000080be0000803e000080be00000000000080be000000000000803e000000000000803e000080be0000803e000080be0000000000001c410000204100002441000020410000244100001c410000244100001c410000204100001c410000204100002441000020410000244100001c410000244100001c4100002041"))))
     call_0.arrays.append(VerifyArray(String("sample_weight"), 0, _shape([Int64(12)]), verify_hex_bytes(String("000000000000803f0000004000004040000000000000803f0000004000004040000000000000803f0000004000004040"))))
@@ -1135,27 +874,19 @@ def _lane_80() raises -> VerifyLane:
 
 
 def _lane_81() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-prep-spline-options"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-prep-spline-options"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("SplineTransformer")
-    lane.keys.append(String("extrapolation"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("linear")))
+    _kt(lane.keys, lane.values, String("extrapolation"), String("linear"))
     lane.roundtrip = True
     return lane^
 
 
 def _lane_82() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-prep-spline-options.periodic"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-prep-spline-options.periodic"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("SplineTransformer")
-    lane.keys.append(String("extrapolation"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("periodic")))
-    lane.keys.append(String("degree"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(2), String("")))
-    lane.keys.append(String("include_bias"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String("")))
+    _kt(lane.keys, lane.values, String("extrapolation"), String("periodic"))
+    _ki(lane.keys, lane.values, String("degree"), 2)
+    _kb(lane.keys, lane.values, String("include_bias"), False)
     lane.call_method = String("transform")
     lane.call_input = 1
     lane.batch = True
@@ -1164,25 +895,18 @@ def _lane_82() raises -> VerifyLane:
 
 
 def _lane_83() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-prep-total-count-normalizer"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 4
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-prep-total-count-normalizer"), VERIFY_KIND_ESTIMATOR, String(""), False, 4, 0)
     lane.estimator = String("TotalCountNormalizer")
-    lane.keys.append(String("exclude_highly_expressed"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_BOOL, 1.0, String("")))
-    lane.keys.append(String("max_fraction"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.65, String("")))
+    _kb(lane.keys, lane.values, String("exclude_highly_expressed"), True)
+    _kf(lane.keys, lane.values, String("max_fraction"), 0.65)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_84() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-prep-log1p-transformer"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 1
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-prep-log1p-transformer"), VERIFY_KIND_ESTIMATOR, String(""), False, 1, 0)
     lane.estimator = String("Log1pTransformer")
-    lane.keys.append(String("base"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 2.0, String("")))
+    _kf(lane.keys, lane.values, String("base"), 2.0)
     lane.call_method = String("transform")
     lane.call_input = 1
     lane.batch = True
@@ -1191,12 +915,9 @@ def _lane_84() raises -> VerifyLane:
 
 
 def _lane_85() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-prep-arcsinh-transformer"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-prep-arcsinh-transformer"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("ArcsinhTransformer")
-    lane.keys.append(String("cofactor"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 150.0, String("")))
+    _kf(lane.keys, lane.values, String("cofactor"), 150.0)
     lane.call_method = String("transform")
     lane.call_input = 1
     lane.batch = True
@@ -1205,12 +926,9 @@ def _lane_85() raises -> VerifyLane:
 
 
 def _lane_86() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-prep-clipped-standard-scaler"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 1
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-prep-clipped-standard-scaler"), VERIFY_KIND_ESTIMATOR, String(""), False, 1, 0)
     lane.estimator = String("ClippedStandardScaler")
-    lane.keys.append(String("max_value"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 2.5, String("")))
+    _kf(lane.keys, lane.values, String("max_value"), 2.5)
     lane.call_method = String("transform")
     lane.call_input = 1
     lane.batch = True
@@ -1219,27 +937,19 @@ def _lane_86() raises -> VerifyLane:
 
 
 def _lane_87() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-prep-highly-variable-genes"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 1
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-prep-highly-variable-genes"), VERIFY_KIND_ESTIMATOR, String(""), False, 1, 0)
     lane.estimator = String("HighlyVariableGenes")
-    lane.keys.append(String("flavor"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("seurat_v3")))
-    lane.keys.append(String("n_top_genes"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(2), String("")))
+    _kt(lane.keys, lane.values, String("flavor"), String("seurat_v3"))
+    _ki(lane.keys, lane.values, String("n_top_genes"), 2)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_88() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-prep-highly-variable-genes.cell_ranger"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 1
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-prep-highly-variable-genes.cell_ranger"), VERIFY_KIND_ESTIMATOR, String(""), False, 1, 0)
     lane.estimator = String("HighlyVariableGenes")
-    lane.keys.append(String("flavor"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("cell_ranger")))
-    lane.keys.append(String("n_top_genes"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(2), String("")))
+    _kt(lane.keys, lane.values, String("flavor"), String("cell_ranger"))
+    _ki(lane.keys, lane.values, String("n_top_genes"), 2)
     lane.roundtrip = True
     return lane^
 

@@ -234,23 +234,69 @@ def mojo_f32_literal(x):
 # ---- estimator lanes
 
 
+# ---- lane verify-compact (2026-12-10): THE PAIR FORM. A named value is ONE line, a call of a pair helper (defined once
+# in core/verify_types.mojo, imported by each table's `PAIR_HELPER_IMPORT` line) that appends the key to the owner's key list and the value to its value list, in that
+# order, exactly as the two `.append(` lines it replaces did: `_ki` an INT from its integer, `_kf` a FLOAT from its
+# float64, `_kb` a BOOL, `_kt` a TEXT from its String, `_kn` a NONE, `_kv` any other SchemaValue expression, and `_kc`
+# a key with an Int word (ref_keys / ref_calls, fill_keys / fill_values, saved_keys / saved_makes). Every key and text
+# stays a `String("...")` literal at the call (capi_split.py `TABLE_NAME_RE` reads the class names a table names from
+# those: a unit's reuse key reads the same names). Verify only: a lane is built when the verify asks for it, never on
+# a product call path. Proof: tools/tests/test_gen_verify_table_compact.py expands every helper call back to the two
+# old lines, independently of this generator.
+
+#: the SchemaValue each typed pair helper builds from its argument `%s` (the helper bodies in core/verify_types.mojo say the
+#: same; "b" takes "True" / "False" and builds 1.0 / 0.0; "v" is the value expression itself). A grid candidate (a value
+#: without a key) is written with this expression in one `.values.append(` line, as before.
+PAIR_VALUES = {"i": 'SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(%s), String(""))',
+               "f": 'SchemaValue(SCHEMA_VALUE_FLOAT, %s, String(""))',
+               "t": "SchemaValue(SCHEMA_VALUE_TEXT, 0.0, %s)",
+               "n": 'SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))',
+               "v": "%s"}
+
+
+def value_expr(form, arg):
+    """The SchemaValue expression of a (form, argument) of `construct_value` / `function_value`."""
+    if form == "b":
+        return 'SchemaValue(SCHEMA_VALUE_BOOL, %s, String(""))' % ("1.0" if arg == "True" else "0.0")
+    if form == "n":
+        return PAIR_VALUES["n"]
+    return PAIR_VALUES[form] % arg
+
+
+def pair_line(owner, var, key, form, arg):
+    """The one Mojo line appending key `key` and the value (form, argument) to `<owner>.<var>keys` /
+    `<owner>.<var>values` (lane verify-compact: the pair helper `_k<form>`)."""
+    return "    _k%s(%s.%skeys, %s.%svalues, String(%s)%s)" % (
+        form, owner, var, owner, var, mojo_string(key), "" if form == "n" else ", " + arg)
+
+
+def word_pair_line(owner, keys, words, key, word):
+    """The one Mojo line appending text key `key` to `<owner>.<keys>` and Int `word` to `<owner>.<words>` (`_kc`)."""
+    return "    _kc(%s.%s, %s.%s, String(%s), %d)" % (owner, keys, owner, words, mojo_string(key), int(word))
+
+
 def construct_value_lines(var, c, where, owner="lane"):
-    """The Mojo lines that append one construct value / fit keyword `c` ({"param", "kind", "value", "cols"}) to
-    `<owner>.<var>keys` / `<owner>.<var>values`, decoded as capi/mojolearn_core_capi.mojo `_c_named` decodes the C
-    smoke's arrays (capi/tests/conformance_reader.h `cr_construct_values`). `owner` (lane VERIFY-COVER): "lane", or a
-    make's variable."""
+    """The Mojo line that appends one construct value / fit keyword `c` ({"param", "kind", "value", "cols"}) to
+    `<owner>.<var>keys` / `<owner>.<var>values` (one pair-helper call, lane verify-compact), decoded as
+    capi/mojolearn_core_capi.mojo `_c_named` decodes the C smoke's arrays (capi/tests/conformance_reader.h
+    `cr_construct_values`). `owner` (lane VERIFY-COVER): "lane", or a make's variable."""
+    form, arg = construct_value(c, where)
+    return [pair_line(owner, var, c["param"], form, arg)]
+
+
+def construct_value(c, where):
+    """(form, argument) of one construct value `c`: a pair helper's letter (`PAIR_VALUES`) and its Mojo argument."""
     kind, v = c["kind"], c.get("value")
-    key = "    %s.%skeys.append(String(%s))" % (owner, var, mojo_string(c["param"]))
     if kind == "int":
-        value = "SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(%d), String(\"\"))" % int(v)
+        return "i", "%d" % int(v)
     elif kind == "float":
-        value = "SchemaValue(SCHEMA_VALUE_FLOAT, %s, String(\"\"))" % mojo_f64(v)
+        return "f", mojo_f64(v)
     elif kind == "bool":
-        value = "SchemaValue(SCHEMA_VALUE_BOOL, %s, String(\"\"))" % ("1.0" if v else "0.0")
+        return "b", "True" if v else "False"
     elif kind == "str":
-        value = "SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String(%s))" % mojo_string(str(v))
+        return "t", "String(%s)" % mojo_string(str(v))
     elif kind == "None":
-        value = "SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(\"\"))"
+        return "n", ""
     elif kind == "bytes":
         # lane integ2 (lm1b W-V1): a BYTES value (byte strings with NUL) from its hex texts
         hexes = v["bytes"] if isinstance(v, dict) else v
@@ -310,7 +356,7 @@ def construct_value_lines(var, c, where, owner="lane"):
             value = "SchemaValue(SCHEMA_VALUE_ARRAY, %s, %d, List[String]())" % (items, int(c.get("cols") or 0))
     else:
         raise TableError("%s: a construct value of kind %r has no decoding here" % (where, kind))
-    return [key, "    %s.%svalues.append(%s)" % (owner, var, value)]
+    return "v", value
 
 
 def ref_lines(owner, r):
@@ -373,7 +419,7 @@ def verify_lane_lines(v, name):
         lines.append("    var %s = VerifyGrid(%d, String(%s))" % (var, int(g["dict"]), mojo_string(g["key"])))
         for c in g["values"]:
             # a candidate is a value without a name: only its value line (the key line is the grid's)
-            lines += construct_value_lines("", c, "%s grid %d" % (name, k), owner=var)[1:]
+            lines.append("    %s.values.append(%s)" % (var, value_expr(*construct_value(c, "%s grid %d" % (name, k)))))
         lines.append("    lane.grid.append(%s^)" % var)
     for c in v["fit_keywords"]:
         lines += construct_value_lines("fit_", c, name)
@@ -742,23 +788,29 @@ def estimator_lanes(conformance, fixture_codes, fit_forms, references):
 # ---- function lanes
 
 def function_value_lines(v, where, owner="lane"):
-    """The Mojo lines that append one function case value to `<owner>.keys` / `<owner>.values`, as the C library decodes
-    the case's C arrays (capi/tests/function_cases_load.h `fcl_values` and capi `_c_named`). A BOOL is its stated value
-    ({"integer"}: the C case writer's number since lane fnfix). `owner` (lane wire-gen): "lane", a make or a call."""
+    """The Mojo line that appends one function case value to `<owner>.keys` / `<owner>.values` (one pair-helper call,
+    lane verify-compact), as the C library decodes the case's C arrays (capi/tests/function_cases_load.h `fcl_values`
+    and capi `_c_named`). A BOOL is its stated value ({"integer"}: the C case writer's number since lane fnfix).
+    `owner` (lane wire-gen): "lane", a make or a call."""
+    form, arg = function_value(v, where)
+    return [pair_line(owner, "", v["key"], form, arg)]
+
+
+def function_value(v, where):
+    """(form, argument) of one function case value `v` (`PAIR_VALUES`)."""
     kind = v["kind"]
-    key = "    %s.keys.append(String(%s))" % (owner, mojo_string(v["key"]))
     if kind == "int":
-        value = "SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(%d), String(\"\"))" % int(v.get("integer", 0))
+        return "i", "%d" % int(v.get("integer", 0))
     elif kind == "float":
-        value = "SchemaValue(SCHEMA_VALUE_FLOAT, %s, String(\"\"))" % mojo_f64(v.get("number", 0.0))
+        return "f", mojo_f64(v.get("number", 0.0))
     elif kind == "bool":
         stated = v.get("integer", v.get("number", 0))
-        value = "SchemaValue(SCHEMA_VALUE_BOOL, %s, String(\"\"))" % ("1.0" if stated else "0.0")
+        return "b", "True" if stated else "False"
     elif kind == "str":
-        value = "SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String(%s))" % mojo_string(str(v.get("text", "")))
+        return "t", "String(%s)" % mojo_string(str(v.get("text", "")))
     elif kind in ("None", "none"):
         # (lane verify-in-core round 2: the construct form's spelling "none" too, as a lane's call values write it)
-        value = "SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(\"\"))"
+        return "n", ""
     elif kind == "numbers":
         items = v.get("tuple", [])
         value = "SchemaValue(%s)" % ("_f64([%s])" % ", ".join(mojo_f64(x) for x in items) if items
@@ -778,7 +830,7 @@ def function_value_lines(v, where, owner="lane"):
             "String(%s)" % mojo_string(str(x)) for x in items) if items else "List[String]()")
     else:
         raise TableError("%s: a case value of kind %r has no decoding here" % (where, kind))
-    return [key, "    %s.values.append(%s)" % (owner, value)]
+    return "v", value
 
 
 def _hash_unit(i, j):
@@ -997,8 +1049,7 @@ def fill_lines(owner, fill, where):
     out = ["    %s.fill_method = String(%s)" % (owner, mojo_string(fill["method"])),
            "    %s.fill_rule = %d" % (owner, FILL_RULES[fill["fill"]])]
     for name, value in sorted((fill.get("words") or {}).items()):
-        out.append("    %s.fill_keys.append(String(%s))" % (owner, mojo_string(name)))
-        out.append("    %s.fill_values.append(%d)" % (owner, int(value)))
+        out.append(word_pair_line(owner, "fill_keys", "fill_values", name, value))  # lane verify-compact: one line
     return out
 
 
@@ -1208,8 +1259,7 @@ def ref_to_lines(owner, key, ref, named, makes_count, where):
             owner, mojo_string(key), k)]
     if name not in named:
         raise TableError("%s: %s names no earlier call's \"as\"" % (where, ref))
-    return ["    %s.ref_keys.append(String(%s))" % (owner, mojo_string(key)),
-            "    %s.ref_calls.append(%d)" % (owner, named[name])]
+    return [word_pair_line(owner, "ref_keys", "ref_calls", key, named[name])]  # lane verify-compact: one line
 
 
 def estimator_case_lines(c, where):
@@ -1261,8 +1311,7 @@ def function_verify_lines(v, where):
             k = int(str(val["saved"]).split(":", 1)[1])
             if not 0 <= k < len(makes):
                 raise TableError("%s: saved %s names no make" % (where, val["saved"]))
-            lines.append("    lane.saved_keys.append(String(%s))" % mojo_string(val["key"]))
-            lines.append("    lane.saved_makes.append(%d)" % k)
+            lines.append(word_pair_line("lane", "saved_keys", "saved_makes", val["key"], k))  # lane verify-compact
         else:
             lines += function_value_lines(val, where)
     for name in v.get("skip_fields", []):
@@ -1489,12 +1538,14 @@ def verify_function_lanes(conformance, manifest, references):
 
 
 def lane_lines(k, lane):
+    # lane verify-compact: an estimator lane's fixture and fit form are the constructor's last two arguments
+    # (core/verify_types.mojo VerifyLane's six-argument overload) instead of two lines; a function lane keeps the four
     out = ["def _lane_%d() raises -> VerifyLane:" % k,
-           "    var lane = VerifyLane(String(%s), %s, String(%s), %s)" % (
+           "    var lane = VerifyLane(String(%s), %s, String(%s), %s%s)" % (
                mojo_string(lane["name"]), "VERIFY_KIND_FUNCTION" if lane["kind"] else "VERIFY_KIND_ESTIMATOR",
-               mojo_string(lane["expected"]), "True" if lane["gpu_only"] else "False")]
+               mojo_string(lane["expected"]), "True" if lane["gpu_only"] else "False",
+               ", %d, %d" % (lane["fixture"], lane["fit_form"]) if lane["kind"] == 0 else "")]
     if lane["kind"] == 0:
-        out += ["    lane.fixture = %d" % lane["fixture"], "    lane.fit_form = %d" % lane["fit_form"]]
         if lane["before_fit"]:
             out.append("    lane.before_fit = True")
     if lane.get("cpu_column"):
@@ -1580,7 +1631,8 @@ _METHOD_KEY = "method"
 _ARM_LINES = (("lane.fit_partial = True", "partial_fit"), ("lane.partial_fits = ", "partial_fits"),
               ("lane.fit_weights = ", "sample_weight"), ("lane.fit_block.append", "fit_block"),
               ("lane.source_batch = ", "batch_source"), ("lane.roundtrip = True", "roundtrip"),
-              ("lane.batch = True", "batch"), ("lane.set_keys.append", "set_params"),
+              # (lane verify-compact: a set_params value is one pair-helper call naming `lane.set_keys`)
+              ("lane.batch = True", "batch"), ("(lane.set_keys, ", "set_params"),
               ("lane.param_reads = ", "get_params"), ("lane.grid.append", "grid"), ("lane.resident = True", "resident"),
               ("lane.shards = True", "shards"), ("lane.peer.append", "peer"), ("lane.file_names.append", "files"),
               (".tamper = True", "tamper"), ("lane.same_as = ", "same_as"), ("lane.expect_values = ", "oracle"),
@@ -2036,6 +2088,12 @@ def _helper_lines():
            "    return t^", "", ""]
 
 
+#: lane verify-compact (2026-12-10): THE PAIR HELPERS (`pair_line`, `word_pair_line`) are defined ONCE, in
+#: core/verify_types.mojo (audit verify-compact: the lane first emitted their 40 lines into each of the 19 unit tables;
+#: a table with few lanes then grew). Each table imports them by this one line of its preamble.
+PAIR_HELPER_IMPORT = "from core.verify_types import _kv, _ki, _kf, _kb, _kt, _kn, _kc"
+
+
 #: lane trees-multi2: the TREE node kinds of core/member_param_tree.mojo a "tree" case value uses
 _TREE_INT, _TREE_FLOAT, _TREE_TEXT, _TREE_LIST, _TREE_DICT = 0, 1, 3, 20, 22
 
@@ -2111,6 +2169,7 @@ def unit_table_text(unit, lanes):
         "    VerifyLane, VerifyArray, VerifyFixture, verify_hex_bytes, VERIFY_KIND_ESTIMATOR, VERIFY_KIND_FUNCTION,",
         "    VerifyRef, VerifyMake, VerifyGrid, VerifyCall,",
         ")",
+        PAIR_HELPER_IMPORT,
         "# lane integ2 (lm1b W-V1): a BYTES value from its hex texts",
         "from core.schema_bytes_value import schema_bytes_value_hex",
         "from core.split_verify import verify_ask_at",
