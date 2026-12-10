@@ -264,6 +264,13 @@ struct VerifyCall(Copyable, Movable):
     # call): an arrays_named method's block is given in the declared order with no keys, as before. Written by the
     # generator from a call's "named_arrays": true.
     var named_arrays: Bool
+    # lane verify-cover2 (2026-12-10): THE SAVED STATES. Value `values[saved_values[i]]` (a "{verify_dir}" text) names a
+    # scratch file the run writes first: the state `saved_of[i]` (VERIFY_ON_LANE the lane's own, k make k) saved by the
+    # C library's save body (core/archive_member_entry.mojo `archive_model_save`, as a function lane's `saved_makes`),
+    # so a named constructor that loads a model file the library saved (HostForest.from_file) reads it. Written by the
+    # generator from a call value {"key", "saved": "lane" | "make:<k>"}. Empty for every other call (one len() per call).
+    var saved_values: List[Int]
+    var saved_of: List[Int]
 
     def __init__(out self, var method: String):
         self.method = method^
@@ -292,6 +299,8 @@ struct VerifyCall(Copyable, Movable):
         self.json_remap_names = List[String]()
         self.json_remap_calls = List[Int]()
         self.named_arrays = False
+        self.saved_values = List[Int]()  # lane verify-cover2: none (every call before)
+        self.saved_of = List[Int]()
 
 
 struct VerifyLane(Movable):

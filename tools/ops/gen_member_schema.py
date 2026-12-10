@@ -8052,7 +8052,10 @@ def _verify_calls(t, calls, n_made, where, first=False, make_classes=None, by_cl
                         if name not in known:
                             problem(w, "make %s takes no parameter %r" % (c["make"], name))
                     if isinstance(c.get("as"), str):
-                        made_by_call[c["as"]] = mc
+                        # lane verify-cover2: a named constructor's make (HostForest.from_file, Sequential.load) makes
+                        # the class it constructs: later calls on it run that class's served methods
+                        built = mc.get("constructs")
+                        made_by_call[c["as"]] = (by_class or {}).get(built, mc) if isinstance(built, str) else mc
                     if "fit" in c and not any(
                             isinstance(m, dict) and m.get("name") == c["fit"] and m.get("op") == "FIT"
                             and "fit_output" not in m and not m.get("c_pending") for m in mc.get("methods", [])):
@@ -8080,6 +8083,13 @@ def _verify_calls(t, calls, n_made, where, first=False, make_classes=None, by_cl
         for v in c.get("values", []) if isinstance(c.get("values", []), list) else [None]:
             if not isinstance(v, dict) or "key" not in v:
                 problem(w, "values are function-case values {key, kind, ...} or {key, ref} or {key, refs}")
+            elif "saved" in v:
+                # lane verify-cover2 (2026-12-10): {"key", "saved": "lane" | "make:<k>"}: a scratch file's path, the
+                # file written first with that state saved by the C library's save body (core VerifyCall.saved_values;
+                # tools/ops/gen_verify_table.py `calls_lines`): a named constructor that loads a saved model file
+                if set(v) != {"key", "saved"} or not (v["saved"] == "lane" or (
+                        re.match(r"^make:\d+$", str(v["saved"])) and int(str(v["saved"])[5:]) < n_made)):
+                    problem(w, "a saved value is {\"key\", \"saved\": \"lane\" (the lane's own state) or \"make:<k>\"}")
             elif "json_dict" in v:
                 # lane fault-arms (2026-12-09): {"key", "json_dict": an earlier call's "as", "field": its RESULT's TEXT
                 # field holding a JSON object, "remap": {member: an earlier call's "as"}} (core VerifyCall.json_dict_keys)

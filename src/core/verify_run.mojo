@@ -1465,6 +1465,19 @@ def _run_lane_call(lane: VerifyLane, c: Int, handle: Int, held: List[Int], mut o
         _dict_refs(lane, c, fields, keys, values)  # WIRING fix-neural W1: "*dict" refs as one DICT value
     if len(vc.json_dict_keys) > 0:
         _json_dict_values(lane, c, fields, outs, keys, values)  # lane fault-arms: a kept JSON object as a DICT value
+    for s in range(len(vc.saved_values)):  # small-loop(the call's saved states: one)
+        # lane verify-cover2: the state `saved_of[s]` (VERIFY_ON_LANE the lane's own, k make k) saved by the C
+        # library's save body into the scratch file its "{verify_dir}" value names (already the scratch path here);
+        # `_scratch_paths` removes it after the run, as every "{verify_dir}" file of a call
+        var at = vc.saved_values[s]
+        var of = vc.saved_of[s]
+        if at < 0 or at >= len(values) or (of != VERIFY_ON_LANE and (of < 0 or of >= len(held))):
+            raise Error("RuntimeError: " + _WORDS + lane.name + " call " + String(c) + " saves state " + String(of)
+                + " into value " + String(at) + " of " + String(len(values)))
+        var saved = member_state_find(handle if of == VERIFY_ON_LANE else held[of])
+        var file_bytes = archive_model_save(saved[].plan, saved[].record, saved[].state)
+        with open(values[at].text, "w") as fh:
+            fh.write_bytes(Span(file_bytes))
     if vc.function.byte_length() > 0 or vc.make.byte_length() > 0:
         # lane verify-in-core round 3 (sub-lane P3): THE FUNCTION CALL (VerifyCall.function: lowbit.pack between a
         # block's calls, set_numeric_profile around one) and THE MAKE CALL (VerifyCall.make: a construction after the

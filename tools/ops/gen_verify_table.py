@@ -1035,8 +1035,26 @@ def calls_lines(calls, fixture, where, makes_count, target="lane.calls", prefix=
         # (lane wire5-gen, leftovers3 W-LO10: genfix2's before_make is GONE with core VerifyCall.before_make; the
         # lane's own "files" are the one mechanism)
         json_dicts = 0
+        plain = 0  # lane verify-cover2: the call's plain values so far (a saved value's index in VerifyCall.values)
         for v in call.get("values", []):
-            if "json_dict" in v:
+            if "saved" in v:
+                # lane verify-cover2: {"key", "saved": "lane" | "make:<k>"}: a "{verify_dir}" text value naming a scratch
+                # file the core writes first with that state saved by the C library's save body (core
+                # VerifyCall.saved_values / saved_of, core/verify_run.mojo `_run_lane_call`)
+                src = str(v["saved"])
+                if src == "lane":
+                    of = "-1"  # core VERIFY_ON_LANE (the lane's own state)
+                elif re.fullmatch(r"make:\d+", src) and int(src[5:]) < makes_count:
+                    of = src[5:]
+                else:
+                    raise TableError("%s: saved %r is \"lane\" or \"make:<k>\" of a make" % (w, src))
+                file_name = re.sub(r"[^A-Za-z0-9.-]", "-", "%s-call%d-%s.model" % (where, k, v["key"]))
+                out += function_value_lines({"key": v["key"], "kind": "str", "text": "{verify_dir}/" + file_name}, w,
+                                            owner=var)
+                out.append("    %s.saved_values.append(%d)" % (var, plain))
+                out.append("    %s.saved_of.append(%s)" % (var, of))
+                plain += 1
+            elif "json_dict" in v:
                 # lane fault-arms (2026-12-09): a DICT from the JSON object in an earlier call's kept TEXT field, its
                 # number members as float64, the "remap" members the products of the calls they name (core
                 # VerifyCall.json_dict_keys, core/verify_run.mojo `_json_dict_values`)
@@ -1067,6 +1085,7 @@ def calls_lines(calls, fixture, where, makes_count, target="lane.calls", prefix=
                     var, mojo_string(v["key"]), ", ".join(str(k2) for k2 in ks)))
             else:
                 out += function_value_lines(v, w, owner=var)
+                plain += 1
         # (lane wire-gen2: {name: JSON value} keywords, the raw verify form nn2a2 / nn-cnn write, as construct values)
         for c in keyword_values(call.get("keywords"), w):
             out += construct_value_lines("", c, w, owner=var)
