@@ -1029,6 +1029,12 @@ def _array_in(obj, arg):
 
 
 def _has_buffer(obj):
+    """Whether `obj` exports a buffer IN C (bytes, array.array, memoryview, NumPy, ...). A class whose buffer is a
+    Python `__buffer__` method (Python 3.12+) is not asked: memoryview() would run the caller's Python (lane fix-py,
+    AGENTS.md "No calls back into Python"; round5 test_the_tokenizer_refuses_an_input_with_protocol_hooks). One
+    class attribute read per probe."""
+    if type(getattr(type(obj), "__buffer__", None)) is types.FunctionType:
+        return False
     try:
         memoryview(obj)
         return True
@@ -2213,6 +2219,11 @@ _INT_IDS = _type_ids(int, *_np_types("int8", "int16", "int32", "int64", "uint8",
                                      "short", "ushort"))
 _REAL_IDS = _type_ids(float, *_np_types("float16", "float32", "float64", "longdouble"))
 _STR_IDS = _type_ids(str, *_np_types("str_"))
+#: lane fix-py: the builtin containers / iterators a parameter that takes an array reads as the list of their items
+#: (`_pack`): a range, a list / tuple / range iterator, reversed(list), a dict (its keys) and its two collections
+#: subclasses, bytes / bytearray (their byte values). Exact types: their iteration runs no caller's Python code
+_LISTED_IDS = _type_ids(range, dict, __import__("collections").OrderedDict, __import__("collections").defaultdict, bytes,
+                        bytearray, type(iter([])), type(iter(())), type(iter(range(0))), type(reversed([])))
 _NDARRAY = _np.ndarray if _np is not None else None
 #: the type's own name, read through type's slot (a metaclass property `__name__` is a Python hook: never run)
 _TYPE_NAME = type.__dict__["__name__"].__get__
@@ -2363,6 +2374,14 @@ def _pack(named, key, x, vtype):
         # type like any value). The old package's admission read np.array(0.5) as 0.5. One ndim read per array value
         x = x.item()
         t = type(x)
+    elif vtype and id(t) in _LISTED_IDS and "array" in str(vtype).split("|"):
+        # lane fix-py (round5 test_boundary_value_forms test_preference_python_sequence_kinds, 12; the old door's
+        # sequence read, bindings/member_xcluster_boundary_door.mojo `affinity_preference_prepare`): where a parameter
+        # takes an array, a range, a builtin iterator of a list / tuple / range, or a dict (its keys) is the list of
+        # its items, read by the builtin type's own iteration (exact types: no caller's hook runs); bytes / bytearray
+        # are their byte values. The items are admitted below as any list's are
+        x = list(dict.__iter__(x)) if issubclass(t, dict) else list(x)  # (exact builtin types: no Python hook)
+        t = list
     tid = id(t)
     if x is None:
         named.push(key, _VALUE["None"])
@@ -2450,9 +2469,11 @@ def _pack(named, key, x, vtype):
         elif kind == "M" and _np is not None:
             # ABI 11: a datetime array as DATETIMES (any unit, described; the core converts it to nanoseconds once)
             _array_value(named, key, _DATETIMES_KIND, x)
-        elif hasattr(x, "__array_interface__") or (_np is None and _has_buffer(x)):
+        elif hasattr(x, "__array_interface__") or (t is not bytes and t is not bytearray and _has_buffer(x)):
             # an ARRAY (any rank, any dtype, described): the core converts it once to its float64 form and takes a
-            # vector as a list where the param takes a list (core/member_schema.mojo `_kind_phase`)
+            # vector as a list where the param takes a list (core/member_schema.mojo `_kind_phase`). (lane fix-py: an
+            # object with the buffer protocol, array.array / memoryview, is an array with NumPy installed too: was
+            # read only without NumPy, else refused; `_strided_in` describes it by its buffer, no copy)
             _array_value(named, key, _VALUE["array"], x)
         elif seq:
             # lane py-thin (core10 M5): a tuple / list that is not all numbers and not all str (a bool or a str among

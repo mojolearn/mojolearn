@@ -886,6 +886,24 @@ def _param_takes_dict(p: SchemaParam) -> Bool:
     return len(p.kind_texts) > SCHEMA_VALUE_DICT and p.kind_texts[SCHEMA_VALUE_DICT].byte_length() == 0
 
 
+def _class_weight_real(value: SchemaValue) -> String:
+    """Lane fix-py (round5 Python test_a_class_weight_that_is_not_a_real_number_is_refused, 12; the old door's
+    ClassWeightInputs, core/class_weight_plan.mojo `class_weight_value`'s one text): a class_weight dict whose value
+    is a bool or a text is refused in the class-weight words, as scikit-learn's compute_class_weight and the old
+    package refused {7: True} and {7: '2'} (the generic DICT reading, `_tree_dict`, reads a bool as 1 / 0 for every
+    other dict parameter). "" otherwise. One pass over the dict's value nodes, only for a class_weight dict given."""
+    var n_nodes = len(value.exact) // 2
+    var count = Int(value.exact[0]) >> 8 if n_nodes > 0 else 0
+    for k in range(count):  # small-loop(the dict's entries, once per such value)
+        var vj = 2 + 2 * k
+        if vj >= n_nodes:
+            return String("")  # (the node count is refused by `_tree_dict` in its words)
+        var val_kind = Int(value.exact[2 * vj]) & 255
+        if val_kind == SCHEMA_VALUE_BOOL or val_kind == SCHEMA_VALUE_TEXT:
+            return String("ValueError: class weights must be finite nonnegative real numbers")
+    return String("")
+
+
 def _tree_dict(value: SchemaValue, name: String, mut dst: SchemaValue) -> String:
     """Lane core12 (last-g2 FOR core 7; was Julia `_pack_dict!`'s two refusals, R `.ml_values`' "named list of single
     numbers", MATLAB's "struct of single numbers"): a TREE whose root is ONE dict node of flat entries (a key node, then
@@ -1160,7 +1178,9 @@ def _kind_phase(e: SchemaEstimator, j: Int, value_in: SchemaValue, finals: List[
         # reader takes, its mixed keys or non-number values refused in the core's words (was each adapter's dict
         # packer). One compare for every other value
         var as_dict = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-        var dict_refusal = _tree_dict(value, p.name, as_dict)
+        var dict_refusal = _class_weight_real(value) if p.name == "class_weight" else String("")
+        if dict_refusal.byte_length() == 0:
+            dict_refusal = _tree_dict(value, p.name, as_dict)
         if dict_refusal.byte_length() > 0:
             _ = _refuse(validate, dict_refusal)
             return _Read(False, False, value^)
