@@ -4688,8 +4688,11 @@ class Texts:
     def kind(self, name, text, param, owner):
         """The pool entry of a kind text, the param's and its owner's names as slots (`schema_kind_texts` fills
         them from p.name and e.name, which the table builds from these same words)."""
+        # audit schema-compact: a slot word holding a brace, the mark, a quote or a backslash is refused outright (a
+        # brace could join a neighbour into a slot mark; a quote or backslash is escaped in the literal), not only
+        # when the proof below happens to catch it
         for word in (param, owner):
-            if not isinstance(word, str) or SLOT_MARK in word:
+            if not isinstance(word, str) or not word or any(c in word for c in '{}@"\\'):
                 raise SchemaError("text %s: the slot word %r is not a plain name" % (name, word))
         return self._pooled(name, text, slot_template(text, param, owner), param, owner)
 
