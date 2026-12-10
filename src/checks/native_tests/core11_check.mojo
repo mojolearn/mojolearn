@@ -1,0 +1,215 @@
+# SPDX-License-Identifier: Apache-2.0
+# native-check: cpu
+"""THE CORE11 NATIVE CHECK (lane core11, 2026-12-09): the core sides of lane py-thin's items (py-thin-RESULT.md "FOR
+core"), one test per mechanism, expected values from the definitions:
+
+  R2      an X taken AS GIVEN admits rank 1 (one column), a plain method still takes rank 2 / 3 only.
+  sizing  a refused X rank answers the ADMISSION's words (the 1-D reshape hint), the same text the call raises.
+  R3      a method's array block takes a DESCRIBED entry (`mojolearn_strided`): by pointer when dense in a declared
+          dtype, converted once otherwise (int16 -> int64), refused by the block's own rank words after admission.
+  R3/R6   the label sets take described samples (a strided one copied in order); an EMPTY described sample's dtype is
+          never read (a bool / datetime word of extent 0 is no refusal).
+  R7      an ARRAY LIST item given as no array (NULL data) is refused in the list's `none_item_text` (signal.waverec;
+          needs the regenerated function table: tools/ops/gen_function_schema.py).
+
+Cost: no fit, no device: a few words in memory. Independent units, run by TestSuite.
+"""
+from std.testing import TestSuite
+from checks.native_tests.testsuite_cases import require
+from core.admission_array import (
+    admission_x_ranks, admission_rank_text, ADMIT_RANK_1, ADMIT_RANK_2, ADMIT_LAYOUT_STRIDED, ADMIT_STRIDED_WORDS,
+)
+from core.member_schema_types import METHOD_X_VECTOR_ROW, METHOD_X_IMAGES
+from core.member_schema import schema_find
+from core.member_schema_cache import schema_estimator_ref
+from core.member_schema_run import schema_method_find
+from core.member_array_block import member_array_block
+from core.member_call_forms import member_call_label_sets
+from core.member_abi import MemberCall, MEMBER_I64, MEMBER_F64
+from core.device_route import DeviceRoute, DEVICE_CPU
+from core.function_call import FunctionView, function_admit_lists, function_list_none_items
+from core.function_route import function_find, function_plan_at
+
+#: capi/mojolearn_core.h words a descriptor carries (core/admission_array.mojo ADMIT_DTYPE_*)
+comptime _DT_I16 = 17
+comptime _DT_BOOL = 16
+
+
+def _descriptor(data: Int, dtype: Int, extents: List[Int], strides: List[Int]) -> List[Int64]:
+    """A `mojolearn_strided` descriptor (core/admission_array.mojo THE DESCRIPTOR): data, dtype, rank, unit 0, flags 0,
+    count 0, the extents, the BYTE strides."""
+    var d = List[Int64](length=ADMIT_STRIDED_WORDS, fill=Int64(0))
+    d[0] = Int64(data)
+    d[1] = Int64(dtype)
+    d[2] = Int64(len(extents))
+    for a in range(len(extents)):  # small-loop(one array's axes)
+        d[6 + a] = Int64(extents[a])
+        d[14 + a] = Int64(strides[a])
+    return d^
+
+
+def test_given_x_admits_rank_1() raises:
+    # R2: a given X's rank 1 (bit 1 << 1) beside 2 and 3; a plain method's ranks 2 and 3 only
+    require((admission_x_ranks(0, True) & ADMIT_RANK_1) != 0, "a given X admits rank 1 (one column)")
+    require((admission_x_ranks(0, False) & ADMIT_RANK_1) == 0, "a plain X does not admit rank 1")
+    require(admission_x_ranks(0, False) == (ADMIT_RANK_2 | 8), "a plain X is rank 2 or 3")
+    require((admission_x_ranks(METHOD_X_VECTOR_ROW, False) & ADMIT_RANK_1) != 0, "a row method admits rank 1")
+    require((admission_x_ranks(METHOD_X_IMAGES, True) & 16) != 0 and (admission_x_ranks(METHOD_X_IMAGES, True)
+            & ADMIT_RANK_1) == 0, "images: rank 4, and no rank 1 even for a given kind (the form decides first)")
+
+
+def test_sizing_refusal_is_the_admissions_words() raises:
+    # the 1-D X of predict: scikit-learn's hint, the text `_strided_in` raises for the call itself
+    var text = admission_rank_text("X", 1, admission_x_ranks(0, False))
+    require(text.startswith("ValueError: Expected a 2D array for X, got a 1D array instead"), "the hint: " + text)
+    var five = admission_rank_text("X", 5, admission_x_ranks(0, False))
+    require(five == "ValueError: X must have 2 or 3 dimensions, got 5", "rank 5: " + five)
+
+
+def _check_method() raises -> Int:
+    var index = schema_find("CausalLM")
+    ref e = schema_estimator_ref(index)[]
+    var m = schema_method_find(e, "check")
+    require(m >= 0 and len(e.methods[m].arrays) == 1, "CausalLM.check declares one array (ids: I32 / I64, rank 2)")
+    return index
+
+
+def test_block_takes_a_described_entry_by_pointer() raises:
+    var index = _check_method()
+    ref e = schema_estimator_ref(index)[]
+    ref m = e.methods[schema_method_find(e, "check")]
+    var ids = List[Int64](length=6, fill=Int64(4))
+    var desc = _descriptor(Int(ids.unsafe_ptr()), MEMBER_I64, [2, 3], [24, 8])
+    var data: List[Int] = [Int(desc.unsafe_ptr())]
+    var ranks: List[Int64] = [2]
+    var shapes: List[Int] = [0]
+    var dtypes: List[Int64] = [Int64(MEMBER_I64 | ADMIT_LAYOUT_STRIDED)]
+    var block = member_array_block(m, e.name, 1, 0, Int(data.unsafe_ptr()), Int(ranks.unsafe_ptr()),
+                                   Int(shapes.unsafe_ptr()), Int(dtypes.unsafe_ptr()), False)
+    require(not block.through, "a described entry is the block's own words")
+    require(len(block.ptrs) == 1 and block.ptrs[0] == Int(ids.unsafe_ptr()), "a dense int64 entry is taken by pointer")
+    require(block.ranks[0] == 2 and block.dtypes[0] == Int64(MEMBER_I64), "rank 2, dtype int64 (no strided bit)")
+    require(len(block.admitted) == 1 and len(block.admitted[0]) == 0, "nothing copied")
+    var extents = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=block.shapes[0])
+    require(extents[0] == 2 and extents[1] == 3, "the extents are the descriptor's words")
+    _ = len(ids)
+    _ = len(desc)
+    _ = len(data)
+    _ = len(ranks)
+    _ = len(shapes)
+    _ = len(dtypes)
+
+
+def test_block_converts_a_described_int16_entry() raises:
+    var index = _check_method()
+    ref e = schema_estimator_ref(index)[]
+    ref m = e.methods[schema_method_find(e, "check")]
+    var words: List[Int16] = [1, -2, 3, 4]
+    var desc = _descriptor(Int(words.unsafe_ptr()), _DT_I16, [2, 2], [4, 2])
+    var data: List[Int] = [Int(desc.unsafe_ptr())]
+    var ranks: List[Int64] = [2]
+    var shapes: List[Int] = [0]
+    var dtypes: List[Int64] = [Int64(_DT_I16 | ADMIT_LAYOUT_STRIDED)]
+    var block = member_array_block(m, e.name, 1, 0, Int(data.unsafe_ptr()), Int(ranks.unsafe_ptr()),
+                                   Int(shapes.unsafe_ptr()), Int(dtypes.unsafe_ptr()), False)
+    require(block.dtypes[0] == Int64(MEMBER_I64), "int16 converted once to int64 (the declaration's integer dtype)")
+    var got = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=block.ptrs[0])
+    require(got[0] == 1 and got[1] == -2 and got[2] == 3 and got[3] == 4, "the values in C order")
+    require(len(block.admitted) == 1 and len(block.admitted[0]) > 0, "the copy is the block's")
+    _ = len(words)
+    _ = len(desc)
+    _ = len(data)
+    _ = len(ranks)
+    _ = len(shapes)
+    _ = len(dtypes)
+
+
+def test_block_refuses_a_described_rank_in_its_words() raises:
+    var index = _check_method()
+    ref e = schema_estimator_ref(index)[]
+    ref m = e.methods[schema_method_find(e, "check")]
+    var ids = List[Int64](length=8, fill=Int64(1))
+    var desc = _descriptor(Int(ids.unsafe_ptr()), MEMBER_I64, [2, 2, 2], [32, 16, 8])
+    var data: List[Int] = [Int(desc.unsafe_ptr())]
+    var ranks: List[Int64] = [3]
+    var shapes: List[Int] = [0]
+    var dtypes: List[Int64] = [Int64(MEMBER_I64 | ADMIT_LAYOUT_STRIDED)]
+    var refused = String("")
+    try:
+        _ = member_array_block(m, e.name, 1, 0, Int(data.unsafe_ptr()), Int(ranks.unsafe_ptr()),
+                               Int(shapes.unsafe_ptr()), Int(dtypes.unsafe_ptr()), False)
+    except error:
+        refused = String(error)
+    require(refused.byte_length() > 0, "a rank-3 entry is refused")
+    require(refused.find("must have") < 0, "in the block's words, not the admission's: " + refused)
+    _ = len(ids)
+    _ = len(desc)
+    _ = len(data)
+    _ = len(ranks)
+    _ = len(shapes)
+    _ = len(dtypes)
+
+
+def test_label_sets_take_described_samples() raises:
+    # {3, 1} dense int64; {} an EMPTY bool descriptor (its dtype never read); {7, 9} int64 at a 16-byte stride (copied)
+    var a: List[Int64] = [3, 1]
+    var spaced: List[Int64] = [7, 0, 9, 0]
+    var nothing = List[UInt8](length=1, fill=UInt8(0))
+    var da = _descriptor(Int(a.unsafe_ptr()), MEMBER_I64, [2], [8])
+    var db = _descriptor(Int(nothing.unsafe_ptr()), _DT_BOOL, [0], [1])
+    var dc = _descriptor(Int(spaced.unsafe_ptr()), MEMBER_I64, [2], [16])
+    var datas: List[Int] = [Int(da.unsafe_ptr()), Int(db.unsafe_ptr()), Int(dc.unsafe_ptr())]
+    var ranks: List[Int64] = [1, 1, 1]
+    var shapes: List[Int] = [0, 0, 0]
+    var dtypes: List[Int64] = [Int64(MEMBER_I64 | ADMIT_LAYOUT_STRIDED), Int64(_DT_BOOL | ADMIT_LAYOUT_STRIDED),
+                               Int64(MEMBER_I64 | ADMIT_LAYOUT_STRIDED)]
+    var call = MemberCall(DeviceRoute(DEVICE_CPU))
+    var held_x = List[Float32]()
+    var held_y = List[UInt8]()
+    var took = member_call_label_sets(String("MultiLabelBinarizer"), 3, 0, Int(datas.unsafe_ptr()),
+                                      Int(ranks.unsafe_ptr()), Int(shapes.unsafe_ptr()), Int(dtypes.unsafe_ptr()),
+                                      call, held_x, held_y)
+    require(took, "the label sets took the block")
+    require(call.y.rows == 4 and call.y.dtype == MEMBER_I64, "four int64 labels")
+    var y = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=call.y.data)
+    require(y[0] == 3 and y[1] == 1 and y[2] == 7 and y[3] == 9, "the labels in sample order, the strided one in order")
+    require(held_x[0] == 2.0 and held_x[1] == 0.0 and held_x[2] == 2.0, "the counts 2, 0, 2")
+    _ = len(a)
+    _ = len(spaced)
+    _ = len(nothing)
+    _ = len(da)
+    _ = len(db)
+    _ = len(dc)
+    _ = len(datas)
+    _ = len(ranks)
+    _ = len(shapes)
+    _ = len(dtypes)
+    _ = len(held_x)
+    _ = len(held_y)
+
+
+def test_array_list_none_item_refused() raises:
+    # R7: signal.waverec's coefficients, one item given as no array
+    var plan = function_plan_at(function_find(String("signal.waverec")))
+    var keys: List[String] = ["coeffs", "coeffs"]
+    var items = function_admit_lists(plan[], keys)
+    var c = List[Float64](length=4, fill=1.0)
+    var arrays = List[FunctionView]()
+    arrays.append(FunctionView(Int(c.unsafe_ptr()), 4, 0, MEMBER_F64))
+    arrays.append(FunctionView(0, 0, 0, MEMBER_F64))
+    var refused = String("")
+    try:
+        function_list_none_items(plan[], items, arrays)
+    except error:
+        refused = String(error)
+    require(refused == "ValueError: mojolearn.signal.waverec: a detail coefficient of None is not available",
+            "a None coefficient in the schema's words: " + refused)
+    var whole = List[FunctionView]()
+    whole.append(FunctionView(Int(c.unsafe_ptr()), 4, 0, MEMBER_F64))
+    whole.append(FunctionView(Int(c.unsafe_ptr()), 4, 0, MEMBER_F64))
+    function_list_none_items(plan[], items, whole)  # every item an array: nothing refused
+    _ = len(c)
+
+
+def main() raises:
+    TestSuite.discover_tests[__functions_in_module()]().run()
