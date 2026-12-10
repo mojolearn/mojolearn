@@ -1040,7 +1040,7 @@ check-knn = "mojo run -j 1 -I src -I . src/neighbors/knn_main.mojo"
 # a compiler assertion. The construct was found and removed on 2026-09-09
 # (a `while` loop re-reading `len()` of a List argument with a runtime Int
 # stride, in `_host_weighted_degree_strided`; the reduced repro is
-# `dbscan/checks/compiler_repro_dead_arg_elim.mojo`). The -O3 build prints
+# `tools/dbscan/compiler_repro_dead_arg_elim.mojo`). The -O3 build prints
 # byte-identical output to the -O1 build. No lane takes an -O flag.
 check-dbscan = "mojo run -j 1 -I src -I . src/dbscan/dbscan_main.mojo"
 

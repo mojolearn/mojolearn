@@ -26,7 +26,7 @@ The upgrade integration and compilation remain owned by the orchestrator.
   The formerly blocked 28 fixtures still await full compilation/execution.
   No issue was filed; old diagnostics and reproduction sources remain.
 - **DeadArgumentElimination `surveyUse`: fixed upstream.**
-  `src/dbscan/checks/compiler_repro_dead_arg_elim.mojo` compiles on the new
+  `tools/dbscan/compiler_repro_dead_arg_elim.mojo` compiles on the new
   toolchain; the old abort (134) remains preserved. Existing
   [Modular issue #7164](https://github.com/modular/modular/issues/7164) was
   closed as completed on 2026-10-14. This does not establish DBSCAN runtime

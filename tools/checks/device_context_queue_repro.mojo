@@ -17,10 +17,10 @@ Build it from the SHARED checkout, which owns the pixi environment, pointing
     cd /Users/andrewhendel/CascadeProjects/mojolearn
 
     # one context per iteration (the shape every binding call has today)
-    pixi run mojo build -I $WT $WT/checks/device_context_queue_repro.mojo -o $SP/qrepro
+    pixi run mojo build -I $WT/src $WT/tools/checks/device_context_queue_repro.mojo -o $SP/qrepro
 
     # the proposed workaround: ONE context reused for every iteration
-    pixi run mojo build -I $WT -D ONE_CTX=1 $WT/checks/device_context_queue_repro.mojo -o $SP/qrepro_one
+    pixi run mojo build -I $WT/src -D ONE_CTX=1 $WT/tools/checks/device_context_queue_repro.mojo -o $SP/qrepro_one
 
 Sample the queue count from another shell while it runs, and once after it
 exits, with `tools/diag/metal_queue_leak.py --watch <pid>` (macOS), or
