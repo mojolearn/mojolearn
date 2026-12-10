@@ -678,6 +678,54 @@
         "arrays": [{"key": "X", "dtype": "F32", "rows": 25, "cols": 2, "data": [1, 0, 1, 1, 1, 2, 1, 4, 1, 8, 2, 0, 2, 1, 2, 2, 2, 4, 2, 8, 3, 0, 3, 1, 3, 2, 3, 4, 3, 8, 4, 0, 4, 1, 4, 2, 4, 4, 4, 8, 5, 0, 5, 1, 5, 2, 5, 4, 5, 8]},
                    {"key": "y", "ref": "$dv", "shape": [25, 1]}],
         "refusal": {"prefix": "ValueError: modelled infusion rates and durations (RATE -1, -2) are not supported"}}
+     ]},
+    {"name": "p3rand_streams_load_state_dict",
+     "fixture": "capi/tests/smoke_p3rand.h:212-254 (5962180d95) p3r_streams: RandomStream(seed 20261204).load_state_dict(state = {'seed': 20261204, 'stream': 0, 'counter': 3}) answers counter 3; a state without 'counter' ({'seed': 1, 'stream': 0}) refused in the door's words (bindings/randstreams_door.mojo:407-408) (lane conv-b, version 2 dict; the draws after the load against RandomStream.oracle 'seeded' stay in C)",
+     "estimator": "RandomStream",
+     "construct": [{"param": "seed", "kind": "int", "value": 20261204}],
+     "calls": [
+       {"method": "load_state_dict", "values": [{"key": "state", "kind": "dict", "dict": {"seed": 20261204, "stream": 0, "counter": 3}}],
+        "expect": [{"of": "counter", "values": [3]}]},
+       {"method": "load_state_dict", "values": [{"key": "state", "kind": "dict", "dict": {"seed": 1, "stream": 0}}],
+        "refusal": {"text": "ValueError: RandomStream.load_state_dict: state must hold 'seed', 'stream' and 'counter'"}}
+     ]},
+    {"name": "p3rand_streams_permutation",
+     "fixture": "capi/tests/smoke_p3rand.h:257-278 (5962180d95) p3r_streams: RandomStream(seed 42).permutation(10) is a permutation of range(10): 10 integers in [0, 9], no two equal (lane conv-b, version 2 count, distinct)",
+     "estimator": "RandomStream",
+     "construct": [{"param": "seed", "kind": "int", "value": 42}],
+     "calls": [
+       {"method": "permutation", "values": [{"key": "x", "kind": "int", "integer": 10}],
+        "expect": [{"of": "values", "count": 10, "distinct": true, "range": [0, 9]}]}
+     ]},
+    {"name": "p3rand_qmc_sobol_reset",
+     "fixture": "capi/tests/smoke_p3rand.h:287-308 (5962180d95) p3r_qmc: Sobol(d 2, scramble False).random(16), reset(), then random(1) is the first point again, Sobol.oracle 'd2' point 0 = (0, 0) (lane conv-b; the 16 points against the oracle words stay in C)",
+     "estimator": "Sobol",
+     "construct": [{"param": "d", "kind": "int", "value": 2}, {"param": "scramble", "kind": "bool", "value": false}],
+     "calls": [
+       {"method": "random", "values": [{"key": "n", "kind": "int", "integer": 16}], "expect": [{"of": "points", "count": 32}]},
+       {"method": "reset"},
+       {"method": "random", "values": [{"key": "n", "kind": "int", "integer": 1}], "expect": [{"of": "points", "values": [0, 0]}]}
+     ]},
+    {"name": "p3rand_copulas_refusals",
+     "fixture": "capi/tests/smoke_p3rand.h:389-406 (5962180d95) p3r_copulas: on ClaytonCopula.oracle 'cdf_d2_theta0p5''s first 4 points (u as its float32 words): ClaytonCopula(theta 0.5).logpdf(u, args=(-1.0,)) refused in the door's words (mcrisk/copula.mojo:93-94); a GaussianCopula has no cdf (Python's _ArchimedeanCopula holds it), refused (lane conv-b, version 2 bits)",
+     "estimator": "ClaytonCopula",
+     "construct": [{"param": "theta", "kind": "float", "value": 0.5}],
+     "calls": [
+       {"method": "logpdf", "values": [{"key": "args", "kind": "numbers", "tuple": [-1.0]}],
+        "arrays": [{"key": "X", "dtype": "F32", "shape": [4, 2], "bits": ["3f050b5a", "3f416a0e", "3edaa496", "3f544656", "3dedad77", "3ede4ad8", "3f590906", "3f2a651c"]}],
+        "refusal": {"text": "ValueError: ClaytonCopula.logpdf: theta must be positive"}},
+       {"make": {"estimator": "GaussianCopula", "construct": []}, "as": "$gauss"},
+       {"method": "cdf", "on": "$gauss",
+        "arrays": [{"key": "X", "dtype": "F32", "shape": [4, 2], "bits": ["3f050b5a", "3f416a0e", "3edaa496", "3f544656", "3dedad77", "3ede4ad8", "3f590906", "3f2a651c"]}],
+        "refusal": {"any": true}}
+     ]},
+    {"name": "p3rand_audit_nan_row_density",
+     "fixture": "capi/tests/smoke_p3rand.h:416-428 (5962180d95) p3r_audit: a point outside the open unit cube (NaN included) is data, not refused: ClaytonCopula(theta 2).logpdf([[NaN, 0.5], [0.25, 0.75]]) is NaN for the NaN row and finite for the other (mcrisk.py:886) (lane conv-b, version 2 at, nan; corr's NONE dtype stays in C)",
+     "estimator": "ClaytonCopula",
+     "construct": [{"param": "theta", "kind": "float", "value": 2.0}],
+     "calls": [
+       {"method": "logpdf", "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 2, "data": ["nan", 0.5, 0.25, 0.75]}],
+        "expect": [{"count": 2}, {"at": [0], "nan": true}, {"at": [1], "finite": true}]}
      ]}
   ]
 }
