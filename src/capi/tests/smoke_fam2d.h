@@ -248,18 +248,15 @@ static void fam2d_attributes(const char *est, int64_t state) {
         int64_t r = 0, c = 0, t = -1;
         if (mojolearn_estimator_attribute(est, state, name, NULL, 0, -1, &r, &c, &t) != 0) {
             const char *text = last_error();
-            /* classes_ of a classifier fitted on class codes (as fam2d_fit fits it) is the adapter's own: the core's
-             * stated refusal (core/member_schema_run.mojo SCHEMA_ATTR_LABELS); the labels case of capi_smoke.c
-             * `conformance_case` reads it after a fit on numeric labels */
-            int codes_fit = strcmp(name, "classes_") == 0 &&
-                            strstr(text, "it was fitted on class codes, so its labels are the adapter's own") != NULL;
+            /* (lane fix-round2: classes_ of a classifier fitted on class codes, as fam2d_fit fits it, is served: the
+             * codes 0 .. k-1, core/member_schema_run.mojo SCHEMA_ATTR_LABELS; its refusal is no longer allowed here) */
             /* an attribute Python sets only for other settings (the schema's when_word, lane M-XCL pass 3:
              * SpectralClustering's affinity_matrix_ / n_iter_assign_, SpectralEmbedding's affinity_matrix_ / gamma_
              * for the case's 'nearest_neighbors'): Python's own AttributeError words */
             char absent[160];
             snprintf(absent, sizeof absent, "AttributeError: '%s' object has no attribute '%s'", est, name);
             int not_set = strcmp(text, absent) == 0;
-            CHECK(fam2d_pending(text) || codes_fit || not_set, "%s.%s refused: %s", est, name, text);
+            CHECK(fam2d_pending(text) || not_set, "%s.%s refused: %s", est, name, text);
             printf("capi_smoke: fam2d %s.%s not read: %s\n", est, name, text);
             continue;
         }

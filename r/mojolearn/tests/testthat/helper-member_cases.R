@@ -222,10 +222,29 @@ mc_dtype_exact <- c("C64" = FALSE, "C128" = FALSE, "TEXT" = TRUE, "BOOL" = TRUE)
 # an answer of several outputs: a named list (not a data frame, not a model)
 mc_is_outputs <- function(v) is.list(v) && !is.null(names(v)) && !is.data.frame(v) && !inherits(v, "mojolearn_model")
 
+mc_is_index <- function(p) nzchar(p) && grepl("^[0-9]+$", p)
+
+# a nested answer's item at `parts` (CONFORMANCE_MEMBER_CASES.md section 5, "Names of nested outputs"): each part keys a
+# named list or indexes a list (0-based; never an element of an atomic vector). list(value = item), or NULL.
+mc_walk <- function(v, parts) {
+  for (p in parts) {  # small-loop(a dotted name's few parts)
+    if (!is.list(v) || is.data.frame(v) || inherits(v, "mojolearn_model")) return(NULL)
+    if (!is.null(names(v)) && p %in% names(v)) {
+      v <- v[[p]]
+    } else if (mc_is_index(p) && as.integer(p) < length(v)) {
+      v <- v[[as.integer(p) + 1L]]
+    } else {
+      return(NULL)
+    }
+  }
+  list(value = v)
+}
+
 # [mc_read, mc_read_quiet] output `name` of slot `s` ("" its one output): a field, or NULL with the reason recorded
 # (`quiet`: nothing recorded, the `absent` check). An output the adapter answers as NULL is absent.
 mc_read <- function(c, s, name, quiet = FALSE) {
   fail <- function(msg) if (quiet) NULL else mc_fail(c, msg)
+  parts <- if (nzchar(name)) strsplit(name, ".", fixed = TRUE)[[1L]] else character(0)
   if (identical(s$kind, "answer")) {
     v <- s$value
     if (mc_is_outputs(v)) {
@@ -235,9 +254,20 @@ mc_read <- function(c, s, name, quiet = FALSE) {
                             paste(names(v), collapse = ", "))))
       }
       if (name %in% names(v) && !is.null(v[[name]])) return(mc_field(v[[name]]))
+      # a dotted name ("<output>.<j>"): the output's nested items (CONFORMANCE_MEMBER_CASES.md section 5)
+      if (length(parts) > 1L && parts[[1L]] %in% names(v)) {
+        w <- mc_walk(v[[parts[[1L]]]], parts[-1L])
+        if (!is.null(w)) return(mc_field(w$value))
+      }
       return(fail(sprintf("no output %s (the call answers %s)", name, paste(names(v), collapse = ", "))))
     }
     if (is.null(v)) return(fail(sprintf("the call answers no output %s", if (nzchar(name)) name else "(its one)")))
+    if (length(parts) > 1L || mc_is_index(name)) {
+      # one output answered as itself: "<output>.<j>" walks from its items; "<j>..." (a RESULT read of one value: an
+      # attribute's list, `result`) from its root
+      w <- mc_walk(v, if (mc_is_index(parts[[1L]])) parts else parts[-1L])
+      if (!is.null(w)) return(mc_field(w$value))
+    }
     return(mc_field(v))
   }
   if (identical(s$kind, "fields")) {

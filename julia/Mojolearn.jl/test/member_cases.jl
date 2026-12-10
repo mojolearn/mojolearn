@@ -202,6 +202,30 @@ mc_outputs(s::McAnswer) = s.value isa NamedTuple ? s.value : nothing
 mc_outputs(s::McResult) = s.value
 mc_outputs(s) = nothing
 
+mc_is_index(p::AbstractString) = !isempty(p) && all(isdigit, p)
+
+# a nested answer's item at `parts` (CONFORMANCE_MEMBER_CASES.md section 5, "Names of nested outputs"): each part keys a
+# mapping or indexes a list / tuple of values (0-based; never an element of a numeric array). Some(item), or nothing.
+function mc_walk(v, parts)
+    for p in parts  # small-loop(a dotted name's few parts)
+        if v isa AbstractDict
+            k = haskey(v, p) ? p : haskey(v, String(p)) ? String(p) : haskey(v, Symbol(p)) ? Symbol(p) : nothing
+            k === nothing && return nothing
+            v = v[k]
+        elseif v isa NamedTuple
+            haskey(v, Symbol(p)) || return nothing
+            v = getproperty(v, Symbol(p))
+        elseif (v isa Tuple || (v isa AbstractVector && !(v isa AbstractArray{<:Number}))) && mc_is_index(p)
+            i = parse(Int, p) + 1
+            i <= length(v) || return nothing
+            v = v[i]
+        else
+            return nothing
+        end
+    end
+    return Some(v)
+end
+
 # [mc_read, mc_read_quiet] output `name` of slot `s` ("" its one output): a McField, or nothing with the reason recorded
 # (`quiet`: nothing recorded, the `absent` check). A method's answer of several outputs is a NamedTuple (by name); an
 # answer of one output is that output ("", its manifest name and "value" read it, as the C runner's one public field
@@ -210,6 +234,7 @@ function mc_read(c::McCase, s, name::AbstractString; quiet::Bool = false)
     fail(msg) = quiet ? nothing : mc_fail(c, msg)
     if s isa McAnswer || s isa McResult
         v = mc_outputs(s)
+        parts = split(name, '.')
         if v !== nothing
             if isempty(name)
                 length(v) == 1 && return v[1] === nothing ? fail("the call answers no output") : mc_field(v[1])
@@ -217,9 +242,20 @@ function mc_read(c::McCase, s, name::AbstractString; quiet::Bool = false)
             end
             haskey(v, Symbol(name)) && getproperty(v, Symbol(name)) !== nothing &&
                 return mc_field(getproperty(v, Symbol(name)))
+            # a dotted name ("<output>.<j>"): the output's nested items (CONFORMANCE_MEMBER_CASES.md section 5)
+            if length(parts) > 1 && haskey(v, Symbol(parts[1]))
+                w = mc_walk(getproperty(v, Symbol(parts[1])), parts[2:end])
+                w === nothing || return mc_field(something(w))
+            end
             return fail("no output $name (the call answers $(join(keys(v), ", ")))")
         end
         s.value === nothing && return fail("the call answers no output $(isempty(name) ? "(its one)" : name)")
+        if length(parts) > 1 || mc_is_index(name)
+            # one output answered as itself: "<output>.<j>" walks from its items; "<j>..." (a RESULT read of one
+            # value: an attribute's list, `result`) from its root
+            w = mc_walk(s.value, mc_is_index(parts[1]) ? parts : parts[2:end])
+            w === nothing || return mc_field(something(w))
+        end
         return mc_field(s.value)
     elseif s isa McFields
         i = isempty(name) ? 1 : findfirst(==(name), s.names)

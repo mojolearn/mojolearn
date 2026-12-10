@@ -83,7 +83,7 @@ from core.function_call import (
     # lane thin5-core (D3): a tail_of output's shape; a dict of arrays' per-key call (its keys' test)
     function_output_tail, function_per_key_given,
     # the call's lists and TEXT labels for the sizes too (lane AUDIT-W2-CAPI; W2-CORE's names)
-    function_admit_lists, function_bind_lists, function_text_labels, FUNCTION_DTYPE_LABELS,
+    function_admit_lists, function_bind_lists, function_text_labels, FUNCTION_DTYPE_LABELS, FUNCTION_DTYPE_TEXT,
     function_list_none_items,  # lane core11 (py-thin R7)
     # interface version 14 (lane wire5-core): a strided descriptor's shape for the sizing question
     function_has_strided, function_strided_shapes,
@@ -93,6 +93,7 @@ from core.function_call import (
     FUNCTION_OUTPUT_SCALAR, FUNCTION_TEXT_BOOL,
 )
 from core.member_abi import MEMBER_I32
+from core.member_labels import MEMBER_LABELS_TEXT  # audit fix-round2: TEXT labels given as a value, sized as TEXT
 from core.member_abi import MEMBER_BOOL  # lane thin6-core (item 1)
 from core.member_schema_types import SCHEMA_VALUE_TEXT
 # THE GENERATED TABLE (tools/ops/gen_function_schema.py; docs/plans/C_LIBRARY_PASS3_SPEC.md 4.5)
@@ -305,7 +306,11 @@ def _text_label_views(plan: FunctionPlan, keys: List[String], values: List[Schem
                 if bytes[b] == 31:
                     n += 1
         all_keys.append(keys[k].copy())
-        all_arrays.append(FunctionView(0, n, 0, MEMBER_I32))
+        # audit fix-round2: a labels array that also takes TEXT is lent the TEXT values by the call
+        # (`function_text_labels_split`), so its size answers in that dtype (an output whose dtype follows the labels,
+        # graph's clusters, is TEXT); any other gets the int32 codes. One compare per such value
+        var lent = MEMBER_LABELS_TEXT if (lay.arrays[labels_at].dtypes & FUNCTION_DTYPE_TEXT) != 0 else MEMBER_I32
+        all_arrays.append(FunctionView(0, n, 0, lent))
 
 
 def _function_sizes_of(plan: FunctionPlanPtr, keys: List[String], values: List[SchemaValue],
