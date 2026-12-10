@@ -215,6 +215,23 @@ if [ "$PACK" = 1 ]; then
         else PACK_RESULT="red: pack: $(tail -n 3 "$RES/logs/pack.log" | tr '\n' ' ' | cut -c1-200)"; fi
     fi
 fi
+# THE ADAPTERS' OWN TESTS over the CPU library this job built (lane cicd-eval, 2026-12-10: no gate ran them; seven of
+# nine failed on first contact): tools/ops/adapter_tests_job.sh, every adapter at once, results under adapters/.
+# CAPI_ADAPTER_TESTS=0 skips them. They REPORT: their verdict is its own SUMMARY line and does not change this job's
+# result until CAPI_ADAPTER_BLOCKING=1 (passed as AT_BLOCKING; the script's header says when that flips).
+ADAPTER_RESULT="not run (CAPI_ADAPTER_TESTS=0)"
+if [ "${CAPI_ADAPTER_TESTS:-1}" = 1 ]; then
+    if [ "$(cat "$RES/rc/capi-host-identical" 2> /dev/null)" = 0 ]; then
+        MOJOLEARN_RESULTS_DIR="$RES/adapters" AT_LIB_DIR="$PWD/build/capi" AT_RUNTIME_LIB_DIR="$ENV_DIR/lib" \
+            AT_BLOCKING="${CAPI_ADAPTER_BLOCKING:-0}" bash tools/ops/adapter_tests_job.sh > "$RES/logs/adapter-tests.log" 2>&1
+        arc=$?
+        ADAPTER_RESULT="$(sed -n 3p "$RES/adapters/SUMMARY.md" 2> /dev/null); $(sed -n 4p "$RES/adapters/SUMMARY.md" 2> /dev/null) (rc $arc; adapters/SUMMARY.md)"
+        [ "${CAPI_ADAPTER_BLOCKING:-0}" = 1 ] && [ "$arc" != 0 ] && { FAILED=$(( FAILED + 1 )); LINES+=("- adapter tests: $ADAPTER_RESULT"); }
+    else
+        ADAPTER_RESULT="not run: the CPU library (capi-host-identical) was not built"
+    fi
+fi
+printf '%s\n' 'adapters/SUMMARY.md' 'adapters/logs/*' >> "$RES/persist-keep.txt"
 WALL=$(( $(date +%s) - START ))
 BUSY=$(busy_of "$RES/busy_cores.txt")
 RESULT=green
@@ -229,6 +246,7 @@ case "$PACK_RESULT" in red:*) RESULT="red: $PACK_RESULT" ;; esac
     if [ "$FAILED" = 0 ] && [ "$NOTRUN" = 0 ]; then echo "verdict compile: green ($BUILT)"
     else echo "verdict compile: red: $FAILED failed, $NOTRUN not run of ${#UNITS[@]}"; fi
     echo "wheels: $PACK_RESULT"
+    echo "adapter tests: $ADAPTER_RESULT"
     echo
     printf '%s\n' "${LINES[@]}"
     echo
