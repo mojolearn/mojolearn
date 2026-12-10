@@ -94,7 +94,10 @@
     if (length(problems) > 0L) fields$problems <- problems
     msg <- substring(msg, 1L, at - 1L)
   }
-  word <- regmatches(msg, regexpr("^[A-Z][A-Za-z0-9]*(Error|Exception|Warning|Interrupt)(?=: )", msg, perl = TRUE))
+  # (lane thin9-g2, core9 "FOR THE LANGUAGE LANES": every refusal of the core starts with its class word, the core's
+  # own when it named none: the word is taken as it is, whatever it ends in (UnsupportedModel, StopIteration, ...);
+  # was: only a word ending Error / Exception / Warning / Interrupt, an adapter rule)
+  word <- regmatches(msg, regexpr("^[A-Z][A-Za-z0-9_]*(?=: )", msg, perl = TRUE))
   structure(class = c(word, "mojolearn_error", "error", "condition"), c(list(message = msg, call = NULL), fields))
 }
 
