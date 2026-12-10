@@ -103,7 +103,7 @@ let accuracy = forest.score(x, &y)?;
 
 ## Saving a model
 
-`save_state()` gives the fitted state as plain data (its blocks, the parameters it was made with and, for a
+`to_saved_state()` gives the fitted state as plain data (its blocks, the parameters it was made with and, for a
 classifier, its `classes_`); `restore_state(&saved)` makes the fitted model again. `to_bytes()` / `from_bytes()` carry
 it to another process, on a machine of the same byte order, with a library of the same version.
 
@@ -113,7 +113,7 @@ it to another process, on a machine of the same byte order, with a library of th
 # let data = vec![0f32; 12]; let x = MatrixView::new(&data, 4, 3)?;
 let mut model = KMeans::builder().n_clusters(2).build()?;
 model.fit(x)?;
-let bytes = model.save_state()?.to_bytes()?;
+let bytes = model.to_saved_state()?.to_bytes()?;
 let again = KMeans::restore_state(&SavedState::from_bytes(&bytes)?)?;
 # Ok(()) }
 ```

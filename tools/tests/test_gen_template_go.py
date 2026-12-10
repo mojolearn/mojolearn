@@ -508,3 +508,66 @@ def test_a_nested_constant_is_an_any_tree():
         "var", 'map[string]any{"gpt": []any{nil, "byte", "note"}, "mamba": []any{nil, "", "x"}}')
     assert go_template.const_value({"value": [1, "a", None, 2.5]}) == ("var", '[]any{int64(1), "a", nil, float64(2.5)}')
     assert go_template.const_value({"value": [float("nan"), "a"]}) is None
+
+
+def test_two_core_names_are_told_apart_and_a_core_name_keeps_its_name():
+    # lane left-rust, audit left-rust (the names rule above go_template.MODEL_HELPERS): Python's `forward` of
+    # forward_tensor is its core name, in either manifest order; an accessor beside a method of its name takes "Attr";
+    # a class's own close, save, vendor_used, numeric_mode_used and estimators_ keep the core's name (the runtime's
+    # are Release, ToSavedState, RuntimeVendor, RuntimeNumericMode, AttributeModels)
+    fwd = method("forward", "PREDICT", "rows")
+    tensor = method("forward_tensor", "PREDICT", "rows", python_name="forward")
+    own = [method(n, "PREDICT", "rows") for n in ("close", "save", "vendor_used", "numeric_mode_used")]
+    ate = {"name": "forward_", "dtype": "F64", "rank": 0, "shape": "[]", "doc": "A number."}
+    ests = {"name": "estimators_", "dtype": "F64", "rank": 0, "shape": "[]", "doc": "A number."}
+    for methods in ([method(), fwd, tensor] + own, [method(), tensor, fwd] + own):
+        text = render(manifest([estimator(methods=methods, attributes=[ate, ests])]))[ESTIMATORS]
+        assert "meets" not in text and "// LEFT" not in text
+        assert "func (e *T) Forward(" in text and "func (e *T) ForwardTensor(" in text
+        for go in ("Close", "Save", "VendorUsed", "NumericModeUsed"):
+            assert "func (e *T) %s(" % go in text, go
+        assert "ForwardAttr()" in text and "func (e *T) Estimators()" in text
+        assert "// NAMES: a generated method or accessor keeps the core's name" in text
+
+
+def test_a_core_name_meeting_a_runtime_member_fails_generation():
+    # audit left-rust (rule 2): never a silent rename, never a LEFT line: generation fails, naming both sides (a
+    # digest_ with an accessor meets the *Model's Digest: CausalLM's, once text attributes have accessors)
+    import pytest
+    for e in (estimator(methods=[method(), method("release", "PREDICT", "rows")]),
+              estimator(attributes=[{"name": "digest_", "dtype": "F64", "rank": 0, "shape": "[]",
+                                     "doc": "A number."}])):
+        with pytest.raises(go_template.NameClash, match="the runtime's own member"):
+            render(manifest([e]))
+
+
+def test_an_attribute_named_model_takes_the_suffix():
+    # audit left-rust (rule 4): the embedded field Model is Go's word, not the runtime's to rename
+    model = {"name": "model_", "dtype": "F64", "rank": 0, "shape": "[]", "doc": "A number."}
+    text = render(manifest([estimator(attributes=[model])]))[ESTIMATORS]
+    assert "ModelAttr()" in text and "// LEFT" not in text
+
+
+def test_python_def_of_the_types_own_name_is_its_new():
+    # lane left-rust: the core's make_scorer is Go's type MakeScorer; Python's function is its New (was LEFT: the
+    # alias met the type)
+    text = render(manifest([estimator("make_scorer", python_def="make_scorer", role="spec", methods=[])]))[ESTIMATORS]
+    assert "// LEFT" not in text
+    assert "type MakeScorer struct" in text and "func MakeScorer(" not in text
+    assert "// MakeScorer is Python's make_scorer(...): NewMakeScorer." in text
+
+
+def test_a_private_core_class_is_its_pascal():
+    # lane left-rust: _IterableCV (Python keeps it private) is Go's IterableCV, its doc naming the core name
+    text = render(manifest([estimator("_IterableCV")]))[ESTIMATORS]
+    assert "// LEFT" not in text and "type IterableCV struct" in text and "`_IterableCV`" in text
+
+
+def test_y_then_x_and_a_keyword_only_x():
+    # lane left-rust: Python's (y, X, treatment) order is Go's (y, x); econml's fit(Y, T, *, X=None) takes x after y
+    ys = [x_input(), {"name": "y", "dtype": "F32", "shape": "[n]", "optional": False, "class_codes": False,
+                      "labels": False}]
+    att = method("estimate_att", "PREDICT", "rows", inputs=ys, positional=["y", "X", "treatment"])
+    assert go_template.go_positional(plan.method_plan(att)) == ["y", "x"]
+    dr = method(inputs=[x_input(optional=True), ys[1]], positional=["y", "T"])
+    assert go_template.go_positional(plan.method_plan(dr)) == ["y", "x"]
