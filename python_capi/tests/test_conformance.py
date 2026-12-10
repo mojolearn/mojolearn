@@ -7,6 +7,7 @@ keyword, labels (numeric and text) through the core, a target axis, the fitted d
 rules; and every MEMBER CASE (M records) through the one fixed interpreter at the end of this file.
 
 One test per case: independent, no shared state (pytest -n <cores>)."""
+import inspect
 import json
 import math
 import os
@@ -46,8 +47,8 @@ _UNREPLAYED_RULES = {
     "STL": "its fit answers a DecomposeResult, the runner reads the fitted estimator",
     "WaveletPacket": "its constructor takes the data and fits (construct_input), the runner calls fit",
 }
-#: python_template.py `case_lines` (input_names "X"): a fit taking X column by column, its column count
-_X_COLUMNS = {"NonlinearMixedEffects": 2}
+#: (lane fix-py-conf: `_X_COLUMNS`, {"NonlinearMixedEffects": 2}, deleted: a fit taking X column by column is read
+#: from the manifest's "input_names" by `python_inputs`, for every class and method)
 _TRUE_WORDS, _FALSE_WORDS = {"true", "1", "yes"}, {"false", "0", "no"}
 _NUMBER_WORDS = {"inf": math.inf, "+inf": math.inf, "-inf": -math.inf, "nan": math.nan}
 #: the record kinds this runner reads (tools/ops/conformance_cases.py KINDS); any other kind is an error
@@ -214,7 +215,7 @@ def _case(e):
                         "on_gpu": dev["on_gpu"]["text"]} if dev else None),
             "mode": {"param": md["param"], "stage": md["stage"], "on_fast": md["on_fast"]["text"]} if md else None,
             "fit_form": _FIT_FORM_WORDS.get(form, str(form)) if isinstance(form, int) else str(form),
-            "gpu_only": bool(e.get("gpu_only")), "x_columns": _X_COLUMNS.get(e["name"], 0)}
+            "gpu_only": bool(e.get("gpu_only"))}
 
 
 def _load_cases():
@@ -292,6 +293,108 @@ def fixture_x(name):
 
 def estimator_class(name):
     return getattr(gen, name)
+
+
+# ---- the manifest's Python forms (lane fix-py-conf, 2026-12-10). A case names a method's inputs by the C interface's
+# words (X, y, sample_weight: the x / y / weights descriptors); the generated Python method names them as the manifest's
+# "input_names" say (Cholesky.fit(A), the meta-learners' Y, the survival fitters' durations, NonlinearMixedEffects's X
+# as ID, TIME), takes some at construction ("construct_input": WaveletPacket(data), BatchFeed(batches)), takes a ragged
+# y as its items ("python_ragged": MultiLabelBinarizer.fit(y) of label sets, the C's counts X and values y), and
+# offers some methods under Python's own name ("python_name": call -> __call__). The runner reads those rules from the
+# manifest the generated code is made from (src/capi/mojolearn_api.json, read once), never per case.
+
+_API_PATH = REPO / "src" / "capi" / "mojolearn_api.json"
+_API = {}
+#: the C input a case array's `to` names (conformance_cases.py: "x" / "y" / "weights" descriptors)
+_TO_INPUT = {"x": "X", "y": "y", "weights": "sample_weight"}
+
+
+def _api():
+    """({estimator: its manifest entry}, {(estimator, method): its method entry}, {function path: its entry}), read
+    once per process."""
+    if not _API:
+        with open(_API_PATH, encoding="utf-8") as f:
+            api = json.load(f)
+        estimators, methods = {}, {}
+        for e in api.get("estimators", ()):  # driver-loop: over the manifest's estimators (once)
+            estimators[e["name"]] = e
+            for m in list(e.get("methods", ())) + list(e.get("offered_methods", ())):
+                methods.setdefault((e["name"], m["name"]), m)
+        _API.update(estimators=estimators, methods=methods,
+                    functions={f["path"]: f for f in api.get("functions", ())})
+    return _API
+
+
+def api_method(cls_name, method):
+    """The manifest entry of `cls_name.method` (by the core's method name), or {}."""
+    return _api()["methods"].get((cls_name, method)) or {}
+
+
+def input_python_names(m, name):
+    """python_template.py `input_python_names`: the Python argument name(s) of C input `name` (several: X given column
+    by column)."""
+    given = (m.get("input_names") or {}).get(name)
+    if given is None:
+        return [name]
+    return [given] if isinstance(given, str) else list(given)
+
+
+def python_inputs(m, c_args):
+    """{C input or block key: value} as the Python method's keywords: a ragged input as its items ("python_ragged":
+    the values cut by the counts), X / y / sample_weight under their Python names (several names: X's columns)."""
+    c_args = dict(c_args)
+    for name, spec in (m.get("python_ragged") or {}).items():
+        counts, values = spec.get("counts"), spec.get("values")
+        if counts in c_args and values in c_args:
+            sizes = [int(c) for c in np.ravel(np.asarray(c_args.pop(counts))).tolist()]
+            flat = np.ravel(np.asarray(c_args.pop(values))).tolist()
+            items, start = [], 0
+            for size in sizes:  # driver-loop: over the ragged input's items
+                items.append(flat[start:start + size])
+                start += size
+            c_args[name] = items
+    out = {}
+    for key, v in c_args.items():
+        if key not in ("X", "y", "sample_weight"):
+            out[key] = v
+            continue
+        names = input_python_names(m, key)
+        if len(names) == 1:
+            out[names[0]] = v
+            continue
+        cols = np.asarray(v)
+        for j, n in enumerate(names):  # driver-loop: over the columns Python takes one by one
+            out[n] = cols[:, j] if cols.ndim == 2 else cols
+    return out
+
+
+def absent_as_none(fn, given):
+    """The required parameters of `fn` the case does not give, as None: the C passes NULL / no value for what a case
+    does not give (a refusal case's column check, a fit whose X is optional in the core), and None is Python's form of
+    it."""
+    try:
+        sig = inspect.signature(fn)
+    except (TypeError, ValueError):
+        return {}
+    return {p.name: None for p in sig.parameters.values()
+            if p.default is p.empty and p.name not in given and p.kind in (p.POSITIONAL_OR_KEYWORD, p.KEYWORD_ONLY)}
+
+
+def call_with_star(fn, kwargs, star):
+    """fn called with kwargs, the list under `star` (a variadic block array: Program.run(*arrays)) given positionally
+    after the positional parameters before it."""
+    if star is None or star not in kwargs:
+        return fn(**kwargs)
+    kwargs = dict(kwargs)
+    items = kwargs.pop(star)
+    items = list(items) if isinstance(items, list) else [items]
+    lead = []
+    for p in inspect.signature(fn).parameters.values():  # driver-loop: over the method's parameters
+        if p.kind == p.VAR_POSITIONAL:
+            break
+        if p.kind == p.POSITIONAL_OR_KEYWORD and p.name in kwargs:
+            lead.append(kwargs.pop(p.name))
+    return fn(*lead, *items, **kwargs)
 
 
 def case_y(name, fx):
@@ -389,11 +492,12 @@ def fit_case(model, X, y, **kw):
     if form == "label_counts":
         X = np.ones((np.asarray(X).shape[0], 1))
     X = as_x(model._FIT, X)
-    xs = (X,)
-    if case and case.get("x_columns"):
-        # a fit taking X column by column (input_names: NonlinearMixedEffects.fit(ID, TIME, DV))
-        xs = tuple(np.asarray(X)[:, j] for j in range(case["x_columns"]))
-    return model.fit(*xs, **kw) if y is None else model.fit(*xs, y, **kw)
+    # lane fix-py-conf: X and y under the fit's Python names (`python_inputs`: NonlinearMixedEffects.fit(ID, TIME, DV)
+    # column by column; the causal learners' fit(X, treatment, y) / fit(X, T, Y), where a positional y landed on the
+    # treatment: "got multiple values for argument 'T'"; MultiLabelBinarizer.fit(y) of label sets, its ragged form)
+    c_args = {"X": X} if y is None else {"X": X, "y": y}
+    m = api_method(model._NAME, model._FIT.name.decode())
+    return model.fit(**python_inputs(m, c_args), **kw)
 
 
 def as_x(slot, X):
