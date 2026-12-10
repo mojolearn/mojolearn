@@ -834,9 +834,11 @@ held_params <- function(model) if (is.null(model$held)) NULL else model$held$par
          call. = FALSE)
   }
   X <- given[["X"]]
-  y <- given[["y"]]
   sample_weight <- given[["sample_weight"]]
-  given[intersect(names(given), c("X", "y", "sample_weight"))] <- NULL
+  # (lane mlb-fix: y is taken as the call's y after the declared arrays, below: a method whose array is named "y" (THE
+  # LABEL SETS, MultiLabelBinarizer: one block entry "y" per sample) has its value in the block. Was: taken here
+  # first, so the sets went as one y and the block was empty)
+  given[intersect(names(given), c("X", "sample_weight"))] <- NULL
   steps <- 0
   # thin4-g2 (thin3-core row 31, core/member_call_forms.mojo member_call_ragged): a RAGGED X (lm1 G4: a list of texts,
   # byte strings or id vectors) is the array block's entries named "X", one vector per item (raw bytes "u8", or ids as
@@ -865,8 +867,6 @@ held_params <- function(model) if (is.null(model$held)) NULL else model$held$par
     X <- x3$X
     steps <- x3$steps
   }
-  # (thin4-g2: no y is int64-tagged any more: the ragged X's lengths were the only one)
-  if (!is.null(y)) y <- .ml_y(y)
   if (!is.null(sample_weight)) sample_weight <- .check_vector(sample_weight, "sample_weight")
   # the array block: the declared arrays in order (an absent optional one is not given), a variadic list last; an
   # "arrays_named" list keeps the caller's names (a ragged X's items first, each keyed "X")
@@ -907,6 +907,11 @@ held_params <- function(model) if (is.null(model$held)) NULL else model$held$par
       arrays <- c(arrays, list(.ml_rich_array(v, a$dtypes)))
     }
   }
+  # the call's y: what the declared arrays left (lane mlb-fix: moved here from before the block)
+  # (thin4-g2: no y is int64-tagged any more: the ragged X's lengths were the only one)
+  y <- given[["y"]]
+  given[["y"]] <- NULL
+  if (!is.null(y)) y <- .ml_y(y)
   kw <- NULL
   if (length(given) > 0L) {
     v <- .ml_values(model$estimator, given, if (is.null(meth$params)) character(0) else meth$params,
