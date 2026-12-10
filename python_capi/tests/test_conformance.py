@@ -651,6 +651,11 @@ def test_labels_go_to_the_core_as_they_are(case):
         assert np.asarray(model.classes_).tolist() == [0, 10]
         if isinstance(model.classes_, np.ndarray):
             assert model.classes_.dtype == labels.dtype
+        else:
+            # (audit fix-py-conf: a list's items keep the labels' kind, integers for integer labels, floats for floats;
+            # the list form was left unchecked, where 10.0 == 10 would pass)
+            kind = (int, np.integer) if labels.dtype.kind in "iu" else (float, np.floating)
+            assert all(isinstance(c, kind) and not isinstance(c, bool) for c in model.classes_), model.classes_
         p = model.predict(X)
         assert p.dtype == labels.dtype
         assert set(np.unique(p).tolist()) <= {0, 10}
