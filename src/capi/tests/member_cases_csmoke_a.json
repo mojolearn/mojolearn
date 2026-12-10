@@ -3020,6 +3020,30 @@
        {"get_param": "C", "on": "$p", "expect": [{"of": "number", "values": [4.0]}]},
        {"make": {"framework": "parsnip", "model": "linear_reg", "mode": "regression", "construct": [{"param": "mixture", "kind": "float", "value": 0.3}]}, "as": "$q",
         "refusal": {"contains": "needs a penalty"}}
+     ]},
+    {"name": "cases2_causal_propensity_increases", "fixture": "capi/tests/smoke_causal.h:356-382 (7346f9a9e9) csl_propensity: LogisticRegressionPropensityModel(clip_bounds [0.2, 0.8]) fitted on x = 0..7 (float32), t = [0,0,1,0,1,0,1,1] (float64): the score increases with x, p[0] < p[7] (lane cases2, version 2 at / less_than / ref_at; the same predict made twice to name the first)",
+     "estimator": "LogisticRegressionPropensityModel",
+     "construct": [{"param": "clip_bounds", "kind": "numbers", "value": [0.2, 0.8]}],
+     "calls": [
+       {"method": "fit", "classes": 0, "arrays": [{"key": "X", "dtype": "F32", "rows": 8, "cols": 1, "data": [0, 1, 2, 3, 4, 5, 6, 7]},
+                                    {"key": "y", "dtype": "F64", "rows": 8, "cols": 0, "data": [0, 0, 1, 0, 1, 0, 1, 1]}]},
+       {"method": "predict", "as": "$p", "arrays": [{"key": "X", "dtype": "F32", "rows": 8, "cols": 1, "data": [0, 1, 2, 3, 4, 5, 6, 7]}]},
+       {"method": "predict", "arrays": [{"key": "X", "dtype": "F32", "rows": 8, "cols": 1, "data": [0, 1, 2, 3, 4, 5, 6, 7]}],
+        "expect": [{"of": "p", "count": 8}, {"of": "p", "at": [0], "less_than": "$p.p", "ref_at": [7]}]}
+     ]},
+    {"name": "cases2_causal_ipw_propensity_models", "fixture": "capi/tests/smoke_causal.h:384-441 (7346f9a9e9) csl_ipw: IPWEstimator(propensity_model = a LinearRegression state) is made (Python takes it) and its fit refuses it in the door's words (bindings/causal_unpack.mojo logit_spec); IPWEstimator(propensity_model = a LogisticRegression(C=0.5) state) fits x = i mod 4, y = i + 2 t, t alternating: effect_ finite, the propensity model's n_iter_ >= 1 (lane cases2, version 2 construct ref)",
+     "calls": [
+       {"make": {"estimator": "LinearRegression"}, "as": "$lin"},
+       {"make": {"estimator": "IPWEstimator", "construct": [{"param": "propensity_model", "ref": "$lin"}]}, "as": "$bad"},
+       {"method": "fit", "on": "$bad", "classes": 0, "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0, 1, 2, 3]}, {"key": "y", "dtype": "F64", "rows": 4, "cols": 0, "data": [1, 3, 2, 6]}],
+        "values": [{"key": "treatment", "kind": "numbers", "tuple": [0, 1, 0, 1]}],
+        "refusal": {"text": "TypeError: IPWEstimator: propensity_model must be None, a mojolearn LogisticRegression or a mojolearn LogisticRegressionPropensityModel; a causal fit runs no other estimator (got LinearRegression)"}},
+       {"make": {"estimator": "LogisticRegression", "construct": [{"param": "C", "kind": "float", "value": 0.5}]}, "as": "$lr"},
+       {"make": {"estimator": "IPWEstimator", "construct": [{"param": "propensity_model", "ref": "$lr"}]}, "as": "$ipw"},
+       {"method": "fit", "on": "$ipw", "classes": 0, "arrays": [{"key": "X", "dtype": "F32", "rows": 8, "cols": 1, "data": [0, 1, 2, 3, 0, 1, 2, 3]}, {"key": "y", "dtype": "F64", "rows": 8, "cols": 0, "data": [0, 3, 2, 5, 4, 7, 6, 9]}],
+        "values": [{"key": "treatment", "kind": "numbers", "tuple": [0, 1, 0, 1, 0, 1, 0, 1]}]},
+       {"attribute": "effect_", "on": "$ipw", "expect": [{"finite": true}]},
+       {"attribute": "n_iter_", "on": "$ipw", "expect": [{"range": [1, "inf"]}]}
      ]}
   ]
 }
