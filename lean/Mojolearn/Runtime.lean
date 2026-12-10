@@ -411,9 +411,16 @@ opaque constructWith (name : @& String) (values : @& Kwargs) (data : @& Option N
 def construct (name : String) (values : Kwargs) (data : Option NDArray) : IO Estimator :=
   constructWith name values data #[] .none "" 0
 
+/-- ONE METHOD CALL; `classes` (lane thin8-g3): a fit's `y` given as class codes `0 .. classes-1` with their count (the C
+form's `classes` word), 0 for `y` as you hold it (the core routes it: labels encoded, targets cast). -/
 @[extern "ml_lean_call"]
-opaque call (e : @& Estimator) (slot : UInt32) (method : @& String) (X y w : @& Option NDArray)
-    (kwargs : @& Kwargs) : IO Value
+opaque callClasses (e : @& Estimator) (slot : UInt32) (method : @& String) (X y w : @& Option NDArray)
+    (kwargs : @& Kwargs) (classes : UInt32) : IO Value
+
+/-- ONE METHOD CALL of a generated slot (`noSlot`: by name), `y` as you hold it. -/
+@[inline] def call (e : Estimator) (slot : UInt32) (method : String) (X y w : Option NDArray) (kwargs : Kwargs) :
+    IO Value :=
+  callClasses e slot method X y w kwargs 0
 
 /-- THE RICH CALL (the neural surface's typed admissions): X in its form (`xForm` 0 as any method's, 1 bytes, 2 token
 ids, 3 ragged: the items `xItems`, each as it is, the core joins them), y, sample weights, the keywords, the array
@@ -751,16 +758,18 @@ construction's named arrays, `block`): the dynamic form of the generated constru
 def make (name : String) (args : Kwargs := #[]) (block : Array (String × NDArray) := #[]) : IO Estimator :=
   Runtime.constructWith name args Option.none block .none "" 0
 
-/-- Fits on `X` (and `y`, `sampleWeight` where the estimator takes them): the dynamic form of the generated `fit`. -/
+/-- Fits on `X` (and `y`, `sampleWeight` where the estimator takes them): the dynamic form of the generated `fit`.
+`classes`: `y` given as class codes `0 .. classes-1` with their count (the C library's form); 0 (the default) for `y`
+as you hold it. -/
 def fit (e : Estimator) (X : NDArray) (y : Option NDArray := Option.none) (sampleWeight : Option NDArray := Option.none)
-    (kwargs : Kwargs := #[]) : IO Unit := do
-  let _ ← Runtime.call e Runtime.noSlot "fit" (some X) y sampleWeight kwargs
+    (kwargs : Kwargs := #[]) (classes : Nat := 0) : IO Unit := do
+  let _ ← Runtime.callClasses e Runtime.noSlot "fit" (some X) y sampleWeight kwargs classes.toUInt32
 
 /-- Calls method `method` by its Python name (`predict`, `transform`, `fit_transform`, ...): the dynamic form of the
-generated methods. -/
+generated methods. `classes`: a fit's `y` as class codes with their count, as `fit`'s. -/
 def call (e : Estimator) (method : String) (X : Option NDArray := Option.none) (y : Option NDArray := Option.none)
-    (sampleWeight : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call e Runtime.noSlot method X y sampleWeight kwargs
+    (sampleWeight : Option NDArray := Option.none) (kwargs : Kwargs := #[]) (classes : Nat := 0) : IO Value :=
+  Runtime.callClasses e Runtime.noSlot method X y sampleWeight kwargs classes.toUInt32
 
 /-- A fitted attribute by its Python name (`coef_`); `result` for an attribute the core answers as a result (a
 search's `cv_results_`). -/
@@ -778,17 +787,11 @@ def getParam (e : Estimator) (key : String) : IO Value := Runtime.getParam e key
 here after a step; do not share them with other code meanwhile. -/
 def held (e : Estimator) : IO (Array NDArray) := Runtime.held e
 
-/-- scikit-learn's `get_params(deep)`: every key the core lists with its value; a key whose value the model was not
-given (a loaded model's nested estimator) is left out. -/
+/-- scikit-learn's `get_params(deep)`: every key the core lists with its value. (Lane thin8-g3: the core lists only the
+keys it answers, and a value this model was not given is the core's, so no key is caught and left out here.) -/
 def getParams (e : Estimator) (deep : Bool := true) : IO (Array (String × Value)) := do
   let names ← Runtime.paramNames e (if deep then 1 else 0)
-  let mut out := #[]
-  for k in names do
-    try
-      out := out.push (k, ← Runtime.getParam e k)
-    catch err =>
-      unless (toString err).startsWith "mojolearn (Lean adapter): get_param(" do throw err
-  return out
+  names.mapM fun k => do return (k, ← Runtime.getParam e k)
 
 /-- scikit-learn's `clone`: a new unfitted model with the same parameters. -/
 def clone (e : Estimator) : IO Estimator := Runtime.clone e
