@@ -98,8 +98,10 @@ PROTOCOLS = {"len": "__len__", "iter": "__iter__", "getitem": "__getitem__", "ca
 # (lane py-thin, core10 M12: "none_when_result" left this list: the core answers that output absent; "result_word"
 # stays, the word Python does not return)
 FUNCTION_OUTPUT_FORMS = ("split_ends", "state_family", "python_in", "result_word", "optional", "given_param",
-                         "handle_family", "text", "python_namedtuple")
-FUNCTION_FORMS = ("python_zip", "python_bunch")
+                         "handle_family", "text", "python_namedtuple",
+                         "python_hidden")  # (lane owed-py: an output Python's answer leaves out, solve's singular)
+#: (lane owed-py: "python_kept", a tuple of outputs keeping the call's RESULT: lu_factor's pair)
+FUNCTION_FORMS = ("python_zip", "python_bunch", "python_kept")
 # the operations whose call passes y (capi/mojolearn_core.h ABI 10: SCORE's y; a TRANSFORM's labels; a label
 # transformer's methods of y)
 Y_OPS = ("FIT", "PARTIAL_FIT", "SCORE", "TRANSFORM", "INVERSE_TRANSFORM")
@@ -3056,7 +3058,12 @@ def function_lines(f, def_name=None):
     else:
         extra_sizes = ()
     sparse_outputs = tuple(o["name"] for o in f["outputs"] if o.get("sparse"))
+    # lane owed-py (manifest output "entry_omits"): the outputs the entry writes for some calls only; the runtime reads
+    # the RESULT's "@present" for them (once per call of such a function) and refuses any other field the RESULT lacks
+    omits = tuple(o["name"] for o in f["outputs"] if o.get("entry_omits"))
     extra = []
+    if omits:
+        extra.append("omits=%s" % py_value(omits))
     if lists:
         extra.append("lists=%s" % py_value(lists))
     if list_outputs:
@@ -3148,6 +3155,9 @@ def function_lines(f, def_name=None):
         returned = ("a list: for each array its %s, in order%s" % (
             ", ".join(o["name"] for o in per),
             "; one array gives its result alone" if any(o.get("one_item_itself") for o in per) else ""))
+    elif isinstance(f.get("python_kept"), dict):
+        # lane owed-py
+        returned = "the tuple (%s), the other outputs its attributes" % ", ".join(f["python_kept"]["tuple"])
     elif len(f["outputs"]) == 1:
         returned = "its output"
     elif f.get("result_object"):
@@ -3158,6 +3168,14 @@ def function_lines(f, def_name=None):
     # lane adapters-thin (row 6; plan.tree_filled): digest's one argument: a numeric array goes as it is, any other value
     # as ONE TREE of it (the core writes its structure text) and the arrays inside it as the items list
     pre = list(kw_pre)
+    pu = f.get("python_unpack") if isinstance(f.get("python_unpack"), dict) else None
+    if pu:
+        # lane owed-py (the manifest's "python_unpack"; the old package's lu_solve((lu, piv), b)): a plain tuple or list
+        # given as the param (by exact type: no hook of a caller's class runs) is its items as these arrays, the param
+        # then None; Python's own unpacking refuses a wrong length in its words. Anything else goes as the value (a kept
+        # pair: its RESULT handle, runtime `_function_call`). Layout only
+        pre.append("    if type(%s) is tuple or type(%s) is list:" % (pu["param"], pu["param"]))
+        pre.append("        (%s), %s = %s, None" % (", ".join(pu["arrays"]), pu["param"], pu["param"]))
     tf = f.get("tree_filled")
     if tf:
         source, structure, items = tf
