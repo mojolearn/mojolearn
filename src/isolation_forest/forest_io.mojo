@@ -33,6 +33,7 @@ from isolation_forest.impl.isolation_forest import (
     compute_c_normalization,
 )
 from core.neural_context import process_ctx
+from core.driver_device_ctx import driver_kept_ctx
 from isolation_forest.estimator import IsolationForestEstimator, IFResidentEntry, IFResidentKey, _DEVCTX_SLOT
 
 #: `IFResidentKey.max_samples_mode` of an imported forest: no fitted key
@@ -181,7 +182,10 @@ def if_forest_export(ctx: DeviceContext, model: IsolationForestModel, words: IFF
     else:
         for s in range(len(model.shards)):  # driver-loop: over tree-shard owners (devices)
             ref shard = model.shards[s]
-            _export_part(shard.ctx, shard.node_feature, shard.node_threshold, shard.node_left, shard.node_right,
+            # the calling record's context of the shard's device (lane driver-ctx2, core/driver_device_ctx.mojo
+            # KEPT CONTEXTS): the shard's own when this thread holds the record it was opened under
+            _export_part(driver_kept_ctx(shard.key, shard.ctx), shard.node_feature, shard.node_threshold,
+                         shard.node_left, shard.node_right,
                          shard.global_tree_offsets, shard.first, shard.count, prefix, words)
     _ = prefix^
 

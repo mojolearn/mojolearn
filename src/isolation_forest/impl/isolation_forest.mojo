@@ -69,6 +69,7 @@ from core.identity_trace import IdentityTrace
 from core.fit_loop_clock import FitLoop, fit_loop_start, fit_loop_stop
 from core.fold_x_device import fold_x_fill
 from core.multi_gpu import transfer_bytes
+from core.driver_device_ctx import DriverKey, driver_kept_ctx
 from core.host_finite_scan import host_all_finite_f32
 from isolation_forest.impl.rng.xorwow import (
     XorwowTables,
@@ -179,6 +180,9 @@ struct IFModelShard(Movable):
     var count: Int
     var tree_n_nodes_host: List[Int32]
     var tree_max_depth_host: List[Int32]
+    #: the record `ctx` was opened under (core/driver_device_ctx.mojo KEPT CONTEXTS, lane driver-ctx2): every use
+    #: takes `driver_kept_ctx(key, ctx)`, the calling record's context of the same device when it differs
+    var key: DriverKey
 
     def __deinit__(deinit self):
         _ = self.global_feature_indices^
@@ -1708,19 +1712,22 @@ def _pooled_path_lengths(ctx: DeviceContext, model: IsolationForestModel,
     var carry = List[Float32](length=rows, fill=Float32(0.0))
     for rank in range(len(model.shards)):
         ref shard = model.shards[rank]
-        var data = shard.ctx.enqueue_create_buffer[DType.float32](max(rows * columns, 1))
+        # the calling record's context of the shard's device (lane driver-ctx2: the shard's own when this thread holds
+        # the record it was opened under; one held read per owner per call)
+        var sctx = driver_kept_ctx(shard.key, shard.ctx)
+        var data = sctx.enqueue_create_buffer[DType.float32](max(rows * columns, 1))
         if rows * columns > 0:
             # a device copy; staged through pinned host memory only for an
             # AMD copy across two devices (`transfer_bytes`' rule)
             var source = input_rowmajor.create_sub_buffer[DType.float32](0, rows * columns)
             var target = data.create_sub_buffer[DType.float32](0, rows * columns)
-            transfer_bytes(ctx, shard.ctx, source, target, rows * columns,
-                           Int(ctx.id()) != Int(shard.ctx.id()))
-            shard.ctx.synchronize()
+            transfer_bytes(ctx, sctx, source, target, rows * columns,
+                           Int(ctx.id()) != Int(sctx.id()))
+            sctx.synchronize()
             _ = source^
             _ = target^
-        var total = _upload_f32(shard.ctx, carry, rows, 0, Float32(0.0))
-        shard.ctx.enqueue_function[compute_path_lengths_range_kernel](
+        var total = _upload_f32(sctx, carry, rows, 0, Float32(0.0))
+        sctx.enqueue_function[compute_path_lengths_range_kernel](
             _mp_f32(data), Int64(rows), Int32(columns),
             _mp_i32(shard.node_feature), _mp_f32(shard.node_threshold),
             _mp_i32(shard.node_left), _mp_i32(shard.node_right),
@@ -1729,8 +1736,8 @@ def _pooled_path_lengths(ctx: DeviceContext, model: IsolationForestModel,
             Int32(1) if rank + 1 == len(model.shards) else Int32(0),
             total.unsafe_ptr(), grid_dim=((rows + threads * AFT_IF_PATH_ROWS - 1) // (threads * AFT_IF_PATH_ROWS), 1, 1),
             block_dim=(threads, 1, 1))
-        shard.ctx.synchronize()
-        carry = read_f32(shard.ctx, total, rows)
+        sctx.synchronize()
+        carry = read_f32(sctx, total, rows)
         _ = data^
         _ = total^
     return _upload_f32(ctx, carry, rows, 0, Float32(0.0))

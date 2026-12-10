@@ -12,7 +12,10 @@ from std.sys.compile import is_defined
 from std.memory import bitcast, stack_allocation
 from max.gpu import block_idx, block_dim, thread_idx
 from max.gpu.host import DeviceContext, DeviceBuffer
-from core.driver_device_ctx import driver_device_ctx_on
+from core.driver_device_ctx import (
+    MULTI_GPU_DRIVER_CTX, DriverKey, driver_device_ctx_on, driver_key, driver_keyed_ctx,
+)
+from core.device_work_lock import device_work_held_device_at
 from max.gpu.memory import AddressSpace
 from max.gpu.sync import barrier
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL, ftz, identical_div
@@ -250,11 +253,15 @@ struct ForestGroveOwner(Movable):
     var mask: UInt32
     var trees: Int
     var nodes: Int
+    #: the record `ctx` is keyed by (lane driver-ctx2, core/driver_device_ctx.mojo KEPT CONTEXTS): the opener's,
+    #: moved to the calling record's by `PooledForest._rekey` once per call when it differs
+    var key: DriverKey
 
     def __init__(out self, rank: Int, mut seen: List[Int]) raises:
         """An empty owner on device `rank`; `load_groves` fills it. `seen`
         holds the device of every earlier owner of this pool (driver_device_ctx_on)."""
         self.ctx = Optional[DeviceContext]()
+        self.key = DriverKey(0, 0, True)
         self.offsets = Optional[DeviceBuffer[DType.int32]]()
         self.columns = Optional[DeviceBuffer[DType.int32]]()
         self.thresholds = Optional[DeviceBuffer[DType.float32]]()
@@ -266,7 +273,14 @@ struct ForestGroveOwner(Movable):
         self.mask = UInt32(0)
         self.trees = 0
         self.nodes = 0
-        self.ctx = driver_device_ctx_on(device_plan_device(rank), seen)
+        var device = device_plan_device(rank)
+        # a device an earlier owner holds gets a context of its own (`driver_device_ctx_on`): kept whatever the record
+        var own = False
+        for j in range(len(seen)):  # small-loop(seen: earlier owners' devices, at most 32): repeated-device test
+            if seen[j] == device:
+                own = True
+        self.ctx = driver_device_ctx_on(device, seen)
+        self.key = driver_key(own)
 
     def load_groves(mut self, mut flat: _ForestFlat, plan: _GrovePlan, rank: Int,
         outputs: Int, features: Int) raises:
@@ -507,6 +521,23 @@ struct PooledForest(Movable):
             self.owners[rank].ctx.value().synchronize()
             _ = flat^
 
+    def _rekey(mut self) raises:
+        """Lane driver-ctx2 (core/driver_device_ctx.mojo KEPT CONTEXTS): the owners' contexts were taken under the
+        record their opener held; a call through a thread holding another record (a pool opened by a cooperative
+        fit bound to [1, 0], predicted from an adapter thread) moves every shared owner context to that record's
+        context of the same device first, so no owner runs on another record's context. The owners' buffers stay:
+        every pool call ends with its contexts synchronized. Once per pool call (the resident snapshot's busy mark
+        runs one call at a time): one held read and one compare per owner; nothing else unless the record differs."""
+        if len(self.owners) == 0:
+            return
+        var now = device_work_held_device_at(self.owners[0].key.work)
+        for rank in range(len(self.owners)):  # small-loop(owners: devices, at most 32): one compare per owner
+            if self.owners[rank].key.own or self.owners[rank].key.caller == now:
+                continue
+            var device = Int(self.owners[rank].ctx.value().id())
+            self.owners[rank].ctx = driver_keyed_ctx[MULTI_GPU_DRIVER_CTX](now, device)
+            self.owners[rank].key.caller = now
+
     def collect[RF_INPUT: Bool](mut self, x: MutPointer[Float32, MutAnyOrigin],
         rows: Int,
     ) raises -> List[Float32]:
@@ -536,6 +567,7 @@ struct PooledForest(Movable):
         """The item x 32 grove totals on owner 0's device: each owner's
         totals cross to it (`transfer_bytes`) and a mask kernel takes that
         owner's grove columns (the host merge loop is gone, lane cpu4-misc)."""
+        self._rekey()  # once per call
         var no_ctx = Optional[DeviceContext]()
         var no_src = Optional[DeviceBuffer[DType.float32]]()
         return self._collect[RF_INPUT](x, no_ctx, no_src, first_item, items)
@@ -601,6 +633,7 @@ struct PooledForest(Movable):
         grove totals merge on owner 0's device, and the finished outputs are
         scanned where they land: no host scan, no host merge and no host
         staging list (cpu-gpu-cleanup w2-core-scope, lane cpu4-misc)."""
+        self._rekey()  # once per call, before the tile loop
         var dout = self.owners[0].ctx.value().enqueue_create_buffer[DType.float32](rows * self.outputs)
         # Bound both rows and output cells: even wide vector leaves never
         # create more than 4096*32 canonical reduction cells on any device.

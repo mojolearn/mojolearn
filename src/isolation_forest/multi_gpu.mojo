@@ -13,7 +13,7 @@ at fit time; scoring carries the path-length accumulator through global tree
 order (`_pooled_path_lengths` in the impl file).
 """
 from max.gpu.host import DeviceContext
-from core.driver_device_ctx import driver_device_ctx
+from core.driver_device_ctx import driver_device_ctx, driver_key, driver_rank_own
 
 from core.device_plan import DevicePlan
 from core.host_parallel import host_parallelize
@@ -120,10 +120,16 @@ def _fit_tree_shards(plan: DevicePlan, ctx: DeviceContext,
     var active = min(count, params.n_estimators)
     ctx.synchronize()
     var shards = List[IFModelShard]()
+    # the record the shards' contexts are opened under, kept with them for predict / export (lane driver-ctx2,
+    # core/driver_device_ctx.mojo KEPT CONTEXTS); once per fit
+    var key = driver_key(False)
     for rank in range(active):
         var first = params.n_estimators * rank // active
         var width = params.n_estimators * (rank + 1) // active - first
         var device = driver_device_ctx(plan, rank)
+        var rank_key = key.copy()
+        # a repeated device's context is the rank's own (`driver_device_ctx` plan form, bound plans only)
+        rank_key.own = plan.bound and driver_rank_own(plan.devices, rank)
         var feature_indices = device.enqueue_create_buffer[DType.int32](1)
         var feature = device.enqueue_create_buffer[DType.int32](1)
         var threshold = device.enqueue_create_buffer[DType.float32](1)
@@ -134,7 +140,7 @@ def _fit_tree_shards(plan: DevicePlan, ctx: DeviceContext,
         var depths = device.enqueue_create_buffer[DType.int32](1)
         shards.append(IFModelShard(device^, feature_indices^, feature^,
             threshold^, left^, right^, offsets^, nodes^, depths^, first, width,
-            List[Int32](), List[Int32]()))
+            List[Int32](), List[Int32](), rank_key^))
     # THE FOLD X WORD (lane vdf2-tail2): every owner fills its training copy
     # from the fold slot with `fold_x_fill` on its own context (a device
     # copy). AMD (HIP) cross-device copies are staged through pinned host
