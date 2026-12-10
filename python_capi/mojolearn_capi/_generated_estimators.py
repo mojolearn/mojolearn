@@ -14378,7 +14378,6 @@ class ImportedTreeModel(_Estimator):
 
     _NAME = 'ImportedTreeModel'
     _PARAMS = ('model_file', 'model_str', 'format', 'numeric_mode', 'device')
-    _CLOSED_TEXT = 'RuntimeError: this ImportedTreeModel has been closed'
     _estimator_type = 'regressor'
     _ATTRIBUTE_NAMES = ('n_features_in_', 'n_outputs_', 'n_trees_', 'n_iterations_', 'n_classes_', 'objective_', 'format_', 'feature_names', 'classes_')
     _MODEL_FILE = False
@@ -18065,7 +18064,6 @@ class ParallelCausalLM(_Estimator):
     _NAME = 'ParallelCausalLM'
     _PARAMS = ('plan', 'weights', 'layer_devices', 'weight_format', 'max_positions', 'numeric_profile')
     _VALUE_TYPES = {'weights': 'dict', 'layer_devices': 'list', 'numeric_profile': 'str|dict|None'}
-    _CLOSED_TEXT = 'RuntimeError: ParallelCausalLM is closed'
     _ATTRIBUTE_NAMES = ('kind', 'model_type', 'numeric_profile', 'device', 'weight_format', 'plan', 'd_model', 'vocab_size', 'n_layers', 'max_positions', 'norm_eps', 'unused_names', 'config')
     _MODEL_FILE = False
     save = _Unavailable('the core writes no model file for ParallelCausalLM')

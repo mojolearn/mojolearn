@@ -2623,11 +2623,11 @@ mojolearn_new BpeTokenizer "BpeTokenizer"
 
 /-- Python's `BpeTokenizer.encode_bytes`: the core runs it and returns its output. -/
 def encodeBytes (m : BpeTokenizer) (X : NDArray) (allowEndoftext : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 568 "encode_bytes" (Option.some X) Option.none Option.none 1 #[] (Runtime.given #[("allow_endoftext", allowEndoftext)] kwargs) (#[]) #[("ids", 0)]
+  Runtime.callRich m.model 568 "encode_bytes" (Option.some X) Option.none Option.none 0 #[] (Runtime.given #[("allow_endoftext", allowEndoftext)] kwargs) (#[]) #[("ids", 0)]
 
 /-- Python's `BpeTokenizer.encode`: the core runs it and returns its output. -/
 def encode (m : BpeTokenizer) (X : NDArray) (allowEndoftext : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 569 "encode" (Option.some X) Option.none Option.none 1 #[] (Runtime.given #[("allow_endoftext", allowEndoftext)] kwargs) (#[]) #[("ids", 0)]
+  Runtime.callRich m.model 569 "encode" (Option.some X) Option.none Option.none 0 #[] (Runtime.given #[("allow_endoftext", allowEndoftext)] kwargs) (#[]) #[("ids", 0)]
 
 /-- Python's `BpeTokenizer.encode_batch`: the core runs it and returns its output. -/
 def encodeBatch (m : BpeTokenizer) (X : Array NDArray) (allowEndoftext : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
@@ -2635,11 +2635,11 @@ def encodeBatch (m : BpeTokenizer) (X : Array NDArray) (allowEndoftext : Arg := 
 
 /-- Python's `BpeTokenizer.decode_bytes`: the core runs it and returns its output. -/
 def decodeBytes (m : BpeTokenizer) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 571 "decode_bytes" (Option.some X) Option.none Option.none 2 #[] kwargs (#[]) #[("bytes", 0)]
+  Runtime.callRich m.model 571 "decode_bytes" (Option.some X) Option.none Option.none 0 #[] kwargs (#[]) #[("bytes", 0)]
 
 /-- Python's `BpeTokenizer.decode`: the core runs it and returns its output. -/
 def decode (m : BpeTokenizer) (X : NDArray) (errors : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 572 "decode" (Option.some X) Option.none Option.none 2 #[] (Runtime.given #[("errors", errors)] kwargs) (#[]) #[("text", 0)]
+  Runtime.callRich m.model 572 "decode" (Option.some X) Option.none Option.none 0 #[] (Runtime.given #[("errors", errors)] kwargs) (#[]) #[("text", 0)]
 
 /-- Python's `BpeTokenizer.decode_bytes_batch`: the core runs it and returns its output. -/
 def decodeBytesBatch (m : BpeTokenizer) (X : Array NDArray) (kwargs : Kwargs := #[]) : IO Value := do
@@ -2690,11 +2690,11 @@ mojolearn_new GPT2Tokenizer "GPT2Tokenizer"
 
 /-- Python's `GPT2Tokenizer.encode_bytes`: the core runs it and returns its output. -/
 def encodeBytes (m : GPT2Tokenizer) (X : NDArray) (allowEndoftext : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 575 "encode_bytes" (Option.some X) Option.none Option.none 1 #[] (Runtime.given #[("allow_endoftext", allowEndoftext)] kwargs) (#[]) #[("ids", 0)]
+  Runtime.callRich m.model 575 "encode_bytes" (Option.some X) Option.none Option.none 0 #[] (Runtime.given #[("allow_endoftext", allowEndoftext)] kwargs) (#[]) #[("ids", 0)]
 
 /-- Python's `GPT2Tokenizer.encode`: the core runs it and returns its output. -/
 def encode (m : GPT2Tokenizer) (X : NDArray) (allowEndoftext : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 576 "encode" (Option.some X) Option.none Option.none 1 #[] (Runtime.given #[("allow_endoftext", allowEndoftext)] kwargs) (#[]) #[("ids", 0)]
+  Runtime.callRich m.model 576 "encode" (Option.some X) Option.none Option.none 0 #[] (Runtime.given #[("allow_endoftext", allowEndoftext)] kwargs) (#[]) #[("ids", 0)]
 
 /-- Python's `GPT2Tokenizer.encode_batch`: the core runs it and returns its output. -/
 def encodeBatch (m : GPT2Tokenizer) (X : Array NDArray) (allowEndoftext : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
@@ -2702,11 +2702,11 @@ def encodeBatch (m : GPT2Tokenizer) (X : Array NDArray) (allowEndoftext : Arg :=
 
 /-- Python's `GPT2Tokenizer.decode_bytes`: the core runs it and returns its output. -/
 def decodeBytes (m : GPT2Tokenizer) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 578 "decode_bytes" (Option.some X) Option.none Option.none 2 #[] kwargs (#[]) #[("bytes", 0)]
+  Runtime.callRich m.model 578 "decode_bytes" (Option.some X) Option.none Option.none 0 #[] kwargs (#[]) #[("bytes", 0)]
 
 /-- Python's `GPT2Tokenizer.decode`: the core runs it and returns its output. -/
 def decode (m : GPT2Tokenizer) (X : NDArray) (errors : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 579 "decode" (Option.some X) Option.none Option.none 2 #[] (Runtime.given #[("errors", errors)] kwargs) (#[]) #[("text", 0)]
+  Runtime.callRich m.model 579 "decode" (Option.some X) Option.none Option.none 0 #[] (Runtime.given #[("errors", errors)] kwargs) (#[]) #[("text", 0)]
 
 /-- Python's `GPT2Tokenizer.decode_bytes_batch`: the core runs it and returns its output. -/
 def decodeBytesBatch (m : GPT2Tokenizer) (X : Array NDArray) (kwargs : Kwargs := #[]) : IO Value := do
