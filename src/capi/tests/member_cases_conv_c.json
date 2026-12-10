@@ -287,6 +287,297 @@
     {"name": "fn956_metrics_pair_confusion_matrix_device_words", "fixture": "test_parity_device_words.py:74-92 (archive) metrics.pair_confusion_matrix, arguments None (checks-fn 955, 956)",
      "calls": [{"function": "metrics.pair_confusion_matrix", "values": [{"key": "device", "kind": "str", "text": "tpu"}], "refusal": {"contains": "ValueError: device must be 'gpu', 'cpu' or None"}},
        {"function": "metrics.pair_confusion_matrix", "values": [{"key": "device", "kind": "int", "integer": 0}], "refusal": {"contains": "ValueError: device must be 'gpu', 'cpu' or None"}},
-       {"function": "metrics.pair_confusion_matrix", "values": [{"key": "device", "kind": "str", "text": "gpu"}], "refusal": [{"contains": "ValueError: device='gpu' needs a GPU build", "column": "cpu"}, {"not_contains": "device must be", "column": "gpu", "or_served": true}]}]}
+       {"function": "metrics.pair_confusion_matrix", "values": [{"key": "device", "kind": "str", "text": "gpu"}], "refusal": [{"contains": "ValueError: device='gpu' needs a GPU build", "column": "cpu"}, {"not_contains": "device must be", "column": "gpu", "or_served": true}]}]},
+    {"name": "fn942_linalg_matmul_device_words", "fixture": "test_parity_device_words.py:250-326 (archive) LINALG_CALLS linalg.matmul(ones (2, 2) float32 x2): device 'tpu' / 0 / 'GPU' refused in the shared words; 'gpu' refused on a CPU-only library (GPU_ABSENT; not checked on a GPU library) (checks-fn 942, 944)",
+     "calls": [
+       {"function": "linalg.matmul", "values": [{"key": "device", "kind": "str", "text": "tpu"}], "arrays": [{"key": "a", "dtype": "F32", "shape": [2, 2], "data": [1, 1, 1, 1]}, {"key": "b", "dtype": "F32", "shape": [2, 2], "data": [1, 1, 1, 1]}], "refusal": {"contains": "device must be 'gpu', 'cpu' or None"}},
+       {"function": "linalg.matmul", "values": [{"key": "device", "kind": "int", "integer": 0}], "arrays": [{"key": "a", "dtype": "F32", "shape": [2, 2], "data": [1, 1, 1, 1]}, {"key": "b", "dtype": "F32", "shape": [2, 2], "data": [1, 1, 1, 1]}], "refusal": {"contains": "device must be 'gpu', 'cpu' or None"}},
+       {"function": "linalg.matmul", "values": [{"key": "device", "kind": "str", "text": "GPU"}], "arrays": [{"key": "a", "dtype": "F32", "shape": [2, 2], "data": [1, 1, 1, 1]}, {"key": "b", "dtype": "F32", "shape": [2, 2], "data": [1, 1, 1, 1]}], "refusal": {"contains": "device must be 'gpu', 'cpu' or None"}},
+       {"function": "linalg.matmul", "values": [{"key": "device", "kind": "str", "text": "gpu"}], "arrays": [{"key": "a", "dtype": "F32", "shape": [2, 2], "data": [1, 1, 1, 1]}, {"key": "b", "dtype": "F32", "shape": [2, 2], "data": [1, 1, 1, 1]}], "refusal": [{"contains": "needs a GPU build of mojolearn", "column": "cpu"}, {"any": true, "column": "gpu", "or_served": true}]}
+     ]},
+    {"name": "fn942_linalg_to_bf16_device_words", "fixture": "test_parity_device_words.py:250-326 (archive) linalg.to_bf16(ones (2, 2) float32) device words (checks-fn 942, 944)",
+     "calls": [
+       {"function": "linalg.to_bf16", "values": [{"key": "device", "kind": "str", "text": "tpu"}], "arrays": [{"key": "x", "dtype": "F32", "shape": [2, 2], "data": [1, 1, 1, 1]}], "refusal": {"contains": "device must be 'gpu', 'cpu' or None"}},
+       {"function": "linalg.to_bf16", "values": [{"key": "device", "kind": "int", "integer": 0}], "arrays": [{"key": "x", "dtype": "F32", "shape": [2, 2], "data": [1, 1, 1, 1]}], "refusal": {"contains": "device must be 'gpu', 'cpu' or None"}},
+       {"function": "linalg.to_bf16", "values": [{"key": "device", "kind": "str", "text": "GPU"}], "arrays": [{"key": "x", "dtype": "F32", "shape": [2, 2], "data": [1, 1, 1, 1]}], "refusal": {"contains": "device must be 'gpu', 'cpu' or None"}},
+       {"function": "linalg.to_bf16", "values": [{"key": "device", "kind": "str", "text": "gpu"}], "arrays": [{"key": "x", "dtype": "F32", "shape": [2, 2], "data": [1, 1, 1, 1]}], "refusal": [{"contains": "needs a GPU build of mojolearn", "column": "cpu"}, {"any": true, "column": "gpu", "or_served": true}]}
+     ]},
+    {"name": "fn942_linalg_from_bf16_device_words", "fixture": "test_parity_device_words.py:250-326 (archive) linalg.from_bf16(zeros (2, 2) uint16 bfloat16 words) device words (checks-fn 942, 944)",
+     "calls": [
+       {"function": "linalg.from_bf16", "values": [{"key": "device", "kind": "str", "text": "tpu"}], "arrays": [{"key": "bits", "dtype": "BF16", "shape": [2, 2], "data": [0, 0, 0, 0]}], "refusal": {"contains": "device must be 'gpu', 'cpu' or None"}},
+       {"function": "linalg.from_bf16", "values": [{"key": "device", "kind": "int", "integer": 0}], "arrays": [{"key": "bits", "dtype": "BF16", "shape": [2, 2], "data": [0, 0, 0, 0]}], "refusal": {"contains": "device must be 'gpu', 'cpu' or None"}},
+       {"function": "linalg.from_bf16", "values": [{"key": "device", "kind": "str", "text": "GPU"}], "arrays": [{"key": "bits", "dtype": "BF16", "shape": [2, 2], "data": [0, 0, 0, 0]}], "refusal": {"contains": "device must be 'gpu', 'cpu' or None"}},
+       {"function": "linalg.from_bf16", "values": [{"key": "device", "kind": "str", "text": "gpu"}], "arrays": [{"key": "bits", "dtype": "BF16", "shape": [2, 2], "data": [0, 0, 0, 0]}], "refusal": [{"contains": "needs a GPU build of mojolearn", "column": "cpu"}, {"any": true, "column": "gpu", "or_served": true}]}
+     ]},
+    {"name": "fn942_linalg_quantize_int8_device_words", "fixture": "test_parity_device_words.py:250-326 (archive) linalg.quantize_int8(ones (2, 2) float32) device words (checks-fn 942, 944)",
+     "calls": [
+       {"function": "linalg.quantize_int8", "values": [{"key": "device", "kind": "str", "text": "tpu"}], "arrays": [{"key": "x", "dtype": "F32", "shape": [2, 2], "data": [1, 1, 1, 1]}], "refusal": {"contains": "device must be 'gpu', 'cpu' or None"}},
+       {"function": "linalg.quantize_int8", "values": [{"key": "device", "kind": "int", "integer": 0}], "arrays": [{"key": "x", "dtype": "F32", "shape": [2, 2], "data": [1, 1, 1, 1]}], "refusal": {"contains": "device must be 'gpu', 'cpu' or None"}},
+       {"function": "linalg.quantize_int8", "values": [{"key": "device", "kind": "str", "text": "GPU"}], "arrays": [{"key": "x", "dtype": "F32", "shape": [2, 2], "data": [1, 1, 1, 1]}], "refusal": {"contains": "device must be 'gpu', 'cpu' or None"}},
+       {"function": "linalg.quantize_int8", "values": [{"key": "device", "kind": "str", "text": "gpu"}], "arrays": [{"key": "x", "dtype": "F32", "shape": [2, 2], "data": [1, 1, 1, 1]}], "refusal": [{"contains": "needs a GPU build of mojolearn", "column": "cpu"}, {"any": true, "column": "gpu", "or_served": true}]}
+     ]},
+    {"name": "fn942_linalg_dequantize_int8_device_words", "fixture": "test_parity_device_words.py:250-326 (archive) linalg.dequantize_int8(zeros (2, 2) int8, zeros (2,) int32) device words (checks-fn 942, 944)",
+     "calls": [
+       {"function": "linalg.dequantize_int8", "values": [{"key": "device", "kind": "str", "text": "tpu"}], "arrays": [{"key": "codes", "dtype": "I8", "shape": [2, 2], "data": [0, 0, 0, 0]}, {"key": "exponents", "dtype": "I32", "shape": [2], "data": [0, 0]}], "refusal": {"contains": "device must be 'gpu', 'cpu' or None"}},
+       {"function": "linalg.dequantize_int8", "values": [{"key": "device", "kind": "int", "integer": 0}], "arrays": [{"key": "codes", "dtype": "I8", "shape": [2, 2], "data": [0, 0, 0, 0]}, {"key": "exponents", "dtype": "I32", "shape": [2], "data": [0, 0]}], "refusal": {"contains": "device must be 'gpu', 'cpu' or None"}},
+       {"function": "linalg.dequantize_int8", "values": [{"key": "device", "kind": "str", "text": "GPU"}], "arrays": [{"key": "codes", "dtype": "I8", "shape": [2, 2], "data": [0, 0, 0, 0]}, {"key": "exponents", "dtype": "I32", "shape": [2], "data": [0, 0]}], "refusal": {"contains": "device must be 'gpu', 'cpu' or None"}},
+       {"function": "linalg.dequantize_int8", "values": [{"key": "device", "kind": "str", "text": "gpu"}], "arrays": [{"key": "codes", "dtype": "I8", "shape": [2, 2], "data": [0, 0, 0, 0]}, {"key": "exponents", "dtype": "I32", "shape": [2], "data": [0, 0]}], "refusal": [{"contains": "needs a GPU build of mojolearn", "column": "cpu"}, {"any": true, "column": "gpu", "or_served": true}]}
+     ]},
+    {"name": "fn942_linalg_matmul_bf16_device_words", "fixture": "test_parity_device_words.py:250-326 (archive) linalg.matmul_bf16(ones (2, 2) float32, zeros (2, 2) bfloat16 words) device words (checks-fn 942, 944)",
+     "calls": [
+       {"function": "linalg.matmul_bf16", "values": [{"key": "device", "kind": "str", "text": "tpu"}], "arrays": [{"key": "a", "dtype": "F32", "shape": [2, 2], "data": [1, 1, 1, 1]}, {"key": "b", "dtype": "BF16", "shape": [2, 2], "data": [0, 0, 0, 0]}], "refusal": {"contains": "device must be 'gpu', 'cpu' or None"}},
+       {"function": "linalg.matmul_bf16", "values": [{"key": "device", "kind": "int", "integer": 0}], "arrays": [{"key": "a", "dtype": "F32", "shape": [2, 2], "data": [1, 1, 1, 1]}, {"key": "b", "dtype": "BF16", "shape": [2, 2], "data": [0, 0, 0, 0]}], "refusal": {"contains": "device must be 'gpu', 'cpu' or None"}},
+       {"function": "linalg.matmul_bf16", "values": [{"key": "device", "kind": "str", "text": "GPU"}], "arrays": [{"key": "a", "dtype": "F32", "shape": [2, 2], "data": [1, 1, 1, 1]}, {"key": "b", "dtype": "BF16", "shape": [2, 2], "data": [0, 0, 0, 0]}], "refusal": {"contains": "device must be 'gpu', 'cpu' or None"}},
+       {"function": "linalg.matmul_bf16", "values": [{"key": "device", "kind": "str", "text": "gpu"}], "arrays": [{"key": "a", "dtype": "F32", "shape": [2, 2], "data": [1, 1, 1, 1]}, {"key": "b", "dtype": "BF16", "shape": [2, 2], "data": [0, 0, 0, 0]}], "refusal": [{"contains": "needs a GPU build of mojolearn", "column": "cpu"}, {"any": true, "column": "gpu", "or_served": true}]}
+     ]},
+    {"name": "fn942_linalg_matmul_int8_device_words", "fixture": "test_parity_device_words.py:250-326 (archive) linalg.matmul_int8(ones (2, 2) float32 x2) device words (checks-fn 942, 944)",
+     "calls": [
+       {"function": "linalg.matmul_int8", "values": [{"key": "device", "kind": "str", "text": "tpu"}], "arrays": [{"key": "a", "dtype": "F32", "shape": [2, 2], "data": [1, 1, 1, 1]}, {"key": "b", "dtype": "F32", "shape": [2, 2], "data": [1, 1, 1, 1]}], "refusal": {"contains": "device must be 'gpu', 'cpu' or None"}},
+       {"function": "linalg.matmul_int8", "values": [{"key": "device", "kind": "int", "integer": 0}], "arrays": [{"key": "a", "dtype": "F32", "shape": [2, 2], "data": [1, 1, 1, 1]}, {"key": "b", "dtype": "F32", "shape": [2, 2], "data": [1, 1, 1, 1]}], "refusal": {"contains": "device must be 'gpu', 'cpu' or None"}},
+       {"function": "linalg.matmul_int8", "values": [{"key": "device", "kind": "str", "text": "GPU"}], "arrays": [{"key": "a", "dtype": "F32", "shape": [2, 2], "data": [1, 1, 1, 1]}, {"key": "b", "dtype": "F32", "shape": [2, 2], "data": [1, 1, 1, 1]}], "refusal": {"contains": "device must be 'gpu', 'cpu' or None"}},
+       {"function": "linalg.matmul_int8", "values": [{"key": "device", "kind": "str", "text": "gpu"}], "arrays": [{"key": "a", "dtype": "F32", "shape": [2, 2], "data": [1, 1, 1, 1]}, {"key": "b", "dtype": "F32", "shape": [2, 2], "data": [1, 1, 1, 1]}], "refusal": [{"contains": "needs a GPU build of mojolearn", "column": "cpu"}, {"any": true, "column": "gpu", "or_served": true}]}
+     ]},
+    {"name": "fn942_linalg_quantize_int15_device_words", "fixture": "test_parity_device_words.py:250-326 (archive) linalg.quantize_int15(ones (2, 2) float32) device words (checks-fn 942, 944)",
+     "calls": [
+       {"function": "linalg.quantize_int15", "values": [{"key": "device", "kind": "str", "text": "tpu"}], "arrays": [{"key": "x", "dtype": "F32", "shape": [2, 2], "data": [1, 1, 1, 1]}], "refusal": {"contains": "device must be 'gpu', 'cpu' or None"}},
+       {"function": "linalg.quantize_int15", "values": [{"key": "device", "kind": "int", "integer": 0}], "arrays": [{"key": "x", "dtype": "F32", "shape": [2, 2], "data": [1, 1, 1, 1]}], "refusal": {"contains": "device must be 'gpu', 'cpu' or None"}},
+       {"function": "linalg.quantize_int15", "values": [{"key": "device", "kind": "str", "text": "GPU"}], "arrays": [{"key": "x", "dtype": "F32", "shape": [2, 2], "data": [1, 1, 1, 1]}], "refusal": {"contains": "device must be 'gpu', 'cpu' or None"}},
+       {"function": "linalg.quantize_int15", "values": [{"key": "device", "kind": "str", "text": "gpu"}], "arrays": [{"key": "x", "dtype": "F32", "shape": [2, 2], "data": [1, 1, 1, 1]}], "refusal": [{"contains": "needs a GPU build of mojolearn", "column": "cpu"}, {"any": true, "column": "gpu", "or_served": true}]}
+     ]},
+    {"name": "fn942_linalg_dequantize_int15_device_words", "fixture": "test_parity_device_words.py:250-326 (archive) linalg.dequantize_int15(zeros (2, 2) int8 x2, zeros (2,) int32) device words (checks-fn 942, 944)",
+     "calls": [
+       {"function": "linalg.dequantize_int15", "values": [{"key": "device", "kind": "str", "text": "tpu"}], "arrays": [{"key": "hi", "dtype": "I8", "shape": [2, 2], "data": [0, 0, 0, 0]}, {"key": "lo", "dtype": "I8", "shape": [2, 2], "data": [0, 0, 0, 0]}, {"key": "exponents", "dtype": "I32", "shape": [2], "data": [0, 0]}], "refusal": {"contains": "device must be 'gpu', 'cpu' or None"}},
+       {"function": "linalg.dequantize_int15", "values": [{"key": "device", "kind": "int", "integer": 0}], "arrays": [{"key": "hi", "dtype": "I8", "shape": [2, 2], "data": [0, 0, 0, 0]}, {"key": "lo", "dtype": "I8", "shape": [2, 2], "data": [0, 0, 0, 0]}, {"key": "exponents", "dtype": "I32", "shape": [2], "data": [0, 0]}], "refusal": {"contains": "device must be 'gpu', 'cpu' or None"}},
+       {"function": "linalg.dequantize_int15", "values": [{"key": "device", "kind": "str", "text": "GPU"}], "arrays": [{"key": "hi", "dtype": "I8", "shape": [2, 2], "data": [0, 0, 0, 0]}, {"key": "lo", "dtype": "I8", "shape": [2, 2], "data": [0, 0, 0, 0]}, {"key": "exponents", "dtype": "I32", "shape": [2], "data": [0, 0]}], "refusal": {"contains": "device must be 'gpu', 'cpu' or None"}},
+       {"function": "linalg.dequantize_int15", "values": [{"key": "device", "kind": "str", "text": "gpu"}], "arrays": [{"key": "hi", "dtype": "I8", "shape": [2, 2], "data": [0, 0, 0, 0]}, {"key": "lo", "dtype": "I8", "shape": [2, 2], "data": [0, 0, 0, 0]}, {"key": "exponents", "dtype": "I32", "shape": [2], "data": [0, 0]}], "refusal": [{"contains": "needs a GPU build of mojolearn", "column": "cpu"}, {"any": true, "column": "gpu", "or_served": true}]}
+     ]},
+    {"name": "fn942_linalg_matmul_int15_device_words", "fixture": "test_parity_device_words.py:250-326 (archive) linalg.matmul_int15(ones (2, 2) float32 x2) device words (checks-fn 942, 944)",
+     "calls": [
+       {"function": "linalg.matmul_int15", "values": [{"key": "device", "kind": "str", "text": "tpu"}], "arrays": [{"key": "a", "dtype": "F32", "shape": [2, 2], "data": [1, 1, 1, 1]}, {"key": "b", "dtype": "F32", "shape": [2, 2], "data": [1, 1, 1, 1]}], "refusal": {"contains": "device must be 'gpu', 'cpu' or None"}},
+       {"function": "linalg.matmul_int15", "values": [{"key": "device", "kind": "int", "integer": 0}], "arrays": [{"key": "a", "dtype": "F32", "shape": [2, 2], "data": [1, 1, 1, 1]}, {"key": "b", "dtype": "F32", "shape": [2, 2], "data": [1, 1, 1, 1]}], "refusal": {"contains": "device must be 'gpu', 'cpu' or None"}},
+       {"function": "linalg.matmul_int15", "values": [{"key": "device", "kind": "str", "text": "GPU"}], "arrays": [{"key": "a", "dtype": "F32", "shape": [2, 2], "data": [1, 1, 1, 1]}, {"key": "b", "dtype": "F32", "shape": [2, 2], "data": [1, 1, 1, 1]}], "refusal": {"contains": "device must be 'gpu', 'cpu' or None"}},
+       {"function": "linalg.matmul_int15", "values": [{"key": "device", "kind": "str", "text": "gpu"}], "arrays": [{"key": "a", "dtype": "F32", "shape": [2, 2], "data": [1, 1, 1, 1]}, {"key": "b", "dtype": "F32", "shape": [2, 2], "data": [1, 1, 1, 1]}], "refusal": [{"contains": "needs a GPU build of mojolearn", "column": "cpu"}, {"any": true, "column": "gpu", "or_served": true}]}
+     ]},
+    {"name": "fn942_linalg_qr_device_words", "fixture": "test_parity_device_words.py:250-326 (archive) linalg.qr(ones (2, 2) float32) device words (checks-fn 942, 944)",
+     "calls": [
+       {"function": "linalg.qr", "values": [{"key": "device", "kind": "str", "text": "tpu"}], "arrays": [{"key": "a", "dtype": "F32", "shape": [2, 2], "data": [1, 1, 1, 1]}], "refusal": {"contains": "device must be 'gpu', 'cpu' or None"}},
+       {"function": "linalg.qr", "values": [{"key": "device", "kind": "int", "integer": 0}], "arrays": [{"key": "a", "dtype": "F32", "shape": [2, 2], "data": [1, 1, 1, 1]}], "refusal": {"contains": "device must be 'gpu', 'cpu' or None"}},
+       {"function": "linalg.qr", "values": [{"key": "device", "kind": "str", "text": "GPU"}], "arrays": [{"key": "a", "dtype": "F32", "shape": [2, 2], "data": [1, 1, 1, 1]}], "refusal": {"contains": "device must be 'gpu', 'cpu' or None"}},
+       {"function": "linalg.qr", "values": [{"key": "device", "kind": "str", "text": "gpu"}], "arrays": [{"key": "a", "dtype": "F32", "shape": [2, 2], "data": [1, 1, 1, 1]}], "refusal": [{"contains": "needs a GPU build of mojolearn", "column": "cpu"}, {"any": true, "column": "gpu", "or_served": true}]}
+     ]},
+    {"name": "fn942_linalg_eigh_device_words", "fixture": "test_parity_device_words.py:250-326 (archive) linalg.eigh(ones (2, 2) float32) device words (checks-fn 942, 944)",
+     "calls": [
+       {"function": "linalg.eigh", "values": [{"key": "device", "kind": "str", "text": "tpu"}], "arrays": [{"key": "a", "dtype": "F32", "shape": [2, 2], "data": [1, 1, 1, 1]}], "refusal": {"contains": "device must be 'gpu', 'cpu' or None"}},
+       {"function": "linalg.eigh", "values": [{"key": "device", "kind": "int", "integer": 0}], "arrays": [{"key": "a", "dtype": "F32", "shape": [2, 2], "data": [1, 1, 1, 1]}], "refusal": {"contains": "device must be 'gpu', 'cpu' or None"}},
+       {"function": "linalg.eigh", "values": [{"key": "device", "kind": "str", "text": "GPU"}], "arrays": [{"key": "a", "dtype": "F32", "shape": [2, 2], "data": [1, 1, 1, 1]}], "refusal": {"contains": "device must be 'gpu', 'cpu' or None"}},
+       {"function": "linalg.eigh", "values": [{"key": "device", "kind": "str", "text": "gpu"}], "arrays": [{"key": "a", "dtype": "F32", "shape": [2, 2], "data": [1, 1, 1, 1]}], "refusal": [{"contains": "needs a GPU build of mojolearn", "column": "cpu"}, {"any": true, "column": "gpu", "or_served": true}]}
+     ]},
+    {"name": "fn942_linalg_svdvals_device_words", "fixture": "test_parity_device_words.py:250-326 (archive) linalg.svdvals(ones (2, 2) float32) device words (checks-fn 942, 944)",
+     "calls": [
+       {"function": "linalg.svdvals", "values": [{"key": "device", "kind": "str", "text": "tpu"}], "arrays": [{"key": "a", "dtype": "F32", "shape": [2, 2], "data": [1, 1, 1, 1]}], "refusal": {"contains": "device must be 'gpu', 'cpu' or None"}},
+       {"function": "linalg.svdvals", "values": [{"key": "device", "kind": "int", "integer": 0}], "arrays": [{"key": "a", "dtype": "F32", "shape": [2, 2], "data": [1, 1, 1, 1]}], "refusal": {"contains": "device must be 'gpu', 'cpu' or None"}},
+       {"function": "linalg.svdvals", "values": [{"key": "device", "kind": "str", "text": "GPU"}], "arrays": [{"key": "a", "dtype": "F32", "shape": [2, 2], "data": [1, 1, 1, 1]}], "refusal": {"contains": "device must be 'gpu', 'cpu' or None"}},
+       {"function": "linalg.svdvals", "values": [{"key": "device", "kind": "str", "text": "gpu"}], "arrays": [{"key": "a", "dtype": "F32", "shape": [2, 2], "data": [1, 1, 1, 1]}], "refusal": [{"contains": "needs a GPU build of mojolearn", "column": "cpu"}, {"any": true, "column": "gpu", "or_served": true}]}
+     ]},
+    {"name": "fn942_linalg_svd_device_words", "fixture": "test_parity_device_words.py:250-326 (archive) linalg.svd(ones (2, 2) float32) device words (checks-fn 942, 944)",
+     "calls": [
+       {"function": "linalg.svd", "values": [{"key": "device", "kind": "str", "text": "tpu"}], "arrays": [{"key": "a", "dtype": "F32", "shape": [2, 2], "data": [1, 1, 1, 1]}], "refusal": {"contains": "device must be 'gpu', 'cpu' or None"}},
+       {"function": "linalg.svd", "values": [{"key": "device", "kind": "int", "integer": 0}], "arrays": [{"key": "a", "dtype": "F32", "shape": [2, 2], "data": [1, 1, 1, 1]}], "refusal": {"contains": "device must be 'gpu', 'cpu' or None"}},
+       {"function": "linalg.svd", "values": [{"key": "device", "kind": "str", "text": "GPU"}], "arrays": [{"key": "a", "dtype": "F32", "shape": [2, 2], "data": [1, 1, 1, 1]}], "refusal": {"contains": "device must be 'gpu', 'cpu' or None"}},
+       {"function": "linalg.svd", "values": [{"key": "device", "kind": "str", "text": "gpu"}], "arrays": [{"key": "a", "dtype": "F32", "shape": [2, 2], "data": [1, 1, 1, 1]}], "refusal": [{"contains": "needs a GPU build of mojolearn", "column": "cpu"}, {"any": true, "column": "gpu", "or_served": true}]}
+     ]},
+    {"name": "fn942_lowbit_widen_bf16_device_words", "fixture": "test_parity_device_words.py:250-326 (archive) lowbit.widen_bf16(zeros (2, 2) bfloat16 words) device words (checks-fn 942, 944)",
+     "calls": [
+       {"function": "lowbit.widen_bf16", "values": [{"key": "device", "kind": "str", "text": "tpu"}], "arrays": [{"key": "bits", "dtype": "BF16", "shape": [2, 2], "data": [0, 0, 0, 0]}], "refusal": {"contains": "device must be 'gpu', 'cpu' or None"}},
+       {"function": "lowbit.widen_bf16", "values": [{"key": "device", "kind": "int", "integer": 0}], "arrays": [{"key": "bits", "dtype": "BF16", "shape": [2, 2], "data": [0, 0, 0, 0]}], "refusal": {"contains": "device must be 'gpu', 'cpu' or None"}},
+       {"function": "lowbit.widen_bf16", "values": [{"key": "device", "kind": "str", "text": "GPU"}], "arrays": [{"key": "bits", "dtype": "BF16", "shape": [2, 2], "data": [0, 0, 0, 0]}], "refusal": {"contains": "device must be 'gpu', 'cpu' or None"}},
+       {"function": "lowbit.widen_bf16", "values": [{"key": "device", "kind": "str", "text": "gpu"}], "arrays": [{"key": "bits", "dtype": "BF16", "shape": [2, 2], "data": [0, 0, 0, 0]}], "refusal": [{"contains": "needs a GPU build of mojolearn", "column": "cpu"}, {"any": true, "column": "gpu", "or_served": true}]}
+     ]},
+    {"name": "fn942_lowbit_pack_one_device_words", "fixture": "test_parity_device_words.py:250-326 (archive) lowbit.pack_one(ones (2, 2) float32, 'bfloat16') device words (checks-fn 942, 944)",
+     "calls": [
+       {"function": "lowbit.pack_one", "values": [{"key": "fmt", "kind": "str", "text": "bfloat16"}, {"key": "device", "kind": "str", "text": "tpu"}], "arrays": [{"key": "value", "dtype": "F32", "shape": [2, 2], "data": [1, 1, 1, 1]}], "refusal": {"contains": "device must be 'gpu', 'cpu' or None"}},
+       {"function": "lowbit.pack_one", "values": [{"key": "fmt", "kind": "str", "text": "bfloat16"}, {"key": "device", "kind": "int", "integer": 0}], "arrays": [{"key": "value", "dtype": "F32", "shape": [2, 2], "data": [1, 1, 1, 1]}], "refusal": {"contains": "device must be 'gpu', 'cpu' or None"}},
+       {"function": "lowbit.pack_one", "values": [{"key": "fmt", "kind": "str", "text": "bfloat16"}, {"key": "device", "kind": "str", "text": "GPU"}], "arrays": [{"key": "value", "dtype": "F32", "shape": [2, 2], "data": [1, 1, 1, 1]}], "refusal": {"contains": "device must be 'gpu', 'cpu' or None"}},
+       {"function": "lowbit.pack_one", "values": [{"key": "fmt", "kind": "str", "text": "bfloat16"}, {"key": "device", "kind": "str", "text": "gpu"}], "arrays": [{"key": "value", "dtype": "F32", "shape": [2, 2], "data": [1, 1, 1, 1]}], "refusal": [{"contains": "needs a GPU build of mojolearn", "column": "cpu"}, {"any": true, "column": "gpu", "or_served": true}]}
+     ]},
+    {"name": "fn942_lowbit_materialize_one_device_words", "fixture": "test_parity_device_words.py:250-326 (archive) lowbit.materialize_one(ones (2, 2) float32) device words (checks-fn 942, 944)",
+     "calls": [
+       {"function": "lowbit.materialize_one", "values": [{"key": "device", "kind": "str", "text": "tpu"}], "arrays": [{"key": "value", "dtype": "F32", "shape": [2, 2], "data": [1, 1, 1, 1]}], "refusal": {"contains": "device must be 'gpu', 'cpu' or None"}},
+       {"function": "lowbit.materialize_one", "values": [{"key": "device", "kind": "int", "integer": 0}], "arrays": [{"key": "value", "dtype": "F32", "shape": [2, 2], "data": [1, 1, 1, 1]}], "refusal": {"contains": "device must be 'gpu', 'cpu' or None"}},
+       {"function": "lowbit.materialize_one", "values": [{"key": "device", "kind": "str", "text": "GPU"}], "arrays": [{"key": "value", "dtype": "F32", "shape": [2, 2], "data": [1, 1, 1, 1]}], "refusal": {"contains": "device must be 'gpu', 'cpu' or None"}},
+       {"function": "lowbit.materialize_one", "values": [{"key": "device", "kind": "str", "text": "gpu"}], "arrays": [{"key": "value", "dtype": "F32", "shape": [2, 2], "data": [1, 1, 1, 1]}], "refusal": [{"contains": "needs a GPU build of mojolearn", "column": "cpu"}, {"any": true, "column": "gpu", "or_served": true}]}
+     ]},
+    {"name": "fn942_lu_factor_device_words", "fixture": "test_parity_device_words.py:250-326 (archive) lu_factor(ones (2, 2) float32) device words (checks-fn 942, 944)",
+     "calls": [
+       {"function": "lu_factor", "values": [{"key": "device", "kind": "str", "text": "tpu"}], "arrays": [{"key": "a", "dtype": "F32", "shape": [2, 2], "data": [1, 1, 1, 1]}], "refusal": {"contains": "device must be 'gpu', 'cpu' or None"}},
+       {"function": "lu_factor", "values": [{"key": "device", "kind": "int", "integer": 0}], "arrays": [{"key": "a", "dtype": "F32", "shape": [2, 2], "data": [1, 1, 1, 1]}], "refusal": {"contains": "device must be 'gpu', 'cpu' or None"}},
+       {"function": "lu_factor", "values": [{"key": "device", "kind": "str", "text": "GPU"}], "arrays": [{"key": "a", "dtype": "F32", "shape": [2, 2], "data": [1, 1, 1, 1]}], "refusal": {"contains": "device must be 'gpu', 'cpu' or None"}},
+       {"function": "lu_factor", "values": [{"key": "device", "kind": "str", "text": "gpu"}], "arrays": [{"key": "a", "dtype": "F32", "shape": [2, 2], "data": [1, 1, 1, 1]}], "refusal": [{"contains": "needs a GPU build of mojolearn", "column": "cpu"}, {"any": true, "column": "gpu", "or_served": true}]}
+     ]},
+    {"name": "fn942_solve_device_words", "fixture": "test_parity_device_words.py:250-326 (archive) solve(ones (2, 2) float32 x2) device words (checks-fn 942, 944)",
+     "calls": [
+       {"function": "solve", "values": [{"key": "device", "kind": "str", "text": "tpu"}], "arrays": [{"key": "a", "dtype": "F32", "shape": [2, 2], "data": [1, 1, 1, 1]}, {"key": "b", "dtype": "F32", "shape": [2, 2], "data": [1, 1, 1, 1]}], "refusal": {"contains": "device must be 'gpu', 'cpu' or None"}},
+       {"function": "solve", "values": [{"key": "device", "kind": "int", "integer": 0}], "arrays": [{"key": "a", "dtype": "F32", "shape": [2, 2], "data": [1, 1, 1, 1]}, {"key": "b", "dtype": "F32", "shape": [2, 2], "data": [1, 1, 1, 1]}], "refusal": {"contains": "device must be 'gpu', 'cpu' or None"}},
+       {"function": "solve", "values": [{"key": "device", "kind": "str", "text": "GPU"}], "arrays": [{"key": "a", "dtype": "F32", "shape": [2, 2], "data": [1, 1, 1, 1]}, {"key": "b", "dtype": "F32", "shape": [2, 2], "data": [1, 1, 1, 1]}], "refusal": {"contains": "device must be 'gpu', 'cpu' or None"}},
+       {"function": "solve", "values": [{"key": "device", "kind": "str", "text": "gpu"}], "arrays": [{"key": "a", "dtype": "F32", "shape": [2, 2], "data": [1, 1, 1, 1]}, {"key": "b", "dtype": "F32", "shape": [2, 2], "data": [1, 1, 1, 1]}], "refusal": [{"contains": "needs a GPU build of mojolearn", "column": "cpu"}, {"any": true, "column": "gpu", "or_served": true}]}
+     ]},
+    {"name": "fn942_lstsq_device_words", "fixture": "test_parity_device_words.py:250-326 (archive) lstsq(ones (2, 2) float32 x2) device words (checks-fn 942, 944)",
+     "calls": [
+       {"function": "lstsq", "values": [{"key": "device", "kind": "str", "text": "tpu"}], "arrays": [{"key": "a", "dtype": "F32", "shape": [2, 2], "data": [1, 1, 1, 1]}, {"key": "b", "dtype": "F32", "shape": [2, 2], "data": [1, 1, 1, 1]}], "refusal": {"contains": "device must be 'gpu', 'cpu' or None"}},
+       {"function": "lstsq", "values": [{"key": "device", "kind": "int", "integer": 0}], "arrays": [{"key": "a", "dtype": "F32", "shape": [2, 2], "data": [1, 1, 1, 1]}, {"key": "b", "dtype": "F32", "shape": [2, 2], "data": [1, 1, 1, 1]}], "refusal": {"contains": "device must be 'gpu', 'cpu' or None"}},
+       {"function": "lstsq", "values": [{"key": "device", "kind": "str", "text": "GPU"}], "arrays": [{"key": "a", "dtype": "F32", "shape": [2, 2], "data": [1, 1, 1, 1]}, {"key": "b", "dtype": "F32", "shape": [2, 2], "data": [1, 1, 1, 1]}], "refusal": {"contains": "device must be 'gpu', 'cpu' or None"}},
+       {"function": "lstsq", "values": [{"key": "device", "kind": "str", "text": "gpu"}], "arrays": [{"key": "a", "dtype": "F32", "shape": [2, 2], "data": [1, 1, 1, 1]}, {"key": "b", "dtype": "F32", "shape": [2, 2], "data": [1, 1, 1, 1]}], "refusal": [{"contains": "needs a GPU build of mojolearn", "column": "cpu"}, {"any": true, "column": "gpu", "or_served": true}]}
+     ]},
+    {"name": "fn942_randomized_svd_device_words", "fixture": "test_parity_device_words.py:250-326 (archive) randomized_svd(ones (2, 2) float32, 1) device words (checks-fn 942, 944)",
+     "calls": [
+       {"function": "randomized_svd", "values": [{"key": "n_components", "kind": "int", "integer": 1}, {"key": "device", "kind": "str", "text": "tpu"}], "arrays": [{"key": "M", "dtype": "F32", "shape": [2, 2], "data": [1, 1, 1, 1]}], "refusal": {"contains": "device must be 'gpu', 'cpu' or None"}},
+       {"function": "randomized_svd", "values": [{"key": "n_components", "kind": "int", "integer": 1}, {"key": "device", "kind": "int", "integer": 0}], "arrays": [{"key": "M", "dtype": "F32", "shape": [2, 2], "data": [1, 1, 1, 1]}], "refusal": {"contains": "device must be 'gpu', 'cpu' or None"}},
+       {"function": "randomized_svd", "values": [{"key": "n_components", "kind": "int", "integer": 1}, {"key": "device", "kind": "str", "text": "GPU"}], "arrays": [{"key": "M", "dtype": "F32", "shape": [2, 2], "data": [1, 1, 1, 1]}], "refusal": {"contains": "device must be 'gpu', 'cpu' or None"}},
+       {"function": "randomized_svd", "values": [{"key": "n_components", "kind": "int", "integer": 1}, {"key": "device", "kind": "str", "text": "gpu"}], "arrays": [{"key": "M", "dtype": "F32", "shape": [2, 2], "data": [1, 1, 1, 1]}], "refusal": [{"contains": "needs a GPU build of mojolearn", "column": "cpu"}, {"any": true, "column": "gpu", "or_served": true}]}
+     ]},
+    {"name": "fn942_sparse_encode_device_words", "fixture": "test_parity_device_words.py:250-326 (archive) sparse_encode(ones (2, 2) float32 x2) device words (checks-fn 942, 944)",
+     "calls": [
+       {"function": "sparse_encode", "values": [{"key": "device", "kind": "str", "text": "tpu"}], "arrays": [{"key": "X", "dtype": "F32", "shape": [2, 2], "data": [1, 1, 1, 1]}, {"key": "dictionary", "dtype": "F32", "shape": [2, 2], "data": [1, 1, 1, 1]}], "refusal": {"contains": "device must be 'gpu', 'cpu' or None"}},
+       {"function": "sparse_encode", "values": [{"key": "device", "kind": "int", "integer": 0}], "arrays": [{"key": "X", "dtype": "F32", "shape": [2, 2], "data": [1, 1, 1, 1]}, {"key": "dictionary", "dtype": "F32", "shape": [2, 2], "data": [1, 1, 1, 1]}], "refusal": {"contains": "device must be 'gpu', 'cpu' or None"}},
+       {"function": "sparse_encode", "values": [{"key": "device", "kind": "str", "text": "GPU"}], "arrays": [{"key": "X", "dtype": "F32", "shape": [2, 2], "data": [1, 1, 1, 1]}, {"key": "dictionary", "dtype": "F32", "shape": [2, 2], "data": [1, 1, 1, 1]}], "refusal": {"contains": "device must be 'gpu', 'cpu' or None"}},
+       {"function": "sparse_encode", "values": [{"key": "device", "kind": "str", "text": "gpu"}], "arrays": [{"key": "X", "dtype": "F32", "shape": [2, 2], "data": [1, 1, 1, 1]}, {"key": "dictionary", "dtype": "F32", "shape": [2, 2], "data": [1, 1, 1, 1]}], "refusal": [{"contains": "needs a GPU build of mojolearn", "column": "cpu"}, {"any": true, "column": "gpu", "or_served": true}]}
+     ]},
+    {"name": "fn942_training_cross_entropy_device_words", "fixture": "test_parity_device_words.py:250-326 (archive) training.cross_entropy(ones (2, 2) float32, zeros (2,) int64 targets: int32 is the C form) device words (checks-fn 942, 944)",
+     "calls": [
+       {"function": "cross_entropy", "values": [{"key": "device", "kind": "str", "text": "tpu"}], "arrays": [{"key": "logits", "dtype": "F32", "shape": [2, 2], "data": [1, 1, 1, 1]}, {"key": "targets", "dtype": "I32", "shape": [2], "data": [0, 0]}], "refusal": {"contains": "device must be 'gpu', 'cpu' or None"}},
+       {"function": "cross_entropy", "values": [{"key": "device", "kind": "int", "integer": 0}], "arrays": [{"key": "logits", "dtype": "F32", "shape": [2, 2], "data": [1, 1, 1, 1]}, {"key": "targets", "dtype": "I32", "shape": [2], "data": [0, 0]}], "refusal": {"contains": "device must be 'gpu', 'cpu' or None"}},
+       {"function": "cross_entropy", "values": [{"key": "device", "kind": "str", "text": "GPU"}], "arrays": [{"key": "logits", "dtype": "F32", "shape": [2, 2], "data": [1, 1, 1, 1]}, {"key": "targets", "dtype": "I32", "shape": [2], "data": [0, 0]}], "refusal": {"contains": "device must be 'gpu', 'cpu' or None"}},
+       {"function": "cross_entropy", "values": [{"key": "device", "kind": "str", "text": "gpu"}], "arrays": [{"key": "logits", "dtype": "F32", "shape": [2, 2], "data": [1, 1, 1, 1]}, {"key": "targets", "dtype": "I32", "shape": [2], "data": [0, 0]}], "refusal": [{"contains": "needs a GPU build of mojolearn", "column": "cpu"}, {"any": true, "column": "gpu", "or_served": true}]}
+     ]},
+    {"name": "fn942_training_embedding_forward_device_words", "fixture": "test_parity_device_words.py:250-326 (archive) training.embedding_forward(ones (2, 2) float32, zeros (2,) ids) device words (checks-fn 942, 944)",
+     "calls": [
+       {"function": "training.embedding_forward", "values": [{"key": "device", "kind": "str", "text": "tpu"}], "arrays": [{"key": "weight", "dtype": "F32", "shape": [2, 2], "data": [1, 1, 1, 1]}, {"key": "ids", "dtype": "I32", "shape": [2], "data": [0, 0]}], "refusal": {"contains": "device must be 'gpu', 'cpu' or None"}},
+       {"function": "training.embedding_forward", "values": [{"key": "device", "kind": "int", "integer": 0}], "arrays": [{"key": "weight", "dtype": "F32", "shape": [2, 2], "data": [1, 1, 1, 1]}, {"key": "ids", "dtype": "I32", "shape": [2], "data": [0, 0]}], "refusal": {"contains": "device must be 'gpu', 'cpu' or None"}},
+       {"function": "training.embedding_forward", "values": [{"key": "device", "kind": "str", "text": "GPU"}], "arrays": [{"key": "weight", "dtype": "F32", "shape": [2, 2], "data": [1, 1, 1, 1]}, {"key": "ids", "dtype": "I32", "shape": [2], "data": [0, 0]}], "refusal": {"contains": "device must be 'gpu', 'cpu' or None"}},
+       {"function": "training.embedding_forward", "values": [{"key": "device", "kind": "str", "text": "gpu"}], "arrays": [{"key": "weight", "dtype": "F32", "shape": [2, 2], "data": [1, 1, 1, 1]}, {"key": "ids", "dtype": "I32", "shape": [2], "data": [0, 0]}], "refusal": [{"contains": "needs a GPU build of mojolearn", "column": "cpu"}, {"any": true, "column": "gpu", "or_served": true}]}
+     ]},
+    {"name": "fn942_training_rms_norm_forward_device_words", "fixture": "test_parity_device_words.py:250-326 (archive) training.rms_norm_forward(ones (2, 2) float32, ones (2,) float32, 1e-5) device words (checks-fn 942, 944)",
+     "calls": [
+       {"function": "training.rms_norm_forward", "values": [{"key": "eps", "kind": "float", "number": 1e-5}, {"key": "device", "kind": "str", "text": "tpu"}], "arrays": [{"key": "x", "dtype": "F32", "shape": [2, 2], "data": [1, 1, 1, 1]}, {"key": "weight", "dtype": "F32", "shape": [2], "data": [1, 1]}], "refusal": {"contains": "device must be 'gpu', 'cpu' or None"}},
+       {"function": "training.rms_norm_forward", "values": [{"key": "eps", "kind": "float", "number": 1e-5}, {"key": "device", "kind": "int", "integer": 0}], "arrays": [{"key": "x", "dtype": "F32", "shape": [2, 2], "data": [1, 1, 1, 1]}, {"key": "weight", "dtype": "F32", "shape": [2], "data": [1, 1]}], "refusal": {"contains": "device must be 'gpu', 'cpu' or None"}},
+       {"function": "training.rms_norm_forward", "values": [{"key": "eps", "kind": "float", "number": 1e-5}, {"key": "device", "kind": "str", "text": "GPU"}], "arrays": [{"key": "x", "dtype": "F32", "shape": [2, 2], "data": [1, 1, 1, 1]}, {"key": "weight", "dtype": "F32", "shape": [2], "data": [1, 1]}], "refusal": {"contains": "device must be 'gpu', 'cpu' or None"}},
+       {"function": "training.rms_norm_forward", "values": [{"key": "eps", "kind": "float", "number": 1e-5}, {"key": "device", "kind": "str", "text": "gpu"}], "arrays": [{"key": "x", "dtype": "F32", "shape": [2, 2], "data": [1, 1, 1, 1]}, {"key": "weight", "dtype": "F32", "shape": [2], "data": [1, 1]}], "refusal": [{"contains": "needs a GPU build of mojolearn", "column": "cpu"}, {"any": true, "column": "gpu", "or_served": true}]}
+     ]},
+    {"name": "fn942_training_linear_forward_device_words", "fixture": "test_parity_device_words.py:250-326 (archive) training.linear_forward(ones (2, 2) float32 x2) device words (checks-fn 942, 944)",
+     "calls": [
+       {"function": "training.linear_forward", "values": [{"key": "device", "kind": "str", "text": "tpu"}], "arrays": [{"key": "a", "dtype": "F32", "shape": [2, 2], "data": [1, 1, 1, 1]}, {"key": "weight", "dtype": "F32", "shape": [2, 2], "data": [1, 1, 1, 1]}], "refusal": {"contains": "device must be 'gpu', 'cpu' or None"}},
+       {"function": "training.linear_forward", "values": [{"key": "device", "kind": "int", "integer": 0}], "arrays": [{"key": "a", "dtype": "F32", "shape": [2, 2], "data": [1, 1, 1, 1]}, {"key": "weight", "dtype": "F32", "shape": [2, 2], "data": [1, 1, 1, 1]}], "refusal": {"contains": "device must be 'gpu', 'cpu' or None"}},
+       {"function": "training.linear_forward", "values": [{"key": "device", "kind": "str", "text": "GPU"}], "arrays": [{"key": "a", "dtype": "F32", "shape": [2, 2], "data": [1, 1, 1, 1]}, {"key": "weight", "dtype": "F32", "shape": [2, 2], "data": [1, 1, 1, 1]}], "refusal": {"contains": "device must be 'gpu', 'cpu' or None"}},
+       {"function": "training.linear_forward", "values": [{"key": "device", "kind": "str", "text": "gpu"}], "arrays": [{"key": "a", "dtype": "F32", "shape": [2, 2], "data": [1, 1, 1, 1]}, {"key": "weight", "dtype": "F32", "shape": [2, 2], "data": [1, 1, 1, 1]}], "refusal": [{"contains": "needs a GPU build of mojolearn", "column": "cpu"}, {"any": true, "column": "gpu", "or_served": true}]}
+     ]},
+    {"name": "fn942_training_linear_backward_device_words", "fixture": "test_parity_device_words.py:250-326 (archive) training.linear_backward(ones (2, 2) float32 x3) device words (checks-fn 942, 944)",
+     "calls": [
+       {"function": "training.linear_backward", "values": [{"key": "device", "kind": "str", "text": "tpu"}], "arrays": [{"key": "dc", "dtype": "F32", "shape": [2, 2], "data": [1, 1, 1, 1]}, {"key": "a", "dtype": "F32", "shape": [2, 2], "data": [1, 1, 1, 1]}, {"key": "weight", "dtype": "F32", "shape": [2, 2], "data": [1, 1, 1, 1]}], "refusal": {"contains": "device must be 'gpu', 'cpu' or None"}},
+       {"function": "training.linear_backward", "values": [{"key": "device", "kind": "int", "integer": 0}], "arrays": [{"key": "dc", "dtype": "F32", "shape": [2, 2], "data": [1, 1, 1, 1]}, {"key": "a", "dtype": "F32", "shape": [2, 2], "data": [1, 1, 1, 1]}, {"key": "weight", "dtype": "F32", "shape": [2, 2], "data": [1, 1, 1, 1]}], "refusal": {"contains": "device must be 'gpu', 'cpu' or None"}},
+       {"function": "training.linear_backward", "values": [{"key": "device", "kind": "str", "text": "GPU"}], "arrays": [{"key": "dc", "dtype": "F32", "shape": [2, 2], "data": [1, 1, 1, 1]}, {"key": "a", "dtype": "F32", "shape": [2, 2], "data": [1, 1, 1, 1]}, {"key": "weight", "dtype": "F32", "shape": [2, 2], "data": [1, 1, 1, 1]}], "refusal": {"contains": "device must be 'gpu', 'cpu' or None"}},
+       {"function": "training.linear_backward", "values": [{"key": "device", "kind": "str", "text": "gpu"}], "arrays": [{"key": "dc", "dtype": "F32", "shape": [2, 2], "data": [1, 1, 1, 1]}, {"key": "a", "dtype": "F32", "shape": [2, 2], "data": [1, 1, 1, 1]}, {"key": "weight", "dtype": "F32", "shape": [2, 2], "data": [1, 1, 1, 1]}], "refusal": [{"contains": "needs a GPU build of mojolearn", "column": "cpu"}, {"any": true, "column": "gpu", "or_served": true}]}
+     ]},
+    {"name": "fn942_training_chunked_lm_head_loss_device_words", "fixture": "test_parity_device_words.py:250-326 (archive) training.chunked_lm_head_loss(ones (2, 2) float32 x2, zeros (2,) targets) device words (checks-fn 942, 944)",
+     "calls": [
+       {"function": "training.chunked_lm_head_loss", "values": [{"key": "device", "kind": "str", "text": "tpu"}], "arrays": [{"key": "hidden", "dtype": "F32", "shape": [2, 2], "data": [1, 1, 1, 1]}, {"key": "weight", "dtype": "F32", "shape": [2, 2], "data": [1, 1, 1, 1]}, {"key": "targets", "dtype": "I32", "shape": [2], "data": [0, 0]}], "refusal": {"contains": "device must be 'gpu', 'cpu' or None"}},
+       {"function": "training.chunked_lm_head_loss", "values": [{"key": "device", "kind": "int", "integer": 0}], "arrays": [{"key": "hidden", "dtype": "F32", "shape": [2, 2], "data": [1, 1, 1, 1]}, {"key": "weight", "dtype": "F32", "shape": [2, 2], "data": [1, 1, 1, 1]}, {"key": "targets", "dtype": "I32", "shape": [2], "data": [0, 0]}], "refusal": {"contains": "device must be 'gpu', 'cpu' or None"}},
+       {"function": "training.chunked_lm_head_loss", "values": [{"key": "device", "kind": "str", "text": "GPU"}], "arrays": [{"key": "hidden", "dtype": "F32", "shape": [2, 2], "data": [1, 1, 1, 1]}, {"key": "weight", "dtype": "F32", "shape": [2, 2], "data": [1, 1, 1, 1]}, {"key": "targets", "dtype": "I32", "shape": [2], "data": [0, 0]}], "refusal": {"contains": "device must be 'gpu', 'cpu' or None"}},
+       {"function": "training.chunked_lm_head_loss", "values": [{"key": "device", "kind": "str", "text": "gpu"}], "arrays": [{"key": "hidden", "dtype": "F32", "shape": [2, 2], "data": [1, 1, 1, 1]}, {"key": "weight", "dtype": "F32", "shape": [2, 2], "data": [1, 1, 1, 1]}, {"key": "targets", "dtype": "I32", "shape": [2], "data": [0, 0]}], "refusal": [{"contains": "needs a GPU build of mojolearn", "column": "cpu"}, {"any": true, "column": "gpu", "or_served": true}]}
+     ]},
+    {"name": "fn942_training_residual_dropout_device_words", "fixture": "test_parity_device_words.py:250-326 (archive) training.residual_dropout(ones (2, 2) float32 x2) device words (checks-fn 942, 944)",
+     "calls": [
+       {"function": "training.residual_dropout", "values": [{"key": "device", "kind": "str", "text": "tpu"}], "arrays": [{"key": "values", "dtype": "F32", "shape": [2, 2], "data": [1, 1, 1, 1]}, {"key": "residual", "dtype": "F32", "shape": [2, 2], "data": [1, 1, 1, 1]}], "refusal": {"contains": "device must be 'gpu', 'cpu' or None"}},
+       {"function": "training.residual_dropout", "values": [{"key": "device", "kind": "int", "integer": 0}], "arrays": [{"key": "values", "dtype": "F32", "shape": [2, 2], "data": [1, 1, 1, 1]}, {"key": "residual", "dtype": "F32", "shape": [2, 2], "data": [1, 1, 1, 1]}], "refusal": {"contains": "device must be 'gpu', 'cpu' or None"}},
+       {"function": "training.residual_dropout", "values": [{"key": "device", "kind": "str", "text": "GPU"}], "arrays": [{"key": "values", "dtype": "F32", "shape": [2, 2], "data": [1, 1, 1, 1]}, {"key": "residual", "dtype": "F32", "shape": [2, 2], "data": [1, 1, 1, 1]}], "refusal": {"contains": "device must be 'gpu', 'cpu' or None"}},
+       {"function": "training.residual_dropout", "values": [{"key": "device", "kind": "str", "text": "gpu"}], "arrays": [{"key": "values", "dtype": "F32", "shape": [2, 2], "data": [1, 1, 1, 1]}, {"key": "residual", "dtype": "F32", "shape": [2, 2], "data": [1, 1, 1, 1]}], "refusal": [{"contains": "needs a GPU build of mojolearn", "column": "cpu"}, {"any": true, "column": "gpu", "or_served": true}]}
+     ]},
+    {"name": "fn942_training_residual_dropout_backward_device_words", "fixture": "test_parity_device_words.py:250-326 (archive) training.residual_dropout_backward(ones (2, 2) float32) device words (checks-fn 942, 944)",
+     "calls": [
+       {"function": "training.residual_dropout_backward", "values": [{"key": "device", "kind": "str", "text": "tpu"}], "arrays": [{"key": "gradient", "dtype": "F32", "shape": [2, 2], "data": [1, 1, 1, 1]}], "refusal": {"contains": "device must be 'gpu', 'cpu' or None"}},
+       {"function": "training.residual_dropout_backward", "values": [{"key": "device", "kind": "int", "integer": 0}], "arrays": [{"key": "gradient", "dtype": "F32", "shape": [2, 2], "data": [1, 1, 1, 1]}], "refusal": {"contains": "device must be 'gpu', 'cpu' or None"}},
+       {"function": "training.residual_dropout_backward", "values": [{"key": "device", "kind": "str", "text": "GPU"}], "arrays": [{"key": "gradient", "dtype": "F32", "shape": [2, 2], "data": [1, 1, 1, 1]}], "refusal": {"contains": "device must be 'gpu', 'cpu' or None"}},
+       {"function": "training.residual_dropout_backward", "values": [{"key": "device", "kind": "str", "text": "gpu"}], "arrays": [{"key": "gradient", "dtype": "F32", "shape": [2, 2], "data": [1, 1, 1, 1]}], "refusal": [{"contains": "needs a GPU build of mojolearn", "column": "cpu"}, {"any": true, "column": "gpu", "or_served": true}]}
+     ]},
+    {"name": "fn942_cross_vendor_fold_pair_device_words", "fixture": "test_parity_device_words.py:250-326 (archive) cross_vendor.fold_pair(ones (2,) float32 x2) device words (checks-fn 942, 944)",
+     "calls": [
+       {"function": "cross_vendor.fold_pair", "values": [{"key": "device", "kind": "str", "text": "tpu"}], "arrays": [{"key": "total", "dtype": "F32", "shape": [2], "data": [1, 1]}, {"key": "shard", "dtype": "F32", "shape": [2], "data": [1, 1]}], "refusal": {"contains": "device must be 'gpu', 'cpu' or None"}},
+       {"function": "cross_vendor.fold_pair", "values": [{"key": "device", "kind": "int", "integer": 0}], "arrays": [{"key": "total", "dtype": "F32", "shape": [2], "data": [1, 1]}, {"key": "shard", "dtype": "F32", "shape": [2], "data": [1, 1]}], "refusal": {"contains": "device must be 'gpu', 'cpu' or None"}},
+       {"function": "cross_vendor.fold_pair", "values": [{"key": "device", "kind": "str", "text": "GPU"}], "arrays": [{"key": "total", "dtype": "F32", "shape": [2], "data": [1, 1]}, {"key": "shard", "dtype": "F32", "shape": [2], "data": [1, 1]}], "refusal": {"contains": "device must be 'gpu', 'cpu' or None"}},
+       {"function": "cross_vendor.fold_pair", "values": [{"key": "device", "kind": "str", "text": "gpu"}], "arrays": [{"key": "total", "dtype": "F32", "shape": [2], "data": [1, 1]}, {"key": "shard", "dtype": "F32", "shape": [2], "data": [1, 1]}], "refusal": [{"contains": "needs a GPU build of mojolearn", "column": "cpu"}, {"any": true, "column": "gpu", "or_served": true}]}
+     ]},
+    {"name": "fn943_cross_vendor_digests_take_no_device", "fixture": "test_parity_device_words.py:306-308 (archive) test_cross_vendor_digests_take_no_device: cross_vendor.state_hash and trainer_state_hash have no device keyword, so a device word given to them is refused (the C form of 'not in the signature') (checks-fn 943)",
+     "calls": [
+       {"function": "cross_vendor.trainer_state_hash", "values": [{"key": "device", "kind": "str", "text": "cpu"}], "refusal": {"any": true}},
+       {"function": "cross_vendor.state_hash", "values": [{"key": "device", "kind": "str", "text": "cpu"}], "refusal": {"any": true}}
+     ]},
+    {"name": "fn945_linalg_fast_matmul_fused_cpu_beside_gpu", "fixture": "test_parity_device_words.py:322-326 (archive) test_matmul_fused_cpu_beside_gpu_is_refused: on a GPU fast library linalg_fast.matmul_fused(ones (2, 2) x2, device='cpu') is refused naming the function; not checked on other libraries (checks-fn 945)",
+     "calls": [
+       {"function": "linalg_fast.matmul_fused", "values": [{"key": "device", "kind": "str", "text": "cpu"}], "arrays": [{"key": "a", "dtype": "F32", "shape": [2, 2], "data": [1, 1, 1, 1]}, {"key": "b", "dtype": "F32", "shape": [2, 2], "data": [1, 1, 1, 1]}],
+        "refusal": [{"contains": "device='cpu' is not available for mojolearn.linalg_fast.matmul_fused", "column": "gpu_fast"}, {"any": true, "column": "any", "or_served": true}]}
+     ]},
+    {"name": "fn926_linalg_fast_has_bf16_on_every_installation", "fixture": "test_parity_device_words.py:145-150 (archive) test_linalg_fast_answers_on_every_installation: linalg_fast.has_bf16() answers on every library, False on a CPU-only one (checks-fn 926)",
+     "calls": [
+       {"function": "linalg_fast.has_bf16", "expect": [{"of": "", "values": [0], "column": "cpu"}]}
+     ]},
+    {"name": "fn933_pretokenize_bad_words_before_the_data", "fixture": "test_parity_device_words.py:110-113 (archive) test_pretokenize_refuses_a_bad_word_before_reading_the_data: models.tokenizer.pretokenize(<not bytes>, 'gpt2', device 'tpu' / 0 / 'GPU') refused in the shared words before the data is read (the old object() data: no data array here) (checks-fn 925, 933)",
+     "calls": [
+       {"function": "models.tokenizer.pretokenize", "values": [{"key": "pattern", "kind": "str", "text": "gpt2"}, {"key": "device", "kind": "str", "text": "tpu"}], "refusal": {"contains": "device must be 'gpu', 'cpu' or None"}},
+       {"function": "models.tokenizer.pretokenize", "values": [{"key": "pattern", "kind": "str", "text": "gpt2"}, {"key": "device", "kind": "int", "integer": 0}], "refusal": {"contains": "device must be 'gpu', 'cpu' or None"}},
+       {"function": "models.tokenizer.pretokenize", "values": [{"key": "pattern", "kind": "str", "text": "gpt2"}, {"key": "device", "kind": "str", "text": "GPU"}], "refusal": {"contains": "device must be 'gpu', 'cpu' or None"}}
+     ]},
+    {"name": "fn931_pretokenize_gpu_on_cpu_only", "fixture": "test_parity_device_words.py:122-127 (archive) test_pretokenize_and_prepare_gpu_on_cpu_only_are_refused: pretokenize(b'a b', 'gpt2', device='gpu') on a CPU-only library (checks-fn 931)",
+     "column": "cpu",
+     "calls": [
+       {"function": "models.tokenizer.pretokenize", "values": [{"key": "pattern", "kind": "str", "text": "gpt2"}, {"key": "device", "kind": "str", "text": "gpu"}], "arrays": [{"key": "data", "dtype": "U8", "shape": [3], "data": [97, 32, 98]}],
+        "refusal": {"contains": "device='gpu' needs a GPU build of mojolearn"}}
+     ]},
+    {"name": "fn930_pretokenize_unknown_pattern_cpu", "fixture": "test_parity_device_words.py:137-142 (archive) test_pretokenize_returns_a_list_of_ints_and_refuses_an_unknown_pattern: pretokenize(b'Hello world', 'llama3', device='cpu') is served; 'gpt3' is refused 'unknown pattern' (the list-of-int type is the Python adapter's) (checks-fn 930)",
+     "column": "cpu",
+     "calls": [
+       {"function": "models.tokenizer.pretokenize", "values": [{"key": "pattern", "kind": "str", "text": "llama3"}, {"key": "device", "kind": "str", "text": "cpu"}], "arrays": [{"key": "data", "dtype": "U8", "shape": [11], "data": [72, 101, 108, 108, 111, 32, 119, 111, 114, 108, 100]}]},
+       {"function": "models.tokenizer.pretokenize", "values": [{"key": "pattern", "kind": "str", "text": "gpt3"}, {"key": "device", "kind": "str", "text": "cpu"}], "arrays": [{"key": "data", "dtype": "U8", "shape": [11], "data": [72, 101, 108, 108, 111, 32, 119, 111, 114, 108, 100]}], "refusal": {"contains": "unknown pattern"}}
+     ]},
+    {"name": "fn932_pretokenize_unknown_pattern_both_sides", "fixture": "test_parity_device_words.py:137-142 (archive): on a GPU library both sides: pretokenize(b'Hello world', 'llama3', device='cpu' / 'gpu') served, 'gpt3' refused 'unknown pattern' on each (checks-fn 932)",
+     "column": "gpu",
+     "calls": [
+       {"function": "models.tokenizer.pretokenize", "values": [{"key": "pattern", "kind": "str", "text": "llama3"}, {"key": "device", "kind": "str", "text": "cpu"}], "arrays": [{"key": "data", "dtype": "U8", "shape": [11], "data": [72, 101, 108, 108, 111, 32, 119, 111, 114, 108, 100]}]},
+       {"function": "models.tokenizer.pretokenize", "values": [{"key": "pattern", "kind": "str", "text": "gpt3"}, {"key": "device", "kind": "str", "text": "cpu"}], "arrays": [{"key": "data", "dtype": "U8", "shape": [11], "data": [72, 101, 108, 108, 111, 32, 119, 111, 114, 108, 100]}], "refusal": {"contains": "unknown pattern"}},
+       {"function": "models.tokenizer.pretokenize", "values": [{"key": "pattern", "kind": "str", "text": "llama3"}, {"key": "device", "kind": "str", "text": "gpu"}], "arrays": [{"key": "data", "dtype": "U8", "shape": [11], "data": [72, 101, 108, 108, 111, 32, 119, 111, 114, 108, 100]}]},
+       {"function": "models.tokenizer.pretokenize", "values": [{"key": "pattern", "kind": "str", "text": "gpt3"}, {"key": "device", "kind": "str", "text": "gpu"}], "arrays": [{"key": "data", "dtype": "U8", "shape": [11], "data": [72, 101, 108, 108, 111, 32, 119, 111, 114, 108, 100]}], "refusal": {"contains": "unknown pattern"}}
+     ]},
+    {"name": "fn929_prepare_bad_words_before_any_file", "fixture": "test_parity_device_words.py:116-119 (archive) test_prepare_refuses_a_bad_word_before_reading_any_file: lm_corpus.prepare(<case_dir>/absent.txt, cache_dir=<case_dir>, device 'tpu' / 0) refused in the shared words (checks-fn 929)",
+     "calls": [
+       {"function": "lm_corpus.prepare", "values": [{"key": "corpus", "kind": "str", "text": "{case_dir}/conv_c_absent.txt"}, {"key": "cache_dir", "kind": "str", "text": "{case_dir}"}, {"key": "device", "kind": "str", "text": "tpu"}], "refusal": {"contains": "device must be 'gpu', 'cpu' or None"}},
+       {"function": "lm_corpus.prepare", "values": [{"key": "corpus", "kind": "str", "text": "{case_dir}/conv_c_absent.txt"}, {"key": "cache_dir", "kind": "str", "text": "{case_dir}"}, {"key": "device", "kind": "int", "integer": 0}], "refusal": {"contains": "device must be 'gpu', 'cpu' or None"}}
+     ]},
+    {"name": "fn927_prepare_gpu_on_cpu_only_and_gpu_side", "fixture": "test_parity_device_words.py:122-134 (archive): lm_corpus.prepare(<case_dir>/absent.txt, device='gpu') is refused on a CPU-only library in the GPU-absent words before any file is read; on a GPU library it reads the corpus like the host side (refused for the absent file, never 'is not available for mojolearn.lm_corpus.prepare') (checks-fn 927, 928)",
+     "calls": [
+       {"function": "lm_corpus.prepare", "values": [{"key": "corpus", "kind": "str", "text": "{case_dir}/conv_c_absent.txt"}, {"key": "cache_dir", "kind": "str", "text": "{case_dir}"}, {"key": "device", "kind": "str", "text": "gpu"}],
+        "refusal": [{"contains": "device='gpu' needs a GPU build of mojolearn", "column": "cpu"}, {"not_contains": "is not available for mojolearn.lm_corpus.prepare", "column": "gpu"}]}
+     ]},
+    {"name": "fn957_spectral_embedding_cpu_never_refused_for_the_device", "fixture": "test_parity_device_words.py:95-100 (archive): manifold.spectral_embedding(arange(24).reshape(8, 3) % 5 float32, n_components=2, device='cpu') is never refused for the device (served, or refused in words without 'device=') (checks-fn 957)",
+     "calls": [
+       {"function": "manifold.spectral_embedding", "values": [{"key": "n_components", "kind": "int", "integer": 2}, {"key": "device", "kind": "str", "text": "cpu"}],
+        "arrays": [{"key": "A", "dtype": "F32", "shape": [8, 3], "data": [0, 1, 2, 3, 4, 0, 1, 2, 3, 4, 0, 1, 2, 3, 4, 0, 1, 2, 3, 4, 0, 1, 2, 3]}],
+        "refusal": {"not_contains": "device=", "or_served": true}}
+     ]},
+    {"name": "fn39_fft_device_tpu", "fixture": "test_parity_fft.py:118-127 (archive) test_refusals_the_fixtures_and_conformance_do_not_hold: fft.fft(z (2, 8) complex64, device='tpu') ValueError 'device' (the old z was a numpy draw: a hand (2, 8) complex64 here) (checks-fn 39; core/schema/functions/fft.json device enum_text)",
+     "calls": [
+       {"function": "fft.fft", "values": [{"key": "device", "kind": "str", "text": "tpu"}],
+        "arrays": [{"key": "a", "dtype": "C64", "shape": [2, 8], "data": [1, 0, 2, 0, 3, 0, 4, 0, 5, 0, 6, 0, 7, 0, 8, 0, 0, 1, 0, 2, 0, 3, 0, 4, 0, 5, 0, 6, 0, 7, 0, 8]}],
+        "refusal": {"contains": "ValueError: device must be 'gpu', 'cpu' or None"}}
+     ]},
+    {"name": "fn669_signal_lfilter_device_tpu", "fixture": "test_parity_signal_filters.py:169-173 (archive) test_every_function_takes_device: signal.lfilter([1.0], [1.0], ones(4) float32, device='tpu') refused (ValueError or TypeError) (checks-fn 669; the signature half is the Python adapter's)",
+     "calls": [
+       {"function": "signal.lfilter", "values": [{"key": "device", "kind": "str", "text": "tpu"}],
+        "arrays": [{"key": "b", "dtype": "F64", "shape": [1], "data": [1.0]}, {"key": "a", "dtype": "F64", "shape": [1], "data": [1.0]}, {"key": "x", "dtype": "F32", "shape": [4], "data": [1, 1, 1, 1]}],
+        "refusal": {"any": true}}
+     ]},
+    {"name": "fn252_solve_qp_device_tpu", "fixture": "test_parity_optimizer.py:134-135, 224-226 (archive) test_qp_device_words: optimize.solve_qp(P0 [[4, 1], [1, 2]], q0 [1, 1], device='tpu') refused (TypeError or ValueError) (checks-fn 252)",
+     "calls": [
+       {"function": "optimize.solve_qp", "values": [{"key": "device", "kind": "str", "text": "tpu"}],
+        "arrays": [{"key": "P", "dtype": "F64", "shape": [2, 2], "data": [4.0, 1.0, 1.0, 2.0]}, {"key": "q", "dtype": "F64", "shape": [2], "data": [1.0, 1.0]}],
+        "refusal": {"any": true}}
+     ]}
   ]
 }
