@@ -1220,6 +1220,11 @@ def _call(case, c, index, man):
             positions = _positions_of(m["outputs"])
             if {"train", "test"} <= outputs:
                 outputs |= {PAIRS}  # a split's pairs fields "<j>.0" / "<j>.1"
+            if m.get("python_ragged_output"):
+                # (fix wave 2026-12-10: a ragged output is answered CUT by its counts, one field per row named by the
+                # row's number, "0", "1", ... (core/member_result.mojo `member_result_cut_by`; the first run's RESULT
+                # of MultiLabelBinarizer.inverse_transform held the fields 0, 1): an expectation names a row)
+                outputs = None
     elif op == "attribute":
         name = c["attribute"]
         if not isinstance(name, str) or not name:
