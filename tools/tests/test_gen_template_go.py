@@ -378,9 +378,10 @@ def test_named_value_is_a_value_kept_as_given():
     p = {"name": "classes", "value": "array|None", "default": None, "keyword_only": True, "stage": "fit",
          "doc": "Classes.", "named_value": True}
     text = render(manifest([estimator(params=[p])]))[ESTIMATORS]
-    # lane thin6-g1: a row of the parameter table, sent as the Value given (ParamValue)
-    # (mrun-g1, fixed at the merge: the table is one line)
-    assert '{"classes", ParamValue, "None", "Classes."}' in text
+    # lane thin6-g1: sent as the Value given (ParamValue); lane go-api (audit): the table row is the typed struct's
+    # field now, an Opt[Value] (kept as given: Integers, Texts or VectorValue), the core's name in its tag
+    assert '\ntype TParams struct {\n\tClasses Opt[Value] `ml:"classes"` // Classes. Default: None.\n}\n' in text
+    assert "ParamValue" not in text
 
 
 def test_layer3_no_case_file_is_generated_and_functions_are_found_by_path():
