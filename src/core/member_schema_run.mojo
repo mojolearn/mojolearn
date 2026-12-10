@@ -209,14 +209,21 @@ def schema_attribute_assign(plan: MemberPlan, record: MemberSchemaRecord, state:
     if src == 0 or rows < 0 or cols < 0:
         raise Error("ValueError: " + e.name + "." + a.name + ": the assigned array is NULL or has a negative extent")
     var now = schema_attribute_read(plan, record, state, e, which)  # the fitted shape (unfitted: the state's words)
-    if now.rows != rows or now.cols != cols:
+    var rows_in = rows
+    var cols_in = cols
+    if now.rows == 1 and rows == now.cols and cols == 1 and rows != 1:
+        # lane core11 (thin9-g2 FOR core11 3): a VECTOR attribute (one row) assigned a column (n x 1, MATLAB's matrix as
+        # given) is the same n contiguous values in either order: taken as the row. One compare per assignment
+        rows_in = 1
+        cols_in = rows
+    if now.rows != rows_in or now.cols != cols_in:
         raise Error("ValueError: " + e.name + "." + a.name + " has shape (" + String(now.rows) + ", "
             + String(now.cols) + "); the assigned array has shape (" + String(rows) + ", " + String(cols) + ")")
-    var n = rows * cols
+    var n = rows_in * cols_in
     var held = List[Float32]()
     var address = src
     var kind = dtype & (MEMBER_LAYOUT_COLUMN_MAJOR - 1)
-    var column_major = (dtype & MEMBER_LAYOUT_COLUMN_MAJOR) != 0 and rows > 1 and cols > 1
+    var column_major = (dtype & MEMBER_LAYOUT_COLUMN_MAJOR) != 0 and rows_in > 1 and cols_in > 1
     if kind != MEMBER_F32 and kind != MEMBER_F64 and kind != MEMBER_I32 and kind != MEMBER_I64:
         raise Error("TypeError: " + e.name + "." + a.name + " takes real numbers (float32, float64, int32, int64)")
     if kind != MEMBER_F32 or column_major:
@@ -226,14 +233,14 @@ def schema_attribute_assign(plan: MemberPlan, record: MemberSchemaRecord, state:
         # written COLUMN-major as (cols x rows): element (c, r) at c + r * cols, i.e. (r, c) row-major
         held = List[Float32](length=max(n, 1), fill=Float32(0))
         if column_major:
-            member_convert(src, kind, rows, Int(held.unsafe_ptr()), MEMBER_F32, cols, rows, True)
+            member_convert(src, kind, rows_in, Int(held.unsafe_ptr()), MEMBER_F32, cols_in, rows_in, True)
         else:
-            member_convert(src, kind, cols, Int(held.unsafe_ptr()), MEMBER_F32, rows, cols, False)
+            member_convert(src, kind, cols_in, Int(held.unsafe_ptr()), MEMBER_F32, rows_in, cols_in, False)
         address = Int(held.unsafe_ptr())
     var call = MemberCall(plan.route, state)
     call.block = a.block
     call.flags = 0  # one block into a fitted state: never MEMBER_IMPORT_DONE (the state stays fitted as it is)
-    call.x = MemberMatrix(address, rows, cols, MEMBER_F32)
+    call.x = MemberMatrix(address, rows_in, cols_in, MEMBER_F32)
     _ = member_call(plan.member, MEMBER_OP_IMPORT, call)
     _ = len(held)  # read through `address` by the IMPORT above: alive past it
 

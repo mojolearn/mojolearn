@@ -236,6 +236,7 @@ from core.member_schema_types import (
     SchemaMethod, SchemaArray, SCHEMA_VALUE_BYTES, SCHEMA_OUT_STATE, SCHEMA_HOLDS_SELF, SCHEMA_ARRAY_INOUT,
     SCHEMA_ARRAY_SPARSE_BIT, SCHEMA_VALUE_FLOAT,
 )
+from core.member_schema_types import SchemaParam  # lane core11: a method's keyword params (positions from a base)
 from core.member_state_ops import member_state_outputs, member_state_hold_callers
 from core.member_fit_arrays import member_fit_arrays, FitArraysHeld
 from core.member_csr_input import MEMBER_LAYOUT_SPARSE
@@ -2180,6 +2181,18 @@ def _call_named_body(family: Int, state: Int, var op: Int, x: Int, rows: Int, co
         var names_mode = FEATURE_NAMES_EXACT
         if n_keywords > 0:
             feature_names = _take_feature_names(named, names_mode)
+        if n_keywords > 0 and entry[].index_base != 0 and entry[].record.named():
+            # lane core11 (thin9-g2 FOR core11 1): a 1-based state's METHOD keywords that hold positions taken from its
+            # base, as its construction and set_params take theirs (`_positions_from_base`), so no adapter marks a
+            # value MOJOLEARN_VALUE_BASE1. One compare for every 0-based state; the scan only for a 1-based one
+            var pm = -1
+            try:
+                pm = _method_index(entry[].record, op, method_query)
+            except:
+                pm = -1  # (no such method: the call's own refusal below stands)
+            if pm >= 0:
+                _positions_from_base_of(schema_estimator_ref(entry[].record.index)[].methods[pm].params, named,
+                                        entry[].index_base)
         # lane wire6 (the per-call notice channel): a non-fit call's two feature-name warnings (two length tests for a
         # call and a state without names)
         var noticed = False
@@ -4782,10 +4795,17 @@ def _positions_from_base(e: SchemaEstimator, mut named: _Named, base: Int) raise
     """Lane capi-root2 (J3): the construction's values of the params the schema marks "positions" taken from index
     base `base` to the core's 0 (each element less `base`; -1, no position in every base, kept). Once per construction
     given a base: a scan of the values against the estimator's params."""
+    _positions_from_base_of(e.params, named, base)
+
+
+def _positions_from_base_of(params: List[SchemaParam], mut named: _Named, base: Int) raises:
+    """`_positions_from_base`'s body over a param list: an estimator's, a function's, or (lane core11, thin9-g2 FOR
+    core11 1) a METHOD's keyword params, so a 1-based state's method positions are shifted by the core and no adapter
+    marks a value MOJOLEARN_VALUE_BASE1. Once per call given a base."""
     for i in range(len(named.keys)):  # small-loop(the construction's named values)
         var positions = False
-        for j in range(len(e.params)):  # small-loop(the estimator's params)
-            if e.params[j].name == named.keys[i] and e.params[j].positions:
+        for j in range(len(params)):  # small-loop(the params)
+            if params[j].name == named.keys[i] and params[j].positions:
                 positions = True
         if not positions:
             continue
