@@ -38,7 +38,7 @@ const (
 	ParamBytes                          // [][]byte: ByteStrings
 	ParamTupleTexts                     // [][]string: TupleTexts
 	ParamDecimal                        // string: an integer beyond int64, its decimal digits (Decimal)
-	ParamGrid                           // []Grid: GridParam entries, one nested value per grid parameter
+	ParamGridKind                       // []Grid: GridParam entries, one nested value per grid parameter
 )
 
 var paramKindNames = [...]string{"int", "float64", "bool", "string", "[]float64", "[]float64", "[]string",
@@ -234,7 +234,7 @@ func paramOptions(table ParamTable, given []Option) ([]Option, error) {
 			continue
 		}
 		if grid, ok := o.raw.([]Grid); ok {
-			if k, held := table.kindOf(o.key); !held || k == ParamGrid {
+			if k, held := table.kindOf(o.key); !held || k == ParamGridKind {
 				for _, g := range grid { // small-loop(the grid's entries, as given)
 					out = append(out, GridParam(o.key, g.Dict, g.Key, g.Candidates...))
 				}

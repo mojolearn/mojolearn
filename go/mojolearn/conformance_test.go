@@ -347,7 +347,7 @@ func floats(t *testing.T, a Array) []float64 {
 		return complexFloats(m.Data)
 	case *Tensor[BFloat16]:
 		return bf16Floats(m.Data)
-	case *Bools:
+	case *BoolMatrix:
 		out := make([]float64, len(m.Data))
 		for i, v := range m.Data {
 			if v {

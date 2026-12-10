@@ -25,7 +25,7 @@ func (c cloner[E]) Clone() (*E, error) {
 		return nil, err
 	}
 	m.info = c.m.info
-	e, _ := m.info.wrap(m).(*E)
+	e, _ := any(m.info.wrap(m)).(*E) // through any: *E (a pointer to a type parameter) is not known to implement Estimator
 	return e, nil
 }
 

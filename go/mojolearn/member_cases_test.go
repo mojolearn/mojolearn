@@ -69,7 +69,7 @@ type mcField struct {
 	isText   bool
 	array    Array
 	none     bool
-	boolForm bool // Go's bool form (*Bools): matches the dtype words BOOL and U8
+	boolForm bool // Go's bool form (*BoolMatrix): matches the dtype words BOOL and U8
 }
 
 // mcSlot is one named result of a case: a state (model), a method's or function's answer (outs, value), or fields by
@@ -261,7 +261,7 @@ func fieldOf(a Array) (mcField, bool) {
 		return mcField{dtype: Text, shape: []int{len(v)}, text: b.Bytes(), isText: true, array: v}, true
 	case TextValue:
 		return mcField{dtype: Text, text: append([]byte(v), 0), isText: true, array: v}, true
-	case *Bools:
+	case *BoolMatrix:
 		f := mcField{dtype: Boolean, boolForm: true, array: v, values: make([]float64, len(v.Data)),
 			raw: make([]byte, len(v.Data))}
 		for i, x := range v.Data {
@@ -662,7 +662,7 @@ func typedOf(dtype DType, raw []byte, shape []int, to string) (Array, bool) {
 			b[i] = x != 0
 		}
 		if len(shape) == 2 {
-			return &Bools{Rows: shape[0], Cols: shape[1], Data: b}, true
+			return &BoolMatrix{Rows: shape[0], Cols: shape[1], Data: b}, true
 		}
 		return BoolVector(b), true
 	}
@@ -899,7 +899,7 @@ func (c *mcCase) array(a caseNode, to string) (Array, bool) {
 			b[k] = intOf(x) != 0
 		}
 		if len(shape) == 2 {
-			return &Bools{Rows: shape[0], Cols: shape[1], Data: b}, true
+			return &BoolMatrix{Rows: shape[0], Cols: shape[1], Data: b}, true
 		}
 		return BoolVector(b), true
 	case "C64", "C128":

@@ -136,7 +136,7 @@ func (m *Model) CallMethod(method string, x, y Array, opts ...CallOption) (Outpu
 	if err != nil {
 		return nil, math.NaN(), err
 	}
-	result, value, err := m.callNamed(md, xv, yv, wv, p, b, &p.pin, true)
+	result, value, err := m.callNamedBlock(md, xv, yv, wv, p, b, &p.pin, true)
 	if err != nil {
 		return nil, math.NaN(), err
 	}
@@ -180,7 +180,7 @@ func (m *Model) callLabelSets(md *methodInfo, y []Array, opts []CallOption) (Out
 		return nil, err
 	}
 	none := arrayView{absent: true}
-	result, _, err := m.callNamed(md, none, none, none, p, b, &p.pin, true)
+	result, _, err := m.callNamedBlock(md, none, none, none, p, b, &p.pin, true)
 	if err != nil || result == 0 {
 		return Outputs{}, err
 	}
@@ -197,7 +197,7 @@ func (m *Model) callLabelSets(md *methodInfo, y []Array, opts []CallOption) (Out
 // warnings (read here after a successful fit), a PARTIAL step's carry no query (the core takes the step here, its op
 // says it; capi-root2 / core8), any other method's its query + 1. keep: a RESULT asked (its handle answered; the
 // caller frees it), else none. The caller holds m.mu; every buffer is pinned on pin. Once per call.
-func (m *Model) callNamed(md *methodInfo, xv, yv, wv arrayView, p *packed, b arrayBlock, pin *runtime.Pinner,
+func (m *Model) callNamedBlock(md *methodInfo, xv, yv, wv arrayView, p *packed, b arrayBlock, pin *runtime.Pinner,
 	keep bool) (C.int64_t, float64, error) {
 	flags := md.queryFlags()
 	do := m.do

@@ -81,7 +81,7 @@ IDENT = re.compile(r"^[A-Za-z][A-Za-z0-9]*$")
 RUNTIME_NAMES = {
     # exported
     "DType", "Float32", "Float64", "Int32", "Int64", "Text", "Boolean", "Number", "Matrix", "NewMatrix", "Vector",
-    "Tensor", "Array", "Labels", "Bools", "Error", "LibraryColumn", "Column", "Value", "Int", "Float", "Bool", "Str",
+    "Tensor", "Array", "Labels", "Bools", "BoolMatrix", "Error", "LibraryColumn", "Column", "Value", "Int", "Float", "Bool", "Str",
     "None", "Numbers", "MatrixValue", "VectorValue", "Dict", "NumberDict", "Estimator", "Nested", "ListItem", "Item",
     "NamedItem", "Drop", "Passthrough", "NamedDrop", "NamedPassthrough", "NestedList", "Option", "With", "ParamGrid",
     "CallOption", "Keyword", "SampleWeight", "Warning", "Model", "SavedState", "SavedBlock", "Output", "Outputs",
@@ -132,7 +132,7 @@ RUNTIME_NAMES = {
     "Set", "Arg", "Grid", "ParamKind", "ParamRow", "ParamTable", "paramKindNames", "goKind", "paramOptions",
     "ParamInt", "ParamFloat", "ParamBool", "ParamStr", "ParamNumbers", "ParamVector", "ParamTexts",
     "ParamMatrix", "ParamEstimator", "ParamEstimatorList", "ParamValue", "ParamTensor", "ParamTensors", "ParamBytes",
-    "ParamTupleTexts", "ParamDecimal", "ParamGrid", "presentedForm", "callNamedDsts", "listShapes",
+    "ParamTupleTexts", "ParamDecimal", "ParamGridKind", "presentedForm", "callNamedDsts", "listShapes",
     # thin5-g1 (runtime_params.go: the generated estimator's common bodies)
     "wrapped", "newFrom", "answerAs",
     # lane g1-size2 (runtime_params.go: the generic shell; runtime_mixins.go's types are MIXIN_NAMES, below; runtime.go
@@ -766,7 +766,7 @@ def param_fields(p, keyword=False, text_lists=False):
     if p.get("reading") in ("named_arrays", "held_arrays") or p.get("dst_of"):
         return []
     if p.get("reading") == "param_grid":
-        return [("", "[]Grid", "ParamGrid")]
+        return [("", "[]Grid", "ParamGridKind")]
     if p.get("reading") == "tensor":
         return [("", "[]int64", "ParamTensors")] if p.get("list") else [("", "int64", "ParamTensor")]
     if p.get("bytes"):

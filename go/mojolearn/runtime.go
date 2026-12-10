@@ -86,14 +86,14 @@ const (
 )
 
 // The two element types of what the core gives back besides numbers: text values (Labels: class labels, a classes_
-// fitted on them) and one byte 0 or 1 per element (Bools: a Python bool or bool array attribute).
+// fitted on them) and one byte 0 or 1 per element (BoolMatrix: a Python bool or bool array attribute).
 const (
 	Text    DType = C.MOJOLEARN_DTYPE_TEXT
 	Boolean DType = C.MOJOLEARN_DTYPE_U8
 )
 
 // The element types of ABI 11 (one dtype table, capi/mojolearn_core.h MOJOLEARN_DTYPE_*): raw bytes (Uint8, the
-// same code as Boolean: a Matrix[uint8] holds any byte, Bools 0 or 1), unsigned 32-bit, signed 8-bit, complex
+// same code as Boolean: a Matrix[uint8] holds any byte, BoolMatrix 0 or 1), unsigned 32-bit, signed 8-bit, complex
 // (complex64: two float32 parts; complex128: two float64), bfloat16 (BFloat16: the raw 16 bits) and datetimes
 // (Times: int64 nanoseconds since the Unix epoch).
 const (
@@ -422,9 +422,9 @@ func splitText(buf []byte) Labels {
 	return out
 }
 
-// Bools is a matrix of booleans (a Python bool or bool array attribute): element (i, j) is Data[i*Cols+j]. The core
+// BoolMatrix is a matrix of booleans (a Python bool or bool array attribute): element (i, j) is Data[i*Cols+j]. The core
 // writes one byte 0 or 1 per element straight into Data.
-type Bools struct {
+type BoolMatrix struct {
 	Rows int
 	Cols int
 	Data []bool
@@ -433,23 +433,23 @@ type Bools struct {
 }
 
 // BoolVector is a bool array of rank 1 (sharing data).
-func BoolVector(data []bool) *Bools { return &Bools{Rows: len(data), Cols: 1, Data: data, vector: true} }
+func BoolVector(data []bool) *BoolMatrix { return &BoolMatrix{Rows: len(data), Cols: 1, Data: data, vector: true} }
 
 // DType returns Boolean.
-func (b *Bools) DType() DType { return Boolean }
+func (b *BoolMatrix) DType() DType { return Boolean }
 
 // Shape returns {Rows, Cols}.
-func (b *Bools) Shape() []int { return []int{b.Rows, b.Cols} }
+func (b *BoolMatrix) Shape() []int { return []int{b.Rows, b.Cols} }
 
 // view DESCRIBES the bools (ABI 14, lane adapters2; WIRE_MOVE_CONTRACT.md A5: MOJOLEARN_DTYPE_BOOL is THE form of a
 // bool array): one mojolearn_strided over Data (one byte per element, 0 false), MOJOLEARN_LAYOUT_STRIDED; the core
 // reads it as it is. Nothing copied.
-func (b *Bools) view() (arrayView, error) {
+func (b *BoolMatrix) view() (arrayView, error) {
 	if b == nil {
 		return arrayView{absent: true}, nil
 	}
 	if b.Rows < 0 || b.Cols < 0 || len(b.Data) != b.Rows*b.Cols {
-		return arrayView{}, newError("ValueError", fmt.Sprintf("mojolearn: a %d x %d Bools holds %d elements",
+		return arrayView{}, newError("ValueError", fmt.Sprintf("mojolearn: a %d x %d BoolMatrix holds %d elements",
 			b.Rows, b.Cols, len(b.Data)))
 	}
 	var data unsafe.Pointer
@@ -545,7 +545,7 @@ func newMatrixOf(dt DType, rows, cols int64) (Array, arrayView, error) {
 		// a datetime output is its int64 nanoseconds (the caller makes time.Time of them with time.Unix(0, ns))
 		a = NewMatrix[int64](r, c)
 	case Uint8, DType(C.MOJOLEARN_DTYPE_BOOL):
-		// (lane doors-data D1: predict of a fit on Bools answers the labels' bool dtype: one byte 0 / 1, as Bools)
+		// (lane doors-data D1: predict of a fit on BoolMatrix answers the labels' bool dtype: one byte 0 / 1, as BoolMatrix)
 		a = NewMatrix[uint8](r, c)
 	case Uint32:
 		a = NewMatrix[uint32](r, c)
@@ -956,7 +956,7 @@ type Value struct {
 	// caller's slice, f32Rows x f32Cols; lent on a construction (the NN blocks' in-place state)
 	f32              []float32
 	f32Rows, f32Cols int
-	// bools: lane wiring-rows (ABI 15, Bools): an INTEGERS value whose 0 / 1 elements are a boolean mask; its kind word
+	// bools: lane wiring-rows (ABI 15, BoolMatrix): an INTEGERS value whose 0 / 1 elements are a boolean mask; its kind word
 	// carries MOJOLEARN_VALUE_BOOLS (TotalCountNormalizer's columns tells a mask from indices by it)
 	bools bool
 }
@@ -2399,7 +2399,7 @@ func (m *Model) fit(md *methodInfo, x, y Array, opts []CallOption) (Array, error
 	if md.fitOutput == 0 && p.takesHandles() {
 		// lane thin8-g1 (core8 / capi-root2): a fit or a partial step whose keywords hold ESTIMATOR / TREE / BYTES
 		// values (they travel through `handles`, which mojolearn_member_fit has not): ONE mojolearn_member_call_named
-		_, _, err = m.callNamed(md, xv, yv, wv, p, arrayBlock{}, &p.pin, false)
+		_, _, err = m.callNamedBlock(md, xv, yv, wv, p, arrayBlock{}, &p.pin, false)
 		return nil, err
 	}
 	// ABI 14 (lane adapters2; core-labels-out row 4): y AS THE CALLER HOLDS IT (numbers, or Labels: a TEXT y), classes
@@ -2490,7 +2490,7 @@ func tensorStrided(xv arrayView, pin *runtime.Pinner) arrayView {
 }
 
 // describe is THE ONE ARRAY DESCRIPTION (header `mojolearn_strided`; lane thin9-g1: the four copies that wrote its
-// words, a sequence X's, a Bools', a table piece's and a float32 value's, merged): a dense row-major array of dtype
+// words, a sequence X's, a BoolMatrix', a table piece's and a float32 value's, merged): a dense row-major array of dtype
 // at data with these extents (at most 8), size bytes per element (0: the dtype's own). The caller pins data and the
 // descriptor (Go memory handed to C). Once per array per call.
 func describe(data unsafe.Pointer, dtype, size int64, extents ...int64) *C.mojolearn_strided {
@@ -2870,7 +2870,7 @@ func (m *Model) fitArrays(md *methodInfo, x, y Array, opts []CallOption) error {
 	}
 	// ABI 15: the fit asks for its warnings and marks a matrix y; no RESULT (the plain fit). (lane thin8-g1: the one
 	// call is Model.callNamed, shared with CallMethod; a partial step's flags carry no query)
-	_, _, err = m.callNamed(md, xv, yv, wv, p, b, &pin, false)
+	_, _, err = m.callNamedBlock(md, xv, yv, wv, p, b, &pin, false)
 	return err
 }
 
@@ -3043,7 +3043,7 @@ func callRagged[T uint8 | int64](m *Model, md *methodInfo, items [][]T, opts []C
 	}
 	// (lane thin8-g1: the one call is Model.callNamed, as every named call's; was its own copy here)
 	none := arrayView{absent: true}
-	result, _, err := m.callNamed(md, none, none, none, p, b, &p.pin, true)
+	result, _, err := m.callNamedBlock(md, none, none, none, p, b, &p.pin, true)
 	if err != nil {
 		return nil, err
 	}
@@ -3412,7 +3412,7 @@ func (m *Model) names(md *methodInfo, opts []CallOption) (Labels, error) {
 
 // Attribute returns the fitted attribute of the Python estimator of the same name ("coef_", "classes_", ...) in
 // the dtype the core stores it: a scalar as a 1 x 1 Matrix, a vector as a 1 x n Matrix, a text attribute (the
-// classes_ of a fit on text labels) as Labels, a bool one as *Bools. The core refuses an unknown name in Python's
+// classes_ of a fit on text labels) as Labels, a bool one as *BoolMatrix. The core refuses an unknown name in Python's
 // words. The generated accessors (KMeans.ClusterCenters, ...) give the Python type.
 func (m *Model) Attribute(name string) (Array, error) {
 	if m == nil {
@@ -3450,7 +3450,7 @@ func (m *Model) AttributeDType(name string) (DType, error) {
 
 // SetAttribute ASSIGNS A FITTED ATTRIBUTE (Python's `model.components_ = values`; mojolearn_estimator_set_attribute):
 // a's values converted once and copied by the core into the fitted state; the next call uses them (a matrix or vector
-// by pointer, a Tensor of rank 3 or more or a Bools described). Only an attribute the core marks assignable
+// by pointer, a Tensor of rank 3 or more or a BoolMatrix described). Only an attribute the core marks assignable
 // (IncrementalPCA's components_, a CNN layer's gradients, BatchNorm's running statistics, Dropout's mask_,
 // SkewedChi2Sampler's random_weights_, ...) is taken; any other is refused in AttributeError's words, a shape in
 // ValueError's, a dtype in TypeError's.
@@ -3485,7 +3485,7 @@ func (m *Model) SetAttribute(name string, a Array) error {
 // attribute reads a fitted attribute in THE PRESENTED FORM the core answers (ABI 14, lane adapters2; core-labels-out
 // rows 8, 9: mojolearn_estimator_attribute_form: kind, rank, extents, dtype; classes_ of a fit on numeric labels in the
 // labels' dtype), copied once into the Go value of that form (the caller holds m.mu): None nil; texts Labels; bools
-// *Bools; a scalar 1 x 1, a vector 1 x n, a matrix rows x cols Matrix; rank 3 a Tensor. A list attribute is read item
+// *BoolMatrix; a scalar 1 x 1, a vector 1 x n, a matrix rows x cols Matrix; rank 3 a Tensor. A list attribute is read item
 // by item (Items, OptionalItems), a state-valued one with Estimators. (Deleted: the rank and dtype taken from what is
 // stored.)
 func (m *Model) attribute(name string) (Array, error) {
@@ -3530,7 +3530,7 @@ func (m *Model) attribute(name string) (Array, error) {
 		if rank == 2 {
 			r, c = int(form[2]), int(form[3])
 		}
-		b := &Bools{Rows: r, Cols: c, Data: make([]bool, n)}
+		b := &BoolMatrix{Rows: r, Cols: c, Data: make([]bool, n)}
 		if n > 0 {
 			ptr = unsafe.Pointer(unsafe.SliceData(b.Data))
 		}

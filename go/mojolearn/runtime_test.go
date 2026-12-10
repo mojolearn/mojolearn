@@ -352,7 +352,7 @@ func TestQueryMethodSizing(t *testing.T) {
 	}
 	xv, _ := x.view()
 	knn.mu.Lock()
-	_, _, err = knn.output(md, md.op, md.queryFlags(), xv, arrayView{absent: true})
+	_, _, _, err = knn.output(md.op, md.queryFlags(), xv, arrayView{absent: true})
 	knn.mu.Unlock()
 	if _, ok := err.(*Error); !ok {
 		t.Errorf("kneighbors' output was sized (%v): its k is not given by the inputs, the core refuses it", err)
@@ -454,8 +454,9 @@ func TestSaveAndRestore(t *testing.T) {
 		if err != nil {
 			t.Fatalf("Save of a fit on %T labels: %v", y, err)
 		}
-		if s.Labels == nil || s.LabelsCount != 2 {
-			t.Errorf("a fit on %T labels saved %d labels (%v)", y, s.LabelsCount, s.Labels)
+		// (the saved state is the core's blob: it carries the labels itself; SavedState has no label fields any more)
+		if !s.Fitted || len(s.Blob) == 0 {
+			t.Errorf("a fit on %T labels saved fitted=%v with a blob of %d bytes", y, s.Fitted, len(s.Blob))
 		}
 		r, err := RestoreRandomForestClassifier(s)
 		if err != nil {
@@ -901,8 +902,9 @@ func TestALabelTransformerTakesTextWithoutX(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if fmt.Sprint(floats(t, codes)) != "[0 1]" {
-		t.Errorf("transform of a, b = %v; want [0 1]", floats(t, codes))
+	// (a label-set method answers its named outputs: the codes are the first)
+	if len(codes) == 0 || codes[0].Array == nil || fmt.Sprint(floats(t, codes[0].Array)) != "[0 1]" {
+		t.Errorf("transform of a, b = %v; want [0 1]", codes)
 	}
 }
 

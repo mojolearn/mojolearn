@@ -70,7 +70,7 @@ func elementsOf[T int64 | float64](a Array) []T {
 		return convertAll[T](v.Data)
 	case *Tensor[int32]:
 		return convertAll[T](v.Data)
-	case *Bools:
+	case *BoolMatrix:
 		out := make([]T, len(v.Data))
 		for i, b := range v.Data { // small-loop(the elements of one read)
 			if b {
