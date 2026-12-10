@@ -4405,6 +4405,10 @@ def _made_record(index: Int, e: SchemaEstimator, keys: List[String], values: Lis
             record.ragged_ops.append(method.op)
             record.ragged_queries.append(q)
             record.ragged_dtypes.append(method.ragged_x)
+        if method.x_ids:
+            # lane core10 (item 4): int64 ids as X, cast once by the core from float64 / float32 / int32 (capi calls)
+            record.ids_ops.append(method.op)
+            record.ids_queries.append(q)
         if (method.role == SCHEMA_ROLE_CLASS_CODES or method.shape_form != 0 or method.list_attribute >= 0) and (
                 record.present_word(method.op, q) < 0):
             # lane audit-move-a (audit-move-c item 5): the presented form of this method's output (role class codes,

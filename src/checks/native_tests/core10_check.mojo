@@ -6,6 +6,7 @@ adapters' runtimes (core-audit-RESULT.md "FOR the next core lane"), one test per
   2. an import refusal carries each refused construct as a field line "@problem: <name>\\t<op>\\t<why>" (graph order,
      op empty for a value), before its "@source" field; the message before the fields is the old words unchanged.
   5. a list / tuple param with item words reads a TREE of numbers as NUMBERS and refuses a bool or str item.
+  item 4. int64 ids given as float64 / int32 are cast once; a non-whole float and an int32 NA are refused.
 
 Cost: no fit, no device: a few words in memory. Independent units, run by TestSuite.
 """
@@ -16,6 +17,9 @@ from autograd.import_refusal import import_problems_text, import_problem_fields
 from core.member_schema_types import (SchemaValue, SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_BOOL,
                                       SCHEMA_VALUE_TEXT)
 from core.member_schema import _tree_numbers
+from core.member_abi import MemberCall, MemberMatrix, MEMBER_F64, MEMBER_I64, MEMBER_I32
+from core.device_route import DeviceRoute
+from core.member_call_forms import member_call_ids_x
 
 
 def test_import_problems_are_field_lines() raises:
@@ -57,6 +61,39 @@ def test_item_numbers_read_from_a_tree() raises:
     require(not with_bool.ok, "a bool item is no number")
     var with_text = _tree_numbers(_tree_of([SCHEMA_VALUE_INT, SCHEMA_VALUE_TEXT], [Int64(1), Int64(0)], [1.0, 0.0]))
     require(not with_text.ok, "a str item is no number")
+
+
+def test_ids_given_as_float64_cast_once() raises:
+    # item 4: whole float64 ids become int64; a non-whole one is refused naming its element; int32 NA refused
+    var ids: List[Float64] = [3.0, 0.0, 41.0]
+    var call = MemberCall(DeviceRoute(0))
+    call.x = MemberMatrix(Int(ids.unsafe_ptr()), 1, 3, MEMBER_F64)
+    var held = List[Int64]()
+    member_call_ids_x(String("Tokenizer"), call, held)
+    _ = len(ids)
+    require(call.x.dtype == MEMBER_I64 and call.x.cols == 3, "the ids are int64 now")
+    require(held[0] == 3 and held[1] == 0 and held[2] == 41, "the ids' values kept")
+    var odd: List[Float64] = [1.0, 2.5]
+    var refused = String("")
+    var c2 = MemberCall(DeviceRoute(0))
+    c2.x = MemberMatrix(Int(odd.unsafe_ptr()), 1, 2, MEMBER_F64)
+    try:
+        member_call_ids_x(String("Tokenizer"), c2, held)
+    except e:
+        refused = String(e)
+    _ = len(odd)
+    require(refused == "ValueError: Tokenizer: X, element 1, is not a whole number; ids are whole numbers",
+            "a non-whole id refused: " + refused)
+    var na: List[Int32] = [7, Int32.MIN]
+    var c3 = MemberCall(DeviceRoute(0))
+    c3.x = MemberMatrix(Int(na.unsafe_ptr()), 1, 2, MEMBER_I32)
+    refused = String("")
+    try:
+        member_call_ids_x(String("Tokenizer"), c3, held)
+    except e:
+        refused = String(e)
+    _ = len(na)
+    require(refused.find("NA (a missing integer)") > 0, "an int32 NA refused: " + refused)
 
 
 def main() raises:

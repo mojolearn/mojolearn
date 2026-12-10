@@ -5555,6 +5555,10 @@ def method_pass3_lines(e, m, k, texts):
     # (1 x total) and makes y their lengths (SchemaMethod.ragged_x: the item dtype's MEMBER_* code, 0 none)
     if m.get("ragged") == {"X": "y"} and m.get("x_dtype") in ("U8", "I64"):
         out.append("    m%d.ragged_x = %d" % (k, 4 if m["x_dtype"] == "U8" else 3))  # MEMBER_U8 4, MEMBER_I64 3
+    elif m.get("x_dtype") == "I64":
+        # lane core10 (item 4): int64 ids as a whole X (a tokenizer's decode), cast once by the core from float64 /
+        # float32 / int32 whole values (core/member_call_forms.mojo `member_call_ids_x`)
+        out.append("    m%d.x_ids = True" % k)
     elif m.get("python_ragged") == {"y": {"counts": "X", "values": "y"}}:
         # lane core8 (capi-root2 NOT DONE, MultiLabelBinarizer): the samples' label sets as an ARRAY LIST of y entries,
         # joined by the core into y with X their counts (core/member_call_forms.mojo RAGGED_LABEL_SETS = 1 << 20)

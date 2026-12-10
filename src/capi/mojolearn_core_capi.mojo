@@ -332,6 +332,7 @@ from core.member_call_forms import member_call_exog  # lane runtime-decisions (w
 from core.member_call_forms import member_call_columns  # audit runtime-decisions (was `_columns` / `_structured_y`)
 from core.member_call_forms import member_call_ragged  # lane thin3-core (row 31; was every adapter's ragged join)
 from core.member_call_forms import member_call_ragged_empty  # lane thin5-core (D4): the empty item list
+from core.member_call_forms import member_call_ids_x  # lane core10 (item 4): int64 ids given as other numbers
 from core.member_call_forms import member_call_label_sets, RAGGED_LABEL_SETS  # lane core8: MultiLabelBinarizer's y
 
 #: the reserved keyword of the caller's column names (lane core-admission W-ADM8, NOT_IN_CORE row 32; no schema param)
@@ -1461,6 +1462,11 @@ def _member_call_locked(family: Int, state: Int, op: Int, x: Int, rows: Int, col
         # (lane thin2-core, row 23: a rank-1 X in the method's stated form; one bit test without a strided X)
         _strided_in(call, entry[].record.mask, family, strided,
                     _x_vector(entry, op, query - 1 if query > 0 else -1, x, x_dtype & ~CAPI_ARRAY_INOUT))
+        var ids_held = List[Int64]()
+        if len(entry[].record.ids_ops) > 0 and entry[].record.takes_ids(op, query - 1 if query > 0 else -1):
+            # lane core10 (item 4): int64 ids given as float64 / float32 / int32, cast once by the core (one length
+            # test for every state without an id method)
+            member_call_ids_x(entry[].record.name, call, ids_held)
         call.dst = _view(dst, dst_rows, dst_cols, dst_dtype)
         call.flags = 0
         if query > 0:
@@ -1470,6 +1476,7 @@ def _member_call_locked(family: Int, state: Int, op: Int, x: Int, rows: Int, col
         # compare for every other operation)
         member_host_list_refuse(plan, entry[].record, entry[].state, op, query - 1 if query > 0 else -1)
         member_host_apply(plan, entry[].record, op, call, x_inout)  # the record read in place: no other lookup
+        _ = len(ids_held)  # lane core10: the cast ids, read through call.x during the call
         _ = len(strided.x)  # read through call's views during the call
         _ = len(strided.y)
         _ = len(strided.weights)
@@ -2098,6 +2105,10 @@ def _call_named_body(family: Int, state: Int, var op: Int, x: Int, rows: Int, co
         # (lane thin4-core, D1 a: a fit too, every x form; kept for the RESULT answer in X's terms below)
         var x_form = _x_vector(entry, op, method_query, x, x_dtype & ~CAPI_ARRAY_INOUT)
         _strided_in(call, entry[].record.mask, family, strided, x_form)
+        var ids_held = List[Int64]()
+        if len(entry[].record.ids_ops) > 0 and entry[].record.takes_ids(op, method_query):
+            # lane core10 (item 4): int64 ids given as float64 / float32 / int32, cast once by the core
+            member_call_ids_x(entry[].record.name, call, ids_held)
         var names_held = List[UInt64]()
         if len(feature_names) > 0 and op != MEMBER_OP_FIT and op != MEMBER_OP_PARTIAL_FIT:
             _feature_names_x(entry, call, feature_names, op, method_query, names_held)  # row 32: X by name
@@ -2362,6 +2373,7 @@ def _call_named_body(family: Int, state: Int, var op: Int, x: Int, rows: Int, co
         _ = len(strided.weights)
         _ = len(strided.weights_fill)  # lane doors-meta D6: a 0-d sample_weight's filled rows (AGENTS.md part 6)
         _ = len(names_held)
+        _ = len(ids_held)  # lane core10 (item 4): the cast ids, read through call.x
         _ = len(exog_held)  # lane runtime-decisions: the named regressors' float32 words, read through call.x
         _ = len(x_cols_held)  # audit runtime-decisions: the stacked columns, read through call.x / call.y
         _ = len(y_cols_held)

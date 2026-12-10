@@ -1371,6 +1371,10 @@ struct SchemaMethod(Copyable, Movable):
     # method's item dtype (MEMBER_U8 4 for "x_dtype" U8, MEMBER_I64 3 for I64); its X may come as an ARRAY LIST (the
     # array block's entries named "X", one per item), joined by the core with y their lengths. 0 none: one compare
     var ragged_x: Int
+    # lane core10 (item 4; thin8-g2 FOR core): "x_dtype" I64 on a method whose X is NOT ragged (a tokenizer's decode /
+    # decode_bytes ids): X is int64 ids, so float64 / float32 / int32 whole values are cast once by the core
+    # (core/member_call_forms.mojo `member_call_ids_x`), a non-whole one refused in words. False: one compare
+    var x_ids: Bool
     # lane thin4-core (D1 f; was python_capi `_ordered_answer`, the schedules' config()): the RESULT outputs the core
     # answers from what it was GIVEN, not from an export block (an output's "given": {"text": <the class's constant>}
     # or {"param": <a construction parameter's value as given, None when not given>}), at their place among the
@@ -1502,6 +1506,7 @@ struct SchemaMethod(Copyable, Movable):
         self.out_text_bool = 0
         self.x_vector = 0
         self.ragged_x = 0
+        self.x_ids = False
         self.out_given_at = List[Int]()
         self.out_given_param = List[String]()
         self.out_given_text = List[String]()
