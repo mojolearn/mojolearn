@@ -1659,11 +1659,16 @@ struct _Foreign(Movable):
     var length: Int
 
     def __init__(out self, mut r: _Reader) raises:
-        self.library = r.word("a foreign node's library word")
-        self.family = r.word("a foreign node's family")
-        self.kind = r.word("a foreign node's kind")
-        self.length = r.count("a foreign node's bytes", 1)
-        self.address = r.take(self.length, "a foreign node's bytes")
+        var library = r.word("a foreign node's library word")
+        var family = r.word("a foreign node's family")
+        var kind = r.word("a foreign node's kind")
+        var length = r.count("a foreign node's bytes", 1)
+        var address = r.take(length, "a foreign node's bytes")
+        self.library = library
+        self.family = family
+        self.kind = kind
+        self.length = length
+        self.address = address
 
     def own(self) -> Bool:
         """The node was written by THIS library (a file a GPU library saved, loaded in the library it named)."""
