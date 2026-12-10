@@ -17,6 +17,8 @@ pub use estimators::*;
 pub use functions::{verify, verify_coverage, VerifyCoverageRow, VerifyRow};
 pub use runtime::{
     call_function, check_result_object, column, core_version, device_word, linked_library, AdmitOutput, AdmitResult, ArrayData, ArrayElement, ArrayRef, Attribute, Column,
+    // lane rust-offered: a RESULT attribute in the core's form (a value, one state, states, named states)
+    AttributeResult,
     ConstValue, DateTimes, Device, Dict, Element, Error, ErrorKind, Estimator, FunctionOutput, HeldArrays, Labels, Layout, Matrix,
     MatrixView, MatrixViewMut, MethodInfo, Mode, NdArray, Nested, Options, Output, Outputs, PackedText, ParamValue,
     // lane adapters-thin (row 6): digest(value)'s argument, an array or ONE TREE and its arrays

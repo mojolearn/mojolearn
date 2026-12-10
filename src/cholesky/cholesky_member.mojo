@@ -254,6 +254,18 @@ def _fit(slot: _SlotPtr, call: _CallPtr) raises:
     slot[].fitted = True
 
 
+def _solve_b_shape(n: Int, rows: Int, nrhs: Int) raises:
+    """B's shape against the factor's `n`, in the deleted door's order and words: its rows (old
+    bindings/linalg_native_door.mojo:548-550; audit deleted-doors-audit), then at least one column (:551-552). ONE body
+    for the solve and the RESULT path's sizing of an n x 0 B (owed-core audit: the sizing refused the column before
+    the rows). Two compares per solve, as before."""
+    if rows != n:
+        raise Error("ValueError: mojolearn Cholesky: B has " + String(rows) + " rows, the factor is "
+                    + String(n) + " x " + String(n))
+    if nrhs < 1:
+        raise Error("ValueError: mojolearn Cholesky: B must have at least one column")
+
+
 def _solve(slot: _SlotPtr, call: _CallPtr) raises:
     """The old `_chol_solve`'s RUN: A X = B from the state's factor and its fitted words (info passed through, so
     the entry refuses a failed factor by name, as before), into the caller's dst."""
@@ -264,13 +276,7 @@ def _solve(slot: _SlotPtr, call: _CallPtr) raises:
     _dense(call[].dst, "the output buffer")
     var n = Int(slot[].scalars[0])
     var nrhs = call[].x.cols
-    if call[].x.rows != n:
-        # audit deleted-doors-audit: the deleted door's refusal and class (old bindings/linalg_native_door.mojo:548-550);
-        # was the ABI's unclassed words below. One compare per solve
-        raise Error("ValueError: mojolearn Cholesky: B has " + String(call[].x.rows) + " rows, the factor is "
-                    + String(n) + " x " + String(n))
-    if nrhs < 1:
-        raise Error("ValueError: mojolearn Cholesky: B must have at least one column")  # the door's :551-552
+    _solve_b_shape(n, call[].x.rows, nrhs)
     if call[].dst.rows != n or call[].dst.cols != nrhs:
         raise Error("member ABI: a Cholesky solve reads B and writes dst as n x nrhs")
     var info = Int(slot[].scalars[1])
@@ -392,6 +398,17 @@ def _cholesky_member(operation: Int, address: Int) raises -> Int:
             call[].out_cols = call[].x.cols
             call[].classes = 0
             return 0
+        if call[].flags == MEMBER_OP_PREDICT and call[].x.rows >= 1:
+            # lane owed-core (fix-conv-ab-AUDIT doubt 1): a B of rows and NO column (n x 0) is refused in `_solve`'s
+            # words (the door's :551-552), which the solve would give; it answered "a Cholesky member has no
+            # operation 8" because the sizing ran first. One compare more for a refused sizing only. Owed-core audit:
+            # in `_solve`'s ORDER (not fitted, then B's rows, then its columns: `_solve_b_shape`); it refused the column
+            # first, so a 5 x 0 B on a 3 x 3 factor, or an unfitted state, got the wrong words
+            var held = _SlotPtr(unsafe_from_address=_lookup(call[].state, False))
+            if not held[].fitted:
+                raise Error("ValueError: mojolearn Cholesky: call fit before solve")
+            _solve_b_shape(Int(held[].scalars[0]), call[].x.rows, call[].x.cols)
+            raise Error("ValueError: mojolearn Cholesky: B must have at least one column")  # (unreached: cols is 0)
         member_unsupported(_EST, operation)
     var slot = _SlotPtr(unsafe_from_address=_lookup(call[].state, False))
     if operation == MEMBER_OP_FIT:

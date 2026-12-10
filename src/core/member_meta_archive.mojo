@@ -531,7 +531,11 @@ def meta_fitted_meta_clone(index: Int, keys: List[String], values: List[SchemaVa
     var made = member_host_named_state(index, keys, values)
     var handle = 0
     try:
-        if len(labels) > 0:
+        if len(labels) > 1:
+            # owed-core audit: a META fitted on a 2-D y (a search's best MultiOutputClassifier) keeps every output's
+            # classes, as `meta_fitted_clone` now does; the file's walk writes them all (`len(record.labels)` tables)
+            made.record.keep_labels_outputs(labels.copy())
+        elif len(labels) > 0:
             made.record.keep_labels(labels[0].copy())
         made.record.fitted_shape = fitted_shape.copy()
         made.record.fitted = True
@@ -1739,7 +1743,9 @@ def meta_foreign_fitted_handle(held: Int, src: MemberPlan, src_state: Int, keys:
     var record = source[].record.copy()
     record.keys = keys.copy()
     record.values = values.copy()
-    if len(labels) > 0:
+    if len(labels) > 1:
+        record.keep_labels_outputs(labels.copy())  # owed-core audit: every output's classes (the file holds them all)
+    elif len(labels) > 0:
         record.keep_labels(labels[0].copy())
     record.fitted_shape = fitted_shape.copy()
     var bytes = _foreign_model_bytes(library, src, src_state, record^)
