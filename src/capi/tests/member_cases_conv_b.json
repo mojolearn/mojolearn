@@ -1531,6 +1531,34 @@
        {"method": "predict_proba", "as": "$p", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}]},
        {"method": "predict_log_proba", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}],
         "expect": [{"range": ["-inf", 0]}, {"apply": "exp", "same_as": "$p", "tolerance": 1e-12, "rtol": 1e-12}]}
+     ]},
+    {"name": "p3trees_auxiliary_case",
+     "fixture": "capi/tests/smoke_p3trees.h:53-86 (5962180d95) p3trees_auxiliary_case: ExtraTreesClassifier(n_estimators 3, random_state 0) fitted on the conformance codes as float64 labels: the last staged_predict prefix (columns 4, 5 of the 12 x 6 stages) equals predict_with_leaves' prediction within 1e-6 (the mean over every tree, _forest_protocol.py); fit_loop_ (3 trees, ms >= 0) (lane conv-b, version 2 col / ref_col, at; inference_engine_ one of two texts stays C)",
+     "estimator": "ExtraTreesClassifier",
+     "construct": [{"param": "n_estimators", "kind": "int", "value": 3}, {"param": "random_state", "kind": "int", "value": 0}],
+     "calls": [
+       {"method": "fit", "classes": -1, "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]},
+                                                   {"key": "y", "dtype": "F64", "rows": 12, "cols": 1, "data": [0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1]}]},
+       {"method": "staged_predict", "as": "$staged", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}]},
+       {"method": "predict_with_leaves", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}],
+        "expect": [{"of": "prediction", "col": 0, "same_as": "$staged.staged", "ref_col": 4, "tolerance": 1e-6},
+                   {"of": "prediction", "col": 1, "same_as": "$staged.staged", "ref_col": 5, "tolerance": 1e-6}]},
+       {"attribute": "fit_loop_", "expect": [{"at": [0], "values": [3]}, {"at": [1], "range": [0, "inf"]}]}
+     ]},
+    {"name": "p3trees_loop_case",
+     "fixture": "capi/tests/smoke_p3trees.h:95-132 (5962180d95) p3trees_loop_case on the conformance fixture: RandomForestRegressor(n_estimators 5) fit_loop_ (5, ms >= 0); IsolationForest(n_estimators 10) fit_loop_ (>= 1, ms >= 0); DARTClassifier(n_estimators 5, min_child_samples 2) on the codes as float64 labels: init_score_ one finite value for two classes (trees_public_dart_door.mojo:186) (lane conv-b, version 2 at)",
+     "calls": [
+       {"make": {"estimator": "RandomForestRegressor", "construct": [{"param": "n_estimators", "kind": "int", "value": 5}]}, "as": "$rf"},
+       {"method": "fit", "on": "$rf", "classes": 0, "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]},
+                                                              {"key": "y", "dtype": "F32", "rows": 12, "cols": 1, "data": [0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0]}]},
+       {"attribute": "fit_loop_", "on": "$rf", "expect": [{"at": [0], "values": [5]}, {"at": [1], "range": [0, "inf"]}]},
+       {"make": {"estimator": "IsolationForest", "construct": [{"param": "n_estimators", "kind": "int", "value": 10}]}, "as": "$iso"},
+       {"method": "fit", "on": "$iso", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}]},
+       {"attribute": "fit_loop_", "on": "$iso", "expect": [{"at": [0], "range": [1, "inf"]}, {"at": [1], "range": [0, "inf"]}]},
+       {"make": {"estimator": "DARTClassifier", "construct": [{"param": "n_estimators", "kind": "int", "value": 5}, {"param": "min_child_samples", "kind": "int", "value": 2}]}, "as": "$dart"},
+       {"method": "fit", "on": "$dart", "classes": -1, "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]},
+                                                                  {"key": "y", "dtype": "F64", "rows": 12, "cols": 1, "data": [0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1]}]},
+       {"attribute": "init_score_", "on": "$dart", "expect": [{"count": 1, "finite": true}]}
      ]}
   ]
 }
