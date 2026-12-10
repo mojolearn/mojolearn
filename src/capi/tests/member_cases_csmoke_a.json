@@ -2773,6 +2773,21 @@
      "refusal": {"text": "ValueError: cross_vendor: on_step callbacks are not accepted; use drain_events or log_path"}},
     {"name": "p1c_p1c_coordinator_float_workers", "fixture": "capi/tests/smoke_p1c.h:243-250 p1c_coordinator: workers 1.0 (a float) refused at construction (cv_int)",
      "estimator": "Coordinator", "construct": [{"param": "port", "kind": "int", "value": 0}, {"param": "workers", "kind": "float", "value": 1.0}, {"param": "logical_shards", "kind": "int", "value": 1}, {"param": "steps", "kind": "int", "value": 1}],
-     "refusal": {"text": "ValueError: workers requires a native int; Python conversion hooks are not accepted"}}
+     "refusal": {"text": "ValueError: workers requires a native int; Python conversion hooks are not accepted"}},
+    {"name": "cases2_lack_b_nc_log", "fixture": "capi/tests/smoke_lack_b.h:23-49 (7346f9a9e9) lackb_nc_log: NearestCentroid on two separated groups, y as given (MOJOLEARN_CLASSES_GIVEN): predict_log_proba = the log of predict_proba (_neighbors_nearest_centroid.py:172-186, the log-softmax of the decision). The C skipped proba <= 0 and bounded |logp - log p| by 1e-4 (1 + |logp|); here exp(logp) = p within 1e-12 + 1.7e-4 p, the same bound for p >= 0.5 (|logp| <= 0.7) and a zero p held to 1e-12 (lane cases2, version 2 apply)",
+     "estimator": "NearestCentroid",
+     "calls": [
+       {"method": "fit", "classes": -2, "arrays": [{"key": "X", "dtype": "F32", "rows": 8, "cols": 2, "data": [0, 0, 1, 0, 0, 1, 1, 1, 10, 10, 11, 10, 10, 11, 11, 11]}, {"key": "y", "dtype": "I32", "rows": 8, "cols": 1, "data": [0, 0, 0, 0, 1, 1, 1, 1]}]},
+       {"method": "predict_proba", "arrays": [{"key": "X", "dtype": "F32", "rows": 3, "cols": 2, "data": [0.5, 0.5, 10.5, 10.5, 5.0, 6.0]}], "as": "$p"},
+       {"method": "predict_log_proba", "arrays": [{"key": "X", "dtype": "F32", "rows": 3, "cols": 2, "data": [0.5, 0.5, 10.5, 10.5, 5.0, 6.0]}],
+        "expect": [{"shape": [3, 2]}, {"apply": "exp", "same_as": "$p", "tolerance": 1e-12, "rtol": 1.7e-4}]}
+     ]},
+    {"name": "cases2_lack_b2_bayes_sigma", "fixture": "capi/tests/smoke_lack_b2.h:19-41 (7346f9a9e9) lackb2_bayes: BayesianRidge() on 6 x 2 (y as given): sigma_ is 2 x 2 and symmetric (V diag(.) V'), |s01 - s10| <= 1e-6 (1 + |s|), with a positive diagonal (lane cases2, version 2 ref_apply transpose, at)",
+     "estimator": "BayesianRidge",
+     "calls": [
+       {"method": "fit", "classes": -2, "arrays": [{"key": "X", "dtype": "F32", "rows": 6, "cols": 2, "data": [0, 1, 1, 0, 2, 1, 1, 2, 3, 1, 2, 3]}, {"key": "y", "dtype": "F32", "rows": 6, "cols": 0, "data": [1, 1, 3, 3, 4, 5]}]},
+       {"attribute": "sigma_", "as": "$s", "expect": [{"shape": [2, 2]}, {"at": [0, 3], "range": [5e-324, "inf"]}]},
+       {"attribute": "sigma_", "expect": [{"same_as": "$s.sigma_", "ref_apply": "transpose", "tolerance": 1e-6, "rtol": 1e-6}]}
+     ]}
   ]
 }

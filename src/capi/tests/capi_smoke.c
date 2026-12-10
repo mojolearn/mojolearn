@@ -1958,7 +1958,6 @@ static void restore_case(void) {
 #include "smoke_lack_b.h"    /* lane LACK-B: names rules, NearestCentroid.predict_log_proba, a tree's weighted score */
 #include "smoke_causal.h"    /* lane causal: the seven causal classes (54) */
 /* wave 2 (lane wire-core2) */
-#include "smoke_lack_b2.h"   /* lane LACK-B2: names, PREP attributes, model files, SEQUENCE C forms */
 #include "smoke_lack_b3.h"   /* lane LACK-B3: from_nmtran, RadiusNeighbors attributes, SEQUENCE fit arrays */
 #include "smoke_p3nn2a.h"    /* lane NN2a / NN2a2: Sequential, UNet, LanguageModel, LayerNorm, specs (63, 64) */
 #include "smoke_p3nncnn.h"   /* lane nn-cnn: the CNN layers (64 kinds 0-11) */
@@ -2126,7 +2125,7 @@ int main(int argc, char **argv) {
         "p3nn1", "p3nn3", "p3nn2b", "p3lm1", "p3lm2", "p3lm3", "p1b", "p1c", "misc_b", "sparse", "lacka", "lack_b",
         "causal",
         /* wave 2 (lane wire-core2) */
-        "lack_b2", "lack_b3", "p3nn2a", "p3nncnn", "p3nnscvi",
+        "lack_b3", "p3nn2a", "p3nncnn", "p3nnscvi",
         /* the second wave (lane integ2) */
         "misc_b2", "p3nn1b", "p3nn2b2", "p3lm3c", "p1c2", "p3nngraph2", "sparse2", "misca2",
         /* the move lanes (lane wire5-core) */
@@ -2272,7 +2271,6 @@ int main(int argc, char **argv) {
     if (!part || !strcmp(part, "lack_b")) smoke_lack_b();
     if (!part || !strcmp(part, "causal")) smoke_causal();
     /* wave 2 (lane wire-core2) */
-    if (!part || !strcmp(part, "lack_b2")) smoke_lack_b2();
     if (!part || !strcmp(part, "lack_b3")) smoke_lack_b3();
     if (!part || !strcmp(part, "p3nn2a")) smoke_p3nn2a();
     if (!part || !strcmp(part, "p3nncnn")) smoke_p3nncnn(); /* reads checks/oracle_fixtures/cnn: run from the repo root */
