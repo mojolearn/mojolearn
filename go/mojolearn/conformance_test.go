@@ -73,10 +73,10 @@ type conformanceCase struct {
 	fitForm        string
 	gpuOnly        bool
 	// fitKeywords: the case's conformance_fit keywords, passed on EVERY fit of it (OrderedRMSE's permutation,
-	// NonlinearMixedEffects' AMT); beforeFit: an X-less, keyword-free partial fit first (AutoARIMA's search), as
-	// capi/tests/capi_smoke.c case_fit_call does
+	// NonlinearMixedEffects' AMT); beforeFit: the X-less, keyword-free stage run first, by its name (the entry's
+	// before_fit_method: AutoARIMA's search; "" none), as capi/tests/capi_smoke.c case_fit_call runs it
 	fitKeywords []CallOption
-	beforeFit   bool
+	beforeFit   string
 }
 
 type conformanceSkip struct {
@@ -206,8 +206,10 @@ func caseXY(info *estimatorInfo, fx conformanceFixture, c conformanceCase) (Arra
 // caseFit is every fit of a case (capi/tests/capi_smoke.c case_fit_call): first its X-less partial fit when it names
 // one (beforeFit), then the fit with the case's conformance_fit keywords and `extra` (the unknown keyword).
 func caseFit(m *Model, info *estimatorInfo, c conformanceCase, x, y Array, extra ...CallOption) error {
-	if c.beforeFit {
-		if _, err := m.fit(&methodInfo{name: "partial_fit", op: opPartialFit}, nil, nil, nil); err != nil {
+	if c.beforeFit != "" {
+		// (lane last-g1: by its name through the dynamic call, which asks the core for the method's words; was a
+		// methodInfo of op PARTIAL_FIT written here, the runner deciding what the stage is)
+		if _, _, err := m.CallMethod(c.beforeFit, nil, nil); err != nil {
 			return err
 		}
 	}

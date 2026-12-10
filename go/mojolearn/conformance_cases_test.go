@@ -558,7 +558,15 @@ func loadMemberCases(es []caseNode) {
 		c := conformanceCase{estimator: name, fixture: "shared", construct: construct, refusal: refusal,
 			unknownKeyword: e.field("unknown_keyword").text(), labels: e.field("labels").truthy(),
 			targets: int(e.field("targets").number()), digest: e.field("digest").truthy(), fitForm: fitFormName(e),
-			gpuOnly: e.field("gpu_only").truthy(), fitKeywords: fitKeywords, beforeFit: e.field("before_fit").truthy()}
+			gpuOnly: e.field("gpu_only").truthy(), fitKeywords: fitKeywords}
+		if e.field("before_fit").truthy() {
+			// lane last-g1 (core11: the entry names the stage): called by its name, as the C++ and Rust runners do
+			c.beforeFit = e.field("before_fit_method").text()
+			if c.beforeFit == "" {
+				left("LEFT: its before_fit names no method (the case file predates before_fit_method)")
+				continue
+			}
+		}
 		if e.has("fixture") {
 			c.fixture = e.field("fixture").text()
 		}
