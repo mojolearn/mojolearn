@@ -17,6 +17,7 @@ from core.verify_types import (
     VerifyLane, VerifyArray, VerifyFixture, verify_hex_bytes, VERIFY_KIND_ESTIMATOR, VERIFY_KIND_FUNCTION,
     VerifyRef, VerifyMake, VerifyGrid, VerifyCall,
 )
+from core.verify_types import _kv, _ki, _kf, _kb, _kt, _kn, _kc
 # lane integ2 (lm1b W-V1): a BYTES value from its hex texts
 from core.schema_bytes_value import schema_bytes_value_hex
 from core.split_verify import verify_ask_at
@@ -95,292 +96,215 @@ def _tree_value(exact: List[Int64], numbers: List[Float64], texts: List[String])
 
 
 def _lane_0() raises -> VerifyLane:
-    var lane = VerifyLane(String("ElasticNet"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("ElasticNet"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_1() raises -> VerifyLane:
-    var lane = VerifyLane(String("Lasso"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("Lasso"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_2() raises -> VerifyLane:
-    var lane = VerifyLane(String("LinearRegression"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("LinearRegression"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_3() raises -> VerifyLane:
-    var lane = VerifyLane(String("Ridge"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("Ridge"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_4() raises -> VerifyLane:
-    var lane = VerifyLane(String("LinearSVC"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("LinearSVC"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_5() raises -> VerifyLane:
-    var lane = VerifyLane(String("LinearSVR"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("LinearSVR"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_6() raises -> VerifyLane:
-    var lane = VerifyLane(String("LogisticRegression"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("LogisticRegression"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_7() raises -> VerifyLane:
-    var lane = VerifyLane(String("QNRegressor"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("QNRegressor"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_8() raises -> VerifyLane:
-    var lane = VerifyLane(String("StandardScaler"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("StandardScaler"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_9() raises -> VerifyLane:
-    var lane = VerifyLane(String("MinMaxScaler"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("MinMaxScaler"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_10() raises -> VerifyLane:
-    var lane = VerifyLane(String("HostStandardScaler"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("HostStandardScaler"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_11() raises -> VerifyLane:
-    var lane = VerifyLane(String("HostMinMaxScaler"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("HostMinMaxScaler"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_12() raises -> VerifyLane:
-    var lane = VerifyLane(String("SGDClassifier"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("SGDClassifier"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_13() raises -> VerifyLane:
-    var lane = VerifyLane(String("SGDRegressor"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("SGDRegressor"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_14() raises -> VerifyLane:
-    var lane = VerifyLane(String("Perceptron"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("Perceptron"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_15() raises -> VerifyLane:
-    var lane = VerifyLane(String("PassiveAggressiveClassifier"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("PassiveAggressiveClassifier"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_16() raises -> VerifyLane:
-    var lane = VerifyLane(String("PassiveAggressiveRegressor"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("PassiveAggressiveRegressor"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_17() raises -> VerifyLane:
-    var lane = VerifyLane(String("SGDOneClassSVM"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("SGDOneClassSVM"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_18() raises -> VerifyLane:
-    var lane = VerifyLane(String("PoissonRegressor"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("PoissonRegressor"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_19() raises -> VerifyLane:
-    var lane = VerifyLane(String("GammaRegressor"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 2
-    lane.fit_form = 0
+    var lane = VerifyLane(String("GammaRegressor"), VERIFY_KIND_ESTIMATOR, String(""), False, 2, 0)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_20() raises -> VerifyLane:
-    var lane = VerifyLane(String("TweedieRegressor"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("TweedieRegressor"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_21() raises -> VerifyLane:
-    var lane = VerifyLane(String("HuberRegressor"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("HuberRegressor"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_22() raises -> VerifyLane:
-    var lane = VerifyLane(String("BayesianRidge"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("BayesianRidge"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_23() raises -> VerifyLane:
-    var lane = VerifyLane(String("ARDRegression"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("ARDRegression"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_24() raises -> VerifyLane:
-    var lane = VerifyLane(String("Lars"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("Lars"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_25() raises -> VerifyLane:
-    var lane = VerifyLane(String("LassoLars"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
-    lane.keys.append(String("max_iter"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(16), String("")))
+    var lane = VerifyLane(String("LassoLars"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
+    _ki(lane.keys, lane.values, String("max_iter"), 16)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_26() raises -> VerifyLane:
-    var lane = VerifyLane(String("QuantileRegressor"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("QuantileRegressor"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_27() raises -> VerifyLane:
-    var lane = VerifyLane(String("RidgeClassifier"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("RidgeClassifier"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_28() raises -> VerifyLane:
-    var lane = VerifyLane(String("RidgeCV"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("RidgeCV"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_29() raises -> VerifyLane:
-    var lane = VerifyLane(String("LassoCV"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
-    lane.keys.append(String("alphas"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(8), String("")))
-    lane.keys.append(String("cv"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
+    var lane = VerifyLane(String("LassoCV"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
+    _ki(lane.keys, lane.values, String("alphas"), 8)
+    _ki(lane.keys, lane.values, String("cv"), 3)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_30() raises -> VerifyLane:
-    var lane = VerifyLane(String("ElasticNetCV"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
-    lane.keys.append(String("alphas"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(8), String("")))
-    lane.keys.append(String("cv"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
+    var lane = VerifyLane(String("ElasticNetCV"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
+    _ki(lane.keys, lane.values, String("alphas"), 8)
+    _ki(lane.keys, lane.values, String("cv"), 3)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_31() raises -> VerifyLane:
-    var lane = VerifyLane(String("LogisticRegressionCV"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
-    lane.keys.append(String("Cs"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(4), String("")))
-    lane.keys.append(String("cv"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
+    var lane = VerifyLane(String("LogisticRegressionCV"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
+    _ki(lane.keys, lane.values, String("Cs"), 4)
+    _ki(lane.keys, lane.values, String("cv"), 3)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_32() raises -> VerifyLane:
-    var lane = VerifyLane(String("IsotonicRegression"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 3
-    lane.fit_form = 0
+    var lane = VerifyLane(String("IsotonicRegression"), VERIFY_KIND_ESTIMATOR, String(""), False, 3, 0)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_33() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.logistic.balanced"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.logistic.balanced"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("LogisticRegression")
-    lane.keys.append(String("max_iter"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(50), String("")))
-    lane.keys.append(String("class_weight"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("balanced")))
+    _ki(lane.keys, lane.values, String("max_iter"), 50)
+    _kt(lane.keys, lane.values, String("class_weight"), String("balanced"))
     lane.call_method = String("predict_proba")
     lane.call_input = 1
     lane.batch = True
@@ -389,40 +313,28 @@ def _lane_33() raises -> VerifyLane:
 
 
 def _lane_34() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.ols-no-intercept"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.ols-no-intercept"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("LinearRegression")
-    lane.keys.append(String("fit_intercept"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String("")))
+    _kb(lane.keys, lane.values, String("fit_intercept"), False)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_35() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.ridge-no-intercept"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.ridge-no-intercept"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("Ridge")
-    lane.keys.append(String("alpha"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 1.0, String("")))
-    lane.keys.append(String("fit_intercept"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String("")))
+    _kf(lane.keys, lane.values, String("alpha"), 1.0)
+    _kb(lane.keys, lane.values, String("fit_intercept"), False)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_36() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.logistic-l1"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.logistic-l1"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("LogisticRegression")
-    lane.keys.append(String("penalty"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("l1")))
-    lane.keys.append(String("C"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 1.0, String("")))
-    lane.keys.append(String("max_iter"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(50), String("")))
+    _kt(lane.keys, lane.values, String("penalty"), String("l1"))
+    _kf(lane.keys, lane.values, String("C"), 1.0)
+    _ki(lane.keys, lane.values, String("max_iter"), 50)
     lane.call_method = String("predict_proba")
     lane.call_input = 1
     lane.batch = True
@@ -431,28 +343,20 @@ def _lane_36() raises -> VerifyLane:
 
 
 def _lane_37() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.logistic-multiclass"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.logistic-multiclass"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("LogisticRegression")
-    lane.keys.append(String("max_iter"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(50), String("")))
+    _ki(lane.keys, lane.values, String("max_iter"), 50)
     lane.fit_arrays.append(VerifyArray(String("X"), 0, _shape([Int64(12), Int64(3)]), verify_hex_bytes(String("000080be000000000000803e000000000000803e000080be0000803e000080be00000000000080be000000000000803e000000000000803e000080be0000803e000080be0000000000001c410000204100002441000020410000244100001c410000244100001c410000204100001c410000204100002441000020410000244100001c410000244100001c4100002041"))))
     lane.fit_arrays.append(VerifyArray(String("y"), 3, _shape([Int64(12)]), verify_hex_bytes(String("000000000000000000000000000000000000000000000000000000000000000001000000000000000100000000000000010000000000000001000000000000000200000000000000020000000000000002000000000000000200000000000000"))))
     return lane^
 
 
 def _lane_38() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.logistic-elasticnet"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.logistic-elasticnet"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("LogisticRegression")
-    lane.keys.append(String("penalty"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("elasticnet")))
-    lane.keys.append(String("l1_ratio"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.5, String("")))
-    lane.keys.append(String("max_iter"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(50), String("")))
+    _kt(lane.keys, lane.values, String("penalty"), String("elasticnet"))
+    _kf(lane.keys, lane.values, String("l1_ratio"), 0.5)
+    _ki(lane.keys, lane.values, String("max_iter"), 50)
     lane.call_method = String("predict_proba")
     lane.call_input = 1
     lane.batch = True
@@ -461,16 +365,11 @@ def _lane_38() raises -> VerifyLane:
 
 
 def _lane_39() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.logistic-unpenalized-no-intercept"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.logistic-unpenalized-no-intercept"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("LogisticRegression")
-    lane.keys.append(String("penalty"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_NONE, 0.0, String("")))
-    lane.keys.append(String("fit_intercept"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String("")))
-    lane.keys.append(String("max_iter"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(50), String("")))
+    _kn(lane.keys, lane.values, String("penalty"))
+    _kb(lane.keys, lane.values, String("fit_intercept"), False)
+    _ki(lane.keys, lane.values, String("max_iter"), 50)
     lane.call_method = String("predict_proba")
     lane.call_input = 1
     lane.batch = True
@@ -479,16 +378,11 @@ def _lane_39() raises -> VerifyLane:
 
 
 def _lane_40() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.linear-svc"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.linear-svc"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("LinearSVC")
-    lane.keys.append(String("loss"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("hinge")))
-    lane.keys.append(String("C"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 1.0, String("")))
-    lane.keys.append(String("max_iter"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(50), String("")))
+    _kt(lane.keys, lane.values, String("loss"), String("hinge"))
+    _kf(lane.keys, lane.values, String("C"), 1.0)
+    _ki(lane.keys, lane.values, String("max_iter"), 50)
     lane.call_method = String("decision_function")
     lane.call_input = 1
     lane.batch = True
@@ -497,76 +391,51 @@ def _lane_40() raises -> VerifyLane:
 
 
 def _lane_41() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.linear-svr-squared"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.linear-svr-squared"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("LinearSVR")
-    lane.keys.append(String("loss"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("squared_epsilon_insensitive")))
-    lane.keys.append(String("C"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 1.0, String("")))
-    lane.keys.append(String("epsilon"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.1, String("")))
-    lane.keys.append(String("max_iter"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(50), String("")))
+    _kt(lane.keys, lane.values, String("loss"), String("squared_epsilon_insensitive"))
+    _kf(lane.keys, lane.values, String("C"), 1.0)
+    _kf(lane.keys, lane.values, String("epsilon"), 0.1)
+    _ki(lane.keys, lane.values, String("max_iter"), 50)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_42() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.qn-squared"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.qn-squared"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("QNRegressor")
-    lane.keys.append(String("loss"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("squared_error")))
-    lane.keys.append(String("l2_strength"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 1.0, String("")))
-    lane.keys.append(String("max_iter"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(50), String("")))
+    _kt(lane.keys, lane.values, String("loss"), String("squared_error"))
+    _kf(lane.keys, lane.values, String("l2_strength"), 1.0)
+    _ki(lane.keys, lane.values, String("max_iter"), 50)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_43() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.qn-absolute"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.qn-absolute"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("QNRegressor")
-    lane.keys.append(String("loss"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("absolute_error")))
-    lane.keys.append(String("l2_strength"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 1.0, String("")))
-    lane.keys.append(String("max_iter"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(50), String("")))
+    _kt(lane.keys, lane.values, String("loss"), String("absolute_error"))
+    _kf(lane.keys, lane.values, String("l2_strength"), 1.0)
+    _ki(lane.keys, lane.values, String("max_iter"), 50)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_44() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.elasticnet-l2end-no-intercept"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.elasticnet-l2end-no-intercept"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("ElasticNet")
-    lane.keys.append(String("alpha"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.01, String("")))
-    lane.keys.append(String("l1_ratio"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.0, String("")))
-    lane.keys.append(String("fit_intercept"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String("")))
-    lane.keys.append(String("max_iter"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(200), String("")))
+    _kf(lane.keys, lane.values, String("alpha"), 0.01)
+    _kf(lane.keys, lane.values, String("l1_ratio"), 0.0)
+    _kb(lane.keys, lane.values, String("fit_intercept"), False)
+    _ki(lane.keys, lane.values, String("max_iter"), 200)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_45() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.standard-scaler-no-mean"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.standard-scaler-no-mean"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("StandardScaler")
-    lane.keys.append(String("with_mean"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String("")))
+    _kb(lane.keys, lane.values, String("with_mean"), False)
     lane.call_method = String("transform")
     lane.call_input = 1
     lane.batch = True
@@ -575,12 +444,9 @@ def _lane_45() raises -> VerifyLane:
 
 
 def _lane_46() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.standard-scaler-no-std"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.standard-scaler-no-std"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("StandardScaler")
-    lane.keys.append(String("with_std"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String("")))
+    _kb(lane.keys, lane.values, String("with_std"), False)
     lane.call_method = String("transform")
     lane.call_input = 1
     lane.batch = True
@@ -589,14 +455,10 @@ def _lane_46() raises -> VerifyLane:
 
 
 def _lane_47() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.minmax-scaler-clip"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.minmax-scaler-clip"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("MinMaxScaler")
-    lane.keys.append(String("feature_range"))
-    lane.values.append(SchemaValue(_f64([-1.0, 1.0])))
-    lane.keys.append(String("clip"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_BOOL, 1.0, String("")))
+    _kv(lane.keys, lane.values, String("feature_range"), SchemaValue(_f64([-1.0, 1.0])))
+    _kb(lane.keys, lane.values, String("clip"), True)
     lane.call_method = String("transform")
     lane.call_input = 1
     lane.batch = True
@@ -605,9 +467,7 @@ def _lane_47() raises -> VerifyLane:
 
 
 def _lane_48() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.ols-weighted"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.ols-weighted"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("LinearRegression")
     lane.fit_method = String("")
     var call_0 = VerifyCall(String("fit"))
@@ -625,71 +485,53 @@ def _lane_48() raises -> VerifyLane:
 
 
 def _lane_49() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.generic-params-linear.set-params"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.generic-params-linear.set-params"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("Ridge")
     lane.roundtrip = True
-    lane.set_keys.append(String("alpha"))
-    lane.set_values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.5, String("")))
+    _kf(lane.set_keys, lane.set_values, String("alpha"), 0.5)
     lane.same_as = String("identity.generic-params-linear.constructed")
     return lane^
 
 
 def _lane_50() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.generic-params-linear.constructed"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.generic-params-linear.constructed"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("Ridge")
-    lane.keys.append(String("alpha"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.5, String("")))
+    _kf(lane.keys, lane.values, String("alpha"), 0.5)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_51() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.metadata-set-params.unknown-refused"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.metadata-set-params.unknown-refused"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("Ridge")
     lane.expect_refusal = String("Invalid parameter")
-    lane.set_keys.append(String("not_a_param"))
-    lane.set_values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(1), String("")))
+    _ki(lane.set_keys, lane.set_values, String("not_a_param"), 1)
     return lane^
 
 
 def _lane_52() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.public-set-params.huber-refit"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.public-set-params.huber-refit"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("HuberRegressor")
     lane.roundtrip = True
-    lane.set_keys.append(String("epsilon"))
-    lane.set_values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 1.5, String("")))
+    _kf(lane.set_keys, lane.set_values, String("epsilon"), 1.5)
     lane.set_after_fit = True
     lane.same_as = String("identity.public-set-params.huber-constructed")
     return lane^
 
 
 def _lane_53() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.public-set-params.huber-constructed"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.public-set-params.huber-constructed"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("HuberRegressor")
-    lane.keys.append(String("epsilon"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 1.5, String("")))
+    _kf(lane.keys, lane.values, String("epsilon"), 1.5)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_54() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.sequence-onnx-import.mlp"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.sequence-onnx-import.mlp"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     var make_0 = VerifyMake(String(""))
     make_0.on_function = String("import_model")
-    make_0.keys.append(String("source"))
-    make_0.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("{verify_dir}/onnx-sequence-onnx-import.mlp.onnx")))
+    _kt(make_0.keys, make_0.values, String("source"), String("{verify_dir}/onnx-sequence-onnx-import.mlp.onnx"))
     lane.makes.append(make_0^)
     lane.estimator = String("StandardScaler")
     lane.fit_method = String("")
@@ -707,13 +549,10 @@ def _lane_54() raises -> VerifyLane:
 
 
 def _lane_55() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.sequence-onnx-import-named.declared-order"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.sequence-onnx-import-named.declared-order"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     var make_0 = VerifyMake(String(""))
     make_0.on_function = String("import_model")
-    make_0.keys.append(String("source"))
-    make_0.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("{verify_dir}/onnx-sequence-onnx-import-named.onnx")))
+    _kt(make_0.keys, make_0.values, String("source"), String("{verify_dir}/onnx-sequence-onnx-import-named.onnx"))
     lane.makes.append(make_0^)
     lane.estimator = String("StandardScaler")
     lane.fit_method = String("")
@@ -732,13 +571,10 @@ def _lane_55() raises -> VerifyLane:
 
 
 def _lane_56() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.sequence-onnx-import-named.by-name-reordered"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.sequence-onnx-import-named.by-name-reordered"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     var make_0 = VerifyMake(String(""))
     make_0.on_function = String("import_model")
-    make_0.keys.append(String("source"))
-    make_0.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("{verify_dir}/onnx-sequence-onnx-import-named-reordered.onnx")))
+    _kt(make_0.keys, make_0.values, String("source"), String("{verify_dir}/onnx-sequence-onnx-import-named-reordered.onnx"))
     lane.makes.append(make_0^)
     lane.estimator = String("StandardScaler")
     lane.fit_method = String("")
@@ -759,13 +595,10 @@ def _lane_56() raises -> VerifyLane:
 
 
 def _lane_57() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.sequence-onnx-import-ops.pools"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.sequence-onnx-import-ops.pools"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     var make_0 = VerifyMake(String(""))
     make_0.on_function = String("import_model")
-    make_0.keys.append(String("source"))
-    make_0.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("{verify_dir}/onnx-sequence-onnx-import-ops.pools.onnx")))
+    _kt(make_0.keys, make_0.values, String("source"), String("{verify_dir}/onnx-sequence-onnx-import-ops.pools.onnx"))
     lane.makes.append(make_0^)
     lane.estimator = String("StandardScaler")
     lane.fit_method = String("")
@@ -783,13 +616,10 @@ def _lane_57() raises -> VerifyLane:
 
 
 def _lane_58() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.sequence-onnx-import-ops.conv"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.sequence-onnx-import-ops.conv"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     var make_0 = VerifyMake(String(""))
     make_0.on_function = String("import_model")
-    make_0.keys.append(String("source"))
-    make_0.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("{verify_dir}/onnx-sequence-onnx-import-ops.conv.onnx")))
+    _kt(make_0.keys, make_0.values, String("source"), String("{verify_dir}/onnx-sequence-onnx-import-ops.conv.onnx"))
     lane.makes.append(make_0^)
     lane.estimator = String("StandardScaler")
     lane.fit_method = String("")
@@ -807,13 +637,10 @@ def _lane_58() raises -> VerifyLane:
 
 
 def _lane_59() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.sequence-onnx-import-ops.slice-tile-topk"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.sequence-onnx-import-ops.slice-tile-topk"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     var make_0 = VerifyMake(String(""))
     make_0.on_function = String("import_model")
-    make_0.keys.append(String("source"))
-    make_0.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("{verify_dir}/onnx-sequence-onnx-import-ops.slice-tile-topk.onnx")))
+    _kt(make_0.keys, make_0.values, String("source"), String("{verify_dir}/onnx-sequence-onnx-import-ops.slice-tile-topk.onnx"))
     lane.makes.append(make_0^)
     lane.estimator = String("StandardScaler")
     lane.fit_method = String("")
@@ -831,13 +658,10 @@ def _lane_59() raises -> VerifyLane:
 
 
 def _lane_60() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.sequence-onnx-import-ops.einsum-range-scatter"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.sequence-onnx-import-ops.einsum-range-scatter"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     var make_0 = VerifyMake(String(""))
     make_0.on_function = String("import_model")
-    make_0.keys.append(String("source"))
-    make_0.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("{verify_dir}/onnx-sequence-onnx-import-ops.einsum-range-scatter.onnx")))
+    _kt(make_0.keys, make_0.values, String("source"), String("{verify_dir}/onnx-sequence-onnx-import-ops.einsum-range-scatter.onnx"))
     lane.makes.append(make_0^)
     lane.estimator = String("StandardScaler")
     lane.fit_method = String("")
@@ -855,13 +679,10 @@ def _lane_60() raises -> VerifyLane:
 
 
 def _lane_61() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.sequence-onnx-import-readers.nonzero-nms"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.sequence-onnx-import-readers.nonzero-nms"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     var make_0 = VerifyMake(String(""))
     make_0.on_function = String("import_model")
-    make_0.keys.append(String("source"))
-    make_0.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("{verify_dir}/onnx-sequence-onnx-import-readers.nonzero-nms.onnx")))
+    _kt(make_0.keys, make_0.values, String("source"), String("{verify_dir}/onnx-sequence-onnx-import-readers.nonzero-nms.onnx"))
     lane.makes.append(make_0^)
     lane.estimator = String("StandardScaler")
     lane.fit_method = String("")
@@ -879,13 +700,10 @@ def _lane_61() raises -> VerifyLane:
 
 
 def _lane_62() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.sequence-onnx-import-readers.pools-dilated-ceil"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.sequence-onnx-import-readers.pools-dilated-ceil"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     var make_0 = VerifyMake(String(""))
     make_0.on_function = String("import_model")
-    make_0.keys.append(String("source"))
-    make_0.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("{verify_dir}/onnx-sequence-onnx-import-readers.pools-dilated-ceil.onnx")))
+    _kt(make_0.keys, make_0.values, String("source"), String("{verify_dir}/onnx-sequence-onnx-import-readers.pools-dilated-ceil.onnx"))
     lane.makes.append(make_0^)
     lane.estimator = String("StandardScaler")
     lane.fit_method = String("")
@@ -903,13 +721,10 @@ def _lane_62() raises -> VerifyLane:
 
 
 def _lane_63() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.models-catalog.mnist-12-run"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.models-catalog.mnist-12-run"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     var make_0 = VerifyMake(String(""))
     make_0.on_function = String("import_model")
-    make_0.keys.append(String("source"))
-    make_0.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("{verify_dir}/mnist-12-opset13.onnx")))
+    _kt(make_0.keys, make_0.values, String("source"), String("{verify_dir}/mnist-12-opset13.onnx"))
     lane.makes.append(make_0^)
     lane.estimator = String("StandardScaler")
     lane.fit_method = String("")
@@ -928,9 +743,7 @@ def _lane_63() raises -> VerifyLane:
 
 
 def _lane_64() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.small-training-v1.ridge.rows31-hash"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.small-training-v1.ridge.rows31-hash"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("Ridge")
     lane.fit_arrays.append(VerifyArray(String("X"), 0, _shape([Int64(31), Int64(16)]), verify_hex_bytes(String("0000cebe0080363f00002cbe0080743f0000a83d008049bf0000b23e008003bf0000213f000066be00006d3f0000a43d000043bf0000cd3e0000debe00803c3f0000203f00004cbe00007b3f0000283e000026bf00000b3f000086be0000703f0000103e000027bf00000f3f000068be00007e3f00005c3e00000fbf00002c3f0000b2be0080633f0000043e008020bf00001f3f000002be00005fbf0000c73e0000b2be00806b3f0000443e008008bf00003f3f0000f03c00002fbf00801b3f00002e3f0000c0bc000039bf0000153f0000e0bd00004cbf0000053f000024be000056bf0000fc3e000034be000057bf0000003f000020be00004fbf00000b3f000096be00806fbf0000da3e000056be000057bf0080083f0000b8bd008035bf00002d3f0000843d00000bbf00805a3f0000823e0000afbe00006fbf0000f53e00003c3f00001c3e0000dabe000080bf0000dc3e00000cbe000033bf00003e3f0000403e0000babe000069bf00000c3f0000003c000007bf0000713f0000d43e000074be008042bf0000393f0000563e00009abe00804ebf0000313f0000463e00009abe00804abf0000393f0000763e000074be008036bf0000513f0000b33e00004a3f0000a83e000004be000015bf0000783f0000063f0000a83d0000b6be00004abf0000483f0000b63e000088bd0000f8be000066bf0000313f0000923e00003cbe008015bf00007bbf0080203f0000743e000016be000007bf008067bf0000393f0000b53e000040bc0000bfbe00003bbf00806a3f0000113f0000623e0000583f0000013f00002c3e000028be0000fcbe000051bf00005d3f00000c3f0000703e000098bd0000c2be00002ebf00007abf00003b3f0000e23e0000203e000004be0000d1be00002fbf008074bf0000473f0080033f0000823e000000bb000082be008000bf00003fbf00807cbf0000473f00800b3f0000a23e0000bc3d0000663f00002e3f0000ee3e0000823e0000403d000020be0000b6be00000dbf00003ebf00006ebf0000633f0000353f0000083f0000b83e0000443e0000e03c000098bd00006ebe0000c6be008009bf00002fbf008053bf000077bf0080663f0000453f0080243f0000053f0000cd3e0000923e0000323e0000883d000018bd0000743f00005b3f0000433f00002c3f0000163f0000013f0000da3e0000b43e0000903e00005c3e00001c3e0000c03d0000203d000040bc000070bd0000d0bd0000a0bc000068bd0000b8bd0000f4bd000014be00002abe00003cbe00004abe000054be00005abe00005cbe00005abe000054be00004abe00003cbe00002abe00007ebf000078bf000071bf000069bf000060bf000056bf00004bbf00003fbf000032bf000024bf000015bf000005bf0000e8be0000c4be00009ebe00006cbe0000103d0000f43d0000543e0000993e0000ca3e0000fd3e0000193f0080343f0000513f00806e3f000073bf008053bf000033bf008011bf0000debe000097be000070bf00004bbf000025bf0000fcbe0000acbe000034be000040bc0000203e0000a83e0000013f00002f3f00005e3f000072bf000041bf00000fbf0000b8be0000b83d0000973e0000013f0080373f00006f3f008058bf00001fbf0000c9be000024be00009c3d0000a23e00800f3f00004f3f008070bf00002fbf0000d9be000062bf00001ebf0000b2be000098bd0000503e0000f83e0000453f000071bf000026bf0000b4be000050bd0000823e0000103f0000603f00004fbf0000fabe0000143e0000f13e00004d3f00805dbf000007bf00003ebe0000243e0080023f00005d3f008047bf0000d6be000058bd0000a23e0080303f00006fbf00800dbf000054bf0000e2be000050bd0000b03e00003e3f00005bbf0000e6be000020bd0000c03e00004b3f000049bf0000b8be0000903d0000013f0000713f00001ebf00004c3e0080253f000067bf0000e5be0000403c0000f33e0000713f008016bf0000e8bd0000bb3e0000593f00802abf000034be0000a33e0000513f00802ebf000046bf000088be00007c3e0000433f000038bf000048be0000aa3e00005d3f00001abf000080bd0000f63e000079bf0000d8be0000083e0000313f00003fbf0000823e0080523f00001bbf0000f0bc00000d3f00805dbf00008ebe0000a13e0000693f0000fbbe0000e83d0080383f00002bbf000058bd0000113f00804fbf000038bf0000b8bd00000b3f000052bf000038be0000ee3e000063bf000070be0000d83e00006bbf000082be0000d43e00006abf000074be0000e23e000060bf00009e3e00807f3f00009ebe0000c73e000069bf000052be0000013f008048bf000088bd0080273f00001fbf0000dc3d0000573f0000d9be0000a23e008070bf00002abf0000b03d0000573f0000cebe0000b83e000060bf0000d8bd00002b3f00000ebf0000683e00007dbf00004cbe0000183f00001cbf0000443e00007f3f0000ba3e008053bf000040bc00804e3f0000bebe0000e93e000037bf0000f43d0000753f00004ebe0000253f008001bf0000b23e00804bbf0000883d00806e3f00001cbf0000863e00005dbf0000803c0000663f00005cbe00002d3f0000dcbe0000f03e000021bf00008e3e000050bf0000d03d00007bbf000070bd00005e3f0000d63e008026bf0000923e008046bf00002c3e008062bf0000883d00807abf0000a0bc0080713f0000b8bd0080613f000014be0080553f00003cbe00804d3f"))))
     lane.fit_arrays.append(VerifyArray(String("y"), 0, _shape([Int64(31)]), verify_hex_bytes(String("0000cebe0000203f0000b2be00002e3f000096be00003c3f000074be00004a3f00003cbe0000583f000004be0000663f000098bd0000743f0000a0bc00007ebf0000103d000070bf0000b83d000062bf0000143e000054bf00004c3e000046bf0000823e000038bf00009e3e00002abf0000ba3e00001cbf0000d63e"))))
@@ -938,9 +751,7 @@ def _lane_64() raises -> VerifyLane:
 
 
 def _lane_65() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.small-training-v1.ridge.rows32-hash"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.small-training-v1.ridge.rows32-hash"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("Ridge")
     lane.fit_arrays.append(VerifyArray(String("X"), 0, _shape([Int64(32), Int64(16)]), verify_hex_bytes(String("0000cebe0080363f00002cbe0080743f0000a83d008049bf0000b23e008003bf0000213f000066be00006d3f0000a43d000043bf0000cd3e0000debe00803c3f0000203f00004cbe00007b3f0000283e000026bf00000b3f000086be0000703f0000103e000027bf00000f3f000068be00007e3f00005c3e00000fbf00002c3f0000b2be0080633f0000043e008020bf00001f3f000002be00005fbf0000c73e0000b2be00806b3f0000443e008008bf00003f3f0000f03c00002fbf00801b3f00002e3f0000c0bc000039bf0000153f0000e0bd00004cbf0000053f000024be000056bf0000fc3e000034be000057bf0000003f000020be00004fbf00000b3f000096be00806fbf0000da3e000056be000057bf0080083f0000b8bd008035bf00002d3f0000843d00000bbf00805a3f0000823e0000afbe00006fbf0000f53e00003c3f00001c3e0000dabe000080bf0000dc3e00000cbe000033bf00003e3f0000403e0000babe000069bf00000c3f0000003c000007bf0000713f0000d43e000074be008042bf0000393f0000563e00009abe00804ebf0000313f0000463e00009abe00804abf0000393f0000763e000074be008036bf0000513f0000b33e00004a3f0000a83e000004be000015bf0000783f0000063f0000a83d0000b6be00004abf0000483f0000b63e000088bd0000f8be000066bf0000313f0000923e00003cbe008015bf00007bbf0080203f0000743e000016be000007bf008067bf0000393f0000b53e000040bc0000bfbe00003bbf00806a3f0000113f0000623e0000583f0000013f00002c3e000028be0000fcbe000051bf00005d3f00000c3f0000703e000098bd0000c2be00002ebf00007abf00003b3f0000e23e0000203e000004be0000d1be00002fbf008074bf0000473f0080033f0000823e000000bb000082be008000bf00003fbf00807cbf0000473f00800b3f0000a23e0000bc3d0000663f00002e3f0000ee3e0000823e0000403d000020be0000b6be00000dbf00003ebf00006ebf0000633f0000353f0000083f0000b83e0000443e0000e03c000098bd00006ebe0000c6be008009bf00002fbf008053bf000077bf0080663f0000453f0080243f0000053f0000cd3e0000923e0000323e0000883d000018bd0000743f00005b3f0000433f00002c3f0000163f0000013f0000da3e0000b43e0000903e00005c3e00001c3e0000c03d0000203d000040bc000070bd0000d0bd0000a0bc000068bd0000b8bd0000f4bd000014be00002abe00003cbe00004abe000054be00005abe00005cbe00005abe000054be00004abe00003cbe00002abe00007ebf000078bf000071bf000069bf000060bf000056bf00004bbf00003fbf000032bf000024bf000015bf000005bf0000e8be0000c4be00009ebe00006cbe0000103d0000f43d0000543e0000993e0000ca3e0000fd3e0000193f0080343f0000513f00806e3f000073bf008053bf000033bf008011bf0000debe000097be000070bf00004bbf000025bf0000fcbe0000acbe000034be000040bc0000203e0000a83e0000013f00002f3f00005e3f000072bf000041bf00000fbf0000b8be0000b83d0000973e0000013f0080373f00006f3f008058bf00001fbf0000c9be000024be00009c3d0000a23e00800f3f00004f3f008070bf00002fbf0000d9be000062bf00001ebf0000b2be000098bd0000503e0000f83e0000453f000071bf000026bf0000b4be000050bd0000823e0000103f0000603f00004fbf0000fabe0000143e0000f13e00004d3f00805dbf000007bf00003ebe0000243e0080023f00005d3f008047bf0000d6be000058bd0000a23e0080303f00006fbf00800dbf000054bf0000e2be000050bd0000b03e00003e3f00005bbf0000e6be000020bd0000c03e00004b3f000049bf0000b8be0000903d0000013f0000713f00001ebf00004c3e0080253f000067bf0000e5be0000403c0000f33e0000713f008016bf0000e8bd0000bb3e0000593f00802abf000034be0000a33e0000513f00802ebf000046bf000088be00007c3e0000433f000038bf000048be0000aa3e00005d3f00001abf000080bd0000f63e000079bf0000d8be0000083e0000313f00003fbf0000823e0080523f00001bbf0000f0bc00000d3f00805dbf00008ebe0000a13e0000693f0000fbbe0000e83d0080383f00002bbf000058bd0000113f00804fbf000038bf0000b8bd00000b3f000052bf000038be0000ee3e000063bf000070be0000d83e00006bbf000082be0000d43e00006abf000074be0000e23e000060bf00009e3e00807f3f00009ebe0000c73e000069bf000052be0000013f008048bf000088bd0080273f00001fbf0000dc3d0000573f0000d9be0000a23e008070bf00002abf0000b03d0000573f0000cebe0000b83e000060bf0000d8bd00002b3f00000ebf0000683e00007dbf00004cbe0000183f00001cbf0000443e00007f3f0000ba3e008053bf000040bc00804e3f0000bebe0000e93e000037bf0000f43d0000753f00004ebe0000253f008001bf0000b23e00804bbf0000883d00806e3f00001cbf0000863e00005dbf0000803c0000663f00005cbe00002d3f0000dcbe0000f03e000021bf00008e3e000050bf0000d03d00007bbf000070bd00005e3f0000d63e008026bf0000923e008046bf00002c3e008062bf0000883d00807abf0000a0bc0080713f0000b8bd0080613f000014be0080553f00003cbe00804d3f00000ebf0000e03e000011bf0000de3e000010bf0000e43e00000bbf0000f23e000002bf0000043f0000eabe0000133f0000c8be0000263f00009ebe00003d3f"))))
     lane.fit_arrays.append(VerifyArray(String("y"), 0, _shape([Int64(32)]), verify_hex_bytes(String("0000cebe0000203f0000b2be00002e3f000096be00003c3f000074be00004a3f00003cbe0000583f000004be0000663f000098bd0000743f0000a0bc00007ebf0000103d000070bf0000b83d000062bf0000143e000054bf00004c3e000046bf0000823e000038bf00009e3e00002abf0000ba3e00001cbf0000d63e00000ebf"))))
@@ -948,9 +759,7 @@ def _lane_65() raises -> VerifyLane:
 
 
 def _lane_66() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.small-training-v1.ridge.rows33-hash"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.small-training-v1.ridge.rows33-hash"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("Ridge")
     lane.fit_arrays.append(VerifyArray(String("X"), 0, _shape([Int64(33), Int64(16)]), verify_hex_bytes(String("0000cebe0080363f00002cbe0080743f0000a83d008049bf0000b23e008003bf0000213f000066be00006d3f0000a43d000043bf0000cd3e0000debe00803c3f0000203f00004cbe00007b3f0000283e000026bf00000b3f000086be0000703f0000103e000027bf00000f3f000068be00007e3f00005c3e00000fbf00002c3f0000b2be0080633f0000043e008020bf00001f3f000002be00005fbf0000c73e0000b2be00806b3f0000443e008008bf00003f3f0000f03c00002fbf00801b3f00002e3f0000c0bc000039bf0000153f0000e0bd00004cbf0000053f000024be000056bf0000fc3e000034be000057bf0000003f000020be00004fbf00000b3f000096be00806fbf0000da3e000056be000057bf0080083f0000b8bd008035bf00002d3f0000843d00000bbf00805a3f0000823e0000afbe00006fbf0000f53e00003c3f00001c3e0000dabe000080bf0000dc3e00000cbe000033bf00003e3f0000403e0000babe000069bf00000c3f0000003c000007bf0000713f0000d43e000074be008042bf0000393f0000563e00009abe00804ebf0000313f0000463e00009abe00804abf0000393f0000763e000074be008036bf0000513f0000b33e00004a3f0000a83e000004be000015bf0000783f0000063f0000a83d0000b6be00004abf0000483f0000b63e000088bd0000f8be000066bf0000313f0000923e00003cbe008015bf00007bbf0080203f0000743e000016be000007bf008067bf0000393f0000b53e000040bc0000bfbe00003bbf00806a3f0000113f0000623e0000583f0000013f00002c3e000028be0000fcbe000051bf00005d3f00000c3f0000703e000098bd0000c2be00002ebf00007abf00003b3f0000e23e0000203e000004be0000d1be00002fbf008074bf0000473f0080033f0000823e000000bb000082be008000bf00003fbf00807cbf0000473f00800b3f0000a23e0000bc3d0000663f00002e3f0000ee3e0000823e0000403d000020be0000b6be00000dbf00003ebf00006ebf0000633f0000353f0000083f0000b83e0000443e0000e03c000098bd00006ebe0000c6be008009bf00002fbf008053bf000077bf0080663f0000453f0080243f0000053f0000cd3e0000923e0000323e0000883d000018bd0000743f00005b3f0000433f00002c3f0000163f0000013f0000da3e0000b43e0000903e00005c3e00001c3e0000c03d0000203d000040bc000070bd0000d0bd0000a0bc000068bd0000b8bd0000f4bd000014be00002abe00003cbe00004abe000054be00005abe00005cbe00005abe000054be00004abe00003cbe00002abe00007ebf000078bf000071bf000069bf000060bf000056bf00004bbf00003fbf000032bf000024bf000015bf000005bf0000e8be0000c4be00009ebe00006cbe0000103d0000f43d0000543e0000993e0000ca3e0000fd3e0000193f0080343f0000513f00806e3f000073bf008053bf000033bf008011bf0000debe000097be000070bf00004bbf000025bf0000fcbe0000acbe000034be000040bc0000203e0000a83e0000013f00002f3f00005e3f000072bf000041bf00000fbf0000b8be0000b83d0000973e0000013f0080373f00006f3f008058bf00001fbf0000c9be000024be00009c3d0000a23e00800f3f00004f3f008070bf00002fbf0000d9be000062bf00001ebf0000b2be000098bd0000503e0000f83e0000453f000071bf000026bf0000b4be000050bd0000823e0000103f0000603f00004fbf0000fabe0000143e0000f13e00004d3f00805dbf000007bf00003ebe0000243e0080023f00005d3f008047bf0000d6be000058bd0000a23e0080303f00006fbf00800dbf000054bf0000e2be000050bd0000b03e00003e3f00005bbf0000e6be000020bd0000c03e00004b3f000049bf0000b8be0000903d0000013f0000713f00001ebf00004c3e0080253f000067bf0000e5be0000403c0000f33e0000713f008016bf0000e8bd0000bb3e0000593f00802abf000034be0000a33e0000513f00802ebf000046bf000088be00007c3e0000433f000038bf000048be0000aa3e00005d3f00001abf000080bd0000f63e000079bf0000d8be0000083e0000313f00003fbf0000823e0080523f00001bbf0000f0bc00000d3f00805dbf00008ebe0000a13e0000693f0000fbbe0000e83d0080383f00002bbf000058bd0000113f00804fbf000038bf0000b8bd00000b3f000052bf000038be0000ee3e000063bf000070be0000d83e00006bbf000082be0000d43e00006abf000074be0000e23e000060bf00009e3e00807f3f00009ebe0000c73e000069bf000052be0000013f008048bf000088bd0080273f00001fbf0000dc3d0000573f0000d9be0000a23e008070bf00002abf0000b03d0000573f0000cebe0000b83e000060bf0000d8bd00002b3f00000ebf0000683e00007dbf00004cbe0000183f00001cbf0000443e00007f3f0000ba3e008053bf000040bc00804e3f0000bebe0000e93e000037bf0000f43d0000753f00004ebe0000253f008001bf0000b23e00804bbf0000883d00806e3f00001cbf0000863e00005dbf0000803c0000663f00005cbe00002d3f0000dcbe0000f03e000021bf00008e3e000050bf0000d03d00007bbf000070bd00005e3f0000d63e008026bf0000923e008046bf00002c3e008062bf0000883d00807abf0000a0bc0080713f0000b8bd0080613f000014be0080553f00003cbe00804d3f00000ebf0000e03e000011bf0000de3e000010bf0000e43e00000bbf0000f23e000002bf0000043f0000eabe0000133f0000c8be0000263f00009ebe00003d3f0000f23e0000f3be0000153f0000b7be0000353f000066be0000593f00009cbd00007fbf0000b43d000053bf0000893e000023bf0000ed3e0000debe00802c3f"))))
     lane.fit_arrays.append(VerifyArray(String("y"), 0, _shape([Int64(33)]), verify_hex_bytes(String("0000cebe0000203f0000b2be00002e3f000096be00003c3f000074be00004a3f00003cbe0000583f000004be0000663f000098bd0000743f0000a0bc00007ebf0000103d000070bf0000b83d000062bf0000143e000054bf00004c3e000046bf0000823e000038bf00009e3e00002abf0000ba3e00001cbf0000d63e00000ebf0000f23e"))))
@@ -958,9 +767,7 @@ def _lane_66() raises -> VerifyLane:
 
 
 def _lane_67() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.small-training-v1.ridge.rows63-hash"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.small-training-v1.ridge.rows63-hash"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("Ridge")
     lane.fit_arrays.append(VerifyArray(String("X"), 0, _shape([Int64(63), Int64(16)]), verify_hex_bytes(String("0000cebe0080363f00002cbe0080743f0000a83d008049bf0000b23e008003bf0000213f000066be00006d3f0000a43d000043bf0000cd3e0000debe00803c3f0000203f00004cbe00007b3f0000283e000026bf00000b3f000086be0000703f0000103e000027bf00000f3f000068be00007e3f00005c3e00000fbf00002c3f0000b2be0080633f0000043e008020bf00001f3f000002be00005fbf0000c73e0000b2be00806b3f0000443e008008bf00003f3f0000f03c00002fbf00801b3f00002e3f0000c0bc000039bf0000153f0000e0bd00004cbf0000053f000024be000056bf0000fc3e000034be000057bf0000003f000020be00004fbf00000b3f000096be00806fbf0000da3e000056be000057bf0080083f0000b8bd008035bf00002d3f0000843d00000bbf00805a3f0000823e0000afbe00006fbf0000f53e00003c3f00001c3e0000dabe000080bf0000dc3e00000cbe000033bf00003e3f0000403e0000babe000069bf00000c3f0000003c000007bf0000713f0000d43e000074be008042bf0000393f0000563e00009abe00804ebf0000313f0000463e00009abe00804abf0000393f0000763e000074be008036bf0000513f0000b33e00004a3f0000a83e000004be000015bf0000783f0000063f0000a83d0000b6be00004abf0000483f0000b63e000088bd0000f8be000066bf0000313f0000923e00003cbe008015bf00007bbf0080203f0000743e000016be000007bf008067bf0000393f0000b53e000040bc0000bfbe00003bbf00806a3f0000113f0000623e0000583f0000013f00002c3e000028be0000fcbe000051bf00005d3f00000c3f0000703e000098bd0000c2be00002ebf00007abf00003b3f0000e23e0000203e000004be0000d1be00002fbf008074bf0000473f0080033f0000823e000000bb000082be008000bf00003fbf00807cbf0000473f00800b3f0000a23e0000bc3d0000663f00002e3f0000ee3e0000823e0000403d000020be0000b6be00000dbf00003ebf00006ebf0000633f0000353f0000083f0000b83e0000443e0000e03c000098bd00006ebe0000c6be008009bf00002fbf008053bf000077bf0080663f0000453f0080243f0000053f0000cd3e0000923e0000323e0000883d000018bd0000743f00005b3f0000433f00002c3f0000163f0000013f0000da3e0000b43e0000903e00005c3e00001c3e0000c03d0000203d000040bc000070bd0000d0bd0000a0bc000068bd0000b8bd0000f4bd000014be00002abe00003cbe00004abe000054be00005abe00005cbe00005abe000054be00004abe00003cbe00002abe00007ebf000078bf000071bf000069bf000060bf000056bf00004bbf00003fbf000032bf000024bf000015bf000005bf0000e8be0000c4be00009ebe00006cbe0000103d0000f43d0000543e0000993e0000ca3e0000fd3e0000193f0080343f0000513f00806e3f000073bf008053bf000033bf008011bf0000debe000097be000070bf00004bbf000025bf0000fcbe0000acbe000034be000040bc0000203e0000a83e0000013f00002f3f00005e3f000072bf000041bf00000fbf0000b8be0000b83d0000973e0000013f0080373f00006f3f008058bf00001fbf0000c9be000024be00009c3d0000a23e00800f3f00004f3f008070bf00002fbf0000d9be000062bf00001ebf0000b2be000098bd0000503e0000f83e0000453f000071bf000026bf0000b4be000050bd0000823e0000103f0000603f00004fbf0000fabe0000143e0000f13e00004d3f00805dbf000007bf00003ebe0000243e0080023f00005d3f008047bf0000d6be000058bd0000a23e0080303f00006fbf00800dbf000054bf0000e2be000050bd0000b03e00003e3f00005bbf0000e6be000020bd0000c03e00004b3f000049bf0000b8be0000903d0000013f0000713f00001ebf00004c3e0080253f000067bf0000e5be0000403c0000f33e0000713f008016bf0000e8bd0000bb3e0000593f00802abf000034be0000a33e0000513f00802ebf000046bf000088be00007c3e0000433f000038bf000048be0000aa3e00005d3f00001abf000080bd0000f63e000079bf0000d8be0000083e0000313f00003fbf0000823e0080523f00001bbf0000f0bc00000d3f00805dbf00008ebe0000a13e0000693f0000fbbe0000e83d0080383f00002bbf000058bd0000113f00804fbf000038bf0000b8bd00000b3f000052bf000038be0000ee3e000063bf000070be0000d83e00006bbf000082be0000d43e00006abf000074be0000e23e000060bf00009e3e00807f3f00009ebe0000c73e000069bf000052be0000013f008048bf000088bd0080273f00001fbf0000dc3d0000573f0000d9be0000a23e008070bf00002abf0000b03d0000573f0000cebe0000b83e000060bf0000d8bd00002b3f00000ebf0000683e00007dbf00004cbe0000183f00001cbf0000443e00007f3f0000ba3e008053bf000040bc00804e3f0000bebe0000e93e000037bf0000f43d0000753f00004ebe0000253f008001bf0000b23e00804bbf0000883d00806e3f00001cbf0000863e00005dbf0000803c0000663f00005cbe00002d3f0000dcbe0000f03e000021bf00008e3e000050bf0000d03d00007bbf000070bd00005e3f0000d63e008026bf0000923e008046bf00002c3e008062bf0000883d00807abf0000a0bc0080713f0000b8bd0080613f000014be0080553f00003cbe00804d3f00000ebf0000e03e000011bf0000de3e000010bf0000e43e00000bbf0000f23e000002bf0000043f0000eabe0000133f0000c8be0000263f00009ebe00003d3f0000f23e0000f3be0000153f0000b7be0000353f000066be0000593f00009cbd00007fbf0000b43d000053bf0000893e000023bf0000ed3e0000debe00802c3f000000bf00001d3f00008abe00005a3f0000c0bc000065bf0000743e000020bf0000043f0000aebe00004f3f000020bd000062bf00008e3e00000fbf00001c3f0000073f000099be0000613f0000783d000041bf0000df3e0000bebe0080533f0000e03c008044bf0000e23e0000b1be00005f3f0000bc3d00002fbf00800b3f0000e4be00004a3f0000e03c00003bbf0000043f000070be00007bbf00008e3e0000ecbe00004e3f0000983d000027bf0000203f0000c0bd00004fbf0000f63e0000153f0000fcbd000053bf0000f53e00005cbe008067bf0000d23e00008bbe000073bf0000c13e000096be008075bf0000c23e00008fbe00006fbf0000d53e0000c8be0000773f0000a63e0000a0be000072bf0000da3e00004cbe000052bf0000103f000050bd000029bf00003c3f0000083e0000eebe0000713f0000b43e0000233f0000583d000007bf0080653f0000a63e00007abe00004fbf0080213f0000983d0000f5be0000793f0000db3e0000e8bd008026bf0000513f0000933e0000acbe00005cbf00001f3f0000d83d0000d0be00006abf0000153f0000a83d0000d4be000068bf00001b3f0000f83d0000b8be000056bf0000313f0000643e0000313f00006a3e00006cbe00802fbf00005d3f0000d53e0000e0bc0000efbe000067bf00802a3f0000743e00003ebe00001bbf00807a3f0000113f0000223e000090be00002fbf00006b3f0000063f0000083e000082be000023bf00007c3f00001c3f0000743e000004be0000fcbe00005abf00004b3f0000e23e0000c03d00003f3f0000cf3e0000883d000089be000019bf00806cbf0000413f0000df3e0000f83d000042be0000febe00804cbf0000673f00801b3f0000a23e0000f03c000068be000002bf000049bf0000713f00002c3f0000d03e0000143e0000e8bd0000bcbe00001ebf00005dbf0000653f0000283f0000d83e0000443e000010bd00004d3f0080143f0000ba3e00001a3e000070bd000087be0000eebe008029bf00005bbf0080743f0000453f0080163f0000d23e0000723e0000883d0000ccbd000030be0000aabe0000fabe000024bf00004abf00006fbf00006d3f00004a3f0000283f0000073f0000ce3e0000903e0000283e0000503d000070bd000028be00005b3f0080413f0000293f0080113f0000f63e0000cb3e0000a23e0000763e00002c3e0000cc3d0000103d0000d0bc0000a8bd00000abe00003cbe00006abe0000f0bd000020be000044be000064be000080be00008cbe000096be00009ebe0000a4be0000a8be0000aabe0000aabe0000a8be0000a4be00009ebe000096be0000693f00806e3f0000753f00807c3f00007bbf008071bf000067bf00805bbf00004fbf008041bf000033bf008023bf000013bf008001bf0000debe0000b7be000080bd0000a03c0000d83d0000483e0000943e0000c63e0000fa3e0000183f0000343f0000513f00006f3f000072bf000052bf000031bf00000fbf0000d8be0000773f008064bf00003fbf008018bf0000e2be000091be0000f8bd0000383d00005c3e0000c73e0000113f00803f3f00006f3f008060bf00002fbf0000f9be000000bc0000483e0000ce3e00001d3f0000543f000074bf00003bbf000001bf00008cbe000020bd00004c3e0000e23e0000303f0000703f00004fbf00000dbf00007bbf008037bf0000e6be000036be0000c83d0000c13e0000293f0080723f000043bf0000efbe00002cbe00000a3e0000e23e0080403f00006fbf00801dbf0000403d0000be3e0000333f000078bf000022bf000096be0000503d0000cc3e0000403f000065bf000009bf000030be0000483e0000113f0000713f00002ebf00006dbf00800abf00001cbe0000763e0000233f008076bf00000fbf00001abe0000863e00802d3f000067bf0000f5be000050bd0000c33e0000513f00803ebf0000d03d00000c3f00007f3f00000dbf0000c0bd0000bc3e0000553f000033bf000068be0000803e00003b3f000049bf000098be0000483e0000313f00004fbf00005fbf0000bbbe0000143e0080283f000053bf00009bbe0000643e0080403f000037bf000036be0000ba3e0080683f00000bbf0000203c0000113f00805fbf0000203e0000393f000035bf000008be0000e43e000079bf0000c6be0000503e00004c3f00001bbf000080bb00001a3f00004abf000034be0000e23e000070bf000051bf000042be0000e23e00806cbf000092be0000b73e00007fbf0000b1be00009e3e0080773f0000bebe0000973e0000773f0000b9be0000a23e00807f3f0000583e0000663f0000d2be0000923e00007c3f0000a0be0000ca3e000065bf000038be00000a3f00003dbf000040bc0000383f00000cbf0000443e00006f3f000043bf000060bc00003d3f008001bf0000823e00807bbf00005cbe00800e3f00002bbf0000e43d0000653f0000a3be0000f23e00803bbf0000883d00805e3f0000883e00006dbf0000e8bd0000343f0000f4be0000b23e000053bf0000003c0000583f0000a2be0000073f000020bf0000683e00006bbf000070bd00004e3f000035bf0000263e000077bf0000b4bd00004b3f0000a5be0000113f00800abf0000b63e00803ebf0000243e00806ebf0000a0bc0080653f00003cbe00803d3f"))))
     lane.fit_arrays.append(VerifyArray(String("y"), 0, _shape([Int64(63)]), verify_hex_bytes(String("0000cebe0000203f0000b2be00002e3f000096be00003c3f000074be00004a3f00003cbe0000583f000004be0000663f000098bd0000743f0000a0bc00007ebf0000103d000070bf0000b83d000062bf0000143e000054bf00004c3e000046bf0000823e000038bf00009e3e00002abf0000ba3e00001cbf0000d63e00000ebf0000f23e000000bf0000073f0000e4be0000153f0000c8be0000233f0000acbe0000313f000090be00003f3f000068be00004d3f000030be00005b3f0000f0bd0000693f000080bd0000773f000000bc00007bbf0000403d00006dbf0000d03d00005fbf0000203e000051bf0000583e000043bf0000883e000035bf"))))
@@ -968,9 +775,7 @@ def _lane_67() raises -> VerifyLane:
 
 
 def _lane_68() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.small-training-v1.ridge.rows64-hash"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.small-training-v1.ridge.rows64-hash"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("Ridge")
     lane.fit_arrays.append(VerifyArray(String("X"), 0, _shape([Int64(64), Int64(16)]), verify_hex_bytes(String("0000cebe0080363f00002cbe0080743f0000a83d008049bf0000b23e008003bf0000213f000066be00006d3f0000a43d000043bf0000cd3e0000debe00803c3f0000203f00004cbe00007b3f0000283e000026bf00000b3f000086be0000703f0000103e000027bf00000f3f000068be00007e3f00005c3e00000fbf00002c3f0000b2be0080633f0000043e008020bf00001f3f000002be00005fbf0000c73e0000b2be00806b3f0000443e008008bf00003f3f0000f03c00002fbf00801b3f00002e3f0000c0bc000039bf0000153f0000e0bd00004cbf0000053f000024be000056bf0000fc3e000034be000057bf0000003f000020be00004fbf00000b3f000096be00806fbf0000da3e000056be000057bf0080083f0000b8bd008035bf00002d3f0000843d00000bbf00805a3f0000823e0000afbe00006fbf0000f53e00003c3f00001c3e0000dabe000080bf0000dc3e00000cbe000033bf00003e3f0000403e0000babe000069bf00000c3f0000003c000007bf0000713f0000d43e000074be008042bf0000393f0000563e00009abe00804ebf0000313f0000463e00009abe00804abf0000393f0000763e000074be008036bf0000513f0000b33e00004a3f0000a83e000004be000015bf0000783f0000063f0000a83d0000b6be00004abf0000483f0000b63e000088bd0000f8be000066bf0000313f0000923e00003cbe008015bf00007bbf0080203f0000743e000016be000007bf008067bf0000393f0000b53e000040bc0000bfbe00003bbf00806a3f0000113f0000623e0000583f0000013f00002c3e000028be0000fcbe000051bf00005d3f00000c3f0000703e000098bd0000c2be00002ebf00007abf00003b3f0000e23e0000203e000004be0000d1be00002fbf008074bf0000473f0080033f0000823e000000bb000082be008000bf00003fbf00807cbf0000473f00800b3f0000a23e0000bc3d0000663f00002e3f0000ee3e0000823e0000403d000020be0000b6be00000dbf00003ebf00006ebf0000633f0000353f0000083f0000b83e0000443e0000e03c000098bd00006ebe0000c6be008009bf00002fbf008053bf000077bf0080663f0000453f0080243f0000053f0000cd3e0000923e0000323e0000883d000018bd0000743f00005b3f0000433f00002c3f0000163f0000013f0000da3e0000b43e0000903e00005c3e00001c3e0000c03d0000203d000040bc000070bd0000d0bd0000a0bc000068bd0000b8bd0000f4bd000014be00002abe00003cbe00004abe000054be00005abe00005cbe00005abe000054be00004abe00003cbe00002abe00007ebf000078bf000071bf000069bf000060bf000056bf00004bbf00003fbf000032bf000024bf000015bf000005bf0000e8be0000c4be00009ebe00006cbe0000103d0000f43d0000543e0000993e0000ca3e0000fd3e0000193f0080343f0000513f00806e3f000073bf008053bf000033bf008011bf0000debe000097be000070bf00004bbf000025bf0000fcbe0000acbe000034be000040bc0000203e0000a83e0000013f00002f3f00005e3f000072bf000041bf00000fbf0000b8be0000b83d0000973e0000013f0080373f00006f3f008058bf00001fbf0000c9be000024be00009c3d0000a23e00800f3f00004f3f008070bf00002fbf0000d9be000062bf00001ebf0000b2be000098bd0000503e0000f83e0000453f000071bf000026bf0000b4be000050bd0000823e0000103f0000603f00004fbf0000fabe0000143e0000f13e00004d3f00805dbf000007bf00003ebe0000243e0080023f00005d3f008047bf0000d6be000058bd0000a23e0080303f00006fbf00800dbf000054bf0000e2be000050bd0000b03e00003e3f00005bbf0000e6be000020bd0000c03e00004b3f000049bf0000b8be0000903d0000013f0000713f00001ebf00004c3e0080253f000067bf0000e5be0000403c0000f33e0000713f008016bf0000e8bd0000bb3e0000593f00802abf000034be0000a33e0000513f00802ebf000046bf000088be00007c3e0000433f000038bf000048be0000aa3e00005d3f00001abf000080bd0000f63e000079bf0000d8be0000083e0000313f00003fbf0000823e0080523f00001bbf0000f0bc00000d3f00805dbf00008ebe0000a13e0000693f0000fbbe0000e83d0080383f00002bbf000058bd0000113f00804fbf000038bf0000b8bd00000b3f000052bf000038be0000ee3e000063bf000070be0000d83e00006bbf000082be0000d43e00006abf000074be0000e23e000060bf00009e3e00807f3f00009ebe0000c73e000069bf000052be0000013f008048bf000088bd0080273f00001fbf0000dc3d0000573f0000d9be0000a23e008070bf00002abf0000b03d0000573f0000cebe0000b83e000060bf0000d8bd00002b3f00000ebf0000683e00007dbf00004cbe0000183f00001cbf0000443e00007f3f0000ba3e008053bf000040bc00804e3f0000bebe0000e93e000037bf0000f43d0000753f00004ebe0000253f008001bf0000b23e00804bbf0000883d00806e3f00001cbf0000863e00005dbf0000803c0000663f00005cbe00002d3f0000dcbe0000f03e000021bf00008e3e000050bf0000d03d00007bbf000070bd00005e3f0000d63e008026bf0000923e008046bf00002c3e008062bf0000883d00807abf0000a0bc0080713f0000b8bd0080613f000014be0080553f00003cbe00804d3f00000ebf0000e03e000011bf0000de3e000010bf0000e43e00000bbf0000f23e000002bf0000043f0000eabe0000133f0000c8be0000263f00009ebe00003d3f0000f23e0000f3be0000153f0000b7be0000353f000066be0000593f00009cbd00007fbf0000b43d000053bf0000893e000023bf0000ed3e0000debe00802c3f000000bf00001d3f00008abe00005a3f0000c0bc000065bf0000743e000020bf0000043f0000aebe00004f3f000020bd000062bf00008e3e00000fbf00001c3f0000073f000099be0000613f0000783d000041bf0000df3e0000bebe0080533f0000e03c008044bf0000e23e0000b1be00005f3f0000bc3d00002fbf00800b3f0000e4be00004a3f0000e03c00003bbf0000043f000070be00007bbf00008e3e0000ecbe00004e3f0000983d000027bf0000203f0000c0bd00004fbf0000f63e0000153f0000fcbd000053bf0000f53e00005cbe008067bf0000d23e00008bbe000073bf0000c13e000096be008075bf0000c23e00008fbe00006fbf0000d53e0000c8be0000773f0000a63e0000a0be000072bf0000da3e00004cbe000052bf0000103f000050bd000029bf00003c3f0000083e0000eebe0000713f0000b43e0000233f0000583d000007bf0080653f0000a63e00007abe00004fbf0080213f0000983d0000f5be0000793f0000db3e0000e8bd008026bf0000513f0000933e0000acbe00005cbf00001f3f0000d83d0000d0be00006abf0000153f0000a83d0000d4be000068bf00001b3f0000f83d0000b8be000056bf0000313f0000643e0000313f00006a3e00006cbe00802fbf00005d3f0000d53e0000e0bc0000efbe000067bf00802a3f0000743e00003ebe00001bbf00807a3f0000113f0000223e000090be00002fbf00006b3f0000063f0000083e000082be000023bf00007c3f00001c3f0000743e000004be0000fcbe00005abf00004b3f0000e23e0000c03d00003f3f0000cf3e0000883d000089be000019bf00806cbf0000413f0000df3e0000f83d000042be0000febe00804cbf0000673f00801b3f0000a23e0000f03c000068be000002bf000049bf0000713f00002c3f0000d03e0000143e0000e8bd0000bcbe00001ebf00005dbf0000653f0000283f0000d83e0000443e000010bd00004d3f0080143f0000ba3e00001a3e000070bd000087be0000eebe008029bf00005bbf0080743f0000453f0080163f0000d23e0000723e0000883d0000ccbd000030be0000aabe0000fabe000024bf00004abf00006fbf00006d3f00004a3f0000283f0000073f0000ce3e0000903e0000283e0000503d000070bd000028be00005b3f0080413f0000293f0080113f0000f63e0000cb3e0000a23e0000763e00002c3e0000cc3d0000103d0000d0bc0000a8bd00000abe00003cbe00006abe0000f0bd000020be000044be000064be000080be00008cbe000096be00009ebe0000a4be0000a8be0000aabe0000aabe0000a8be0000a4be00009ebe000096be0000693f00806e3f0000753f00807c3f00007bbf008071bf000067bf00805bbf00004fbf008041bf000033bf008023bf000013bf008001bf0000debe0000b7be000080bd0000a03c0000d83d0000483e0000943e0000c63e0000fa3e0000183f0000343f0000513f00006f3f000072bf000052bf000031bf00000fbf0000d8be0000773f008064bf00003fbf008018bf0000e2be000091be0000f8bd0000383d00005c3e0000c73e0000113f00803f3f00006f3f008060bf00002fbf0000f9be000000bc0000483e0000ce3e00001d3f0000543f000074bf00003bbf000001bf00008cbe000020bd00004c3e0000e23e0000303f0000703f00004fbf00000dbf00007bbf008037bf0000e6be000036be0000c83d0000c13e0000293f0080723f000043bf0000efbe00002cbe00000a3e0000e23e0080403f00006fbf00801dbf0000403d0000be3e0000333f000078bf000022bf000096be0000503d0000cc3e0000403f000065bf000009bf000030be0000483e0000113f0000713f00002ebf00006dbf00800abf00001cbe0000763e0000233f008076bf00000fbf00001abe0000863e00802d3f000067bf0000f5be000050bd0000c33e0000513f00803ebf0000d03d00000c3f00007f3f00000dbf0000c0bd0000bc3e0000553f000033bf000068be0000803e00003b3f000049bf000098be0000483e0000313f00004fbf00005fbf0000bbbe0000143e0080283f000053bf00009bbe0000643e0080403f000037bf000036be0000ba3e0080683f00000bbf0000203c0000113f00805fbf0000203e0000393f000035bf000008be0000e43e000079bf0000c6be0000503e00004c3f00001bbf000080bb00001a3f00004abf000034be0000e23e000070bf000051bf000042be0000e23e00806cbf000092be0000b73e00007fbf0000b1be00009e3e0080773f0000bebe0000973e0000773f0000b9be0000a23e00807f3f0000583e0000663f0000d2be0000923e00007c3f0000a0be0000ca3e000065bf000038be00000a3f00003dbf000040bc0000383f00000cbf0000443e00006f3f000043bf000060bc00003d3f008001bf0000823e00807bbf00005cbe00800e3f00002bbf0000e43d0000653f0000a3be0000f23e00803bbf0000883d00805e3f0000883e00006dbf0000e8bd0000343f0000f4be0000b23e000053bf0000003c0000583f0000a2be0000073f000020bf0000683e00006bbf000070bd00004e3f000035bf0000263e000077bf0000b4bd00004b3f0000a5be0000113f00800abf0000b63e00803ebf0000243e00806ebf0000a0bc0080653f00003cbe00803d3f0000a43e000040bf00003c3e000061bf0000803d00007ebf000030bd0000693f000008be0000543f000054be0000433f000088be0000363f00009ebe00002d3f"))))
     lane.fit_arrays.append(VerifyArray(String("y"), 0, _shape([Int64(64)]), verify_hex_bytes(String("0000cebe0000203f0000b2be00002e3f000096be00003c3f000074be00004a3f00003cbe0000583f000004be0000663f000098bd0000743f0000a0bc00007ebf0000103d000070bf0000b83d000062bf0000143e000054bf00004c3e000046bf0000823e000038bf00009e3e00002abf0000ba3e00001cbf0000d63e00000ebf0000f23e000000bf0000073f0000e4be0000153f0000c8be0000233f0000acbe0000313f000090be00003f3f000068be00004d3f000030be00005b3f0000f0bd0000693f000080bd0000773f000000bc00007bbf0000403d00006dbf0000d03d00005fbf0000203e000051bf0000583e000043bf0000883e000035bf0000a43e"))))
@@ -978,9 +783,7 @@ def _lane_68() raises -> VerifyLane:
 
 
 def _lane_69() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.small-training-v1.ridge.rows65-hash"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.small-training-v1.ridge.rows65-hash"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("Ridge")
     lane.fit_arrays.append(VerifyArray(String("X"), 0, _shape([Int64(65), Int64(16)]), verify_hex_bytes(String("0000cebe0080363f00002cbe0080743f0000a83d008049bf0000b23e008003bf0000213f000066be00006d3f0000a43d000043bf0000cd3e0000debe00803c3f0000203f00004cbe00007b3f0000283e000026bf00000b3f000086be0000703f0000103e000027bf00000f3f000068be00007e3f00005c3e00000fbf00002c3f0000b2be0080633f0000043e008020bf00001f3f000002be00005fbf0000c73e0000b2be00806b3f0000443e008008bf00003f3f0000f03c00002fbf00801b3f00002e3f0000c0bc000039bf0000153f0000e0bd00004cbf0000053f000024be000056bf0000fc3e000034be000057bf0000003f000020be00004fbf00000b3f000096be00806fbf0000da3e000056be000057bf0080083f0000b8bd008035bf00002d3f0000843d00000bbf00805a3f0000823e0000afbe00006fbf0000f53e00003c3f00001c3e0000dabe000080bf0000dc3e00000cbe000033bf00003e3f0000403e0000babe000069bf00000c3f0000003c000007bf0000713f0000d43e000074be008042bf0000393f0000563e00009abe00804ebf0000313f0000463e00009abe00804abf0000393f0000763e000074be008036bf0000513f0000b33e00004a3f0000a83e000004be000015bf0000783f0000063f0000a83d0000b6be00004abf0000483f0000b63e000088bd0000f8be000066bf0000313f0000923e00003cbe008015bf00007bbf0080203f0000743e000016be000007bf008067bf0000393f0000b53e000040bc0000bfbe00003bbf00806a3f0000113f0000623e0000583f0000013f00002c3e000028be0000fcbe000051bf00005d3f00000c3f0000703e000098bd0000c2be00002ebf00007abf00003b3f0000e23e0000203e000004be0000d1be00002fbf008074bf0000473f0080033f0000823e000000bb000082be008000bf00003fbf00807cbf0000473f00800b3f0000a23e0000bc3d0000663f00002e3f0000ee3e0000823e0000403d000020be0000b6be00000dbf00003ebf00006ebf0000633f0000353f0000083f0000b83e0000443e0000e03c000098bd00006ebe0000c6be008009bf00002fbf008053bf000077bf0080663f0000453f0080243f0000053f0000cd3e0000923e0000323e0000883d000018bd0000743f00005b3f0000433f00002c3f0000163f0000013f0000da3e0000b43e0000903e00005c3e00001c3e0000c03d0000203d000040bc000070bd0000d0bd0000a0bc000068bd0000b8bd0000f4bd000014be00002abe00003cbe00004abe000054be00005abe00005cbe00005abe000054be00004abe00003cbe00002abe00007ebf000078bf000071bf000069bf000060bf000056bf00004bbf00003fbf000032bf000024bf000015bf000005bf0000e8be0000c4be00009ebe00006cbe0000103d0000f43d0000543e0000993e0000ca3e0000fd3e0000193f0080343f0000513f00806e3f000073bf008053bf000033bf008011bf0000debe000097be000070bf00004bbf000025bf0000fcbe0000acbe000034be000040bc0000203e0000a83e0000013f00002f3f00005e3f000072bf000041bf00000fbf0000b8be0000b83d0000973e0000013f0080373f00006f3f008058bf00001fbf0000c9be000024be00009c3d0000a23e00800f3f00004f3f008070bf00002fbf0000d9be000062bf00001ebf0000b2be000098bd0000503e0000f83e0000453f000071bf000026bf0000b4be000050bd0000823e0000103f0000603f00004fbf0000fabe0000143e0000f13e00004d3f00805dbf000007bf00003ebe0000243e0080023f00005d3f008047bf0000d6be000058bd0000a23e0080303f00006fbf00800dbf000054bf0000e2be000050bd0000b03e00003e3f00005bbf0000e6be000020bd0000c03e00004b3f000049bf0000b8be0000903d0000013f0000713f00001ebf00004c3e0080253f000067bf0000e5be0000403c0000f33e0000713f008016bf0000e8bd0000bb3e0000593f00802abf000034be0000a33e0000513f00802ebf000046bf000088be00007c3e0000433f000038bf000048be0000aa3e00005d3f00001abf000080bd0000f63e000079bf0000d8be0000083e0000313f00003fbf0000823e0080523f00001bbf0000f0bc00000d3f00805dbf00008ebe0000a13e0000693f0000fbbe0000e83d0080383f00002bbf000058bd0000113f00804fbf000038bf0000b8bd00000b3f000052bf000038be0000ee3e000063bf000070be0000d83e00006bbf000082be0000d43e00006abf000074be0000e23e000060bf00009e3e00807f3f00009ebe0000c73e000069bf000052be0000013f008048bf000088bd0080273f00001fbf0000dc3d0000573f0000d9be0000a23e008070bf00002abf0000b03d0000573f0000cebe0000b83e000060bf0000d8bd00002b3f00000ebf0000683e00007dbf00004cbe0000183f00001cbf0000443e00007f3f0000ba3e008053bf000040bc00804e3f0000bebe0000e93e000037bf0000f43d0000753f00004ebe0000253f008001bf0000b23e00804bbf0000883d00806e3f00001cbf0000863e00005dbf0000803c0000663f00005cbe00002d3f0000dcbe0000f03e000021bf00008e3e000050bf0000d03d00007bbf000070bd00005e3f0000d63e008026bf0000923e008046bf00002c3e008062bf0000883d00807abf0000a0bc0080713f0000b8bd0080613f000014be0080553f00003cbe00804d3f00000ebf0000e03e000011bf0000de3e000010bf0000e43e00000bbf0000f23e000002bf0000043f0000eabe0000133f0000c8be0000263f00009ebe00003d3f0000f23e0000f3be0000153f0000b7be0000353f000066be0000593f00009cbd00007fbf0000b43d000053bf0000893e000023bf0000ed3e0000debe00802c3f000000bf00001d3f00008abe00005a3f0000c0bc000065bf0000743e000020bf0000043f0000aebe00004f3f000020bd000062bf00008e3e00000fbf00001c3f0000073f000099be0000613f0000783d000041bf0000df3e0000bebe0080533f0000e03c008044bf0000e23e0000b1be00005f3f0000bc3d00002fbf00800b3f0000e4be00004a3f0000e03c00003bbf0000043f000070be00007bbf00008e3e0000ecbe00004e3f0000983d000027bf0000203f0000c0bd00004fbf0000f63e0000153f0000fcbd000053bf0000f53e00005cbe008067bf0000d23e00008bbe000073bf0000c13e000096be008075bf0000c23e00008fbe00006fbf0000d53e0000c8be0000773f0000a63e0000a0be000072bf0000da3e00004cbe000052bf0000103f000050bd000029bf00003c3f0000083e0000eebe0000713f0000b43e0000233f0000583d000007bf0080653f0000a63e00007abe00004fbf0080213f0000983d0000f5be0000793f0000db3e0000e8bd008026bf0000513f0000933e0000acbe00005cbf00001f3f0000d83d0000d0be00006abf0000153f0000a83d0000d4be000068bf00001b3f0000f83d0000b8be000056bf0000313f0000643e0000313f00006a3e00006cbe00802fbf00005d3f0000d53e0000e0bc0000efbe000067bf00802a3f0000743e00003ebe00001bbf00807a3f0000113f0000223e000090be00002fbf00006b3f0000063f0000083e000082be000023bf00007c3f00001c3f0000743e000004be0000fcbe00005abf00004b3f0000e23e0000c03d00003f3f0000cf3e0000883d000089be000019bf00806cbf0000413f0000df3e0000f83d000042be0000febe00804cbf0000673f00801b3f0000a23e0000f03c000068be000002bf000049bf0000713f00002c3f0000d03e0000143e0000e8bd0000bcbe00001ebf00005dbf0000653f0000283f0000d83e0000443e000010bd00004d3f0080143f0000ba3e00001a3e000070bd000087be0000eebe008029bf00005bbf0080743f0000453f0080163f0000d23e0000723e0000883d0000ccbd000030be0000aabe0000fabe000024bf00004abf00006fbf00006d3f00004a3f0000283f0000073f0000ce3e0000903e0000283e0000503d000070bd000028be00005b3f0080413f0000293f0080113f0000f63e0000cb3e0000a23e0000763e00002c3e0000cc3d0000103d0000d0bc0000a8bd00000abe00003cbe00006abe0000f0bd000020be000044be000064be000080be00008cbe000096be00009ebe0000a4be0000a8be0000aabe0000aabe0000a8be0000a4be00009ebe000096be0000693f00806e3f0000753f00807c3f00007bbf008071bf000067bf00805bbf00004fbf008041bf000033bf008023bf000013bf008001bf0000debe0000b7be000080bd0000a03c0000d83d0000483e0000943e0000c63e0000fa3e0000183f0000343f0000513f00006f3f000072bf000052bf000031bf00000fbf0000d8be0000773f008064bf00003fbf008018bf0000e2be000091be0000f8bd0000383d00005c3e0000c73e0000113f00803f3f00006f3f008060bf00002fbf0000f9be000000bc0000483e0000ce3e00001d3f0000543f000074bf00003bbf000001bf00008cbe000020bd00004c3e0000e23e0000303f0000703f00004fbf00000dbf00007bbf008037bf0000e6be000036be0000c83d0000c13e0000293f0080723f000043bf0000efbe00002cbe00000a3e0000e23e0080403f00006fbf00801dbf0000403d0000be3e0000333f000078bf000022bf000096be0000503d0000cc3e0000403f000065bf000009bf000030be0000483e0000113f0000713f00002ebf00006dbf00800abf00001cbe0000763e0000233f008076bf00000fbf00001abe0000863e00802d3f000067bf0000f5be000050bd0000c33e0000513f00803ebf0000d03d00000c3f00007f3f00000dbf0000c0bd0000bc3e0000553f000033bf000068be0000803e00003b3f000049bf000098be0000483e0000313f00004fbf00005fbf0000bbbe0000143e0080283f000053bf00009bbe0000643e0080403f000037bf000036be0000ba3e0080683f00000bbf0000203c0000113f00805fbf0000203e0000393f000035bf000008be0000e43e000079bf0000c6be0000503e00004c3f00001bbf000080bb00001a3f00004abf000034be0000e23e000070bf000051bf000042be0000e23e00806cbf000092be0000b73e00007fbf0000b1be00009e3e0080773f0000bebe0000973e0000773f0000b9be0000a23e00807f3f0000583e0000663f0000d2be0000923e00007c3f0000a0be0000ca3e000065bf000038be00000a3f00003dbf000040bc0000383f00000cbf0000443e00006f3f000043bf000060bc00003d3f008001bf0000823e00807bbf00005cbe00800e3f00002bbf0000e43d0000653f0000a3be0000f23e00803bbf0000883d00805e3f0000883e00006dbf0000e8bd0000343f0000f4be0000b23e000053bf0000003c0000583f0000a2be0000073f000020bf0000683e00006bbf000070bd00004e3f000035bf0000263e000077bf0000b4bd00004b3f0000a5be0000113f00800abf0000b63e00803ebf0000243e00806ebf0000a0bc0080653f00003cbe00803d3f0000a43e000040bf00003c3e000061bf0000803d00007ebf000030bd0000693f000008be0000543f000054be0000433f000088be0000363f00009ebe00002d3f000027bf0000ad3e00002bbf0000a93e00002bbf0000ad3e000027bf0000b93e00001fbf0000cd3e000013bf0000e93e000003bf0080063f0000debe00801c3f"))))
     lane.fit_arrays.append(VerifyArray(String("y"), 0, _shape([Int64(65)]), verify_hex_bytes(String("0000cebe0000203f0000b2be00002e3f000096be00003c3f000074be00004a3f00003cbe0000583f000004be0000663f000098bd0000743f0000a0bc00007ebf0000103d000070bf0000b83d000062bf0000143e000054bf00004c3e000046bf0000823e000038bf00009e3e00002abf0000ba3e00001cbf0000d63e00000ebf0000f23e000000bf0000073f0000e4be0000153f0000c8be0000233f0000acbe0000313f000090be00003f3f000068be00004d3f000030be00005b3f0000f0bd0000693f000080bd0000773f000000bc00007bbf0000403d00006dbf0000d03d00005fbf0000203e000051bf0000583e000043bf0000883e000035bf0000a43e000027bf"))))
@@ -988,9 +791,7 @@ def _lane_69() raises -> VerifyLane:
 
 
 def _lane_70() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.small-training-v1.ridge.rows255-hash"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.small-training-v1.ridge.rows255-hash"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("Ridge")
     lane.fit_arrays.append(VerifyArray(String("X"), 0, _shape([Int64(255), Int64(4)]), verify_hex_bytes(String("0000cebe0080363f00002cbe0080743f0000203f00004cbe00007b3f0000283e0000b2be0080633f0000043e008020bf00002e3f0000c0bc000039bf0000153f000096be00806fbf0000da3e000056be00003c3f00001c3e0000dabe000080bf000074be008042bf0000393f0000563e00004a3f0000a83e000004be000015bf00003cbe008015bf00007bbf0080203f0000583f0000013f00002c3e000028be000004be0000d1be00002fbf008074bf0000663f00002e3f0000ee3e0000823e000098bd00006ebe0000c6be008009bf0000743f00005b3f0000433f00002c3f0000a0bc000068bd0000b8bd0000f4bd00007ebf000078bf000071bf000069bf0000103d0000f43d0000543e0000993e000070bf00004bbf000025bf0000fcbe0000b83d0000973e0000013f0080373f000062bf00001ebf0000b2be000098bd0000143e0000f13e00004d3f00805dbf000054bf0000e2be000050bd0000b03e00004c3e0080253f000067bf0000e5be000046bf000088be00007c3e0000433f0000823e0080523f00001bbf0000f0bc000038bf0000b8bd00000b3f000052bf00009e3e00807f3f00009ebe0000c73e00002abf0000b03d0000573f0000cebe0000ba3e008053bf000040bc00804e3f00001cbf0000863e00005dbf0000803c0000d63e008026bf0000923e008046bf00000ebf0000e03e000011bf0000de3e0000f23e0000f3be0000153f0000b7be000000bf00001d3f00008abe00005a3f0000073f000099be0000613f0000783d0000e4be00004a3f0000e03c00003bbf0000153f0000fcbd000053bf0000f53e0000c8be0000773f0000a63e0000a0be0000233f0000583d000007bf0080653f0000acbe00005cbf00001f3f0000d83d0000313f00006a3e00006cbe00802fbf000090be00002fbf00006b3f0000063f00003f3f0000cf3e0000883d000089be000068be000002bf000049bf0000713f00004d3f0080143f0000ba3e00001a3e000030be0000aabe0000fabe000024bf00005b3f0080413f0000293f0080113f0000f0bd000020be000044be000064be0000693f00806e3f0000753f00807c3f000080bd0000a03c0000d83d0000483e0000773f008064bf00003fbf008018bf000000bc0000483e0000ce3e00001d3f00007bbf008037bf0000e6be000036be0000403d0000be3e0000333f000078bf00006dbf00800abf00001cbe0000763e0000d03d00000c3f00007f3f00000dbf00005fbf0000bbbe0000143e0080283f0000203e0000393f000035bf000008be000051bf000042be0000e23e00806cbf0000583e0000663f0000d2be0000923e000043bf000060bc00003d3f008001bf0000883e00006dbf0000e8bd0000343f000035bf0000263e000077bf0000b4bd0000a43e000040bf00003c3e000061bf000027bf0000ad3e00002bbf0000a93e0000c03e000013bf0000f63e0000ecbe000019bf0080033f0000bebe00803f3f0000dc3e0000ccbe0000473f000030bd00000bbf0080303f000098bd008055bf0000f83e000064be00006dbf0000c03e0000fabe00805d3f0000643e0000d5be00000a3f000040bd000021bf00004b3f0000debe008075bf0000053f0000003b0000183f0000043e0000aabe00004abf0000c2be008048bf0000513f0000d73e0000263f00009c3e000010bd0000bebe0000a6be00801bbf000063bf0080563f0000343f0000f63e0000863e0000403d00008abe0000ddbe000017bf00803ebf0000423f0000283f00000f3f0000ee3e00005cbe000083be000096be0000a7be0000503f0000553f00005b3f0000623f000024be0000a4bd0000803b0000bc3d00005e3f00007ebf000059bf000033bf0000d8bd0000c43d00009a3e0080023f00006c3f000051bf00000dbf000090be000050bd00008b3e0000193f00806d3f00007a3f000024bf000082be00000c3e0000803b0000e53e0000653f008027bf000078bf0000eebe0000303d00000e3f0000703d00801f3f00004fbf000072be00006abf000094be0000ae3e0000793f0000e83d00804c3f000003bf00003a3e00005cbf0000e8bd0000233f00001cbf00002c3e0080793f00005cbe0080193f00004ebf0000803d00006f3f000044be0000643e008059bf0000a83d00807bbf000040bf0000743e000045bf0000683e00008e3e00802cbf0000c23e008010bf000032bf0000d43e0000f2be0000253f0000aa3e0000ffbe00002d3f000016be000024bf0000173f000034be000070bf0000c63e0000a5be0000793f00008b3e000016bf0000443f0000f83d000005bf0000e23e000016be00003bbf0080303f000008bf0000713f0000d63e0000d0bd0000fe3e0000f03c0000debe008064bf0000f4be000062bf0000373f0000a23e00000d3f0000523e00000cbe0000f3be0000d8be000035bf00007dbf00003c3f00001b3f0000c33e0000243e000068bd0000bcbe000008bf000031bf000059bf0000293f00800e3f0000ea3e0000b93e0000a0be0000b6be0000cabe0000dcbe0000373f00803b3f0000413f0080473f000084be000038be0000c8bd000040bc0000453f0080683f000073bf00804dbf000050be000080bb00004c3e0000d03e0000533f00806abf000027bf0000c5be000018be0000303e0000fe3e0000533f0000613f00803dbf0000b6be0000083d0000c0bd0000b23e00004b3f000042bf00006f3f008010bf000070bd0000e73e000020bd0000063f000069bf0000aebe00007d3f0000c7be0000743e00805e3f0000803c0000333f00001dbf0000a03d000075bf00005abe0000093f008036bf0000903d0000603f0000a2be0000fe3e000067bf000018bd0000553f000097be0000003e000073bf0000a0bc00006a3f000059bf00000e3e00005fbf0000fc3d0000383e000046bf00008e3e00002bbf00004bbf0000a13e000013bf00800a3f0000703e000019bf0000133f000080be00003dbf0000fb3e00008ebe0080753f0000943e0000d8be00005f3f00002c3e00002fbf00802a3f0000a03c00801fbf0000b03e00007cbe000055bf0000163f000021bf0080573f0000a23e000052be0000cc3e000090bd000009bf00007fbf000013bf00807bbf00001d3f00005a3e0000e83e0000d83d000074be000014bf000005bf00804ebf0000693f0080213f0000023f0000903e0000703d000024be0000eebe008021bf00004bbf008073bf0000103f0000ea3e0000b63e0000843e0000d2be0000e9be0000febe008008bf00001e3f0000223f0000273f00002d3f0000b6be00008fbe00004cbe0000ecbd00002c3f00004f3f0000733f000068bf00009abe0000d4bd0000c83d00009b3e00003a3f00007c3f000041bf0000fabe00007cbe0000943d0000ca3e0080383f0000483f000057bf0000eabe000090bd000044be00007e3e0000313f00805cbf0000563f00002abf000024be0000b23e00000cbe0000d93e00007d3f0000e3be0000643f0000fabe00000c3e0000443f0000a8bd0080193f000037bf0000d0bc0000723f0000a0be0000de3e000051bf0000e0bc0080463f0000d6be0000c93e000080bf00000cbe00003b3f0000ccbe0000e03c0080733f0000f8bd00804f3f000072bf0000203d000079bf0000a03c0000a83d00805fbf0000343e008045bf000064bf00005c3e00002dbf0000e03e00000c3e008032bf0000f23e0000b5be000056bf0000c83e0000c2be00005b3f0000443e008005bf0000453f0000843d000048bf0000113f0000a8bd00003abf00007c3e0000b1be00006fbf0000f73e00003abf00003e3f00005c3e00009ebe00009a3e00002ebe000023bf0080663f00002cbf00006b3f0000033f0000e03d0000b63e0000c03b0000aebe00802ebf00001ebf000068bf00004f3f0000073f0000d23e00003a3e000030bd000087be000010bf00003bbf000065bf0000723f0000ee3e0000b73e0000823e00001e3e000002bf00000ebf000019bf000023bf0000053f0080083f00000d3f0080123f0000e8be0000c2be00009abe000060be0000133f0080353f0000593f00807d3f0000ccbe000050be000080bb00004c3e0000213f0080623f00005bbf008017bf0000b0be0000e0bc0000963e00001e3f00002f3f008070bf00000fbf000032be000094be0000183e0000173f000077bf00003d3f008043bf000086be00007a3e000070be0000a63e0000633f00000cbf00004b3f008016bf0000103d0080293f000038be0000003f000051bf000004be0000593f0000d3be0000aa3e00806bbf000000be00002d3f000005bf0000943e0000673f000072be0000213f008000bf000090bd00005a3f000064be0000353f0000753f000078bd00006d3f0000acbd000080bc000079bf0000983d000060bf00007dbf0000ec3d000047bf0000ab3e0000203d00004cbf0000be3e0000eabe00006fbf0000953e0000f6be0080403f0000c03d00001fbf00002b3f000020bd000061bf0000ef3e00003cbe008054bf0000183e0000e4be0000773f0000c23e000053bf0080243f0000e83d0000d3be0000503e00008abe00003dbf00004c3f000045bf0080513f0000d23e0000c03b0000843e0000c0bd0000e2be000049bf000037bf00807e3f0000353f0000d93e0000a03e0000a83d000014be0000bcbe000029bf008054bf00007fbf0080573f0000bc3e0000843e00001c3e0000503d00001bbf008027bf000033bf00803dbf0000d83e0000de3e0000e63e0000f03e00000dbf0000f5be0000cebe0000a5be0000f43e00001c3f00003f3f0000633f0000febe00009bbe0000d8bd0000c43d0000083f0000493f000075bf000032bf0000e2be000002be0000443e0080033f0000163f0000763f000029bf00008ebe0000c6be0000483d0000fa3e00806e3f0000243f00005dbf0000babe0000103e0000aabe0000663e0000493f008026bf0000323f000030bf000088bd00000f3f00008ebe0000cd3e00006bbf00006ebe0000403f000003bf00006c3e00007a3f000064be0080133f00001fbf00003e3e00004e3f0000acbe0000073f00001bbf00002cbe0080403f0000a6be00801a3f00005c3f000024be0000533f000040be0000e8bd00806d3f0000e0bc00807abf00006a3f0000803c000061bf00006c3e000070bd008065bf00008a3e00800fbf0000783f0000443e000015bf0000263f000080bb008038bf0000113f000012be00007abf0000bc3e000092be00006fbf0000503d00800bbf00005d3f00008d3e00006cbf00000b3f0000403c000004bf0000d83d0000bdbe000057bf0080313f00005ebf0000383f00009e3e0000c8bd0000243e000046be00000bbf008063bf000050bf0000653f00001b3f0000a43e00005c3e000090bc00007cbe0000f1be000042bf00006ebf0000673f00003d3f00008a3e0000223e0000503d000058bd000034bf000041bf00004dbf000058bf0000a63e0000ab3e0000b23e0000bb3e000026bf000014bf000001bf0000dabe0000c23e0080023f0000253f0080483f000018bf0000cebe000054be000000bc0000de3e00802f3f0000713f00804cbf00000abf000068be0000b83d0000d23e0000fa3e00805c3f000043bf0000c3be0000f8be000050bd0000c63e0000543f00000b3f008076bf0000eebe0000183d"))))
     lane.fit_arrays.append(VerifyArray(String("y"), 0, _shape([Int64(255)]), verify_hex_bytes(String("0000cebe0000203f0000b2be00002e3f000096be00003c3f000074be00004a3f00003cbe0000583f000004be0000663f000098bd0000743f0000a0bc00007ebf0000103d000070bf0000b83d000062bf0000143e000054bf00004c3e000046bf0000823e000038bf00009e3e00002abf0000ba3e00001cbf0000d63e00000ebf0000f23e000000bf0000073f0000e4be0000153f0000c8be0000233f0000acbe0000313f000090be00003f3f000068be00004d3f000030be00005b3f0000f0bd0000693f000080bd0000773f000000bc00007bbf0000403d00006dbf0000d03d00005fbf0000203e000051bf0000583e000043bf0000883e000035bf0000a43e000027bf0000c03e000019bf0000dc3e00000bbf0000f83e0000fabe00000a3f0000debe0000183f0000c2be0000263f0000a6be0000343f00008abe0000423f00005cbe0000503f000024be00005e3f0000d8bd00006c3f000050bd00007a3f0000803b000078bf0000703d00006abf0000e83d00005cbf00002c3e00004ebf0000643e000040bf00008e3e000032bf0000aa3e000024bf0000c63e000016bf0000e23e000008bf0000fe3e0000f4be00000d3f0000d8be00001b3f0000bcbe0000293f0000a0be0000373f000084be0000453f000050be0000533f000018be0000613f0000c0bd00006f3f000020bd00007d3f0000803c000075bf0000903d000067bf0000003e000059bf0000383e00004bbf0000703e00003dbf0000943e00002fbf0000b03e000021bf0000cc3e000013bf0000e83e000005bf0000023f0000eebe0000103f0000d2be00001e3f0000b6be00002c3f00009abe00003a3f00007cbe0000483f000044be0000563f00000cbe0000643f0000a8bd0000723f0000e0bc000080bf0000e03c000072bf0000a83d000064bf00000c3e000056bf0000443e000048bf00007c3e00003abf00009a3e00002cbf0000b63e00001ebf0000d23e000010bf0000ee3e000002bf0000053f0000e8be0000133f0000ccbe0000213f0000b0be00002f3f000094be00003d3f000070be00004b3f000038be0000593f000000be0000673f000090bd0000753f000080bc00007dbf0000203d00006fbf0000c03d000061bf0000183e000053bf0000503e000045bf0000843e000037bf0000a03e000029bf0000bc3e00001bbf0000d83e00000dbf0000f43e0000febe0000083f0000e2be0000163f0000c6be0000243f0000aabe0000323f00008ebe0000403f000064be00004e3f00002cbe00005c3f0000e8bd00006a3f000070bd0000783f000080bb00007abf0000503d00006cbf0000d83d00005ebf0000243e000050bf00005c3e000042bf00008a3e000034bf0000a63e000026bf0000c23e000018bf0000de3e00000abf0000fa3e0000f8be00000b3f"))))
@@ -998,9 +799,7 @@ def _lane_70() raises -> VerifyLane:
 
 
 def _lane_71() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.small-training-v1.ridge.rows256-hash"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.small-training-v1.ridge.rows256-hash"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("Ridge")
     lane.fit_arrays.append(VerifyArray(String("X"), 0, _shape([Int64(256), Int64(4)]), verify_hex_bytes(String("0000cebe0080363f00002cbe0080743f0000203f00004cbe00007b3f0000283e0000b2be0080633f0000043e008020bf00002e3f0000c0bc000039bf0000153f000096be00806fbf0000da3e000056be00003c3f00001c3e0000dabe000080bf000074be008042bf0000393f0000563e00004a3f0000a83e000004be000015bf00003cbe008015bf00007bbf0080203f0000583f0000013f00002c3e000028be000004be0000d1be00002fbf008074bf0000663f00002e3f0000ee3e0000823e000098bd00006ebe0000c6be008009bf0000743f00005b3f0000433f00002c3f0000a0bc000068bd0000b8bd0000f4bd00007ebf000078bf000071bf000069bf0000103d0000f43d0000543e0000993e000070bf00004bbf000025bf0000fcbe0000b83d0000973e0000013f0080373f000062bf00001ebf0000b2be000098bd0000143e0000f13e00004d3f00805dbf000054bf0000e2be000050bd0000b03e00004c3e0080253f000067bf0000e5be000046bf000088be00007c3e0000433f0000823e0080523f00001bbf0000f0bc000038bf0000b8bd00000b3f000052bf00009e3e00807f3f00009ebe0000c73e00002abf0000b03d0000573f0000cebe0000ba3e008053bf000040bc00804e3f00001cbf0000863e00005dbf0000803c0000d63e008026bf0000923e008046bf00000ebf0000e03e000011bf0000de3e0000f23e0000f3be0000153f0000b7be000000bf00001d3f00008abe00005a3f0000073f000099be0000613f0000783d0000e4be00004a3f0000e03c00003bbf0000153f0000fcbd000053bf0000f53e0000c8be0000773f0000a63e0000a0be0000233f0000583d000007bf0080653f0000acbe00005cbf00001f3f0000d83d0000313f00006a3e00006cbe00802fbf000090be00002fbf00006b3f0000063f00003f3f0000cf3e0000883d000089be000068be000002bf000049bf0000713f00004d3f0080143f0000ba3e00001a3e000030be0000aabe0000fabe000024bf00005b3f0080413f0000293f0080113f0000f0bd000020be000044be000064be0000693f00806e3f0000753f00807c3f000080bd0000a03c0000d83d0000483e0000773f008064bf00003fbf008018bf000000bc0000483e0000ce3e00001d3f00007bbf008037bf0000e6be000036be0000403d0000be3e0000333f000078bf00006dbf00800abf00001cbe0000763e0000d03d00000c3f00007f3f00000dbf00005fbf0000bbbe0000143e0080283f0000203e0000393f000035bf000008be000051bf000042be0000e23e00806cbf0000583e0000663f0000d2be0000923e000043bf000060bc00003d3f008001bf0000883e00006dbf0000e8bd0000343f000035bf0000263e000077bf0000b4bd0000a43e000040bf00003c3e000061bf000027bf0000ad3e00002bbf0000a93e0000c03e000013bf0000f63e0000ecbe000019bf0080033f0000bebe00803f3f0000dc3e0000ccbe0000473f000030bd00000bbf0080303f000098bd008055bf0000f83e000064be00006dbf0000c03e0000fabe00805d3f0000643e0000d5be00000a3f000040bd000021bf00004b3f0000debe008075bf0000053f0000003b0000183f0000043e0000aabe00004abf0000c2be008048bf0000513f0000d73e0000263f00009c3e000010bd0000bebe0000a6be00801bbf000063bf0080563f0000343f0000f63e0000863e0000403d00008abe0000ddbe000017bf00803ebf0000423f0000283f00000f3f0000ee3e00005cbe000083be000096be0000a7be0000503f0000553f00005b3f0000623f000024be0000a4bd0000803b0000bc3d00005e3f00007ebf000059bf000033bf0000d8bd0000c43d00009a3e0080023f00006c3f000051bf00000dbf000090be000050bd00008b3e0000193f00806d3f00007a3f000024bf000082be00000c3e0000803b0000e53e0000653f008027bf000078bf0000eebe0000303d00000e3f0000703d00801f3f00004fbf000072be00006abf000094be0000ae3e0000793f0000e83d00804c3f000003bf00003a3e00005cbf0000e8bd0000233f00001cbf00002c3e0080793f00005cbe0080193f00004ebf0000803d00006f3f000044be0000643e008059bf0000a83d00807bbf000040bf0000743e000045bf0000683e00008e3e00802cbf0000c23e008010bf000032bf0000d43e0000f2be0000253f0000aa3e0000ffbe00002d3f000016be000024bf0000173f000034be000070bf0000c63e0000a5be0000793f00008b3e000016bf0000443f0000f83d000005bf0000e23e000016be00003bbf0080303f000008bf0000713f0000d63e0000d0bd0000fe3e0000f03c0000debe008064bf0000f4be000062bf0000373f0000a23e00000d3f0000523e00000cbe0000f3be0000d8be000035bf00007dbf00003c3f00001b3f0000c33e0000243e000068bd0000bcbe000008bf000031bf000059bf0000293f00800e3f0000ea3e0000b93e0000a0be0000b6be0000cabe0000dcbe0000373f00803b3f0000413f0080473f000084be000038be0000c8bd000040bc0000453f0080683f000073bf00804dbf000050be000080bb00004c3e0000d03e0000533f00806abf000027bf0000c5be000018be0000303e0000fe3e0000533f0000613f00803dbf0000b6be0000083d0000c0bd0000b23e00004b3f000042bf00006f3f008010bf000070bd0000e73e000020bd0000063f000069bf0000aebe00007d3f0000c7be0000743e00805e3f0000803c0000333f00001dbf0000a03d000075bf00005abe0000093f008036bf0000903d0000603f0000a2be0000fe3e000067bf000018bd0000553f000097be0000003e000073bf0000a0bc00006a3f000059bf00000e3e00005fbf0000fc3d0000383e000046bf00008e3e00002bbf00004bbf0000a13e000013bf00800a3f0000703e000019bf0000133f000080be00003dbf0000fb3e00008ebe0080753f0000943e0000d8be00005f3f00002c3e00002fbf00802a3f0000a03c00801fbf0000b03e00007cbe000055bf0000163f000021bf0080573f0000a23e000052be0000cc3e000090bd000009bf00007fbf000013bf00807bbf00001d3f00005a3e0000e83e0000d83d000074be000014bf000005bf00804ebf0000693f0080213f0000023f0000903e0000703d000024be0000eebe008021bf00004bbf008073bf0000103f0000ea3e0000b63e0000843e0000d2be0000e9be0000febe008008bf00001e3f0000223f0000273f00002d3f0000b6be00008fbe00004cbe0000ecbd00002c3f00004f3f0000733f000068bf00009abe0000d4bd0000c83d00009b3e00003a3f00007c3f000041bf0000fabe00007cbe0000943d0000ca3e0080383f0000483f000057bf0000eabe000090bd000044be00007e3e0000313f00805cbf0000563f00002abf000024be0000b23e00000cbe0000d93e00007d3f0000e3be0000643f0000fabe00000c3e0000443f0000a8bd0080193f000037bf0000d0bc0000723f0000a0be0000de3e000051bf0000e0bc0080463f0000d6be0000c93e000080bf00000cbe00003b3f0000ccbe0000e03c0080733f0000f8bd00804f3f000072bf0000203d000079bf0000a03c0000a83d00805fbf0000343e008045bf000064bf00005c3e00002dbf0000e03e00000c3e008032bf0000f23e0000b5be000056bf0000c83e0000c2be00005b3f0000443e008005bf0000453f0000843d000048bf0000113f0000a8bd00003abf00007c3e0000b1be00006fbf0000f73e00003abf00003e3f00005c3e00009ebe00009a3e00002ebe000023bf0080663f00002cbf00006b3f0000033f0000e03d0000b63e0000c03b0000aebe00802ebf00001ebf000068bf00004f3f0000073f0000d23e00003a3e000030bd000087be000010bf00003bbf000065bf0000723f0000ee3e0000b73e0000823e00001e3e000002bf00000ebf000019bf000023bf0000053f0080083f00000d3f0080123f0000e8be0000c2be00009abe000060be0000133f0080353f0000593f00807d3f0000ccbe000050be000080bb00004c3e0000213f0080623f00005bbf008017bf0000b0be0000e0bc0000963e00001e3f00002f3f008070bf00000fbf000032be000094be0000183e0000173f000077bf00003d3f008043bf000086be00007a3e000070be0000a63e0000633f00000cbf00004b3f008016bf0000103d0080293f000038be0000003f000051bf000004be0000593f0000d3be0000aa3e00806bbf000000be00002d3f000005bf0000943e0000673f000072be0000213f008000bf000090bd00005a3f000064be0000353f0000753f000078bd00006d3f0000acbd000080bc000079bf0000983d000060bf00007dbf0000ec3d000047bf0000ab3e0000203d00004cbf0000be3e0000eabe00006fbf0000953e0000f6be0080403f0000c03d00001fbf00002b3f000020bd000061bf0000ef3e00003cbe008054bf0000183e0000e4be0000773f0000c23e000053bf0080243f0000e83d0000d3be0000503e00008abe00003dbf00004c3f000045bf0080513f0000d23e0000c03b0000843e0000c0bd0000e2be000049bf000037bf00807e3f0000353f0000d93e0000a03e0000a83d000014be0000bcbe000029bf008054bf00007fbf0080573f0000bc3e0000843e00001c3e0000503d00001bbf008027bf000033bf00803dbf0000d83e0000de3e0000e63e0000f03e00000dbf0000f5be0000cebe0000a5be0000f43e00001c3f00003f3f0000633f0000febe00009bbe0000d8bd0000c43d0000083f0000493f000075bf000032bf0000e2be000002be0000443e0080033f0000163f0000763f000029bf00008ebe0000c6be0000483d0000fa3e00806e3f0000243f00005dbf0000babe0000103e0000aabe0000663e0000493f008026bf0000323f000030bf000088bd00000f3f00008ebe0000cd3e00006bbf00006ebe0000403f000003bf00006c3e00007a3f000064be0080133f00001fbf00003e3e00004e3f0000acbe0000073f00001bbf00002cbe0080403f0000a6be00801a3f00005c3f000024be0000533f000040be0000e8bd00806d3f0000e0bc00807abf00006a3f0000803c000061bf00006c3e000070bd008065bf00008a3e00800fbf0000783f0000443e000015bf0000263f000080bb008038bf0000113f000012be00007abf0000bc3e000092be00006fbf0000503d00800bbf00005d3f00008d3e00006cbf00000b3f0000403c000004bf0000d83d0000bdbe000057bf0080313f00005ebf0000383f00009e3e0000c8bd0000243e000046be00000bbf008063bf000050bf0000653f00001b3f0000a43e00005c3e000090bc00007cbe0000f1be000042bf00006ebf0000673f00003d3f00008a3e0000223e0000503d000058bd000034bf000041bf00004dbf000058bf0000a63e0000ab3e0000b23e0000bb3e000026bf000014bf000001bf0000dabe0000c23e0080023f0000253f0080483f000018bf0000cebe000054be000000bc0000de3e00802f3f0000713f00804cbf00000abf000068be0000b83d0000d23e0000fa3e00805c3f000043bf0000c3be0000f8be000050bd0000c63e0000543f00000b3f008076bf0000eebe0000183d0000dcbe0000003e00002f3f000041bf"))))
     lane.fit_arrays.append(VerifyArray(String("y"), 0, _shape([Int64(256)]), verify_hex_bytes(String("0000cebe0000203f0000b2be00002e3f000096be00003c3f000074be00004a3f00003cbe0000583f000004be0000663f000098bd0000743f0000a0bc00007ebf0000103d000070bf0000b83d000062bf0000143e000054bf00004c3e000046bf0000823e000038bf00009e3e00002abf0000ba3e00001cbf0000d63e00000ebf0000f23e000000bf0000073f0000e4be0000153f0000c8be0000233f0000acbe0000313f000090be00003f3f000068be00004d3f000030be00005b3f0000f0bd0000693f000080bd0000773f000000bc00007bbf0000403d00006dbf0000d03d00005fbf0000203e000051bf0000583e000043bf0000883e000035bf0000a43e000027bf0000c03e000019bf0000dc3e00000bbf0000f83e0000fabe00000a3f0000debe0000183f0000c2be0000263f0000a6be0000343f00008abe0000423f00005cbe0000503f000024be00005e3f0000d8bd00006c3f000050bd00007a3f0000803b000078bf0000703d00006abf0000e83d00005cbf00002c3e00004ebf0000643e000040bf00008e3e000032bf0000aa3e000024bf0000c63e000016bf0000e23e000008bf0000fe3e0000f4be00000d3f0000d8be00001b3f0000bcbe0000293f0000a0be0000373f000084be0000453f000050be0000533f000018be0000613f0000c0bd00006f3f000020bd00007d3f0000803c000075bf0000903d000067bf0000003e000059bf0000383e00004bbf0000703e00003dbf0000943e00002fbf0000b03e000021bf0000cc3e000013bf0000e83e000005bf0000023f0000eebe0000103f0000d2be00001e3f0000b6be00002c3f00009abe00003a3f00007cbe0000483f000044be0000563f00000cbe0000643f0000a8bd0000723f0000e0bc000080bf0000e03c000072bf0000a83d000064bf00000c3e000056bf0000443e000048bf00007c3e00003abf00009a3e00002cbf0000b63e00001ebf0000d23e000010bf0000ee3e000002bf0000053f0000e8be0000133f0000ccbe0000213f0000b0be00002f3f000094be00003d3f000070be00004b3f000038be0000593f000000be0000673f000090bd0000753f000080bc00007dbf0000203d00006fbf0000c03d000061bf0000183e000053bf0000503e000045bf0000843e000037bf0000a03e000029bf0000bc3e00001bbf0000d83e00000dbf0000f43e0000febe0000083f0000e2be0000163f0000c6be0000243f0000aabe0000323f00008ebe0000403f000064be00004e3f00002cbe00005c3f0000e8bd00006a3f000070bd0000783f000080bb00007abf0000503d00006cbf0000d83d00005ebf0000243e000050bf00005c3e000042bf00008a3e000034bf0000a63e000026bf0000c23e000018bf0000de3e00000abf0000fa3e0000f8be00000b3f0000dcbe"))))
@@ -1008,9 +807,7 @@ def _lane_71() raises -> VerifyLane:
 
 
 def _lane_72() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.small-training-v1.ridge.rows257-hash"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.small-training-v1.ridge.rows257-hash"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("Ridge")
     lane.fit_arrays.append(VerifyArray(String("X"), 0, _shape([Int64(257), Int64(4)]), verify_hex_bytes(String("0000cebe0080363f00002cbe0080743f0000203f00004cbe00007b3f0000283e0000b2be0080633f0000043e008020bf00002e3f0000c0bc000039bf0000153f000096be00806fbf0000da3e000056be00003c3f00001c3e0000dabe000080bf000074be008042bf0000393f0000563e00004a3f0000a83e000004be000015bf00003cbe008015bf00007bbf0080203f0000583f0000013f00002c3e000028be000004be0000d1be00002fbf008074bf0000663f00002e3f0000ee3e0000823e000098bd00006ebe0000c6be008009bf0000743f00005b3f0000433f00002c3f0000a0bc000068bd0000b8bd0000f4bd00007ebf000078bf000071bf000069bf0000103d0000f43d0000543e0000993e000070bf00004bbf000025bf0000fcbe0000b83d0000973e0000013f0080373f000062bf00001ebf0000b2be000098bd0000143e0000f13e00004d3f00805dbf000054bf0000e2be000050bd0000b03e00004c3e0080253f000067bf0000e5be000046bf000088be00007c3e0000433f0000823e0080523f00001bbf0000f0bc000038bf0000b8bd00000b3f000052bf00009e3e00807f3f00009ebe0000c73e00002abf0000b03d0000573f0000cebe0000ba3e008053bf000040bc00804e3f00001cbf0000863e00005dbf0000803c0000d63e008026bf0000923e008046bf00000ebf0000e03e000011bf0000de3e0000f23e0000f3be0000153f0000b7be000000bf00001d3f00008abe00005a3f0000073f000099be0000613f0000783d0000e4be00004a3f0000e03c00003bbf0000153f0000fcbd000053bf0000f53e0000c8be0000773f0000a63e0000a0be0000233f0000583d000007bf0080653f0000acbe00005cbf00001f3f0000d83d0000313f00006a3e00006cbe00802fbf000090be00002fbf00006b3f0000063f00003f3f0000cf3e0000883d000089be000068be000002bf000049bf0000713f00004d3f0080143f0000ba3e00001a3e000030be0000aabe0000fabe000024bf00005b3f0080413f0000293f0080113f0000f0bd000020be000044be000064be0000693f00806e3f0000753f00807c3f000080bd0000a03c0000d83d0000483e0000773f008064bf00003fbf008018bf000000bc0000483e0000ce3e00001d3f00007bbf008037bf0000e6be000036be0000403d0000be3e0000333f000078bf00006dbf00800abf00001cbe0000763e0000d03d00000c3f00007f3f00000dbf00005fbf0000bbbe0000143e0080283f0000203e0000393f000035bf000008be000051bf000042be0000e23e00806cbf0000583e0000663f0000d2be0000923e000043bf000060bc00003d3f008001bf0000883e00006dbf0000e8bd0000343f000035bf0000263e000077bf0000b4bd0000a43e000040bf00003c3e000061bf000027bf0000ad3e00002bbf0000a93e0000c03e000013bf0000f63e0000ecbe000019bf0080033f0000bebe00803f3f0000dc3e0000ccbe0000473f000030bd00000bbf0080303f000098bd008055bf0000f83e000064be00006dbf0000c03e0000fabe00805d3f0000643e0000d5be00000a3f000040bd000021bf00004b3f0000debe008075bf0000053f0000003b0000183f0000043e0000aabe00004abf0000c2be008048bf0000513f0000d73e0000263f00009c3e000010bd0000bebe0000a6be00801bbf000063bf0080563f0000343f0000f63e0000863e0000403d00008abe0000ddbe000017bf00803ebf0000423f0000283f00000f3f0000ee3e00005cbe000083be000096be0000a7be0000503f0000553f00005b3f0000623f000024be0000a4bd0000803b0000bc3d00005e3f00007ebf000059bf000033bf0000d8bd0000c43d00009a3e0080023f00006c3f000051bf00000dbf000090be000050bd00008b3e0000193f00806d3f00007a3f000024bf000082be00000c3e0000803b0000e53e0000653f008027bf000078bf0000eebe0000303d00000e3f0000703d00801f3f00004fbf000072be00006abf000094be0000ae3e0000793f0000e83d00804c3f000003bf00003a3e00005cbf0000e8bd0000233f00001cbf00002c3e0080793f00005cbe0080193f00004ebf0000803d00006f3f000044be0000643e008059bf0000a83d00807bbf000040bf0000743e000045bf0000683e00008e3e00802cbf0000c23e008010bf000032bf0000d43e0000f2be0000253f0000aa3e0000ffbe00002d3f000016be000024bf0000173f000034be000070bf0000c63e0000a5be0000793f00008b3e000016bf0000443f0000f83d000005bf0000e23e000016be00003bbf0080303f000008bf0000713f0000d63e0000d0bd0000fe3e0000f03c0000debe008064bf0000f4be000062bf0000373f0000a23e00000d3f0000523e00000cbe0000f3be0000d8be000035bf00007dbf00003c3f00001b3f0000c33e0000243e000068bd0000bcbe000008bf000031bf000059bf0000293f00800e3f0000ea3e0000b93e0000a0be0000b6be0000cabe0000dcbe0000373f00803b3f0000413f0080473f000084be000038be0000c8bd000040bc0000453f0080683f000073bf00804dbf000050be000080bb00004c3e0000d03e0000533f00806abf000027bf0000c5be000018be0000303e0000fe3e0000533f0000613f00803dbf0000b6be0000083d0000c0bd0000b23e00004b3f000042bf00006f3f008010bf000070bd0000e73e000020bd0000063f000069bf0000aebe00007d3f0000c7be0000743e00805e3f0000803c0000333f00001dbf0000a03d000075bf00005abe0000093f008036bf0000903d0000603f0000a2be0000fe3e000067bf000018bd0000553f000097be0000003e000073bf0000a0bc00006a3f000059bf00000e3e00005fbf0000fc3d0000383e000046bf00008e3e00002bbf00004bbf0000a13e000013bf00800a3f0000703e000019bf0000133f000080be00003dbf0000fb3e00008ebe0080753f0000943e0000d8be00005f3f00002c3e00002fbf00802a3f0000a03c00801fbf0000b03e00007cbe000055bf0000163f000021bf0080573f0000a23e000052be0000cc3e000090bd000009bf00007fbf000013bf00807bbf00001d3f00005a3e0000e83e0000d83d000074be000014bf000005bf00804ebf0000693f0080213f0000023f0000903e0000703d000024be0000eebe008021bf00004bbf008073bf0000103f0000ea3e0000b63e0000843e0000d2be0000e9be0000febe008008bf00001e3f0000223f0000273f00002d3f0000b6be00008fbe00004cbe0000ecbd00002c3f00004f3f0000733f000068bf00009abe0000d4bd0000c83d00009b3e00003a3f00007c3f000041bf0000fabe00007cbe0000943d0000ca3e0080383f0000483f000057bf0000eabe000090bd000044be00007e3e0000313f00805cbf0000563f00002abf000024be0000b23e00000cbe0000d93e00007d3f0000e3be0000643f0000fabe00000c3e0000443f0000a8bd0080193f000037bf0000d0bc0000723f0000a0be0000de3e000051bf0000e0bc0080463f0000d6be0000c93e000080bf00000cbe00003b3f0000ccbe0000e03c0080733f0000f8bd00804f3f000072bf0000203d000079bf0000a03c0000a83d00805fbf0000343e008045bf000064bf00005c3e00002dbf0000e03e00000c3e008032bf0000f23e0000b5be000056bf0000c83e0000c2be00005b3f0000443e008005bf0000453f0000843d000048bf0000113f0000a8bd00003abf00007c3e0000b1be00006fbf0000f73e00003abf00003e3f00005c3e00009ebe00009a3e00002ebe000023bf0080663f00002cbf00006b3f0000033f0000e03d0000b63e0000c03b0000aebe00802ebf00001ebf000068bf00004f3f0000073f0000d23e00003a3e000030bd000087be000010bf00003bbf000065bf0000723f0000ee3e0000b73e0000823e00001e3e000002bf00000ebf000019bf000023bf0000053f0080083f00000d3f0080123f0000e8be0000c2be00009abe000060be0000133f0080353f0000593f00807d3f0000ccbe000050be000080bb00004c3e0000213f0080623f00005bbf008017bf0000b0be0000e0bc0000963e00001e3f00002f3f008070bf00000fbf000032be000094be0000183e0000173f000077bf00003d3f008043bf000086be00007a3e000070be0000a63e0000633f00000cbf00004b3f008016bf0000103d0080293f000038be0000003f000051bf000004be0000593f0000d3be0000aa3e00806bbf000000be00002d3f000005bf0000943e0000673f000072be0000213f008000bf000090bd00005a3f000064be0000353f0000753f000078bd00006d3f0000acbd000080bc000079bf0000983d000060bf00007dbf0000ec3d000047bf0000ab3e0000203d00004cbf0000be3e0000eabe00006fbf0000953e0000f6be0080403f0000c03d00001fbf00002b3f000020bd000061bf0000ef3e00003cbe008054bf0000183e0000e4be0000773f0000c23e000053bf0080243f0000e83d0000d3be0000503e00008abe00003dbf00004c3f000045bf0080513f0000d23e0000c03b0000843e0000c0bd0000e2be000049bf000037bf00807e3f0000353f0000d93e0000a03e0000a83d000014be0000bcbe000029bf008054bf00007fbf0080573f0000bc3e0000843e00001c3e0000503d00001bbf008027bf000033bf00803dbf0000d83e0000de3e0000e63e0000f03e00000dbf0000f5be0000cebe0000a5be0000f43e00001c3f00003f3f0000633f0000febe00009bbe0000d8bd0000c43d0000083f0000493f000075bf000032bf0000e2be000002be0000443e0080033f0000163f0000763f000029bf00008ebe0000c6be0000483d0000fa3e00806e3f0000243f00005dbf0000babe0000103e0000aabe0000663e0000493f008026bf0000323f000030bf000088bd00000f3f00008ebe0000cd3e00006bbf00006ebe0000403f000003bf00006c3e00007a3f000064be0080133f00001fbf00003e3e00004e3f0000acbe0000073f00001bbf00002cbe0080403f0000a6be00801a3f00005c3f000024be0000533f000040be0000e8bd00806d3f0000e0bc00807abf00006a3f0000803c000061bf00006c3e000070bd008065bf00008a3e00800fbf0000783f0000443e000015bf0000263f000080bb008038bf0000113f000012be00007abf0000bc3e000092be00006fbf0000503d00800bbf00005d3f00008d3e00006cbf00000b3f0000403c000004bf0000d83d0000bdbe000057bf0080313f00005ebf0000383f00009e3e0000c8bd0000243e000046be00000bbf008063bf000050bf0000653f00001b3f0000a43e00005c3e000090bc00007cbe0000f1be000042bf00006ebf0000673f00003d3f00008a3e0000223e0000503d000058bd000034bf000041bf00004dbf000058bf0000a63e0000ab3e0000b23e0000bb3e000026bf000014bf000001bf0000dabe0000c23e0080023f0000253f0080483f000018bf0000cebe000054be000000bc0000de3e00802f3f0000713f00804cbf00000abf000068be0000b83d0000d23e0000fa3e00805c3f000043bf0000c3be0000f8be000050bd0000c63e0000543f00000b3f008076bf0000eebe0000183d0000dcbe0000003e00002f3f000041bf0000193f008049bf00002cbe0000e93e"))))
     lane.fit_arrays.append(VerifyArray(String("y"), 0, _shape([Int64(257)]), verify_hex_bytes(String("0000cebe0000203f0000b2be00002e3f000096be00003c3f000074be00004a3f00003cbe0000583f000004be0000663f000098bd0000743f0000a0bc00007ebf0000103d000070bf0000b83d000062bf0000143e000054bf00004c3e000046bf0000823e000038bf00009e3e00002abf0000ba3e00001cbf0000d63e00000ebf0000f23e000000bf0000073f0000e4be0000153f0000c8be0000233f0000acbe0000313f000090be00003f3f000068be00004d3f000030be00005b3f0000f0bd0000693f000080bd0000773f000000bc00007bbf0000403d00006dbf0000d03d00005fbf0000203e000051bf0000583e000043bf0000883e000035bf0000a43e000027bf0000c03e000019bf0000dc3e00000bbf0000f83e0000fabe00000a3f0000debe0000183f0000c2be0000263f0000a6be0000343f00008abe0000423f00005cbe0000503f000024be00005e3f0000d8bd00006c3f000050bd00007a3f0000803b000078bf0000703d00006abf0000e83d00005cbf00002c3e00004ebf0000643e000040bf00008e3e000032bf0000aa3e000024bf0000c63e000016bf0000e23e000008bf0000fe3e0000f4be00000d3f0000d8be00001b3f0000bcbe0000293f0000a0be0000373f000084be0000453f000050be0000533f000018be0000613f0000c0bd00006f3f000020bd00007d3f0000803c000075bf0000903d000067bf0000003e000059bf0000383e00004bbf0000703e00003dbf0000943e00002fbf0000b03e000021bf0000cc3e000013bf0000e83e000005bf0000023f0000eebe0000103f0000d2be00001e3f0000b6be00002c3f00009abe00003a3f00007cbe0000483f000044be0000563f00000cbe0000643f0000a8bd0000723f0000e0bc000080bf0000e03c000072bf0000a83d000064bf00000c3e000056bf0000443e000048bf00007c3e00003abf00009a3e00002cbf0000b63e00001ebf0000d23e000010bf0000ee3e000002bf0000053f0000e8be0000133f0000ccbe0000213f0000b0be00002f3f000094be00003d3f000070be00004b3f000038be0000593f000000be0000673f000090bd0000753f000080bc00007dbf0000203d00006fbf0000c03d000061bf0000183e000053bf0000503e000045bf0000843e000037bf0000a03e000029bf0000bc3e00001bbf0000d83e00000dbf0000f43e0000febe0000083f0000e2be0000163f0000c6be0000243f0000aabe0000323f00008ebe0000403f000064be00004e3f00002cbe00005c3f0000e8bd00006a3f000070bd0000783f000080bb00007abf0000503d00006cbf0000d83d00005ebf0000243e000050bf00005c3e000042bf00008a3e000034bf0000a63e000026bf0000c23e000018bf0000de3e00000abf0000fa3e0000f8be00000b3f0000dcbe0000193f"))))
@@ -1018,9 +815,7 @@ def _lane_72() raises -> VerifyLane:
 
 
 def _lane_73() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.small-training-v1.ridge.rows64-ties"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.small-training-v1.ridge.rows64-ties"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("Ridge")
     lane.fit_arrays.append(VerifyArray(String("X"), 0, _shape([Int64(64), Int64(16)]), verify_hex_bytes(String("000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e0000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e0000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e0000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e0000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e0000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e0000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e0000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e0000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e0000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e0000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e0000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e0000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e0000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e0000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e0000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e0000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f"))))
     lane.fit_arrays.append(VerifyArray(String("y"), 0, _shape([Int64(64)]), verify_hex_bytes(String("0000cebe0000203f0000b2be00002e3f000096be00003c3f000074be00004a3f00003cbe0000583f000004be0000663f000098bd0000743f0000a0bc00007ebf0000103d000070bf0000b83d000062bf0000143e000054bf00004c3e000046bf0000823e000038bf00009e3e00002abf0000ba3e00001cbf0000d63e00000ebf0000f23e000000bf0000073f0000e4be0000153f0000c8be0000233f0000acbe0000313f000090be00003f3f000068be00004d3f000030be00005b3f0000f0bd0000693f000080bd0000773f000000bc00007bbf0000403d00006dbf0000d03d00005fbf0000203e000051bf0000583e000043bf0000883e000035bf0000a43e"))))
@@ -1028,9 +823,7 @@ def _lane_73() raises -> VerifyLane:
 
 
 def _lane_74() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.small-training-v1.ridge.rows64-dupes"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.small-training-v1.ridge.rows64-dupes"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("Ridge")
     lane.fit_arrays.append(VerifyArray(String("X"), 0, _shape([Int64(64), Int64(16)]), verify_hex_bytes(String("0000cebe0080363f00002cbe0080743f0000a83d008049bf0000b23e008003bf0000213f000066be00006d3f0000a43d000043bf0000cd3e0000debe00803c3f0000cebe0080363f00002cbe0080743f0000a83d008049bf0000b23e008003bf0000213f000066be00006d3f0000a43d000043bf0000cd3e0000debe00803c3f0000203f00004cbe00007b3f0000283e000026bf00000b3f000086be0000703f0000103e000027bf00000f3f000068be00007e3f00005c3e00000fbf00002c3f0000203f00004cbe00007b3f0000283e000026bf00000b3f000086be0000703f0000103e000027bf00000f3f000068be00007e3f00005c3e00000fbf00002c3f0000b2be0080633f0000043e008020bf00001f3f000002be00005fbf0000c73e0000b2be00806b3f0000443e008008bf00003f3f0000f03c00002fbf00801b3f0000b2be0080633f0000043e008020bf00001f3f000002be00005fbf0000c73e0000b2be00806b3f0000443e008008bf00003f3f0000f03c00002fbf00801b3f00002e3f0000c0bc000039bf0000153f0000e0bd00004cbf0000053f000024be000056bf0000fc3e000034be000057bf0000003f000020be00004fbf00000b3f00002e3f0000c0bc000039bf0000153f0000e0bd00004cbf0000053f000024be000056bf0000fc3e000034be000057bf0000003f000020be00004fbf00000b3f000096be00806fbf0000da3e000056be000057bf0080083f0000b8bd008035bf00002d3f0000843d00000bbf00805a3f0000823e0000afbe00006fbf0000f53e000096be00806fbf0000da3e000056be000057bf0080083f0000b8bd008035bf00002d3f0000843d00000bbf00805a3f0000823e0000afbe00006fbf0000f53e00003c3f00001c3e0000dabe000080bf0000dc3e00000cbe000033bf00003e3f0000403e0000babe000069bf00000c3f0000003c000007bf0000713f0000d43e00003c3f00001c3e0000dabe000080bf0000dc3e00000cbe000033bf00003e3f0000403e0000babe000069bf00000c3f0000003c000007bf0000713f0000d43e000074be008042bf0000393f0000563e00009abe00804ebf0000313f0000463e00009abe00804abf0000393f0000763e000074be008036bf0000513f0000b33e000074be008042bf0000393f0000563e00009abe00804ebf0000313f0000463e00009abe00804abf0000393f0000763e000074be008036bf0000513f0000b33e00004a3f0000a83e000004be000015bf0000783f0000063f0000a83d0000b6be00004abf0000483f0000b63e000088bd0000f8be000066bf0000313f0000923e00004a3f0000a83e000004be000015bf0000783f0000063f0000a83d0000b6be00004abf0000483f0000b63e000088bd0000f8be000066bf0000313f0000923e00003cbe008015bf00007bbf0080203f0000743e000016be000007bf008067bf0000393f0000b53e000040bc0000bfbe00003bbf00806a3f0000113f0000623e00003cbe008015bf00007bbf0080203f0000743e000016be000007bf008067bf0000393f0000b53e000040bc0000bfbe00003bbf00806a3f0000113f0000623e0000583f0000013f00002c3e000028be0000fcbe000051bf00005d3f00000c3f0000703e000098bd0000c2be00002ebf00007abf00003b3f0000e23e0000203e0000583f0000013f00002c3e000028be0000fcbe000051bf00005d3f00000c3f0000703e000098bd0000c2be00002ebf00007abf00003b3f0000e23e0000203e000004be0000d1be00002fbf008074bf0000473f0080033f0000823e000000bb000082be008000bf00003fbf00807cbf0000473f00800b3f0000a23e0000bc3d000004be0000d1be00002fbf008074bf0000473f0080033f0000823e000000bb000082be008000bf00003fbf00807cbf0000473f00800b3f0000a23e0000bc3d0000663f00002e3f0000ee3e0000823e0000403d000020be0000b6be00000dbf00003ebf00006ebf0000633f0000353f0000083f0000b83e0000443e0000e03c0000663f00002e3f0000ee3e0000823e0000403d000020be0000b6be00000dbf00003ebf00006ebf0000633f0000353f0000083f0000b83e0000443e0000e03c000098bd00006ebe0000c6be008009bf00002fbf008053bf000077bf0080663f0000453f0080243f0000053f0000cd3e0000923e0000323e0000883d000018bd000098bd00006ebe0000c6be008009bf00002fbf008053bf000077bf0080663f0000453f0080243f0000053f0000cd3e0000923e0000323e0000883d000018bd0000743f00005b3f0000433f00002c3f0000163f0000013f0000da3e0000b43e0000903e00005c3e00001c3e0000c03d0000203d000040bc000070bd0000d0bd0000743f00005b3f0000433f00002c3f0000163f0000013f0000da3e0000b43e0000903e00005c3e00001c3e0000c03d0000203d000040bc000070bd0000d0bd0000a0bc000068bd0000b8bd0000f4bd000014be00002abe00003cbe00004abe000054be00005abe00005cbe00005abe000054be00004abe00003cbe00002abe0000a0bc000068bd0000b8bd0000f4bd000014be00002abe00003cbe00004abe000054be00005abe00005cbe00005abe000054be00004abe00003cbe00002abe00007ebf000078bf000071bf000069bf000060bf000056bf00004bbf00003fbf000032bf000024bf000015bf000005bf0000e8be0000c4be00009ebe00006cbe00007ebf000078bf000071bf000069bf000060bf000056bf00004bbf00003fbf000032bf000024bf000015bf000005bf0000e8be0000c4be00009ebe00006cbe0000103d0000f43d0000543e0000993e0000ca3e0000fd3e0000193f0080343f0000513f00806e3f000073bf008053bf000033bf008011bf0000debe000097be0000103d0000f43d0000543e0000993e0000ca3e0000fd3e0000193f0080343f0000513f00806e3f000073bf008053bf000033bf008011bf0000debe000097be000070bf00004bbf000025bf0000fcbe0000acbe000034be000040bc0000203e0000a83e0000013f00002f3f00005e3f000072bf000041bf00000fbf0000b8be000070bf00004bbf000025bf0000fcbe0000acbe000034be000040bc0000203e0000a83e0000013f00002f3f00005e3f000072bf000041bf00000fbf0000b8be0000b83d0000973e0000013f0080373f00006f3f008058bf00001fbf0000c9be000024be00009c3d0000a23e00800f3f00004f3f008070bf00002fbf0000d9be0000b83d0000973e0000013f0080373f00006f3f008058bf00001fbf0000c9be000024be00009c3d0000a23e00800f3f00004f3f008070bf00002fbf0000d9be000062bf00001ebf0000b2be000098bd0000503e0000f83e0000453f000071bf000026bf0000b4be000050bd0000823e0000103f0000603f00004fbf0000fabe000062bf00001ebf0000b2be000098bd0000503e0000f83e0000453f000071bf000026bf0000b4be000050bd0000823e0000103f0000603f00004fbf0000fabe0000143e0000f13e00004d3f00805dbf000007bf00003ebe0000243e0080023f00005d3f008047bf0000d6be000058bd0000a23e0080303f00006fbf00800dbf0000143e0000f13e00004d3f00805dbf000007bf00003ebe0000243e0080023f00005d3f008047bf0000d6be000058bd0000a23e0080303f00006fbf00800dbf000054bf0000e2be000050bd0000b03e00003e3f00005bbf0000e6be000020bd0000c03e00004b3f000049bf0000b8be0000903d0000013f0000713f00001ebf000054bf0000e2be000050bd0000b03e00003e3f00005bbf0000e6be000020bd0000c03e00004b3f000049bf0000b8be0000903d0000013f0000713f00001ebf00004c3e0080253f000067bf0000e5be0000403c0000f33e0000713f008016bf0000e8bd0000bb3e0000593f00802abf000034be0000a33e0000513f00802ebf00004c3e0080253f000067bf0000e5be0000403c0000f33e0000713f008016bf0000e8bd0000bb3e0000593f00802abf000034be0000a33e0000513f00802ebf000046bf000088be00007c3e0000433f000038bf000048be0000aa3e00005d3f00001abf000080bd0000f63e000079bf0000d8be0000083e0000313f00003fbf000046bf000088be00007c3e0000433f000038bf000048be0000aa3e00005d3f00001abf000080bd0000f63e000079bf0000d8be0000083e0000313f00003fbf0000823e0080523f00001bbf0000f0bc00000d3f00805dbf00008ebe0000a13e0000693f0000fbbe0000e83d0080383f00002bbf000058bd0000113f00804fbf0000823e0080523f00001bbf0000f0bc00000d3f00805dbf00008ebe0000a13e0000693f0000fbbe0000e83d0080383f00002bbf000058bd0000113f00804fbf000038bf0000b8bd00000b3f000052bf000038be0000ee3e000063bf000070be0000d83e00006bbf000082be0000d43e00006abf000074be0000e23e000060bf000038bf0000b8bd00000b3f000052bf000038be0000ee3e000063bf000070be0000d83e00006bbf000082be0000d43e00006abf000074be0000e23e000060bf00009e3e00807f3f00009ebe0000c73e000069bf000052be0000013f008048bf000088bd0080273f00001fbf0000dc3d0000573f0000d9be0000a23e008070bf00009e3e00807f3f00009ebe0000c73e000069bf000052be0000013f008048bf000088bd0080273f00001fbf0000dc3d0000573f0000d9be0000a23e008070bf00002abf0000b03d0000573f0000cebe0000b83e000060bf0000d8bd00002b3f00000ebf0000683e00007dbf00004cbe0000183f00001cbf0000443e00007f3f00002abf0000b03d0000573f0000cebe0000b83e000060bf0000d8bd00002b3f00000ebf0000683e00007dbf00004cbe0000183f00001cbf0000443e00007f3f0000ba3e008053bf000040bc00804e3f0000bebe0000e93e000037bf0000f43d0000753f00004ebe0000253f008001bf0000b23e00804bbf0000883d00806e3f0000ba3e008053bf000040bc00804e3f0000bebe0000e93e000037bf0000f43d0000753f00004ebe0000253f008001bf0000b23e00804bbf0000883d00806e3f00001cbf0000863e00005dbf0000803c0000663f00005cbe00002d3f0000dcbe0000f03e000021bf00008e3e000050bf0000d03d00007bbf000070bd00005e3f00001cbf0000863e00005dbf0000803c0000663f00005cbe00002d3f0000dcbe0000f03e000021bf00008e3e000050bf0000d03d00007bbf000070bd00005e3f0000d63e008026bf0000923e008046bf00002c3e008062bf0000883d00807abf0000a0bc0080713f0000b8bd0080613f000014be0080553f00003cbe00804d3f0000d63e008026bf0000923e008046bf00002c3e008062bf0000883d00807abf0000a0bc0080713f0000b8bd0080613f000014be0080553f00003cbe00804d3f00000ebf0000e03e000011bf0000de3e000010bf0000e43e00000bbf0000f23e000002bf0000043f0000eabe0000133f0000c8be0000263f00009ebe00003d3f00000ebf0000e03e000011bf0000de3e000010bf0000e43e00000bbf0000f23e000002bf0000043f0000eabe0000133f0000c8be0000263f00009ebe00003d3f"))))
     lane.fit_arrays.append(VerifyArray(String("y"), 0, _shape([Int64(64)]), verify_hex_bytes(String("0000cebe0000203f0000b2be00002e3f000096be00003c3f000074be00004a3f00003cbe0000583f000004be0000663f000098bd0000743f0000a0bc00007ebf0000103d000070bf0000b83d000062bf0000143e000054bf00004c3e000046bf0000823e000038bf00009e3e00002abf0000ba3e00001cbf0000d63e00000ebf0000f23e000000bf0000073f0000e4be0000153f0000c8be0000233f0000acbe0000313f000090be00003f3f000068be00004d3f000030be00005b3f0000f0bd0000693f000080bd0000773f000000bc00007bbf0000403d00006dbf0000d03d00005fbf0000203e000051bf0000583e000043bf0000883e000035bf0000a43e"))))
@@ -1038,9 +831,7 @@ def _lane_74() raises -> VerifyLane:
 
 
 def _lane_75() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.small-training-v1.ridge.rows64-negative"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.small-training-v1.ridge.rows64-negative"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("Ridge")
     lane.fit_arrays.append(VerifyArray(String("X"), 0, _shape([Int64(64), Int64(16)]), verify_hex_bytes(String("0080b3bf0040dbbf008095bf0040fabf00808abf00c0e4bf0080acbf00c0c1bf0080d0bf00c09cbf0080f6bf00408abf0080e1bf0040b3bf0080b7bf0040debf0000d0bf008099bf0080fdbf000095bf0000d3bf0080c5bf0080a1bf0000f8bf000092bf0080d3bf0080c7bf00009dbf0000ffbf00809bbf0080c7bf0000d6bf0080acbf00c0f1bf008090bf0040d0bf0080cfbf004090bf0080efbf00c0b1bf0080acbf00c0f5bf008098bf0040c4bf0080dfbf00c083bf0080d7bf00c0cdbf0000d7bf000083bf0080dcbf0080cabf00008ebf0000e6bf0080c2bf008094bf0000ebbf0000bfbf008096bf0080ebbf0000c0bf000094bf0080e7bf0080c5bf0080a5bf00c0f7bf0080b6bf00c09abf0080ebbf0040c4bf00808bbf00c0dabf0080d6bf004088bf0080c5bf0040edbf0080a0bf00c0abbf0080f7bf0040bdbf0000debf008093bf0080b6bf000000c00000b7bf008091bf0080d9bf0000dfbf000098bf0080aebf0080f4bf0000c6bf000081bf0080c3bf0080f8bf0000b5bf00809ebf0040e1bf0080dcbf00c09abf0080a6bf0040e7bf0080d8bf00c098bf0080a6bf0040e5bf0080dcbf00c09ebf00809ebf0040dbbf0080e8bf00c0acbf0000e5bf0000aabf008090bf0080cabf0000fcbf0000c3bf00808abf0080adbf0000e5bf0000e4bf0080adbf008088bf0000bebf0000f3bf0080d8bf0080a4bf008097bf00c0cabf0080fdbf0040d0bf00809ebf00c092bf0080c3bf00c0f3bf0080dcbf0040adbf008081bf00c0afbf0080ddbf0040f5bf0080c8bf00409cbf0000ecbf0080c0bf008095bf000095bf0000bfbf0080e8bf0080eebf0000c6bf00009ebf008089bf0080b0bf0000d7bf0000fdbf0080ddbf0080b8bf000094bf008090bf0040b4bf0080d7bf0040fabf0080e3bf00c0c1bf0080a0bf004080bf0080a0bf0040c0bf0080dfbf0040febf0080e3bf00c0c5bf0080a8bf00c08bbf0000f3bf0000d7bf0080bbbf0080a0bf000086bf000094bf0080adbf0080c6bf0000dfbf0000f7bf0080f1bf0080dabf0000c4bf0000aebf008098bf008083bf008089bf00c09dbf0080b1bf00c0c4bf0080d7bf00c0e9bf0080fbbf0040f3bf0080e2bf0040d2bf0080c2bf0040b3bf0080a4bf004096bf008088bf00c084bf0000fabf0080edbf0080e1bf0000d6bf0000cbbf0080c0bf0080b6bf0000adbf0000a4bf00809bbf008093bf00008cbf000085bf008081bf008087bf00008dbf008082bf004087bf00808bbf00408fbf008092bf004095bf008097bf004099bf00809abf00409bbf00809bbf00409bbf00809abf004099bf008097bf004095bf0000ffbf0000fcbf0080f8bf0080f4bf0000f0bf0000ebbf0080e5bf0080dfbf0000d9bf0000d2bf0080cabf0080c2bf0000babf0000b1bf0080a7bf00809dbf008084bf00408fbf00809abf0040a6bf0080b2bf0040bfbf0080ccbf0040dabf0080e8bf0040f7bf0080f9bf00c0e9bf0080d9bf00c0c8bf0080b7bf00c0a5bf0000f8bf0080e5bf0080d2bf0000bfbf0000abbf008096bf008081bf000094bf0000aabf0080c0bf0080d7bf0000efbf0000f9bf0080e0bf0080c7bf0000aebf00808bbf00c0a5bf0080c0bf00c0dbbf0080f7bf0040ecbf0080cfbf0040b2bf008094bf00c089bf0080a8bf00c0c7bf0080e7bf0040f8bf0080d7bf0040b6bf0000f1bf0000cfbf0080acbf008089bf00009abf0000bebf0080e2bf0080f8bf0000d3bf0000adbf008086bf0080a0bf0000c8bf0000f0bf0080e7bf0080bebf008092bf0040bcbf0080e6bf00c0eebf0080c3bf00c097bf008094bf0040c1bf0080eebf00c0e3bf0080b5bf00c086bf0080a8bf0040d8bf0080f7bf00c0c6bf0000eabf0080b8bf008086bf0000acbf0000dfbf0080edbf0080b9bf000085bf0000b0bf0080e5bf0080e4bf0000aebf000089bf0080c0bf0080f8bf0000cfbf008099bf00c0d2bf0080f3bf0040b9bf008081bf00c0bcbf0080f8bf0040cbbf00808ebf00c0aebf0080ecbf0040d5bf008096bf00c0a8bf0080e8bf0040d7bf0000e3bf0000a2bf00809fbf0080e1bf0000dcbf000099bf0080aabf0080eebf0000cdbf000088bf0080bdbf0080fcbf0000b6bf000091bf0080d8bf0080dfbf0080a0bf0040e9bf0080cdbf00c083bf0080c6bf00c0eebf0080a3bf0040a8bf0080f4bf00c0bebf00808ebf0040dcbf0080d5bf00c086bf0080c8bf00c0e7bf0000dcbf00808bbf0080c5bf0000e9bf000097bf0080bbbf0080f1bf00009ebf0000b6bf0080f5bf0080a0bf0000b5bf0000f5bf00809ebf0080b8bf0000f0bf0080a7bf00c0ffbf0080a7bf00c0b1bf0080f4bf00409abf0080c0bf0040e4bf008088bf00c0d3bf0080cfbf00c08dbf0080ebbf0040b6bf0080a8bf0040f8bf0000d5bf00008bbf0080ebbf0080b3bf0000aebf0000f0bf00808dbf0080d5bf0000c7bf00009dbf0080febf008099bf0000ccbf0000cebf008098bf0080ffbf0080aebf00c0e9bf008081bf0040e7bf0080afbf0040babf0080dbbf00408fbf0080fabf00c099bf0080d2bf00c0c0bf0080acbf00c0e5bf008088bf0040f7bf0000cebf0080a1bf0080eebf000082bf0000f3bf00809bbf0080d6bf0000b7bf0000bcbf0080d0bf0080a3bf0000e8bf00008dbf0080fdbf008087bf0000efbf0080b5bf0040d3bf0080a4bf0040e3bf008095bf0040f1bf008088bf0040fdbf008082bf00c0f8bf00808bbf00c0f0bf008092bf00c0eabf008097bf00c0e6bf0000c7bf0000b8bf0080c8bf0080b7bf0000c8bf0000b9bf0080c5bf0080bcbf0000c1bf0000c2bf0080babf0080c9bf0000b2bf0000d3bf0080a7bf0080debf0080bcbf00c0bcbf0080cabf00c0adbf0080dabf00c09cbf0080ecbf00c089bf0080ffbf00408bbf0080e9bf0040a2bf0080d1bf0040bbbf0080b7bf0040d6bf0000c0bf0080cebf0080a2bf0000edbf000083bf0080f2bf00809ebf0000d0bf0000c2bf0080abbf0080e7bf000085bf0000f1bf0080a3bf0080c7bf0000cebf0080c3bf0040a6bf0080f0bf00c087bf0080e0bf00c0b7bf0080afbf00c0e9bf008083bf0040e2bf0080b8bf0040acbf0080efbf00c08bbf0080d7bf00c0c5bf0000b9bf0000e5bf008083bf0080ddbf0000c2bf00009ebf0080fdbf0080a3bf0000bbbf0000e7bf008089bf0080d3bf0000d0bf00008cbf0080e7bf0080bdbf0080cabf00c08fbf0080e9bf0040bdbf00809bbf00c0f3bf0080b4bf00c0a2bf0080f9bf0040b0bf0080a5bf00c0fabf0080b0bf00c0a3bf0080f7bf0040b5bf0000b2bf0080fbbf0080a9bf0000a8bf0000f9bf0080b6bf008099bf0000e9bf0000c8bf008086bf0080d4bf0000debf000091bf0080bbbf0080f8bf0000adbf0080d1bf00c086bf0080c3bf00c0f2bf0080a9bf00409fbf0080e7bf00c0d0bf008089bf0040bdbf0080fcbf00c0b6bf00808ebf0040d3bf0080e8bf00c0a4bf0000abbf0000eebf0080cfbf00808dbf0000b4bf0000f5bf0080cabf00808abf0000b5bf0000f4bf0080cdbf00808fbf0000aebf0000ebbf0080d8bf00809cbf0080d8bf00409dbf00809dbf00c0d7bf0080eebf0040b5bf008083bf00c0bbbf0080f3bf0040d5bf00809ebf00c097bf0080cdbf0040fdbf0080c8bf004094bf0000a4bf0080d7bf0080f5bf0000c3bf000091bf0080a0bf0080d1bf0000febf0000cebf00809ebf008090bf0000bfbf0000edbf0080e5bf0080b8bf00008cbf0080dfbf00c0b3bf008088bf0040a2bf0080ccbf0040f6bf0080e0bf00c0b7bf00808fbf004098bf0080bfbf0040e6bf0080f3bf00c0cdbf0080a8bf00c083bf00009dbf0000c1bf0080e4bf0080f8bf0000d6bf0000b4bf008092bf00808ebf0000afbf0000cfbf0080eebf0080f2bf0000d4bf0000b6bf008098bf008084bf0080e6bf0040cabf0080aebf004093bf008087bf00c0a1bf0080bbbf00c0d4bf0080edbf0040fabf0080e2bf0040cbbf0080b4bf00409ebf008088bf00c08cbf000096bf0080aabf0080bebf0000d2bf0000e5bf0080f7bf0080f6bf0000e5bf0000d4bf0080c3bf0080b3bf0000a4bf000095bf008086bf008087bf000095bf0080edbf00c0e0bf0080d4bf00c0c8bf0080bdbf00c0b2bf0080a8bf00c09ebf008095bf00c08cbf008084bf004083bf00808abf004091bf008097bf00409dbf00008fbf000094bf008098bf00809cbf0000a0bf0000a3bf0080a5bf0080a7bf0000a9bf0000aabf0080aabf0080aabf0000aabf0000a9bf0080a7bf0080a5bf0080f4bf0040f7bf0080fabf0040febf0080fdbf00c0f8bf0080f3bf00c0edbf0080e7bf00c0e0bf0080d9bf00c0d1bf0080c9bf00c0c0bf0080b7bf00c0adbf000088bf008082bf00808dbf000099bf0000a5bf0080b1bf0080bebf0000ccbf0000dabf0080e8bf0080f7bf0000f9bf0000e9bf0080d8bf0080c7bf0000b6bf0080fbbf0040f2bf0080dfbf0040ccbf0080b8bf0040a4bf00808fbf00c085bf00809bbf00c0b1bf0080c8bf00c0dfbf0080f7bf0040f0bf0080d7bf0040bebf000081bf000099bf0080b3bf0080cebf0000eabf0000fabf0080ddbf0080c0bf0000a3bf000085bf008099bf0080b8bf0000d8bf0000f8bf0080e7bf0080c6bf0080fdbf00c0dbbf0080b9bf00c096bf00808cbf0040b0bf0080d4bf0040f9bf0080e1bf00c0bbbf008095bf004091bf0080b8bf0040e0bf0080f7bf00c0cebf000086bf0080afbf0080d9bf0000fcbf0000d1bf0080a5bf008086bf0000b3bf0000e0bf0080f2bf0080c4bf000096bf000099bf0080c8bf0080f8bf0000d7bf0080f6bf0040c5bf008093bf00c09ebf0080d1bf0040fbbf0080c7bf004093bf0080a1bf00c0d6bf0080f3bf0040bdbf008086bf00c0b0bf0080e8bf0040dfbf00008dbf0000c6bf0080ffbf0080c6bf00008cbf0000afbf0080eabf0080d9bf00009dbf0000a0bf0080ddbf0080e4bf0000a6bf000099bf0080d8bf0080e7bf0080efbf00c0aebf008092bf0040d4bf0080e9bf00c0a6bf00809cbf0040e0bf0080dbbf00c096bf0080aebf0040f4bf0080c5bf004081bf0080c8bf00c0efbf000094bf0080dcbf0080dabf000091bf0000b9bf0080fcbf0080b1bf00009abf0000e6bf0080cdbf008080bf0000cdbf0000e5bf008096bf0080b8bf0000f8bf0080e8bf004098bf0080b8bf0040f6bf0080a4bf00c0adbf0080ffbf0040acbf0080a7bf00c0fbbf0080afbf00c0a5bf0080fbbf0040aebf0080a8bf00c0ffbf00009bbf0000f3bf0080b4bf0080a4bf0000febf0000a8bf0080b2bf0080f2bf000097bf0000c5bf0080debf008081bf0000dcbf0000c6bf008098bf0080f7bf0080e1bf00c081bf0080debf00c0c0bf0080a0bf00c0fdbf00809bbf0040c7bf0080d5bf00408ebf0080f2bf00c0a8bf0080bcbf00c0ddbf008088bf0040efbf0000a2bf0080f6bf00808ebf0000dabf0000bdbf0080acbf0080e9bf000081bf0000ecbf0080a8bf0080c3bf0000d0bf00009dbf0080f5bf008087bf0000e7bf0080dabf00c094bf0080fbbf00408bbf0080e5bf0040a9bf0080c8bf0040c5bf0080adbf0040dfbf008094bf0040f7bf008082bf00c0f2bf008097bf00c0debf0000a9bf0000e0bf008097bf0080f0bf000088bf0000ffbf008085bf0080f4bf000091bf0000eabf00809abf0080e1bf0000a2bf0000dbbf0080a7bf0080d6bf"))))
     lane.fit_arrays.append(VerifyArray(String("y"), 0, _shape([Int64(64)]), verify_hex_bytes(String("0000cebe0000203f0000b2be00002e3f000096be00003c3f000074be00004a3f00003cbe0000583f000004be0000663f000098bd0000743f0000a0bc00007ebf0000103d000070bf0000b83d000062bf0000143e000054bf00004c3e000046bf0000823e000038bf00009e3e00002abf0000ba3e00001cbf0000d63e00000ebf0000f23e000000bf0000073f0000e4be0000153f0000c8be0000233f0000acbe0000313f000090be00003f3f000068be00004d3f000030be00005b3f0000f0bd0000693f000080bd0000773f000000bc00007bbf0000403d00006dbf0000d03d00005fbf0000203e000051bf0000583e000043bf0000883e000035bf0000a43e"))))
@@ -1048,9 +839,7 @@ def _lane_75() raises -> VerifyLane:
 
 
 def _lane_76() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.small-training-v1.ridge.rows64-denormal"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.small-training-v1.ridge.rows64-denormal"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("Ridge")
     lane.fit_arrays.append(VerifyArray(String("X"), 0, _shape([Int64(64), Int64(16)]), verify_hex_bytes(String("009c018000da020000ac008000d20300005400000026038000640100000e02800084020000e6008000b4030000520000000c0380009a010000bc018000f202000080020000cc008000ec030000a8000000980280002c0200000c018000c0030000900000009c0280003c020000e8008000f8030000dc0000003c028000b0020000640180008e03000084000000820280007c020000820080007c0380008e01000064018000ae030000c400000022028000fc0200001e000000bc0280006e020000b802000018008000e402800054020000700080003003800014020000a400800058038000f8010000b40080005c03800000020000a00080003c0380002c0200002c018000be038000b4010000d60080005c038000220200005c008000d6028000b4020000420000002c0280006a030000040100005e018000bc038000ea010000f00200009c000000b401800000048000b80100008c008000cc028000f8020000c000000074018000a403800030020000080000001c028000c4030000a8010000f40080000a038000e4020000d6000000340180003a038000c4020000c6000000340180002a038000e4020000f6000000f4008000da028000440300006601000028030000500100008400800054028000e003000018020000540000006c01800028038000200300006c01000044008000f001800098038000c402000024010000bc00800056028000ec03800082020000f4000000960080001c0280009e038000e40200006a0100000c0080007e018000ec028000aa03000044020000e20000006003000004020000ac000000a8008000f8018000440380007403000030020000f00000004c00800084018000b8028000e8038000ec020000c4010000a000000084008000a2018000bc028000d20380001c0300000e02000004010000020080000401800002028000fc028000f20380001c0300002e020000440100005e00000098030000b8020000dc0100000401000030000000a00080006c01800034028000f8028000b80380008c030000d40200002002000070010000c40000001c0000004c008000ee0080008c01800026028000bc0280004e038000dc0380009a0300001403000092020000140200009a01000024010000b20000004400000026008000d00300006c0300000c030000b00200005802000004020000b40100006801000020010000dc0000009c00000060000000280000000c0080003c00800068008000140080003a0080005c0080007a00800094008000aa008000bc008000ca008000d4008000da008000dc008000da008000d4008000ca008000bc008000aa008000f8038000e0038000c4038000a403800080038000580380002c038000fc028000c8028000900280005402800014028000d0018000880180003c018000ec008000240000007a000000d40000003201000094010000fa01000064020000d202000044030000ba030000cc0380004e038000cc02800046028000bc0180002e018000c00380002c03800094028000f801800058018000b40080000c008000a00000005001000004020000bc02000078030000c8038000040380003c028000700180005c0000002e01000004020000de020000bc030000620380007c02800092018000a40080004e000000440100003e0200003c030000c2038000bc028000b20180008803800078028000640180004c008000d0000000f001000014030000c40380009802800068018000340080000401000040020000800300003c038000f401800094000000e201000034030000760380001c028000be008000a40000000a020000740300001e038000ac0180003600800044010000c2020000bc0380003602800050038000c40180003400800060010000f80200006c038000cc01800028008000800100002c03000024038000700180004800000004020000c403000078028000cc000000960200009c038000ca0180000c000000e6010000c40300005a028000740080007601000064030000aa028000b40080004601000044030000ba0280001803800010018000fc0000000c030000e0028000c800800054010000740300006802800040008000ec010000e4038000b001800088000000c4020000fc028000040100004a0300006c0280001e00800034020000760380001c01800042010000a4030000f601800074000000e2020000ac02800036008000440200003e038000e00280005c0080002c02000048038000b8008000dc0100008c038000f0008000b0010000ac03800004018000a8010000a8038000f4008000c4010000800380003c010000fe0300003c0180008e010000a4038000d20080000402000022038000440080009e0200007c0280006e0000005c030000b201800044010000c2038000a8028000580000005c0300009c01800070010000800380006c008000ac02000038028000e8000000f4038000cc0080006002000070028000c4000000fc030000740100004e0380000c0080003a0300007c018000d2010000dc0280007a000000d4030000ce0080009402000006028000640100002e03800044000000ba030000700280000c010000740380001000000098030000dc008000b4020000b8018000e0010000840280001c0100004003800068000000ec0380003c00800078030000ac0100009a028000240100001a038000ac0000008a03800044000000ea03800014008000c60300005c008000860300009400800056030000bc0080003603000038028000c001000044028000bc01000040028000c80100002c028000e40100000802800010020000d40180004c02000090018000980200003c018000f4020000e4010000e6018000540200006e018000d4020000e6008000640300004e008000fc0380005a0000004c038000120100008c028000da010000bc018000b2020000000280007402000014018000680300001800800094038000f400000080028000100200005c0180003c03000028008000880380001c0100003c028000700200001c02000032018000840300003e00000004038000be0100007c0180004e0300001c00000012038000c4010000620180007c0300005e000000bc0280002e020000c8018000280300001c000000ec02800010020000f0008000ec0380001c010000d8018000380300004c0000009c02800080020000600080003c038000ec010000540200007e0080004c038000ea010000dc0080009e038000a401000016018000cc038000820100002c018000d6038000840100001e018000bc038000aa01000090018000dc0300004c01000040018000c8038000b4010000cc008000480380004002000034008000a4028000f002000088000000dc018000c4030000680100008c020000360000001c028000960300004c010000fa0080003c038000860200004c000000ea018000e4030000b6010000740080009a028000440300002601000058018000700380007c0200006c000000a0018000a80380005402000054000000a8018000a00380006c0200007c0000007001800058038000c4020000e4000000c4020000ea000000ec008000be02800074030000aa0100001c008000de0180009c038000aa020000f4000000be0080006c028000ea03000044020000a200000020018000bc028000ac0300001802000088000000040180008c028000f003000070020000f400000084008000f8018000680380002c030000c401000060000000fc0200009e010000440000001201800064028000b203800004030000be0100007c000000c2008000fc018000320380009c0300006e020000440100001e000000e80080000802800024038000c4030000b0020000a0010000940000007400800078018000780280007403800094030000a0020000b0010000c4000000240080003403000052020000740100009a0000003c0080000e018000dc018000a60280006c038000d2030000140300005a020000a4010000f20000004400000066008000b000800054018000f40180009002800028038000bc038000b403000028030000a00200001c0200009c01000020010000a8000000340000003c008000a80080006c03000006030000a402000046020000ec0100009601000044010000f6000000ac00000066000000240000001a008000540080008a008000bc008000ea00800078008000a0008000c4008000e400800000018000180180002c0180003c0180004801800050018000540180005401800050018000480180003c0180002c018000a4030000ba030000d4030000f2030000ec038000c60380009c0380006e0380003c03800006038000cc0280008e0280004c02800006028000bc0180006e01800040008000140000006c000000c8000000280100008c010000f401000060020000d002000044030000bc030000c803800048038000c40280003c028000b0018000dc03000092038000fc02800062028000c4018000220180007c0080002e000000dc0000008e01000044020000fe020000bc03000082038000bc028000f201800008008000c80000009c0100007402000050030000d0038000ec028000040280001801800028008000cc000000c4010000c0020000c00300003c03800034028000ec038000de028000cc018000b60080006400000082010000a4020000ca0300000c038000de018000ac0080008a000000c401000002030000bc03800076028000300000007c010000cc020000e0038000880280002c0180003400000098010000000300009403800024028000b0008000c800000044020000c4030000b8028000b40380002a0280009c008000f60000008c020000da0380003c0280009a0080000c010000b60200009c038000ea018000340080008601000044030000fa0280006800000030020000fc03000034028000600080007801000054030000cc028000e800800000010000ec0200002403800030018000c8000000c40200003c0380007c0380007601800094000000a20200004c03800036018000e400000002030000dc028000b600800074010000a20300002c0280000a000000440200007e038000a0000000e4020000d402800088008000c8010000e40380008c018000d0000000300300006c028000040080006802000028038000b4008000c4010000c003800044038000c2008000c4010000b2038000240180006e010000fc038000620180003c010000de0300007c0180002e010000dc0300007201800044010000fe030000d800000098030000a401800024010000f0030000400180009401000094038000b800800028020000f40280000c008000e002000030028000c4000000bc0300000c0380000e008000f40200000602800004010000ee038000dc0080003a020000ac028000720000009403000046018000e4010000ee028000440000007a03000010010000b403800074008000d0020000e8018000640100004c0380000800000060030000440180001c02000080028000e8000000ac0380003c00800038030000d4028000a6000000dc0380005a0080002c0300004a018000440200002a0280006c010000fa028000a4000000ba0380001400800096030000bc008000f60200004801000000038000bc0000008403800040000000f80380002c008000a40300008800800050030000d40080000c03000010018000d80200003c018000b40200"))))
     lane.fit_arrays.append(VerifyArray(String("y"), 0, _shape([Int64(64)]), verify_hex_bytes(String("0000cebe0000203f0000b2be00002e3f000096be00003c3f000074be00004a3f00003cbe0000583f000004be0000663f000098bd0000743f0000a0bc00007ebf0000103d000070bf0000b83d000062bf0000143e000054bf00004c3e000046bf0000823e000038bf00009e3e00002abf0000ba3e00001cbf0000d63e00000ebf0000f23e000000bf0000073f0000e4be0000153f0000c8be0000233f0000acbe0000313f000090be00003f3f000068be00004d3f000030be00005b3f0000f0bd0000693f000080bd0000773f000000bc00007bbf0000403d00006dbf0000d03d00005fbf0000203e000051bf0000583e000043bf0000883e000035bf0000a43e"))))
@@ -1058,9 +847,7 @@ def _lane_76() raises -> VerifyLane:
 
 
 def _lane_77() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.small-training-v1.ridge.wide-32-x-96"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.small-training-v1.ridge.wide-32-x-96"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("Ridge")
     lane.fit_arrays.append(VerifyArray(String("X"), 0, _shape([Int64(32), Int64(96)]), verify_hex_bytes(String("0000cebe0080363f00002cbe0080743f0000a83d008049bf0000b23e008003bf0000213f000066be00006d3f0000a43d000043bf0000cd3e0000debe00803c3f0000b8bd008069bf00008a3e00800bbf0000253f000026be000077bf0000723e00000fbf0080263f00000cbe00806bbf00009a3e0000f3be0000413f000060bc000047bf0000ed3e000096be0080743f0000543e008009bf0000393f000060bc00003fbf0080063f00004cbe00806bbf0000ba3e0000b3be0000713f0000723e0000eebe0080563f0000143e00800bbf0000453f0000b43d000017bf00803c3f0000883d008019bf00003d3f0000a43d000013bf0080463f0000043e008003bf0000593f00005a3e0000d6be0080743f0000aa3e000093be000067bf0000f93e0000f8bd008039bf00002d3f0000a43d000003bf0080663f0000a23e000087be000057bf0080163f0000a03c00800bbf0000653f0000ad3e00005cbe008043bf0000313f00001a3e0000c6be00806bbf00000d3f0000d03c0000febe00807c3f0000203f00004cbe00007b3f0000283e000026bf00000b3f000086be0000703f0000103e000027bf00000f3f000068be00007e3f00005c3e00000fbf00002c3f0000c0bd00005bbf0000c63e0000bcbe0000623f00000c3e00001bbf0000283f0000a0bd00004fbf0000ee3e000084be00007abf00009e3e0000cebe0000643f0000403e000003bf00004b3f0000d03d000016bf00003b3f0000503d000020bf0000343f0000103d000021bf0000363f0000603d000019bf0000413f0000e03d000008bf0000553f00004c3e0000dcbe0000723f0000a63e000096be000068bf0000f83e0000f8bd000039bf00002e3f0000b03d000001bf0000693f0000a83e000080be000053bf00001b3f0000203d000006bf00006b3f0000ba3e000040be00003cbf0000393f00003c3e0000b4be000062bf0000173f0000883d0000e8be000078bf0000053f0000403c0000fcbe00007ebf0000033f0000a03c0000f0be000074bf0000113f0000b83d0000c4be00005abf00002f3f0000643e000070be0000b2be0080633f0000043e008020bf00001f3f000002be00005fbf0000c73e0000b2be00806b3f0000443e008008bf00003f3f0000f03c00002fbf00801b3f0000c8bd00804cbf0000013f000042be000061bf0000df3e00007cbe00806cbf0000ce3e000089be00006fbf0000cf3e000082be008068bf0000e23e000052be000059bf0080033f0000f8bd008040bf00001f3f000000bb00001fbf0080433f00001c3e0000e9be0000713f0000af3e000082be008058bf0000113f000090bc000019bf0080533f0000823e0000a1be000061bf00800f3f0000803b00800cbf0000673f0000b73e00003cbe008038bf00003f3f00005e3e00009ebe008054bf0000273f00000e3e0000bebe008060bf00001f3f0000fc3d0000bebe00805cbf0000273f00002e3e00009ebe008048bf00003f3f00008f3e00003cbe008024bf0000673f0000e73e0000803b0000e1be000061bf00802f3f0000823e000032be000019bf00807b3f0000113f00001e3e000082be008028bf0000713f00800b3f00002e3f0000c0bc000039bf0000153f0000e0bd00004cbf0000053f000024be000056bf0000fc3e000034be000057bf0000003f000020be00004fbf00000b3f0000d0bd00003ebf00001f3f000040bc000024bf00003c3f0000e83d000001bf0000623f00008c3e0000aabe00006fbf0000f03e000000be000037bf0000333f0000f03d0000ecbe0000773f0000ca3e000030be00003cbf0000353f00001c3e0000ccbe000072bf0000033f0000e0bc000010bf0000683f0000c23e000014be00002abf0000523f00009e3e00004cbe000034bf00004c3f00009a3e000044be00002ebf0000563f0000b63e0000f8bd000018bf0000703f0000f23e0000403c0000e4be000066bf0000273f0000543e000070be00002cbf0000653f0000ee3e0000203d0000c4be00004dbf0000493f0000c03e000000bd0000debe000055bf0000463f0000c43e000080bb0000c6be000044bf00005c3f0000fa3e0000f83d000078be00001abf000075bf0000313f0000b03e000000000000aebe00002dbf000096be00806fbf0000da3e000056be000057bf0080083f0000b8bd008035bf00002d3f0000843d00000bbf00805a3f0000823e0000afbe00006fbf0000f53e0000d8bd00802fbf00003d3f00002a3e0000cebe008077bf0000f23e0000acbd000023bf0080503f00008a3e00008bbe00004fbf0080283f0000043e0000cbbe00006bbf0080103f0000503d0000ebbe000077bf0080083f0000103d0000ebbe000073bf0080103f0000a83d0000cbbe00005fbf0080283f0000443e00008bbe00003bbf0080503f0000ba3e0000acbd000007bf008077bf0000193f00002a3e000086be00802fbf0000653f0000f53e0000883d0000afbe00003fbf00805a3f0000ea3e0000843d0000a6be008035bf0000693f0080083f0000243e000056be000013bf00806fbf0000353f0000b53e0000803b0000afbe00002fbf00807a3f0000253f0000a13e000040bc0000abbe000027bf008077bf0000393f0000d53e0000e83d00003ebe0000f6be008045bf0000713f0080283f0000c23e0000d43d00003c3f00001c3e0000dabe000080bf0000dc3e00000cbe000033bf00003e3f0000403e0000babe000069bf00000c3f0000003c000007bf0000713f0000d43e0000e0bd000021bf00005b3f0000b03e000028be00002bbf0000553f0000ac3e000020be000025bf00005f3f0000c83e0000b0bd00000fbf0000793f0000023f0000403d0000d2be00005dbf0000303f0000783e00004cbe000023bf00006e3f0000003f0000983d0000b2be000044bf0000523f0000d23e0000803b0000ccbe00004cbf00004f3f0000d63e0000003d0000b4be00003bbf0000653f0000063f0000203e000054be000011bf00006cbf00003a3f0000c23e0000103d00009cbe000024bf000079bf0000333f0000c03e0000603d000086be000013bf000062bf0000503f0000033f00005c3e0000a0bd0000bcbe000027bf00006fbf00004a3f0000043f00007c3e0000a0bc000090be00000abf00004bbf0000753f0000363f0000f03e00006c3e000080bb000070be0000ecbe00002fbf000067bf0000623f000074be008042bf0000393f0000563e00009abe00804ebf0000313f0000463e00009abe00804abf0000393f0000763e000074be008036bf0000513f0000b33e0000e8bd008012bf0000793f0080053f0000983d0000bdbe00004fbf0080413f0000a63e0000d4bd000007bf008072bf0000233f0000663e00003cbe008016bf00007dbf00801d3f0000643e00002abe00000dbf00806ebf0000313f0000a33e000050bd0000d5be000047bf00805d3f0000033f0000263e00003cbe008006bf00005dbf00804d3f0000f23e0000163e000034be0000fdbe00004fbf0080613f0000133f00008b3e0000e0bc0000a5be00001dbf008066bf0000513f0080093f0000863e000020bc00008ebe00800abf00004dbf0080713f0000313f0000e33e00004c3e000028bd00008ebe008002bf00003dbf008076bf0000513f0080193f0000c63e0000363e0000e0bc00006abe0000dabe00801ebf00004fbf00807ebf0000533f0080253f0000f23e00009b3e00000c3e0000d0bc00003cbe0000adbe00004a3f0000a83e000004be000015bf0000783f0000063f0000a83d0000b6be00004abf0000483f0000b63e000088bd0000f8be000066bf0000313f0000923e0000f0bd000004bf000069bf0000333f0000a03e000090bd0000e6be000053bf00004e3f0000e03e0000983d000092be000024bf00007ebf0000293f0000a23e0000c0bc0000b8be000031bf00007b3f0000283f0000ac3e0000a03c000096be00001abf000068bf00004b3f0000fe3e0000503e0000b0bd0000bebe000027bf00006ebf00004c3f0000073f0000863e00000000000084be000003bf000043bf00007e3f0000403f0000033f00008e3e0000403d000038be0000cebe00001fbf000056bf0000743f00003f3f00000b3f0000b03e0000183e000030bd00006cbe0000d4be000018bf000045bf000071bf0000643f00003a3f0000113f0000d23e0000843e0000e03d000010bd000034be0000a0be0000e4be000013bf000033bf000052bf000070bf0000733f0000573f00003c3f0000223f0000093f0000e23e00003cbe008015bf00007bbf0080203f0000743e000016be000007bf008067bf0000393f0000b53e000040bc0000bfbe00003bbf00806a3f0000113f0000623e0000f8bd0000ebbe00004bbf0080603f00000d3f00006a3e0000b8bd0000cfbe000037bf00807a3f00002d3f0000c13e0000a83d000056be0000febe008047bf0000713f00802a3f0000ca3e0000023e00000cbe0000cbbe000027bf008067bf0000593f00801a3f0000ba3e0000023e0000d8bd0000abbe00000fbf008047bf00007fbf00804a3f0000153f0000c13e0000343e0000b0bc00005cbe0000cfbe000017bf008045bf000073bf0080603f0000353f00800a3f0000c23e0000623e0000883d0000acbd00006cbe0000bfbe000003bf008025bf000047bf008067bf0000793f00805a3f00003d3f0080203f0000053f0000d53e0000a23e0000623e0000043e0000283d000030bd0000fcbd00004cbe00008bbe0000aebe0000cfbe0000eebe008005bf000013bf00801fbf00002bbf008035bf00003fbf008047bf0000583f0000013f00002c3e000028be0000fcbe000051bf00005d3f00000c3f0000703e000098bd0000c2be00002ebf00007abf00003b3f0000e23e0000203e000000be0000cebe00002dbf000072bf00004a3f0000073f00008a3e0000803c000070be0000f6be000039bf000076bf00004e3f0000133f0000b23e0000003e0000c0bd00009ebe000005bf00003abf00006ebf00005f3f00002d3f0000f83e0000983e0000e83d000088bd000078be0000d4be000015bf00003fbf000068bf0000703f0000493f0000233f0000fc3e0000b43e00005c3e0000a83d000040bd000030be000096be0000d2be000006bf000022bf00003dbf000057bf000070bf0000783f0000613f00004b3f0000363f0000223f00000f3f0000fa3e0000d83e0000b83e00009a3e00007c3e0000483e0000183e0000d83d0000883d0000003d000000000000e0bc000050bd000090bd0000b0bd0000c8bd0000d8bd0000e0bd0000e0bd0000d8bd0000c8bd0000b0bd000090bd000050bd0000e0bc00000000000004be0000d1be00002fbf008074bf0000473f0080033f0000823e000000bb000082be008000bf00003fbf00807cbf0000473f00800b3f0000a23e0000bc3d000004be0000b1be00000fbf008044bf000079bf0080533f0000213f0000df3e00007c3e0000783d0000f8bd000099be0000f2be008024bf00004fbf008078bf00005f3f0080373f0000113f0000d73e00008e3e00000e3e0000803b000002be000082be0000c1be0000febe00801cbf000039bf008054bf00006fbf0080773f00005f3f0080473f0000313f00801b3f0000073f0000e73e0000c23e00009f3e00007c3e00003e3e0000043e00009c3d0000e03c000090bc000070bd0000c4bd000004be000022be00003cbe000052be000064be000072be00007cbe000081be000082be000081be00007cbe000072be000064be000052be00003cbe000022be000004be0000c4bd000070bd000090bc0000e03c00009c3d0000043e00003e3e00007c3e00009f3e0000c23e0000e73e0000073f00801b3f0000313f0080473f0000663f00002e3f0000ee3e0000823e0000403d000020be0000b6be00000dbf00003ebf00006ebf0000633f0000353f0000083f0000b83e0000443e0000e03c000008be000094be0000e2be000017bf00003cbf000060bf00007d3f00005b3f00003a3f00001a3f0000f63e0000ba3e0000803e0000103e0000103d000088bd000028be000084be0000b2be0000debe000004bf000018bf00002bbf00003dbf00004ebf00005ebf00006dbf00007bbf0000783f00006c3f0000613f0000573f00004e3f0000463f00003f3f0000393f0000343f0000303f00002d3f00002b3f00002a3f00002a3f00002b3f00002d3f0000303f0000343f0000393f00003f3f0000463f00004e3f0000573f0000613f00006c3f0000783f00007bbf00006dbf00005ebf00004ebf00003dbf00002bbf000018bf000004bf0000debe0000b2be000084be000028be000088bd0000103d0000103e0000803e0000ba3e0000f63e00001a3f00003a3f00005b3f00007d3f000060bf00003cbf000017bf0000e2be000098bd00006ebe0000c6be008009bf00002fbf008053bf000077bf0080663f0000453f0080243f0000053f0000cd3e0000923e0000323e0000883d000018bd00000cbe00006ebe0000a6be0000d3be0000febe008013bf000027bf008039bf00004bbf00805bbf00006bbf008079bf0000793f00806c3f0000613f0080563f00004d3f0080443f00003d3f0080363f0000313f00802c3f0000293f0080263f0000253f0080243f0000253f0080263f0000293f00802c3f0000313f0080363f00003d3f0080443f00004d3f0080563f0000613f00806c3f0000793f008079bf00006bbf00805bbf00004bbf008039bf000027bf008013bf0000febe0000d3be0000a6be00006ebe00000cbe000018bd0000883d0000323e0000923e0000cd3e0000053f0080243f0000453f0080663f000077bf008053bf00002fbf008009bf0000c6be00006ebe000098bd0000b43d0000823e0000d93e0000193f0080463f0000753f00805bbf00002bbf0000f3be00008ebe00009cbd0000043e0000ad3e0000743f00005b3f0000433f00002c3f0000163f0000013f0000da3e0000b43e0000903e00005c3e00001c3e0000c03d0000203d000040bc000070bd0000d0bd000010be000034be000054be000070be000084be00008ebe000096be00009cbe0000a0be0000a2be0000a2be0000a0be00009cbe000096be00008ebe000084be000070be000054be000034be000010be0000d0bd000070bd000040bc0000203d0000c03d00001c3e00005c3e0000903e0000b43e0000da3e0000013f0000163f00002c3f0000433f00005b3f0000743f000072bf000057bf00003bbf00001ebf000000bf0000c2be000082be000000be0000003c0000143e0000923e0000dc3e0000143f00003b3f0000633f000074bf00004abf00001fbf0000e6be00008cbe0000c0bd0000b83d00008e3e0000f03e00002a3f00005d3f00006fbf00003abf000004bf00009abe0000a8bd0000103e0000bc3e0000193f0000553f00006ebf000030bf0000e2be000044be0000803d0000a43e0000153f0000593f000062bf0000a0bc000068bd0000b8bd0000f4bd000014be00002abe00003cbe00004abe000054be00005abe00005cbe00005abe000054be00004abe00003cbe00002abe000014be0000f4bd0000b8bd000068bd0000a0bc0000b03c0000883d0000ec3d00002c3e0000663e0000923e0000b33e0000d63e0000fb3e0000113f0080253f00003b3f0080513f0000693f00807ebf000065bf00804abf00002fbf008012bf0000eabe0000adbe00005cbe0000b4bd0000303d0000363e0000a23e0000eb3e00001b3f0080413f0000693f00806ebf000045bf00801abf0000debe000085be0000a8bd0000cc3d0000923e0000f33e00002b3f00805d3f00006fbf00803abf000005bf00009dbe0000b8bd0000063e0000b63e0080153f0000513f008072bf000035bf0000edbe00005cbe0000183d0000963e00800d3f0000513f00806abf000025bf0000bdbe0000b8bd0000463e0000f63e0080453f00006fbf008022bf0000aabe0000d0bc0000923e0080193f00006b3f008042bf0000debe0000d4bd00007ebf000078bf000071bf000069bf000060bf000056bf00004bbf00003fbf000032bf000024bf000015bf000005bf0000e8be0000c4be00009ebe00006cbe000018be000080bd0000e03c0000f83d0000603e0000a43e0000da3e0000093f0000263f0000443f0000633f00007dbf00005cbf00003abf000017bf0000e6be00009cbe000020be000080bb00001c3e0000a03e0000f43e0000253f0000513f00007e3f000054bf000025bf0000eabe000088be000090bd0000043e0000aa3e00000a3f0000403f0000773f000051bf000018bf0000bcbe00000cbe0000c83d0000ac3e0000143f0000533f00006dbf00002cbf0000d4be00001cbe0000e83d0000c43e0000283f00006f3f000049bf000000bf000058be0000a83d0000c23e00002e3f00007c3f000035bf0000cabe0000a0bd0000783e0000113f0000653f000046bf0000e0be0000c8bd00007c3e0000183f0000723f000033bf0000aebe0000c03c0000c83e0000433f00005dbf0000f8be0000d0bd0000923e00002d3f0000103d0000f43d0000543e0000993e0000ca3e0000fd3e0000193f0080343f0000513f00806e3f000073bf008053bf000033bf008011bf0000debe000097be00001cbe0000c0bb0000143e0000993e0000ea3e00801e3f0000493f0080743f00005fbf008031bf000003bf0000a7be00000cbe0000683d0000823e0000e93e0000293f00805e3f00006bbf008033bf0000f6be000083be0000e0bc0000523e0000e23e00802e3f00006d3f008053bf000013bf0000a3be000070bd0000523e0000f23e00803e3f00007bbf008033bf0000d6be000006be0000243e0000e93e0000413f008071bf000023bf0000a7be000040bc00009d3e0000213f0080743f000037bf0000c3be000030bd0000993e0000253f00807e3f000027bf000097be0000883d0000dd3e00004d3f008053bf0000e6be00008cbd0000a23e0080343f000067bf008001bf0000d8bd0000993e0000353f008061bf0000eebe000038bd0000c23e00804e3f000043bf0000a7be0000e83d00800e3f00007fbf00800bbf000070bf00004bbf000025bf0000fcbe0000acbe000034be000040bc0000203e0000a83e0000013f00002f3f00005e3f000072bf000041bf00000fbf0000b8be000020be0000503d0000863e0000f43e0000323f00006b3f00005bbf000020bf0000c8be00001cbe0000b83d0000ac3e0000163f0000573f000067bf000024bf0000c0be0000d8bd00002c3e0000e43e00003a3f00007dbf000033bf0000d0be0000e0bd0000443e0000fe3e00004e3f000062bf000011bf00007cbe0000a03d0000d03e00003d3f00006dbf000016bf000078be0000d83d0000ea3e0000503f000054bf0000eebe0000c8bd00008c3e0000263f000079bf000017bf000050be0000403e0000153f00007b3f00001ebf000058be00004c3e00001d3f000078bf00000cbf0000f8bd00009e3e00003e3f000052bf0000c2be0000883d0000043f0000783f000013bf0000e8bd0000b43e0000523f000035bf00006cbe0000803e00003c3f000047bf000092be0000583e0000363f000049bf00008ebe0000703e0000b83d0000973e0000013f0080373f00006f3f008058bf00001fbf0000c9be000024be00009c3d0000a23e00800f3f00004f3f008070bf00002fbf0000d9be000024be0000dc3d0000c23e0080273f00006f3f008048bf0000febe000052be0000b83d0000c73e0000313f00807f3f000031bf0000c1be000070bd0000873e0000173f00806b3f00003fbf0000d1be000088bd00008f3e0000213f00807b3f000029bf000099be0000883d0000df3e00004f3f008050bf0000debe000048bd0000ae3e00803b3f00005fbf0000f1be000088bd0000af3e0000413f008054bf0000d2be0000603c0000e23e00805f3f000031bf000081be0000443e0080233f000069bf0000e9be0000803b0000ef3e00006f3f008018bf0000f8bd0000b73e0000573f00802cbf00003cbe00009f3e00004f3f008030bf00003cbe0000a73e0000573f008024bf0000f8bd0000cf3e00006f3f008008bf0000803b00800b3f000069bf0000b9be0000443e00803f3f000031bf000002be0000e23e00807cbf000062bf00001ebf0000b2be000098bd0000503e0000f83e0000453f000071bf000026bf0000b4be000050bd0000823e0000103f0000603f00004fbf0000fabe000028be0000283e0000fe3e0000553f000054bf0000f8be00000cbe00005c3e0000123f00006e3f000035bf0000aebe0000003d0000d03e0000493f000055bf0000e4be000060bd0000ae3e00003d3f00005cbf0000e8be000030bd0000be3e00004a3f00004abf0000babe0000883d0000003f0000703f00001fbf000034be00008c3e00003a3f000051bf0000b6be0000e03d0000143f000073bf0000f2be0000003c0000fc3e00007b3f000007bf000000bd0000f03e0000793f000005bf000000bc0000023f000079bf0000e6be0000a03d00001c3f00005bbf0000a2be0000683e0000463f00002dbf0000f8bd0000e03e000080bf0000debe00000c3e0000363f000036bf000004be0000ea3e000074bf0000b8be0000743e0000573f00000ebf0000603d00002b3f000037bf0000c0bd0000083f000057bf000054be0000143e0000f13e00004d3f00805dbf000007bf00003ebe0000243e0080023f00005d3f008047bf0000d6be000058bd0000a23e0080303f00006fbf00800dbf00002cbe0000623e00001d3f00807dbf000017bf00003ebe0000643e0080223f000073bf008007bf0000d8bd0000a53e0000413f00804fbf0000bebe0000943d0000053f0080783f000013bf0000ecbd0000b23e0080503f000037bf000076be0000743e0080383f00004bbf00009bbe0000443e0080303f00004fbf00009bbe0000543e0080383f000043bf000076be0000923e0080503f000027bf0000ecbd0000da3e0080783f0000f6be0000943d0000213f00804fbf00007cbe0000a53e0000653f008007bf0000503d0080223f000047bf00003ebe0000d23e00807dbf0000c6be0000623e0000553f00800dbf0000883d0080303f00002fbf000058bd0000153f008047bf00000cbe0080023f000057bf00003ebe0000f23e00805dbf00004cbe0000f13e00005bbf000036be0000013f00804fbf0000f8bd0080123f000054bf0000e2be000050bd0000b03e00003e3f00005bbf0000e6be000020bd0000c03e00004b3f000049bf0000b8be0000903d0000013f0000713f00001ebf000030be00008e3e00003b3f000050bf0000b4be0000e83d0000153f000072bf0000f0be0000403c0000fe3e00007c3f000006bf0000e0bc0000f23e00007a3f000004bf000080bb0000033f000078bf0000e4be0000a83d00001d3f00005abf0000a0be00006c3e0000473f00002cbf0000f0bd0000e23e00007fbf0000dcbe0000103e0000373f000035bf000000be0000ec3e000073bf0000b6be0000783e0000583f00000dbf0000703d00002c3f000036bf0000b8bd0000093f000056bf000050be0000de3e00006dbf000090be0000bc3e00007bbf0000a6be0000ac3e000080bf0000aabe0000ae3e00007cbf00009cbe0000c23e00006fbf000078be0000e83e000059bf000014be0000103f00003abf000040bc0000353f000012bf0000203e0000633f0000c2be0000b83e000066bf00001cbe0000193f000026bf00004c3e0080253f000067bf0000e5be0000403c0000f33e0000713f008016bf0000e8bd0000bb3e0000593f00802abf000034be0000a33e0000513f00802ebf000034be0000ab3e0000593f008022bf0000e8bd0000d33e0000713f008006bf0000403c00800d3f000067bf0000b5be00004c3e0080413f00002fbf0000f4bd0000e63e00807abf0000cebe0000363e0000433f008026bf000070bd0080093f00005dbf000085be0000b23e0080753f0000dabe0000463e0000513f00800ebf0000983d0080353f000027bf000020bc0000233f008036bf000070bd0080193f00003dbf000094bd0000193f00803abf000050bd0080213f00002fbf0000c03b0000333f00801abf0000c83d00804d3f0000fabe0000663e0000713f0000adbe0000c63e008062bf00001cbe0080153f00002dbf00008c3d0000513f0000ddbe0000a63e00806abf00001cbe00801d3f00001dbf0000263e0000713f00008dbe0000033f008032bf0000c83d0080653f00009abe0080013f00002fbf0000063e000046bf000088be00007c3e0000433f000038bf000048be0000aa3e00005d3f00001abf000080bd0000f63e000079bf0000d8be0000083e0000313f00003fbf000038be0000c83e0000773f0000eabe0000003e0000363f000033bf0000d8bd0000fc3e000068bf00009abe00009e3e00006c3f0000ecbe0000243e0000493f000016bf0000403d00002f3f00002dbf000000bd00001e3f00003bbf000098bd0000163f000040bf0000a8bd0000173f00003cbf000060bd0000213f00002fbf0000003c0000343f000019bf0000d83d0000503f0000f4be0000743e0000753f0000a4be0000d03e00005dbf000004be00001c3f000026bf0000c83d0000593f0000ccbe0000b83e000061bf0000e8bd0000283f000012bf0000543e00007d3f000068be0000103f000025bf00001c3e0000743f000078be0000113f00001fbf0000483e00007cbf000024be00002b3f000000bf0000ac3e000053bf0000a03c00005e3f000090be0000133f000011bf0000983e000056bf0000103d0000693f0000823e0080523f00001bbf0000f0bc00000d3f00805dbf00008ebe0000a13e0000693f0000fbbe0000e83d0080383f00002bbf000058bd0000113f00804fbf00003cbe0000e53e00006bbf00008fbe0000ba3e00807dbf0000aebe0000a13e0000793f0000bbbe00009a3e0080783f0000b6be0000a53e00007fbf00009fbe0000c23e00806dbf00006cbe0000f13e000053bf0000ecbd0000193f00802fbf0000103d0080423f000003bf0000623e0000753f00009bbe0000e23e00804fbf000070bd0080323f00000bbf0000623e00007d3f000076be0000093f00802fbf0000c83d0080623f0000a6be0000f13e00003bbf0000943d0000613f00009fbe0000013f00802dbf0000143e0080783f00004cbe0080223f000007bf0000a13e000057bf0000203c00005d3f00008fbe0000153f00800dbf0000a23e00804fbf0000883d0080723f00002cbe0080383f0000c6be0080023f000017bf0000a13e000047bf00000a3e000073bf0000f0bc0000653f000036be0000413f00009fbe000038bf0000b8bd00000b3f000052bf000038be0000ee3e000063bf000070be0000d83e00006bbf000082be0000d43e00006abf000074be0000e23e000060bf000040be0000013f00004dbf0000d0bd00001a3f000031bf0000a03c00003c3f00000cbf0000343e0000673f0000bcbe0000bc3e000065bf00001cbe0000183f000028bf0000c83d00005b3f0000c4be0000c43e000059bf000098bd0000343f000004bf00008a3e000071bf000018be0000263f00000dbf0000823e000070bf000000be0000313f0000fabe0000ac3e000056bf000080bb0000553f0000a8be0000043f000023bf00005c3e00006ebf000090bd00004b3f0000aebe0000083f000018bf0000923e000055bf0000603d0000723f000024be00003d3f0000b8be00000c3f00000bbf0000be3e000036bf0000583e00005dbf0000883d000080bf000080bd0000613f000034be0000463f00008cbe00002f3f0000b6be00001c3f0000d8be00000d3f0000f2be0000023f000002bf0000f63e000007bf0000f03e00009e3e00807f3f00009ebe0000c73e000069bf000052be0000013f008048bf000088bd0080273f00001fbf0000dc3d0000573f0000d9be0000a23e008070bf000044be00800f3f00002fbf00009c3d0000573f0000c9be0000c23e008058bf000088bd0080373f0000febe0000973e000069bf0000e4bd0000313f008000bf00009e3e008060bf000070bd0080433f0000d2be0000d73e00003fbf0000bc3d00006f3f000062be0000213f008004bf0000ae3e00804cbf0000883d00806f3f000044be00802f3f0000debe0000e73e000029bf00006e3e00005fbf0000f03c00006f3f000022be0000413f0000a9be0000173f0000f9be0000e23e008020bf00009e3e008040bf0000443e00805cbf0000b83d008074bf0000803b0080773f000088bd0080673f0000f8bd00805b3f000024be0080533f00003cbe00804f3f000044be00804f3f00003cbe0080533f000024be00805b3f0000f8bd0080673f000088bd0080773f0000803b008074bf0000b83d00805cbf0000443e008040bf00002abf0000b03d0000573f0000cebe0000b83e000060bf0000d8bd00002b3f00000ebf0000683e00007dbf00004cbe0000183f00001cbf0000443e00007f3f000048be00001e3f000011bf0000823e00006cbf0000c0bd00003d3f0000dabe0000d43e00003ebf0000d83d0000753f000040be00002c3f0000eebe0000ce3e00003abf0000183e000079bf0000b8bd00004c3f0000a0be0000153f000005bf0000c43e000036bf00004c3e000063bf0000003d0000743f0000f8bd00004f3f000084be00002e3f0000c2be0000113f0000f8be0000f03e000013bf0000c63e000026bf0000a43e000035bf00008a3e000040bf0000703e000047bf00005c3e00004abf0000583e000049bf0000643e000044bf0000803e00003bbf0000963e00002ebf0000b43e00001dbf0000da3e000008bf0000043f0000debe00001f3f0000a4be00003e3f000044be0000613f000040bd000078bf0000e83d00004dbf0000943e00001ebf0000f63e0000d6be0000303f000050be0000693f0000e03c0000ba3e008053bf000040bc00804e3f0000bebe0000e93e000037bf0000f43d0000753f00004ebe0000253f008001bf0000b23e00804bbf0000883d00806e3f00004cbe00802c3f0000e6be0000dd3e00002fbf0000523e000067bf0000c0bb0000653f00004ebe0000353f0000c3be0000093f00800bbf0000c23e008031bf0000743e008053bf0000e83d008071bf0000803b0080743f0000b8bd00805e3f00002cbe00804c3f00006cbe00803e3f00008ebe0080343f00009ebe00802e3f0000a6be00802c3f0000a6be00802e3f00009ebe0080343f00008ebe00803e3f00006cbe00804c3f00002cbe00805e3f0000b8bd0080743f0000803b008071bf0000e83d008053bf0000743e008031bf0000c23e00800bbf0000093f0000c3be0000353f00004ebe0000653f0000c0bb000067bf0000523e00002fbf0000dd3e0000e6be00802c3f00004cbe00806e3f0000883d00804bbf0000b23e008001bf0000253f00004ebe0000753f0000f43d000037bf0000e93e0000bebe00804e3f00001cbf0000863e00005dbf0000803c0000663f00005cbe00002d3f0000dcbe0000f03e000021bf00008e3e000050bf0000d03d00007bbf000070bd00005e3f000050be00003b3f0000aabe00001c3f0000e4be0000013f00000bbf0000d43e000020bf0000ae3e000031bf0000903e00003ebf0000743e000047bf0000583e00004cbf00004c3e00004dbf0000503e00004abf0000643e000043bf0000843e000038bf00009e3e000029bf0000c03e000016bf0000ea3e0000febe00000e3f0000c8be00002b3f00008abe00004c3f000008be0000713f0000a03c000066bf0000403e000039bf0000be3e000008bf0000123f0000a6be0000493f0000d0bd00007cbf00000c3e00003dbf0000c83e0000f4be0000293f00004cbe0000723f0000c03d000041bf0000ce3e0000e0be00003a3f0000d8bd00006fbf0000783e000014bf00001b3f000054be00007c3f0000383e00001fbf0000153f000058be000080bf00005c3e000011bf0000283f0000f0bd000063bf0000b23e0000d4be0000d63e008026bf0000923e008046bf00002c3e008062bf0000883d00807abf0000a0bc0080713f0000b8bd0080613f000014be0080553f00003cbe00804d3f000054be0080493f00005cbe0080493f000054be00804d3f00003cbe0080553f000014be0080613f0000b8bd0080713f0000a0bc00807abf0000883d008062bf00002c3e008046bf0000923e008026bf0000d63e008002bf0000113f0000b5be00003b3f00003abe0000693f0000c03b000065bf0000563e00002fbf0000db3e0000eabe0080293f00005cbe0080693f0000303d008052bf0000a23e00800abf00001b3f00007abe0000693f00008c3d000045bf0000cb3e0000debe00803d3f0000a8bd008066bf0000923e008006bf00002b3f00000abe00006fbf00008b3e000005bf0080313f0000b8bd00805ebf0000b63e0000d5be0000513f0000583d000035bf0080093f00005cbe008076bf0000963e0000e5be0000513f0000ac3d000025bf0080213f0000b8bd00804ebf0000f63e00006abe00006fbf0000bb3e00000ebf0000e03e000011bf0000de3e000010bf0000e43e00000bbf0000f23e000002bf0000043f0000eabe0000133f0000c8be0000263f00009ebe00003d3f000058be0000583f0000c8bd0000773f0000003d000066bf0000343e00003fbf0000ac3e000014bf0000033f0000cabe0000343f000048be0000693f0000a03c00005ebf0000803e000021bf0000fe3e0000c0be0000423f0000d8bd000077bf0000383e00002cbf0000f63e0000babe00004c3f000020bd00005fbf00009a3e000006bf0000283f000024be000079bf0000603e000016bf00001d3f00003cbe00007abf0000703e00000dbf00002b3f0000e0bd000062bf0000b23e0000d6be0000523f0000803d000031bf00000f3f000040be00006ebf0000aa3e0000cebe00005e3f0000103e000015bf0000333f000080bc00003abf0000113f00000cbe000056bf0000f03e000064be000069bf0000d03e00008cbe000073bf0000c23e000094be000074bf0000c63e00008abe00006cbf0000dc3e00005cbe00005bbf"))))
     lane.fit_arrays.append(VerifyArray(String("y"), 0, _shape([Int64(32)]), verify_hex_bytes(String("0000cebe0000203f0000b2be00002e3f000096be00003c3f000074be00004a3f00003cbe0000583f000004be0000663f000098bd0000743f0000a0bc00007ebf0000103d000070bf0000b83d000062bf0000143e000054bf00004c3e000046bf0000823e000038bf00009e3e00002abf0000ba3e00001cbf0000d63e00000ebf"))))
@@ -1068,261 +855,203 @@ def _lane_77() raises -> VerifyLane:
 
 
 def _lane_78() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.small-training-v1.standardscaler.rows31-hash"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.small-training-v1.standardscaler.rows31-hash"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("StandardScaler")
     lane.fit_arrays.append(VerifyArray(String("X"), 0, _shape([Int64(31), Int64(16)]), verify_hex_bytes(String("0000cebe0080363f00002cbe0080743f0000a83d008049bf0000b23e008003bf0000213f000066be00006d3f0000a43d000043bf0000cd3e0000debe00803c3f0000203f00004cbe00007b3f0000283e000026bf00000b3f000086be0000703f0000103e000027bf00000f3f000068be00007e3f00005c3e00000fbf00002c3f0000b2be0080633f0000043e008020bf00001f3f000002be00005fbf0000c73e0000b2be00806b3f0000443e008008bf00003f3f0000f03c00002fbf00801b3f00002e3f0000c0bc000039bf0000153f0000e0bd00004cbf0000053f000024be000056bf0000fc3e000034be000057bf0000003f000020be00004fbf00000b3f000096be00806fbf0000da3e000056be000057bf0080083f0000b8bd008035bf00002d3f0000843d00000bbf00805a3f0000823e0000afbe00006fbf0000f53e00003c3f00001c3e0000dabe000080bf0000dc3e00000cbe000033bf00003e3f0000403e0000babe000069bf00000c3f0000003c000007bf0000713f0000d43e000074be008042bf0000393f0000563e00009abe00804ebf0000313f0000463e00009abe00804abf0000393f0000763e000074be008036bf0000513f0000b33e00004a3f0000a83e000004be000015bf0000783f0000063f0000a83d0000b6be00004abf0000483f0000b63e000088bd0000f8be000066bf0000313f0000923e00003cbe008015bf00007bbf0080203f0000743e000016be000007bf008067bf0000393f0000b53e000040bc0000bfbe00003bbf00806a3f0000113f0000623e0000583f0000013f00002c3e000028be0000fcbe000051bf00005d3f00000c3f0000703e000098bd0000c2be00002ebf00007abf00003b3f0000e23e0000203e000004be0000d1be00002fbf008074bf0000473f0080033f0000823e000000bb000082be008000bf00003fbf00807cbf0000473f00800b3f0000a23e0000bc3d0000663f00002e3f0000ee3e0000823e0000403d000020be0000b6be00000dbf00003ebf00006ebf0000633f0000353f0000083f0000b83e0000443e0000e03c000098bd00006ebe0000c6be008009bf00002fbf008053bf000077bf0080663f0000453f0080243f0000053f0000cd3e0000923e0000323e0000883d000018bd0000743f00005b3f0000433f00002c3f0000163f0000013f0000da3e0000b43e0000903e00005c3e00001c3e0000c03d0000203d000040bc000070bd0000d0bd0000a0bc000068bd0000b8bd0000f4bd000014be00002abe00003cbe00004abe000054be00005abe00005cbe00005abe000054be00004abe00003cbe00002abe00007ebf000078bf000071bf000069bf000060bf000056bf00004bbf00003fbf000032bf000024bf000015bf000005bf0000e8be0000c4be00009ebe00006cbe0000103d0000f43d0000543e0000993e0000ca3e0000fd3e0000193f0080343f0000513f00806e3f000073bf008053bf000033bf008011bf0000debe000097be000070bf00004bbf000025bf0000fcbe0000acbe000034be000040bc0000203e0000a83e0000013f00002f3f00005e3f000072bf000041bf00000fbf0000b8be0000b83d0000973e0000013f0080373f00006f3f008058bf00001fbf0000c9be000024be00009c3d0000a23e00800f3f00004f3f008070bf00002fbf0000d9be000062bf00001ebf0000b2be000098bd0000503e0000f83e0000453f000071bf000026bf0000b4be000050bd0000823e0000103f0000603f00004fbf0000fabe0000143e0000f13e00004d3f00805dbf000007bf00003ebe0000243e0080023f00005d3f008047bf0000d6be000058bd0000a23e0080303f00006fbf00800dbf000054bf0000e2be000050bd0000b03e00003e3f00005bbf0000e6be000020bd0000c03e00004b3f000049bf0000b8be0000903d0000013f0000713f00001ebf00004c3e0080253f000067bf0000e5be0000403c0000f33e0000713f008016bf0000e8bd0000bb3e0000593f00802abf000034be0000a33e0000513f00802ebf000046bf000088be00007c3e0000433f000038bf000048be0000aa3e00005d3f00001abf000080bd0000f63e000079bf0000d8be0000083e0000313f00003fbf0000823e0080523f00001bbf0000f0bc00000d3f00805dbf00008ebe0000a13e0000693f0000fbbe0000e83d0080383f00002bbf000058bd0000113f00804fbf000038bf0000b8bd00000b3f000052bf000038be0000ee3e000063bf000070be0000d83e00006bbf000082be0000d43e00006abf000074be0000e23e000060bf00009e3e00807f3f00009ebe0000c73e000069bf000052be0000013f008048bf000088bd0080273f00001fbf0000dc3d0000573f0000d9be0000a23e008070bf00002abf0000b03d0000573f0000cebe0000b83e000060bf0000d8bd00002b3f00000ebf0000683e00007dbf00004cbe0000183f00001cbf0000443e00007f3f0000ba3e008053bf000040bc00804e3f0000bebe0000e93e000037bf0000f43d0000753f00004ebe0000253f008001bf0000b23e00804bbf0000883d00806e3f00001cbf0000863e00005dbf0000803c0000663f00005cbe00002d3f0000dcbe0000f03e000021bf00008e3e000050bf0000d03d00007bbf000070bd00005e3f0000d63e008026bf0000923e008046bf00002c3e008062bf0000883d00807abf0000a0bc0080713f0000b8bd0080613f000014be0080553f00003cbe00804d3f"))))
     return lane^
 
 
 def _lane_79() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.small-training-v1.standardscaler.rows32-hash"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.small-training-v1.standardscaler.rows32-hash"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("StandardScaler")
     lane.fit_arrays.append(VerifyArray(String("X"), 0, _shape([Int64(32), Int64(16)]), verify_hex_bytes(String("0000cebe0080363f00002cbe0080743f0000a83d008049bf0000b23e008003bf0000213f000066be00006d3f0000a43d000043bf0000cd3e0000debe00803c3f0000203f00004cbe00007b3f0000283e000026bf00000b3f000086be0000703f0000103e000027bf00000f3f000068be00007e3f00005c3e00000fbf00002c3f0000b2be0080633f0000043e008020bf00001f3f000002be00005fbf0000c73e0000b2be00806b3f0000443e008008bf00003f3f0000f03c00002fbf00801b3f00002e3f0000c0bc000039bf0000153f0000e0bd00004cbf0000053f000024be000056bf0000fc3e000034be000057bf0000003f000020be00004fbf00000b3f000096be00806fbf0000da3e000056be000057bf0080083f0000b8bd008035bf00002d3f0000843d00000bbf00805a3f0000823e0000afbe00006fbf0000f53e00003c3f00001c3e0000dabe000080bf0000dc3e00000cbe000033bf00003e3f0000403e0000babe000069bf00000c3f0000003c000007bf0000713f0000d43e000074be008042bf0000393f0000563e00009abe00804ebf0000313f0000463e00009abe00804abf0000393f0000763e000074be008036bf0000513f0000b33e00004a3f0000a83e000004be000015bf0000783f0000063f0000a83d0000b6be00004abf0000483f0000b63e000088bd0000f8be000066bf0000313f0000923e00003cbe008015bf00007bbf0080203f0000743e000016be000007bf008067bf0000393f0000b53e000040bc0000bfbe00003bbf00806a3f0000113f0000623e0000583f0000013f00002c3e000028be0000fcbe000051bf00005d3f00000c3f0000703e000098bd0000c2be00002ebf00007abf00003b3f0000e23e0000203e000004be0000d1be00002fbf008074bf0000473f0080033f0000823e000000bb000082be008000bf00003fbf00807cbf0000473f00800b3f0000a23e0000bc3d0000663f00002e3f0000ee3e0000823e0000403d000020be0000b6be00000dbf00003ebf00006ebf0000633f0000353f0000083f0000b83e0000443e0000e03c000098bd00006ebe0000c6be008009bf00002fbf008053bf000077bf0080663f0000453f0080243f0000053f0000cd3e0000923e0000323e0000883d000018bd0000743f00005b3f0000433f00002c3f0000163f0000013f0000da3e0000b43e0000903e00005c3e00001c3e0000c03d0000203d000040bc000070bd0000d0bd0000a0bc000068bd0000b8bd0000f4bd000014be00002abe00003cbe00004abe000054be00005abe00005cbe00005abe000054be00004abe00003cbe00002abe00007ebf000078bf000071bf000069bf000060bf000056bf00004bbf00003fbf000032bf000024bf000015bf000005bf0000e8be0000c4be00009ebe00006cbe0000103d0000f43d0000543e0000993e0000ca3e0000fd3e0000193f0080343f0000513f00806e3f000073bf008053bf000033bf008011bf0000debe000097be000070bf00004bbf000025bf0000fcbe0000acbe000034be000040bc0000203e0000a83e0000013f00002f3f00005e3f000072bf000041bf00000fbf0000b8be0000b83d0000973e0000013f0080373f00006f3f008058bf00001fbf0000c9be000024be00009c3d0000a23e00800f3f00004f3f008070bf00002fbf0000d9be000062bf00001ebf0000b2be000098bd0000503e0000f83e0000453f000071bf000026bf0000b4be000050bd0000823e0000103f0000603f00004fbf0000fabe0000143e0000f13e00004d3f00805dbf000007bf00003ebe0000243e0080023f00005d3f008047bf0000d6be000058bd0000a23e0080303f00006fbf00800dbf000054bf0000e2be000050bd0000b03e00003e3f00005bbf0000e6be000020bd0000c03e00004b3f000049bf0000b8be0000903d0000013f0000713f00001ebf00004c3e0080253f000067bf0000e5be0000403c0000f33e0000713f008016bf0000e8bd0000bb3e0000593f00802abf000034be0000a33e0000513f00802ebf000046bf000088be00007c3e0000433f000038bf000048be0000aa3e00005d3f00001abf000080bd0000f63e000079bf0000d8be0000083e0000313f00003fbf0000823e0080523f00001bbf0000f0bc00000d3f00805dbf00008ebe0000a13e0000693f0000fbbe0000e83d0080383f00002bbf000058bd0000113f00804fbf000038bf0000b8bd00000b3f000052bf000038be0000ee3e000063bf000070be0000d83e00006bbf000082be0000d43e00006abf000074be0000e23e000060bf00009e3e00807f3f00009ebe0000c73e000069bf000052be0000013f008048bf000088bd0080273f00001fbf0000dc3d0000573f0000d9be0000a23e008070bf00002abf0000b03d0000573f0000cebe0000b83e000060bf0000d8bd00002b3f00000ebf0000683e00007dbf00004cbe0000183f00001cbf0000443e00007f3f0000ba3e008053bf000040bc00804e3f0000bebe0000e93e000037bf0000f43d0000753f00004ebe0000253f008001bf0000b23e00804bbf0000883d00806e3f00001cbf0000863e00005dbf0000803c0000663f00005cbe00002d3f0000dcbe0000f03e000021bf00008e3e000050bf0000d03d00007bbf000070bd00005e3f0000d63e008026bf0000923e008046bf00002c3e008062bf0000883d00807abf0000a0bc0080713f0000b8bd0080613f000014be0080553f00003cbe00804d3f00000ebf0000e03e000011bf0000de3e000010bf0000e43e00000bbf0000f23e000002bf0000043f0000eabe0000133f0000c8be0000263f00009ebe00003d3f"))))
     return lane^
 
 
 def _lane_80() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.small-training-v1.standardscaler.rows33-hash"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.small-training-v1.standardscaler.rows33-hash"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("StandardScaler")
     lane.fit_arrays.append(VerifyArray(String("X"), 0, _shape([Int64(33), Int64(16)]), verify_hex_bytes(String("0000cebe0080363f00002cbe0080743f0000a83d008049bf0000b23e008003bf0000213f000066be00006d3f0000a43d000043bf0000cd3e0000debe00803c3f0000203f00004cbe00007b3f0000283e000026bf00000b3f000086be0000703f0000103e000027bf00000f3f000068be00007e3f00005c3e00000fbf00002c3f0000b2be0080633f0000043e008020bf00001f3f000002be00005fbf0000c73e0000b2be00806b3f0000443e008008bf00003f3f0000f03c00002fbf00801b3f00002e3f0000c0bc000039bf0000153f0000e0bd00004cbf0000053f000024be000056bf0000fc3e000034be000057bf0000003f000020be00004fbf00000b3f000096be00806fbf0000da3e000056be000057bf0080083f0000b8bd008035bf00002d3f0000843d00000bbf00805a3f0000823e0000afbe00006fbf0000f53e00003c3f00001c3e0000dabe000080bf0000dc3e00000cbe000033bf00003e3f0000403e0000babe000069bf00000c3f0000003c000007bf0000713f0000d43e000074be008042bf0000393f0000563e00009abe00804ebf0000313f0000463e00009abe00804abf0000393f0000763e000074be008036bf0000513f0000b33e00004a3f0000a83e000004be000015bf0000783f0000063f0000a83d0000b6be00004abf0000483f0000b63e000088bd0000f8be000066bf0000313f0000923e00003cbe008015bf00007bbf0080203f0000743e000016be000007bf008067bf0000393f0000b53e000040bc0000bfbe00003bbf00806a3f0000113f0000623e0000583f0000013f00002c3e000028be0000fcbe000051bf00005d3f00000c3f0000703e000098bd0000c2be00002ebf00007abf00003b3f0000e23e0000203e000004be0000d1be00002fbf008074bf0000473f0080033f0000823e000000bb000082be008000bf00003fbf00807cbf0000473f00800b3f0000a23e0000bc3d0000663f00002e3f0000ee3e0000823e0000403d000020be0000b6be00000dbf00003ebf00006ebf0000633f0000353f0000083f0000b83e0000443e0000e03c000098bd00006ebe0000c6be008009bf00002fbf008053bf000077bf0080663f0000453f0080243f0000053f0000cd3e0000923e0000323e0000883d000018bd0000743f00005b3f0000433f00002c3f0000163f0000013f0000da3e0000b43e0000903e00005c3e00001c3e0000c03d0000203d000040bc000070bd0000d0bd0000a0bc000068bd0000b8bd0000f4bd000014be00002abe00003cbe00004abe000054be00005abe00005cbe00005abe000054be00004abe00003cbe00002abe00007ebf000078bf000071bf000069bf000060bf000056bf00004bbf00003fbf000032bf000024bf000015bf000005bf0000e8be0000c4be00009ebe00006cbe0000103d0000f43d0000543e0000993e0000ca3e0000fd3e0000193f0080343f0000513f00806e3f000073bf008053bf000033bf008011bf0000debe000097be000070bf00004bbf000025bf0000fcbe0000acbe000034be000040bc0000203e0000a83e0000013f00002f3f00005e3f000072bf000041bf00000fbf0000b8be0000b83d0000973e0000013f0080373f00006f3f008058bf00001fbf0000c9be000024be00009c3d0000a23e00800f3f00004f3f008070bf00002fbf0000d9be000062bf00001ebf0000b2be000098bd0000503e0000f83e0000453f000071bf000026bf0000b4be000050bd0000823e0000103f0000603f00004fbf0000fabe0000143e0000f13e00004d3f00805dbf000007bf00003ebe0000243e0080023f00005d3f008047bf0000d6be000058bd0000a23e0080303f00006fbf00800dbf000054bf0000e2be000050bd0000b03e00003e3f00005bbf0000e6be000020bd0000c03e00004b3f000049bf0000b8be0000903d0000013f0000713f00001ebf00004c3e0080253f000067bf0000e5be0000403c0000f33e0000713f008016bf0000e8bd0000bb3e0000593f00802abf000034be0000a33e0000513f00802ebf000046bf000088be00007c3e0000433f000038bf000048be0000aa3e00005d3f00001abf000080bd0000f63e000079bf0000d8be0000083e0000313f00003fbf0000823e0080523f00001bbf0000f0bc00000d3f00805dbf00008ebe0000a13e0000693f0000fbbe0000e83d0080383f00002bbf000058bd0000113f00804fbf000038bf0000b8bd00000b3f000052bf000038be0000ee3e000063bf000070be0000d83e00006bbf000082be0000d43e00006abf000074be0000e23e000060bf00009e3e00807f3f00009ebe0000c73e000069bf000052be0000013f008048bf000088bd0080273f00001fbf0000dc3d0000573f0000d9be0000a23e008070bf00002abf0000b03d0000573f0000cebe0000b83e000060bf0000d8bd00002b3f00000ebf0000683e00007dbf00004cbe0000183f00001cbf0000443e00007f3f0000ba3e008053bf000040bc00804e3f0000bebe0000e93e000037bf0000f43d0000753f00004ebe0000253f008001bf0000b23e00804bbf0000883d00806e3f00001cbf0000863e00005dbf0000803c0000663f00005cbe00002d3f0000dcbe0000f03e000021bf00008e3e000050bf0000d03d00007bbf000070bd00005e3f0000d63e008026bf0000923e008046bf00002c3e008062bf0000883d00807abf0000a0bc0080713f0000b8bd0080613f000014be0080553f00003cbe00804d3f00000ebf0000e03e000011bf0000de3e000010bf0000e43e00000bbf0000f23e000002bf0000043f0000eabe0000133f0000c8be0000263f00009ebe00003d3f0000f23e0000f3be0000153f0000b7be0000353f000066be0000593f00009cbd00007fbf0000b43d000053bf0000893e000023bf0000ed3e0000debe00802c3f"))))
     return lane^
 
 
 def _lane_81() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.small-training-v1.standardscaler.rows63-hash"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.small-training-v1.standardscaler.rows63-hash"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("StandardScaler")
     lane.fit_arrays.append(VerifyArray(String("X"), 0, _shape([Int64(63), Int64(16)]), verify_hex_bytes(String("0000cebe0080363f00002cbe0080743f0000a83d008049bf0000b23e008003bf0000213f000066be00006d3f0000a43d000043bf0000cd3e0000debe00803c3f0000203f00004cbe00007b3f0000283e000026bf00000b3f000086be0000703f0000103e000027bf00000f3f000068be00007e3f00005c3e00000fbf00002c3f0000b2be0080633f0000043e008020bf00001f3f000002be00005fbf0000c73e0000b2be00806b3f0000443e008008bf00003f3f0000f03c00002fbf00801b3f00002e3f0000c0bc000039bf0000153f0000e0bd00004cbf0000053f000024be000056bf0000fc3e000034be000057bf0000003f000020be00004fbf00000b3f000096be00806fbf0000da3e000056be000057bf0080083f0000b8bd008035bf00002d3f0000843d00000bbf00805a3f0000823e0000afbe00006fbf0000f53e00003c3f00001c3e0000dabe000080bf0000dc3e00000cbe000033bf00003e3f0000403e0000babe000069bf00000c3f0000003c000007bf0000713f0000d43e000074be008042bf0000393f0000563e00009abe00804ebf0000313f0000463e00009abe00804abf0000393f0000763e000074be008036bf0000513f0000b33e00004a3f0000a83e000004be000015bf0000783f0000063f0000a83d0000b6be00004abf0000483f0000b63e000088bd0000f8be000066bf0000313f0000923e00003cbe008015bf00007bbf0080203f0000743e000016be000007bf008067bf0000393f0000b53e000040bc0000bfbe00003bbf00806a3f0000113f0000623e0000583f0000013f00002c3e000028be0000fcbe000051bf00005d3f00000c3f0000703e000098bd0000c2be00002ebf00007abf00003b3f0000e23e0000203e000004be0000d1be00002fbf008074bf0000473f0080033f0000823e000000bb000082be008000bf00003fbf00807cbf0000473f00800b3f0000a23e0000bc3d0000663f00002e3f0000ee3e0000823e0000403d000020be0000b6be00000dbf00003ebf00006ebf0000633f0000353f0000083f0000b83e0000443e0000e03c000098bd00006ebe0000c6be008009bf00002fbf008053bf000077bf0080663f0000453f0080243f0000053f0000cd3e0000923e0000323e0000883d000018bd0000743f00005b3f0000433f00002c3f0000163f0000013f0000da3e0000b43e0000903e00005c3e00001c3e0000c03d0000203d000040bc000070bd0000d0bd0000a0bc000068bd0000b8bd0000f4bd000014be00002abe00003cbe00004abe000054be00005abe00005cbe00005abe000054be00004abe00003cbe00002abe00007ebf000078bf000071bf000069bf000060bf000056bf00004bbf00003fbf000032bf000024bf000015bf000005bf0000e8be0000c4be00009ebe00006cbe0000103d0000f43d0000543e0000993e0000ca3e0000fd3e0000193f0080343f0000513f00806e3f000073bf008053bf000033bf008011bf0000debe000097be000070bf00004bbf000025bf0000fcbe0000acbe000034be000040bc0000203e0000a83e0000013f00002f3f00005e3f000072bf000041bf00000fbf0000b8be0000b83d0000973e0000013f0080373f00006f3f008058bf00001fbf0000c9be000024be00009c3d0000a23e00800f3f00004f3f008070bf00002fbf0000d9be000062bf00001ebf0000b2be000098bd0000503e0000f83e0000453f000071bf000026bf0000b4be000050bd0000823e0000103f0000603f00004fbf0000fabe0000143e0000f13e00004d3f00805dbf000007bf00003ebe0000243e0080023f00005d3f008047bf0000d6be000058bd0000a23e0080303f00006fbf00800dbf000054bf0000e2be000050bd0000b03e00003e3f00005bbf0000e6be000020bd0000c03e00004b3f000049bf0000b8be0000903d0000013f0000713f00001ebf00004c3e0080253f000067bf0000e5be0000403c0000f33e0000713f008016bf0000e8bd0000bb3e0000593f00802abf000034be0000a33e0000513f00802ebf000046bf000088be00007c3e0000433f000038bf000048be0000aa3e00005d3f00001abf000080bd0000f63e000079bf0000d8be0000083e0000313f00003fbf0000823e0080523f00001bbf0000f0bc00000d3f00805dbf00008ebe0000a13e0000693f0000fbbe0000e83d0080383f00002bbf000058bd0000113f00804fbf000038bf0000b8bd00000b3f000052bf000038be0000ee3e000063bf000070be0000d83e00006bbf000082be0000d43e00006abf000074be0000e23e000060bf00009e3e00807f3f00009ebe0000c73e000069bf000052be0000013f008048bf000088bd0080273f00001fbf0000dc3d0000573f0000d9be0000a23e008070bf00002abf0000b03d0000573f0000cebe0000b83e000060bf0000d8bd00002b3f00000ebf0000683e00007dbf00004cbe0000183f00001cbf0000443e00007f3f0000ba3e008053bf000040bc00804e3f0000bebe0000e93e000037bf0000f43d0000753f00004ebe0000253f008001bf0000b23e00804bbf0000883d00806e3f00001cbf0000863e00005dbf0000803c0000663f00005cbe00002d3f0000dcbe0000f03e000021bf00008e3e000050bf0000d03d00007bbf000070bd00005e3f0000d63e008026bf0000923e008046bf00002c3e008062bf0000883d00807abf0000a0bc0080713f0000b8bd0080613f000014be0080553f00003cbe00804d3f00000ebf0000e03e000011bf0000de3e000010bf0000e43e00000bbf0000f23e000002bf0000043f0000eabe0000133f0000c8be0000263f00009ebe00003d3f0000f23e0000f3be0000153f0000b7be0000353f000066be0000593f00009cbd00007fbf0000b43d000053bf0000893e000023bf0000ed3e0000debe00802c3f000000bf00001d3f00008abe00005a3f0000c0bc000065bf0000743e000020bf0000043f0000aebe00004f3f000020bd000062bf00008e3e00000fbf00001c3f0000073f000099be0000613f0000783d000041bf0000df3e0000bebe0080533f0000e03c008044bf0000e23e0000b1be00005f3f0000bc3d00002fbf00800b3f0000e4be00004a3f0000e03c00003bbf0000043f000070be00007bbf00008e3e0000ecbe00004e3f0000983d000027bf0000203f0000c0bd00004fbf0000f63e0000153f0000fcbd000053bf0000f53e00005cbe008067bf0000d23e00008bbe000073bf0000c13e000096be008075bf0000c23e00008fbe00006fbf0000d53e0000c8be0000773f0000a63e0000a0be000072bf0000da3e00004cbe000052bf0000103f000050bd000029bf00003c3f0000083e0000eebe0000713f0000b43e0000233f0000583d000007bf0080653f0000a63e00007abe00004fbf0080213f0000983d0000f5be0000793f0000db3e0000e8bd008026bf0000513f0000933e0000acbe00005cbf00001f3f0000d83d0000d0be00006abf0000153f0000a83d0000d4be000068bf00001b3f0000f83d0000b8be000056bf0000313f0000643e0000313f00006a3e00006cbe00802fbf00005d3f0000d53e0000e0bc0000efbe000067bf00802a3f0000743e00003ebe00001bbf00807a3f0000113f0000223e000090be00002fbf00006b3f0000063f0000083e000082be000023bf00007c3f00001c3f0000743e000004be0000fcbe00005abf00004b3f0000e23e0000c03d00003f3f0000cf3e0000883d000089be000019bf00806cbf0000413f0000df3e0000f83d000042be0000febe00804cbf0000673f00801b3f0000a23e0000f03c000068be000002bf000049bf0000713f00002c3f0000d03e0000143e0000e8bd0000bcbe00001ebf00005dbf0000653f0000283f0000d83e0000443e000010bd00004d3f0080143f0000ba3e00001a3e000070bd000087be0000eebe008029bf00005bbf0080743f0000453f0080163f0000d23e0000723e0000883d0000ccbd000030be0000aabe0000fabe000024bf00004abf00006fbf00006d3f00004a3f0000283f0000073f0000ce3e0000903e0000283e0000503d000070bd000028be00005b3f0080413f0000293f0080113f0000f63e0000cb3e0000a23e0000763e00002c3e0000cc3d0000103d0000d0bc0000a8bd00000abe00003cbe00006abe0000f0bd000020be000044be000064be000080be00008cbe000096be00009ebe0000a4be0000a8be0000aabe0000aabe0000a8be0000a4be00009ebe000096be0000693f00806e3f0000753f00807c3f00007bbf008071bf000067bf00805bbf00004fbf008041bf000033bf008023bf000013bf008001bf0000debe0000b7be000080bd0000a03c0000d83d0000483e0000943e0000c63e0000fa3e0000183f0000343f0000513f00006f3f000072bf000052bf000031bf00000fbf0000d8be0000773f008064bf00003fbf008018bf0000e2be000091be0000f8bd0000383d00005c3e0000c73e0000113f00803f3f00006f3f008060bf00002fbf0000f9be000000bc0000483e0000ce3e00001d3f0000543f000074bf00003bbf000001bf00008cbe000020bd00004c3e0000e23e0000303f0000703f00004fbf00000dbf00007bbf008037bf0000e6be000036be0000c83d0000c13e0000293f0080723f000043bf0000efbe00002cbe00000a3e0000e23e0080403f00006fbf00801dbf0000403d0000be3e0000333f000078bf000022bf000096be0000503d0000cc3e0000403f000065bf000009bf000030be0000483e0000113f0000713f00002ebf00006dbf00800abf00001cbe0000763e0000233f008076bf00000fbf00001abe0000863e00802d3f000067bf0000f5be000050bd0000c33e0000513f00803ebf0000d03d00000c3f00007f3f00000dbf0000c0bd0000bc3e0000553f000033bf000068be0000803e00003b3f000049bf000098be0000483e0000313f00004fbf00005fbf0000bbbe0000143e0080283f000053bf00009bbe0000643e0080403f000037bf000036be0000ba3e0080683f00000bbf0000203c0000113f00805fbf0000203e0000393f000035bf000008be0000e43e000079bf0000c6be0000503e00004c3f00001bbf000080bb00001a3f00004abf000034be0000e23e000070bf000051bf000042be0000e23e00806cbf000092be0000b73e00007fbf0000b1be00009e3e0080773f0000bebe0000973e0000773f0000b9be0000a23e00807f3f0000583e0000663f0000d2be0000923e00007c3f0000a0be0000ca3e000065bf000038be00000a3f00003dbf000040bc0000383f00000cbf0000443e00006f3f000043bf000060bc00003d3f008001bf0000823e00807bbf00005cbe00800e3f00002bbf0000e43d0000653f0000a3be0000f23e00803bbf0000883d00805e3f0000883e00006dbf0000e8bd0000343f0000f4be0000b23e000053bf0000003c0000583f0000a2be0000073f000020bf0000683e00006bbf000070bd00004e3f000035bf0000263e000077bf0000b4bd00004b3f0000a5be0000113f00800abf0000b63e00803ebf0000243e00806ebf0000a0bc0080653f00003cbe00803d3f"))))
     return lane^
 
 
 def _lane_82() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.small-training-v1.standardscaler.rows64-hash"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.small-training-v1.standardscaler.rows64-hash"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("StandardScaler")
     lane.fit_arrays.append(VerifyArray(String("X"), 0, _shape([Int64(64), Int64(16)]), verify_hex_bytes(String("0000cebe0080363f00002cbe0080743f0000a83d008049bf0000b23e008003bf0000213f000066be00006d3f0000a43d000043bf0000cd3e0000debe00803c3f0000203f00004cbe00007b3f0000283e000026bf00000b3f000086be0000703f0000103e000027bf00000f3f000068be00007e3f00005c3e00000fbf00002c3f0000b2be0080633f0000043e008020bf00001f3f000002be00005fbf0000c73e0000b2be00806b3f0000443e008008bf00003f3f0000f03c00002fbf00801b3f00002e3f0000c0bc000039bf0000153f0000e0bd00004cbf0000053f000024be000056bf0000fc3e000034be000057bf0000003f000020be00004fbf00000b3f000096be00806fbf0000da3e000056be000057bf0080083f0000b8bd008035bf00002d3f0000843d00000bbf00805a3f0000823e0000afbe00006fbf0000f53e00003c3f00001c3e0000dabe000080bf0000dc3e00000cbe000033bf00003e3f0000403e0000babe000069bf00000c3f0000003c000007bf0000713f0000d43e000074be008042bf0000393f0000563e00009abe00804ebf0000313f0000463e00009abe00804abf0000393f0000763e000074be008036bf0000513f0000b33e00004a3f0000a83e000004be000015bf0000783f0000063f0000a83d0000b6be00004abf0000483f0000b63e000088bd0000f8be000066bf0000313f0000923e00003cbe008015bf00007bbf0080203f0000743e000016be000007bf008067bf0000393f0000b53e000040bc0000bfbe00003bbf00806a3f0000113f0000623e0000583f0000013f00002c3e000028be0000fcbe000051bf00005d3f00000c3f0000703e000098bd0000c2be00002ebf00007abf00003b3f0000e23e0000203e000004be0000d1be00002fbf008074bf0000473f0080033f0000823e000000bb000082be008000bf00003fbf00807cbf0000473f00800b3f0000a23e0000bc3d0000663f00002e3f0000ee3e0000823e0000403d000020be0000b6be00000dbf00003ebf00006ebf0000633f0000353f0000083f0000b83e0000443e0000e03c000098bd00006ebe0000c6be008009bf00002fbf008053bf000077bf0080663f0000453f0080243f0000053f0000cd3e0000923e0000323e0000883d000018bd0000743f00005b3f0000433f00002c3f0000163f0000013f0000da3e0000b43e0000903e00005c3e00001c3e0000c03d0000203d000040bc000070bd0000d0bd0000a0bc000068bd0000b8bd0000f4bd000014be00002abe00003cbe00004abe000054be00005abe00005cbe00005abe000054be00004abe00003cbe00002abe00007ebf000078bf000071bf000069bf000060bf000056bf00004bbf00003fbf000032bf000024bf000015bf000005bf0000e8be0000c4be00009ebe00006cbe0000103d0000f43d0000543e0000993e0000ca3e0000fd3e0000193f0080343f0000513f00806e3f000073bf008053bf000033bf008011bf0000debe000097be000070bf00004bbf000025bf0000fcbe0000acbe000034be000040bc0000203e0000a83e0000013f00002f3f00005e3f000072bf000041bf00000fbf0000b8be0000b83d0000973e0000013f0080373f00006f3f008058bf00001fbf0000c9be000024be00009c3d0000a23e00800f3f00004f3f008070bf00002fbf0000d9be000062bf00001ebf0000b2be000098bd0000503e0000f83e0000453f000071bf000026bf0000b4be000050bd0000823e0000103f0000603f00004fbf0000fabe0000143e0000f13e00004d3f00805dbf000007bf00003ebe0000243e0080023f00005d3f008047bf0000d6be000058bd0000a23e0080303f00006fbf00800dbf000054bf0000e2be000050bd0000b03e00003e3f00005bbf0000e6be000020bd0000c03e00004b3f000049bf0000b8be0000903d0000013f0000713f00001ebf00004c3e0080253f000067bf0000e5be0000403c0000f33e0000713f008016bf0000e8bd0000bb3e0000593f00802abf000034be0000a33e0000513f00802ebf000046bf000088be00007c3e0000433f000038bf000048be0000aa3e00005d3f00001abf000080bd0000f63e000079bf0000d8be0000083e0000313f00003fbf0000823e0080523f00001bbf0000f0bc00000d3f00805dbf00008ebe0000a13e0000693f0000fbbe0000e83d0080383f00002bbf000058bd0000113f00804fbf000038bf0000b8bd00000b3f000052bf000038be0000ee3e000063bf000070be0000d83e00006bbf000082be0000d43e00006abf000074be0000e23e000060bf00009e3e00807f3f00009ebe0000c73e000069bf000052be0000013f008048bf000088bd0080273f00001fbf0000dc3d0000573f0000d9be0000a23e008070bf00002abf0000b03d0000573f0000cebe0000b83e000060bf0000d8bd00002b3f00000ebf0000683e00007dbf00004cbe0000183f00001cbf0000443e00007f3f0000ba3e008053bf000040bc00804e3f0000bebe0000e93e000037bf0000f43d0000753f00004ebe0000253f008001bf0000b23e00804bbf0000883d00806e3f00001cbf0000863e00005dbf0000803c0000663f00005cbe00002d3f0000dcbe0000f03e000021bf00008e3e000050bf0000d03d00007bbf000070bd00005e3f0000d63e008026bf0000923e008046bf00002c3e008062bf0000883d00807abf0000a0bc0080713f0000b8bd0080613f000014be0080553f00003cbe00804d3f00000ebf0000e03e000011bf0000de3e000010bf0000e43e00000bbf0000f23e000002bf0000043f0000eabe0000133f0000c8be0000263f00009ebe00003d3f0000f23e0000f3be0000153f0000b7be0000353f000066be0000593f00009cbd00007fbf0000b43d000053bf0000893e000023bf0000ed3e0000debe00802c3f000000bf00001d3f00008abe00005a3f0000c0bc000065bf0000743e000020bf0000043f0000aebe00004f3f000020bd000062bf00008e3e00000fbf00001c3f0000073f000099be0000613f0000783d000041bf0000df3e0000bebe0080533f0000e03c008044bf0000e23e0000b1be00005f3f0000bc3d00002fbf00800b3f0000e4be00004a3f0000e03c00003bbf0000043f000070be00007bbf00008e3e0000ecbe00004e3f0000983d000027bf0000203f0000c0bd00004fbf0000f63e0000153f0000fcbd000053bf0000f53e00005cbe008067bf0000d23e00008bbe000073bf0000c13e000096be008075bf0000c23e00008fbe00006fbf0000d53e0000c8be0000773f0000a63e0000a0be000072bf0000da3e00004cbe000052bf0000103f000050bd000029bf00003c3f0000083e0000eebe0000713f0000b43e0000233f0000583d000007bf0080653f0000a63e00007abe00004fbf0080213f0000983d0000f5be0000793f0000db3e0000e8bd008026bf0000513f0000933e0000acbe00005cbf00001f3f0000d83d0000d0be00006abf0000153f0000a83d0000d4be000068bf00001b3f0000f83d0000b8be000056bf0000313f0000643e0000313f00006a3e00006cbe00802fbf00005d3f0000d53e0000e0bc0000efbe000067bf00802a3f0000743e00003ebe00001bbf00807a3f0000113f0000223e000090be00002fbf00006b3f0000063f0000083e000082be000023bf00007c3f00001c3f0000743e000004be0000fcbe00005abf00004b3f0000e23e0000c03d00003f3f0000cf3e0000883d000089be000019bf00806cbf0000413f0000df3e0000f83d000042be0000febe00804cbf0000673f00801b3f0000a23e0000f03c000068be000002bf000049bf0000713f00002c3f0000d03e0000143e0000e8bd0000bcbe00001ebf00005dbf0000653f0000283f0000d83e0000443e000010bd00004d3f0080143f0000ba3e00001a3e000070bd000087be0000eebe008029bf00005bbf0080743f0000453f0080163f0000d23e0000723e0000883d0000ccbd000030be0000aabe0000fabe000024bf00004abf00006fbf00006d3f00004a3f0000283f0000073f0000ce3e0000903e0000283e0000503d000070bd000028be00005b3f0080413f0000293f0080113f0000f63e0000cb3e0000a23e0000763e00002c3e0000cc3d0000103d0000d0bc0000a8bd00000abe00003cbe00006abe0000f0bd000020be000044be000064be000080be00008cbe000096be00009ebe0000a4be0000a8be0000aabe0000aabe0000a8be0000a4be00009ebe000096be0000693f00806e3f0000753f00807c3f00007bbf008071bf000067bf00805bbf00004fbf008041bf000033bf008023bf000013bf008001bf0000debe0000b7be000080bd0000a03c0000d83d0000483e0000943e0000c63e0000fa3e0000183f0000343f0000513f00006f3f000072bf000052bf000031bf00000fbf0000d8be0000773f008064bf00003fbf008018bf0000e2be000091be0000f8bd0000383d00005c3e0000c73e0000113f00803f3f00006f3f008060bf00002fbf0000f9be000000bc0000483e0000ce3e00001d3f0000543f000074bf00003bbf000001bf00008cbe000020bd00004c3e0000e23e0000303f0000703f00004fbf00000dbf00007bbf008037bf0000e6be000036be0000c83d0000c13e0000293f0080723f000043bf0000efbe00002cbe00000a3e0000e23e0080403f00006fbf00801dbf0000403d0000be3e0000333f000078bf000022bf000096be0000503d0000cc3e0000403f000065bf000009bf000030be0000483e0000113f0000713f00002ebf00006dbf00800abf00001cbe0000763e0000233f008076bf00000fbf00001abe0000863e00802d3f000067bf0000f5be000050bd0000c33e0000513f00803ebf0000d03d00000c3f00007f3f00000dbf0000c0bd0000bc3e0000553f000033bf000068be0000803e00003b3f000049bf000098be0000483e0000313f00004fbf00005fbf0000bbbe0000143e0080283f000053bf00009bbe0000643e0080403f000037bf000036be0000ba3e0080683f00000bbf0000203c0000113f00805fbf0000203e0000393f000035bf000008be0000e43e000079bf0000c6be0000503e00004c3f00001bbf000080bb00001a3f00004abf000034be0000e23e000070bf000051bf000042be0000e23e00806cbf000092be0000b73e00007fbf0000b1be00009e3e0080773f0000bebe0000973e0000773f0000b9be0000a23e00807f3f0000583e0000663f0000d2be0000923e00007c3f0000a0be0000ca3e000065bf000038be00000a3f00003dbf000040bc0000383f00000cbf0000443e00006f3f000043bf000060bc00003d3f008001bf0000823e00807bbf00005cbe00800e3f00002bbf0000e43d0000653f0000a3be0000f23e00803bbf0000883d00805e3f0000883e00006dbf0000e8bd0000343f0000f4be0000b23e000053bf0000003c0000583f0000a2be0000073f000020bf0000683e00006bbf000070bd00004e3f000035bf0000263e000077bf0000b4bd00004b3f0000a5be0000113f00800abf0000b63e00803ebf0000243e00806ebf0000a0bc0080653f00003cbe00803d3f0000a43e000040bf00003c3e000061bf0000803d00007ebf000030bd0000693f000008be0000543f000054be0000433f000088be0000363f00009ebe00002d3f"))))
     return lane^
 
 
 def _lane_83() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.small-training-v1.standardscaler.rows65-hash"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.small-training-v1.standardscaler.rows65-hash"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("StandardScaler")
     lane.fit_arrays.append(VerifyArray(String("X"), 0, _shape([Int64(65), Int64(16)]), verify_hex_bytes(String("0000cebe0080363f00002cbe0080743f0000a83d008049bf0000b23e008003bf0000213f000066be00006d3f0000a43d000043bf0000cd3e0000debe00803c3f0000203f00004cbe00007b3f0000283e000026bf00000b3f000086be0000703f0000103e000027bf00000f3f000068be00007e3f00005c3e00000fbf00002c3f0000b2be0080633f0000043e008020bf00001f3f000002be00005fbf0000c73e0000b2be00806b3f0000443e008008bf00003f3f0000f03c00002fbf00801b3f00002e3f0000c0bc000039bf0000153f0000e0bd00004cbf0000053f000024be000056bf0000fc3e000034be000057bf0000003f000020be00004fbf00000b3f000096be00806fbf0000da3e000056be000057bf0080083f0000b8bd008035bf00002d3f0000843d00000bbf00805a3f0000823e0000afbe00006fbf0000f53e00003c3f00001c3e0000dabe000080bf0000dc3e00000cbe000033bf00003e3f0000403e0000babe000069bf00000c3f0000003c000007bf0000713f0000d43e000074be008042bf0000393f0000563e00009abe00804ebf0000313f0000463e00009abe00804abf0000393f0000763e000074be008036bf0000513f0000b33e00004a3f0000a83e000004be000015bf0000783f0000063f0000a83d0000b6be00004abf0000483f0000b63e000088bd0000f8be000066bf0000313f0000923e00003cbe008015bf00007bbf0080203f0000743e000016be000007bf008067bf0000393f0000b53e000040bc0000bfbe00003bbf00806a3f0000113f0000623e0000583f0000013f00002c3e000028be0000fcbe000051bf00005d3f00000c3f0000703e000098bd0000c2be00002ebf00007abf00003b3f0000e23e0000203e000004be0000d1be00002fbf008074bf0000473f0080033f0000823e000000bb000082be008000bf00003fbf00807cbf0000473f00800b3f0000a23e0000bc3d0000663f00002e3f0000ee3e0000823e0000403d000020be0000b6be00000dbf00003ebf00006ebf0000633f0000353f0000083f0000b83e0000443e0000e03c000098bd00006ebe0000c6be008009bf00002fbf008053bf000077bf0080663f0000453f0080243f0000053f0000cd3e0000923e0000323e0000883d000018bd0000743f00005b3f0000433f00002c3f0000163f0000013f0000da3e0000b43e0000903e00005c3e00001c3e0000c03d0000203d000040bc000070bd0000d0bd0000a0bc000068bd0000b8bd0000f4bd000014be00002abe00003cbe00004abe000054be00005abe00005cbe00005abe000054be00004abe00003cbe00002abe00007ebf000078bf000071bf000069bf000060bf000056bf00004bbf00003fbf000032bf000024bf000015bf000005bf0000e8be0000c4be00009ebe00006cbe0000103d0000f43d0000543e0000993e0000ca3e0000fd3e0000193f0080343f0000513f00806e3f000073bf008053bf000033bf008011bf0000debe000097be000070bf00004bbf000025bf0000fcbe0000acbe000034be000040bc0000203e0000a83e0000013f00002f3f00005e3f000072bf000041bf00000fbf0000b8be0000b83d0000973e0000013f0080373f00006f3f008058bf00001fbf0000c9be000024be00009c3d0000a23e00800f3f00004f3f008070bf00002fbf0000d9be000062bf00001ebf0000b2be000098bd0000503e0000f83e0000453f000071bf000026bf0000b4be000050bd0000823e0000103f0000603f00004fbf0000fabe0000143e0000f13e00004d3f00805dbf000007bf00003ebe0000243e0080023f00005d3f008047bf0000d6be000058bd0000a23e0080303f00006fbf00800dbf000054bf0000e2be000050bd0000b03e00003e3f00005bbf0000e6be000020bd0000c03e00004b3f000049bf0000b8be0000903d0000013f0000713f00001ebf00004c3e0080253f000067bf0000e5be0000403c0000f33e0000713f008016bf0000e8bd0000bb3e0000593f00802abf000034be0000a33e0000513f00802ebf000046bf000088be00007c3e0000433f000038bf000048be0000aa3e00005d3f00001abf000080bd0000f63e000079bf0000d8be0000083e0000313f00003fbf0000823e0080523f00001bbf0000f0bc00000d3f00805dbf00008ebe0000a13e0000693f0000fbbe0000e83d0080383f00002bbf000058bd0000113f00804fbf000038bf0000b8bd00000b3f000052bf000038be0000ee3e000063bf000070be0000d83e00006bbf000082be0000d43e00006abf000074be0000e23e000060bf00009e3e00807f3f00009ebe0000c73e000069bf000052be0000013f008048bf000088bd0080273f00001fbf0000dc3d0000573f0000d9be0000a23e008070bf00002abf0000b03d0000573f0000cebe0000b83e000060bf0000d8bd00002b3f00000ebf0000683e00007dbf00004cbe0000183f00001cbf0000443e00007f3f0000ba3e008053bf000040bc00804e3f0000bebe0000e93e000037bf0000f43d0000753f00004ebe0000253f008001bf0000b23e00804bbf0000883d00806e3f00001cbf0000863e00005dbf0000803c0000663f00005cbe00002d3f0000dcbe0000f03e000021bf00008e3e000050bf0000d03d00007bbf000070bd00005e3f0000d63e008026bf0000923e008046bf00002c3e008062bf0000883d00807abf0000a0bc0080713f0000b8bd0080613f000014be0080553f00003cbe00804d3f00000ebf0000e03e000011bf0000de3e000010bf0000e43e00000bbf0000f23e000002bf0000043f0000eabe0000133f0000c8be0000263f00009ebe00003d3f0000f23e0000f3be0000153f0000b7be0000353f000066be0000593f00009cbd00007fbf0000b43d000053bf0000893e000023bf0000ed3e0000debe00802c3f000000bf00001d3f00008abe00005a3f0000c0bc000065bf0000743e000020bf0000043f0000aebe00004f3f000020bd000062bf00008e3e00000fbf00001c3f0000073f000099be0000613f0000783d000041bf0000df3e0000bebe0080533f0000e03c008044bf0000e23e0000b1be00005f3f0000bc3d00002fbf00800b3f0000e4be00004a3f0000e03c00003bbf0000043f000070be00007bbf00008e3e0000ecbe00004e3f0000983d000027bf0000203f0000c0bd00004fbf0000f63e0000153f0000fcbd000053bf0000f53e00005cbe008067bf0000d23e00008bbe000073bf0000c13e000096be008075bf0000c23e00008fbe00006fbf0000d53e0000c8be0000773f0000a63e0000a0be000072bf0000da3e00004cbe000052bf0000103f000050bd000029bf00003c3f0000083e0000eebe0000713f0000b43e0000233f0000583d000007bf0080653f0000a63e00007abe00004fbf0080213f0000983d0000f5be0000793f0000db3e0000e8bd008026bf0000513f0000933e0000acbe00005cbf00001f3f0000d83d0000d0be00006abf0000153f0000a83d0000d4be000068bf00001b3f0000f83d0000b8be000056bf0000313f0000643e0000313f00006a3e00006cbe00802fbf00005d3f0000d53e0000e0bc0000efbe000067bf00802a3f0000743e00003ebe00001bbf00807a3f0000113f0000223e000090be00002fbf00006b3f0000063f0000083e000082be000023bf00007c3f00001c3f0000743e000004be0000fcbe00005abf00004b3f0000e23e0000c03d00003f3f0000cf3e0000883d000089be000019bf00806cbf0000413f0000df3e0000f83d000042be0000febe00804cbf0000673f00801b3f0000a23e0000f03c000068be000002bf000049bf0000713f00002c3f0000d03e0000143e0000e8bd0000bcbe00001ebf00005dbf0000653f0000283f0000d83e0000443e000010bd00004d3f0080143f0000ba3e00001a3e000070bd000087be0000eebe008029bf00005bbf0080743f0000453f0080163f0000d23e0000723e0000883d0000ccbd000030be0000aabe0000fabe000024bf00004abf00006fbf00006d3f00004a3f0000283f0000073f0000ce3e0000903e0000283e0000503d000070bd000028be00005b3f0080413f0000293f0080113f0000f63e0000cb3e0000a23e0000763e00002c3e0000cc3d0000103d0000d0bc0000a8bd00000abe00003cbe00006abe0000f0bd000020be000044be000064be000080be00008cbe000096be00009ebe0000a4be0000a8be0000aabe0000aabe0000a8be0000a4be00009ebe000096be0000693f00806e3f0000753f00807c3f00007bbf008071bf000067bf00805bbf00004fbf008041bf000033bf008023bf000013bf008001bf0000debe0000b7be000080bd0000a03c0000d83d0000483e0000943e0000c63e0000fa3e0000183f0000343f0000513f00006f3f000072bf000052bf000031bf00000fbf0000d8be0000773f008064bf00003fbf008018bf0000e2be000091be0000f8bd0000383d00005c3e0000c73e0000113f00803f3f00006f3f008060bf00002fbf0000f9be000000bc0000483e0000ce3e00001d3f0000543f000074bf00003bbf000001bf00008cbe000020bd00004c3e0000e23e0000303f0000703f00004fbf00000dbf00007bbf008037bf0000e6be000036be0000c83d0000c13e0000293f0080723f000043bf0000efbe00002cbe00000a3e0000e23e0080403f00006fbf00801dbf0000403d0000be3e0000333f000078bf000022bf000096be0000503d0000cc3e0000403f000065bf000009bf000030be0000483e0000113f0000713f00002ebf00006dbf00800abf00001cbe0000763e0000233f008076bf00000fbf00001abe0000863e00802d3f000067bf0000f5be000050bd0000c33e0000513f00803ebf0000d03d00000c3f00007f3f00000dbf0000c0bd0000bc3e0000553f000033bf000068be0000803e00003b3f000049bf000098be0000483e0000313f00004fbf00005fbf0000bbbe0000143e0080283f000053bf00009bbe0000643e0080403f000037bf000036be0000ba3e0080683f00000bbf0000203c0000113f00805fbf0000203e0000393f000035bf000008be0000e43e000079bf0000c6be0000503e00004c3f00001bbf000080bb00001a3f00004abf000034be0000e23e000070bf000051bf000042be0000e23e00806cbf000092be0000b73e00007fbf0000b1be00009e3e0080773f0000bebe0000973e0000773f0000b9be0000a23e00807f3f0000583e0000663f0000d2be0000923e00007c3f0000a0be0000ca3e000065bf000038be00000a3f00003dbf000040bc0000383f00000cbf0000443e00006f3f000043bf000060bc00003d3f008001bf0000823e00807bbf00005cbe00800e3f00002bbf0000e43d0000653f0000a3be0000f23e00803bbf0000883d00805e3f0000883e00006dbf0000e8bd0000343f0000f4be0000b23e000053bf0000003c0000583f0000a2be0000073f000020bf0000683e00006bbf000070bd00004e3f000035bf0000263e000077bf0000b4bd00004b3f0000a5be0000113f00800abf0000b63e00803ebf0000243e00806ebf0000a0bc0080653f00003cbe00803d3f0000a43e000040bf00003c3e000061bf0000803d00007ebf000030bd0000693f000008be0000543f000054be0000433f000088be0000363f00009ebe00002d3f000027bf0000ad3e00002bbf0000a93e00002bbf0000ad3e000027bf0000b93e00001fbf0000cd3e000013bf0000e93e000003bf0080063f0000debe00801c3f"))))
     return lane^
 
 
 def _lane_84() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.small-training-v1.standardscaler.rows255-hash"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.small-training-v1.standardscaler.rows255-hash"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("StandardScaler")
     lane.fit_arrays.append(VerifyArray(String("X"), 0, _shape([Int64(255), Int64(4)]), verify_hex_bytes(String("0000cebe0080363f00002cbe0080743f0000203f00004cbe00007b3f0000283e0000b2be0080633f0000043e008020bf00002e3f0000c0bc000039bf0000153f000096be00806fbf0000da3e000056be00003c3f00001c3e0000dabe000080bf000074be008042bf0000393f0000563e00004a3f0000a83e000004be000015bf00003cbe008015bf00007bbf0080203f0000583f0000013f00002c3e000028be000004be0000d1be00002fbf008074bf0000663f00002e3f0000ee3e0000823e000098bd00006ebe0000c6be008009bf0000743f00005b3f0000433f00002c3f0000a0bc000068bd0000b8bd0000f4bd00007ebf000078bf000071bf000069bf0000103d0000f43d0000543e0000993e000070bf00004bbf000025bf0000fcbe0000b83d0000973e0000013f0080373f000062bf00001ebf0000b2be000098bd0000143e0000f13e00004d3f00805dbf000054bf0000e2be000050bd0000b03e00004c3e0080253f000067bf0000e5be000046bf000088be00007c3e0000433f0000823e0080523f00001bbf0000f0bc000038bf0000b8bd00000b3f000052bf00009e3e00807f3f00009ebe0000c73e00002abf0000b03d0000573f0000cebe0000ba3e008053bf000040bc00804e3f00001cbf0000863e00005dbf0000803c0000d63e008026bf0000923e008046bf00000ebf0000e03e000011bf0000de3e0000f23e0000f3be0000153f0000b7be000000bf00001d3f00008abe00005a3f0000073f000099be0000613f0000783d0000e4be00004a3f0000e03c00003bbf0000153f0000fcbd000053bf0000f53e0000c8be0000773f0000a63e0000a0be0000233f0000583d000007bf0080653f0000acbe00005cbf00001f3f0000d83d0000313f00006a3e00006cbe00802fbf000090be00002fbf00006b3f0000063f00003f3f0000cf3e0000883d000089be000068be000002bf000049bf0000713f00004d3f0080143f0000ba3e00001a3e000030be0000aabe0000fabe000024bf00005b3f0080413f0000293f0080113f0000f0bd000020be000044be000064be0000693f00806e3f0000753f00807c3f000080bd0000a03c0000d83d0000483e0000773f008064bf00003fbf008018bf000000bc0000483e0000ce3e00001d3f00007bbf008037bf0000e6be000036be0000403d0000be3e0000333f000078bf00006dbf00800abf00001cbe0000763e0000d03d00000c3f00007f3f00000dbf00005fbf0000bbbe0000143e0080283f0000203e0000393f000035bf000008be000051bf000042be0000e23e00806cbf0000583e0000663f0000d2be0000923e000043bf000060bc00003d3f008001bf0000883e00006dbf0000e8bd0000343f000035bf0000263e000077bf0000b4bd0000a43e000040bf00003c3e000061bf000027bf0000ad3e00002bbf0000a93e0000c03e000013bf0000f63e0000ecbe000019bf0080033f0000bebe00803f3f0000dc3e0000ccbe0000473f000030bd00000bbf0080303f000098bd008055bf0000f83e000064be00006dbf0000c03e0000fabe00805d3f0000643e0000d5be00000a3f000040bd000021bf00004b3f0000debe008075bf0000053f0000003b0000183f0000043e0000aabe00004abf0000c2be008048bf0000513f0000d73e0000263f00009c3e000010bd0000bebe0000a6be00801bbf000063bf0080563f0000343f0000f63e0000863e0000403d00008abe0000ddbe000017bf00803ebf0000423f0000283f00000f3f0000ee3e00005cbe000083be000096be0000a7be0000503f0000553f00005b3f0000623f000024be0000a4bd0000803b0000bc3d00005e3f00007ebf000059bf000033bf0000d8bd0000c43d00009a3e0080023f00006c3f000051bf00000dbf000090be000050bd00008b3e0000193f00806d3f00007a3f000024bf000082be00000c3e0000803b0000e53e0000653f008027bf000078bf0000eebe0000303d00000e3f0000703d00801f3f00004fbf000072be00006abf000094be0000ae3e0000793f0000e83d00804c3f000003bf00003a3e00005cbf0000e8bd0000233f00001cbf00002c3e0080793f00005cbe0080193f00004ebf0000803d00006f3f000044be0000643e008059bf0000a83d00807bbf000040bf0000743e000045bf0000683e00008e3e00802cbf0000c23e008010bf000032bf0000d43e0000f2be0000253f0000aa3e0000ffbe00002d3f000016be000024bf0000173f000034be000070bf0000c63e0000a5be0000793f00008b3e000016bf0000443f0000f83d000005bf0000e23e000016be00003bbf0080303f000008bf0000713f0000d63e0000d0bd0000fe3e0000f03c0000debe008064bf0000f4be000062bf0000373f0000a23e00000d3f0000523e00000cbe0000f3be0000d8be000035bf00007dbf00003c3f00001b3f0000c33e0000243e000068bd0000bcbe000008bf000031bf000059bf0000293f00800e3f0000ea3e0000b93e0000a0be0000b6be0000cabe0000dcbe0000373f00803b3f0000413f0080473f000084be000038be0000c8bd000040bc0000453f0080683f000073bf00804dbf000050be000080bb00004c3e0000d03e0000533f00806abf000027bf0000c5be000018be0000303e0000fe3e0000533f0000613f00803dbf0000b6be0000083d0000c0bd0000b23e00004b3f000042bf00006f3f008010bf000070bd0000e73e000020bd0000063f000069bf0000aebe00007d3f0000c7be0000743e00805e3f0000803c0000333f00001dbf0000a03d000075bf00005abe0000093f008036bf0000903d0000603f0000a2be0000fe3e000067bf000018bd0000553f000097be0000003e000073bf0000a0bc00006a3f000059bf00000e3e00005fbf0000fc3d0000383e000046bf00008e3e00002bbf00004bbf0000a13e000013bf00800a3f0000703e000019bf0000133f000080be00003dbf0000fb3e00008ebe0080753f0000943e0000d8be00005f3f00002c3e00002fbf00802a3f0000a03c00801fbf0000b03e00007cbe000055bf0000163f000021bf0080573f0000a23e000052be0000cc3e000090bd000009bf00007fbf000013bf00807bbf00001d3f00005a3e0000e83e0000d83d000074be000014bf000005bf00804ebf0000693f0080213f0000023f0000903e0000703d000024be0000eebe008021bf00004bbf008073bf0000103f0000ea3e0000b63e0000843e0000d2be0000e9be0000febe008008bf00001e3f0000223f0000273f00002d3f0000b6be00008fbe00004cbe0000ecbd00002c3f00004f3f0000733f000068bf00009abe0000d4bd0000c83d00009b3e00003a3f00007c3f000041bf0000fabe00007cbe0000943d0000ca3e0080383f0000483f000057bf0000eabe000090bd000044be00007e3e0000313f00805cbf0000563f00002abf000024be0000b23e00000cbe0000d93e00007d3f0000e3be0000643f0000fabe00000c3e0000443f0000a8bd0080193f000037bf0000d0bc0000723f0000a0be0000de3e000051bf0000e0bc0080463f0000d6be0000c93e000080bf00000cbe00003b3f0000ccbe0000e03c0080733f0000f8bd00804f3f000072bf0000203d000079bf0000a03c0000a83d00805fbf0000343e008045bf000064bf00005c3e00002dbf0000e03e00000c3e008032bf0000f23e0000b5be000056bf0000c83e0000c2be00005b3f0000443e008005bf0000453f0000843d000048bf0000113f0000a8bd00003abf00007c3e0000b1be00006fbf0000f73e00003abf00003e3f00005c3e00009ebe00009a3e00002ebe000023bf0080663f00002cbf00006b3f0000033f0000e03d0000b63e0000c03b0000aebe00802ebf00001ebf000068bf00004f3f0000073f0000d23e00003a3e000030bd000087be000010bf00003bbf000065bf0000723f0000ee3e0000b73e0000823e00001e3e000002bf00000ebf000019bf000023bf0000053f0080083f00000d3f0080123f0000e8be0000c2be00009abe000060be0000133f0080353f0000593f00807d3f0000ccbe000050be000080bb00004c3e0000213f0080623f00005bbf008017bf0000b0be0000e0bc0000963e00001e3f00002f3f008070bf00000fbf000032be000094be0000183e0000173f000077bf00003d3f008043bf000086be00007a3e000070be0000a63e0000633f00000cbf00004b3f008016bf0000103d0080293f000038be0000003f000051bf000004be0000593f0000d3be0000aa3e00806bbf000000be00002d3f000005bf0000943e0000673f000072be0000213f008000bf000090bd00005a3f000064be0000353f0000753f000078bd00006d3f0000acbd000080bc000079bf0000983d000060bf00007dbf0000ec3d000047bf0000ab3e0000203d00004cbf0000be3e0000eabe00006fbf0000953e0000f6be0080403f0000c03d00001fbf00002b3f000020bd000061bf0000ef3e00003cbe008054bf0000183e0000e4be0000773f0000c23e000053bf0080243f0000e83d0000d3be0000503e00008abe00003dbf00004c3f000045bf0080513f0000d23e0000c03b0000843e0000c0bd0000e2be000049bf000037bf00807e3f0000353f0000d93e0000a03e0000a83d000014be0000bcbe000029bf008054bf00007fbf0080573f0000bc3e0000843e00001c3e0000503d00001bbf008027bf000033bf00803dbf0000d83e0000de3e0000e63e0000f03e00000dbf0000f5be0000cebe0000a5be0000f43e00001c3f00003f3f0000633f0000febe00009bbe0000d8bd0000c43d0000083f0000493f000075bf000032bf0000e2be000002be0000443e0080033f0000163f0000763f000029bf00008ebe0000c6be0000483d0000fa3e00806e3f0000243f00005dbf0000babe0000103e0000aabe0000663e0000493f008026bf0000323f000030bf000088bd00000f3f00008ebe0000cd3e00006bbf00006ebe0000403f000003bf00006c3e00007a3f000064be0080133f00001fbf00003e3e00004e3f0000acbe0000073f00001bbf00002cbe0080403f0000a6be00801a3f00005c3f000024be0000533f000040be0000e8bd00806d3f0000e0bc00807abf00006a3f0000803c000061bf00006c3e000070bd008065bf00008a3e00800fbf0000783f0000443e000015bf0000263f000080bb008038bf0000113f000012be00007abf0000bc3e000092be00006fbf0000503d00800bbf00005d3f00008d3e00006cbf00000b3f0000403c000004bf0000d83d0000bdbe000057bf0080313f00005ebf0000383f00009e3e0000c8bd0000243e000046be00000bbf008063bf000050bf0000653f00001b3f0000a43e00005c3e000090bc00007cbe0000f1be000042bf00006ebf0000673f00003d3f00008a3e0000223e0000503d000058bd000034bf000041bf00004dbf000058bf0000a63e0000ab3e0000b23e0000bb3e000026bf000014bf000001bf0000dabe0000c23e0080023f0000253f0080483f000018bf0000cebe000054be000000bc0000de3e00802f3f0000713f00804cbf00000abf000068be0000b83d0000d23e0000fa3e00805c3f000043bf0000c3be0000f8be000050bd0000c63e0000543f00000b3f008076bf0000eebe0000183d"))))
     return lane^
 
 
 def _lane_85() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.small-training-v1.standardscaler.rows256-hash"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.small-training-v1.standardscaler.rows256-hash"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("StandardScaler")
     lane.fit_arrays.append(VerifyArray(String("X"), 0, _shape([Int64(256), Int64(4)]), verify_hex_bytes(String("0000cebe0080363f00002cbe0080743f0000203f00004cbe00007b3f0000283e0000b2be0080633f0000043e008020bf00002e3f0000c0bc000039bf0000153f000096be00806fbf0000da3e000056be00003c3f00001c3e0000dabe000080bf000074be008042bf0000393f0000563e00004a3f0000a83e000004be000015bf00003cbe008015bf00007bbf0080203f0000583f0000013f00002c3e000028be000004be0000d1be00002fbf008074bf0000663f00002e3f0000ee3e0000823e000098bd00006ebe0000c6be008009bf0000743f00005b3f0000433f00002c3f0000a0bc000068bd0000b8bd0000f4bd00007ebf000078bf000071bf000069bf0000103d0000f43d0000543e0000993e000070bf00004bbf000025bf0000fcbe0000b83d0000973e0000013f0080373f000062bf00001ebf0000b2be000098bd0000143e0000f13e00004d3f00805dbf000054bf0000e2be000050bd0000b03e00004c3e0080253f000067bf0000e5be000046bf000088be00007c3e0000433f0000823e0080523f00001bbf0000f0bc000038bf0000b8bd00000b3f000052bf00009e3e00807f3f00009ebe0000c73e00002abf0000b03d0000573f0000cebe0000ba3e008053bf000040bc00804e3f00001cbf0000863e00005dbf0000803c0000d63e008026bf0000923e008046bf00000ebf0000e03e000011bf0000de3e0000f23e0000f3be0000153f0000b7be000000bf00001d3f00008abe00005a3f0000073f000099be0000613f0000783d0000e4be00004a3f0000e03c00003bbf0000153f0000fcbd000053bf0000f53e0000c8be0000773f0000a63e0000a0be0000233f0000583d000007bf0080653f0000acbe00005cbf00001f3f0000d83d0000313f00006a3e00006cbe00802fbf000090be00002fbf00006b3f0000063f00003f3f0000cf3e0000883d000089be000068be000002bf000049bf0000713f00004d3f0080143f0000ba3e00001a3e000030be0000aabe0000fabe000024bf00005b3f0080413f0000293f0080113f0000f0bd000020be000044be000064be0000693f00806e3f0000753f00807c3f000080bd0000a03c0000d83d0000483e0000773f008064bf00003fbf008018bf000000bc0000483e0000ce3e00001d3f00007bbf008037bf0000e6be000036be0000403d0000be3e0000333f000078bf00006dbf00800abf00001cbe0000763e0000d03d00000c3f00007f3f00000dbf00005fbf0000bbbe0000143e0080283f0000203e0000393f000035bf000008be000051bf000042be0000e23e00806cbf0000583e0000663f0000d2be0000923e000043bf000060bc00003d3f008001bf0000883e00006dbf0000e8bd0000343f000035bf0000263e000077bf0000b4bd0000a43e000040bf00003c3e000061bf000027bf0000ad3e00002bbf0000a93e0000c03e000013bf0000f63e0000ecbe000019bf0080033f0000bebe00803f3f0000dc3e0000ccbe0000473f000030bd00000bbf0080303f000098bd008055bf0000f83e000064be00006dbf0000c03e0000fabe00805d3f0000643e0000d5be00000a3f000040bd000021bf00004b3f0000debe008075bf0000053f0000003b0000183f0000043e0000aabe00004abf0000c2be008048bf0000513f0000d73e0000263f00009c3e000010bd0000bebe0000a6be00801bbf000063bf0080563f0000343f0000f63e0000863e0000403d00008abe0000ddbe000017bf00803ebf0000423f0000283f00000f3f0000ee3e00005cbe000083be000096be0000a7be0000503f0000553f00005b3f0000623f000024be0000a4bd0000803b0000bc3d00005e3f00007ebf000059bf000033bf0000d8bd0000c43d00009a3e0080023f00006c3f000051bf00000dbf000090be000050bd00008b3e0000193f00806d3f00007a3f000024bf000082be00000c3e0000803b0000e53e0000653f008027bf000078bf0000eebe0000303d00000e3f0000703d00801f3f00004fbf000072be00006abf000094be0000ae3e0000793f0000e83d00804c3f000003bf00003a3e00005cbf0000e8bd0000233f00001cbf00002c3e0080793f00005cbe0080193f00004ebf0000803d00006f3f000044be0000643e008059bf0000a83d00807bbf000040bf0000743e000045bf0000683e00008e3e00802cbf0000c23e008010bf000032bf0000d43e0000f2be0000253f0000aa3e0000ffbe00002d3f000016be000024bf0000173f000034be000070bf0000c63e0000a5be0000793f00008b3e000016bf0000443f0000f83d000005bf0000e23e000016be00003bbf0080303f000008bf0000713f0000d63e0000d0bd0000fe3e0000f03c0000debe008064bf0000f4be000062bf0000373f0000a23e00000d3f0000523e00000cbe0000f3be0000d8be000035bf00007dbf00003c3f00001b3f0000c33e0000243e000068bd0000bcbe000008bf000031bf000059bf0000293f00800e3f0000ea3e0000b93e0000a0be0000b6be0000cabe0000dcbe0000373f00803b3f0000413f0080473f000084be000038be0000c8bd000040bc0000453f0080683f000073bf00804dbf000050be000080bb00004c3e0000d03e0000533f00806abf000027bf0000c5be000018be0000303e0000fe3e0000533f0000613f00803dbf0000b6be0000083d0000c0bd0000b23e00004b3f000042bf00006f3f008010bf000070bd0000e73e000020bd0000063f000069bf0000aebe00007d3f0000c7be0000743e00805e3f0000803c0000333f00001dbf0000a03d000075bf00005abe0000093f008036bf0000903d0000603f0000a2be0000fe3e000067bf000018bd0000553f000097be0000003e000073bf0000a0bc00006a3f000059bf00000e3e00005fbf0000fc3d0000383e000046bf00008e3e00002bbf00004bbf0000a13e000013bf00800a3f0000703e000019bf0000133f000080be00003dbf0000fb3e00008ebe0080753f0000943e0000d8be00005f3f00002c3e00002fbf00802a3f0000a03c00801fbf0000b03e00007cbe000055bf0000163f000021bf0080573f0000a23e000052be0000cc3e000090bd000009bf00007fbf000013bf00807bbf00001d3f00005a3e0000e83e0000d83d000074be000014bf000005bf00804ebf0000693f0080213f0000023f0000903e0000703d000024be0000eebe008021bf00004bbf008073bf0000103f0000ea3e0000b63e0000843e0000d2be0000e9be0000febe008008bf00001e3f0000223f0000273f00002d3f0000b6be00008fbe00004cbe0000ecbd00002c3f00004f3f0000733f000068bf00009abe0000d4bd0000c83d00009b3e00003a3f00007c3f000041bf0000fabe00007cbe0000943d0000ca3e0080383f0000483f000057bf0000eabe000090bd000044be00007e3e0000313f00805cbf0000563f00002abf000024be0000b23e00000cbe0000d93e00007d3f0000e3be0000643f0000fabe00000c3e0000443f0000a8bd0080193f000037bf0000d0bc0000723f0000a0be0000de3e000051bf0000e0bc0080463f0000d6be0000c93e000080bf00000cbe00003b3f0000ccbe0000e03c0080733f0000f8bd00804f3f000072bf0000203d000079bf0000a03c0000a83d00805fbf0000343e008045bf000064bf00005c3e00002dbf0000e03e00000c3e008032bf0000f23e0000b5be000056bf0000c83e0000c2be00005b3f0000443e008005bf0000453f0000843d000048bf0000113f0000a8bd00003abf00007c3e0000b1be00006fbf0000f73e00003abf00003e3f00005c3e00009ebe00009a3e00002ebe000023bf0080663f00002cbf00006b3f0000033f0000e03d0000b63e0000c03b0000aebe00802ebf00001ebf000068bf00004f3f0000073f0000d23e00003a3e000030bd000087be000010bf00003bbf000065bf0000723f0000ee3e0000b73e0000823e00001e3e000002bf00000ebf000019bf000023bf0000053f0080083f00000d3f0080123f0000e8be0000c2be00009abe000060be0000133f0080353f0000593f00807d3f0000ccbe000050be000080bb00004c3e0000213f0080623f00005bbf008017bf0000b0be0000e0bc0000963e00001e3f00002f3f008070bf00000fbf000032be000094be0000183e0000173f000077bf00003d3f008043bf000086be00007a3e000070be0000a63e0000633f00000cbf00004b3f008016bf0000103d0080293f000038be0000003f000051bf000004be0000593f0000d3be0000aa3e00806bbf000000be00002d3f000005bf0000943e0000673f000072be0000213f008000bf000090bd00005a3f000064be0000353f0000753f000078bd00006d3f0000acbd000080bc000079bf0000983d000060bf00007dbf0000ec3d000047bf0000ab3e0000203d00004cbf0000be3e0000eabe00006fbf0000953e0000f6be0080403f0000c03d00001fbf00002b3f000020bd000061bf0000ef3e00003cbe008054bf0000183e0000e4be0000773f0000c23e000053bf0080243f0000e83d0000d3be0000503e00008abe00003dbf00004c3f000045bf0080513f0000d23e0000c03b0000843e0000c0bd0000e2be000049bf000037bf00807e3f0000353f0000d93e0000a03e0000a83d000014be0000bcbe000029bf008054bf00007fbf0080573f0000bc3e0000843e00001c3e0000503d00001bbf008027bf000033bf00803dbf0000d83e0000de3e0000e63e0000f03e00000dbf0000f5be0000cebe0000a5be0000f43e00001c3f00003f3f0000633f0000febe00009bbe0000d8bd0000c43d0000083f0000493f000075bf000032bf0000e2be000002be0000443e0080033f0000163f0000763f000029bf00008ebe0000c6be0000483d0000fa3e00806e3f0000243f00005dbf0000babe0000103e0000aabe0000663e0000493f008026bf0000323f000030bf000088bd00000f3f00008ebe0000cd3e00006bbf00006ebe0000403f000003bf00006c3e00007a3f000064be0080133f00001fbf00003e3e00004e3f0000acbe0000073f00001bbf00002cbe0080403f0000a6be00801a3f00005c3f000024be0000533f000040be0000e8bd00806d3f0000e0bc00807abf00006a3f0000803c000061bf00006c3e000070bd008065bf00008a3e00800fbf0000783f0000443e000015bf0000263f000080bb008038bf0000113f000012be00007abf0000bc3e000092be00006fbf0000503d00800bbf00005d3f00008d3e00006cbf00000b3f0000403c000004bf0000d83d0000bdbe000057bf0080313f00005ebf0000383f00009e3e0000c8bd0000243e000046be00000bbf008063bf000050bf0000653f00001b3f0000a43e00005c3e000090bc00007cbe0000f1be000042bf00006ebf0000673f00003d3f00008a3e0000223e0000503d000058bd000034bf000041bf00004dbf000058bf0000a63e0000ab3e0000b23e0000bb3e000026bf000014bf000001bf0000dabe0000c23e0080023f0000253f0080483f000018bf0000cebe000054be000000bc0000de3e00802f3f0000713f00804cbf00000abf000068be0000b83d0000d23e0000fa3e00805c3f000043bf0000c3be0000f8be000050bd0000c63e0000543f00000b3f008076bf0000eebe0000183d0000dcbe0000003e00002f3f000041bf"))))
     return lane^
 
 
 def _lane_86() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.small-training-v1.standardscaler.rows257-hash"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.small-training-v1.standardscaler.rows257-hash"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("StandardScaler")
     lane.fit_arrays.append(VerifyArray(String("X"), 0, _shape([Int64(257), Int64(4)]), verify_hex_bytes(String("0000cebe0080363f00002cbe0080743f0000203f00004cbe00007b3f0000283e0000b2be0080633f0000043e008020bf00002e3f0000c0bc000039bf0000153f000096be00806fbf0000da3e000056be00003c3f00001c3e0000dabe000080bf000074be008042bf0000393f0000563e00004a3f0000a83e000004be000015bf00003cbe008015bf00007bbf0080203f0000583f0000013f00002c3e000028be000004be0000d1be00002fbf008074bf0000663f00002e3f0000ee3e0000823e000098bd00006ebe0000c6be008009bf0000743f00005b3f0000433f00002c3f0000a0bc000068bd0000b8bd0000f4bd00007ebf000078bf000071bf000069bf0000103d0000f43d0000543e0000993e000070bf00004bbf000025bf0000fcbe0000b83d0000973e0000013f0080373f000062bf00001ebf0000b2be000098bd0000143e0000f13e00004d3f00805dbf000054bf0000e2be000050bd0000b03e00004c3e0080253f000067bf0000e5be000046bf000088be00007c3e0000433f0000823e0080523f00001bbf0000f0bc000038bf0000b8bd00000b3f000052bf00009e3e00807f3f00009ebe0000c73e00002abf0000b03d0000573f0000cebe0000ba3e008053bf000040bc00804e3f00001cbf0000863e00005dbf0000803c0000d63e008026bf0000923e008046bf00000ebf0000e03e000011bf0000de3e0000f23e0000f3be0000153f0000b7be000000bf00001d3f00008abe00005a3f0000073f000099be0000613f0000783d0000e4be00004a3f0000e03c00003bbf0000153f0000fcbd000053bf0000f53e0000c8be0000773f0000a63e0000a0be0000233f0000583d000007bf0080653f0000acbe00005cbf00001f3f0000d83d0000313f00006a3e00006cbe00802fbf000090be00002fbf00006b3f0000063f00003f3f0000cf3e0000883d000089be000068be000002bf000049bf0000713f00004d3f0080143f0000ba3e00001a3e000030be0000aabe0000fabe000024bf00005b3f0080413f0000293f0080113f0000f0bd000020be000044be000064be0000693f00806e3f0000753f00807c3f000080bd0000a03c0000d83d0000483e0000773f008064bf00003fbf008018bf000000bc0000483e0000ce3e00001d3f00007bbf008037bf0000e6be000036be0000403d0000be3e0000333f000078bf00006dbf00800abf00001cbe0000763e0000d03d00000c3f00007f3f00000dbf00005fbf0000bbbe0000143e0080283f0000203e0000393f000035bf000008be000051bf000042be0000e23e00806cbf0000583e0000663f0000d2be0000923e000043bf000060bc00003d3f008001bf0000883e00006dbf0000e8bd0000343f000035bf0000263e000077bf0000b4bd0000a43e000040bf00003c3e000061bf000027bf0000ad3e00002bbf0000a93e0000c03e000013bf0000f63e0000ecbe000019bf0080033f0000bebe00803f3f0000dc3e0000ccbe0000473f000030bd00000bbf0080303f000098bd008055bf0000f83e000064be00006dbf0000c03e0000fabe00805d3f0000643e0000d5be00000a3f000040bd000021bf00004b3f0000debe008075bf0000053f0000003b0000183f0000043e0000aabe00004abf0000c2be008048bf0000513f0000d73e0000263f00009c3e000010bd0000bebe0000a6be00801bbf000063bf0080563f0000343f0000f63e0000863e0000403d00008abe0000ddbe000017bf00803ebf0000423f0000283f00000f3f0000ee3e00005cbe000083be000096be0000a7be0000503f0000553f00005b3f0000623f000024be0000a4bd0000803b0000bc3d00005e3f00007ebf000059bf000033bf0000d8bd0000c43d00009a3e0080023f00006c3f000051bf00000dbf000090be000050bd00008b3e0000193f00806d3f00007a3f000024bf000082be00000c3e0000803b0000e53e0000653f008027bf000078bf0000eebe0000303d00000e3f0000703d00801f3f00004fbf000072be00006abf000094be0000ae3e0000793f0000e83d00804c3f000003bf00003a3e00005cbf0000e8bd0000233f00001cbf00002c3e0080793f00005cbe0080193f00004ebf0000803d00006f3f000044be0000643e008059bf0000a83d00807bbf000040bf0000743e000045bf0000683e00008e3e00802cbf0000c23e008010bf000032bf0000d43e0000f2be0000253f0000aa3e0000ffbe00002d3f000016be000024bf0000173f000034be000070bf0000c63e0000a5be0000793f00008b3e000016bf0000443f0000f83d000005bf0000e23e000016be00003bbf0080303f000008bf0000713f0000d63e0000d0bd0000fe3e0000f03c0000debe008064bf0000f4be000062bf0000373f0000a23e00000d3f0000523e00000cbe0000f3be0000d8be000035bf00007dbf00003c3f00001b3f0000c33e0000243e000068bd0000bcbe000008bf000031bf000059bf0000293f00800e3f0000ea3e0000b93e0000a0be0000b6be0000cabe0000dcbe0000373f00803b3f0000413f0080473f000084be000038be0000c8bd000040bc0000453f0080683f000073bf00804dbf000050be000080bb00004c3e0000d03e0000533f00806abf000027bf0000c5be000018be0000303e0000fe3e0000533f0000613f00803dbf0000b6be0000083d0000c0bd0000b23e00004b3f000042bf00006f3f008010bf000070bd0000e73e000020bd0000063f000069bf0000aebe00007d3f0000c7be0000743e00805e3f0000803c0000333f00001dbf0000a03d000075bf00005abe0000093f008036bf0000903d0000603f0000a2be0000fe3e000067bf000018bd0000553f000097be0000003e000073bf0000a0bc00006a3f000059bf00000e3e00005fbf0000fc3d0000383e000046bf00008e3e00002bbf00004bbf0000a13e000013bf00800a3f0000703e000019bf0000133f000080be00003dbf0000fb3e00008ebe0080753f0000943e0000d8be00005f3f00002c3e00002fbf00802a3f0000a03c00801fbf0000b03e00007cbe000055bf0000163f000021bf0080573f0000a23e000052be0000cc3e000090bd000009bf00007fbf000013bf00807bbf00001d3f00005a3e0000e83e0000d83d000074be000014bf000005bf00804ebf0000693f0080213f0000023f0000903e0000703d000024be0000eebe008021bf00004bbf008073bf0000103f0000ea3e0000b63e0000843e0000d2be0000e9be0000febe008008bf00001e3f0000223f0000273f00002d3f0000b6be00008fbe00004cbe0000ecbd00002c3f00004f3f0000733f000068bf00009abe0000d4bd0000c83d00009b3e00003a3f00007c3f000041bf0000fabe00007cbe0000943d0000ca3e0080383f0000483f000057bf0000eabe000090bd000044be00007e3e0000313f00805cbf0000563f00002abf000024be0000b23e00000cbe0000d93e00007d3f0000e3be0000643f0000fabe00000c3e0000443f0000a8bd0080193f000037bf0000d0bc0000723f0000a0be0000de3e000051bf0000e0bc0080463f0000d6be0000c93e000080bf00000cbe00003b3f0000ccbe0000e03c0080733f0000f8bd00804f3f000072bf0000203d000079bf0000a03c0000a83d00805fbf0000343e008045bf000064bf00005c3e00002dbf0000e03e00000c3e008032bf0000f23e0000b5be000056bf0000c83e0000c2be00005b3f0000443e008005bf0000453f0000843d000048bf0000113f0000a8bd00003abf00007c3e0000b1be00006fbf0000f73e00003abf00003e3f00005c3e00009ebe00009a3e00002ebe000023bf0080663f00002cbf00006b3f0000033f0000e03d0000b63e0000c03b0000aebe00802ebf00001ebf000068bf00004f3f0000073f0000d23e00003a3e000030bd000087be000010bf00003bbf000065bf0000723f0000ee3e0000b73e0000823e00001e3e000002bf00000ebf000019bf000023bf0000053f0080083f00000d3f0080123f0000e8be0000c2be00009abe000060be0000133f0080353f0000593f00807d3f0000ccbe000050be000080bb00004c3e0000213f0080623f00005bbf008017bf0000b0be0000e0bc0000963e00001e3f00002f3f008070bf00000fbf000032be000094be0000183e0000173f000077bf00003d3f008043bf000086be00007a3e000070be0000a63e0000633f00000cbf00004b3f008016bf0000103d0080293f000038be0000003f000051bf000004be0000593f0000d3be0000aa3e00806bbf000000be00002d3f000005bf0000943e0000673f000072be0000213f008000bf000090bd00005a3f000064be0000353f0000753f000078bd00006d3f0000acbd000080bc000079bf0000983d000060bf00007dbf0000ec3d000047bf0000ab3e0000203d00004cbf0000be3e0000eabe00006fbf0000953e0000f6be0080403f0000c03d00001fbf00002b3f000020bd000061bf0000ef3e00003cbe008054bf0000183e0000e4be0000773f0000c23e000053bf0080243f0000e83d0000d3be0000503e00008abe00003dbf00004c3f000045bf0080513f0000d23e0000c03b0000843e0000c0bd0000e2be000049bf000037bf00807e3f0000353f0000d93e0000a03e0000a83d000014be0000bcbe000029bf008054bf00007fbf0080573f0000bc3e0000843e00001c3e0000503d00001bbf008027bf000033bf00803dbf0000d83e0000de3e0000e63e0000f03e00000dbf0000f5be0000cebe0000a5be0000f43e00001c3f00003f3f0000633f0000febe00009bbe0000d8bd0000c43d0000083f0000493f000075bf000032bf0000e2be000002be0000443e0080033f0000163f0000763f000029bf00008ebe0000c6be0000483d0000fa3e00806e3f0000243f00005dbf0000babe0000103e0000aabe0000663e0000493f008026bf0000323f000030bf000088bd00000f3f00008ebe0000cd3e00006bbf00006ebe0000403f000003bf00006c3e00007a3f000064be0080133f00001fbf00003e3e00004e3f0000acbe0000073f00001bbf00002cbe0080403f0000a6be00801a3f00005c3f000024be0000533f000040be0000e8bd00806d3f0000e0bc00807abf00006a3f0000803c000061bf00006c3e000070bd008065bf00008a3e00800fbf0000783f0000443e000015bf0000263f000080bb008038bf0000113f000012be00007abf0000bc3e000092be00006fbf0000503d00800bbf00005d3f00008d3e00006cbf00000b3f0000403c000004bf0000d83d0000bdbe000057bf0080313f00005ebf0000383f00009e3e0000c8bd0000243e000046be00000bbf008063bf000050bf0000653f00001b3f0000a43e00005c3e000090bc00007cbe0000f1be000042bf00006ebf0000673f00003d3f00008a3e0000223e0000503d000058bd000034bf000041bf00004dbf000058bf0000a63e0000ab3e0000b23e0000bb3e000026bf000014bf000001bf0000dabe0000c23e0080023f0000253f0080483f000018bf0000cebe000054be000000bc0000de3e00802f3f0000713f00804cbf00000abf000068be0000b83d0000d23e0000fa3e00805c3f000043bf0000c3be0000f8be000050bd0000c63e0000543f00000b3f008076bf0000eebe0000183d0000dcbe0000003e00002f3f000041bf0000193f008049bf00002cbe0000e93e"))))
     return lane^
 
 
 def _lane_87() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.small-training-v1.standardscaler.rows64-ties"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.small-training-v1.standardscaler.rows64-ties"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("StandardScaler")
     lane.fit_arrays.append(VerifyArray(String("X"), 0, _shape([Int64(64), Int64(16)]), verify_hex_bytes(String("000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e0000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e0000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e0000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e0000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e0000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e0000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e0000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e0000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e0000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e0000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e0000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e0000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e0000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e0000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e0000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e0000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f"))))
     return lane^
 
 
 def _lane_88() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.small-training-v1.standardscaler.rows64-dupes"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.small-training-v1.standardscaler.rows64-dupes"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("StandardScaler")
     lane.fit_arrays.append(VerifyArray(String("X"), 0, _shape([Int64(64), Int64(16)]), verify_hex_bytes(String("0000cebe0080363f00002cbe0080743f0000a83d008049bf0000b23e008003bf0000213f000066be00006d3f0000a43d000043bf0000cd3e0000debe00803c3f0000cebe0080363f00002cbe0080743f0000a83d008049bf0000b23e008003bf0000213f000066be00006d3f0000a43d000043bf0000cd3e0000debe00803c3f0000203f00004cbe00007b3f0000283e000026bf00000b3f000086be0000703f0000103e000027bf00000f3f000068be00007e3f00005c3e00000fbf00002c3f0000203f00004cbe00007b3f0000283e000026bf00000b3f000086be0000703f0000103e000027bf00000f3f000068be00007e3f00005c3e00000fbf00002c3f0000b2be0080633f0000043e008020bf00001f3f000002be00005fbf0000c73e0000b2be00806b3f0000443e008008bf00003f3f0000f03c00002fbf00801b3f0000b2be0080633f0000043e008020bf00001f3f000002be00005fbf0000c73e0000b2be00806b3f0000443e008008bf00003f3f0000f03c00002fbf00801b3f00002e3f0000c0bc000039bf0000153f0000e0bd00004cbf0000053f000024be000056bf0000fc3e000034be000057bf0000003f000020be00004fbf00000b3f00002e3f0000c0bc000039bf0000153f0000e0bd00004cbf0000053f000024be000056bf0000fc3e000034be000057bf0000003f000020be00004fbf00000b3f000096be00806fbf0000da3e000056be000057bf0080083f0000b8bd008035bf00002d3f0000843d00000bbf00805a3f0000823e0000afbe00006fbf0000f53e000096be00806fbf0000da3e000056be000057bf0080083f0000b8bd008035bf00002d3f0000843d00000bbf00805a3f0000823e0000afbe00006fbf0000f53e00003c3f00001c3e0000dabe000080bf0000dc3e00000cbe000033bf00003e3f0000403e0000babe000069bf00000c3f0000003c000007bf0000713f0000d43e00003c3f00001c3e0000dabe000080bf0000dc3e00000cbe000033bf00003e3f0000403e0000babe000069bf00000c3f0000003c000007bf0000713f0000d43e000074be008042bf0000393f0000563e00009abe00804ebf0000313f0000463e00009abe00804abf0000393f0000763e000074be008036bf0000513f0000b33e000074be008042bf0000393f0000563e00009abe00804ebf0000313f0000463e00009abe00804abf0000393f0000763e000074be008036bf0000513f0000b33e00004a3f0000a83e000004be000015bf0000783f0000063f0000a83d0000b6be00004abf0000483f0000b63e000088bd0000f8be000066bf0000313f0000923e00004a3f0000a83e000004be000015bf0000783f0000063f0000a83d0000b6be00004abf0000483f0000b63e000088bd0000f8be000066bf0000313f0000923e00003cbe008015bf00007bbf0080203f0000743e000016be000007bf008067bf0000393f0000b53e000040bc0000bfbe00003bbf00806a3f0000113f0000623e00003cbe008015bf00007bbf0080203f0000743e000016be000007bf008067bf0000393f0000b53e000040bc0000bfbe00003bbf00806a3f0000113f0000623e0000583f0000013f00002c3e000028be0000fcbe000051bf00005d3f00000c3f0000703e000098bd0000c2be00002ebf00007abf00003b3f0000e23e0000203e0000583f0000013f00002c3e000028be0000fcbe000051bf00005d3f00000c3f0000703e000098bd0000c2be00002ebf00007abf00003b3f0000e23e0000203e000004be0000d1be00002fbf008074bf0000473f0080033f0000823e000000bb000082be008000bf00003fbf00807cbf0000473f00800b3f0000a23e0000bc3d000004be0000d1be00002fbf008074bf0000473f0080033f0000823e000000bb000082be008000bf00003fbf00807cbf0000473f00800b3f0000a23e0000bc3d0000663f00002e3f0000ee3e0000823e0000403d000020be0000b6be00000dbf00003ebf00006ebf0000633f0000353f0000083f0000b83e0000443e0000e03c0000663f00002e3f0000ee3e0000823e0000403d000020be0000b6be00000dbf00003ebf00006ebf0000633f0000353f0000083f0000b83e0000443e0000e03c000098bd00006ebe0000c6be008009bf00002fbf008053bf000077bf0080663f0000453f0080243f0000053f0000cd3e0000923e0000323e0000883d000018bd000098bd00006ebe0000c6be008009bf00002fbf008053bf000077bf0080663f0000453f0080243f0000053f0000cd3e0000923e0000323e0000883d000018bd0000743f00005b3f0000433f00002c3f0000163f0000013f0000da3e0000b43e0000903e00005c3e00001c3e0000c03d0000203d000040bc000070bd0000d0bd0000743f00005b3f0000433f00002c3f0000163f0000013f0000da3e0000b43e0000903e00005c3e00001c3e0000c03d0000203d000040bc000070bd0000d0bd0000a0bc000068bd0000b8bd0000f4bd000014be00002abe00003cbe00004abe000054be00005abe00005cbe00005abe000054be00004abe00003cbe00002abe0000a0bc000068bd0000b8bd0000f4bd000014be00002abe00003cbe00004abe000054be00005abe00005cbe00005abe000054be00004abe00003cbe00002abe00007ebf000078bf000071bf000069bf000060bf000056bf00004bbf00003fbf000032bf000024bf000015bf000005bf0000e8be0000c4be00009ebe00006cbe00007ebf000078bf000071bf000069bf000060bf000056bf00004bbf00003fbf000032bf000024bf000015bf000005bf0000e8be0000c4be00009ebe00006cbe0000103d0000f43d0000543e0000993e0000ca3e0000fd3e0000193f0080343f0000513f00806e3f000073bf008053bf000033bf008011bf0000debe000097be0000103d0000f43d0000543e0000993e0000ca3e0000fd3e0000193f0080343f0000513f00806e3f000073bf008053bf000033bf008011bf0000debe000097be000070bf00004bbf000025bf0000fcbe0000acbe000034be000040bc0000203e0000a83e0000013f00002f3f00005e3f000072bf000041bf00000fbf0000b8be000070bf00004bbf000025bf0000fcbe0000acbe000034be000040bc0000203e0000a83e0000013f00002f3f00005e3f000072bf000041bf00000fbf0000b8be0000b83d0000973e0000013f0080373f00006f3f008058bf00001fbf0000c9be000024be00009c3d0000a23e00800f3f00004f3f008070bf00002fbf0000d9be0000b83d0000973e0000013f0080373f00006f3f008058bf00001fbf0000c9be000024be00009c3d0000a23e00800f3f00004f3f008070bf00002fbf0000d9be000062bf00001ebf0000b2be000098bd0000503e0000f83e0000453f000071bf000026bf0000b4be000050bd0000823e0000103f0000603f00004fbf0000fabe000062bf00001ebf0000b2be000098bd0000503e0000f83e0000453f000071bf000026bf0000b4be000050bd0000823e0000103f0000603f00004fbf0000fabe0000143e0000f13e00004d3f00805dbf000007bf00003ebe0000243e0080023f00005d3f008047bf0000d6be000058bd0000a23e0080303f00006fbf00800dbf0000143e0000f13e00004d3f00805dbf000007bf00003ebe0000243e0080023f00005d3f008047bf0000d6be000058bd0000a23e0080303f00006fbf00800dbf000054bf0000e2be000050bd0000b03e00003e3f00005bbf0000e6be000020bd0000c03e00004b3f000049bf0000b8be0000903d0000013f0000713f00001ebf000054bf0000e2be000050bd0000b03e00003e3f00005bbf0000e6be000020bd0000c03e00004b3f000049bf0000b8be0000903d0000013f0000713f00001ebf00004c3e0080253f000067bf0000e5be0000403c0000f33e0000713f008016bf0000e8bd0000bb3e0000593f00802abf000034be0000a33e0000513f00802ebf00004c3e0080253f000067bf0000e5be0000403c0000f33e0000713f008016bf0000e8bd0000bb3e0000593f00802abf000034be0000a33e0000513f00802ebf000046bf000088be00007c3e0000433f000038bf000048be0000aa3e00005d3f00001abf000080bd0000f63e000079bf0000d8be0000083e0000313f00003fbf000046bf000088be00007c3e0000433f000038bf000048be0000aa3e00005d3f00001abf000080bd0000f63e000079bf0000d8be0000083e0000313f00003fbf0000823e0080523f00001bbf0000f0bc00000d3f00805dbf00008ebe0000a13e0000693f0000fbbe0000e83d0080383f00002bbf000058bd0000113f00804fbf0000823e0080523f00001bbf0000f0bc00000d3f00805dbf00008ebe0000a13e0000693f0000fbbe0000e83d0080383f00002bbf000058bd0000113f00804fbf000038bf0000b8bd00000b3f000052bf000038be0000ee3e000063bf000070be0000d83e00006bbf000082be0000d43e00006abf000074be0000e23e000060bf000038bf0000b8bd00000b3f000052bf000038be0000ee3e000063bf000070be0000d83e00006bbf000082be0000d43e00006abf000074be0000e23e000060bf00009e3e00807f3f00009ebe0000c73e000069bf000052be0000013f008048bf000088bd0080273f00001fbf0000dc3d0000573f0000d9be0000a23e008070bf00009e3e00807f3f00009ebe0000c73e000069bf000052be0000013f008048bf000088bd0080273f00001fbf0000dc3d0000573f0000d9be0000a23e008070bf00002abf0000b03d0000573f0000cebe0000b83e000060bf0000d8bd00002b3f00000ebf0000683e00007dbf00004cbe0000183f00001cbf0000443e00007f3f00002abf0000b03d0000573f0000cebe0000b83e000060bf0000d8bd00002b3f00000ebf0000683e00007dbf00004cbe0000183f00001cbf0000443e00007f3f0000ba3e008053bf000040bc00804e3f0000bebe0000e93e000037bf0000f43d0000753f00004ebe0000253f008001bf0000b23e00804bbf0000883d00806e3f0000ba3e008053bf000040bc00804e3f0000bebe0000e93e000037bf0000f43d0000753f00004ebe0000253f008001bf0000b23e00804bbf0000883d00806e3f00001cbf0000863e00005dbf0000803c0000663f00005cbe00002d3f0000dcbe0000f03e000021bf00008e3e000050bf0000d03d00007bbf000070bd00005e3f00001cbf0000863e00005dbf0000803c0000663f00005cbe00002d3f0000dcbe0000f03e000021bf00008e3e000050bf0000d03d00007bbf000070bd00005e3f0000d63e008026bf0000923e008046bf00002c3e008062bf0000883d00807abf0000a0bc0080713f0000b8bd0080613f000014be0080553f00003cbe00804d3f0000d63e008026bf0000923e008046bf00002c3e008062bf0000883d00807abf0000a0bc0080713f0000b8bd0080613f000014be0080553f00003cbe00804d3f00000ebf0000e03e000011bf0000de3e000010bf0000e43e00000bbf0000f23e000002bf0000043f0000eabe0000133f0000c8be0000263f00009ebe00003d3f00000ebf0000e03e000011bf0000de3e000010bf0000e43e00000bbf0000f23e000002bf0000043f0000eabe0000133f0000c8be0000263f00009ebe00003d3f"))))
     return lane^
 
 
 def _lane_89() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.small-training-v1.standardscaler.rows64-negative"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.small-training-v1.standardscaler.rows64-negative"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("StandardScaler")
     lane.fit_arrays.append(VerifyArray(String("X"), 0, _shape([Int64(64), Int64(16)]), verify_hex_bytes(String("0080b3bf0040dbbf008095bf0040fabf00808abf00c0e4bf0080acbf00c0c1bf0080d0bf00c09cbf0080f6bf00408abf0080e1bf0040b3bf0080b7bf0040debf0000d0bf008099bf0080fdbf000095bf0000d3bf0080c5bf0080a1bf0000f8bf000092bf0080d3bf0080c7bf00009dbf0000ffbf00809bbf0080c7bf0000d6bf0080acbf00c0f1bf008090bf0040d0bf0080cfbf004090bf0080efbf00c0b1bf0080acbf00c0f5bf008098bf0040c4bf0080dfbf00c083bf0080d7bf00c0cdbf0000d7bf000083bf0080dcbf0080cabf00008ebf0000e6bf0080c2bf008094bf0000ebbf0000bfbf008096bf0080ebbf0000c0bf000094bf0080e7bf0080c5bf0080a5bf00c0f7bf0080b6bf00c09abf0080ebbf0040c4bf00808bbf00c0dabf0080d6bf004088bf0080c5bf0040edbf0080a0bf00c0abbf0080f7bf0040bdbf0000debf008093bf0080b6bf000000c00000b7bf008091bf0080d9bf0000dfbf000098bf0080aebf0080f4bf0000c6bf000081bf0080c3bf0080f8bf0000b5bf00809ebf0040e1bf0080dcbf00c09abf0080a6bf0040e7bf0080d8bf00c098bf0080a6bf0040e5bf0080dcbf00c09ebf00809ebf0040dbbf0080e8bf00c0acbf0000e5bf0000aabf008090bf0080cabf0000fcbf0000c3bf00808abf0080adbf0000e5bf0000e4bf0080adbf008088bf0000bebf0000f3bf0080d8bf0080a4bf008097bf00c0cabf0080fdbf0040d0bf00809ebf00c092bf0080c3bf00c0f3bf0080dcbf0040adbf008081bf00c0afbf0080ddbf0040f5bf0080c8bf00409cbf0000ecbf0080c0bf008095bf000095bf0000bfbf0080e8bf0080eebf0000c6bf00009ebf008089bf0080b0bf0000d7bf0000fdbf0080ddbf0080b8bf000094bf008090bf0040b4bf0080d7bf0040fabf0080e3bf00c0c1bf0080a0bf004080bf0080a0bf0040c0bf0080dfbf0040febf0080e3bf00c0c5bf0080a8bf00c08bbf0000f3bf0000d7bf0080bbbf0080a0bf000086bf000094bf0080adbf0080c6bf0000dfbf0000f7bf0080f1bf0080dabf0000c4bf0000aebf008098bf008083bf008089bf00c09dbf0080b1bf00c0c4bf0080d7bf00c0e9bf0080fbbf0040f3bf0080e2bf0040d2bf0080c2bf0040b3bf0080a4bf004096bf008088bf00c084bf0000fabf0080edbf0080e1bf0000d6bf0000cbbf0080c0bf0080b6bf0000adbf0000a4bf00809bbf008093bf00008cbf000085bf008081bf008087bf00008dbf008082bf004087bf00808bbf00408fbf008092bf004095bf008097bf004099bf00809abf00409bbf00809bbf00409bbf00809abf004099bf008097bf004095bf0000ffbf0000fcbf0080f8bf0080f4bf0000f0bf0000ebbf0080e5bf0080dfbf0000d9bf0000d2bf0080cabf0080c2bf0000babf0000b1bf0080a7bf00809dbf008084bf00408fbf00809abf0040a6bf0080b2bf0040bfbf0080ccbf0040dabf0080e8bf0040f7bf0080f9bf00c0e9bf0080d9bf00c0c8bf0080b7bf00c0a5bf0000f8bf0080e5bf0080d2bf0000bfbf0000abbf008096bf008081bf000094bf0000aabf0080c0bf0080d7bf0000efbf0000f9bf0080e0bf0080c7bf0000aebf00808bbf00c0a5bf0080c0bf00c0dbbf0080f7bf0040ecbf0080cfbf0040b2bf008094bf00c089bf0080a8bf00c0c7bf0080e7bf0040f8bf0080d7bf0040b6bf0000f1bf0000cfbf0080acbf008089bf00009abf0000bebf0080e2bf0080f8bf0000d3bf0000adbf008086bf0080a0bf0000c8bf0000f0bf0080e7bf0080bebf008092bf0040bcbf0080e6bf00c0eebf0080c3bf00c097bf008094bf0040c1bf0080eebf00c0e3bf0080b5bf00c086bf0080a8bf0040d8bf0080f7bf00c0c6bf0000eabf0080b8bf008086bf0000acbf0000dfbf0080edbf0080b9bf000085bf0000b0bf0080e5bf0080e4bf0000aebf000089bf0080c0bf0080f8bf0000cfbf008099bf00c0d2bf0080f3bf0040b9bf008081bf00c0bcbf0080f8bf0040cbbf00808ebf00c0aebf0080ecbf0040d5bf008096bf00c0a8bf0080e8bf0040d7bf0000e3bf0000a2bf00809fbf0080e1bf0000dcbf000099bf0080aabf0080eebf0000cdbf000088bf0080bdbf0080fcbf0000b6bf000091bf0080d8bf0080dfbf0080a0bf0040e9bf0080cdbf00c083bf0080c6bf00c0eebf0080a3bf0040a8bf0080f4bf00c0bebf00808ebf0040dcbf0080d5bf00c086bf0080c8bf00c0e7bf0000dcbf00808bbf0080c5bf0000e9bf000097bf0080bbbf0080f1bf00009ebf0000b6bf0080f5bf0080a0bf0000b5bf0000f5bf00809ebf0080b8bf0000f0bf0080a7bf00c0ffbf0080a7bf00c0b1bf0080f4bf00409abf0080c0bf0040e4bf008088bf00c0d3bf0080cfbf00c08dbf0080ebbf0040b6bf0080a8bf0040f8bf0000d5bf00008bbf0080ebbf0080b3bf0000aebf0000f0bf00808dbf0080d5bf0000c7bf00009dbf0080febf008099bf0000ccbf0000cebf008098bf0080ffbf0080aebf00c0e9bf008081bf0040e7bf0080afbf0040babf0080dbbf00408fbf0080fabf00c099bf0080d2bf00c0c0bf0080acbf00c0e5bf008088bf0040f7bf0000cebf0080a1bf0080eebf000082bf0000f3bf00809bbf0080d6bf0000b7bf0000bcbf0080d0bf0080a3bf0000e8bf00008dbf0080fdbf008087bf0000efbf0080b5bf0040d3bf0080a4bf0040e3bf008095bf0040f1bf008088bf0040fdbf008082bf00c0f8bf00808bbf00c0f0bf008092bf00c0eabf008097bf00c0e6bf0000c7bf0000b8bf0080c8bf0080b7bf0000c8bf0000b9bf0080c5bf0080bcbf0000c1bf0000c2bf0080babf0080c9bf0000b2bf0000d3bf0080a7bf0080debf0080bcbf00c0bcbf0080cabf00c0adbf0080dabf00c09cbf0080ecbf00c089bf0080ffbf00408bbf0080e9bf0040a2bf0080d1bf0040bbbf0080b7bf0040d6bf0000c0bf0080cebf0080a2bf0000edbf000083bf0080f2bf00809ebf0000d0bf0000c2bf0080abbf0080e7bf000085bf0000f1bf0080a3bf0080c7bf0000cebf0080c3bf0040a6bf0080f0bf00c087bf0080e0bf00c0b7bf0080afbf00c0e9bf008083bf0040e2bf0080b8bf0040acbf0080efbf00c08bbf0080d7bf00c0c5bf0000b9bf0000e5bf008083bf0080ddbf0000c2bf00009ebf0080fdbf0080a3bf0000bbbf0000e7bf008089bf0080d3bf0000d0bf00008cbf0080e7bf0080bdbf0080cabf00c08fbf0080e9bf0040bdbf00809bbf00c0f3bf0080b4bf00c0a2bf0080f9bf0040b0bf0080a5bf00c0fabf0080b0bf00c0a3bf0080f7bf0040b5bf0000b2bf0080fbbf0080a9bf0000a8bf0000f9bf0080b6bf008099bf0000e9bf0000c8bf008086bf0080d4bf0000debf000091bf0080bbbf0080f8bf0000adbf0080d1bf00c086bf0080c3bf00c0f2bf0080a9bf00409fbf0080e7bf00c0d0bf008089bf0040bdbf0080fcbf00c0b6bf00808ebf0040d3bf0080e8bf00c0a4bf0000abbf0000eebf0080cfbf00808dbf0000b4bf0000f5bf0080cabf00808abf0000b5bf0000f4bf0080cdbf00808fbf0000aebf0000ebbf0080d8bf00809cbf0080d8bf00409dbf00809dbf00c0d7bf0080eebf0040b5bf008083bf00c0bbbf0080f3bf0040d5bf00809ebf00c097bf0080cdbf0040fdbf0080c8bf004094bf0000a4bf0080d7bf0080f5bf0000c3bf000091bf0080a0bf0080d1bf0000febf0000cebf00809ebf008090bf0000bfbf0000edbf0080e5bf0080b8bf00008cbf0080dfbf00c0b3bf008088bf0040a2bf0080ccbf0040f6bf0080e0bf00c0b7bf00808fbf004098bf0080bfbf0040e6bf0080f3bf00c0cdbf0080a8bf00c083bf00009dbf0000c1bf0080e4bf0080f8bf0000d6bf0000b4bf008092bf00808ebf0000afbf0000cfbf0080eebf0080f2bf0000d4bf0000b6bf008098bf008084bf0080e6bf0040cabf0080aebf004093bf008087bf00c0a1bf0080bbbf00c0d4bf0080edbf0040fabf0080e2bf0040cbbf0080b4bf00409ebf008088bf00c08cbf000096bf0080aabf0080bebf0000d2bf0000e5bf0080f7bf0080f6bf0000e5bf0000d4bf0080c3bf0080b3bf0000a4bf000095bf008086bf008087bf000095bf0080edbf00c0e0bf0080d4bf00c0c8bf0080bdbf00c0b2bf0080a8bf00c09ebf008095bf00c08cbf008084bf004083bf00808abf004091bf008097bf00409dbf00008fbf000094bf008098bf00809cbf0000a0bf0000a3bf0080a5bf0080a7bf0000a9bf0000aabf0080aabf0080aabf0000aabf0000a9bf0080a7bf0080a5bf0080f4bf0040f7bf0080fabf0040febf0080fdbf00c0f8bf0080f3bf00c0edbf0080e7bf00c0e0bf0080d9bf00c0d1bf0080c9bf00c0c0bf0080b7bf00c0adbf000088bf008082bf00808dbf000099bf0000a5bf0080b1bf0080bebf0000ccbf0000dabf0080e8bf0080f7bf0000f9bf0000e9bf0080d8bf0080c7bf0000b6bf0080fbbf0040f2bf0080dfbf0040ccbf0080b8bf0040a4bf00808fbf00c085bf00809bbf00c0b1bf0080c8bf00c0dfbf0080f7bf0040f0bf0080d7bf0040bebf000081bf000099bf0080b3bf0080cebf0000eabf0000fabf0080ddbf0080c0bf0000a3bf000085bf008099bf0080b8bf0000d8bf0000f8bf0080e7bf0080c6bf0080fdbf00c0dbbf0080b9bf00c096bf00808cbf0040b0bf0080d4bf0040f9bf0080e1bf00c0bbbf008095bf004091bf0080b8bf0040e0bf0080f7bf00c0cebf000086bf0080afbf0080d9bf0000fcbf0000d1bf0080a5bf008086bf0000b3bf0000e0bf0080f2bf0080c4bf000096bf000099bf0080c8bf0080f8bf0000d7bf0080f6bf0040c5bf008093bf00c09ebf0080d1bf0040fbbf0080c7bf004093bf0080a1bf00c0d6bf0080f3bf0040bdbf008086bf00c0b0bf0080e8bf0040dfbf00008dbf0000c6bf0080ffbf0080c6bf00008cbf0000afbf0080eabf0080d9bf00009dbf0000a0bf0080ddbf0080e4bf0000a6bf000099bf0080d8bf0080e7bf0080efbf00c0aebf008092bf0040d4bf0080e9bf00c0a6bf00809cbf0040e0bf0080dbbf00c096bf0080aebf0040f4bf0080c5bf004081bf0080c8bf00c0efbf000094bf0080dcbf0080dabf000091bf0000b9bf0080fcbf0080b1bf00009abf0000e6bf0080cdbf008080bf0000cdbf0000e5bf008096bf0080b8bf0000f8bf0080e8bf004098bf0080b8bf0040f6bf0080a4bf00c0adbf0080ffbf0040acbf0080a7bf00c0fbbf0080afbf00c0a5bf0080fbbf0040aebf0080a8bf00c0ffbf00009bbf0000f3bf0080b4bf0080a4bf0000febf0000a8bf0080b2bf0080f2bf000097bf0000c5bf0080debf008081bf0000dcbf0000c6bf008098bf0080f7bf0080e1bf00c081bf0080debf00c0c0bf0080a0bf00c0fdbf00809bbf0040c7bf0080d5bf00408ebf0080f2bf00c0a8bf0080bcbf00c0ddbf008088bf0040efbf0000a2bf0080f6bf00808ebf0000dabf0000bdbf0080acbf0080e9bf000081bf0000ecbf0080a8bf0080c3bf0000d0bf00009dbf0080f5bf008087bf0000e7bf0080dabf00c094bf0080fbbf00408bbf0080e5bf0040a9bf0080c8bf0040c5bf0080adbf0040dfbf008094bf0040f7bf008082bf00c0f2bf008097bf00c0debf0000a9bf0000e0bf008097bf0080f0bf000088bf0000ffbf008085bf0080f4bf000091bf0000eabf00809abf0080e1bf0000a2bf0000dbbf0080a7bf0080d6bf"))))
     return lane^
 
 
 def _lane_90() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.small-training-v1.standardscaler.rows64-denormal"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.small-training-v1.standardscaler.rows64-denormal"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("StandardScaler")
     lane.fit_arrays.append(VerifyArray(String("X"), 0, _shape([Int64(64), Int64(16)]), verify_hex_bytes(String("009c018000da020000ac008000d20300005400000026038000640100000e02800084020000e6008000b4030000520000000c0380009a010000bc018000f202000080020000cc008000ec030000a8000000980280002c0200000c018000c0030000900000009c0280003c020000e8008000f8030000dc0000003c028000b0020000640180008e03000084000000820280007c020000820080007c0380008e01000064018000ae030000c400000022028000fc0200001e000000bc0280006e020000b802000018008000e402800054020000700080003003800014020000a400800058038000f8010000b40080005c03800000020000a00080003c0380002c0200002c018000be038000b4010000d60080005c038000220200005c008000d6028000b4020000420000002c0280006a030000040100005e018000bc038000ea010000f00200009c000000b401800000048000b80100008c008000cc028000f8020000c000000074018000a403800030020000080000001c028000c4030000a8010000f40080000a038000e4020000d6000000340180003a038000c4020000c6000000340180002a038000e4020000f6000000f4008000da028000440300006601000028030000500100008400800054028000e003000018020000540000006c01800028038000200300006c01000044008000f001800098038000c402000024010000bc00800056028000ec03800082020000f4000000960080001c0280009e038000e40200006a0100000c0080007e018000ec028000aa03000044020000e20000006003000004020000ac000000a8008000f8018000440380007403000030020000f00000004c00800084018000b8028000e8038000ec020000c4010000a000000084008000a2018000bc028000d20380001c0300000e02000004010000020080000401800002028000fc028000f20380001c0300002e020000440100005e00000098030000b8020000dc0100000401000030000000a00080006c01800034028000f8028000b80380008c030000d40200002002000070010000c40000001c0000004c008000ee0080008c01800026028000bc0280004e038000dc0380009a0300001403000092020000140200009a01000024010000b20000004400000026008000d00300006c0300000c030000b00200005802000004020000b40100006801000020010000dc0000009c00000060000000280000000c0080003c00800068008000140080003a0080005c0080007a00800094008000aa008000bc008000ca008000d4008000da008000dc008000da008000d4008000ca008000bc008000aa008000f8038000e0038000c4038000a403800080038000580380002c038000fc028000c8028000900280005402800014028000d0018000880180003c018000ec008000240000007a000000d40000003201000094010000fa01000064020000d202000044030000ba030000cc0380004e038000cc02800046028000bc0180002e018000c00380002c03800094028000f801800058018000b40080000c008000a00000005001000004020000bc02000078030000c8038000040380003c028000700180005c0000002e01000004020000de020000bc030000620380007c02800092018000a40080004e000000440100003e0200003c030000c2038000bc028000b20180008803800078028000640180004c008000d0000000f001000014030000c40380009802800068018000340080000401000040020000800300003c038000f401800094000000e201000034030000760380001c028000be008000a40000000a020000740300001e038000ac0180003600800044010000c2020000bc0380003602800050038000c40180003400800060010000f80200006c038000cc01800028008000800100002c03000024038000700180004800000004020000c403000078028000cc000000960200009c038000ca0180000c000000e6010000c40300005a028000740080007601000064030000aa028000b40080004601000044030000ba0280001803800010018000fc0000000c030000e0028000c800800054010000740300006802800040008000ec010000e4038000b001800088000000c4020000fc028000040100004a0300006c0280001e00800034020000760380001c01800042010000a4030000f601800074000000e2020000ac02800036008000440200003e038000e00280005c0080002c02000048038000b8008000dc0100008c038000f0008000b0010000ac03800004018000a8010000a8038000f4008000c4010000800380003c010000fe0300003c0180008e010000a4038000d20080000402000022038000440080009e0200007c0280006e0000005c030000b201800044010000c2038000a8028000580000005c0300009c01800070010000800380006c008000ac02000038028000e8000000f4038000cc0080006002000070028000c4000000fc030000740100004e0380000c0080003a0300007c018000d2010000dc0280007a000000d4030000ce0080009402000006028000640100002e03800044000000ba030000700280000c010000740380001000000098030000dc008000b4020000b8018000e0010000840280001c0100004003800068000000ec0380003c00800078030000ac0100009a028000240100001a038000ac0000008a03800044000000ea03800014008000c60300005c008000860300009400800056030000bc0080003603000038028000c001000044028000bc01000040028000c80100002c028000e40100000802800010020000d40180004c02000090018000980200003c018000f4020000e4010000e6018000540200006e018000d4020000e6008000640300004e008000fc0380005a0000004c038000120100008c028000da010000bc018000b2020000000280007402000014018000680300001800800094038000f400000080028000100200005c0180003c03000028008000880380001c0100003c028000700200001c02000032018000840300003e00000004038000be0100007c0180004e0300001c00000012038000c4010000620180007c0300005e000000bc0280002e020000c8018000280300001c000000ec02800010020000f0008000ec0380001c010000d8018000380300004c0000009c02800080020000600080003c038000ec010000540200007e0080004c038000ea010000dc0080009e038000a401000016018000cc038000820100002c018000d6038000840100001e018000bc038000aa01000090018000dc0300004c01000040018000c8038000b4010000cc008000480380004002000034008000a4028000f002000088000000dc018000c4030000680100008c020000360000001c028000960300004c010000fa0080003c038000860200004c000000ea018000e4030000b6010000740080009a028000440300002601000058018000700380007c0200006c000000a0018000a80380005402000054000000a8018000a00380006c0200007c0000007001800058038000c4020000e4000000c4020000ea000000ec008000be02800074030000aa0100001c008000de0180009c038000aa020000f4000000be0080006c028000ea03000044020000a200000020018000bc028000ac0300001802000088000000040180008c028000f003000070020000f400000084008000f8018000680380002c030000c401000060000000fc0200009e010000440000001201800064028000b203800004030000be0100007c000000c2008000fc018000320380009c0300006e020000440100001e000000e80080000802800024038000c4030000b0020000a0010000940000007400800078018000780280007403800094030000a0020000b0010000c4000000240080003403000052020000740100009a0000003c0080000e018000dc018000a60280006c038000d2030000140300005a020000a4010000f20000004400000066008000b000800054018000f40180009002800028038000bc038000b403000028030000a00200001c0200009c01000020010000a8000000340000003c008000a80080006c03000006030000a402000046020000ec0100009601000044010000f6000000ac00000066000000240000001a008000540080008a008000bc008000ea00800078008000a0008000c4008000e400800000018000180180002c0180003c0180004801800050018000540180005401800050018000480180003c0180002c018000a4030000ba030000d4030000f2030000ec038000c60380009c0380006e0380003c03800006038000cc0280008e0280004c02800006028000bc0180006e01800040008000140000006c000000c8000000280100008c010000f401000060020000d002000044030000bc030000c803800048038000c40280003c028000b0018000dc03000092038000fc02800062028000c4018000220180007c0080002e000000dc0000008e01000044020000fe020000bc03000082038000bc028000f201800008008000c80000009c0100007402000050030000d0038000ec028000040280001801800028008000cc000000c4010000c0020000c00300003c03800034028000ec038000de028000cc018000b60080006400000082010000a4020000ca0300000c038000de018000ac0080008a000000c401000002030000bc03800076028000300000007c010000cc020000e0038000880280002c0180003400000098010000000300009403800024028000b0008000c800000044020000c4030000b8028000b40380002a0280009c008000f60000008c020000da0380003c0280009a0080000c010000b60200009c038000ea018000340080008601000044030000fa0280006800000030020000fc03000034028000600080007801000054030000cc028000e800800000010000ec0200002403800030018000c8000000c40200003c0380007c0380007601800094000000a20200004c03800036018000e400000002030000dc028000b600800074010000a20300002c0280000a000000440200007e038000a0000000e4020000d402800088008000c8010000e40380008c018000d0000000300300006c028000040080006802000028038000b4008000c4010000c003800044038000c2008000c4010000b2038000240180006e010000fc038000620180003c010000de0300007c0180002e010000dc0300007201800044010000fe030000d800000098030000a401800024010000f0030000400180009401000094038000b800800028020000f40280000c008000e002000030028000c4000000bc0300000c0380000e008000f40200000602800004010000ee038000dc0080003a020000ac028000720000009403000046018000e4010000ee028000440000007a03000010010000b403800074008000d0020000e8018000640100004c0380000800000060030000440180001c02000080028000e8000000ac0380003c00800038030000d4028000a6000000dc0380005a0080002c0300004a018000440200002a0280006c010000fa028000a4000000ba0380001400800096030000bc008000f60200004801000000038000bc0000008403800040000000f80380002c008000a40300008800800050030000d40080000c03000010018000d80200003c018000b40200"))))
     return lane^
 
 
 def _lane_91() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.small-training-v1.standardscaler.wide-32-x-96"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.small-training-v1.standardscaler.wide-32-x-96"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("StandardScaler")
     lane.fit_arrays.append(VerifyArray(String("X"), 0, _shape([Int64(32), Int64(96)]), verify_hex_bytes(String("0000cebe0080363f00002cbe0080743f0000a83d008049bf0000b23e008003bf0000213f000066be00006d3f0000a43d000043bf0000cd3e0000debe00803c3f0000b8bd008069bf00008a3e00800bbf0000253f000026be000077bf0000723e00000fbf0080263f00000cbe00806bbf00009a3e0000f3be0000413f000060bc000047bf0000ed3e000096be0080743f0000543e008009bf0000393f000060bc00003fbf0080063f00004cbe00806bbf0000ba3e0000b3be0000713f0000723e0000eebe0080563f0000143e00800bbf0000453f0000b43d000017bf00803c3f0000883d008019bf00003d3f0000a43d000013bf0080463f0000043e008003bf0000593f00005a3e0000d6be0080743f0000aa3e000093be000067bf0000f93e0000f8bd008039bf00002d3f0000a43d000003bf0080663f0000a23e000087be000057bf0080163f0000a03c00800bbf0000653f0000ad3e00005cbe008043bf0000313f00001a3e0000c6be00806bbf00000d3f0000d03c0000febe00807c3f0000203f00004cbe00007b3f0000283e000026bf00000b3f000086be0000703f0000103e000027bf00000f3f000068be00007e3f00005c3e00000fbf00002c3f0000c0bd00005bbf0000c63e0000bcbe0000623f00000c3e00001bbf0000283f0000a0bd00004fbf0000ee3e000084be00007abf00009e3e0000cebe0000643f0000403e000003bf00004b3f0000d03d000016bf00003b3f0000503d000020bf0000343f0000103d000021bf0000363f0000603d000019bf0000413f0000e03d000008bf0000553f00004c3e0000dcbe0000723f0000a63e000096be000068bf0000f83e0000f8bd000039bf00002e3f0000b03d000001bf0000693f0000a83e000080be000053bf00001b3f0000203d000006bf00006b3f0000ba3e000040be00003cbf0000393f00003c3e0000b4be000062bf0000173f0000883d0000e8be000078bf0000053f0000403c0000fcbe00007ebf0000033f0000a03c0000f0be000074bf0000113f0000b83d0000c4be00005abf00002f3f0000643e000070be0000b2be0080633f0000043e008020bf00001f3f000002be00005fbf0000c73e0000b2be00806b3f0000443e008008bf00003f3f0000f03c00002fbf00801b3f0000c8bd00804cbf0000013f000042be000061bf0000df3e00007cbe00806cbf0000ce3e000089be00006fbf0000cf3e000082be008068bf0000e23e000052be000059bf0080033f0000f8bd008040bf00001f3f000000bb00001fbf0080433f00001c3e0000e9be0000713f0000af3e000082be008058bf0000113f000090bc000019bf0080533f0000823e0000a1be000061bf00800f3f0000803b00800cbf0000673f0000b73e00003cbe008038bf00003f3f00005e3e00009ebe008054bf0000273f00000e3e0000bebe008060bf00001f3f0000fc3d0000bebe00805cbf0000273f00002e3e00009ebe008048bf00003f3f00008f3e00003cbe008024bf0000673f0000e73e0000803b0000e1be000061bf00802f3f0000823e000032be000019bf00807b3f0000113f00001e3e000082be008028bf0000713f00800b3f00002e3f0000c0bc000039bf0000153f0000e0bd00004cbf0000053f000024be000056bf0000fc3e000034be000057bf0000003f000020be00004fbf00000b3f0000d0bd00003ebf00001f3f000040bc000024bf00003c3f0000e83d000001bf0000623f00008c3e0000aabe00006fbf0000f03e000000be000037bf0000333f0000f03d0000ecbe0000773f0000ca3e000030be00003cbf0000353f00001c3e0000ccbe000072bf0000033f0000e0bc000010bf0000683f0000c23e000014be00002abf0000523f00009e3e00004cbe000034bf00004c3f00009a3e000044be00002ebf0000563f0000b63e0000f8bd000018bf0000703f0000f23e0000403c0000e4be000066bf0000273f0000543e000070be00002cbf0000653f0000ee3e0000203d0000c4be00004dbf0000493f0000c03e000000bd0000debe000055bf0000463f0000c43e000080bb0000c6be000044bf00005c3f0000fa3e0000f83d000078be00001abf000075bf0000313f0000b03e000000000000aebe00002dbf000096be00806fbf0000da3e000056be000057bf0080083f0000b8bd008035bf00002d3f0000843d00000bbf00805a3f0000823e0000afbe00006fbf0000f53e0000d8bd00802fbf00003d3f00002a3e0000cebe008077bf0000f23e0000acbd000023bf0080503f00008a3e00008bbe00004fbf0080283f0000043e0000cbbe00006bbf0080103f0000503d0000ebbe000077bf0080083f0000103d0000ebbe000073bf0080103f0000a83d0000cbbe00005fbf0080283f0000443e00008bbe00003bbf0080503f0000ba3e0000acbd000007bf008077bf0000193f00002a3e000086be00802fbf0000653f0000f53e0000883d0000afbe00003fbf00805a3f0000ea3e0000843d0000a6be008035bf0000693f0080083f0000243e000056be000013bf00806fbf0000353f0000b53e0000803b0000afbe00002fbf00807a3f0000253f0000a13e000040bc0000abbe000027bf008077bf0000393f0000d53e0000e83d00003ebe0000f6be008045bf0000713f0080283f0000c23e0000d43d00003c3f00001c3e0000dabe000080bf0000dc3e00000cbe000033bf00003e3f0000403e0000babe000069bf00000c3f0000003c000007bf0000713f0000d43e0000e0bd000021bf00005b3f0000b03e000028be00002bbf0000553f0000ac3e000020be000025bf00005f3f0000c83e0000b0bd00000fbf0000793f0000023f0000403d0000d2be00005dbf0000303f0000783e00004cbe000023bf00006e3f0000003f0000983d0000b2be000044bf0000523f0000d23e0000803b0000ccbe00004cbf00004f3f0000d63e0000003d0000b4be00003bbf0000653f0000063f0000203e000054be000011bf00006cbf00003a3f0000c23e0000103d00009cbe000024bf000079bf0000333f0000c03e0000603d000086be000013bf000062bf0000503f0000033f00005c3e0000a0bd0000bcbe000027bf00006fbf00004a3f0000043f00007c3e0000a0bc000090be00000abf00004bbf0000753f0000363f0000f03e00006c3e000080bb000070be0000ecbe00002fbf000067bf0000623f000074be008042bf0000393f0000563e00009abe00804ebf0000313f0000463e00009abe00804abf0000393f0000763e000074be008036bf0000513f0000b33e0000e8bd008012bf0000793f0080053f0000983d0000bdbe00004fbf0080413f0000a63e0000d4bd000007bf008072bf0000233f0000663e00003cbe008016bf00007dbf00801d3f0000643e00002abe00000dbf00806ebf0000313f0000a33e000050bd0000d5be000047bf00805d3f0000033f0000263e00003cbe008006bf00005dbf00804d3f0000f23e0000163e000034be0000fdbe00004fbf0080613f0000133f00008b3e0000e0bc0000a5be00001dbf008066bf0000513f0080093f0000863e000020bc00008ebe00800abf00004dbf0080713f0000313f0000e33e00004c3e000028bd00008ebe008002bf00003dbf008076bf0000513f0080193f0000c63e0000363e0000e0bc00006abe0000dabe00801ebf00004fbf00807ebf0000533f0080253f0000f23e00009b3e00000c3e0000d0bc00003cbe0000adbe00004a3f0000a83e000004be000015bf0000783f0000063f0000a83d0000b6be00004abf0000483f0000b63e000088bd0000f8be000066bf0000313f0000923e0000f0bd000004bf000069bf0000333f0000a03e000090bd0000e6be000053bf00004e3f0000e03e0000983d000092be000024bf00007ebf0000293f0000a23e0000c0bc0000b8be000031bf00007b3f0000283f0000ac3e0000a03c000096be00001abf000068bf00004b3f0000fe3e0000503e0000b0bd0000bebe000027bf00006ebf00004c3f0000073f0000863e00000000000084be000003bf000043bf00007e3f0000403f0000033f00008e3e0000403d000038be0000cebe00001fbf000056bf0000743f00003f3f00000b3f0000b03e0000183e000030bd00006cbe0000d4be000018bf000045bf000071bf0000643f00003a3f0000113f0000d23e0000843e0000e03d000010bd000034be0000a0be0000e4be000013bf000033bf000052bf000070bf0000733f0000573f00003c3f0000223f0000093f0000e23e00003cbe008015bf00007bbf0080203f0000743e000016be000007bf008067bf0000393f0000b53e000040bc0000bfbe00003bbf00806a3f0000113f0000623e0000f8bd0000ebbe00004bbf0080603f00000d3f00006a3e0000b8bd0000cfbe000037bf00807a3f00002d3f0000c13e0000a83d000056be0000febe008047bf0000713f00802a3f0000ca3e0000023e00000cbe0000cbbe000027bf008067bf0000593f00801a3f0000ba3e0000023e0000d8bd0000abbe00000fbf008047bf00007fbf00804a3f0000153f0000c13e0000343e0000b0bc00005cbe0000cfbe000017bf008045bf000073bf0080603f0000353f00800a3f0000c23e0000623e0000883d0000acbd00006cbe0000bfbe000003bf008025bf000047bf008067bf0000793f00805a3f00003d3f0080203f0000053f0000d53e0000a23e0000623e0000043e0000283d000030bd0000fcbd00004cbe00008bbe0000aebe0000cfbe0000eebe008005bf000013bf00801fbf00002bbf008035bf00003fbf008047bf0000583f0000013f00002c3e000028be0000fcbe000051bf00005d3f00000c3f0000703e000098bd0000c2be00002ebf00007abf00003b3f0000e23e0000203e000000be0000cebe00002dbf000072bf00004a3f0000073f00008a3e0000803c000070be0000f6be000039bf000076bf00004e3f0000133f0000b23e0000003e0000c0bd00009ebe000005bf00003abf00006ebf00005f3f00002d3f0000f83e0000983e0000e83d000088bd000078be0000d4be000015bf00003fbf000068bf0000703f0000493f0000233f0000fc3e0000b43e00005c3e0000a83d000040bd000030be000096be0000d2be000006bf000022bf00003dbf000057bf000070bf0000783f0000613f00004b3f0000363f0000223f00000f3f0000fa3e0000d83e0000b83e00009a3e00007c3e0000483e0000183e0000d83d0000883d0000003d000000000000e0bc000050bd000090bd0000b0bd0000c8bd0000d8bd0000e0bd0000e0bd0000d8bd0000c8bd0000b0bd000090bd000050bd0000e0bc00000000000004be0000d1be00002fbf008074bf0000473f0080033f0000823e000000bb000082be008000bf00003fbf00807cbf0000473f00800b3f0000a23e0000bc3d000004be0000b1be00000fbf008044bf000079bf0080533f0000213f0000df3e00007c3e0000783d0000f8bd000099be0000f2be008024bf00004fbf008078bf00005f3f0080373f0000113f0000d73e00008e3e00000e3e0000803b000002be000082be0000c1be0000febe00801cbf000039bf008054bf00006fbf0080773f00005f3f0080473f0000313f00801b3f0000073f0000e73e0000c23e00009f3e00007c3e00003e3e0000043e00009c3d0000e03c000090bc000070bd0000c4bd000004be000022be00003cbe000052be000064be000072be00007cbe000081be000082be000081be00007cbe000072be000064be000052be00003cbe000022be000004be0000c4bd000070bd000090bc0000e03c00009c3d0000043e00003e3e00007c3e00009f3e0000c23e0000e73e0000073f00801b3f0000313f0080473f0000663f00002e3f0000ee3e0000823e0000403d000020be0000b6be00000dbf00003ebf00006ebf0000633f0000353f0000083f0000b83e0000443e0000e03c000008be000094be0000e2be000017bf00003cbf000060bf00007d3f00005b3f00003a3f00001a3f0000f63e0000ba3e0000803e0000103e0000103d000088bd000028be000084be0000b2be0000debe000004bf000018bf00002bbf00003dbf00004ebf00005ebf00006dbf00007bbf0000783f00006c3f0000613f0000573f00004e3f0000463f00003f3f0000393f0000343f0000303f00002d3f00002b3f00002a3f00002a3f00002b3f00002d3f0000303f0000343f0000393f00003f3f0000463f00004e3f0000573f0000613f00006c3f0000783f00007bbf00006dbf00005ebf00004ebf00003dbf00002bbf000018bf000004bf0000debe0000b2be000084be000028be000088bd0000103d0000103e0000803e0000ba3e0000f63e00001a3f00003a3f00005b3f00007d3f000060bf00003cbf000017bf0000e2be000098bd00006ebe0000c6be008009bf00002fbf008053bf000077bf0080663f0000453f0080243f0000053f0000cd3e0000923e0000323e0000883d000018bd00000cbe00006ebe0000a6be0000d3be0000febe008013bf000027bf008039bf00004bbf00805bbf00006bbf008079bf0000793f00806c3f0000613f0080563f00004d3f0080443f00003d3f0080363f0000313f00802c3f0000293f0080263f0000253f0080243f0000253f0080263f0000293f00802c3f0000313f0080363f00003d3f0080443f00004d3f0080563f0000613f00806c3f0000793f008079bf00006bbf00805bbf00004bbf008039bf000027bf008013bf0000febe0000d3be0000a6be00006ebe00000cbe000018bd0000883d0000323e0000923e0000cd3e0000053f0080243f0000453f0080663f000077bf008053bf00002fbf008009bf0000c6be00006ebe000098bd0000b43d0000823e0000d93e0000193f0080463f0000753f00805bbf00002bbf0000f3be00008ebe00009cbd0000043e0000ad3e0000743f00005b3f0000433f00002c3f0000163f0000013f0000da3e0000b43e0000903e00005c3e00001c3e0000c03d0000203d000040bc000070bd0000d0bd000010be000034be000054be000070be000084be00008ebe000096be00009cbe0000a0be0000a2be0000a2be0000a0be00009cbe000096be00008ebe000084be000070be000054be000034be000010be0000d0bd000070bd000040bc0000203d0000c03d00001c3e00005c3e0000903e0000b43e0000da3e0000013f0000163f00002c3f0000433f00005b3f0000743f000072bf000057bf00003bbf00001ebf000000bf0000c2be000082be000000be0000003c0000143e0000923e0000dc3e0000143f00003b3f0000633f000074bf00004abf00001fbf0000e6be00008cbe0000c0bd0000b83d00008e3e0000f03e00002a3f00005d3f00006fbf00003abf000004bf00009abe0000a8bd0000103e0000bc3e0000193f0000553f00006ebf000030bf0000e2be000044be0000803d0000a43e0000153f0000593f000062bf0000a0bc000068bd0000b8bd0000f4bd000014be00002abe00003cbe00004abe000054be00005abe00005cbe00005abe000054be00004abe00003cbe00002abe000014be0000f4bd0000b8bd000068bd0000a0bc0000b03c0000883d0000ec3d00002c3e0000663e0000923e0000b33e0000d63e0000fb3e0000113f0080253f00003b3f0080513f0000693f00807ebf000065bf00804abf00002fbf008012bf0000eabe0000adbe00005cbe0000b4bd0000303d0000363e0000a23e0000eb3e00001b3f0080413f0000693f00806ebf000045bf00801abf0000debe000085be0000a8bd0000cc3d0000923e0000f33e00002b3f00805d3f00006fbf00803abf000005bf00009dbe0000b8bd0000063e0000b63e0080153f0000513f008072bf000035bf0000edbe00005cbe0000183d0000963e00800d3f0000513f00806abf000025bf0000bdbe0000b8bd0000463e0000f63e0080453f00006fbf008022bf0000aabe0000d0bc0000923e0080193f00006b3f008042bf0000debe0000d4bd00007ebf000078bf000071bf000069bf000060bf000056bf00004bbf00003fbf000032bf000024bf000015bf000005bf0000e8be0000c4be00009ebe00006cbe000018be000080bd0000e03c0000f83d0000603e0000a43e0000da3e0000093f0000263f0000443f0000633f00007dbf00005cbf00003abf000017bf0000e6be00009cbe000020be000080bb00001c3e0000a03e0000f43e0000253f0000513f00007e3f000054bf000025bf0000eabe000088be000090bd0000043e0000aa3e00000a3f0000403f0000773f000051bf000018bf0000bcbe00000cbe0000c83d0000ac3e0000143f0000533f00006dbf00002cbf0000d4be00001cbe0000e83d0000c43e0000283f00006f3f000049bf000000bf000058be0000a83d0000c23e00002e3f00007c3f000035bf0000cabe0000a0bd0000783e0000113f0000653f000046bf0000e0be0000c8bd00007c3e0000183f0000723f000033bf0000aebe0000c03c0000c83e0000433f00005dbf0000f8be0000d0bd0000923e00002d3f0000103d0000f43d0000543e0000993e0000ca3e0000fd3e0000193f0080343f0000513f00806e3f000073bf008053bf000033bf008011bf0000debe000097be00001cbe0000c0bb0000143e0000993e0000ea3e00801e3f0000493f0080743f00005fbf008031bf000003bf0000a7be00000cbe0000683d0000823e0000e93e0000293f00805e3f00006bbf008033bf0000f6be000083be0000e0bc0000523e0000e23e00802e3f00006d3f008053bf000013bf0000a3be000070bd0000523e0000f23e00803e3f00007bbf008033bf0000d6be000006be0000243e0000e93e0000413f008071bf000023bf0000a7be000040bc00009d3e0000213f0080743f000037bf0000c3be000030bd0000993e0000253f00807e3f000027bf000097be0000883d0000dd3e00004d3f008053bf0000e6be00008cbd0000a23e0080343f000067bf008001bf0000d8bd0000993e0000353f008061bf0000eebe000038bd0000c23e00804e3f000043bf0000a7be0000e83d00800e3f00007fbf00800bbf000070bf00004bbf000025bf0000fcbe0000acbe000034be000040bc0000203e0000a83e0000013f00002f3f00005e3f000072bf000041bf00000fbf0000b8be000020be0000503d0000863e0000f43e0000323f00006b3f00005bbf000020bf0000c8be00001cbe0000b83d0000ac3e0000163f0000573f000067bf000024bf0000c0be0000d8bd00002c3e0000e43e00003a3f00007dbf000033bf0000d0be0000e0bd0000443e0000fe3e00004e3f000062bf000011bf00007cbe0000a03d0000d03e00003d3f00006dbf000016bf000078be0000d83d0000ea3e0000503f000054bf0000eebe0000c8bd00008c3e0000263f000079bf000017bf000050be0000403e0000153f00007b3f00001ebf000058be00004c3e00001d3f000078bf00000cbf0000f8bd00009e3e00003e3f000052bf0000c2be0000883d0000043f0000783f000013bf0000e8bd0000b43e0000523f000035bf00006cbe0000803e00003c3f000047bf000092be0000583e0000363f000049bf00008ebe0000703e0000b83d0000973e0000013f0080373f00006f3f008058bf00001fbf0000c9be000024be00009c3d0000a23e00800f3f00004f3f008070bf00002fbf0000d9be000024be0000dc3d0000c23e0080273f00006f3f008048bf0000febe000052be0000b83d0000c73e0000313f00807f3f000031bf0000c1be000070bd0000873e0000173f00806b3f00003fbf0000d1be000088bd00008f3e0000213f00807b3f000029bf000099be0000883d0000df3e00004f3f008050bf0000debe000048bd0000ae3e00803b3f00005fbf0000f1be000088bd0000af3e0000413f008054bf0000d2be0000603c0000e23e00805f3f000031bf000081be0000443e0080233f000069bf0000e9be0000803b0000ef3e00006f3f008018bf0000f8bd0000b73e0000573f00802cbf00003cbe00009f3e00004f3f008030bf00003cbe0000a73e0000573f008024bf0000f8bd0000cf3e00006f3f008008bf0000803b00800b3f000069bf0000b9be0000443e00803f3f000031bf000002be0000e23e00807cbf000062bf00001ebf0000b2be000098bd0000503e0000f83e0000453f000071bf000026bf0000b4be000050bd0000823e0000103f0000603f00004fbf0000fabe000028be0000283e0000fe3e0000553f000054bf0000f8be00000cbe00005c3e0000123f00006e3f000035bf0000aebe0000003d0000d03e0000493f000055bf0000e4be000060bd0000ae3e00003d3f00005cbf0000e8be000030bd0000be3e00004a3f00004abf0000babe0000883d0000003f0000703f00001fbf000034be00008c3e00003a3f000051bf0000b6be0000e03d0000143f000073bf0000f2be0000003c0000fc3e00007b3f000007bf000000bd0000f03e0000793f000005bf000000bc0000023f000079bf0000e6be0000a03d00001c3f00005bbf0000a2be0000683e0000463f00002dbf0000f8bd0000e03e000080bf0000debe00000c3e0000363f000036bf000004be0000ea3e000074bf0000b8be0000743e0000573f00000ebf0000603d00002b3f000037bf0000c0bd0000083f000057bf000054be0000143e0000f13e00004d3f00805dbf000007bf00003ebe0000243e0080023f00005d3f008047bf0000d6be000058bd0000a23e0080303f00006fbf00800dbf00002cbe0000623e00001d3f00807dbf000017bf00003ebe0000643e0080223f000073bf008007bf0000d8bd0000a53e0000413f00804fbf0000bebe0000943d0000053f0080783f000013bf0000ecbd0000b23e0080503f000037bf000076be0000743e0080383f00004bbf00009bbe0000443e0080303f00004fbf00009bbe0000543e0080383f000043bf000076be0000923e0080503f000027bf0000ecbd0000da3e0080783f0000f6be0000943d0000213f00804fbf00007cbe0000a53e0000653f008007bf0000503d0080223f000047bf00003ebe0000d23e00807dbf0000c6be0000623e0000553f00800dbf0000883d0080303f00002fbf000058bd0000153f008047bf00000cbe0080023f000057bf00003ebe0000f23e00805dbf00004cbe0000f13e00005bbf000036be0000013f00804fbf0000f8bd0080123f000054bf0000e2be000050bd0000b03e00003e3f00005bbf0000e6be000020bd0000c03e00004b3f000049bf0000b8be0000903d0000013f0000713f00001ebf000030be00008e3e00003b3f000050bf0000b4be0000e83d0000153f000072bf0000f0be0000403c0000fe3e00007c3f000006bf0000e0bc0000f23e00007a3f000004bf000080bb0000033f000078bf0000e4be0000a83d00001d3f00005abf0000a0be00006c3e0000473f00002cbf0000f0bd0000e23e00007fbf0000dcbe0000103e0000373f000035bf000000be0000ec3e000073bf0000b6be0000783e0000583f00000dbf0000703d00002c3f000036bf0000b8bd0000093f000056bf000050be0000de3e00006dbf000090be0000bc3e00007bbf0000a6be0000ac3e000080bf0000aabe0000ae3e00007cbf00009cbe0000c23e00006fbf000078be0000e83e000059bf000014be0000103f00003abf000040bc0000353f000012bf0000203e0000633f0000c2be0000b83e000066bf00001cbe0000193f000026bf00004c3e0080253f000067bf0000e5be0000403c0000f33e0000713f008016bf0000e8bd0000bb3e0000593f00802abf000034be0000a33e0000513f00802ebf000034be0000ab3e0000593f008022bf0000e8bd0000d33e0000713f008006bf0000403c00800d3f000067bf0000b5be00004c3e0080413f00002fbf0000f4bd0000e63e00807abf0000cebe0000363e0000433f008026bf000070bd0080093f00005dbf000085be0000b23e0080753f0000dabe0000463e0000513f00800ebf0000983d0080353f000027bf000020bc0000233f008036bf000070bd0080193f00003dbf000094bd0000193f00803abf000050bd0080213f00002fbf0000c03b0000333f00801abf0000c83d00804d3f0000fabe0000663e0000713f0000adbe0000c63e008062bf00001cbe0080153f00002dbf00008c3d0000513f0000ddbe0000a63e00806abf00001cbe00801d3f00001dbf0000263e0000713f00008dbe0000033f008032bf0000c83d0080653f00009abe0080013f00002fbf0000063e000046bf000088be00007c3e0000433f000038bf000048be0000aa3e00005d3f00001abf000080bd0000f63e000079bf0000d8be0000083e0000313f00003fbf000038be0000c83e0000773f0000eabe0000003e0000363f000033bf0000d8bd0000fc3e000068bf00009abe00009e3e00006c3f0000ecbe0000243e0000493f000016bf0000403d00002f3f00002dbf000000bd00001e3f00003bbf000098bd0000163f000040bf0000a8bd0000173f00003cbf000060bd0000213f00002fbf0000003c0000343f000019bf0000d83d0000503f0000f4be0000743e0000753f0000a4be0000d03e00005dbf000004be00001c3f000026bf0000c83d0000593f0000ccbe0000b83e000061bf0000e8bd0000283f000012bf0000543e00007d3f000068be0000103f000025bf00001c3e0000743f000078be0000113f00001fbf0000483e00007cbf000024be00002b3f000000bf0000ac3e000053bf0000a03c00005e3f000090be0000133f000011bf0000983e000056bf0000103d0000693f0000823e0080523f00001bbf0000f0bc00000d3f00805dbf00008ebe0000a13e0000693f0000fbbe0000e83d0080383f00002bbf000058bd0000113f00804fbf00003cbe0000e53e00006bbf00008fbe0000ba3e00807dbf0000aebe0000a13e0000793f0000bbbe00009a3e0080783f0000b6be0000a53e00007fbf00009fbe0000c23e00806dbf00006cbe0000f13e000053bf0000ecbd0000193f00802fbf0000103d0080423f000003bf0000623e0000753f00009bbe0000e23e00804fbf000070bd0080323f00000bbf0000623e00007d3f000076be0000093f00802fbf0000c83d0080623f0000a6be0000f13e00003bbf0000943d0000613f00009fbe0000013f00802dbf0000143e0080783f00004cbe0080223f000007bf0000a13e000057bf0000203c00005d3f00008fbe0000153f00800dbf0000a23e00804fbf0000883d0080723f00002cbe0080383f0000c6be0080023f000017bf0000a13e000047bf00000a3e000073bf0000f0bc0000653f000036be0000413f00009fbe000038bf0000b8bd00000b3f000052bf000038be0000ee3e000063bf000070be0000d83e00006bbf000082be0000d43e00006abf000074be0000e23e000060bf000040be0000013f00004dbf0000d0bd00001a3f000031bf0000a03c00003c3f00000cbf0000343e0000673f0000bcbe0000bc3e000065bf00001cbe0000183f000028bf0000c83d00005b3f0000c4be0000c43e000059bf000098bd0000343f000004bf00008a3e000071bf000018be0000263f00000dbf0000823e000070bf000000be0000313f0000fabe0000ac3e000056bf000080bb0000553f0000a8be0000043f000023bf00005c3e00006ebf000090bd00004b3f0000aebe0000083f000018bf0000923e000055bf0000603d0000723f000024be00003d3f0000b8be00000c3f00000bbf0000be3e000036bf0000583e00005dbf0000883d000080bf000080bd0000613f000034be0000463f00008cbe00002f3f0000b6be00001c3f0000d8be00000d3f0000f2be0000023f000002bf0000f63e000007bf0000f03e00009e3e00807f3f00009ebe0000c73e000069bf000052be0000013f008048bf000088bd0080273f00001fbf0000dc3d0000573f0000d9be0000a23e008070bf000044be00800f3f00002fbf00009c3d0000573f0000c9be0000c23e008058bf000088bd0080373f0000febe0000973e000069bf0000e4bd0000313f008000bf00009e3e008060bf000070bd0080433f0000d2be0000d73e00003fbf0000bc3d00006f3f000062be0000213f008004bf0000ae3e00804cbf0000883d00806f3f000044be00802f3f0000debe0000e73e000029bf00006e3e00005fbf0000f03c00006f3f000022be0000413f0000a9be0000173f0000f9be0000e23e008020bf00009e3e008040bf0000443e00805cbf0000b83d008074bf0000803b0080773f000088bd0080673f0000f8bd00805b3f000024be0080533f00003cbe00804f3f000044be00804f3f00003cbe0080533f000024be00805b3f0000f8bd0080673f000088bd0080773f0000803b008074bf0000b83d00805cbf0000443e008040bf00002abf0000b03d0000573f0000cebe0000b83e000060bf0000d8bd00002b3f00000ebf0000683e00007dbf00004cbe0000183f00001cbf0000443e00007f3f000048be00001e3f000011bf0000823e00006cbf0000c0bd00003d3f0000dabe0000d43e00003ebf0000d83d0000753f000040be00002c3f0000eebe0000ce3e00003abf0000183e000079bf0000b8bd00004c3f0000a0be0000153f000005bf0000c43e000036bf00004c3e000063bf0000003d0000743f0000f8bd00004f3f000084be00002e3f0000c2be0000113f0000f8be0000f03e000013bf0000c63e000026bf0000a43e000035bf00008a3e000040bf0000703e000047bf00005c3e00004abf0000583e000049bf0000643e000044bf0000803e00003bbf0000963e00002ebf0000b43e00001dbf0000da3e000008bf0000043f0000debe00001f3f0000a4be00003e3f000044be0000613f000040bd000078bf0000e83d00004dbf0000943e00001ebf0000f63e0000d6be0000303f000050be0000693f0000e03c0000ba3e008053bf000040bc00804e3f0000bebe0000e93e000037bf0000f43d0000753f00004ebe0000253f008001bf0000b23e00804bbf0000883d00806e3f00004cbe00802c3f0000e6be0000dd3e00002fbf0000523e000067bf0000c0bb0000653f00004ebe0000353f0000c3be0000093f00800bbf0000c23e008031bf0000743e008053bf0000e83d008071bf0000803b0080743f0000b8bd00805e3f00002cbe00804c3f00006cbe00803e3f00008ebe0080343f00009ebe00802e3f0000a6be00802c3f0000a6be00802e3f00009ebe0080343f00008ebe00803e3f00006cbe00804c3f00002cbe00805e3f0000b8bd0080743f0000803b008071bf0000e83d008053bf0000743e008031bf0000c23e00800bbf0000093f0000c3be0000353f00004ebe0000653f0000c0bb000067bf0000523e00002fbf0000dd3e0000e6be00802c3f00004cbe00806e3f0000883d00804bbf0000b23e008001bf0000253f00004ebe0000753f0000f43d000037bf0000e93e0000bebe00804e3f00001cbf0000863e00005dbf0000803c0000663f00005cbe00002d3f0000dcbe0000f03e000021bf00008e3e000050bf0000d03d00007bbf000070bd00005e3f000050be00003b3f0000aabe00001c3f0000e4be0000013f00000bbf0000d43e000020bf0000ae3e000031bf0000903e00003ebf0000743e000047bf0000583e00004cbf00004c3e00004dbf0000503e00004abf0000643e000043bf0000843e000038bf00009e3e000029bf0000c03e000016bf0000ea3e0000febe00000e3f0000c8be00002b3f00008abe00004c3f000008be0000713f0000a03c000066bf0000403e000039bf0000be3e000008bf0000123f0000a6be0000493f0000d0bd00007cbf00000c3e00003dbf0000c83e0000f4be0000293f00004cbe0000723f0000c03d000041bf0000ce3e0000e0be00003a3f0000d8bd00006fbf0000783e000014bf00001b3f000054be00007c3f0000383e00001fbf0000153f000058be000080bf00005c3e000011bf0000283f0000f0bd000063bf0000b23e0000d4be0000d63e008026bf0000923e008046bf00002c3e008062bf0000883d00807abf0000a0bc0080713f0000b8bd0080613f000014be0080553f00003cbe00804d3f000054be0080493f00005cbe0080493f000054be00804d3f00003cbe0080553f000014be0080613f0000b8bd0080713f0000a0bc00807abf0000883d008062bf00002c3e008046bf0000923e008026bf0000d63e008002bf0000113f0000b5be00003b3f00003abe0000693f0000c03b000065bf0000563e00002fbf0000db3e0000eabe0080293f00005cbe0080693f0000303d008052bf0000a23e00800abf00001b3f00007abe0000693f00008c3d000045bf0000cb3e0000debe00803d3f0000a8bd008066bf0000923e008006bf00002b3f00000abe00006fbf00008b3e000005bf0080313f0000b8bd00805ebf0000b63e0000d5be0000513f0000583d000035bf0080093f00005cbe008076bf0000963e0000e5be0000513f0000ac3d000025bf0080213f0000b8bd00804ebf0000f63e00006abe00006fbf0000bb3e00000ebf0000e03e000011bf0000de3e000010bf0000e43e00000bbf0000f23e000002bf0000043f0000eabe0000133f0000c8be0000263f00009ebe00003d3f000058be0000583f0000c8bd0000773f0000003d000066bf0000343e00003fbf0000ac3e000014bf0000033f0000cabe0000343f000048be0000693f0000a03c00005ebf0000803e000021bf0000fe3e0000c0be0000423f0000d8bd000077bf0000383e00002cbf0000f63e0000babe00004c3f000020bd00005fbf00009a3e000006bf0000283f000024be000079bf0000603e000016bf00001d3f00003cbe00007abf0000703e00000dbf00002b3f0000e0bd000062bf0000b23e0000d6be0000523f0000803d000031bf00000f3f000040be00006ebf0000aa3e0000cebe00005e3f0000103e000015bf0000333f000080bc00003abf0000113f00000cbe000056bf0000f03e000064be000069bf0000d03e00008cbe000073bf0000c23e000094be000074bf0000c63e00008abe00006cbf0000dc3e00005cbe00005bbf"))))
     return lane^
 
 
 def _lane_92() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.small-training-v1.minmaxscaler.rows31-hash"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.small-training-v1.minmaxscaler.rows31-hash"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("MinMaxScaler")
     lane.fit_arrays.append(VerifyArray(String("X"), 0, _shape([Int64(31), Int64(16)]), verify_hex_bytes(String("0000cebe0080363f00002cbe0080743f0000a83d008049bf0000b23e008003bf0000213f000066be00006d3f0000a43d000043bf0000cd3e0000debe00803c3f0000203f00004cbe00007b3f0000283e000026bf00000b3f000086be0000703f0000103e000027bf00000f3f000068be00007e3f00005c3e00000fbf00002c3f0000b2be0080633f0000043e008020bf00001f3f000002be00005fbf0000c73e0000b2be00806b3f0000443e008008bf00003f3f0000f03c00002fbf00801b3f00002e3f0000c0bc000039bf0000153f0000e0bd00004cbf0000053f000024be000056bf0000fc3e000034be000057bf0000003f000020be00004fbf00000b3f000096be00806fbf0000da3e000056be000057bf0080083f0000b8bd008035bf00002d3f0000843d00000bbf00805a3f0000823e0000afbe00006fbf0000f53e00003c3f00001c3e0000dabe000080bf0000dc3e00000cbe000033bf00003e3f0000403e0000babe000069bf00000c3f0000003c000007bf0000713f0000d43e000074be008042bf0000393f0000563e00009abe00804ebf0000313f0000463e00009abe00804abf0000393f0000763e000074be008036bf0000513f0000b33e00004a3f0000a83e000004be000015bf0000783f0000063f0000a83d0000b6be00004abf0000483f0000b63e000088bd0000f8be000066bf0000313f0000923e00003cbe008015bf00007bbf0080203f0000743e000016be000007bf008067bf0000393f0000b53e000040bc0000bfbe00003bbf00806a3f0000113f0000623e0000583f0000013f00002c3e000028be0000fcbe000051bf00005d3f00000c3f0000703e000098bd0000c2be00002ebf00007abf00003b3f0000e23e0000203e000004be0000d1be00002fbf008074bf0000473f0080033f0000823e000000bb000082be008000bf00003fbf00807cbf0000473f00800b3f0000a23e0000bc3d0000663f00002e3f0000ee3e0000823e0000403d000020be0000b6be00000dbf00003ebf00006ebf0000633f0000353f0000083f0000b83e0000443e0000e03c000098bd00006ebe0000c6be008009bf00002fbf008053bf000077bf0080663f0000453f0080243f0000053f0000cd3e0000923e0000323e0000883d000018bd0000743f00005b3f0000433f00002c3f0000163f0000013f0000da3e0000b43e0000903e00005c3e00001c3e0000c03d0000203d000040bc000070bd0000d0bd0000a0bc000068bd0000b8bd0000f4bd000014be00002abe00003cbe00004abe000054be00005abe00005cbe00005abe000054be00004abe00003cbe00002abe00007ebf000078bf000071bf000069bf000060bf000056bf00004bbf00003fbf000032bf000024bf000015bf000005bf0000e8be0000c4be00009ebe00006cbe0000103d0000f43d0000543e0000993e0000ca3e0000fd3e0000193f0080343f0000513f00806e3f000073bf008053bf000033bf008011bf0000debe000097be000070bf00004bbf000025bf0000fcbe0000acbe000034be000040bc0000203e0000a83e0000013f00002f3f00005e3f000072bf000041bf00000fbf0000b8be0000b83d0000973e0000013f0080373f00006f3f008058bf00001fbf0000c9be000024be00009c3d0000a23e00800f3f00004f3f008070bf00002fbf0000d9be000062bf00001ebf0000b2be000098bd0000503e0000f83e0000453f000071bf000026bf0000b4be000050bd0000823e0000103f0000603f00004fbf0000fabe0000143e0000f13e00004d3f00805dbf000007bf00003ebe0000243e0080023f00005d3f008047bf0000d6be000058bd0000a23e0080303f00006fbf00800dbf000054bf0000e2be000050bd0000b03e00003e3f00005bbf0000e6be000020bd0000c03e00004b3f000049bf0000b8be0000903d0000013f0000713f00001ebf00004c3e0080253f000067bf0000e5be0000403c0000f33e0000713f008016bf0000e8bd0000bb3e0000593f00802abf000034be0000a33e0000513f00802ebf000046bf000088be00007c3e0000433f000038bf000048be0000aa3e00005d3f00001abf000080bd0000f63e000079bf0000d8be0000083e0000313f00003fbf0000823e0080523f00001bbf0000f0bc00000d3f00805dbf00008ebe0000a13e0000693f0000fbbe0000e83d0080383f00002bbf000058bd0000113f00804fbf000038bf0000b8bd00000b3f000052bf000038be0000ee3e000063bf000070be0000d83e00006bbf000082be0000d43e00006abf000074be0000e23e000060bf00009e3e00807f3f00009ebe0000c73e000069bf000052be0000013f008048bf000088bd0080273f00001fbf0000dc3d0000573f0000d9be0000a23e008070bf00002abf0000b03d0000573f0000cebe0000b83e000060bf0000d8bd00002b3f00000ebf0000683e00007dbf00004cbe0000183f00001cbf0000443e00007f3f0000ba3e008053bf000040bc00804e3f0000bebe0000e93e000037bf0000f43d0000753f00004ebe0000253f008001bf0000b23e00804bbf0000883d00806e3f00001cbf0000863e00005dbf0000803c0000663f00005cbe00002d3f0000dcbe0000f03e000021bf00008e3e000050bf0000d03d00007bbf000070bd00005e3f0000d63e008026bf0000923e008046bf00002c3e008062bf0000883d00807abf0000a0bc0080713f0000b8bd0080613f000014be0080553f00003cbe00804d3f"))))
     return lane^
 
 
 def _lane_93() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.small-training-v1.minmaxscaler.rows32-hash"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.small-training-v1.minmaxscaler.rows32-hash"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("MinMaxScaler")
     lane.fit_arrays.append(VerifyArray(String("X"), 0, _shape([Int64(32), Int64(16)]), verify_hex_bytes(String("0000cebe0080363f00002cbe0080743f0000a83d008049bf0000b23e008003bf0000213f000066be00006d3f0000a43d000043bf0000cd3e0000debe00803c3f0000203f00004cbe00007b3f0000283e000026bf00000b3f000086be0000703f0000103e000027bf00000f3f000068be00007e3f00005c3e00000fbf00002c3f0000b2be0080633f0000043e008020bf00001f3f000002be00005fbf0000c73e0000b2be00806b3f0000443e008008bf00003f3f0000f03c00002fbf00801b3f00002e3f0000c0bc000039bf0000153f0000e0bd00004cbf0000053f000024be000056bf0000fc3e000034be000057bf0000003f000020be00004fbf00000b3f000096be00806fbf0000da3e000056be000057bf0080083f0000b8bd008035bf00002d3f0000843d00000bbf00805a3f0000823e0000afbe00006fbf0000f53e00003c3f00001c3e0000dabe000080bf0000dc3e00000cbe000033bf00003e3f0000403e0000babe000069bf00000c3f0000003c000007bf0000713f0000d43e000074be008042bf0000393f0000563e00009abe00804ebf0000313f0000463e00009abe00804abf0000393f0000763e000074be008036bf0000513f0000b33e00004a3f0000a83e000004be000015bf0000783f0000063f0000a83d0000b6be00004abf0000483f0000b63e000088bd0000f8be000066bf0000313f0000923e00003cbe008015bf00007bbf0080203f0000743e000016be000007bf008067bf0000393f0000b53e000040bc0000bfbe00003bbf00806a3f0000113f0000623e0000583f0000013f00002c3e000028be0000fcbe000051bf00005d3f00000c3f0000703e000098bd0000c2be00002ebf00007abf00003b3f0000e23e0000203e000004be0000d1be00002fbf008074bf0000473f0080033f0000823e000000bb000082be008000bf00003fbf00807cbf0000473f00800b3f0000a23e0000bc3d0000663f00002e3f0000ee3e0000823e0000403d000020be0000b6be00000dbf00003ebf00006ebf0000633f0000353f0000083f0000b83e0000443e0000e03c000098bd00006ebe0000c6be008009bf00002fbf008053bf000077bf0080663f0000453f0080243f0000053f0000cd3e0000923e0000323e0000883d000018bd0000743f00005b3f0000433f00002c3f0000163f0000013f0000da3e0000b43e0000903e00005c3e00001c3e0000c03d0000203d000040bc000070bd0000d0bd0000a0bc000068bd0000b8bd0000f4bd000014be00002abe00003cbe00004abe000054be00005abe00005cbe00005abe000054be00004abe00003cbe00002abe00007ebf000078bf000071bf000069bf000060bf000056bf00004bbf00003fbf000032bf000024bf000015bf000005bf0000e8be0000c4be00009ebe00006cbe0000103d0000f43d0000543e0000993e0000ca3e0000fd3e0000193f0080343f0000513f00806e3f000073bf008053bf000033bf008011bf0000debe000097be000070bf00004bbf000025bf0000fcbe0000acbe000034be000040bc0000203e0000a83e0000013f00002f3f00005e3f000072bf000041bf00000fbf0000b8be0000b83d0000973e0000013f0080373f00006f3f008058bf00001fbf0000c9be000024be00009c3d0000a23e00800f3f00004f3f008070bf00002fbf0000d9be000062bf00001ebf0000b2be000098bd0000503e0000f83e0000453f000071bf000026bf0000b4be000050bd0000823e0000103f0000603f00004fbf0000fabe0000143e0000f13e00004d3f00805dbf000007bf00003ebe0000243e0080023f00005d3f008047bf0000d6be000058bd0000a23e0080303f00006fbf00800dbf000054bf0000e2be000050bd0000b03e00003e3f00005bbf0000e6be000020bd0000c03e00004b3f000049bf0000b8be0000903d0000013f0000713f00001ebf00004c3e0080253f000067bf0000e5be0000403c0000f33e0000713f008016bf0000e8bd0000bb3e0000593f00802abf000034be0000a33e0000513f00802ebf000046bf000088be00007c3e0000433f000038bf000048be0000aa3e00005d3f00001abf000080bd0000f63e000079bf0000d8be0000083e0000313f00003fbf0000823e0080523f00001bbf0000f0bc00000d3f00805dbf00008ebe0000a13e0000693f0000fbbe0000e83d0080383f00002bbf000058bd0000113f00804fbf000038bf0000b8bd00000b3f000052bf000038be0000ee3e000063bf000070be0000d83e00006bbf000082be0000d43e00006abf000074be0000e23e000060bf00009e3e00807f3f00009ebe0000c73e000069bf000052be0000013f008048bf000088bd0080273f00001fbf0000dc3d0000573f0000d9be0000a23e008070bf00002abf0000b03d0000573f0000cebe0000b83e000060bf0000d8bd00002b3f00000ebf0000683e00007dbf00004cbe0000183f00001cbf0000443e00007f3f0000ba3e008053bf000040bc00804e3f0000bebe0000e93e000037bf0000f43d0000753f00004ebe0000253f008001bf0000b23e00804bbf0000883d00806e3f00001cbf0000863e00005dbf0000803c0000663f00005cbe00002d3f0000dcbe0000f03e000021bf00008e3e000050bf0000d03d00007bbf000070bd00005e3f0000d63e008026bf0000923e008046bf00002c3e008062bf0000883d00807abf0000a0bc0080713f0000b8bd0080613f000014be0080553f00003cbe00804d3f00000ebf0000e03e000011bf0000de3e000010bf0000e43e00000bbf0000f23e000002bf0000043f0000eabe0000133f0000c8be0000263f00009ebe00003d3f"))))
     return lane^
 
 
 def _lane_94() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.small-training-v1.minmaxscaler.rows33-hash"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.small-training-v1.minmaxscaler.rows33-hash"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("MinMaxScaler")
     lane.fit_arrays.append(VerifyArray(String("X"), 0, _shape([Int64(33), Int64(16)]), verify_hex_bytes(String("0000cebe0080363f00002cbe0080743f0000a83d008049bf0000b23e008003bf0000213f000066be00006d3f0000a43d000043bf0000cd3e0000debe00803c3f0000203f00004cbe00007b3f0000283e000026bf00000b3f000086be0000703f0000103e000027bf00000f3f000068be00007e3f00005c3e00000fbf00002c3f0000b2be0080633f0000043e008020bf00001f3f000002be00005fbf0000c73e0000b2be00806b3f0000443e008008bf00003f3f0000f03c00002fbf00801b3f00002e3f0000c0bc000039bf0000153f0000e0bd00004cbf0000053f000024be000056bf0000fc3e000034be000057bf0000003f000020be00004fbf00000b3f000096be00806fbf0000da3e000056be000057bf0080083f0000b8bd008035bf00002d3f0000843d00000bbf00805a3f0000823e0000afbe00006fbf0000f53e00003c3f00001c3e0000dabe000080bf0000dc3e00000cbe000033bf00003e3f0000403e0000babe000069bf00000c3f0000003c000007bf0000713f0000d43e000074be008042bf0000393f0000563e00009abe00804ebf0000313f0000463e00009abe00804abf0000393f0000763e000074be008036bf0000513f0000b33e00004a3f0000a83e000004be000015bf0000783f0000063f0000a83d0000b6be00004abf0000483f0000b63e000088bd0000f8be000066bf0000313f0000923e00003cbe008015bf00007bbf0080203f0000743e000016be000007bf008067bf0000393f0000b53e000040bc0000bfbe00003bbf00806a3f0000113f0000623e0000583f0000013f00002c3e000028be0000fcbe000051bf00005d3f00000c3f0000703e000098bd0000c2be00002ebf00007abf00003b3f0000e23e0000203e000004be0000d1be00002fbf008074bf0000473f0080033f0000823e000000bb000082be008000bf00003fbf00807cbf0000473f00800b3f0000a23e0000bc3d0000663f00002e3f0000ee3e0000823e0000403d000020be0000b6be00000dbf00003ebf00006ebf0000633f0000353f0000083f0000b83e0000443e0000e03c000098bd00006ebe0000c6be008009bf00002fbf008053bf000077bf0080663f0000453f0080243f0000053f0000cd3e0000923e0000323e0000883d000018bd0000743f00005b3f0000433f00002c3f0000163f0000013f0000da3e0000b43e0000903e00005c3e00001c3e0000c03d0000203d000040bc000070bd0000d0bd0000a0bc000068bd0000b8bd0000f4bd000014be00002abe00003cbe00004abe000054be00005abe00005cbe00005abe000054be00004abe00003cbe00002abe00007ebf000078bf000071bf000069bf000060bf000056bf00004bbf00003fbf000032bf000024bf000015bf000005bf0000e8be0000c4be00009ebe00006cbe0000103d0000f43d0000543e0000993e0000ca3e0000fd3e0000193f0080343f0000513f00806e3f000073bf008053bf000033bf008011bf0000debe000097be000070bf00004bbf000025bf0000fcbe0000acbe000034be000040bc0000203e0000a83e0000013f00002f3f00005e3f000072bf000041bf00000fbf0000b8be0000b83d0000973e0000013f0080373f00006f3f008058bf00001fbf0000c9be000024be00009c3d0000a23e00800f3f00004f3f008070bf00002fbf0000d9be000062bf00001ebf0000b2be000098bd0000503e0000f83e0000453f000071bf000026bf0000b4be000050bd0000823e0000103f0000603f00004fbf0000fabe0000143e0000f13e00004d3f00805dbf000007bf00003ebe0000243e0080023f00005d3f008047bf0000d6be000058bd0000a23e0080303f00006fbf00800dbf000054bf0000e2be000050bd0000b03e00003e3f00005bbf0000e6be000020bd0000c03e00004b3f000049bf0000b8be0000903d0000013f0000713f00001ebf00004c3e0080253f000067bf0000e5be0000403c0000f33e0000713f008016bf0000e8bd0000bb3e0000593f00802abf000034be0000a33e0000513f00802ebf000046bf000088be00007c3e0000433f000038bf000048be0000aa3e00005d3f00001abf000080bd0000f63e000079bf0000d8be0000083e0000313f00003fbf0000823e0080523f00001bbf0000f0bc00000d3f00805dbf00008ebe0000a13e0000693f0000fbbe0000e83d0080383f00002bbf000058bd0000113f00804fbf000038bf0000b8bd00000b3f000052bf000038be0000ee3e000063bf000070be0000d83e00006bbf000082be0000d43e00006abf000074be0000e23e000060bf00009e3e00807f3f00009ebe0000c73e000069bf000052be0000013f008048bf000088bd0080273f00001fbf0000dc3d0000573f0000d9be0000a23e008070bf00002abf0000b03d0000573f0000cebe0000b83e000060bf0000d8bd00002b3f00000ebf0000683e00007dbf00004cbe0000183f00001cbf0000443e00007f3f0000ba3e008053bf000040bc00804e3f0000bebe0000e93e000037bf0000f43d0000753f00004ebe0000253f008001bf0000b23e00804bbf0000883d00806e3f00001cbf0000863e00005dbf0000803c0000663f00005cbe00002d3f0000dcbe0000f03e000021bf00008e3e000050bf0000d03d00007bbf000070bd00005e3f0000d63e008026bf0000923e008046bf00002c3e008062bf0000883d00807abf0000a0bc0080713f0000b8bd0080613f000014be0080553f00003cbe00804d3f00000ebf0000e03e000011bf0000de3e000010bf0000e43e00000bbf0000f23e000002bf0000043f0000eabe0000133f0000c8be0000263f00009ebe00003d3f0000f23e0000f3be0000153f0000b7be0000353f000066be0000593f00009cbd00007fbf0000b43d000053bf0000893e000023bf0000ed3e0000debe00802c3f"))))
     return lane^
 
 
 def _lane_95() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.small-training-v1.minmaxscaler.rows63-hash"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.small-training-v1.minmaxscaler.rows63-hash"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("MinMaxScaler")
     lane.fit_arrays.append(VerifyArray(String("X"), 0, _shape([Int64(63), Int64(16)]), verify_hex_bytes(String("0000cebe0080363f00002cbe0080743f0000a83d008049bf0000b23e008003bf0000213f000066be00006d3f0000a43d000043bf0000cd3e0000debe00803c3f0000203f00004cbe00007b3f0000283e000026bf00000b3f000086be0000703f0000103e000027bf00000f3f000068be00007e3f00005c3e00000fbf00002c3f0000b2be0080633f0000043e008020bf00001f3f000002be00005fbf0000c73e0000b2be00806b3f0000443e008008bf00003f3f0000f03c00002fbf00801b3f00002e3f0000c0bc000039bf0000153f0000e0bd00004cbf0000053f000024be000056bf0000fc3e000034be000057bf0000003f000020be00004fbf00000b3f000096be00806fbf0000da3e000056be000057bf0080083f0000b8bd008035bf00002d3f0000843d00000bbf00805a3f0000823e0000afbe00006fbf0000f53e00003c3f00001c3e0000dabe000080bf0000dc3e00000cbe000033bf00003e3f0000403e0000babe000069bf00000c3f0000003c000007bf0000713f0000d43e000074be008042bf0000393f0000563e00009abe00804ebf0000313f0000463e00009abe00804abf0000393f0000763e000074be008036bf0000513f0000b33e00004a3f0000a83e000004be000015bf0000783f0000063f0000a83d0000b6be00004abf0000483f0000b63e000088bd0000f8be000066bf0000313f0000923e00003cbe008015bf00007bbf0080203f0000743e000016be000007bf008067bf0000393f0000b53e000040bc0000bfbe00003bbf00806a3f0000113f0000623e0000583f0000013f00002c3e000028be0000fcbe000051bf00005d3f00000c3f0000703e000098bd0000c2be00002ebf00007abf00003b3f0000e23e0000203e000004be0000d1be00002fbf008074bf0000473f0080033f0000823e000000bb000082be008000bf00003fbf00807cbf0000473f00800b3f0000a23e0000bc3d0000663f00002e3f0000ee3e0000823e0000403d000020be0000b6be00000dbf00003ebf00006ebf0000633f0000353f0000083f0000b83e0000443e0000e03c000098bd00006ebe0000c6be008009bf00002fbf008053bf000077bf0080663f0000453f0080243f0000053f0000cd3e0000923e0000323e0000883d000018bd0000743f00005b3f0000433f00002c3f0000163f0000013f0000da3e0000b43e0000903e00005c3e00001c3e0000c03d0000203d000040bc000070bd0000d0bd0000a0bc000068bd0000b8bd0000f4bd000014be00002abe00003cbe00004abe000054be00005abe00005cbe00005abe000054be00004abe00003cbe00002abe00007ebf000078bf000071bf000069bf000060bf000056bf00004bbf00003fbf000032bf000024bf000015bf000005bf0000e8be0000c4be00009ebe00006cbe0000103d0000f43d0000543e0000993e0000ca3e0000fd3e0000193f0080343f0000513f00806e3f000073bf008053bf000033bf008011bf0000debe000097be000070bf00004bbf000025bf0000fcbe0000acbe000034be000040bc0000203e0000a83e0000013f00002f3f00005e3f000072bf000041bf00000fbf0000b8be0000b83d0000973e0000013f0080373f00006f3f008058bf00001fbf0000c9be000024be00009c3d0000a23e00800f3f00004f3f008070bf00002fbf0000d9be000062bf00001ebf0000b2be000098bd0000503e0000f83e0000453f000071bf000026bf0000b4be000050bd0000823e0000103f0000603f00004fbf0000fabe0000143e0000f13e00004d3f00805dbf000007bf00003ebe0000243e0080023f00005d3f008047bf0000d6be000058bd0000a23e0080303f00006fbf00800dbf000054bf0000e2be000050bd0000b03e00003e3f00005bbf0000e6be000020bd0000c03e00004b3f000049bf0000b8be0000903d0000013f0000713f00001ebf00004c3e0080253f000067bf0000e5be0000403c0000f33e0000713f008016bf0000e8bd0000bb3e0000593f00802abf000034be0000a33e0000513f00802ebf000046bf000088be00007c3e0000433f000038bf000048be0000aa3e00005d3f00001abf000080bd0000f63e000079bf0000d8be0000083e0000313f00003fbf0000823e0080523f00001bbf0000f0bc00000d3f00805dbf00008ebe0000a13e0000693f0000fbbe0000e83d0080383f00002bbf000058bd0000113f00804fbf000038bf0000b8bd00000b3f000052bf000038be0000ee3e000063bf000070be0000d83e00006bbf000082be0000d43e00006abf000074be0000e23e000060bf00009e3e00807f3f00009ebe0000c73e000069bf000052be0000013f008048bf000088bd0080273f00001fbf0000dc3d0000573f0000d9be0000a23e008070bf00002abf0000b03d0000573f0000cebe0000b83e000060bf0000d8bd00002b3f00000ebf0000683e00007dbf00004cbe0000183f00001cbf0000443e00007f3f0000ba3e008053bf000040bc00804e3f0000bebe0000e93e000037bf0000f43d0000753f00004ebe0000253f008001bf0000b23e00804bbf0000883d00806e3f00001cbf0000863e00005dbf0000803c0000663f00005cbe00002d3f0000dcbe0000f03e000021bf00008e3e000050bf0000d03d00007bbf000070bd00005e3f0000d63e008026bf0000923e008046bf00002c3e008062bf0000883d00807abf0000a0bc0080713f0000b8bd0080613f000014be0080553f00003cbe00804d3f00000ebf0000e03e000011bf0000de3e000010bf0000e43e00000bbf0000f23e000002bf0000043f0000eabe0000133f0000c8be0000263f00009ebe00003d3f0000f23e0000f3be0000153f0000b7be0000353f000066be0000593f00009cbd00007fbf0000b43d000053bf0000893e000023bf0000ed3e0000debe00802c3f000000bf00001d3f00008abe00005a3f0000c0bc000065bf0000743e000020bf0000043f0000aebe00004f3f000020bd000062bf00008e3e00000fbf00001c3f0000073f000099be0000613f0000783d000041bf0000df3e0000bebe0080533f0000e03c008044bf0000e23e0000b1be00005f3f0000bc3d00002fbf00800b3f0000e4be00004a3f0000e03c00003bbf0000043f000070be00007bbf00008e3e0000ecbe00004e3f0000983d000027bf0000203f0000c0bd00004fbf0000f63e0000153f0000fcbd000053bf0000f53e00005cbe008067bf0000d23e00008bbe000073bf0000c13e000096be008075bf0000c23e00008fbe00006fbf0000d53e0000c8be0000773f0000a63e0000a0be000072bf0000da3e00004cbe000052bf0000103f000050bd000029bf00003c3f0000083e0000eebe0000713f0000b43e0000233f0000583d000007bf0080653f0000a63e00007abe00004fbf0080213f0000983d0000f5be0000793f0000db3e0000e8bd008026bf0000513f0000933e0000acbe00005cbf00001f3f0000d83d0000d0be00006abf0000153f0000a83d0000d4be000068bf00001b3f0000f83d0000b8be000056bf0000313f0000643e0000313f00006a3e00006cbe00802fbf00005d3f0000d53e0000e0bc0000efbe000067bf00802a3f0000743e00003ebe00001bbf00807a3f0000113f0000223e000090be00002fbf00006b3f0000063f0000083e000082be000023bf00007c3f00001c3f0000743e000004be0000fcbe00005abf00004b3f0000e23e0000c03d00003f3f0000cf3e0000883d000089be000019bf00806cbf0000413f0000df3e0000f83d000042be0000febe00804cbf0000673f00801b3f0000a23e0000f03c000068be000002bf000049bf0000713f00002c3f0000d03e0000143e0000e8bd0000bcbe00001ebf00005dbf0000653f0000283f0000d83e0000443e000010bd00004d3f0080143f0000ba3e00001a3e000070bd000087be0000eebe008029bf00005bbf0080743f0000453f0080163f0000d23e0000723e0000883d0000ccbd000030be0000aabe0000fabe000024bf00004abf00006fbf00006d3f00004a3f0000283f0000073f0000ce3e0000903e0000283e0000503d000070bd000028be00005b3f0080413f0000293f0080113f0000f63e0000cb3e0000a23e0000763e00002c3e0000cc3d0000103d0000d0bc0000a8bd00000abe00003cbe00006abe0000f0bd000020be000044be000064be000080be00008cbe000096be00009ebe0000a4be0000a8be0000aabe0000aabe0000a8be0000a4be00009ebe000096be0000693f00806e3f0000753f00807c3f00007bbf008071bf000067bf00805bbf00004fbf008041bf000033bf008023bf000013bf008001bf0000debe0000b7be000080bd0000a03c0000d83d0000483e0000943e0000c63e0000fa3e0000183f0000343f0000513f00006f3f000072bf000052bf000031bf00000fbf0000d8be0000773f008064bf00003fbf008018bf0000e2be000091be0000f8bd0000383d00005c3e0000c73e0000113f00803f3f00006f3f008060bf00002fbf0000f9be000000bc0000483e0000ce3e00001d3f0000543f000074bf00003bbf000001bf00008cbe000020bd00004c3e0000e23e0000303f0000703f00004fbf00000dbf00007bbf008037bf0000e6be000036be0000c83d0000c13e0000293f0080723f000043bf0000efbe00002cbe00000a3e0000e23e0080403f00006fbf00801dbf0000403d0000be3e0000333f000078bf000022bf000096be0000503d0000cc3e0000403f000065bf000009bf000030be0000483e0000113f0000713f00002ebf00006dbf00800abf00001cbe0000763e0000233f008076bf00000fbf00001abe0000863e00802d3f000067bf0000f5be000050bd0000c33e0000513f00803ebf0000d03d00000c3f00007f3f00000dbf0000c0bd0000bc3e0000553f000033bf000068be0000803e00003b3f000049bf000098be0000483e0000313f00004fbf00005fbf0000bbbe0000143e0080283f000053bf00009bbe0000643e0080403f000037bf000036be0000ba3e0080683f00000bbf0000203c0000113f00805fbf0000203e0000393f000035bf000008be0000e43e000079bf0000c6be0000503e00004c3f00001bbf000080bb00001a3f00004abf000034be0000e23e000070bf000051bf000042be0000e23e00806cbf000092be0000b73e00007fbf0000b1be00009e3e0080773f0000bebe0000973e0000773f0000b9be0000a23e00807f3f0000583e0000663f0000d2be0000923e00007c3f0000a0be0000ca3e000065bf000038be00000a3f00003dbf000040bc0000383f00000cbf0000443e00006f3f000043bf000060bc00003d3f008001bf0000823e00807bbf00005cbe00800e3f00002bbf0000e43d0000653f0000a3be0000f23e00803bbf0000883d00805e3f0000883e00006dbf0000e8bd0000343f0000f4be0000b23e000053bf0000003c0000583f0000a2be0000073f000020bf0000683e00006bbf000070bd00004e3f000035bf0000263e000077bf0000b4bd00004b3f0000a5be0000113f00800abf0000b63e00803ebf0000243e00806ebf0000a0bc0080653f00003cbe00803d3f"))))
     return lane^
 
 
 def _lane_96() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.small-training-v1.minmaxscaler.rows64-hash"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.small-training-v1.minmaxscaler.rows64-hash"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("MinMaxScaler")
     lane.fit_arrays.append(VerifyArray(String("X"), 0, _shape([Int64(64), Int64(16)]), verify_hex_bytes(String("0000cebe0080363f00002cbe0080743f0000a83d008049bf0000b23e008003bf0000213f000066be00006d3f0000a43d000043bf0000cd3e0000debe00803c3f0000203f00004cbe00007b3f0000283e000026bf00000b3f000086be0000703f0000103e000027bf00000f3f000068be00007e3f00005c3e00000fbf00002c3f0000b2be0080633f0000043e008020bf00001f3f000002be00005fbf0000c73e0000b2be00806b3f0000443e008008bf00003f3f0000f03c00002fbf00801b3f00002e3f0000c0bc000039bf0000153f0000e0bd00004cbf0000053f000024be000056bf0000fc3e000034be000057bf0000003f000020be00004fbf00000b3f000096be00806fbf0000da3e000056be000057bf0080083f0000b8bd008035bf00002d3f0000843d00000bbf00805a3f0000823e0000afbe00006fbf0000f53e00003c3f00001c3e0000dabe000080bf0000dc3e00000cbe000033bf00003e3f0000403e0000babe000069bf00000c3f0000003c000007bf0000713f0000d43e000074be008042bf0000393f0000563e00009abe00804ebf0000313f0000463e00009abe00804abf0000393f0000763e000074be008036bf0000513f0000b33e00004a3f0000a83e000004be000015bf0000783f0000063f0000a83d0000b6be00004abf0000483f0000b63e000088bd0000f8be000066bf0000313f0000923e00003cbe008015bf00007bbf0080203f0000743e000016be000007bf008067bf0000393f0000b53e000040bc0000bfbe00003bbf00806a3f0000113f0000623e0000583f0000013f00002c3e000028be0000fcbe000051bf00005d3f00000c3f0000703e000098bd0000c2be00002ebf00007abf00003b3f0000e23e0000203e000004be0000d1be00002fbf008074bf0000473f0080033f0000823e000000bb000082be008000bf00003fbf00807cbf0000473f00800b3f0000a23e0000bc3d0000663f00002e3f0000ee3e0000823e0000403d000020be0000b6be00000dbf00003ebf00006ebf0000633f0000353f0000083f0000b83e0000443e0000e03c000098bd00006ebe0000c6be008009bf00002fbf008053bf000077bf0080663f0000453f0080243f0000053f0000cd3e0000923e0000323e0000883d000018bd0000743f00005b3f0000433f00002c3f0000163f0000013f0000da3e0000b43e0000903e00005c3e00001c3e0000c03d0000203d000040bc000070bd0000d0bd0000a0bc000068bd0000b8bd0000f4bd000014be00002abe00003cbe00004abe000054be00005abe00005cbe00005abe000054be00004abe00003cbe00002abe00007ebf000078bf000071bf000069bf000060bf000056bf00004bbf00003fbf000032bf000024bf000015bf000005bf0000e8be0000c4be00009ebe00006cbe0000103d0000f43d0000543e0000993e0000ca3e0000fd3e0000193f0080343f0000513f00806e3f000073bf008053bf000033bf008011bf0000debe000097be000070bf00004bbf000025bf0000fcbe0000acbe000034be000040bc0000203e0000a83e0000013f00002f3f00005e3f000072bf000041bf00000fbf0000b8be0000b83d0000973e0000013f0080373f00006f3f008058bf00001fbf0000c9be000024be00009c3d0000a23e00800f3f00004f3f008070bf00002fbf0000d9be000062bf00001ebf0000b2be000098bd0000503e0000f83e0000453f000071bf000026bf0000b4be000050bd0000823e0000103f0000603f00004fbf0000fabe0000143e0000f13e00004d3f00805dbf000007bf00003ebe0000243e0080023f00005d3f008047bf0000d6be000058bd0000a23e0080303f00006fbf00800dbf000054bf0000e2be000050bd0000b03e00003e3f00005bbf0000e6be000020bd0000c03e00004b3f000049bf0000b8be0000903d0000013f0000713f00001ebf00004c3e0080253f000067bf0000e5be0000403c0000f33e0000713f008016bf0000e8bd0000bb3e0000593f00802abf000034be0000a33e0000513f00802ebf000046bf000088be00007c3e0000433f000038bf000048be0000aa3e00005d3f00001abf000080bd0000f63e000079bf0000d8be0000083e0000313f00003fbf0000823e0080523f00001bbf0000f0bc00000d3f00805dbf00008ebe0000a13e0000693f0000fbbe0000e83d0080383f00002bbf000058bd0000113f00804fbf000038bf0000b8bd00000b3f000052bf000038be0000ee3e000063bf000070be0000d83e00006bbf000082be0000d43e00006abf000074be0000e23e000060bf00009e3e00807f3f00009ebe0000c73e000069bf000052be0000013f008048bf000088bd0080273f00001fbf0000dc3d0000573f0000d9be0000a23e008070bf00002abf0000b03d0000573f0000cebe0000b83e000060bf0000d8bd00002b3f00000ebf0000683e00007dbf00004cbe0000183f00001cbf0000443e00007f3f0000ba3e008053bf000040bc00804e3f0000bebe0000e93e000037bf0000f43d0000753f00004ebe0000253f008001bf0000b23e00804bbf0000883d00806e3f00001cbf0000863e00005dbf0000803c0000663f00005cbe00002d3f0000dcbe0000f03e000021bf00008e3e000050bf0000d03d00007bbf000070bd00005e3f0000d63e008026bf0000923e008046bf00002c3e008062bf0000883d00807abf0000a0bc0080713f0000b8bd0080613f000014be0080553f00003cbe00804d3f00000ebf0000e03e000011bf0000de3e000010bf0000e43e00000bbf0000f23e000002bf0000043f0000eabe0000133f0000c8be0000263f00009ebe00003d3f0000f23e0000f3be0000153f0000b7be0000353f000066be0000593f00009cbd00007fbf0000b43d000053bf0000893e000023bf0000ed3e0000debe00802c3f000000bf00001d3f00008abe00005a3f0000c0bc000065bf0000743e000020bf0000043f0000aebe00004f3f000020bd000062bf00008e3e00000fbf00001c3f0000073f000099be0000613f0000783d000041bf0000df3e0000bebe0080533f0000e03c008044bf0000e23e0000b1be00005f3f0000bc3d00002fbf00800b3f0000e4be00004a3f0000e03c00003bbf0000043f000070be00007bbf00008e3e0000ecbe00004e3f0000983d000027bf0000203f0000c0bd00004fbf0000f63e0000153f0000fcbd000053bf0000f53e00005cbe008067bf0000d23e00008bbe000073bf0000c13e000096be008075bf0000c23e00008fbe00006fbf0000d53e0000c8be0000773f0000a63e0000a0be000072bf0000da3e00004cbe000052bf0000103f000050bd000029bf00003c3f0000083e0000eebe0000713f0000b43e0000233f0000583d000007bf0080653f0000a63e00007abe00004fbf0080213f0000983d0000f5be0000793f0000db3e0000e8bd008026bf0000513f0000933e0000acbe00005cbf00001f3f0000d83d0000d0be00006abf0000153f0000a83d0000d4be000068bf00001b3f0000f83d0000b8be000056bf0000313f0000643e0000313f00006a3e00006cbe00802fbf00005d3f0000d53e0000e0bc0000efbe000067bf00802a3f0000743e00003ebe00001bbf00807a3f0000113f0000223e000090be00002fbf00006b3f0000063f0000083e000082be000023bf00007c3f00001c3f0000743e000004be0000fcbe00005abf00004b3f0000e23e0000c03d00003f3f0000cf3e0000883d000089be000019bf00806cbf0000413f0000df3e0000f83d000042be0000febe00804cbf0000673f00801b3f0000a23e0000f03c000068be000002bf000049bf0000713f00002c3f0000d03e0000143e0000e8bd0000bcbe00001ebf00005dbf0000653f0000283f0000d83e0000443e000010bd00004d3f0080143f0000ba3e00001a3e000070bd000087be0000eebe008029bf00005bbf0080743f0000453f0080163f0000d23e0000723e0000883d0000ccbd000030be0000aabe0000fabe000024bf00004abf00006fbf00006d3f00004a3f0000283f0000073f0000ce3e0000903e0000283e0000503d000070bd000028be00005b3f0080413f0000293f0080113f0000f63e0000cb3e0000a23e0000763e00002c3e0000cc3d0000103d0000d0bc0000a8bd00000abe00003cbe00006abe0000f0bd000020be000044be000064be000080be00008cbe000096be00009ebe0000a4be0000a8be0000aabe0000aabe0000a8be0000a4be00009ebe000096be0000693f00806e3f0000753f00807c3f00007bbf008071bf000067bf00805bbf00004fbf008041bf000033bf008023bf000013bf008001bf0000debe0000b7be000080bd0000a03c0000d83d0000483e0000943e0000c63e0000fa3e0000183f0000343f0000513f00006f3f000072bf000052bf000031bf00000fbf0000d8be0000773f008064bf00003fbf008018bf0000e2be000091be0000f8bd0000383d00005c3e0000c73e0000113f00803f3f00006f3f008060bf00002fbf0000f9be000000bc0000483e0000ce3e00001d3f0000543f000074bf00003bbf000001bf00008cbe000020bd00004c3e0000e23e0000303f0000703f00004fbf00000dbf00007bbf008037bf0000e6be000036be0000c83d0000c13e0000293f0080723f000043bf0000efbe00002cbe00000a3e0000e23e0080403f00006fbf00801dbf0000403d0000be3e0000333f000078bf000022bf000096be0000503d0000cc3e0000403f000065bf000009bf000030be0000483e0000113f0000713f00002ebf00006dbf00800abf00001cbe0000763e0000233f008076bf00000fbf00001abe0000863e00802d3f000067bf0000f5be000050bd0000c33e0000513f00803ebf0000d03d00000c3f00007f3f00000dbf0000c0bd0000bc3e0000553f000033bf000068be0000803e00003b3f000049bf000098be0000483e0000313f00004fbf00005fbf0000bbbe0000143e0080283f000053bf00009bbe0000643e0080403f000037bf000036be0000ba3e0080683f00000bbf0000203c0000113f00805fbf0000203e0000393f000035bf000008be0000e43e000079bf0000c6be0000503e00004c3f00001bbf000080bb00001a3f00004abf000034be0000e23e000070bf000051bf000042be0000e23e00806cbf000092be0000b73e00007fbf0000b1be00009e3e0080773f0000bebe0000973e0000773f0000b9be0000a23e00807f3f0000583e0000663f0000d2be0000923e00007c3f0000a0be0000ca3e000065bf000038be00000a3f00003dbf000040bc0000383f00000cbf0000443e00006f3f000043bf000060bc00003d3f008001bf0000823e00807bbf00005cbe00800e3f00002bbf0000e43d0000653f0000a3be0000f23e00803bbf0000883d00805e3f0000883e00006dbf0000e8bd0000343f0000f4be0000b23e000053bf0000003c0000583f0000a2be0000073f000020bf0000683e00006bbf000070bd00004e3f000035bf0000263e000077bf0000b4bd00004b3f0000a5be0000113f00800abf0000b63e00803ebf0000243e00806ebf0000a0bc0080653f00003cbe00803d3f0000a43e000040bf00003c3e000061bf0000803d00007ebf000030bd0000693f000008be0000543f000054be0000433f000088be0000363f00009ebe00002d3f"))))
     return lane^
 
 
 def _lane_97() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.small-training-v1.minmaxscaler.rows65-hash"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.small-training-v1.minmaxscaler.rows65-hash"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("MinMaxScaler")
     lane.fit_arrays.append(VerifyArray(String("X"), 0, _shape([Int64(65), Int64(16)]), verify_hex_bytes(String("0000cebe0080363f00002cbe0080743f0000a83d008049bf0000b23e008003bf0000213f000066be00006d3f0000a43d000043bf0000cd3e0000debe00803c3f0000203f00004cbe00007b3f0000283e000026bf00000b3f000086be0000703f0000103e000027bf00000f3f000068be00007e3f00005c3e00000fbf00002c3f0000b2be0080633f0000043e008020bf00001f3f000002be00005fbf0000c73e0000b2be00806b3f0000443e008008bf00003f3f0000f03c00002fbf00801b3f00002e3f0000c0bc000039bf0000153f0000e0bd00004cbf0000053f000024be000056bf0000fc3e000034be000057bf0000003f000020be00004fbf00000b3f000096be00806fbf0000da3e000056be000057bf0080083f0000b8bd008035bf00002d3f0000843d00000bbf00805a3f0000823e0000afbe00006fbf0000f53e00003c3f00001c3e0000dabe000080bf0000dc3e00000cbe000033bf00003e3f0000403e0000babe000069bf00000c3f0000003c000007bf0000713f0000d43e000074be008042bf0000393f0000563e00009abe00804ebf0000313f0000463e00009abe00804abf0000393f0000763e000074be008036bf0000513f0000b33e00004a3f0000a83e000004be000015bf0000783f0000063f0000a83d0000b6be00004abf0000483f0000b63e000088bd0000f8be000066bf0000313f0000923e00003cbe008015bf00007bbf0080203f0000743e000016be000007bf008067bf0000393f0000b53e000040bc0000bfbe00003bbf00806a3f0000113f0000623e0000583f0000013f00002c3e000028be0000fcbe000051bf00005d3f00000c3f0000703e000098bd0000c2be00002ebf00007abf00003b3f0000e23e0000203e000004be0000d1be00002fbf008074bf0000473f0080033f0000823e000000bb000082be008000bf00003fbf00807cbf0000473f00800b3f0000a23e0000bc3d0000663f00002e3f0000ee3e0000823e0000403d000020be0000b6be00000dbf00003ebf00006ebf0000633f0000353f0000083f0000b83e0000443e0000e03c000098bd00006ebe0000c6be008009bf00002fbf008053bf000077bf0080663f0000453f0080243f0000053f0000cd3e0000923e0000323e0000883d000018bd0000743f00005b3f0000433f00002c3f0000163f0000013f0000da3e0000b43e0000903e00005c3e00001c3e0000c03d0000203d000040bc000070bd0000d0bd0000a0bc000068bd0000b8bd0000f4bd000014be00002abe00003cbe00004abe000054be00005abe00005cbe00005abe000054be00004abe00003cbe00002abe00007ebf000078bf000071bf000069bf000060bf000056bf00004bbf00003fbf000032bf000024bf000015bf000005bf0000e8be0000c4be00009ebe00006cbe0000103d0000f43d0000543e0000993e0000ca3e0000fd3e0000193f0080343f0000513f00806e3f000073bf008053bf000033bf008011bf0000debe000097be000070bf00004bbf000025bf0000fcbe0000acbe000034be000040bc0000203e0000a83e0000013f00002f3f00005e3f000072bf000041bf00000fbf0000b8be0000b83d0000973e0000013f0080373f00006f3f008058bf00001fbf0000c9be000024be00009c3d0000a23e00800f3f00004f3f008070bf00002fbf0000d9be000062bf00001ebf0000b2be000098bd0000503e0000f83e0000453f000071bf000026bf0000b4be000050bd0000823e0000103f0000603f00004fbf0000fabe0000143e0000f13e00004d3f00805dbf000007bf00003ebe0000243e0080023f00005d3f008047bf0000d6be000058bd0000a23e0080303f00006fbf00800dbf000054bf0000e2be000050bd0000b03e00003e3f00005bbf0000e6be000020bd0000c03e00004b3f000049bf0000b8be0000903d0000013f0000713f00001ebf00004c3e0080253f000067bf0000e5be0000403c0000f33e0000713f008016bf0000e8bd0000bb3e0000593f00802abf000034be0000a33e0000513f00802ebf000046bf000088be00007c3e0000433f000038bf000048be0000aa3e00005d3f00001abf000080bd0000f63e000079bf0000d8be0000083e0000313f00003fbf0000823e0080523f00001bbf0000f0bc00000d3f00805dbf00008ebe0000a13e0000693f0000fbbe0000e83d0080383f00002bbf000058bd0000113f00804fbf000038bf0000b8bd00000b3f000052bf000038be0000ee3e000063bf000070be0000d83e00006bbf000082be0000d43e00006abf000074be0000e23e000060bf00009e3e00807f3f00009ebe0000c73e000069bf000052be0000013f008048bf000088bd0080273f00001fbf0000dc3d0000573f0000d9be0000a23e008070bf00002abf0000b03d0000573f0000cebe0000b83e000060bf0000d8bd00002b3f00000ebf0000683e00007dbf00004cbe0000183f00001cbf0000443e00007f3f0000ba3e008053bf000040bc00804e3f0000bebe0000e93e000037bf0000f43d0000753f00004ebe0000253f008001bf0000b23e00804bbf0000883d00806e3f00001cbf0000863e00005dbf0000803c0000663f00005cbe00002d3f0000dcbe0000f03e000021bf00008e3e000050bf0000d03d00007bbf000070bd00005e3f0000d63e008026bf0000923e008046bf00002c3e008062bf0000883d00807abf0000a0bc0080713f0000b8bd0080613f000014be0080553f00003cbe00804d3f00000ebf0000e03e000011bf0000de3e000010bf0000e43e00000bbf0000f23e000002bf0000043f0000eabe0000133f0000c8be0000263f00009ebe00003d3f0000f23e0000f3be0000153f0000b7be0000353f000066be0000593f00009cbd00007fbf0000b43d000053bf0000893e000023bf0000ed3e0000debe00802c3f000000bf00001d3f00008abe00005a3f0000c0bc000065bf0000743e000020bf0000043f0000aebe00004f3f000020bd000062bf00008e3e00000fbf00001c3f0000073f000099be0000613f0000783d000041bf0000df3e0000bebe0080533f0000e03c008044bf0000e23e0000b1be00005f3f0000bc3d00002fbf00800b3f0000e4be00004a3f0000e03c00003bbf0000043f000070be00007bbf00008e3e0000ecbe00004e3f0000983d000027bf0000203f0000c0bd00004fbf0000f63e0000153f0000fcbd000053bf0000f53e00005cbe008067bf0000d23e00008bbe000073bf0000c13e000096be008075bf0000c23e00008fbe00006fbf0000d53e0000c8be0000773f0000a63e0000a0be000072bf0000da3e00004cbe000052bf0000103f000050bd000029bf00003c3f0000083e0000eebe0000713f0000b43e0000233f0000583d000007bf0080653f0000a63e00007abe00004fbf0080213f0000983d0000f5be0000793f0000db3e0000e8bd008026bf0000513f0000933e0000acbe00005cbf00001f3f0000d83d0000d0be00006abf0000153f0000a83d0000d4be000068bf00001b3f0000f83d0000b8be000056bf0000313f0000643e0000313f00006a3e00006cbe00802fbf00005d3f0000d53e0000e0bc0000efbe000067bf00802a3f0000743e00003ebe00001bbf00807a3f0000113f0000223e000090be00002fbf00006b3f0000063f0000083e000082be000023bf00007c3f00001c3f0000743e000004be0000fcbe00005abf00004b3f0000e23e0000c03d00003f3f0000cf3e0000883d000089be000019bf00806cbf0000413f0000df3e0000f83d000042be0000febe00804cbf0000673f00801b3f0000a23e0000f03c000068be000002bf000049bf0000713f00002c3f0000d03e0000143e0000e8bd0000bcbe00001ebf00005dbf0000653f0000283f0000d83e0000443e000010bd00004d3f0080143f0000ba3e00001a3e000070bd000087be0000eebe008029bf00005bbf0080743f0000453f0080163f0000d23e0000723e0000883d0000ccbd000030be0000aabe0000fabe000024bf00004abf00006fbf00006d3f00004a3f0000283f0000073f0000ce3e0000903e0000283e0000503d000070bd000028be00005b3f0080413f0000293f0080113f0000f63e0000cb3e0000a23e0000763e00002c3e0000cc3d0000103d0000d0bc0000a8bd00000abe00003cbe00006abe0000f0bd000020be000044be000064be000080be00008cbe000096be00009ebe0000a4be0000a8be0000aabe0000aabe0000a8be0000a4be00009ebe000096be0000693f00806e3f0000753f00807c3f00007bbf008071bf000067bf00805bbf00004fbf008041bf000033bf008023bf000013bf008001bf0000debe0000b7be000080bd0000a03c0000d83d0000483e0000943e0000c63e0000fa3e0000183f0000343f0000513f00006f3f000072bf000052bf000031bf00000fbf0000d8be0000773f008064bf00003fbf008018bf0000e2be000091be0000f8bd0000383d00005c3e0000c73e0000113f00803f3f00006f3f008060bf00002fbf0000f9be000000bc0000483e0000ce3e00001d3f0000543f000074bf00003bbf000001bf00008cbe000020bd00004c3e0000e23e0000303f0000703f00004fbf00000dbf00007bbf008037bf0000e6be000036be0000c83d0000c13e0000293f0080723f000043bf0000efbe00002cbe00000a3e0000e23e0080403f00006fbf00801dbf0000403d0000be3e0000333f000078bf000022bf000096be0000503d0000cc3e0000403f000065bf000009bf000030be0000483e0000113f0000713f00002ebf00006dbf00800abf00001cbe0000763e0000233f008076bf00000fbf00001abe0000863e00802d3f000067bf0000f5be000050bd0000c33e0000513f00803ebf0000d03d00000c3f00007f3f00000dbf0000c0bd0000bc3e0000553f000033bf000068be0000803e00003b3f000049bf000098be0000483e0000313f00004fbf00005fbf0000bbbe0000143e0080283f000053bf00009bbe0000643e0080403f000037bf000036be0000ba3e0080683f00000bbf0000203c0000113f00805fbf0000203e0000393f000035bf000008be0000e43e000079bf0000c6be0000503e00004c3f00001bbf000080bb00001a3f00004abf000034be0000e23e000070bf000051bf000042be0000e23e00806cbf000092be0000b73e00007fbf0000b1be00009e3e0080773f0000bebe0000973e0000773f0000b9be0000a23e00807f3f0000583e0000663f0000d2be0000923e00007c3f0000a0be0000ca3e000065bf000038be00000a3f00003dbf000040bc0000383f00000cbf0000443e00006f3f000043bf000060bc00003d3f008001bf0000823e00807bbf00005cbe00800e3f00002bbf0000e43d0000653f0000a3be0000f23e00803bbf0000883d00805e3f0000883e00006dbf0000e8bd0000343f0000f4be0000b23e000053bf0000003c0000583f0000a2be0000073f000020bf0000683e00006bbf000070bd00004e3f000035bf0000263e000077bf0000b4bd00004b3f0000a5be0000113f00800abf0000b63e00803ebf0000243e00806ebf0000a0bc0080653f00003cbe00803d3f0000a43e000040bf00003c3e000061bf0000803d00007ebf000030bd0000693f000008be0000543f000054be0000433f000088be0000363f00009ebe00002d3f000027bf0000ad3e00002bbf0000a93e00002bbf0000ad3e000027bf0000b93e00001fbf0000cd3e000013bf0000e93e000003bf0080063f0000debe00801c3f"))))
     return lane^
 
 
 def _lane_98() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.small-training-v1.minmaxscaler.rows255-hash"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.small-training-v1.minmaxscaler.rows255-hash"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("MinMaxScaler")
     lane.fit_arrays.append(VerifyArray(String("X"), 0, _shape([Int64(255), Int64(4)]), verify_hex_bytes(String("0000cebe0080363f00002cbe0080743f0000203f00004cbe00007b3f0000283e0000b2be0080633f0000043e008020bf00002e3f0000c0bc000039bf0000153f000096be00806fbf0000da3e000056be00003c3f00001c3e0000dabe000080bf000074be008042bf0000393f0000563e00004a3f0000a83e000004be000015bf00003cbe008015bf00007bbf0080203f0000583f0000013f00002c3e000028be000004be0000d1be00002fbf008074bf0000663f00002e3f0000ee3e0000823e000098bd00006ebe0000c6be008009bf0000743f00005b3f0000433f00002c3f0000a0bc000068bd0000b8bd0000f4bd00007ebf000078bf000071bf000069bf0000103d0000f43d0000543e0000993e000070bf00004bbf000025bf0000fcbe0000b83d0000973e0000013f0080373f000062bf00001ebf0000b2be000098bd0000143e0000f13e00004d3f00805dbf000054bf0000e2be000050bd0000b03e00004c3e0080253f000067bf0000e5be000046bf000088be00007c3e0000433f0000823e0080523f00001bbf0000f0bc000038bf0000b8bd00000b3f000052bf00009e3e00807f3f00009ebe0000c73e00002abf0000b03d0000573f0000cebe0000ba3e008053bf000040bc00804e3f00001cbf0000863e00005dbf0000803c0000d63e008026bf0000923e008046bf00000ebf0000e03e000011bf0000de3e0000f23e0000f3be0000153f0000b7be000000bf00001d3f00008abe00005a3f0000073f000099be0000613f0000783d0000e4be00004a3f0000e03c00003bbf0000153f0000fcbd000053bf0000f53e0000c8be0000773f0000a63e0000a0be0000233f0000583d000007bf0080653f0000acbe00005cbf00001f3f0000d83d0000313f00006a3e00006cbe00802fbf000090be00002fbf00006b3f0000063f00003f3f0000cf3e0000883d000089be000068be000002bf000049bf0000713f00004d3f0080143f0000ba3e00001a3e000030be0000aabe0000fabe000024bf00005b3f0080413f0000293f0080113f0000f0bd000020be000044be000064be0000693f00806e3f0000753f00807c3f000080bd0000a03c0000d83d0000483e0000773f008064bf00003fbf008018bf000000bc0000483e0000ce3e00001d3f00007bbf008037bf0000e6be000036be0000403d0000be3e0000333f000078bf00006dbf00800abf00001cbe0000763e0000d03d00000c3f00007f3f00000dbf00005fbf0000bbbe0000143e0080283f0000203e0000393f000035bf000008be000051bf000042be0000e23e00806cbf0000583e0000663f0000d2be0000923e000043bf000060bc00003d3f008001bf0000883e00006dbf0000e8bd0000343f000035bf0000263e000077bf0000b4bd0000a43e000040bf00003c3e000061bf000027bf0000ad3e00002bbf0000a93e0000c03e000013bf0000f63e0000ecbe000019bf0080033f0000bebe00803f3f0000dc3e0000ccbe0000473f000030bd00000bbf0080303f000098bd008055bf0000f83e000064be00006dbf0000c03e0000fabe00805d3f0000643e0000d5be00000a3f000040bd000021bf00004b3f0000debe008075bf0000053f0000003b0000183f0000043e0000aabe00004abf0000c2be008048bf0000513f0000d73e0000263f00009c3e000010bd0000bebe0000a6be00801bbf000063bf0080563f0000343f0000f63e0000863e0000403d00008abe0000ddbe000017bf00803ebf0000423f0000283f00000f3f0000ee3e00005cbe000083be000096be0000a7be0000503f0000553f00005b3f0000623f000024be0000a4bd0000803b0000bc3d00005e3f00007ebf000059bf000033bf0000d8bd0000c43d00009a3e0080023f00006c3f000051bf00000dbf000090be000050bd00008b3e0000193f00806d3f00007a3f000024bf000082be00000c3e0000803b0000e53e0000653f008027bf000078bf0000eebe0000303d00000e3f0000703d00801f3f00004fbf000072be00006abf000094be0000ae3e0000793f0000e83d00804c3f000003bf00003a3e00005cbf0000e8bd0000233f00001cbf00002c3e0080793f00005cbe0080193f00004ebf0000803d00006f3f000044be0000643e008059bf0000a83d00807bbf000040bf0000743e000045bf0000683e00008e3e00802cbf0000c23e008010bf000032bf0000d43e0000f2be0000253f0000aa3e0000ffbe00002d3f000016be000024bf0000173f000034be000070bf0000c63e0000a5be0000793f00008b3e000016bf0000443f0000f83d000005bf0000e23e000016be00003bbf0080303f000008bf0000713f0000d63e0000d0bd0000fe3e0000f03c0000debe008064bf0000f4be000062bf0000373f0000a23e00000d3f0000523e00000cbe0000f3be0000d8be000035bf00007dbf00003c3f00001b3f0000c33e0000243e000068bd0000bcbe000008bf000031bf000059bf0000293f00800e3f0000ea3e0000b93e0000a0be0000b6be0000cabe0000dcbe0000373f00803b3f0000413f0080473f000084be000038be0000c8bd000040bc0000453f0080683f000073bf00804dbf000050be000080bb00004c3e0000d03e0000533f00806abf000027bf0000c5be000018be0000303e0000fe3e0000533f0000613f00803dbf0000b6be0000083d0000c0bd0000b23e00004b3f000042bf00006f3f008010bf000070bd0000e73e000020bd0000063f000069bf0000aebe00007d3f0000c7be0000743e00805e3f0000803c0000333f00001dbf0000a03d000075bf00005abe0000093f008036bf0000903d0000603f0000a2be0000fe3e000067bf000018bd0000553f000097be0000003e000073bf0000a0bc00006a3f000059bf00000e3e00005fbf0000fc3d0000383e000046bf00008e3e00002bbf00004bbf0000a13e000013bf00800a3f0000703e000019bf0000133f000080be00003dbf0000fb3e00008ebe0080753f0000943e0000d8be00005f3f00002c3e00002fbf00802a3f0000a03c00801fbf0000b03e00007cbe000055bf0000163f000021bf0080573f0000a23e000052be0000cc3e000090bd000009bf00007fbf000013bf00807bbf00001d3f00005a3e0000e83e0000d83d000074be000014bf000005bf00804ebf0000693f0080213f0000023f0000903e0000703d000024be0000eebe008021bf00004bbf008073bf0000103f0000ea3e0000b63e0000843e0000d2be0000e9be0000febe008008bf00001e3f0000223f0000273f00002d3f0000b6be00008fbe00004cbe0000ecbd00002c3f00004f3f0000733f000068bf00009abe0000d4bd0000c83d00009b3e00003a3f00007c3f000041bf0000fabe00007cbe0000943d0000ca3e0080383f0000483f000057bf0000eabe000090bd000044be00007e3e0000313f00805cbf0000563f00002abf000024be0000b23e00000cbe0000d93e00007d3f0000e3be0000643f0000fabe00000c3e0000443f0000a8bd0080193f000037bf0000d0bc0000723f0000a0be0000de3e000051bf0000e0bc0080463f0000d6be0000c93e000080bf00000cbe00003b3f0000ccbe0000e03c0080733f0000f8bd00804f3f000072bf0000203d000079bf0000a03c0000a83d00805fbf0000343e008045bf000064bf00005c3e00002dbf0000e03e00000c3e008032bf0000f23e0000b5be000056bf0000c83e0000c2be00005b3f0000443e008005bf0000453f0000843d000048bf0000113f0000a8bd00003abf00007c3e0000b1be00006fbf0000f73e00003abf00003e3f00005c3e00009ebe00009a3e00002ebe000023bf0080663f00002cbf00006b3f0000033f0000e03d0000b63e0000c03b0000aebe00802ebf00001ebf000068bf00004f3f0000073f0000d23e00003a3e000030bd000087be000010bf00003bbf000065bf0000723f0000ee3e0000b73e0000823e00001e3e000002bf00000ebf000019bf000023bf0000053f0080083f00000d3f0080123f0000e8be0000c2be00009abe000060be0000133f0080353f0000593f00807d3f0000ccbe000050be000080bb00004c3e0000213f0080623f00005bbf008017bf0000b0be0000e0bc0000963e00001e3f00002f3f008070bf00000fbf000032be000094be0000183e0000173f000077bf00003d3f008043bf000086be00007a3e000070be0000a63e0000633f00000cbf00004b3f008016bf0000103d0080293f000038be0000003f000051bf000004be0000593f0000d3be0000aa3e00806bbf000000be00002d3f000005bf0000943e0000673f000072be0000213f008000bf000090bd00005a3f000064be0000353f0000753f000078bd00006d3f0000acbd000080bc000079bf0000983d000060bf00007dbf0000ec3d000047bf0000ab3e0000203d00004cbf0000be3e0000eabe00006fbf0000953e0000f6be0080403f0000c03d00001fbf00002b3f000020bd000061bf0000ef3e00003cbe008054bf0000183e0000e4be0000773f0000c23e000053bf0080243f0000e83d0000d3be0000503e00008abe00003dbf00004c3f000045bf0080513f0000d23e0000c03b0000843e0000c0bd0000e2be000049bf000037bf00807e3f0000353f0000d93e0000a03e0000a83d000014be0000bcbe000029bf008054bf00007fbf0080573f0000bc3e0000843e00001c3e0000503d00001bbf008027bf000033bf00803dbf0000d83e0000de3e0000e63e0000f03e00000dbf0000f5be0000cebe0000a5be0000f43e00001c3f00003f3f0000633f0000febe00009bbe0000d8bd0000c43d0000083f0000493f000075bf000032bf0000e2be000002be0000443e0080033f0000163f0000763f000029bf00008ebe0000c6be0000483d0000fa3e00806e3f0000243f00005dbf0000babe0000103e0000aabe0000663e0000493f008026bf0000323f000030bf000088bd00000f3f00008ebe0000cd3e00006bbf00006ebe0000403f000003bf00006c3e00007a3f000064be0080133f00001fbf00003e3e00004e3f0000acbe0000073f00001bbf00002cbe0080403f0000a6be00801a3f00005c3f000024be0000533f000040be0000e8bd00806d3f0000e0bc00807abf00006a3f0000803c000061bf00006c3e000070bd008065bf00008a3e00800fbf0000783f0000443e000015bf0000263f000080bb008038bf0000113f000012be00007abf0000bc3e000092be00006fbf0000503d00800bbf00005d3f00008d3e00006cbf00000b3f0000403c000004bf0000d83d0000bdbe000057bf0080313f00005ebf0000383f00009e3e0000c8bd0000243e000046be00000bbf008063bf000050bf0000653f00001b3f0000a43e00005c3e000090bc00007cbe0000f1be000042bf00006ebf0000673f00003d3f00008a3e0000223e0000503d000058bd000034bf000041bf00004dbf000058bf0000a63e0000ab3e0000b23e0000bb3e000026bf000014bf000001bf0000dabe0000c23e0080023f0000253f0080483f000018bf0000cebe000054be000000bc0000de3e00802f3f0000713f00804cbf00000abf000068be0000b83d0000d23e0000fa3e00805c3f000043bf0000c3be0000f8be000050bd0000c63e0000543f00000b3f008076bf0000eebe0000183d"))))
     return lane^
 
 
 def _lane_99() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.small-training-v1.minmaxscaler.rows256-hash"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.small-training-v1.minmaxscaler.rows256-hash"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("MinMaxScaler")
     lane.fit_arrays.append(VerifyArray(String("X"), 0, _shape([Int64(256), Int64(4)]), verify_hex_bytes(String("0000cebe0080363f00002cbe0080743f0000203f00004cbe00007b3f0000283e0000b2be0080633f0000043e008020bf00002e3f0000c0bc000039bf0000153f000096be00806fbf0000da3e000056be00003c3f00001c3e0000dabe000080bf000074be008042bf0000393f0000563e00004a3f0000a83e000004be000015bf00003cbe008015bf00007bbf0080203f0000583f0000013f00002c3e000028be000004be0000d1be00002fbf008074bf0000663f00002e3f0000ee3e0000823e000098bd00006ebe0000c6be008009bf0000743f00005b3f0000433f00002c3f0000a0bc000068bd0000b8bd0000f4bd00007ebf000078bf000071bf000069bf0000103d0000f43d0000543e0000993e000070bf00004bbf000025bf0000fcbe0000b83d0000973e0000013f0080373f000062bf00001ebf0000b2be000098bd0000143e0000f13e00004d3f00805dbf000054bf0000e2be000050bd0000b03e00004c3e0080253f000067bf0000e5be000046bf000088be00007c3e0000433f0000823e0080523f00001bbf0000f0bc000038bf0000b8bd00000b3f000052bf00009e3e00807f3f00009ebe0000c73e00002abf0000b03d0000573f0000cebe0000ba3e008053bf000040bc00804e3f00001cbf0000863e00005dbf0000803c0000d63e008026bf0000923e008046bf00000ebf0000e03e000011bf0000de3e0000f23e0000f3be0000153f0000b7be000000bf00001d3f00008abe00005a3f0000073f000099be0000613f0000783d0000e4be00004a3f0000e03c00003bbf0000153f0000fcbd000053bf0000f53e0000c8be0000773f0000a63e0000a0be0000233f0000583d000007bf0080653f0000acbe00005cbf00001f3f0000d83d0000313f00006a3e00006cbe00802fbf000090be00002fbf00006b3f0000063f00003f3f0000cf3e0000883d000089be000068be000002bf000049bf0000713f00004d3f0080143f0000ba3e00001a3e000030be0000aabe0000fabe000024bf00005b3f0080413f0000293f0080113f0000f0bd000020be000044be000064be0000693f00806e3f0000753f00807c3f000080bd0000a03c0000d83d0000483e0000773f008064bf00003fbf008018bf000000bc0000483e0000ce3e00001d3f00007bbf008037bf0000e6be000036be0000403d0000be3e0000333f000078bf00006dbf00800abf00001cbe0000763e0000d03d00000c3f00007f3f00000dbf00005fbf0000bbbe0000143e0080283f0000203e0000393f000035bf000008be000051bf000042be0000e23e00806cbf0000583e0000663f0000d2be0000923e000043bf000060bc00003d3f008001bf0000883e00006dbf0000e8bd0000343f000035bf0000263e000077bf0000b4bd0000a43e000040bf00003c3e000061bf000027bf0000ad3e00002bbf0000a93e0000c03e000013bf0000f63e0000ecbe000019bf0080033f0000bebe00803f3f0000dc3e0000ccbe0000473f000030bd00000bbf0080303f000098bd008055bf0000f83e000064be00006dbf0000c03e0000fabe00805d3f0000643e0000d5be00000a3f000040bd000021bf00004b3f0000debe008075bf0000053f0000003b0000183f0000043e0000aabe00004abf0000c2be008048bf0000513f0000d73e0000263f00009c3e000010bd0000bebe0000a6be00801bbf000063bf0080563f0000343f0000f63e0000863e0000403d00008abe0000ddbe000017bf00803ebf0000423f0000283f00000f3f0000ee3e00005cbe000083be000096be0000a7be0000503f0000553f00005b3f0000623f000024be0000a4bd0000803b0000bc3d00005e3f00007ebf000059bf000033bf0000d8bd0000c43d00009a3e0080023f00006c3f000051bf00000dbf000090be000050bd00008b3e0000193f00806d3f00007a3f000024bf000082be00000c3e0000803b0000e53e0000653f008027bf000078bf0000eebe0000303d00000e3f0000703d00801f3f00004fbf000072be00006abf000094be0000ae3e0000793f0000e83d00804c3f000003bf00003a3e00005cbf0000e8bd0000233f00001cbf00002c3e0080793f00005cbe0080193f00004ebf0000803d00006f3f000044be0000643e008059bf0000a83d00807bbf000040bf0000743e000045bf0000683e00008e3e00802cbf0000c23e008010bf000032bf0000d43e0000f2be0000253f0000aa3e0000ffbe00002d3f000016be000024bf0000173f000034be000070bf0000c63e0000a5be0000793f00008b3e000016bf0000443f0000f83d000005bf0000e23e000016be00003bbf0080303f000008bf0000713f0000d63e0000d0bd0000fe3e0000f03c0000debe008064bf0000f4be000062bf0000373f0000a23e00000d3f0000523e00000cbe0000f3be0000d8be000035bf00007dbf00003c3f00001b3f0000c33e0000243e000068bd0000bcbe000008bf000031bf000059bf0000293f00800e3f0000ea3e0000b93e0000a0be0000b6be0000cabe0000dcbe0000373f00803b3f0000413f0080473f000084be000038be0000c8bd000040bc0000453f0080683f000073bf00804dbf000050be000080bb00004c3e0000d03e0000533f00806abf000027bf0000c5be000018be0000303e0000fe3e0000533f0000613f00803dbf0000b6be0000083d0000c0bd0000b23e00004b3f000042bf00006f3f008010bf000070bd0000e73e000020bd0000063f000069bf0000aebe00007d3f0000c7be0000743e00805e3f0000803c0000333f00001dbf0000a03d000075bf00005abe0000093f008036bf0000903d0000603f0000a2be0000fe3e000067bf000018bd0000553f000097be0000003e000073bf0000a0bc00006a3f000059bf00000e3e00005fbf0000fc3d0000383e000046bf00008e3e00002bbf00004bbf0000a13e000013bf00800a3f0000703e000019bf0000133f000080be00003dbf0000fb3e00008ebe0080753f0000943e0000d8be00005f3f00002c3e00002fbf00802a3f0000a03c00801fbf0000b03e00007cbe000055bf0000163f000021bf0080573f0000a23e000052be0000cc3e000090bd000009bf00007fbf000013bf00807bbf00001d3f00005a3e0000e83e0000d83d000074be000014bf000005bf00804ebf0000693f0080213f0000023f0000903e0000703d000024be0000eebe008021bf00004bbf008073bf0000103f0000ea3e0000b63e0000843e0000d2be0000e9be0000febe008008bf00001e3f0000223f0000273f00002d3f0000b6be00008fbe00004cbe0000ecbd00002c3f00004f3f0000733f000068bf00009abe0000d4bd0000c83d00009b3e00003a3f00007c3f000041bf0000fabe00007cbe0000943d0000ca3e0080383f0000483f000057bf0000eabe000090bd000044be00007e3e0000313f00805cbf0000563f00002abf000024be0000b23e00000cbe0000d93e00007d3f0000e3be0000643f0000fabe00000c3e0000443f0000a8bd0080193f000037bf0000d0bc0000723f0000a0be0000de3e000051bf0000e0bc0080463f0000d6be0000c93e000080bf00000cbe00003b3f0000ccbe0000e03c0080733f0000f8bd00804f3f000072bf0000203d000079bf0000a03c0000a83d00805fbf0000343e008045bf000064bf00005c3e00002dbf0000e03e00000c3e008032bf0000f23e0000b5be000056bf0000c83e0000c2be00005b3f0000443e008005bf0000453f0000843d000048bf0000113f0000a8bd00003abf00007c3e0000b1be00006fbf0000f73e00003abf00003e3f00005c3e00009ebe00009a3e00002ebe000023bf0080663f00002cbf00006b3f0000033f0000e03d0000b63e0000c03b0000aebe00802ebf00001ebf000068bf00004f3f0000073f0000d23e00003a3e000030bd000087be000010bf00003bbf000065bf0000723f0000ee3e0000b73e0000823e00001e3e000002bf00000ebf000019bf000023bf0000053f0080083f00000d3f0080123f0000e8be0000c2be00009abe000060be0000133f0080353f0000593f00807d3f0000ccbe000050be000080bb00004c3e0000213f0080623f00005bbf008017bf0000b0be0000e0bc0000963e00001e3f00002f3f008070bf00000fbf000032be000094be0000183e0000173f000077bf00003d3f008043bf000086be00007a3e000070be0000a63e0000633f00000cbf00004b3f008016bf0000103d0080293f000038be0000003f000051bf000004be0000593f0000d3be0000aa3e00806bbf000000be00002d3f000005bf0000943e0000673f000072be0000213f008000bf000090bd00005a3f000064be0000353f0000753f000078bd00006d3f0000acbd000080bc000079bf0000983d000060bf00007dbf0000ec3d000047bf0000ab3e0000203d00004cbf0000be3e0000eabe00006fbf0000953e0000f6be0080403f0000c03d00001fbf00002b3f000020bd000061bf0000ef3e00003cbe008054bf0000183e0000e4be0000773f0000c23e000053bf0080243f0000e83d0000d3be0000503e00008abe00003dbf00004c3f000045bf0080513f0000d23e0000c03b0000843e0000c0bd0000e2be000049bf000037bf00807e3f0000353f0000d93e0000a03e0000a83d000014be0000bcbe000029bf008054bf00007fbf0080573f0000bc3e0000843e00001c3e0000503d00001bbf008027bf000033bf00803dbf0000d83e0000de3e0000e63e0000f03e00000dbf0000f5be0000cebe0000a5be0000f43e00001c3f00003f3f0000633f0000febe00009bbe0000d8bd0000c43d0000083f0000493f000075bf000032bf0000e2be000002be0000443e0080033f0000163f0000763f000029bf00008ebe0000c6be0000483d0000fa3e00806e3f0000243f00005dbf0000babe0000103e0000aabe0000663e0000493f008026bf0000323f000030bf000088bd00000f3f00008ebe0000cd3e00006bbf00006ebe0000403f000003bf00006c3e00007a3f000064be0080133f00001fbf00003e3e00004e3f0000acbe0000073f00001bbf00002cbe0080403f0000a6be00801a3f00005c3f000024be0000533f000040be0000e8bd00806d3f0000e0bc00807abf00006a3f0000803c000061bf00006c3e000070bd008065bf00008a3e00800fbf0000783f0000443e000015bf0000263f000080bb008038bf0000113f000012be00007abf0000bc3e000092be00006fbf0000503d00800bbf00005d3f00008d3e00006cbf00000b3f0000403c000004bf0000d83d0000bdbe000057bf0080313f00005ebf0000383f00009e3e0000c8bd0000243e000046be00000bbf008063bf000050bf0000653f00001b3f0000a43e00005c3e000090bc00007cbe0000f1be000042bf00006ebf0000673f00003d3f00008a3e0000223e0000503d000058bd000034bf000041bf00004dbf000058bf0000a63e0000ab3e0000b23e0000bb3e000026bf000014bf000001bf0000dabe0000c23e0080023f0000253f0080483f000018bf0000cebe000054be000000bc0000de3e00802f3f0000713f00804cbf00000abf000068be0000b83d0000d23e0000fa3e00805c3f000043bf0000c3be0000f8be000050bd0000c63e0000543f00000b3f008076bf0000eebe0000183d0000dcbe0000003e00002f3f000041bf"))))
     return lane^
 
 
 def _lane_100() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.small-training-v1.minmaxscaler.rows257-hash"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.small-training-v1.minmaxscaler.rows257-hash"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("MinMaxScaler")
     lane.fit_arrays.append(VerifyArray(String("X"), 0, _shape([Int64(257), Int64(4)]), verify_hex_bytes(String("0000cebe0080363f00002cbe0080743f0000203f00004cbe00007b3f0000283e0000b2be0080633f0000043e008020bf00002e3f0000c0bc000039bf0000153f000096be00806fbf0000da3e000056be00003c3f00001c3e0000dabe000080bf000074be008042bf0000393f0000563e00004a3f0000a83e000004be000015bf00003cbe008015bf00007bbf0080203f0000583f0000013f00002c3e000028be000004be0000d1be00002fbf008074bf0000663f00002e3f0000ee3e0000823e000098bd00006ebe0000c6be008009bf0000743f00005b3f0000433f00002c3f0000a0bc000068bd0000b8bd0000f4bd00007ebf000078bf000071bf000069bf0000103d0000f43d0000543e0000993e000070bf00004bbf000025bf0000fcbe0000b83d0000973e0000013f0080373f000062bf00001ebf0000b2be000098bd0000143e0000f13e00004d3f00805dbf000054bf0000e2be000050bd0000b03e00004c3e0080253f000067bf0000e5be000046bf000088be00007c3e0000433f0000823e0080523f00001bbf0000f0bc000038bf0000b8bd00000b3f000052bf00009e3e00807f3f00009ebe0000c73e00002abf0000b03d0000573f0000cebe0000ba3e008053bf000040bc00804e3f00001cbf0000863e00005dbf0000803c0000d63e008026bf0000923e008046bf00000ebf0000e03e000011bf0000de3e0000f23e0000f3be0000153f0000b7be000000bf00001d3f00008abe00005a3f0000073f000099be0000613f0000783d0000e4be00004a3f0000e03c00003bbf0000153f0000fcbd000053bf0000f53e0000c8be0000773f0000a63e0000a0be0000233f0000583d000007bf0080653f0000acbe00005cbf00001f3f0000d83d0000313f00006a3e00006cbe00802fbf000090be00002fbf00006b3f0000063f00003f3f0000cf3e0000883d000089be000068be000002bf000049bf0000713f00004d3f0080143f0000ba3e00001a3e000030be0000aabe0000fabe000024bf00005b3f0080413f0000293f0080113f0000f0bd000020be000044be000064be0000693f00806e3f0000753f00807c3f000080bd0000a03c0000d83d0000483e0000773f008064bf00003fbf008018bf000000bc0000483e0000ce3e00001d3f00007bbf008037bf0000e6be000036be0000403d0000be3e0000333f000078bf00006dbf00800abf00001cbe0000763e0000d03d00000c3f00007f3f00000dbf00005fbf0000bbbe0000143e0080283f0000203e0000393f000035bf000008be000051bf000042be0000e23e00806cbf0000583e0000663f0000d2be0000923e000043bf000060bc00003d3f008001bf0000883e00006dbf0000e8bd0000343f000035bf0000263e000077bf0000b4bd0000a43e000040bf00003c3e000061bf000027bf0000ad3e00002bbf0000a93e0000c03e000013bf0000f63e0000ecbe000019bf0080033f0000bebe00803f3f0000dc3e0000ccbe0000473f000030bd00000bbf0080303f000098bd008055bf0000f83e000064be00006dbf0000c03e0000fabe00805d3f0000643e0000d5be00000a3f000040bd000021bf00004b3f0000debe008075bf0000053f0000003b0000183f0000043e0000aabe00004abf0000c2be008048bf0000513f0000d73e0000263f00009c3e000010bd0000bebe0000a6be00801bbf000063bf0080563f0000343f0000f63e0000863e0000403d00008abe0000ddbe000017bf00803ebf0000423f0000283f00000f3f0000ee3e00005cbe000083be000096be0000a7be0000503f0000553f00005b3f0000623f000024be0000a4bd0000803b0000bc3d00005e3f00007ebf000059bf000033bf0000d8bd0000c43d00009a3e0080023f00006c3f000051bf00000dbf000090be000050bd00008b3e0000193f00806d3f00007a3f000024bf000082be00000c3e0000803b0000e53e0000653f008027bf000078bf0000eebe0000303d00000e3f0000703d00801f3f00004fbf000072be00006abf000094be0000ae3e0000793f0000e83d00804c3f000003bf00003a3e00005cbf0000e8bd0000233f00001cbf00002c3e0080793f00005cbe0080193f00004ebf0000803d00006f3f000044be0000643e008059bf0000a83d00807bbf000040bf0000743e000045bf0000683e00008e3e00802cbf0000c23e008010bf000032bf0000d43e0000f2be0000253f0000aa3e0000ffbe00002d3f000016be000024bf0000173f000034be000070bf0000c63e0000a5be0000793f00008b3e000016bf0000443f0000f83d000005bf0000e23e000016be00003bbf0080303f000008bf0000713f0000d63e0000d0bd0000fe3e0000f03c0000debe008064bf0000f4be000062bf0000373f0000a23e00000d3f0000523e00000cbe0000f3be0000d8be000035bf00007dbf00003c3f00001b3f0000c33e0000243e000068bd0000bcbe000008bf000031bf000059bf0000293f00800e3f0000ea3e0000b93e0000a0be0000b6be0000cabe0000dcbe0000373f00803b3f0000413f0080473f000084be000038be0000c8bd000040bc0000453f0080683f000073bf00804dbf000050be000080bb00004c3e0000d03e0000533f00806abf000027bf0000c5be000018be0000303e0000fe3e0000533f0000613f00803dbf0000b6be0000083d0000c0bd0000b23e00004b3f000042bf00006f3f008010bf000070bd0000e73e000020bd0000063f000069bf0000aebe00007d3f0000c7be0000743e00805e3f0000803c0000333f00001dbf0000a03d000075bf00005abe0000093f008036bf0000903d0000603f0000a2be0000fe3e000067bf000018bd0000553f000097be0000003e000073bf0000a0bc00006a3f000059bf00000e3e00005fbf0000fc3d0000383e000046bf00008e3e00002bbf00004bbf0000a13e000013bf00800a3f0000703e000019bf0000133f000080be00003dbf0000fb3e00008ebe0080753f0000943e0000d8be00005f3f00002c3e00002fbf00802a3f0000a03c00801fbf0000b03e00007cbe000055bf0000163f000021bf0080573f0000a23e000052be0000cc3e000090bd000009bf00007fbf000013bf00807bbf00001d3f00005a3e0000e83e0000d83d000074be000014bf000005bf00804ebf0000693f0080213f0000023f0000903e0000703d000024be0000eebe008021bf00004bbf008073bf0000103f0000ea3e0000b63e0000843e0000d2be0000e9be0000febe008008bf00001e3f0000223f0000273f00002d3f0000b6be00008fbe00004cbe0000ecbd00002c3f00004f3f0000733f000068bf00009abe0000d4bd0000c83d00009b3e00003a3f00007c3f000041bf0000fabe00007cbe0000943d0000ca3e0080383f0000483f000057bf0000eabe000090bd000044be00007e3e0000313f00805cbf0000563f00002abf000024be0000b23e00000cbe0000d93e00007d3f0000e3be0000643f0000fabe00000c3e0000443f0000a8bd0080193f000037bf0000d0bc0000723f0000a0be0000de3e000051bf0000e0bc0080463f0000d6be0000c93e000080bf00000cbe00003b3f0000ccbe0000e03c0080733f0000f8bd00804f3f000072bf0000203d000079bf0000a03c0000a83d00805fbf0000343e008045bf000064bf00005c3e00002dbf0000e03e00000c3e008032bf0000f23e0000b5be000056bf0000c83e0000c2be00005b3f0000443e008005bf0000453f0000843d000048bf0000113f0000a8bd00003abf00007c3e0000b1be00006fbf0000f73e00003abf00003e3f00005c3e00009ebe00009a3e00002ebe000023bf0080663f00002cbf00006b3f0000033f0000e03d0000b63e0000c03b0000aebe00802ebf00001ebf000068bf00004f3f0000073f0000d23e00003a3e000030bd000087be000010bf00003bbf000065bf0000723f0000ee3e0000b73e0000823e00001e3e000002bf00000ebf000019bf000023bf0000053f0080083f00000d3f0080123f0000e8be0000c2be00009abe000060be0000133f0080353f0000593f00807d3f0000ccbe000050be000080bb00004c3e0000213f0080623f00005bbf008017bf0000b0be0000e0bc0000963e00001e3f00002f3f008070bf00000fbf000032be000094be0000183e0000173f000077bf00003d3f008043bf000086be00007a3e000070be0000a63e0000633f00000cbf00004b3f008016bf0000103d0080293f000038be0000003f000051bf000004be0000593f0000d3be0000aa3e00806bbf000000be00002d3f000005bf0000943e0000673f000072be0000213f008000bf000090bd00005a3f000064be0000353f0000753f000078bd00006d3f0000acbd000080bc000079bf0000983d000060bf00007dbf0000ec3d000047bf0000ab3e0000203d00004cbf0000be3e0000eabe00006fbf0000953e0000f6be0080403f0000c03d00001fbf00002b3f000020bd000061bf0000ef3e00003cbe008054bf0000183e0000e4be0000773f0000c23e000053bf0080243f0000e83d0000d3be0000503e00008abe00003dbf00004c3f000045bf0080513f0000d23e0000c03b0000843e0000c0bd0000e2be000049bf000037bf00807e3f0000353f0000d93e0000a03e0000a83d000014be0000bcbe000029bf008054bf00007fbf0080573f0000bc3e0000843e00001c3e0000503d00001bbf008027bf000033bf00803dbf0000d83e0000de3e0000e63e0000f03e00000dbf0000f5be0000cebe0000a5be0000f43e00001c3f00003f3f0000633f0000febe00009bbe0000d8bd0000c43d0000083f0000493f000075bf000032bf0000e2be000002be0000443e0080033f0000163f0000763f000029bf00008ebe0000c6be0000483d0000fa3e00806e3f0000243f00005dbf0000babe0000103e0000aabe0000663e0000493f008026bf0000323f000030bf000088bd00000f3f00008ebe0000cd3e00006bbf00006ebe0000403f000003bf00006c3e00007a3f000064be0080133f00001fbf00003e3e00004e3f0000acbe0000073f00001bbf00002cbe0080403f0000a6be00801a3f00005c3f000024be0000533f000040be0000e8bd00806d3f0000e0bc00807abf00006a3f0000803c000061bf00006c3e000070bd008065bf00008a3e00800fbf0000783f0000443e000015bf0000263f000080bb008038bf0000113f000012be00007abf0000bc3e000092be00006fbf0000503d00800bbf00005d3f00008d3e00006cbf00000b3f0000403c000004bf0000d83d0000bdbe000057bf0080313f00005ebf0000383f00009e3e0000c8bd0000243e000046be00000bbf008063bf000050bf0000653f00001b3f0000a43e00005c3e000090bc00007cbe0000f1be000042bf00006ebf0000673f00003d3f00008a3e0000223e0000503d000058bd000034bf000041bf00004dbf000058bf0000a63e0000ab3e0000b23e0000bb3e000026bf000014bf000001bf0000dabe0000c23e0080023f0000253f0080483f000018bf0000cebe000054be000000bc0000de3e00802f3f0000713f00804cbf00000abf000068be0000b83d0000d23e0000fa3e00805c3f000043bf0000c3be0000f8be000050bd0000c63e0000543f00000b3f008076bf0000eebe0000183d0000dcbe0000003e00002f3f000041bf0000193f008049bf00002cbe0000e93e"))))
     return lane^
 
 
 def _lane_101() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.small-training-v1.minmaxscaler.rows64-ties"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.small-training-v1.minmaxscaler.rows64-ties"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("MinMaxScaler")
     lane.fit_arrays.append(VerifyArray(String("X"), 0, _shape([Int64(64), Int64(16)]), verify_hex_bytes(String("000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e0000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e0000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e0000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e0000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e0000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e0000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e0000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e0000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e0000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e0000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e0000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e0000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e0000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e0000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e0000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e0000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f0000803e000000000000403f0000003f"))))
     return lane^
 
 
 def _lane_102() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.small-training-v1.minmaxscaler.rows64-dupes"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.small-training-v1.minmaxscaler.rows64-dupes"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("MinMaxScaler")
     lane.fit_arrays.append(VerifyArray(String("X"), 0, _shape([Int64(64), Int64(16)]), verify_hex_bytes(String("0000cebe0080363f00002cbe0080743f0000a83d008049bf0000b23e008003bf0000213f000066be00006d3f0000a43d000043bf0000cd3e0000debe00803c3f0000cebe0080363f00002cbe0080743f0000a83d008049bf0000b23e008003bf0000213f000066be00006d3f0000a43d000043bf0000cd3e0000debe00803c3f0000203f00004cbe00007b3f0000283e000026bf00000b3f000086be0000703f0000103e000027bf00000f3f000068be00007e3f00005c3e00000fbf00002c3f0000203f00004cbe00007b3f0000283e000026bf00000b3f000086be0000703f0000103e000027bf00000f3f000068be00007e3f00005c3e00000fbf00002c3f0000b2be0080633f0000043e008020bf00001f3f000002be00005fbf0000c73e0000b2be00806b3f0000443e008008bf00003f3f0000f03c00002fbf00801b3f0000b2be0080633f0000043e008020bf00001f3f000002be00005fbf0000c73e0000b2be00806b3f0000443e008008bf00003f3f0000f03c00002fbf00801b3f00002e3f0000c0bc000039bf0000153f0000e0bd00004cbf0000053f000024be000056bf0000fc3e000034be000057bf0000003f000020be00004fbf00000b3f00002e3f0000c0bc000039bf0000153f0000e0bd00004cbf0000053f000024be000056bf0000fc3e000034be000057bf0000003f000020be00004fbf00000b3f000096be00806fbf0000da3e000056be000057bf0080083f0000b8bd008035bf00002d3f0000843d00000bbf00805a3f0000823e0000afbe00006fbf0000f53e000096be00806fbf0000da3e000056be000057bf0080083f0000b8bd008035bf00002d3f0000843d00000bbf00805a3f0000823e0000afbe00006fbf0000f53e00003c3f00001c3e0000dabe000080bf0000dc3e00000cbe000033bf00003e3f0000403e0000babe000069bf00000c3f0000003c000007bf0000713f0000d43e00003c3f00001c3e0000dabe000080bf0000dc3e00000cbe000033bf00003e3f0000403e0000babe000069bf00000c3f0000003c000007bf0000713f0000d43e000074be008042bf0000393f0000563e00009abe00804ebf0000313f0000463e00009abe00804abf0000393f0000763e000074be008036bf0000513f0000b33e000074be008042bf0000393f0000563e00009abe00804ebf0000313f0000463e00009abe00804abf0000393f0000763e000074be008036bf0000513f0000b33e00004a3f0000a83e000004be000015bf0000783f0000063f0000a83d0000b6be00004abf0000483f0000b63e000088bd0000f8be000066bf0000313f0000923e00004a3f0000a83e000004be000015bf0000783f0000063f0000a83d0000b6be00004abf0000483f0000b63e000088bd0000f8be000066bf0000313f0000923e00003cbe008015bf00007bbf0080203f0000743e000016be000007bf008067bf0000393f0000b53e000040bc0000bfbe00003bbf00806a3f0000113f0000623e00003cbe008015bf00007bbf0080203f0000743e000016be000007bf008067bf0000393f0000b53e000040bc0000bfbe00003bbf00806a3f0000113f0000623e0000583f0000013f00002c3e000028be0000fcbe000051bf00005d3f00000c3f0000703e000098bd0000c2be00002ebf00007abf00003b3f0000e23e0000203e0000583f0000013f00002c3e000028be0000fcbe000051bf00005d3f00000c3f0000703e000098bd0000c2be00002ebf00007abf00003b3f0000e23e0000203e000004be0000d1be00002fbf008074bf0000473f0080033f0000823e000000bb000082be008000bf00003fbf00807cbf0000473f00800b3f0000a23e0000bc3d000004be0000d1be00002fbf008074bf0000473f0080033f0000823e000000bb000082be008000bf00003fbf00807cbf0000473f00800b3f0000a23e0000bc3d0000663f00002e3f0000ee3e0000823e0000403d000020be0000b6be00000dbf00003ebf00006ebf0000633f0000353f0000083f0000b83e0000443e0000e03c0000663f00002e3f0000ee3e0000823e0000403d000020be0000b6be00000dbf00003ebf00006ebf0000633f0000353f0000083f0000b83e0000443e0000e03c000098bd00006ebe0000c6be008009bf00002fbf008053bf000077bf0080663f0000453f0080243f0000053f0000cd3e0000923e0000323e0000883d000018bd000098bd00006ebe0000c6be008009bf00002fbf008053bf000077bf0080663f0000453f0080243f0000053f0000cd3e0000923e0000323e0000883d000018bd0000743f00005b3f0000433f00002c3f0000163f0000013f0000da3e0000b43e0000903e00005c3e00001c3e0000c03d0000203d000040bc000070bd0000d0bd0000743f00005b3f0000433f00002c3f0000163f0000013f0000da3e0000b43e0000903e00005c3e00001c3e0000c03d0000203d000040bc000070bd0000d0bd0000a0bc000068bd0000b8bd0000f4bd000014be00002abe00003cbe00004abe000054be00005abe00005cbe00005abe000054be00004abe00003cbe00002abe0000a0bc000068bd0000b8bd0000f4bd000014be00002abe00003cbe00004abe000054be00005abe00005cbe00005abe000054be00004abe00003cbe00002abe00007ebf000078bf000071bf000069bf000060bf000056bf00004bbf00003fbf000032bf000024bf000015bf000005bf0000e8be0000c4be00009ebe00006cbe00007ebf000078bf000071bf000069bf000060bf000056bf00004bbf00003fbf000032bf000024bf000015bf000005bf0000e8be0000c4be00009ebe00006cbe0000103d0000f43d0000543e0000993e0000ca3e0000fd3e0000193f0080343f0000513f00806e3f000073bf008053bf000033bf008011bf0000debe000097be0000103d0000f43d0000543e0000993e0000ca3e0000fd3e0000193f0080343f0000513f00806e3f000073bf008053bf000033bf008011bf0000debe000097be000070bf00004bbf000025bf0000fcbe0000acbe000034be000040bc0000203e0000a83e0000013f00002f3f00005e3f000072bf000041bf00000fbf0000b8be000070bf00004bbf000025bf0000fcbe0000acbe000034be000040bc0000203e0000a83e0000013f00002f3f00005e3f000072bf000041bf00000fbf0000b8be0000b83d0000973e0000013f0080373f00006f3f008058bf00001fbf0000c9be000024be00009c3d0000a23e00800f3f00004f3f008070bf00002fbf0000d9be0000b83d0000973e0000013f0080373f00006f3f008058bf00001fbf0000c9be000024be00009c3d0000a23e00800f3f00004f3f008070bf00002fbf0000d9be000062bf00001ebf0000b2be000098bd0000503e0000f83e0000453f000071bf000026bf0000b4be000050bd0000823e0000103f0000603f00004fbf0000fabe000062bf00001ebf0000b2be000098bd0000503e0000f83e0000453f000071bf000026bf0000b4be000050bd0000823e0000103f0000603f00004fbf0000fabe0000143e0000f13e00004d3f00805dbf000007bf00003ebe0000243e0080023f00005d3f008047bf0000d6be000058bd0000a23e0080303f00006fbf00800dbf0000143e0000f13e00004d3f00805dbf000007bf00003ebe0000243e0080023f00005d3f008047bf0000d6be000058bd0000a23e0080303f00006fbf00800dbf000054bf0000e2be000050bd0000b03e00003e3f00005bbf0000e6be000020bd0000c03e00004b3f000049bf0000b8be0000903d0000013f0000713f00001ebf000054bf0000e2be000050bd0000b03e00003e3f00005bbf0000e6be000020bd0000c03e00004b3f000049bf0000b8be0000903d0000013f0000713f00001ebf00004c3e0080253f000067bf0000e5be0000403c0000f33e0000713f008016bf0000e8bd0000bb3e0000593f00802abf000034be0000a33e0000513f00802ebf00004c3e0080253f000067bf0000e5be0000403c0000f33e0000713f008016bf0000e8bd0000bb3e0000593f00802abf000034be0000a33e0000513f00802ebf000046bf000088be00007c3e0000433f000038bf000048be0000aa3e00005d3f00001abf000080bd0000f63e000079bf0000d8be0000083e0000313f00003fbf000046bf000088be00007c3e0000433f000038bf000048be0000aa3e00005d3f00001abf000080bd0000f63e000079bf0000d8be0000083e0000313f00003fbf0000823e0080523f00001bbf0000f0bc00000d3f00805dbf00008ebe0000a13e0000693f0000fbbe0000e83d0080383f00002bbf000058bd0000113f00804fbf0000823e0080523f00001bbf0000f0bc00000d3f00805dbf00008ebe0000a13e0000693f0000fbbe0000e83d0080383f00002bbf000058bd0000113f00804fbf000038bf0000b8bd00000b3f000052bf000038be0000ee3e000063bf000070be0000d83e00006bbf000082be0000d43e00006abf000074be0000e23e000060bf000038bf0000b8bd00000b3f000052bf000038be0000ee3e000063bf000070be0000d83e00006bbf000082be0000d43e00006abf000074be0000e23e000060bf00009e3e00807f3f00009ebe0000c73e000069bf000052be0000013f008048bf000088bd0080273f00001fbf0000dc3d0000573f0000d9be0000a23e008070bf00009e3e00807f3f00009ebe0000c73e000069bf000052be0000013f008048bf000088bd0080273f00001fbf0000dc3d0000573f0000d9be0000a23e008070bf00002abf0000b03d0000573f0000cebe0000b83e000060bf0000d8bd00002b3f00000ebf0000683e00007dbf00004cbe0000183f00001cbf0000443e00007f3f00002abf0000b03d0000573f0000cebe0000b83e000060bf0000d8bd00002b3f00000ebf0000683e00007dbf00004cbe0000183f00001cbf0000443e00007f3f0000ba3e008053bf000040bc00804e3f0000bebe0000e93e000037bf0000f43d0000753f00004ebe0000253f008001bf0000b23e00804bbf0000883d00806e3f0000ba3e008053bf000040bc00804e3f0000bebe0000e93e000037bf0000f43d0000753f00004ebe0000253f008001bf0000b23e00804bbf0000883d00806e3f00001cbf0000863e00005dbf0000803c0000663f00005cbe00002d3f0000dcbe0000f03e000021bf00008e3e000050bf0000d03d00007bbf000070bd00005e3f00001cbf0000863e00005dbf0000803c0000663f00005cbe00002d3f0000dcbe0000f03e000021bf00008e3e000050bf0000d03d00007bbf000070bd00005e3f0000d63e008026bf0000923e008046bf00002c3e008062bf0000883d00807abf0000a0bc0080713f0000b8bd0080613f000014be0080553f00003cbe00804d3f0000d63e008026bf0000923e008046bf00002c3e008062bf0000883d00807abf0000a0bc0080713f0000b8bd0080613f000014be0080553f00003cbe00804d3f00000ebf0000e03e000011bf0000de3e000010bf0000e43e00000bbf0000f23e000002bf0000043f0000eabe0000133f0000c8be0000263f00009ebe00003d3f00000ebf0000e03e000011bf0000de3e000010bf0000e43e00000bbf0000f23e000002bf0000043f0000eabe0000133f0000c8be0000263f00009ebe00003d3f"))))
     return lane^
 
 
 def _lane_103() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.small-training-v1.minmaxscaler.rows64-negative"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.small-training-v1.minmaxscaler.rows64-negative"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("MinMaxScaler")
     lane.fit_arrays.append(VerifyArray(String("X"), 0, _shape([Int64(64), Int64(16)]), verify_hex_bytes(String("0080b3bf0040dbbf008095bf0040fabf00808abf00c0e4bf0080acbf00c0c1bf0080d0bf00c09cbf0080f6bf00408abf0080e1bf0040b3bf0080b7bf0040debf0000d0bf008099bf0080fdbf000095bf0000d3bf0080c5bf0080a1bf0000f8bf000092bf0080d3bf0080c7bf00009dbf0000ffbf00809bbf0080c7bf0000d6bf0080acbf00c0f1bf008090bf0040d0bf0080cfbf004090bf0080efbf00c0b1bf0080acbf00c0f5bf008098bf0040c4bf0080dfbf00c083bf0080d7bf00c0cdbf0000d7bf000083bf0080dcbf0080cabf00008ebf0000e6bf0080c2bf008094bf0000ebbf0000bfbf008096bf0080ebbf0000c0bf000094bf0080e7bf0080c5bf0080a5bf00c0f7bf0080b6bf00c09abf0080ebbf0040c4bf00808bbf00c0dabf0080d6bf004088bf0080c5bf0040edbf0080a0bf00c0abbf0080f7bf0040bdbf0000debf008093bf0080b6bf000000c00000b7bf008091bf0080d9bf0000dfbf000098bf0080aebf0080f4bf0000c6bf000081bf0080c3bf0080f8bf0000b5bf00809ebf0040e1bf0080dcbf00c09abf0080a6bf0040e7bf0080d8bf00c098bf0080a6bf0040e5bf0080dcbf00c09ebf00809ebf0040dbbf0080e8bf00c0acbf0000e5bf0000aabf008090bf0080cabf0000fcbf0000c3bf00808abf0080adbf0000e5bf0000e4bf0080adbf008088bf0000bebf0000f3bf0080d8bf0080a4bf008097bf00c0cabf0080fdbf0040d0bf00809ebf00c092bf0080c3bf00c0f3bf0080dcbf0040adbf008081bf00c0afbf0080ddbf0040f5bf0080c8bf00409cbf0000ecbf0080c0bf008095bf000095bf0000bfbf0080e8bf0080eebf0000c6bf00009ebf008089bf0080b0bf0000d7bf0000fdbf0080ddbf0080b8bf000094bf008090bf0040b4bf0080d7bf0040fabf0080e3bf00c0c1bf0080a0bf004080bf0080a0bf0040c0bf0080dfbf0040febf0080e3bf00c0c5bf0080a8bf00c08bbf0000f3bf0000d7bf0080bbbf0080a0bf000086bf000094bf0080adbf0080c6bf0000dfbf0000f7bf0080f1bf0080dabf0000c4bf0000aebf008098bf008083bf008089bf00c09dbf0080b1bf00c0c4bf0080d7bf00c0e9bf0080fbbf0040f3bf0080e2bf0040d2bf0080c2bf0040b3bf0080a4bf004096bf008088bf00c084bf0000fabf0080edbf0080e1bf0000d6bf0000cbbf0080c0bf0080b6bf0000adbf0000a4bf00809bbf008093bf00008cbf000085bf008081bf008087bf00008dbf008082bf004087bf00808bbf00408fbf008092bf004095bf008097bf004099bf00809abf00409bbf00809bbf00409bbf00809abf004099bf008097bf004095bf0000ffbf0000fcbf0080f8bf0080f4bf0000f0bf0000ebbf0080e5bf0080dfbf0000d9bf0000d2bf0080cabf0080c2bf0000babf0000b1bf0080a7bf00809dbf008084bf00408fbf00809abf0040a6bf0080b2bf0040bfbf0080ccbf0040dabf0080e8bf0040f7bf0080f9bf00c0e9bf0080d9bf00c0c8bf0080b7bf00c0a5bf0000f8bf0080e5bf0080d2bf0000bfbf0000abbf008096bf008081bf000094bf0000aabf0080c0bf0080d7bf0000efbf0000f9bf0080e0bf0080c7bf0000aebf00808bbf00c0a5bf0080c0bf00c0dbbf0080f7bf0040ecbf0080cfbf0040b2bf008094bf00c089bf0080a8bf00c0c7bf0080e7bf0040f8bf0080d7bf0040b6bf0000f1bf0000cfbf0080acbf008089bf00009abf0000bebf0080e2bf0080f8bf0000d3bf0000adbf008086bf0080a0bf0000c8bf0000f0bf0080e7bf0080bebf008092bf0040bcbf0080e6bf00c0eebf0080c3bf00c097bf008094bf0040c1bf0080eebf00c0e3bf0080b5bf00c086bf0080a8bf0040d8bf0080f7bf00c0c6bf0000eabf0080b8bf008086bf0000acbf0000dfbf0080edbf0080b9bf000085bf0000b0bf0080e5bf0080e4bf0000aebf000089bf0080c0bf0080f8bf0000cfbf008099bf00c0d2bf0080f3bf0040b9bf008081bf00c0bcbf0080f8bf0040cbbf00808ebf00c0aebf0080ecbf0040d5bf008096bf00c0a8bf0080e8bf0040d7bf0000e3bf0000a2bf00809fbf0080e1bf0000dcbf000099bf0080aabf0080eebf0000cdbf000088bf0080bdbf0080fcbf0000b6bf000091bf0080d8bf0080dfbf0080a0bf0040e9bf0080cdbf00c083bf0080c6bf00c0eebf0080a3bf0040a8bf0080f4bf00c0bebf00808ebf0040dcbf0080d5bf00c086bf0080c8bf00c0e7bf0000dcbf00808bbf0080c5bf0000e9bf000097bf0080bbbf0080f1bf00009ebf0000b6bf0080f5bf0080a0bf0000b5bf0000f5bf00809ebf0080b8bf0000f0bf0080a7bf00c0ffbf0080a7bf00c0b1bf0080f4bf00409abf0080c0bf0040e4bf008088bf00c0d3bf0080cfbf00c08dbf0080ebbf0040b6bf0080a8bf0040f8bf0000d5bf00008bbf0080ebbf0080b3bf0000aebf0000f0bf00808dbf0080d5bf0000c7bf00009dbf0080febf008099bf0000ccbf0000cebf008098bf0080ffbf0080aebf00c0e9bf008081bf0040e7bf0080afbf0040babf0080dbbf00408fbf0080fabf00c099bf0080d2bf00c0c0bf0080acbf00c0e5bf008088bf0040f7bf0000cebf0080a1bf0080eebf000082bf0000f3bf00809bbf0080d6bf0000b7bf0000bcbf0080d0bf0080a3bf0000e8bf00008dbf0080fdbf008087bf0000efbf0080b5bf0040d3bf0080a4bf0040e3bf008095bf0040f1bf008088bf0040fdbf008082bf00c0f8bf00808bbf00c0f0bf008092bf00c0eabf008097bf00c0e6bf0000c7bf0000b8bf0080c8bf0080b7bf0000c8bf0000b9bf0080c5bf0080bcbf0000c1bf0000c2bf0080babf0080c9bf0000b2bf0000d3bf0080a7bf0080debf0080bcbf00c0bcbf0080cabf00c0adbf0080dabf00c09cbf0080ecbf00c089bf0080ffbf00408bbf0080e9bf0040a2bf0080d1bf0040bbbf0080b7bf0040d6bf0000c0bf0080cebf0080a2bf0000edbf000083bf0080f2bf00809ebf0000d0bf0000c2bf0080abbf0080e7bf000085bf0000f1bf0080a3bf0080c7bf0000cebf0080c3bf0040a6bf0080f0bf00c087bf0080e0bf00c0b7bf0080afbf00c0e9bf008083bf0040e2bf0080b8bf0040acbf0080efbf00c08bbf0080d7bf00c0c5bf0000b9bf0000e5bf008083bf0080ddbf0000c2bf00009ebf0080fdbf0080a3bf0000bbbf0000e7bf008089bf0080d3bf0000d0bf00008cbf0080e7bf0080bdbf0080cabf00c08fbf0080e9bf0040bdbf00809bbf00c0f3bf0080b4bf00c0a2bf0080f9bf0040b0bf0080a5bf00c0fabf0080b0bf00c0a3bf0080f7bf0040b5bf0000b2bf0080fbbf0080a9bf0000a8bf0000f9bf0080b6bf008099bf0000e9bf0000c8bf008086bf0080d4bf0000debf000091bf0080bbbf0080f8bf0000adbf0080d1bf00c086bf0080c3bf00c0f2bf0080a9bf00409fbf0080e7bf00c0d0bf008089bf0040bdbf0080fcbf00c0b6bf00808ebf0040d3bf0080e8bf00c0a4bf0000abbf0000eebf0080cfbf00808dbf0000b4bf0000f5bf0080cabf00808abf0000b5bf0000f4bf0080cdbf00808fbf0000aebf0000ebbf0080d8bf00809cbf0080d8bf00409dbf00809dbf00c0d7bf0080eebf0040b5bf008083bf00c0bbbf0080f3bf0040d5bf00809ebf00c097bf0080cdbf0040fdbf0080c8bf004094bf0000a4bf0080d7bf0080f5bf0000c3bf000091bf0080a0bf0080d1bf0000febf0000cebf00809ebf008090bf0000bfbf0000edbf0080e5bf0080b8bf00008cbf0080dfbf00c0b3bf008088bf0040a2bf0080ccbf0040f6bf0080e0bf00c0b7bf00808fbf004098bf0080bfbf0040e6bf0080f3bf00c0cdbf0080a8bf00c083bf00009dbf0000c1bf0080e4bf0080f8bf0000d6bf0000b4bf008092bf00808ebf0000afbf0000cfbf0080eebf0080f2bf0000d4bf0000b6bf008098bf008084bf0080e6bf0040cabf0080aebf004093bf008087bf00c0a1bf0080bbbf00c0d4bf0080edbf0040fabf0080e2bf0040cbbf0080b4bf00409ebf008088bf00c08cbf000096bf0080aabf0080bebf0000d2bf0000e5bf0080f7bf0080f6bf0000e5bf0000d4bf0080c3bf0080b3bf0000a4bf000095bf008086bf008087bf000095bf0080edbf00c0e0bf0080d4bf00c0c8bf0080bdbf00c0b2bf0080a8bf00c09ebf008095bf00c08cbf008084bf004083bf00808abf004091bf008097bf00409dbf00008fbf000094bf008098bf00809cbf0000a0bf0000a3bf0080a5bf0080a7bf0000a9bf0000aabf0080aabf0080aabf0000aabf0000a9bf0080a7bf0080a5bf0080f4bf0040f7bf0080fabf0040febf0080fdbf00c0f8bf0080f3bf00c0edbf0080e7bf00c0e0bf0080d9bf00c0d1bf0080c9bf00c0c0bf0080b7bf00c0adbf000088bf008082bf00808dbf000099bf0000a5bf0080b1bf0080bebf0000ccbf0000dabf0080e8bf0080f7bf0000f9bf0000e9bf0080d8bf0080c7bf0000b6bf0080fbbf0040f2bf0080dfbf0040ccbf0080b8bf0040a4bf00808fbf00c085bf00809bbf00c0b1bf0080c8bf00c0dfbf0080f7bf0040f0bf0080d7bf0040bebf000081bf000099bf0080b3bf0080cebf0000eabf0000fabf0080ddbf0080c0bf0000a3bf000085bf008099bf0080b8bf0000d8bf0000f8bf0080e7bf0080c6bf0080fdbf00c0dbbf0080b9bf00c096bf00808cbf0040b0bf0080d4bf0040f9bf0080e1bf00c0bbbf008095bf004091bf0080b8bf0040e0bf0080f7bf00c0cebf000086bf0080afbf0080d9bf0000fcbf0000d1bf0080a5bf008086bf0000b3bf0000e0bf0080f2bf0080c4bf000096bf000099bf0080c8bf0080f8bf0000d7bf0080f6bf0040c5bf008093bf00c09ebf0080d1bf0040fbbf0080c7bf004093bf0080a1bf00c0d6bf0080f3bf0040bdbf008086bf00c0b0bf0080e8bf0040dfbf00008dbf0000c6bf0080ffbf0080c6bf00008cbf0000afbf0080eabf0080d9bf00009dbf0000a0bf0080ddbf0080e4bf0000a6bf000099bf0080d8bf0080e7bf0080efbf00c0aebf008092bf0040d4bf0080e9bf00c0a6bf00809cbf0040e0bf0080dbbf00c096bf0080aebf0040f4bf0080c5bf004081bf0080c8bf00c0efbf000094bf0080dcbf0080dabf000091bf0000b9bf0080fcbf0080b1bf00009abf0000e6bf0080cdbf008080bf0000cdbf0000e5bf008096bf0080b8bf0000f8bf0080e8bf004098bf0080b8bf0040f6bf0080a4bf00c0adbf0080ffbf0040acbf0080a7bf00c0fbbf0080afbf00c0a5bf0080fbbf0040aebf0080a8bf00c0ffbf00009bbf0000f3bf0080b4bf0080a4bf0000febf0000a8bf0080b2bf0080f2bf000097bf0000c5bf0080debf008081bf0000dcbf0000c6bf008098bf0080f7bf0080e1bf00c081bf0080debf00c0c0bf0080a0bf00c0fdbf00809bbf0040c7bf0080d5bf00408ebf0080f2bf00c0a8bf0080bcbf00c0ddbf008088bf0040efbf0000a2bf0080f6bf00808ebf0000dabf0000bdbf0080acbf0080e9bf000081bf0000ecbf0080a8bf0080c3bf0000d0bf00009dbf0080f5bf008087bf0000e7bf0080dabf00c094bf0080fbbf00408bbf0080e5bf0040a9bf0080c8bf0040c5bf0080adbf0040dfbf008094bf0040f7bf008082bf00c0f2bf008097bf00c0debf0000a9bf0000e0bf008097bf0080f0bf000088bf0000ffbf008085bf0080f4bf000091bf0000eabf00809abf0080e1bf0000a2bf0000dbbf0080a7bf0080d6bf"))))
     return lane^
 
 
 def _lane_104() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.small-training-v1.minmaxscaler.rows64-denormal"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.small-training-v1.minmaxscaler.rows64-denormal"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("MinMaxScaler")
     lane.fit_arrays.append(VerifyArray(String("X"), 0, _shape([Int64(64), Int64(16)]), verify_hex_bytes(String("009c018000da020000ac008000d20300005400000026038000640100000e02800084020000e6008000b4030000520000000c0380009a010000bc018000f202000080020000cc008000ec030000a8000000980280002c0200000c018000c0030000900000009c0280003c020000e8008000f8030000dc0000003c028000b0020000640180008e03000084000000820280007c020000820080007c0380008e01000064018000ae030000c400000022028000fc0200001e000000bc0280006e020000b802000018008000e402800054020000700080003003800014020000a400800058038000f8010000b40080005c03800000020000a00080003c0380002c0200002c018000be038000b4010000d60080005c038000220200005c008000d6028000b4020000420000002c0280006a030000040100005e018000bc038000ea010000f00200009c000000b401800000048000b80100008c008000cc028000f8020000c000000074018000a403800030020000080000001c028000c4030000a8010000f40080000a038000e4020000d6000000340180003a038000c4020000c6000000340180002a038000e4020000f6000000f4008000da028000440300006601000028030000500100008400800054028000e003000018020000540000006c01800028038000200300006c01000044008000f001800098038000c402000024010000bc00800056028000ec03800082020000f4000000960080001c0280009e038000e40200006a0100000c0080007e018000ec028000aa03000044020000e20000006003000004020000ac000000a8008000f8018000440380007403000030020000f00000004c00800084018000b8028000e8038000ec020000c4010000a000000084008000a2018000bc028000d20380001c0300000e02000004010000020080000401800002028000fc028000f20380001c0300002e020000440100005e00000098030000b8020000dc0100000401000030000000a00080006c01800034028000f8028000b80380008c030000d40200002002000070010000c40000001c0000004c008000ee0080008c01800026028000bc0280004e038000dc0380009a0300001403000092020000140200009a01000024010000b20000004400000026008000d00300006c0300000c030000b00200005802000004020000b40100006801000020010000dc0000009c00000060000000280000000c0080003c00800068008000140080003a0080005c0080007a00800094008000aa008000bc008000ca008000d4008000da008000dc008000da008000d4008000ca008000bc008000aa008000f8038000e0038000c4038000a403800080038000580380002c038000fc028000c8028000900280005402800014028000d0018000880180003c018000ec008000240000007a000000d40000003201000094010000fa01000064020000d202000044030000ba030000cc0380004e038000cc02800046028000bc0180002e018000c00380002c03800094028000f801800058018000b40080000c008000a00000005001000004020000bc02000078030000c8038000040380003c028000700180005c0000002e01000004020000de020000bc030000620380007c02800092018000a40080004e000000440100003e0200003c030000c2038000bc028000b20180008803800078028000640180004c008000d0000000f001000014030000c40380009802800068018000340080000401000040020000800300003c038000f401800094000000e201000034030000760380001c028000be008000a40000000a020000740300001e038000ac0180003600800044010000c2020000bc0380003602800050038000c40180003400800060010000f80200006c038000cc01800028008000800100002c03000024038000700180004800000004020000c403000078028000cc000000960200009c038000ca0180000c000000e6010000c40300005a028000740080007601000064030000aa028000b40080004601000044030000ba0280001803800010018000fc0000000c030000e0028000c800800054010000740300006802800040008000ec010000e4038000b001800088000000c4020000fc028000040100004a0300006c0280001e00800034020000760380001c01800042010000a4030000f601800074000000e2020000ac02800036008000440200003e038000e00280005c0080002c02000048038000b8008000dc0100008c038000f0008000b0010000ac03800004018000a8010000a8038000f4008000c4010000800380003c010000fe0300003c0180008e010000a4038000d20080000402000022038000440080009e0200007c0280006e0000005c030000b201800044010000c2038000a8028000580000005c0300009c01800070010000800380006c008000ac02000038028000e8000000f4038000cc0080006002000070028000c4000000fc030000740100004e0380000c0080003a0300007c018000d2010000dc0280007a000000d4030000ce0080009402000006028000640100002e03800044000000ba030000700280000c010000740380001000000098030000dc008000b4020000b8018000e0010000840280001c0100004003800068000000ec0380003c00800078030000ac0100009a028000240100001a038000ac0000008a03800044000000ea03800014008000c60300005c008000860300009400800056030000bc0080003603000038028000c001000044028000bc01000040028000c80100002c028000e40100000802800010020000d40180004c02000090018000980200003c018000f4020000e4010000e6018000540200006e018000d4020000e6008000640300004e008000fc0380005a0000004c038000120100008c028000da010000bc018000b2020000000280007402000014018000680300001800800094038000f400000080028000100200005c0180003c03000028008000880380001c0100003c028000700200001c02000032018000840300003e00000004038000be0100007c0180004e0300001c00000012038000c4010000620180007c0300005e000000bc0280002e020000c8018000280300001c000000ec02800010020000f0008000ec0380001c010000d8018000380300004c0000009c02800080020000600080003c038000ec010000540200007e0080004c038000ea010000dc0080009e038000a401000016018000cc038000820100002c018000d6038000840100001e018000bc038000aa01000090018000dc0300004c01000040018000c8038000b4010000cc008000480380004002000034008000a4028000f002000088000000dc018000c4030000680100008c020000360000001c028000960300004c010000fa0080003c038000860200004c000000ea018000e4030000b6010000740080009a028000440300002601000058018000700380007c0200006c000000a0018000a80380005402000054000000a8018000a00380006c0200007c0000007001800058038000c4020000e4000000c4020000ea000000ec008000be02800074030000aa0100001c008000de0180009c038000aa020000f4000000be0080006c028000ea03000044020000a200000020018000bc028000ac0300001802000088000000040180008c028000f003000070020000f400000084008000f8018000680380002c030000c401000060000000fc0200009e010000440000001201800064028000b203800004030000be0100007c000000c2008000fc018000320380009c0300006e020000440100001e000000e80080000802800024038000c4030000b0020000a0010000940000007400800078018000780280007403800094030000a0020000b0010000c4000000240080003403000052020000740100009a0000003c0080000e018000dc018000a60280006c038000d2030000140300005a020000a4010000f20000004400000066008000b000800054018000f40180009002800028038000bc038000b403000028030000a00200001c0200009c01000020010000a8000000340000003c008000a80080006c03000006030000a402000046020000ec0100009601000044010000f6000000ac00000066000000240000001a008000540080008a008000bc008000ea00800078008000a0008000c4008000e400800000018000180180002c0180003c0180004801800050018000540180005401800050018000480180003c0180002c018000a4030000ba030000d4030000f2030000ec038000c60380009c0380006e0380003c03800006038000cc0280008e0280004c02800006028000bc0180006e01800040008000140000006c000000c8000000280100008c010000f401000060020000d002000044030000bc030000c803800048038000c40280003c028000b0018000dc03000092038000fc02800062028000c4018000220180007c0080002e000000dc0000008e01000044020000fe020000bc03000082038000bc028000f201800008008000c80000009c0100007402000050030000d0038000ec028000040280001801800028008000cc000000c4010000c0020000c00300003c03800034028000ec038000de028000cc018000b60080006400000082010000a4020000ca0300000c038000de018000ac0080008a000000c401000002030000bc03800076028000300000007c010000cc020000e0038000880280002c0180003400000098010000000300009403800024028000b0008000c800000044020000c4030000b8028000b40380002a0280009c008000f60000008c020000da0380003c0280009a0080000c010000b60200009c038000ea018000340080008601000044030000fa0280006800000030020000fc03000034028000600080007801000054030000cc028000e800800000010000ec0200002403800030018000c8000000c40200003c0380007c0380007601800094000000a20200004c03800036018000e400000002030000dc028000b600800074010000a20300002c0280000a000000440200007e038000a0000000e4020000d402800088008000c8010000e40380008c018000d0000000300300006c028000040080006802000028038000b4008000c4010000c003800044038000c2008000c4010000b2038000240180006e010000fc038000620180003c010000de0300007c0180002e010000dc0300007201800044010000fe030000d800000098030000a401800024010000f0030000400180009401000094038000b800800028020000f40280000c008000e002000030028000c4000000bc0300000c0380000e008000f40200000602800004010000ee038000dc0080003a020000ac028000720000009403000046018000e4010000ee028000440000007a03000010010000b403800074008000d0020000e8018000640100004c0380000800000060030000440180001c02000080028000e8000000ac0380003c00800038030000d4028000a6000000dc0380005a0080002c0300004a018000440200002a0280006c010000fa028000a4000000ba0380001400800096030000bc008000f60200004801000000038000bc0000008403800040000000f80380002c008000a40300008800800050030000d40080000c03000010018000d80200003c018000b40200"))))
     return lane^
 
 
 def _lane_105() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.small-training-v1.minmaxscaler.wide-32-x-96"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.small-training-v1.minmaxscaler.wide-32-x-96"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("MinMaxScaler")
     lane.fit_arrays.append(VerifyArray(String("X"), 0, _shape([Int64(32), Int64(96)]), verify_hex_bytes(String("0000cebe0080363f00002cbe0080743f0000a83d008049bf0000b23e008003bf0000213f000066be00006d3f0000a43d000043bf0000cd3e0000debe00803c3f0000b8bd008069bf00008a3e00800bbf0000253f000026be000077bf0000723e00000fbf0080263f00000cbe00806bbf00009a3e0000f3be0000413f000060bc000047bf0000ed3e000096be0080743f0000543e008009bf0000393f000060bc00003fbf0080063f00004cbe00806bbf0000ba3e0000b3be0000713f0000723e0000eebe0080563f0000143e00800bbf0000453f0000b43d000017bf00803c3f0000883d008019bf00003d3f0000a43d000013bf0080463f0000043e008003bf0000593f00005a3e0000d6be0080743f0000aa3e000093be000067bf0000f93e0000f8bd008039bf00002d3f0000a43d000003bf0080663f0000a23e000087be000057bf0080163f0000a03c00800bbf0000653f0000ad3e00005cbe008043bf0000313f00001a3e0000c6be00806bbf00000d3f0000d03c0000febe00807c3f0000203f00004cbe00007b3f0000283e000026bf00000b3f000086be0000703f0000103e000027bf00000f3f000068be00007e3f00005c3e00000fbf00002c3f0000c0bd00005bbf0000c63e0000bcbe0000623f00000c3e00001bbf0000283f0000a0bd00004fbf0000ee3e000084be00007abf00009e3e0000cebe0000643f0000403e000003bf00004b3f0000d03d000016bf00003b3f0000503d000020bf0000343f0000103d000021bf0000363f0000603d000019bf0000413f0000e03d000008bf0000553f00004c3e0000dcbe0000723f0000a63e000096be000068bf0000f83e0000f8bd000039bf00002e3f0000b03d000001bf0000693f0000a83e000080be000053bf00001b3f0000203d000006bf00006b3f0000ba3e000040be00003cbf0000393f00003c3e0000b4be000062bf0000173f0000883d0000e8be000078bf0000053f0000403c0000fcbe00007ebf0000033f0000a03c0000f0be000074bf0000113f0000b83d0000c4be00005abf00002f3f0000643e000070be0000b2be0080633f0000043e008020bf00001f3f000002be00005fbf0000c73e0000b2be00806b3f0000443e008008bf00003f3f0000f03c00002fbf00801b3f0000c8bd00804cbf0000013f000042be000061bf0000df3e00007cbe00806cbf0000ce3e000089be00006fbf0000cf3e000082be008068bf0000e23e000052be000059bf0080033f0000f8bd008040bf00001f3f000000bb00001fbf0080433f00001c3e0000e9be0000713f0000af3e000082be008058bf0000113f000090bc000019bf0080533f0000823e0000a1be000061bf00800f3f0000803b00800cbf0000673f0000b73e00003cbe008038bf00003f3f00005e3e00009ebe008054bf0000273f00000e3e0000bebe008060bf00001f3f0000fc3d0000bebe00805cbf0000273f00002e3e00009ebe008048bf00003f3f00008f3e00003cbe008024bf0000673f0000e73e0000803b0000e1be000061bf00802f3f0000823e000032be000019bf00807b3f0000113f00001e3e000082be008028bf0000713f00800b3f00002e3f0000c0bc000039bf0000153f0000e0bd00004cbf0000053f000024be000056bf0000fc3e000034be000057bf0000003f000020be00004fbf00000b3f0000d0bd00003ebf00001f3f000040bc000024bf00003c3f0000e83d000001bf0000623f00008c3e0000aabe00006fbf0000f03e000000be000037bf0000333f0000f03d0000ecbe0000773f0000ca3e000030be00003cbf0000353f00001c3e0000ccbe000072bf0000033f0000e0bc000010bf0000683f0000c23e000014be00002abf0000523f00009e3e00004cbe000034bf00004c3f00009a3e000044be00002ebf0000563f0000b63e0000f8bd000018bf0000703f0000f23e0000403c0000e4be000066bf0000273f0000543e000070be00002cbf0000653f0000ee3e0000203d0000c4be00004dbf0000493f0000c03e000000bd0000debe000055bf0000463f0000c43e000080bb0000c6be000044bf00005c3f0000fa3e0000f83d000078be00001abf000075bf0000313f0000b03e000000000000aebe00002dbf000096be00806fbf0000da3e000056be000057bf0080083f0000b8bd008035bf00002d3f0000843d00000bbf00805a3f0000823e0000afbe00006fbf0000f53e0000d8bd00802fbf00003d3f00002a3e0000cebe008077bf0000f23e0000acbd000023bf0080503f00008a3e00008bbe00004fbf0080283f0000043e0000cbbe00006bbf0080103f0000503d0000ebbe000077bf0080083f0000103d0000ebbe000073bf0080103f0000a83d0000cbbe00005fbf0080283f0000443e00008bbe00003bbf0080503f0000ba3e0000acbd000007bf008077bf0000193f00002a3e000086be00802fbf0000653f0000f53e0000883d0000afbe00003fbf00805a3f0000ea3e0000843d0000a6be008035bf0000693f0080083f0000243e000056be000013bf00806fbf0000353f0000b53e0000803b0000afbe00002fbf00807a3f0000253f0000a13e000040bc0000abbe000027bf008077bf0000393f0000d53e0000e83d00003ebe0000f6be008045bf0000713f0080283f0000c23e0000d43d00003c3f00001c3e0000dabe000080bf0000dc3e00000cbe000033bf00003e3f0000403e0000babe000069bf00000c3f0000003c000007bf0000713f0000d43e0000e0bd000021bf00005b3f0000b03e000028be00002bbf0000553f0000ac3e000020be000025bf00005f3f0000c83e0000b0bd00000fbf0000793f0000023f0000403d0000d2be00005dbf0000303f0000783e00004cbe000023bf00006e3f0000003f0000983d0000b2be000044bf0000523f0000d23e0000803b0000ccbe00004cbf00004f3f0000d63e0000003d0000b4be00003bbf0000653f0000063f0000203e000054be000011bf00006cbf00003a3f0000c23e0000103d00009cbe000024bf000079bf0000333f0000c03e0000603d000086be000013bf000062bf0000503f0000033f00005c3e0000a0bd0000bcbe000027bf00006fbf00004a3f0000043f00007c3e0000a0bc000090be00000abf00004bbf0000753f0000363f0000f03e00006c3e000080bb000070be0000ecbe00002fbf000067bf0000623f000074be008042bf0000393f0000563e00009abe00804ebf0000313f0000463e00009abe00804abf0000393f0000763e000074be008036bf0000513f0000b33e0000e8bd008012bf0000793f0080053f0000983d0000bdbe00004fbf0080413f0000a63e0000d4bd000007bf008072bf0000233f0000663e00003cbe008016bf00007dbf00801d3f0000643e00002abe00000dbf00806ebf0000313f0000a33e000050bd0000d5be000047bf00805d3f0000033f0000263e00003cbe008006bf00005dbf00804d3f0000f23e0000163e000034be0000fdbe00004fbf0080613f0000133f00008b3e0000e0bc0000a5be00001dbf008066bf0000513f0080093f0000863e000020bc00008ebe00800abf00004dbf0080713f0000313f0000e33e00004c3e000028bd00008ebe008002bf00003dbf008076bf0000513f0080193f0000c63e0000363e0000e0bc00006abe0000dabe00801ebf00004fbf00807ebf0000533f0080253f0000f23e00009b3e00000c3e0000d0bc00003cbe0000adbe00004a3f0000a83e000004be000015bf0000783f0000063f0000a83d0000b6be00004abf0000483f0000b63e000088bd0000f8be000066bf0000313f0000923e0000f0bd000004bf000069bf0000333f0000a03e000090bd0000e6be000053bf00004e3f0000e03e0000983d000092be000024bf00007ebf0000293f0000a23e0000c0bc0000b8be000031bf00007b3f0000283f0000ac3e0000a03c000096be00001abf000068bf00004b3f0000fe3e0000503e0000b0bd0000bebe000027bf00006ebf00004c3f0000073f0000863e00000000000084be000003bf000043bf00007e3f0000403f0000033f00008e3e0000403d000038be0000cebe00001fbf000056bf0000743f00003f3f00000b3f0000b03e0000183e000030bd00006cbe0000d4be000018bf000045bf000071bf0000643f00003a3f0000113f0000d23e0000843e0000e03d000010bd000034be0000a0be0000e4be000013bf000033bf000052bf000070bf0000733f0000573f00003c3f0000223f0000093f0000e23e00003cbe008015bf00007bbf0080203f0000743e000016be000007bf008067bf0000393f0000b53e000040bc0000bfbe00003bbf00806a3f0000113f0000623e0000f8bd0000ebbe00004bbf0080603f00000d3f00006a3e0000b8bd0000cfbe000037bf00807a3f00002d3f0000c13e0000a83d000056be0000febe008047bf0000713f00802a3f0000ca3e0000023e00000cbe0000cbbe000027bf008067bf0000593f00801a3f0000ba3e0000023e0000d8bd0000abbe00000fbf008047bf00007fbf00804a3f0000153f0000c13e0000343e0000b0bc00005cbe0000cfbe000017bf008045bf000073bf0080603f0000353f00800a3f0000c23e0000623e0000883d0000acbd00006cbe0000bfbe000003bf008025bf000047bf008067bf0000793f00805a3f00003d3f0080203f0000053f0000d53e0000a23e0000623e0000043e0000283d000030bd0000fcbd00004cbe00008bbe0000aebe0000cfbe0000eebe008005bf000013bf00801fbf00002bbf008035bf00003fbf008047bf0000583f0000013f00002c3e000028be0000fcbe000051bf00005d3f00000c3f0000703e000098bd0000c2be00002ebf00007abf00003b3f0000e23e0000203e000000be0000cebe00002dbf000072bf00004a3f0000073f00008a3e0000803c000070be0000f6be000039bf000076bf00004e3f0000133f0000b23e0000003e0000c0bd00009ebe000005bf00003abf00006ebf00005f3f00002d3f0000f83e0000983e0000e83d000088bd000078be0000d4be000015bf00003fbf000068bf0000703f0000493f0000233f0000fc3e0000b43e00005c3e0000a83d000040bd000030be000096be0000d2be000006bf000022bf00003dbf000057bf000070bf0000783f0000613f00004b3f0000363f0000223f00000f3f0000fa3e0000d83e0000b83e00009a3e00007c3e0000483e0000183e0000d83d0000883d0000003d000000000000e0bc000050bd000090bd0000b0bd0000c8bd0000d8bd0000e0bd0000e0bd0000d8bd0000c8bd0000b0bd000090bd000050bd0000e0bc00000000000004be0000d1be00002fbf008074bf0000473f0080033f0000823e000000bb000082be008000bf00003fbf00807cbf0000473f00800b3f0000a23e0000bc3d000004be0000b1be00000fbf008044bf000079bf0080533f0000213f0000df3e00007c3e0000783d0000f8bd000099be0000f2be008024bf00004fbf008078bf00005f3f0080373f0000113f0000d73e00008e3e00000e3e0000803b000002be000082be0000c1be0000febe00801cbf000039bf008054bf00006fbf0080773f00005f3f0080473f0000313f00801b3f0000073f0000e73e0000c23e00009f3e00007c3e00003e3e0000043e00009c3d0000e03c000090bc000070bd0000c4bd000004be000022be00003cbe000052be000064be000072be00007cbe000081be000082be000081be00007cbe000072be000064be000052be00003cbe000022be000004be0000c4bd000070bd000090bc0000e03c00009c3d0000043e00003e3e00007c3e00009f3e0000c23e0000e73e0000073f00801b3f0000313f0080473f0000663f00002e3f0000ee3e0000823e0000403d000020be0000b6be00000dbf00003ebf00006ebf0000633f0000353f0000083f0000b83e0000443e0000e03c000008be000094be0000e2be000017bf00003cbf000060bf00007d3f00005b3f00003a3f00001a3f0000f63e0000ba3e0000803e0000103e0000103d000088bd000028be000084be0000b2be0000debe000004bf000018bf00002bbf00003dbf00004ebf00005ebf00006dbf00007bbf0000783f00006c3f0000613f0000573f00004e3f0000463f00003f3f0000393f0000343f0000303f00002d3f00002b3f00002a3f00002a3f00002b3f00002d3f0000303f0000343f0000393f00003f3f0000463f00004e3f0000573f0000613f00006c3f0000783f00007bbf00006dbf00005ebf00004ebf00003dbf00002bbf000018bf000004bf0000debe0000b2be000084be000028be000088bd0000103d0000103e0000803e0000ba3e0000f63e00001a3f00003a3f00005b3f00007d3f000060bf00003cbf000017bf0000e2be000098bd00006ebe0000c6be008009bf00002fbf008053bf000077bf0080663f0000453f0080243f0000053f0000cd3e0000923e0000323e0000883d000018bd00000cbe00006ebe0000a6be0000d3be0000febe008013bf000027bf008039bf00004bbf00805bbf00006bbf008079bf0000793f00806c3f0000613f0080563f00004d3f0080443f00003d3f0080363f0000313f00802c3f0000293f0080263f0000253f0080243f0000253f0080263f0000293f00802c3f0000313f0080363f00003d3f0080443f00004d3f0080563f0000613f00806c3f0000793f008079bf00006bbf00805bbf00004bbf008039bf000027bf008013bf0000febe0000d3be0000a6be00006ebe00000cbe000018bd0000883d0000323e0000923e0000cd3e0000053f0080243f0000453f0080663f000077bf008053bf00002fbf008009bf0000c6be00006ebe000098bd0000b43d0000823e0000d93e0000193f0080463f0000753f00805bbf00002bbf0000f3be00008ebe00009cbd0000043e0000ad3e0000743f00005b3f0000433f00002c3f0000163f0000013f0000da3e0000b43e0000903e00005c3e00001c3e0000c03d0000203d000040bc000070bd0000d0bd000010be000034be000054be000070be000084be00008ebe000096be00009cbe0000a0be0000a2be0000a2be0000a0be00009cbe000096be00008ebe000084be000070be000054be000034be000010be0000d0bd000070bd000040bc0000203d0000c03d00001c3e00005c3e0000903e0000b43e0000da3e0000013f0000163f00002c3f0000433f00005b3f0000743f000072bf000057bf00003bbf00001ebf000000bf0000c2be000082be000000be0000003c0000143e0000923e0000dc3e0000143f00003b3f0000633f000074bf00004abf00001fbf0000e6be00008cbe0000c0bd0000b83d00008e3e0000f03e00002a3f00005d3f00006fbf00003abf000004bf00009abe0000a8bd0000103e0000bc3e0000193f0000553f00006ebf000030bf0000e2be000044be0000803d0000a43e0000153f0000593f000062bf0000a0bc000068bd0000b8bd0000f4bd000014be00002abe00003cbe00004abe000054be00005abe00005cbe00005abe000054be00004abe00003cbe00002abe000014be0000f4bd0000b8bd000068bd0000a0bc0000b03c0000883d0000ec3d00002c3e0000663e0000923e0000b33e0000d63e0000fb3e0000113f0080253f00003b3f0080513f0000693f00807ebf000065bf00804abf00002fbf008012bf0000eabe0000adbe00005cbe0000b4bd0000303d0000363e0000a23e0000eb3e00001b3f0080413f0000693f00806ebf000045bf00801abf0000debe000085be0000a8bd0000cc3d0000923e0000f33e00002b3f00805d3f00006fbf00803abf000005bf00009dbe0000b8bd0000063e0000b63e0080153f0000513f008072bf000035bf0000edbe00005cbe0000183d0000963e00800d3f0000513f00806abf000025bf0000bdbe0000b8bd0000463e0000f63e0080453f00006fbf008022bf0000aabe0000d0bc0000923e0080193f00006b3f008042bf0000debe0000d4bd00007ebf000078bf000071bf000069bf000060bf000056bf00004bbf00003fbf000032bf000024bf000015bf000005bf0000e8be0000c4be00009ebe00006cbe000018be000080bd0000e03c0000f83d0000603e0000a43e0000da3e0000093f0000263f0000443f0000633f00007dbf00005cbf00003abf000017bf0000e6be00009cbe000020be000080bb00001c3e0000a03e0000f43e0000253f0000513f00007e3f000054bf000025bf0000eabe000088be000090bd0000043e0000aa3e00000a3f0000403f0000773f000051bf000018bf0000bcbe00000cbe0000c83d0000ac3e0000143f0000533f00006dbf00002cbf0000d4be00001cbe0000e83d0000c43e0000283f00006f3f000049bf000000bf000058be0000a83d0000c23e00002e3f00007c3f000035bf0000cabe0000a0bd0000783e0000113f0000653f000046bf0000e0be0000c8bd00007c3e0000183f0000723f000033bf0000aebe0000c03c0000c83e0000433f00005dbf0000f8be0000d0bd0000923e00002d3f0000103d0000f43d0000543e0000993e0000ca3e0000fd3e0000193f0080343f0000513f00806e3f000073bf008053bf000033bf008011bf0000debe000097be00001cbe0000c0bb0000143e0000993e0000ea3e00801e3f0000493f0080743f00005fbf008031bf000003bf0000a7be00000cbe0000683d0000823e0000e93e0000293f00805e3f00006bbf008033bf0000f6be000083be0000e0bc0000523e0000e23e00802e3f00006d3f008053bf000013bf0000a3be000070bd0000523e0000f23e00803e3f00007bbf008033bf0000d6be000006be0000243e0000e93e0000413f008071bf000023bf0000a7be000040bc00009d3e0000213f0080743f000037bf0000c3be000030bd0000993e0000253f00807e3f000027bf000097be0000883d0000dd3e00004d3f008053bf0000e6be00008cbd0000a23e0080343f000067bf008001bf0000d8bd0000993e0000353f008061bf0000eebe000038bd0000c23e00804e3f000043bf0000a7be0000e83d00800e3f00007fbf00800bbf000070bf00004bbf000025bf0000fcbe0000acbe000034be000040bc0000203e0000a83e0000013f00002f3f00005e3f000072bf000041bf00000fbf0000b8be000020be0000503d0000863e0000f43e0000323f00006b3f00005bbf000020bf0000c8be00001cbe0000b83d0000ac3e0000163f0000573f000067bf000024bf0000c0be0000d8bd00002c3e0000e43e00003a3f00007dbf000033bf0000d0be0000e0bd0000443e0000fe3e00004e3f000062bf000011bf00007cbe0000a03d0000d03e00003d3f00006dbf000016bf000078be0000d83d0000ea3e0000503f000054bf0000eebe0000c8bd00008c3e0000263f000079bf000017bf000050be0000403e0000153f00007b3f00001ebf000058be00004c3e00001d3f000078bf00000cbf0000f8bd00009e3e00003e3f000052bf0000c2be0000883d0000043f0000783f000013bf0000e8bd0000b43e0000523f000035bf00006cbe0000803e00003c3f000047bf000092be0000583e0000363f000049bf00008ebe0000703e0000b83d0000973e0000013f0080373f00006f3f008058bf00001fbf0000c9be000024be00009c3d0000a23e00800f3f00004f3f008070bf00002fbf0000d9be000024be0000dc3d0000c23e0080273f00006f3f008048bf0000febe000052be0000b83d0000c73e0000313f00807f3f000031bf0000c1be000070bd0000873e0000173f00806b3f00003fbf0000d1be000088bd00008f3e0000213f00807b3f000029bf000099be0000883d0000df3e00004f3f008050bf0000debe000048bd0000ae3e00803b3f00005fbf0000f1be000088bd0000af3e0000413f008054bf0000d2be0000603c0000e23e00805f3f000031bf000081be0000443e0080233f000069bf0000e9be0000803b0000ef3e00006f3f008018bf0000f8bd0000b73e0000573f00802cbf00003cbe00009f3e00004f3f008030bf00003cbe0000a73e0000573f008024bf0000f8bd0000cf3e00006f3f008008bf0000803b00800b3f000069bf0000b9be0000443e00803f3f000031bf000002be0000e23e00807cbf000062bf00001ebf0000b2be000098bd0000503e0000f83e0000453f000071bf000026bf0000b4be000050bd0000823e0000103f0000603f00004fbf0000fabe000028be0000283e0000fe3e0000553f000054bf0000f8be00000cbe00005c3e0000123f00006e3f000035bf0000aebe0000003d0000d03e0000493f000055bf0000e4be000060bd0000ae3e00003d3f00005cbf0000e8be000030bd0000be3e00004a3f00004abf0000babe0000883d0000003f0000703f00001fbf000034be00008c3e00003a3f000051bf0000b6be0000e03d0000143f000073bf0000f2be0000003c0000fc3e00007b3f000007bf000000bd0000f03e0000793f000005bf000000bc0000023f000079bf0000e6be0000a03d00001c3f00005bbf0000a2be0000683e0000463f00002dbf0000f8bd0000e03e000080bf0000debe00000c3e0000363f000036bf000004be0000ea3e000074bf0000b8be0000743e0000573f00000ebf0000603d00002b3f000037bf0000c0bd0000083f000057bf000054be0000143e0000f13e00004d3f00805dbf000007bf00003ebe0000243e0080023f00005d3f008047bf0000d6be000058bd0000a23e0080303f00006fbf00800dbf00002cbe0000623e00001d3f00807dbf000017bf00003ebe0000643e0080223f000073bf008007bf0000d8bd0000a53e0000413f00804fbf0000bebe0000943d0000053f0080783f000013bf0000ecbd0000b23e0080503f000037bf000076be0000743e0080383f00004bbf00009bbe0000443e0080303f00004fbf00009bbe0000543e0080383f000043bf000076be0000923e0080503f000027bf0000ecbd0000da3e0080783f0000f6be0000943d0000213f00804fbf00007cbe0000a53e0000653f008007bf0000503d0080223f000047bf00003ebe0000d23e00807dbf0000c6be0000623e0000553f00800dbf0000883d0080303f00002fbf000058bd0000153f008047bf00000cbe0080023f000057bf00003ebe0000f23e00805dbf00004cbe0000f13e00005bbf000036be0000013f00804fbf0000f8bd0080123f000054bf0000e2be000050bd0000b03e00003e3f00005bbf0000e6be000020bd0000c03e00004b3f000049bf0000b8be0000903d0000013f0000713f00001ebf000030be00008e3e00003b3f000050bf0000b4be0000e83d0000153f000072bf0000f0be0000403c0000fe3e00007c3f000006bf0000e0bc0000f23e00007a3f000004bf000080bb0000033f000078bf0000e4be0000a83d00001d3f00005abf0000a0be00006c3e0000473f00002cbf0000f0bd0000e23e00007fbf0000dcbe0000103e0000373f000035bf000000be0000ec3e000073bf0000b6be0000783e0000583f00000dbf0000703d00002c3f000036bf0000b8bd0000093f000056bf000050be0000de3e00006dbf000090be0000bc3e00007bbf0000a6be0000ac3e000080bf0000aabe0000ae3e00007cbf00009cbe0000c23e00006fbf000078be0000e83e000059bf000014be0000103f00003abf000040bc0000353f000012bf0000203e0000633f0000c2be0000b83e000066bf00001cbe0000193f000026bf00004c3e0080253f000067bf0000e5be0000403c0000f33e0000713f008016bf0000e8bd0000bb3e0000593f00802abf000034be0000a33e0000513f00802ebf000034be0000ab3e0000593f008022bf0000e8bd0000d33e0000713f008006bf0000403c00800d3f000067bf0000b5be00004c3e0080413f00002fbf0000f4bd0000e63e00807abf0000cebe0000363e0000433f008026bf000070bd0080093f00005dbf000085be0000b23e0080753f0000dabe0000463e0000513f00800ebf0000983d0080353f000027bf000020bc0000233f008036bf000070bd0080193f00003dbf000094bd0000193f00803abf000050bd0080213f00002fbf0000c03b0000333f00801abf0000c83d00804d3f0000fabe0000663e0000713f0000adbe0000c63e008062bf00001cbe0080153f00002dbf00008c3d0000513f0000ddbe0000a63e00806abf00001cbe00801d3f00001dbf0000263e0000713f00008dbe0000033f008032bf0000c83d0080653f00009abe0080013f00002fbf0000063e000046bf000088be00007c3e0000433f000038bf000048be0000aa3e00005d3f00001abf000080bd0000f63e000079bf0000d8be0000083e0000313f00003fbf000038be0000c83e0000773f0000eabe0000003e0000363f000033bf0000d8bd0000fc3e000068bf00009abe00009e3e00006c3f0000ecbe0000243e0000493f000016bf0000403d00002f3f00002dbf000000bd00001e3f00003bbf000098bd0000163f000040bf0000a8bd0000173f00003cbf000060bd0000213f00002fbf0000003c0000343f000019bf0000d83d0000503f0000f4be0000743e0000753f0000a4be0000d03e00005dbf000004be00001c3f000026bf0000c83d0000593f0000ccbe0000b83e000061bf0000e8bd0000283f000012bf0000543e00007d3f000068be0000103f000025bf00001c3e0000743f000078be0000113f00001fbf0000483e00007cbf000024be00002b3f000000bf0000ac3e000053bf0000a03c00005e3f000090be0000133f000011bf0000983e000056bf0000103d0000693f0000823e0080523f00001bbf0000f0bc00000d3f00805dbf00008ebe0000a13e0000693f0000fbbe0000e83d0080383f00002bbf000058bd0000113f00804fbf00003cbe0000e53e00006bbf00008fbe0000ba3e00807dbf0000aebe0000a13e0000793f0000bbbe00009a3e0080783f0000b6be0000a53e00007fbf00009fbe0000c23e00806dbf00006cbe0000f13e000053bf0000ecbd0000193f00802fbf0000103d0080423f000003bf0000623e0000753f00009bbe0000e23e00804fbf000070bd0080323f00000bbf0000623e00007d3f000076be0000093f00802fbf0000c83d0080623f0000a6be0000f13e00003bbf0000943d0000613f00009fbe0000013f00802dbf0000143e0080783f00004cbe0080223f000007bf0000a13e000057bf0000203c00005d3f00008fbe0000153f00800dbf0000a23e00804fbf0000883d0080723f00002cbe0080383f0000c6be0080023f000017bf0000a13e000047bf00000a3e000073bf0000f0bc0000653f000036be0000413f00009fbe000038bf0000b8bd00000b3f000052bf000038be0000ee3e000063bf000070be0000d83e00006bbf000082be0000d43e00006abf000074be0000e23e000060bf000040be0000013f00004dbf0000d0bd00001a3f000031bf0000a03c00003c3f00000cbf0000343e0000673f0000bcbe0000bc3e000065bf00001cbe0000183f000028bf0000c83d00005b3f0000c4be0000c43e000059bf000098bd0000343f000004bf00008a3e000071bf000018be0000263f00000dbf0000823e000070bf000000be0000313f0000fabe0000ac3e000056bf000080bb0000553f0000a8be0000043f000023bf00005c3e00006ebf000090bd00004b3f0000aebe0000083f000018bf0000923e000055bf0000603d0000723f000024be00003d3f0000b8be00000c3f00000bbf0000be3e000036bf0000583e00005dbf0000883d000080bf000080bd0000613f000034be0000463f00008cbe00002f3f0000b6be00001c3f0000d8be00000d3f0000f2be0000023f000002bf0000f63e000007bf0000f03e00009e3e00807f3f00009ebe0000c73e000069bf000052be0000013f008048bf000088bd0080273f00001fbf0000dc3d0000573f0000d9be0000a23e008070bf000044be00800f3f00002fbf00009c3d0000573f0000c9be0000c23e008058bf000088bd0080373f0000febe0000973e000069bf0000e4bd0000313f008000bf00009e3e008060bf000070bd0080433f0000d2be0000d73e00003fbf0000bc3d00006f3f000062be0000213f008004bf0000ae3e00804cbf0000883d00806f3f000044be00802f3f0000debe0000e73e000029bf00006e3e00005fbf0000f03c00006f3f000022be0000413f0000a9be0000173f0000f9be0000e23e008020bf00009e3e008040bf0000443e00805cbf0000b83d008074bf0000803b0080773f000088bd0080673f0000f8bd00805b3f000024be0080533f00003cbe00804f3f000044be00804f3f00003cbe0080533f000024be00805b3f0000f8bd0080673f000088bd0080773f0000803b008074bf0000b83d00805cbf0000443e008040bf00002abf0000b03d0000573f0000cebe0000b83e000060bf0000d8bd00002b3f00000ebf0000683e00007dbf00004cbe0000183f00001cbf0000443e00007f3f000048be00001e3f000011bf0000823e00006cbf0000c0bd00003d3f0000dabe0000d43e00003ebf0000d83d0000753f000040be00002c3f0000eebe0000ce3e00003abf0000183e000079bf0000b8bd00004c3f0000a0be0000153f000005bf0000c43e000036bf00004c3e000063bf0000003d0000743f0000f8bd00004f3f000084be00002e3f0000c2be0000113f0000f8be0000f03e000013bf0000c63e000026bf0000a43e000035bf00008a3e000040bf0000703e000047bf00005c3e00004abf0000583e000049bf0000643e000044bf0000803e00003bbf0000963e00002ebf0000b43e00001dbf0000da3e000008bf0000043f0000debe00001f3f0000a4be00003e3f000044be0000613f000040bd000078bf0000e83d00004dbf0000943e00001ebf0000f63e0000d6be0000303f000050be0000693f0000e03c0000ba3e008053bf000040bc00804e3f0000bebe0000e93e000037bf0000f43d0000753f00004ebe0000253f008001bf0000b23e00804bbf0000883d00806e3f00004cbe00802c3f0000e6be0000dd3e00002fbf0000523e000067bf0000c0bb0000653f00004ebe0000353f0000c3be0000093f00800bbf0000c23e008031bf0000743e008053bf0000e83d008071bf0000803b0080743f0000b8bd00805e3f00002cbe00804c3f00006cbe00803e3f00008ebe0080343f00009ebe00802e3f0000a6be00802c3f0000a6be00802e3f00009ebe0080343f00008ebe00803e3f00006cbe00804c3f00002cbe00805e3f0000b8bd0080743f0000803b008071bf0000e83d008053bf0000743e008031bf0000c23e00800bbf0000093f0000c3be0000353f00004ebe0000653f0000c0bb000067bf0000523e00002fbf0000dd3e0000e6be00802c3f00004cbe00806e3f0000883d00804bbf0000b23e008001bf0000253f00004ebe0000753f0000f43d000037bf0000e93e0000bebe00804e3f00001cbf0000863e00005dbf0000803c0000663f00005cbe00002d3f0000dcbe0000f03e000021bf00008e3e000050bf0000d03d00007bbf000070bd00005e3f000050be00003b3f0000aabe00001c3f0000e4be0000013f00000bbf0000d43e000020bf0000ae3e000031bf0000903e00003ebf0000743e000047bf0000583e00004cbf00004c3e00004dbf0000503e00004abf0000643e000043bf0000843e000038bf00009e3e000029bf0000c03e000016bf0000ea3e0000febe00000e3f0000c8be00002b3f00008abe00004c3f000008be0000713f0000a03c000066bf0000403e000039bf0000be3e000008bf0000123f0000a6be0000493f0000d0bd00007cbf00000c3e00003dbf0000c83e0000f4be0000293f00004cbe0000723f0000c03d000041bf0000ce3e0000e0be00003a3f0000d8bd00006fbf0000783e000014bf00001b3f000054be00007c3f0000383e00001fbf0000153f000058be000080bf00005c3e000011bf0000283f0000f0bd000063bf0000b23e0000d4be0000d63e008026bf0000923e008046bf00002c3e008062bf0000883d00807abf0000a0bc0080713f0000b8bd0080613f000014be0080553f00003cbe00804d3f000054be0080493f00005cbe0080493f000054be00804d3f00003cbe0080553f000014be0080613f0000b8bd0080713f0000a0bc00807abf0000883d008062bf00002c3e008046bf0000923e008026bf0000d63e008002bf0000113f0000b5be00003b3f00003abe0000693f0000c03b000065bf0000563e00002fbf0000db3e0000eabe0080293f00005cbe0080693f0000303d008052bf0000a23e00800abf00001b3f00007abe0000693f00008c3d000045bf0000cb3e0000debe00803d3f0000a8bd008066bf0000923e008006bf00002b3f00000abe00006fbf00008b3e000005bf0080313f0000b8bd00805ebf0000b63e0000d5be0000513f0000583d000035bf0080093f00005cbe008076bf0000963e0000e5be0000513f0000ac3d000025bf0080213f0000b8bd00804ebf0000f63e00006abe00006fbf0000bb3e00000ebf0000e03e000011bf0000de3e000010bf0000e43e00000bbf0000f23e000002bf0000043f0000eabe0000133f0000c8be0000263f00009ebe00003d3f000058be0000583f0000c8bd0000773f0000003d000066bf0000343e00003fbf0000ac3e000014bf0000033f0000cabe0000343f000048be0000693f0000a03c00005ebf0000803e000021bf0000fe3e0000c0be0000423f0000d8bd000077bf0000383e00002cbf0000f63e0000babe00004c3f000020bd00005fbf00009a3e000006bf0000283f000024be000079bf0000603e000016bf00001d3f00003cbe00007abf0000703e00000dbf00002b3f0000e0bd000062bf0000b23e0000d6be0000523f0000803d000031bf00000f3f000040be00006ebf0000aa3e0000cebe00005e3f0000103e000015bf0000333f000080bc00003abf0000113f00000cbe000056bf0000f03e000064be000069bf0000d03e00008cbe000073bf0000c23e000094be000074bf0000c63e00008abe00006cbf0000dc3e00005cbe00005bbf"))))
     return lane^
 
 
 def _lane_106() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.classical-float64-admission.f64"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.classical-float64-admission.f64"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("StandardScaler")
     lane.fit_arrays.append(VerifyArray(String("X"), 1, _shape([Int64(4), Int64(2)]), verify_hex_bytes(String("000000100000f03f0000000000000040000000300000f03f000000000000f8bf000000000000e03f000000000000104000000000000000c0000000100000f03f"))))
     lane.same_as = String("identity.classical-float64-admission.f32")
@@ -1330,49 +1059,36 @@ def _lane_106() raises -> VerifyLane:
 
 
 def _lane_107() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.classical-float64-admission.f32"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.classical-float64-admission.f32"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("StandardScaler")
     lane.fit_arrays.append(VerifyArray(String("X"), 0, _shape([Int64(4), Int64(2)]), verify_hex_bytes(String("0000803f000000400200803f0000c0bf0000003f00008040000000c00000803f"))))
     return lane^
 
 
 def _lane_108() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.public-set-params.huber-refit-two"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.public-set-params.huber-refit-two"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("HuberRegressor")
     lane.roundtrip = True
-    lane.set_keys.append(String("epsilon"))
-    lane.set_values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 1.5, String("")))
-    lane.set_keys.append(String("alpha"))
-    lane.set_values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.5, String("")))
+    _kf(lane.set_keys, lane.set_values, String("epsilon"), 1.5)
+    _kf(lane.set_keys, lane.set_values, String("alpha"), 0.5)
     lane.set_after_fit = True
     lane.same_as = String("identity.public-set-params.huber-constructed-two")
     return lane^
 
 
 def _lane_109() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.public-set-params.huber-constructed-two"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.public-set-params.huber-constructed-two"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("HuberRegressor")
-    lane.keys.append(String("epsilon"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 1.5, String("")))
-    lane.keys.append(String("alpha"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.5, String("")))
+    _kf(lane.keys, lane.values, String("epsilon"), 1.5)
+    _kf(lane.keys, lane.values, String("alpha"), 0.5)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_110() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-ard-score"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-ard-score"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("ARDRegression")
-    lane.keys.append(String("max_iter"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(50), String("")))
+    _ki(lane.keys, lane.values, String("max_iter"), 50)
     lane.call_method = String("score")
     lane.call_input = 2
     lane.roundtrip = True
@@ -1380,9 +1096,7 @@ def _lane_110() raises -> VerifyLane:
 
 
 def _lane_111() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-bayes-ridge-score"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-bayes-ridge-score"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("BayesianRidge")
     lane.call_method = String("score")
     lane.call_input = 2
@@ -1391,12 +1105,9 @@ def _lane_111() raises -> VerifyLane:
 
 
 def _lane_112() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-lars-score"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-lars-score"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("Lars")
-    lane.keys.append(String("n_nonzero_coefs"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(10), String("")))
+    _ki(lane.keys, lane.values, String("n_nonzero_coefs"), 10)
     lane.call_method = String("score")
     lane.call_input = 2
     lane.roundtrip = True
@@ -1404,14 +1115,10 @@ def _lane_112() raises -> VerifyLane:
 
 
 def _lane_113() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-lasso-lars-score"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-lasso-lars-score"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("LassoLars")
-    lane.keys.append(String("max_iter"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(16), String("")))
-    lane.keys.append(String("alpha"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.02, String("")))
+    _ki(lane.keys, lane.values, String("max_iter"), 16)
+    _kf(lane.keys, lane.values, String("alpha"), 0.02)
     lane.call_method = String("score")
     lane.call_input = 2
     lane.roundtrip = True
@@ -1419,16 +1126,11 @@ def _lane_113() raises -> VerifyLane:
 
 
 def _lane_114() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-quantile-score"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-quantile-score"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("QuantileRegressor")
-    lane.keys.append(String("quantile"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.7, String("")))
-    lane.keys.append(String("alpha"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.01, String("")))
-    lane.keys.append(String("max_iter"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(300), String("")))
+    _kf(lane.keys, lane.values, String("quantile"), 0.7)
+    _kf(lane.keys, lane.values, String("alpha"), 0.01)
+    _ki(lane.keys, lane.values, String("max_iter"), 300)
     lane.call_method = String("score")
     lane.call_input = 2
     lane.roundtrip = True
@@ -1436,16 +1138,11 @@ def _lane_114() raises -> VerifyLane:
 
 
 def _lane_115() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-pa-reg-score"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-pa-reg-score"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("PassiveAggressiveRegressor")
-    lane.keys.append(String("max_iter"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(5), String("")))
-    lane.keys.append(String("tol"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_NONE, 0.0, String("")))
-    lane.keys.append(String("random_state"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(5), String("")))
+    _ki(lane.keys, lane.values, String("max_iter"), 5)
+    _kn(lane.keys, lane.values, String("tol"))
+    _ki(lane.keys, lane.values, String("random_state"), 5)
     lane.call_method = String("score")
     lane.call_input = 2
     lane.roundtrip = True
@@ -1453,20 +1150,13 @@ def _lane_115() raises -> VerifyLane:
 
 
 def _lane_116() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-sgd-reg-score"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-sgd-reg-score"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("SGDRegressor")
-    lane.keys.append(String("loss"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("huber")))
-    lane.keys.append(String("penalty"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("l1")))
-    lane.keys.append(String("max_iter"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(5), String("")))
-    lane.keys.append(String("tol"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_NONE, 0.0, String("")))
-    lane.keys.append(String("random_state"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
+    _kt(lane.keys, lane.values, String("loss"), String("huber"))
+    _kt(lane.keys, lane.values, String("penalty"), String("l1"))
+    _ki(lane.keys, lane.values, String("max_iter"), 5)
+    _kn(lane.keys, lane.values, String("tol"))
+    _ki(lane.keys, lane.values, String("random_state"), 3)
     lane.call_method = String("score")
     lane.call_input = 2
     lane.roundtrip = True
@@ -1474,12 +1164,9 @@ def _lane_116() raises -> VerifyLane:
 
 
 def _lane_117() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-ridge-cv-score"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-ridge-cv-score"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("RidgeCV")
-    lane.keys.append(String("alphas"))
-    lane.values.append(SchemaValue(_f64([0.01, 0.3, 3.0, 30.0])))
+    _kv(lane.keys, lane.values, String("alphas"), SchemaValue(_f64([0.01, 0.3, 3.0, 30.0])))
     lane.call_method = String("score")
     lane.call_input = 2
     lane.roundtrip = True
@@ -1487,16 +1174,11 @@ def _lane_117() raises -> VerifyLane:
 
 
 def _lane_118() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-lasso-cv-score"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-lasso-cv-score"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("LassoCV")
-    lane.keys.append(String("alphas"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(12), String("")))
-    lane.keys.append(String("cv"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
-    lane.keys.append(String("max_iter"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(100), String("")))
+    _ki(lane.keys, lane.values, String("alphas"), 12)
+    _ki(lane.keys, lane.values, String("cv"), 3)
+    _ki(lane.keys, lane.values, String("max_iter"), 100)
     lane.call_method = String("score")
     lane.call_input = 2
     lane.roundtrip = True
@@ -1504,18 +1186,12 @@ def _lane_118() raises -> VerifyLane:
 
 
 def _lane_119() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-enet-cv-score"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-enet-cv-score"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("ElasticNetCV")
-    lane.keys.append(String("alphas"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(8), String("")))
-    lane.keys.append(String("cv"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
-    lane.keys.append(String("l1_ratio"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_ARRAY, _f64([0.2, 0.7]), 0, List[String]()))
-    lane.keys.append(String("max_iter"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(100), String("")))
+    _ki(lane.keys, lane.values, String("alphas"), 8)
+    _ki(lane.keys, lane.values, String("cv"), 3)
+    _kv(lane.keys, lane.values, String("l1_ratio"), SchemaValue(SCHEMA_VALUE_ARRAY, _f64([0.2, 0.7]), 0, List[String]()))
+    _ki(lane.keys, lane.values, String("max_iter"), 100)
     lane.call_method = String("score")
     lane.call_input = 2
     lane.roundtrip = True
@@ -1523,14 +1199,10 @@ def _lane_119() raises -> VerifyLane:
 
 
 def _lane_120() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.lasso-score"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.lasso-score"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("Lasso")
-    lane.keys.append(String("alpha"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.01, String("")))
-    lane.keys.append(String("max_iter"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(200), String("")))
+    _kf(lane.keys, lane.values, String("alpha"), 0.01)
+    _ki(lane.keys, lane.values, String("max_iter"), 200)
     lane.call_method = String("score")
     lane.call_input = 2
     lane.roundtrip = True
@@ -1538,16 +1210,11 @@ def _lane_120() raises -> VerifyLane:
 
 
 def _lane_121() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.elasticnet-score"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.elasticnet-score"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("ElasticNet")
-    lane.keys.append(String("alpha"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.01, String("")))
-    lane.keys.append(String("l1_ratio"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.5, String("")))
-    lane.keys.append(String("max_iter"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(200), String("")))
+    _kf(lane.keys, lane.values, String("alpha"), 0.01)
+    _kf(lane.keys, lane.values, String("l1_ratio"), 0.5)
+    _ki(lane.keys, lane.values, String("max_iter"), 200)
     lane.call_method = String("score")
     lane.call_input = 2
     lane.roundtrip = True
@@ -1555,18 +1222,12 @@ def _lane_121() raises -> VerifyLane:
 
 
 def _lane_122() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.linear-svr-score"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.linear-svr-score"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("LinearSVR")
-    lane.keys.append(String("loss"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("epsilon_insensitive")))
-    lane.keys.append(String("C"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 1.0, String("")))
-    lane.keys.append(String("epsilon"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.1, String("")))
-    lane.keys.append(String("max_iter"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(50), String("")))
+    _kt(lane.keys, lane.values, String("loss"), String("epsilon_insensitive"))
+    _kf(lane.keys, lane.values, String("C"), 1.0)
+    _kf(lane.keys, lane.values, String("epsilon"), 0.1)
+    _ki(lane.keys, lane.values, String("max_iter"), 50)
     lane.call_method = String("score")
     lane.call_input = 2
     lane.roundtrip = True
@@ -1574,16 +1235,11 @@ def _lane_122() raises -> VerifyLane:
 
 
 def _lane_123() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.qn-absolute-score"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.qn-absolute-score"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("QNRegressor")
-    lane.keys.append(String("loss"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("absolute_error")))
-    lane.keys.append(String("l2_strength"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 1.0, String("")))
-    lane.keys.append(String("max_iter"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(50), String("")))
+    _kt(lane.keys, lane.values, String("loss"), String("absolute_error"))
+    _kf(lane.keys, lane.values, String("l2_strength"), 1.0)
+    _ki(lane.keys, lane.values, String("max_iter"), 50)
     lane.call_method = String("score")
     lane.call_input = 2
     lane.roundtrip = True
@@ -1591,14 +1247,10 @@ def _lane_123() raises -> VerifyLane:
 
 
 def _lane_124() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-glm-poisson-score"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 2
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-glm-poisson-score"), VERIFY_KIND_ESTIMATOR, String(""), False, 2, 0)
     lane.estimator = String("PoissonRegressor")
-    lane.keys.append(String("alpha"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.1, String("")))
-    lane.keys.append(String("max_iter"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(20), String("")))
+    _kf(lane.keys, lane.values, String("alpha"), 0.1)
+    _ki(lane.keys, lane.values, String("max_iter"), 20)
     lane.call_method = String("score")
     lane.call_input = 2
     lane.roundtrip = True
@@ -1606,14 +1258,10 @@ def _lane_124() raises -> VerifyLane:
 
 
 def _lane_125() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-glm-gamma-score"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 2
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-glm-gamma-score"), VERIFY_KIND_ESTIMATOR, String(""), False, 2, 0)
     lane.estimator = String("GammaRegressor")
-    lane.keys.append(String("alpha"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.1, String("")))
-    lane.keys.append(String("max_iter"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(20), String("")))
+    _kf(lane.keys, lane.values, String("alpha"), 0.1)
+    _ki(lane.keys, lane.values, String("max_iter"), 20)
     lane.call_method = String("score")
     lane.call_input = 2
     lane.roundtrip = True
@@ -1621,16 +1269,11 @@ def _lane_125() raises -> VerifyLane:
 
 
 def _lane_126() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-glm-tweedie-score"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 2
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-glm-tweedie-score"), VERIFY_KIND_ESTIMATOR, String(""), False, 2, 0)
     lane.estimator = String("TweedieRegressor")
-    lane.keys.append(String("power"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 1.5, String("")))
-    lane.keys.append(String("alpha"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.1, String("")))
-    lane.keys.append(String("max_iter"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(20), String("")))
+    _kf(lane.keys, lane.values, String("power"), 1.5)
+    _kf(lane.keys, lane.values, String("alpha"), 0.1)
+    _ki(lane.keys, lane.values, String("max_iter"), 20)
     lane.call_method = String("score")
     lane.call_input = 2
     lane.roundtrip = True
@@ -1638,20 +1281,13 @@ def _lane_126() raises -> VerifyLane:
 
 
 def _lane_127() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-sgd-clf-score"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-sgd-clf-score"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("SGDClassifier")
-    lane.keys.append(String("loss"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("log_loss")))
-    lane.keys.append(String("penalty"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("elasticnet")))
-    lane.keys.append(String("max_iter"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(5), String("")))
-    lane.keys.append(String("tol"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_NONE, 0.0, String("")))
-    lane.keys.append(String("random_state"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
+    _kt(lane.keys, lane.values, String("loss"), String("log_loss"))
+    _kt(lane.keys, lane.values, String("penalty"), String("elasticnet"))
+    _ki(lane.keys, lane.values, String("max_iter"), 5)
+    _kn(lane.keys, lane.values, String("tol"))
+    _ki(lane.keys, lane.values, String("random_state"), 3)
     lane.call_method = String("score")
     lane.call_input = 2
     lane.roundtrip = True
@@ -1659,18 +1295,12 @@ def _lane_127() raises -> VerifyLane:
 
 
 def _lane_128() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-pa-clf-score"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-pa-clf-score"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("PassiveAggressiveClassifier")
-    lane.keys.append(String("loss"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("squared_hinge")))
-    lane.keys.append(String("max_iter"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(5), String("")))
-    lane.keys.append(String("tol"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_NONE, 0.0, String("")))
-    lane.keys.append(String("random_state"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(5), String("")))
+    _kt(lane.keys, lane.values, String("loss"), String("squared_hinge"))
+    _ki(lane.keys, lane.values, String("max_iter"), 5)
+    _kn(lane.keys, lane.values, String("tol"))
+    _ki(lane.keys, lane.values, String("random_state"), 5)
     lane.call_method = String("score")
     lane.call_input = 2
     lane.roundtrip = True
@@ -1678,16 +1308,11 @@ def _lane_128() raises -> VerifyLane:
 
 
 def _lane_129() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.linear-svc-score"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.linear-svc-score"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("LinearSVC")
-    lane.keys.append(String("loss"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("hinge")))
-    lane.keys.append(String("C"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 1.0, String("")))
-    lane.keys.append(String("max_iter"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(50), String("")))
+    _kt(lane.keys, lane.values, String("loss"), String("hinge"))
+    _kf(lane.keys, lane.values, String("C"), 1.0)
+    _ki(lane.keys, lane.values, String("max_iter"), 50)
     lane.call_method = String("score")
     lane.call_input = 2
     lane.roundtrip = True
@@ -1695,16 +1320,11 @@ def _lane_129() raises -> VerifyLane:
 
 
 def _lane_130() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-perceptron-score"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-perceptron-score"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("Perceptron")
-    lane.keys.append(String("max_iter"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(5), String("")))
-    lane.keys.append(String("tol"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_NONE, 0.0, String("")))
-    lane.keys.append(String("random_state"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(5), String("")))
+    _ki(lane.keys, lane.values, String("max_iter"), 5)
+    _kn(lane.keys, lane.values, String("tol"))
+    _ki(lane.keys, lane.values, String("random_state"), 5)
     lane.call_method = String("score")
     lane.call_input = 2
     lane.roundtrip = True
@@ -1712,12 +1332,9 @@ def _lane_130() raises -> VerifyLane:
 
 
 def _lane_131() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-ridge-clf-score"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-ridge-clf-score"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("RidgeClassifier")
-    lane.keys.append(String("alpha"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 3.0, String("")))
+    _kf(lane.keys, lane.values, String("alpha"), 3.0)
     lane.call_method = String("score")
     lane.call_input = 2
     lane.roundtrip = True
@@ -1725,16 +1342,11 @@ def _lane_131() raises -> VerifyLane:
 
 
 def _lane_132() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-logistic-cv-score"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-logistic-cv-score"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("LogisticRegressionCV")
-    lane.keys.append(String("Cs"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(4), String("")))
-    lane.keys.append(String("cv"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
-    lane.keys.append(String("max_iter"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(15), String("")))
+    _ki(lane.keys, lane.values, String("Cs"), 4)
+    _ki(lane.keys, lane.values, String("cv"), 3)
+    _ki(lane.keys, lane.values, String("max_iter"), 15)
     lane.call_method = String("score")
     lane.call_input = 2
     lane.roundtrip = True
@@ -1742,9 +1354,7 @@ def _lane_132() raises -> VerifyLane:
 
 
 def _lane_133() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.m-linear-ridge-score"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.m-linear-ridge-score"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("LinearRegression")
     lane.call_method = String("score")
     lane.call_input = 2
@@ -1753,12 +1363,9 @@ def _lane_133() raises -> VerifyLane:
 
 
 def _lane_134() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.m-linear-ridge-score.ridge"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.m-linear-ridge-score.ridge"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("Ridge")
-    lane.keys.append(String("alpha"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.5, String("")))
+    _kf(lane.keys, lane.values, String("alpha"), 0.5)
     lane.call_method = String("score")
     lane.call_input = 2
     lane.roundtrip = True
@@ -1766,16 +1373,11 @@ def _lane_134() raises -> VerifyLane:
 
 
 def _lane_135() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.m-huber-score"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.m-huber-score"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("HuberRegressor")
-    lane.keys.append(String("epsilon"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 1.5, String("")))
-    lane.keys.append(String("max_iter"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(40), String("")))
-    lane.keys.append(String("alpha"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.001, String("")))
+    _kf(lane.keys, lane.values, String("epsilon"), 1.5)
+    _ki(lane.keys, lane.values, String("max_iter"), 40)
+    _kf(lane.keys, lane.values, String("alpha"), 0.001)
     lane.call_method = String("score")
     lane.call_input = 2
     lane.roundtrip = True
@@ -1783,18 +1385,12 @@ def _lane_135() raises -> VerifyLane:
 
 
 def _lane_136() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-sgd-ocsvm-score-samples"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-sgd-ocsvm-score-samples"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("SGDOneClassSVM")
-    lane.keys.append(String("nu"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.2, String("")))
-    lane.keys.append(String("max_iter"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(5), String("")))
-    lane.keys.append(String("tol"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_NONE, 0.0, String("")))
-    lane.keys.append(String("random_state"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(5), String("")))
+    _kf(lane.keys, lane.values, String("nu"), 0.2)
+    _ki(lane.keys, lane.values, String("max_iter"), 5)
+    _kn(lane.keys, lane.values, String("tol"))
+    _ki(lane.keys, lane.values, String("random_state"), 5)
     lane.call_method = String("score_samples")
     lane.call_input = 1
     lane.batch = True
@@ -1803,12 +1399,9 @@ def _lane_136() raises -> VerifyLane:
 
 
 def _lane_137() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-isotonic-methods"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 3
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-isotonic-methods"), VERIFY_KIND_ESTIMATOR, String(""), False, 3, 0)
     lane.estimator = String("IsotonicRegression")
-    lane.keys.append(String("y_min"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, -2.0, String("")))
+    _kf(lane.keys, lane.values, String("y_min"), -2.0)
     lane.call_method = String("score")
     lane.call_input = 2
     lane.roundtrip = True
@@ -1816,12 +1409,9 @@ def _lane_137() raises -> VerifyLane:
 
 
 def _lane_138() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-isotonic-methods.transform"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 3
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-isotonic-methods.transform"), VERIFY_KIND_ESTIMATOR, String(""), False, 3, 0)
     lane.estimator = String("IsotonicRegression")
-    lane.keys.append(String("y_min"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, -2.0, String("")))
+    _kf(lane.keys, lane.values, String("y_min"), -2.0)
     lane.call_method = String("transform")
     lane.call_input = 1
     lane.batch = True
@@ -1830,13 +1420,10 @@ def _lane_138() raises -> VerifyLane:
 
 
 def _lane_139() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-isotonic-fit-transform"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 3
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-isotonic-fit-transform"), VERIFY_KIND_ESTIMATOR, String(""), False, 3, 0)
     lane.estimator = String("IsotonicRegression")
     lane.fit_method = String("fit_transform")
-    lane.keys.append(String("y_min"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, -2.0, String("")))
+    _kf(lane.keys, lane.values, String("y_min"), -2.0)
     lane.fit_arrays.append(VerifyArray(String("X"), 0, _shape([Int64(12), Int64(1)]), verify_hex_bytes(String("0000003f000080bf000000400000c03f000000bf00004040000020400000000000008040000060400000803f0000a040"))))
     lane.fit_arrays.append(VerifyArray(String("y"), 0, _shape([Int64(12)]), verify_hex_bytes(String("000040c0000020c0000000000000803f000080bf000000400000c03f000000bf00004040000020400000003f00008040"))))
     lane.fit_dst_dtype = 0
@@ -1845,31 +1432,21 @@ def _lane_139() raises -> VerifyLane:
 
 
 def _lane_140() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-huber-outliers"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-huber-outliers"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("HuberRegressor")
-    lane.keys.append(String("epsilon"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 1.1, String("")))
-    lane.keys.append(String("max_iter"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(30), String("")))
+    _kf(lane.keys, lane.values, String("epsilon"), 1.1)
+    _ki(lane.keys, lane.values, String("max_iter"), 30)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_141() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-sgd-clf-proba"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-sgd-clf-proba"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("SGDClassifier")
-    lane.keys.append(String("loss"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("log_loss")))
-    lane.keys.append(String("max_iter"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(5), String("")))
-    lane.keys.append(String("tol"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_NONE, 0.0, String("")))
-    lane.keys.append(String("random_state"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
+    _kt(lane.keys, lane.values, String("loss"), String("log_loss"))
+    _ki(lane.keys, lane.values, String("max_iter"), 5)
+    _kn(lane.keys, lane.values, String("tol"))
+    _ki(lane.keys, lane.values, String("random_state"), 3)
     lane.call_method = String("predict_proba")
     lane.call_input = 1
     lane.batch = True
@@ -1878,16 +1455,11 @@ def _lane_141() raises -> VerifyLane:
 
 
 def _lane_142() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-logistic-cv-proba"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-logistic-cv-proba"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("LogisticRegressionCV")
-    lane.keys.append(String("Cs"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(2), String("")))
-    lane.keys.append(String("cv"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
-    lane.keys.append(String("max_iter"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(10), String("")))
+    _ki(lane.keys, lane.values, String("Cs"), 2)
+    _ki(lane.keys, lane.values, String("cv"), 3)
+    _ki(lane.keys, lane.values, String("max_iter"), 10)
     lane.call_method = String("predict_proba")
     lane.call_input = 1
     lane.batch = True
@@ -1896,9 +1468,7 @@ def _lane_142() raises -> VerifyLane:
 
 
 def _lane_143() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.scaler-fit-transform.standard"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.scaler-fit-transform.standard"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("StandardScaler")
     lane.fit_method = String("fit_transform")
     lane.fit_arrays.append(VerifyArray(String("X"), 0, _shape([Int64(4), Int64(3)]), verify_hex_bytes(String("0000003f000080bf0000803e0000c03f00000000000000bf000040bf000000400000803f0000003e000080be0000403f"))))
@@ -1908,13 +1478,10 @@ def _lane_143() raises -> VerifyLane:
 
 
 def _lane_144() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.scaler-fit-transform.minmax"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.scaler-fit-transform.minmax"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("MinMaxScaler")
     lane.fit_method = String("fit_transform")
-    lane.keys.append(String("feature_range"))
-    lane.values.append(SchemaValue(_f64([-1.0, 2.0])))
+    _kv(lane.keys, lane.values, String("feature_range"), SchemaValue(_f64([-1.0, 2.0])))
     lane.fit_arrays.append(VerifyArray(String("X"), 0, _shape([Int64(4), Int64(3)]), verify_hex_bytes(String("0000003f000080bf0000803e0000c03f00000000000000bf000040bf000000400000803f0000003e000080be0000403f"))))
     lane.fit_dst_dtype = 0
     lane.fit_dst_shape = _shape([Int64(4), Int64(3)])
@@ -1922,77 +1489,57 @@ def _lane_144() raises -> VerifyLane:
 
 
 def _lane_145() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-ridge-cv-kfold"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-ridge-cv-kfold"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("RidgeCV")
-    lane.keys.append(String("alphas"))
-    lane.values.append(SchemaValue(_f64([0.01, 0.3, 3.0, 30.0])))
-    lane.keys.append(String("cv"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
+    _kv(lane.keys, lane.values, String("alphas"), SchemaValue(_f64([0.01, 0.3, 3.0, 30.0])))
+    _ki(lane.keys, lane.values, String("cv"), 3)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_146() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-ols-square.square"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 4
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-ols-square.square"), VERIFY_KIND_ESTIMATOR, String(""), False, 4, 0)
     lane.estimator = String("LinearRegression")
     lane.roundtrip = True
     return lane^
 
 
 def _lane_147() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-ols-square.wide"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 13
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-ols-square.wide"), VERIFY_KIND_ESTIMATOR, String(""), False, 13, 0)
     lane.estimator = String("LinearRegression")
     lane.roundtrip = True
     return lane^
 
 
 def _lane_148() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-ridge-rank-deficient.ff"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-ridge-rank-deficient.ff"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("Ridge")
-    lane.keys.append(String("alpha"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 1e-06, String("")))
+    _kf(lane.keys, lane.values, String("alpha"), 1e-06)
     lane.fit_arrays.append(VerifyArray(String("X"), 0, _shape([Int64(6), Int64(3)]), verify_hex_bytes(String("0000803f0000803f0000003f0000004000000040000080bf0000003f0000003f0000c03f000080bf000080bf0000803e0000c03f0000c03f000000bf000000000000000000000040"))))
     lane.fit_arrays.append(VerifyArray(String("y"), 0, _shape([Int64(6)]), verify_hex_bytes(String("0000803f000000400000003f000080bf0000c03f0000803e"))))
     return lane^
 
 
 def _lane_149() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-ridge-rank-deficient.eig"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-ridge-rank-deficient.eig"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("Ridge")
-    lane.keys.append(String("alpha"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 1e-09, String("")))
+    _kf(lane.keys, lane.values, String("alpha"), 1e-09)
     lane.fit_arrays.append(VerifyArray(String("X"), 0, _shape([Int64(6), Int64(3)]), verify_hex_bytes(String("0000803f0000803f0000003f0000004000000040000080bf0000003f0000003f0000c03f000080bf000080bf0000803e0000c03f0000c03f000000bf000000000000000000000040"))))
     lane.fit_arrays.append(VerifyArray(String("y"), 0, _shape([Int64(6)]), verify_hex_bytes(String("0000803f000000400000003f000080bf0000c03f0000803e"))))
     return lane^
 
 
 def _lane_150() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-lasso-short"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 13
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-lasso-short"), VERIFY_KIND_ESTIMATOR, String(""), False, 13, 0)
     lane.estimator = String("Lasso")
-    lane.keys.append(String("alpha"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.01, String("")))
-    lane.keys.append(String("max_iter"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(64), String("")))
+    _kf(lane.keys, lane.values, String("alpha"), 0.01)
+    _ki(lane.keys, lane.values, String("max_iter"), 64)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_151() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-prep-scaler-options"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-prep-scaler-options"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("StandardScaler")
     lane.fit_method = String("")
     var call_0 = VerifyCall(String("fit"))
@@ -2009,9 +1556,7 @@ def _lane_151() raises -> VerifyLane:
 
 
 def _lane_152() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-prep-scaler-options.partial"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-prep-scaler-options.partial"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("StandardScaler")
     lane.fit_method = String("")
     var call_0 = VerifyCall(String("partial_fit"))
@@ -2031,260 +1576,176 @@ def _lane_152() raises -> VerifyLane:
 
 
 def _lane_153() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-prep-scaler-options.minmax"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-prep-scaler-options.minmax"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("MinMaxScaler")
-    lane.keys.append(String("feature_range"))
-    lane.values.append(SchemaValue(_f64([-3.0, 2.0])))
-    lane.keys.append(String("clip"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_BOOL, 1.0, String("")))
+    _kv(lane.keys, lane.values, String("feature_range"), SchemaValue(_f64([-3.0, 2.0])))
+    _kb(lane.keys, lane.values, String("clip"), True)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_154() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-sgd-clf"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-sgd-clf"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("SGDClassifier")
-    lane.keys.append(String("loss"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("log_loss")))
-    lane.keys.append(String("penalty"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("elasticnet")))
-    lane.keys.append(String("max_iter"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(5), String("")))
-    lane.keys.append(String("tol"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_NONE, 0.0, String("")))
-    lane.keys.append(String("random_state"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
+    _kt(lane.keys, lane.values, String("loss"), String("log_loss"))
+    _kt(lane.keys, lane.values, String("penalty"), String("elasticnet"))
+    _ki(lane.keys, lane.values, String("max_iter"), 5)
+    _kn(lane.keys, lane.values, String("tol"))
+    _ki(lane.keys, lane.values, String("random_state"), 3)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_155() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-sgd-reg"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-sgd-reg"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("SGDRegressor")
-    lane.keys.append(String("loss"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("huber")))
-    lane.keys.append(String("penalty"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("l1")))
-    lane.keys.append(String("max_iter"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(5), String("")))
-    lane.keys.append(String("tol"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_NONE, 0.0, String("")))
-    lane.keys.append(String("random_state"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
+    _kt(lane.keys, lane.values, String("loss"), String("huber"))
+    _kt(lane.keys, lane.values, String("penalty"), String("l1"))
+    _ki(lane.keys, lane.values, String("max_iter"), 5)
+    _kn(lane.keys, lane.values, String("tol"))
+    _ki(lane.keys, lane.values, String("random_state"), 3)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_156() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-glm-poisson"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 2
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-glm-poisson"), VERIFY_KIND_ESTIMATOR, String(""), False, 2, 0)
     lane.estimator = String("PoissonRegressor")
-    lane.keys.append(String("alpha"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.1, String("")))
-    lane.keys.append(String("max_iter"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(20), String("")))
+    _kf(lane.keys, lane.values, String("alpha"), 0.1)
+    _ki(lane.keys, lane.values, String("max_iter"), 20)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_157() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-glm-gamma"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 2
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-glm-gamma"), VERIFY_KIND_ESTIMATOR, String(""), False, 2, 0)
     lane.estimator = String("GammaRegressor")
-    lane.keys.append(String("alpha"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.1, String("")))
-    lane.keys.append(String("max_iter"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(20), String("")))
+    _kf(lane.keys, lane.values, String("alpha"), 0.1)
+    _ki(lane.keys, lane.values, String("max_iter"), 20)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_158() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-glm-tweedie"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 2
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-glm-tweedie"), VERIFY_KIND_ESTIMATOR, String(""), False, 2, 0)
     lane.estimator = String("TweedieRegressor")
-    lane.keys.append(String("power"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 1.5, String("")))
-    lane.keys.append(String("alpha"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.1, String("")))
-    lane.keys.append(String("max_iter"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(20), String("")))
+    _kf(lane.keys, lane.values, String("power"), 1.5)
+    _kf(lane.keys, lane.values, String("alpha"), 0.1)
+    _ki(lane.keys, lane.values, String("max_iter"), 20)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_159() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-lasso-lars"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-lasso-lars"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("LassoLars")
-    lane.keys.append(String("max_iter"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(16), String("")))
-    lane.keys.append(String("alpha"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.02, String("")))
+    _ki(lane.keys, lane.values, String("max_iter"), 16)
+    _kf(lane.keys, lane.values, String("alpha"), 0.02)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_160() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-quantile"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-quantile"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("QuantileRegressor")
-    lane.keys.append(String("quantile"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.7, String("")))
-    lane.keys.append(String("alpha"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.01, String("")))
-    lane.keys.append(String("max_iter"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(64), String("")))
+    _kf(lane.keys, lane.values, String("quantile"), 0.7)
+    _kf(lane.keys, lane.values, String("alpha"), 0.01)
+    _ki(lane.keys, lane.values, String("max_iter"), 64)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_161() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-perceptron"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-perceptron"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("Perceptron")
-    lane.keys.append(String("max_iter"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(5), String("")))
-    lane.keys.append(String("tol"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_NONE, 0.0, String("")))
-    lane.keys.append(String("random_state"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(5), String("")))
+    _ki(lane.keys, lane.values, String("max_iter"), 5)
+    _kn(lane.keys, lane.values, String("tol"))
+    _ki(lane.keys, lane.values, String("random_state"), 5)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_162() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-pa-clf"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-pa-clf"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("PassiveAggressiveClassifier")
-    lane.keys.append(String("loss"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("squared_hinge")))
-    lane.keys.append(String("max_iter"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(5), String("")))
-    lane.keys.append(String("tol"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_NONE, 0.0, String("")))
-    lane.keys.append(String("random_state"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(5), String("")))
+    _kt(lane.keys, lane.values, String("loss"), String("squared_hinge"))
+    _ki(lane.keys, lane.values, String("max_iter"), 5)
+    _kn(lane.keys, lane.values, String("tol"))
+    _ki(lane.keys, lane.values, String("random_state"), 5)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_163() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-pa-reg"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-pa-reg"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("PassiveAggressiveRegressor")
-    lane.keys.append(String("max_iter"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(5), String("")))
-    lane.keys.append(String("tol"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_NONE, 0.0, String("")))
-    lane.keys.append(String("random_state"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(5), String("")))
+    _ki(lane.keys, lane.values, String("max_iter"), 5)
+    _kn(lane.keys, lane.values, String("tol"))
+    _ki(lane.keys, lane.values, String("random_state"), 5)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_164() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-sgd-ocsvm"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-sgd-ocsvm"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("SGDOneClassSVM")
-    lane.keys.append(String("nu"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.2, String("")))
-    lane.keys.append(String("max_iter"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(5), String("")))
-    lane.keys.append(String("tol"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_NONE, 0.0, String("")))
-    lane.keys.append(String("random_state"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(5), String("")))
+    _kf(lane.keys, lane.values, String("nu"), 0.2)
+    _ki(lane.keys, lane.values, String("max_iter"), 5)
+    _kn(lane.keys, lane.values, String("tol"))
+    _ki(lane.keys, lane.values, String("random_state"), 5)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_165() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-ridge-clf"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-ridge-clf"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("RidgeClassifier")
-    lane.keys.append(String("alpha"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 3.0, String("")))
+    _kf(lane.keys, lane.values, String("alpha"), 3.0)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_166() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-ridge-cv"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-ridge-cv"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("RidgeCV")
-    lane.keys.append(String("alphas"))
-    lane.values.append(SchemaValue(_f64([0.01, 0.3, 3.0, 30.0])))
+    _kv(lane.keys, lane.values, String("alphas"), SchemaValue(_f64([0.01, 0.3, 3.0, 30.0])))
     lane.roundtrip = True
     return lane^
 
 
 def _lane_167() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-enet-cv"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-enet-cv"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("ElasticNetCV")
-    lane.keys.append(String("alphas"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(8), String("")))
-    lane.keys.append(String("cv"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
-    lane.keys.append(String("l1_ratio"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_ARRAY, _f64([0.2, 0.7]), 0, List[String]()))
-    lane.keys.append(String("max_iter"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(100), String("")))
+    _ki(lane.keys, lane.values, String("alphas"), 8)
+    _ki(lane.keys, lane.values, String("cv"), 3)
+    _kv(lane.keys, lane.values, String("l1_ratio"), SchemaValue(SCHEMA_VALUE_ARRAY, _f64([0.2, 0.7]), 0, List[String]()))
+    _ki(lane.keys, lane.values, String("max_iter"), 100)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_168() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-isotonic"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 3
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-isotonic"), VERIFY_KIND_ESTIMATOR, String(""), False, 3, 0)
     lane.estimator = String("IsotonicRegression")
-    lane.keys.append(String("y_min"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, -2.0, String("")))
+    _kf(lane.keys, lane.values, String("y_min"), -2.0)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_169() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-isotonic.auto"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 3
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-isotonic.auto"), VERIFY_KIND_ESTIMATOR, String(""), False, 3, 0)
     lane.estimator = String("IsotonicRegression")
-    lane.keys.append(String("increasing"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("auto")))
+    _kt(lane.keys, lane.values, String("increasing"), String("auto"))
     lane.roundtrip = True
     return lane^
 
 
 def _lane_170() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-glm-poisson-sw"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 2
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-glm-poisson-sw"), VERIFY_KIND_ESTIMATOR, String(""), False, 2, 0)
     lane.estimator = String("PoissonRegressor")
     lane.fit_method = String("")
-    lane.keys.append(String("alpha"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.1, String("")))
-    lane.keys.append(String("max_iter"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(20), String("")))
+    _kf(lane.keys, lane.values, String("alpha"), 0.1)
+    _ki(lane.keys, lane.values, String("max_iter"), 20)
     var call_0 = VerifyCall(String("fit"))
     call_0.arrays.append(VerifyArray(String("X"), 0, _shape([Int64(12), Int64(3)]), verify_hex_bytes(String("000080be000000000000803e000000000000803e000080be0000803e000080be00000000000080be000000000000803e000000000000803e000080be0000803e000080be0000000000001c410000204100002441000020410000244100001c410000244100001c410000204100001c410000204100002441000020410000244100001c410000244100001c4100002041"))))
     call_0.arrays.append(VerifyArray(String("y"), 0, _shape([Int64(12)]), verify_hex_bytes(String("0000803f0000004000004040000080400000a0400000c0400000e0400000004100001041000020410000304100004041"))))
@@ -2300,13 +1761,10 @@ def _lane_170() raises -> VerifyLane:
 
 
 def _lane_171() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-huber-sw"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-huber-sw"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("HuberRegressor")
     lane.fit_method = String("")
-    lane.keys.append(String("max_iter"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(30), String("")))
+    _ki(lane.keys, lane.values, String("max_iter"), 30)
     var call_0 = VerifyCall(String("fit"))
     call_0.arrays.append(VerifyArray(String("X"), 0, _shape([Int64(12), Int64(3)]), verify_hex_bytes(String("000080be000000000000803e000000000000803e000080be0000803e000080be00000000000080be000000000000803e000000000000803e000080be0000803e000080be0000000000001c410000204100002441000020410000244100001c410000244100001c410000204100001c410000204100002441000020410000244100001c410000244100001c4100002041"))))
     call_0.arrays.append(VerifyArray(String("y"), 0, _shape([Int64(12)]), verify_hex_bytes(String("000000000000803f0000004000004040000080400000a0400000c0400000e04000000041000010410000204100003041"))))
@@ -2322,17 +1780,12 @@ def _lane_171() raises -> VerifyLane:
 
 
 def _lane_172() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-quantile-sw"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-quantile-sw"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("QuantileRegressor")
     lane.fit_method = String("")
-    lane.keys.append(String("quantile"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.7, String("")))
-    lane.keys.append(String("alpha"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.01, String("")))
-    lane.keys.append(String("max_iter"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(64), String("")))
+    _kf(lane.keys, lane.values, String("quantile"), 0.7)
+    _kf(lane.keys, lane.values, String("alpha"), 0.01)
+    _ki(lane.keys, lane.values, String("max_iter"), 64)
     var call_0 = VerifyCall(String("fit"))
     call_0.arrays.append(VerifyArray(String("X"), 0, _shape([Int64(12), Int64(3)]), verify_hex_bytes(String("000080be000000000000803e000000000000803e000080be0000803e000080be00000000000080be000000000000803e000000000000803e000080be0000803e000080be0000000000001c410000204100002441000020410000244100001c410000244100001c410000204100001c410000204100002441000020410000244100001c410000244100001c4100002041"))))
     call_0.arrays.append(VerifyArray(String("y"), 0, _shape([Int64(12)]), verify_hex_bytes(String("000000000000803f0000004000004040000080400000a0400000c0400000e04000000041000010410000204100003041"))))
@@ -2348,21 +1801,14 @@ def _lane_172() raises -> VerifyLane:
 
 
 def _lane_173() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-sgd-clf-w"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-sgd-clf-w"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("SGDClassifier")
     lane.fit_method = String("")
-    lane.keys.append(String("loss"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("modified_huber")))
-    lane.keys.append(String("class_weight"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("balanced")))
-    lane.keys.append(String("max_iter"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(5), String("")))
-    lane.keys.append(String("tol"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_NONE, 0.0, String("")))
-    lane.keys.append(String("random_state"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
+    _kt(lane.keys, lane.values, String("loss"), String("modified_huber"))
+    _kt(lane.keys, lane.values, String("class_weight"), String("balanced"))
+    _ki(lane.keys, lane.values, String("max_iter"), 5)
+    _kn(lane.keys, lane.values, String("tol"))
+    _ki(lane.keys, lane.values, String("random_state"), 3)
     var call_0 = VerifyCall(String("fit"))
     call_0.arrays.append(VerifyArray(String("X"), 0, _shape([Int64(12), Int64(3)]), verify_hex_bytes(String("000080be000000000000803e000000000000803e000080be0000803e000080be00000000000080be000000000000803e000000000000803e000080be0000803e000080be0000000000001c410000204100002441000020410000244100001c410000244100001c410000204100001c410000204100002441000020410000244100001c410000244100001c4100002041"))))
     call_0.arrays.append(VerifyArray(String("y"), 2, _shape([Int64(12)]), verify_hex_bytes(String("000000000000000000000000000000000000000000000000010000000100000001000000010000000100000001000000"))))
@@ -2378,36 +1824,24 @@ def _lane_173() raises -> VerifyLane:
 
 
 def _lane_174() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-sgd-clf-w.stop"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-sgd-clf-w.stop"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("SGDClassifier")
-    lane.keys.append(String("loss"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("log_loss")))
-    lane.keys.append(String("max_iter"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(40), String("")))
-    lane.keys.append(String("tol"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 1000000.0, String("")))
-    lane.keys.append(String("n_iter_no_change"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
-    lane.keys.append(String("random_state"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
+    _kt(lane.keys, lane.values, String("loss"), String("log_loss"))
+    _ki(lane.keys, lane.values, String("max_iter"), 40)
+    _kf(lane.keys, lane.values, String("tol"), 1000000.0)
+    _ki(lane.keys, lane.values, String("n_iter_no_change"), 3)
+    _ki(lane.keys, lane.values, String("random_state"), 3)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_175() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-sgd-reg-sw"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-sgd-reg-sw"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("SGDRegressor")
     lane.fit_method = String("")
-    lane.keys.append(String("max_iter"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(5), String("")))
-    lane.keys.append(String("tol"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_NONE, 0.0, String("")))
-    lane.keys.append(String("random_state"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
+    _ki(lane.keys, lane.values, String("max_iter"), 5)
+    _kn(lane.keys, lane.values, String("tol"))
+    _ki(lane.keys, lane.values, String("random_state"), 3)
     var call_0 = VerifyCall(String("fit"))
     call_0.arrays.append(VerifyArray(String("X"), 0, _shape([Int64(12), Int64(3)]), verify_hex_bytes(String("000080be000000000000803e000000000000803e000080be0000803e000080be00000000000080be000000000000803e000000000000803e000080be0000803e000080be0000000000001c410000204100002441000020410000244100001c410000244100001c410000204100001c410000204100002441000020410000244100001c410000244100001c4100002041"))))
     call_0.arrays.append(VerifyArray(String("y"), 0, _shape([Int64(12)]), verify_hex_bytes(String("000000000000803f0000004000004040000080400000a0400000c0400000e04000000041000010410000204100003041"))))
@@ -2423,36 +1857,24 @@ def _lane_175() raises -> VerifyLane:
 
 
 def _lane_176() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-sgd-reg-sw.adaptive"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-sgd-reg-sw.adaptive"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("SGDRegressor")
-    lane.keys.append(String("learning_rate"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("adaptive")))
-    lane.keys.append(String("eta0"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.001, String("")))
-    lane.keys.append(String("max_iter"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(40), String("")))
-    lane.keys.append(String("tol"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 1000000.0, String("")))
-    lane.keys.append(String("n_iter_no_change"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(1), String("")))
-    lane.keys.append(String("random_state"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
+    _kt(lane.keys, lane.values, String("learning_rate"), String("adaptive"))
+    _kf(lane.keys, lane.values, String("eta0"), 0.001)
+    _ki(lane.keys, lane.values, String("max_iter"), 40)
+    _kf(lane.keys, lane.values, String("tol"), 1000000.0)
+    _ki(lane.keys, lane.values, String("n_iter_no_change"), 1)
+    _ki(lane.keys, lane.values, String("random_state"), 3)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_177() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-ridge-clf-w"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-ridge-clf-w"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("RidgeClassifier")
     lane.fit_method = String("")
-    lane.keys.append(String("alpha"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 3.0, String("")))
-    lane.keys.append(String("class_weight"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("balanced")))
+    _kf(lane.keys, lane.values, String("alpha"), 3.0)
+    _kt(lane.keys, lane.values, String("class_weight"), String("balanced"))
     var call_0 = VerifyCall(String("fit"))
     call_0.arrays.append(VerifyArray(String("X"), 0, _shape([Int64(12), Int64(3)]), verify_hex_bytes(String("000080be000000000000803e000000000000803e000080be0000803e000080be00000000000080be000000000000803e000000000000803e000080be0000803e000080be0000000000001c410000204100002441000020410000244100001c410000244100001c410000204100001c410000204100002441000020410000244100001c410000244100001c4100002041"))))
     call_0.arrays.append(VerifyArray(String("y"), 2, _shape([Int64(12)]), verify_hex_bytes(String("000000000000000000000000000000000000000000000000010000000100000001000000010000000100000001000000"))))
@@ -2468,13 +1890,10 @@ def _lane_177() raises -> VerifyLane:
 
 
 def _lane_178() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-ridge-cv-sw"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-ridge-cv-sw"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("RidgeCV")
     lane.fit_method = String("")
-    lane.keys.append(String("alphas"))
-    lane.values.append(SchemaValue(_f64([0.01, 0.3, 3.0, 30.0])))
+    _kv(lane.keys, lane.values, String("alphas"), SchemaValue(_f64([0.01, 0.3, 3.0, 30.0])))
     var call_0 = VerifyCall(String("fit"))
     call_0.arrays.append(VerifyArray(String("X"), 0, _shape([Int64(12), Int64(3)]), verify_hex_bytes(String("000080be000000000000803e000000000000803e000080be0000803e000080be00000000000080be000000000000803e000000000000803e000080be0000803e000080be0000000000001c410000204100002441000020410000244100001c410000244100001c410000204100001c410000204100002441000020410000244100001c410000244100001c4100002041"))))
     call_0.arrays.append(VerifyArray(String("y"), 0, _shape([Int64(12)]), verify_hex_bytes(String("000000000000803f0000004000004040000080400000a0400000c0400000e04000000041000010410000204100003041"))))
@@ -2490,9 +1909,7 @@ def _lane_178() raises -> VerifyLane:
 
 
 def _lane_179() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-bayes-ridge-sw"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-bayes-ridge-sw"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("BayesianRidge")
     lane.fit_method = String("")
     var call_0 = VerifyCall(String("fit"))
@@ -2510,19 +1927,13 @@ def _lane_179() raises -> VerifyLane:
 
 
 def _lane_180() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-logistic-cv-w"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-logistic-cv-w"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("LogisticRegressionCV")
     lane.fit_method = String("")
-    lane.keys.append(String("Cs"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(4), String("")))
-    lane.keys.append(String("cv"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
-    lane.keys.append(String("max_iter"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(15), String("")))
-    lane.keys.append(String("class_weight"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("balanced")))
+    _ki(lane.keys, lane.values, String("Cs"), 4)
+    _ki(lane.keys, lane.values, String("cv"), 3)
+    _ki(lane.keys, lane.values, String("max_iter"), 15)
+    _kt(lane.keys, lane.values, String("class_weight"), String("balanced"))
     var call_0 = VerifyCall(String("fit"))
     call_0.arrays.append(VerifyArray(String("X"), 0, _shape([Int64(12), Int64(3)]), verify_hex_bytes(String("000080be000000000000803e000000000000803e000080be0000803e000080be00000000000080be000000000000803e000000000000803e000080be0000803e000080be0000000000001c410000204100002441000020410000244100001c410000244100001c410000204100001c410000204100002441000020410000244100001c410000244100001c4100002041"))))
     call_0.arrays.append(VerifyArray(String("y"), 2, _shape([Int64(12)]), verify_hex_bytes(String("000000000000000000000000000000000000000000000000010000000100000001000000010000000100000001000000"))))
@@ -2538,41 +1949,28 @@ def _lane_180() raises -> VerifyLane:
 
 
 def _lane_181() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-lasso-lars-pos"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-lasso-lars-pos"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("LassoLars")
-    lane.keys.append(String("max_iter"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(16), String("")))
-    lane.keys.append(String("alpha"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.02, String("")))
-    lane.keys.append(String("positive"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_BOOL, 1.0, String("")))
+    _ki(lane.keys, lane.values, String("max_iter"), 16)
+    _kf(lane.keys, lane.values, String("alpha"), 0.02)
+    _kb(lane.keys, lane.values, String("positive"), True)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_182() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-lasso-cv-pos"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-lasso-cv-pos"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("LassoCV")
-    lane.keys.append(String("alphas"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(8), String("")))
-    lane.keys.append(String("cv"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
-    lane.keys.append(String("max_iter"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(100), String("")))
-    lane.keys.append(String("positive"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_BOOL, 1.0, String("")))
+    _ki(lane.keys, lane.values, String("alphas"), 8)
+    _ki(lane.keys, lane.values, String("cv"), 3)
+    _ki(lane.keys, lane.values, String("max_iter"), 100)
+    _kb(lane.keys, lane.values, String("positive"), True)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_183() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.api.LogisticRegression.predict_log_proba"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.api.LogisticRegression.predict_log_proba"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("LogisticRegression")
     lane.call_method = String("predict_log_proba")
     lane.call_input = 1
@@ -2582,13 +1980,10 @@ def _lane_183() raises -> VerifyLane:
 
 
 def _lane_184() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.cover2.onnx-read.import"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.cover2.onnx-read.import"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     var make_0 = VerifyMake(String(""))
     make_0.on_function = String("importers.onnx.read")
-    make_0.keys.append(String("path"))
-    make_0.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("{verify_dir}/cover2-onnx-read.onnx")))
+    _kt(make_0.keys, make_0.values, String("path"), String("{verify_dir}/cover2-onnx-read.onnx"))
     lane.makes.append(make_0^)
     var make_1 = VerifyMake(String(""))
     make_1.on_function = String("import_model")
@@ -2611,15 +2006,12 @@ def _lane_184() raises -> VerifyLane:
 
 
 def _lane_185() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.cover2.medimage.read-image"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.cover2.medimage.read-image"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("StandardScaler")
     lane.fit_method = String("")
     var call_0 = VerifyCall(String(""))
     call_0.function = String("adapters.medimage.read_image")
-    call_0.keys.append(String("source"))
-    call_0.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("{verify_dir}/cover2-scaled.nii")))
+    _kt(call_0.keys, call_0.values, String("source"), String("{verify_dir}/cover2-scaled.nii"))
     call_0.digest = True
     lane.calls.append(call_0^)
     lane.digest_call = 0
@@ -2631,29 +2023,21 @@ def _lane_185() raises -> VerifyLane:
 
 
 def _lane_186() raises -> VerifyLane:
-    var lane = VerifyLane(String("doors.scaler-partial-fit-flags"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("doors.scaler-partial-fit-flags"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("StandardScaler")
     lane.fit_partial = True
     lane.expect_refusal = String("with_mean / with_std changed since the first batch")
-    lane.set_keys.append(String("with_mean"))
-    lane.set_values.append(SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String("")))
+    _kb(lane.set_keys, lane.set_values, String("with_mean"), False)
     lane.set_after_fit = True
     return lane^
 
 
 def _lane_187() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.doors.ridgecv-splitter"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.doors.ridgecv-splitter"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     var make_0 = VerifyMake(String("ShuffleSplit"))
-    make_0.keys.append(String("n_splits"))
-    make_0.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
-    make_0.keys.append(String("test_size"))
-    make_0.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.25, String("")))
-    make_0.keys.append(String("random_state"))
-    make_0.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(0), String("")))
+    _ki(make_0.keys, make_0.values, String("n_splits"), 3)
+    _kf(make_0.keys, make_0.values, String("test_size"), 0.25)
+    _ki(make_0.keys, make_0.values, String("random_state"), 0)
     lane.makes.append(make_0^)
     lane.estimator = String("RidgeCV")
     lane.refs.append(VerifyRef(String("cv"), False, _ints([0]), List[String]()))
@@ -2661,46 +2045,33 @@ def _lane_187() raises -> VerifyLane:
 
 
 def _lane_188() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.doors.lassocv-splitter"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.doors.lassocv-splitter"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     var make_0 = VerifyMake(String("KFold"))
-    make_0.keys.append(String("n_splits"))
-    make_0.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
-    make_0.keys.append(String("shuffle"))
-    make_0.values.append(SchemaValue(SCHEMA_VALUE_BOOL, 1.0, String("")))
-    make_0.keys.append(String("random_state"))
-    make_0.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(1), String("")))
+    _ki(make_0.keys, make_0.values, String("n_splits"), 3)
+    _kb(make_0.keys, make_0.values, String("shuffle"), True)
+    _ki(make_0.keys, make_0.values, String("random_state"), 1)
     lane.makes.append(make_0^)
     lane.estimator = String("LassoCV")
-    lane.keys.append(String("alphas"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(8), String("")))
+    _ki(lane.keys, lane.values, String("alphas"), 8)
     lane.refs.append(VerifyRef(String("cv"), False, _ints([0]), List[String]()))
     return lane^
 
 
 def _lane_189() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.doors.logisticcv-splitter"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.doors.logisticcv-splitter"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     var make_0 = VerifyMake(String("StratifiedKFold"))
-    make_0.keys.append(String("n_splits"))
-    make_0.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(2), String("")))
+    _ki(make_0.keys, make_0.values, String("n_splits"), 2)
     lane.makes.append(make_0^)
     lane.estimator = String("LogisticRegressionCV")
-    lane.keys.append(String("Cs"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
+    _ki(lane.keys, lane.values, String("Cs"), 3)
     lane.refs.append(VerifyRef(String("cv"), False, _ints([0]), List[String]()))
     return lane^
 
 
 def _lane_190() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.doors.ridgecv-int-weighted"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.doors.ridgecv-int-weighted"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("RidgeCV")
-    lane.keys.append(String("cv"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
+    _ki(lane.keys, lane.values, String("cv"), 3)
     lane.roundtrip = True
     lane.fit_weights = [Float32(1.0), Float32(2.0), Float32(1.0), Float32(2.0), Float32(1.0), Float32(2.0), Float32(1.0), Float32(2.0), Float32(1.0), Float32(2.0), Float32(1.0), Float32(2.0)]
     return lane^

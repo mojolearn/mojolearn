@@ -17,6 +17,7 @@ from core.verify_types import (
     VerifyLane, VerifyArray, VerifyFixture, verify_hex_bytes, VERIFY_KIND_ESTIMATOR, VERIFY_KIND_FUNCTION,
     VerifyRef, VerifyMake, VerifyGrid, VerifyCall,
 )
+from core.verify_types import _kv, _ki, _kf, _kb, _kt, _kn, _kc
 # lane integ2 (lm1b W-V1): a BYTES value from its hex texts
 from core.schema_bytes_value import schema_bytes_value_hex
 from core.split_verify import verify_ask_at
@@ -95,284 +96,203 @@ def _tree_value(exact: List[Int64], numbers: List[Float64], texts: List[String])
 
 
 def _lane_0() raises -> VerifyLane:
-    var lane = VerifyLane(String("MCMC"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("MCMC"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     var make_0 = VerifyMake(String("MultivariateNormalModel"))
-    make_0.keys.append(String("loc"))
-    make_0.values.append(SchemaValue(_f64([0.0, 0.0])))
-    make_0.keys.append(String("covariance_matrix"))
-    make_0.values.append(SchemaValue(SCHEMA_VALUE_ARRAY, _f64([1.0, 0.5, 0.5, 1.0]), 2, List[String]()))
+    _kv(make_0.keys, make_0.values, String("loc"), SchemaValue(_f64([0.0, 0.0])))
+    _kv(make_0.keys, make_0.values, String("covariance_matrix"), SchemaValue(SCHEMA_VALUE_ARRAY, _f64([1.0, 0.5, 0.5, 1.0]), 2, List[String]()))
     lane.makes.append(make_0^)
     var make_1 = VerifyMake(String("RandomWalkMetropolis"))
     make_1.refs.append(VerifyRef(String("model"), False, _ints([0]), List[String]()))
     lane.makes.append(make_1^)
-    lane.keys.append(String("num_warmup"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(20), String("")))
-    lane.keys.append(String("num_samples"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(20), String("")))
+    _ki(lane.keys, lane.values, String("num_warmup"), 20)
+    _ki(lane.keys, lane.values, String("num_samples"), 20)
     lane.refs.append(VerifyRef(String("sampler"), False, _ints([1]), List[String]()))
     return lane^
 
 
 def _lane_1() raises -> VerifyLane:
-    var lane = VerifyLane(String("MultivariateNormalModel"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("MultivariateNormalModel"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     var make_0 = VerifyMake(String("MultivariateNormalModel"))
-    make_0.keys.append(String("loc"))
-    make_0.values.append(SchemaValue(_f64([1.0, -1.0])))
-    make_0.keys.append(String("covariance_matrix"))
-    make_0.values.append(SchemaValue(SCHEMA_VALUE_ARRAY, _f64([2.0, 0.3, 0.3, 1.0]), 2, List[String]()))
+    _kv(make_0.keys, make_0.values, String("loc"), SchemaValue(_f64([1.0, -1.0])))
+    _kv(make_0.keys, make_0.values, String("covariance_matrix"), SchemaValue(SCHEMA_VALUE_ARRAY, _f64([2.0, 0.3, 0.3, 1.0]), 2, List[String]()))
     lane.makes.append(make_0^)
     var make_1 = VerifyMake(String("RandomWalkMetropolis"))
     make_1.refs.append(VerifyRef(String("model"), False, _ints([0]), List[String]()))
     lane.makes.append(make_1^)
     lane.estimator = String("MCMC")
-    lane.keys.append(String("num_warmup"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(20), String("")))
-    lane.keys.append(String("num_samples"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(20), String("")))
+    _ki(lane.keys, lane.values, String("num_warmup"), 20)
+    _ki(lane.keys, lane.values, String("num_samples"), 20)
     lane.refs.append(VerifyRef(String("sampler"), False, _ints([1]), List[String]()))
     return lane^
 
 
 def _lane_2() raises -> VerifyLane:
-    var lane = VerifyLane(String("LinearRegressionModel"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("LinearRegressionModel"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     var make_0 = VerifyMake(String("LinearRegressionModel"))
-    make_0.keys.append(String("X"))
-    make_0.values.append(SchemaValue(SCHEMA_VALUE_ARRAY, _f64([0.0, 1.0, 2.0, 3.0, 4.0, 5.0]), 1, List[String]()))
-    make_0.keys.append(String("y"))
-    make_0.values.append(SchemaValue(_f64([0.1, 1.2, 1.9, 3.2, 3.9, 5.1])))
+    _kv(make_0.keys, make_0.values, String("X"), SchemaValue(SCHEMA_VALUE_ARRAY, _f64([0.0, 1.0, 2.0, 3.0, 4.0, 5.0]), 1, List[String]()))
+    _kv(make_0.keys, make_0.values, String("y"), SchemaValue(_f64([0.1, 1.2, 1.9, 3.2, 3.9, 5.1])))
     lane.makes.append(make_0^)
     var make_1 = VerifyMake(String("RandomWalkMetropolis"))
     make_1.refs.append(VerifyRef(String("model"), False, _ints([0]), List[String]()))
     lane.makes.append(make_1^)
     lane.estimator = String("MCMC")
-    lane.keys.append(String("num_warmup"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(20), String("")))
-    lane.keys.append(String("num_samples"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(20), String("")))
+    _ki(lane.keys, lane.values, String("num_warmup"), 20)
+    _ki(lane.keys, lane.values, String("num_samples"), 20)
     lane.refs.append(VerifyRef(String("sampler"), False, _ints([1]), List[String]()))
     return lane^
 
 
 def _lane_3() raises -> VerifyLane:
-    var lane = VerifyLane(String("LogisticRegressionModel"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("LogisticRegressionModel"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     var make_0 = VerifyMake(String("LogisticRegressionModel"))
-    make_0.keys.append(String("X"))
-    make_0.values.append(SchemaValue(SCHEMA_VALUE_ARRAY, _f64([-2.0, -1.0, 0.0, 1.0, 2.0, 0.5]), 1, List[String]()))
-    make_0.keys.append(String("y"))
-    make_0.values.append(SchemaValue(_f64([0.0, 0.0, 1.0, 1.0, 1.0, 0.0])))
+    _kv(make_0.keys, make_0.values, String("X"), SchemaValue(SCHEMA_VALUE_ARRAY, _f64([-2.0, -1.0, 0.0, 1.0, 2.0, 0.5]), 1, List[String]()))
+    _kv(make_0.keys, make_0.values, String("y"), SchemaValue(_f64([0.0, 0.0, 1.0, 1.0, 1.0, 0.0])))
     lane.makes.append(make_0^)
     var make_1 = VerifyMake(String("RandomWalkMetropolis"))
     make_1.refs.append(VerifyRef(String("model"), False, _ints([0]), List[String]()))
     lane.makes.append(make_1^)
     lane.estimator = String("MCMC")
-    lane.keys.append(String("num_warmup"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(20), String("")))
-    lane.keys.append(String("num_samples"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(20), String("")))
+    _ki(lane.keys, lane.values, String("num_warmup"), 20)
+    _ki(lane.keys, lane.values, String("num_samples"), 20)
     lane.refs.append(VerifyRef(String("sampler"), False, _ints([1]), List[String]()))
     return lane^
 
 
 def _lane_4() raises -> VerifyLane:
-    var lane = VerifyLane(String("HierarchicalNormalModel"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("HierarchicalNormalModel"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     var make_0 = VerifyMake(String("HierarchicalNormalModel"))
-    make_0.keys.append(String("y"))
-    make_0.values.append(SchemaValue(_f64([28.0, 8.0, -3.0, 7.0, -1.0, 1.0, 18.0, 12.0])))
-    make_0.keys.append(String("sigma"))
-    make_0.values.append(SchemaValue(_f64([15.0, 10.0, 16.0, 11.0, 9.0, 11.0, 10.0, 18.0])))
+    _kv(make_0.keys, make_0.values, String("y"), SchemaValue(_f64([28.0, 8.0, -3.0, 7.0, -1.0, 1.0, 18.0, 12.0])))
+    _kv(make_0.keys, make_0.values, String("sigma"), SchemaValue(_f64([15.0, 10.0, 16.0, 11.0, 9.0, 11.0, 10.0, 18.0])))
     lane.makes.append(make_0^)
     var make_1 = VerifyMake(String("RandomWalkMetropolis"))
     make_1.refs.append(VerifyRef(String("model"), False, _ints([0]), List[String]()))
     lane.makes.append(make_1^)
     lane.estimator = String("MCMC")
-    lane.keys.append(String("num_warmup"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(20), String("")))
-    lane.keys.append(String("num_samples"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(20), String("")))
+    _ki(lane.keys, lane.values, String("num_warmup"), 20)
+    _ki(lane.keys, lane.values, String("num_samples"), 20)
     lane.refs.append(VerifyRef(String("sampler"), False, _ints([1]), List[String]()))
     return lane^
 
 
 def _lane_5() raises -> VerifyLane:
-    var lane = VerifyLane(String("RandomWalkMetropolis"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("RandomWalkMetropolis"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     var make_0 = VerifyMake(String("MultivariateNormalModel"))
-    make_0.keys.append(String("loc"))
-    make_0.values.append(SchemaValue(_f64([0.0])))
-    make_0.keys.append(String("covariance_matrix"))
-    make_0.values.append(SchemaValue(SCHEMA_VALUE_ARRAY, _f64([1.0]), 1, List[String]()))
+    _kv(make_0.keys, make_0.values, String("loc"), SchemaValue(_f64([0.0])))
+    _kv(make_0.keys, make_0.values, String("covariance_matrix"), SchemaValue(SCHEMA_VALUE_ARRAY, _f64([1.0]), 1, List[String]()))
     lane.makes.append(make_0^)
     var make_1 = VerifyMake(String("RandomWalkMetropolis"))
-    make_1.keys.append(String("scale"))
-    make_1.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.5, String("")))
+    _kf(make_1.keys, make_1.values, String("scale"), 0.5)
     make_1.refs.append(VerifyRef(String("model"), False, _ints([0]), List[String]()))
     lane.makes.append(make_1^)
     lane.estimator = String("MCMC")
-    lane.keys.append(String("num_warmup"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(20), String("")))
-    lane.keys.append(String("num_samples"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(20), String("")))
+    _ki(lane.keys, lane.values, String("num_warmup"), 20)
+    _ki(lane.keys, lane.values, String("num_samples"), 20)
     lane.refs.append(VerifyRef(String("sampler"), False, _ints([1]), List[String]()))
     return lane^
 
 
 def _lane_6() raises -> VerifyLane:
-    var lane = VerifyLane(String("HMC"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("HMC"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     var make_0 = VerifyMake(String("MultivariateNormalModel"))
-    make_0.keys.append(String("loc"))
-    make_0.values.append(SchemaValue(_f64([0.0, 0.0])))
-    make_0.keys.append(String("covariance_matrix"))
-    make_0.values.append(SchemaValue(SCHEMA_VALUE_ARRAY, _f64([1.0, 0.5, 0.5, 1.0]), 2, List[String]()))
+    _kv(make_0.keys, make_0.values, String("loc"), SchemaValue(_f64([0.0, 0.0])))
+    _kv(make_0.keys, make_0.values, String("covariance_matrix"), SchemaValue(SCHEMA_VALUE_ARRAY, _f64([1.0, 0.5, 0.5, 1.0]), 2, List[String]()))
     lane.makes.append(make_0^)
     var make_1 = VerifyMake(String("HMC"))
-    make_1.keys.append(String("num_steps"))
-    make_1.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(2), String("")))
+    _ki(make_1.keys, make_1.values, String("num_steps"), 2)
     make_1.refs.append(VerifyRef(String("model"), False, _ints([0]), List[String]()))
     lane.makes.append(make_1^)
     lane.estimator = String("MCMC")
-    lane.keys.append(String("num_warmup"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(20), String("")))
-    lane.keys.append(String("num_samples"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(20), String("")))
+    _ki(lane.keys, lane.values, String("num_warmup"), 20)
+    _ki(lane.keys, lane.values, String("num_samples"), 20)
     lane.refs.append(VerifyRef(String("sampler"), False, _ints([1]), List[String]()))
     return lane^
 
 
 def _lane_7() raises -> VerifyLane:
-    var lane = VerifyLane(String("NUTS"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("NUTS"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     var make_0 = VerifyMake(String("MultivariateNormalModel"))
-    make_0.keys.append(String("loc"))
-    make_0.values.append(SchemaValue(_f64([0.0, 0.0])))
-    make_0.keys.append(String("covariance_matrix"))
-    make_0.values.append(SchemaValue(SCHEMA_VALUE_ARRAY, _f64([1.0, 0.5, 0.5, 1.0]), 2, List[String]()))
+    _kv(make_0.keys, make_0.values, String("loc"), SchemaValue(_f64([0.0, 0.0])))
+    _kv(make_0.keys, make_0.values, String("covariance_matrix"), SchemaValue(SCHEMA_VALUE_ARRAY, _f64([1.0, 0.5, 0.5, 1.0]), 2, List[String]()))
     lane.makes.append(make_0^)
     var make_1 = VerifyMake(String("NUTS"))
-    make_1.keys.append(String("max_tree_depth"))
-    make_1.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(4), String("")))
+    _ki(make_1.keys, make_1.values, String("max_tree_depth"), 4)
     make_1.refs.append(VerifyRef(String("model"), False, _ints([0]), List[String]()))
     lane.makes.append(make_1^)
     lane.estimator = String("MCMC")
-    lane.keys.append(String("num_warmup"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(20), String("")))
-    lane.keys.append(String("num_samples"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(20), String("")))
+    _ki(lane.keys, lane.values, String("num_warmup"), 20)
+    _ki(lane.keys, lane.values, String("num_samples"), 20)
     lane.refs.append(VerifyRef(String("sampler"), False, _ints([1]), List[String]()))
     return lane^
 
 
 def _lane_8() raises -> VerifyLane:
-    var lane = VerifyLane(String("CoxTimeVaryingFitter"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 11
-    lane.fit_form = 0
-    lane.fit_keys.append(String("start_col"))
-    lane.fit_values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(0), String("")))
-    lane.fit_keys.append(String("stop_col"))
-    lane.fit_values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(1), String("")))
-    lane.fit_keys.append(String("event_col"))
-    lane.fit_values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(2), String("")))
+    var lane = VerifyLane(String("CoxTimeVaryingFitter"), VERIFY_KIND_ESTIMATOR, String(""), False, 11, 0)
+    _ki(lane.fit_keys, lane.fit_values, String("start_col"), 0)
+    _ki(lane.fit_keys, lane.fit_values, String("stop_col"), 1)
+    _ki(lane.fit_keys, lane.fit_values, String("event_col"), 2)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_9() raises -> VerifyLane:
-    var lane = VerifyLane(String("ComBat"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 12
-    lane.fit_form = 0
-    lane.keys.append(String("batch_col"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(0), String("")))
+    var lane = VerifyLane(String("ComBat"), VERIFY_KIND_ESTIMATOR, String(""), False, 12, 0)
+    _ki(lane.keys, lane.values, String("batch_col"), 0)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_10() raises -> VerifyLane:
-    var lane = VerifyLane(String("LogisticRegressionPropensityModel"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 6
-    lane.fit_form = 0
+    var lane = VerifyLane(String("LogisticRegressionPropensityModel"), VERIFY_KIND_ESTIMATOR, String(""), False, 6, 0)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_11() raises -> VerifyLane:
-    var lane = VerifyLane(String("IPWEstimator"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
-    lane.fit_keys.append(String("treatment"))
-    lane.fit_values.append(SchemaValue(_f64([0.0, 1.0, 0.0, 1.0, 0.0, 1.0, 0.0, 1.0, 0.0, 1.0, 0.0, 1.0])))
+    var lane = VerifyLane(String("IPWEstimator"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
+    _kv(lane.fit_keys, lane.fit_values, String("treatment"), SchemaValue(_f64([0.0, 1.0, 0.0, 1.0, 0.0, 1.0, 0.0, 1.0, 0.0, 1.0, 0.0, 1.0])))
     lane.roundtrip = True
     return lane^
 
 
 def _lane_12() raises -> VerifyLane:
-    var lane = VerifyLane(String("DRLearner"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
-    lane.fit_keys.append(String("T"))
-    lane.fit_values.append(SchemaValue(_f64([0.0, 1.0, 0.0, 1.0, 0.0, 1.0, 0.0, 1.0, 0.0, 1.0, 0.0, 1.0])))
+    var lane = VerifyLane(String("DRLearner"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
+    _kv(lane.fit_keys, lane.fit_values, String("T"), SchemaValue(_f64([0.0, 1.0, 0.0, 1.0, 0.0, 1.0, 0.0, 1.0, 0.0, 1.0, 0.0, 1.0])))
     lane.roundtrip = True
     return lane^
 
 
 def _lane_13() raises -> VerifyLane:
-    var lane = VerifyLane(String("NearestNeighborMatch"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 3
-    lane.fit_form = 0
+    var lane = VerifyLane(String("NearestNeighborMatch"), VERIFY_KIND_ESTIMATOR, String(""), False, 3, 0)
     lane.fit_method = String("")
     lane.call_method = String("match")
     lane.call_input = 1
-    lane.call_keys.append(String("treatment"))
-    lane.call_values.append(SchemaValue(_f64([0.0, 1.0, 0.0, 1.0, 0.0, 1.0, 0.0, 1.0, 0.0, 1.0, 0.0, 1.0])))
+    _kv(lane.call_keys, lane.call_values, String("treatment"), SchemaValue(_f64([0.0, 1.0, 0.0, 1.0, 0.0, 1.0, 0.0, 1.0, 0.0, 1.0, 0.0, 1.0])))
     return lane^
 
 
 def _lane_14() raises -> VerifyLane:
-    var lane = VerifyLane(String("SLearner"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
-    lane.fit_keys.append(String("T"))
-    lane.fit_values.append(SchemaValue(_f64([0.0, 1.0, 0.0, 1.0, 0.0, 1.0, 0.0, 1.0, 0.0, 1.0, 0.0, 1.0])))
+    var lane = VerifyLane(String("SLearner"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
+    _kv(lane.fit_keys, lane.fit_values, String("T"), SchemaValue(_f64([0.0, 1.0, 0.0, 1.0, 0.0, 1.0, 0.0, 1.0, 0.0, 1.0, 0.0, 1.0])))
     lane.roundtrip = True
     return lane^
 
 
 def _lane_15() raises -> VerifyLane:
-    var lane = VerifyLane(String("TLearner"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
-    lane.fit_keys.append(String("T"))
-    lane.fit_values.append(SchemaValue(_f64([0.0, 1.0, 0.0, 1.0, 0.0, 1.0, 0.0, 1.0, 0.0, 1.0, 0.0, 1.0])))
+    var lane = VerifyLane(String("TLearner"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
+    _kv(lane.fit_keys, lane.fit_values, String("T"), SchemaValue(_f64([0.0, 1.0, 0.0, 1.0, 0.0, 1.0, 0.0, 1.0, 0.0, 1.0, 0.0, 1.0])))
     lane.roundtrip = True
     return lane^
 
 
 def _lane_16() raises -> VerifyLane:
-    var lane = VerifyLane(String("XLearner"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
-    lane.fit_keys.append(String("T"))
-    lane.fit_values.append(SchemaValue(_f64([0.0, 1.0, 0.0, 1.0, 0.0, 1.0, 0.0, 1.0, 0.0, 1.0, 0.0, 1.0])))
+    var lane = VerifyLane(String("XLearner"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
+    _kv(lane.fit_keys, lane.fit_values, String("T"), SchemaValue(_f64([0.0, 1.0, 0.0, 1.0, 0.0, 1.0, 0.0, 1.0, 0.0, 1.0, 0.0, 1.0])))
     lane.roundtrip = True
     return lane^
 
 
 def _lane_17() raises -> VerifyLane:
-    var lane = VerifyLane(String("GaussianCopula"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 7
-    lane.fit_form = 0
+    var lane = VerifyLane(String("GaussianCopula"), VERIFY_KIND_ESTIMATOR, String(""), False, 7, 0)
     lane.fit_method = String("")
     lane.call_method = String("fit_corr_param")
     lane.call_input = 1
@@ -381,9 +301,7 @@ def _lane_17() raises -> VerifyLane:
 
 
 def _lane_18() raises -> VerifyLane:
-    var lane = VerifyLane(String("StudentTCopula"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 7
-    lane.fit_form = 0
+    var lane = VerifyLane(String("StudentTCopula"), VERIFY_KIND_ESTIMATOR, String(""), False, 7, 0)
     lane.fit_method = String("")
     lane.call_method = String("fit_corr_param")
     lane.call_input = 1
@@ -392,9 +310,7 @@ def _lane_18() raises -> VerifyLane:
 
 
 def _lane_19() raises -> VerifyLane:
-    var lane = VerifyLane(String("ClaytonCopula"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 7
-    lane.fit_form = 0
+    var lane = VerifyLane(String("ClaytonCopula"), VERIFY_KIND_ESTIMATOR, String(""), False, 7, 0)
     lane.fit_method = String("")
     lane.call_method = String("fit_corr_param")
     lane.call_input = 1
@@ -403,9 +319,7 @@ def _lane_19() raises -> VerifyLane:
 
 
 def _lane_20() raises -> VerifyLane:
-    var lane = VerifyLane(String("GumbelCopula"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 7
-    lane.fit_form = 0
+    var lane = VerifyLane(String("GumbelCopula"), VERIFY_KIND_ESTIMATOR, String(""), False, 7, 0)
     lane.fit_method = String("")
     lane.call_method = String("fit_corr_param")
     lane.call_input = 1
@@ -414,9 +328,7 @@ def _lane_20() raises -> VerifyLane:
 
 
 def _lane_21() raises -> VerifyLane:
-    var lane = VerifyLane(String("FrankCopula"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 7
-    lane.fit_form = 0
+    var lane = VerifyLane(String("FrankCopula"), VERIFY_KIND_ESTIMATOR, String(""), False, 7, 0)
     lane.fit_method = String("")
     lane.call_method = String("fit_corr_param")
     lane.call_input = 1
@@ -425,413 +337,286 @@ def _lane_21() raises -> VerifyLane:
 
 
 def _lane_22() raises -> VerifyLane:
-    var lane = VerifyLane(String("EmpiricalCovariance"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("EmpiricalCovariance"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_23() raises -> VerifyLane:
-    var lane = VerifyLane(String("ShrunkCovariance"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("ShrunkCovariance"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_24() raises -> VerifyLane:
-    var lane = VerifyLane(String("LedoitWolf"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("LedoitWolf"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_25() raises -> VerifyLane:
-    var lane = VerifyLane(String("OAS"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("OAS"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_26() raises -> VerifyLane:
-    var lane = VerifyLane(String("VariogramModel"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 3
-    lane.fit_form = 0
+    var lane = VerifyLane(String("VariogramModel"), VERIFY_KIND_ESTIMATOR, String(""), False, 3, 0)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_27() raises -> VerifyLane:
-    var lane = VerifyLane(String("SimpleKriging"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 7
-    lane.fit_form = 0
-    lane.keys.append(String("x"))
-    lane.values.append(SchemaValue(_f64([0.0, 1.0, 2.0, 3.0, 0.0, 1.0, 2.0, 3.0, 0.0, 1.0, 2.0, 3.0])))
-    lane.keys.append(String("y"))
-    lane.values.append(SchemaValue(_f64([0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 1.0, 2.0, 2.0, 2.0, 2.0])))
-    lane.keys.append(String("z"))
-    lane.values.append(SchemaValue(_f64([0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0])))
+    var lane = VerifyLane(String("SimpleKriging"), VERIFY_KIND_ESTIMATOR, String(""), False, 7, 0)
+    _kv(lane.keys, lane.values, String("x"), SchemaValue(_f64([0.0, 1.0, 2.0, 3.0, 0.0, 1.0, 2.0, 3.0, 0.0, 1.0, 2.0, 3.0])))
+    _kv(lane.keys, lane.values, String("y"), SchemaValue(_f64([0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 1.0, 2.0, 2.0, 2.0, 2.0])))
+    _kv(lane.keys, lane.values, String("z"), SchemaValue(_f64([0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0])))
     lane.roundtrip = True
     return lane^
 
 
 def _lane_28() raises -> VerifyLane:
-    var lane = VerifyLane(String("OrdinaryKriging"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 7
-    lane.fit_form = 0
-    lane.keys.append(String("x"))
-    lane.values.append(SchemaValue(_f64([0.0, 1.0, 2.0, 3.0, 0.0, 1.0, 2.0, 3.0, 0.0, 1.0, 2.0, 3.0])))
-    lane.keys.append(String("y"))
-    lane.values.append(SchemaValue(_f64([0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 1.0, 2.0, 2.0, 2.0, 2.0])))
-    lane.keys.append(String("z"))
-    lane.values.append(SchemaValue(_f64([0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0])))
+    var lane = VerifyLane(String("OrdinaryKriging"), VERIFY_KIND_ESTIMATOR, String(""), False, 7, 0)
+    _kv(lane.keys, lane.values, String("x"), SchemaValue(_f64([0.0, 1.0, 2.0, 3.0, 0.0, 1.0, 2.0, 3.0, 0.0, 1.0, 2.0, 3.0])))
+    _kv(lane.keys, lane.values, String("y"), SchemaValue(_f64([0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 1.0, 2.0, 2.0, 2.0, 2.0])))
+    _kv(lane.keys, lane.values, String("z"), SchemaValue(_f64([0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0])))
     lane.roundtrip = True
     return lane^
 
 
 def _lane_29() raises -> VerifyLane:
-    var lane = VerifyLane(String("UniversalKriging"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 7
-    lane.fit_form = 0
-    lane.keys.append(String("x"))
-    lane.values.append(SchemaValue(_f64([0.0, 1.0, 2.0, 3.0, 0.0, 1.0, 2.0, 3.0, 0.0, 1.0, 2.0, 3.0])))
-    lane.keys.append(String("y"))
-    lane.values.append(SchemaValue(_f64([0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 1.0, 2.0, 2.0, 2.0, 2.0])))
-    lane.keys.append(String("z"))
-    lane.values.append(SchemaValue(_f64([0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0])))
+    var lane = VerifyLane(String("UniversalKriging"), VERIFY_KIND_ESTIMATOR, String(""), False, 7, 0)
+    _kv(lane.keys, lane.values, String("x"), SchemaValue(_f64([0.0, 1.0, 2.0, 3.0, 0.0, 1.0, 2.0, 3.0, 0.0, 1.0, 2.0, 3.0])))
+    _kv(lane.keys, lane.values, String("y"), SchemaValue(_f64([0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 1.0, 2.0, 2.0, 2.0, 2.0])))
+    _kv(lane.keys, lane.values, String("z"), SchemaValue(_f64([0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0])))
     lane.roundtrip = True
     return lane^
 
 
 def _lane_30() raises -> VerifyLane:
-    var lane = VerifyLane(String("OrdinaryKriging3D"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
-    lane.keys.append(String("x"))
-    lane.values.append(SchemaValue(_f64([0.0, 1.0, 2.0, 3.0, 0.0, 1.0, 2.0, 3.0, 0.0, 1.0, 2.0, 3.0])))
-    lane.keys.append(String("y"))
-    lane.values.append(SchemaValue(_f64([0.0, 0.0, 1.0, 1.0, 2.0, 2.0, 0.0, 0.0, 1.0, 1.0, 2.0, 2.0])))
-    lane.keys.append(String("z"))
-    lane.values.append(SchemaValue(_f64([0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0])))
-    lane.keys.append(String("val"))
-    lane.values.append(SchemaValue(_f64([0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0])))
+    var lane = VerifyLane(String("OrdinaryKriging3D"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
+    _kv(lane.keys, lane.values, String("x"), SchemaValue(_f64([0.0, 1.0, 2.0, 3.0, 0.0, 1.0, 2.0, 3.0, 0.0, 1.0, 2.0, 3.0])))
+    _kv(lane.keys, lane.values, String("y"), SchemaValue(_f64([0.0, 0.0, 1.0, 1.0, 2.0, 2.0, 0.0, 0.0, 1.0, 1.0, 2.0, 2.0])))
+    _kv(lane.keys, lane.values, String("z"), SchemaValue(_f64([0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0])))
+    _kv(lane.keys, lane.values, String("val"), SchemaValue(_f64([0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0])))
     lane.roundtrip = True
     return lane^
 
 
 def _lane_31() raises -> VerifyLane:
-    var lane = VerifyLane(String("GEE"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
-    lane.keys.append(String("endog"))
-    lane.values.append(SchemaValue(_f64([1.0, 2.9, 5.2, 0.8, 3.1, 4.9, 1.2, 3.0, 5.1, 0.9, 3.2, 5.0])))
-    lane.keys.append(String("exog"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_ARRAY, _f64([1.0, 0.0, 1.0, 1.0, 1.0, 2.0, 1.0, 0.0, 1.0, 1.0, 1.0, 2.0, 1.0, 0.0, 1.0, 1.0, 1.0, 2.0, 1.0, 0.0, 1.0, 1.0, 1.0, 2.0]), 2, List[String]()))
-    lane.keys.append(String("groups"))
-    lane.values.append(SchemaValue(_f64([0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 2.0, 2.0, 2.0, 3.0, 3.0, 3.0])))
+    var lane = VerifyLane(String("GEE"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
+    _kv(lane.keys, lane.values, String("endog"), SchemaValue(_f64([1.0, 2.9, 5.2, 0.8, 3.1, 4.9, 1.2, 3.0, 5.1, 0.9, 3.2, 5.0])))
+    _kv(lane.keys, lane.values, String("exog"), SchemaValue(SCHEMA_VALUE_ARRAY, _f64([1.0, 0.0, 1.0, 1.0, 1.0, 2.0, 1.0, 0.0, 1.0, 1.0, 1.0, 2.0, 1.0, 0.0, 1.0, 1.0, 1.0, 2.0, 1.0, 0.0, 1.0, 1.0, 1.0, 2.0]), 2, List[String]()))
+    _kv(lane.keys, lane.values, String("groups"), SchemaValue(_f64([0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 2.0, 2.0, 2.0, 3.0, 3.0, 3.0])))
     lane.roundtrip = True
     return lane^
 
 
 def _lane_32() raises -> VerifyLane:
-    var lane = VerifyLane(String("MixedLM"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
-    lane.keys.append(String("endog"))
-    lane.values.append(SchemaValue(_f64([1.3, 1.9, 2.4, 3.1, 0.8, 1.2, 1.9, 2.3, 1.1, 1.6, 2.2, 2.8])))
-    lane.keys.append(String("exog"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_ARRAY, _f64([1.0, 0.0, 1.0, 1.0, 1.0, 2.0, 1.0, 3.0, 1.0, 0.0, 1.0, 1.0, 1.0, 2.0, 1.0, 3.0, 1.0, 0.0, 1.0, 1.0, 1.0, 2.0, 1.0, 3.0]), 2, List[String]()))
-    lane.keys.append(String("groups"))
-    lane.values.append(SchemaValue(_f64([0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 1.0, 2.0, 2.0, 2.0, 2.0])))
+    var lane = VerifyLane(String("MixedLM"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
+    _kv(lane.keys, lane.values, String("endog"), SchemaValue(_f64([1.3, 1.9, 2.4, 3.1, 0.8, 1.2, 1.9, 2.3, 1.1, 1.6, 2.2, 2.8])))
+    _kv(lane.keys, lane.values, String("exog"), SchemaValue(SCHEMA_VALUE_ARRAY, _f64([1.0, 0.0, 1.0, 1.0, 1.0, 2.0, 1.0, 3.0, 1.0, 0.0, 1.0, 1.0, 1.0, 2.0, 1.0, 3.0, 1.0, 0.0, 1.0, 1.0, 1.0, 2.0, 1.0, 3.0]), 2, List[String]()))
+    _kv(lane.keys, lane.values, String("groups"), SchemaValue(_f64([0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 1.0, 2.0, 2.0, 2.0, 2.0])))
     lane.roundtrip = True
     return lane^
 
 
 def _lane_33() raises -> VerifyLane:
-    var lane = VerifyLane(String("MixedGLM"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
-    lane.keys.append(String("endog"))
-    lane.values.append(SchemaValue(_f64([0.0, 0.0, 1.0, 1.0, 0.0, 1.0, 0.0, 1.0, 1.0, 0.0, 1.0, 1.0])))
-    lane.keys.append(String("exog"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_ARRAY, _f64([1.0, 0.0, 1.0, 1.0, 1.0, 2.0, 1.0, 3.0, 1.0, 0.0, 1.0, 1.0, 1.0, 2.0, 1.0, 3.0, 1.0, 0.0, 1.0, 1.0, 1.0, 2.0, 1.0, 3.0]), 2, List[String]()))
-    lane.keys.append(String("groups"))
-    lane.values.append(SchemaValue(_f64([0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 1.0, 2.0, 2.0, 2.0, 2.0])))
-    lane.keys.append(String("family"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("binomial")))
+    var lane = VerifyLane(String("MixedGLM"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
+    _kv(lane.keys, lane.values, String("endog"), SchemaValue(_f64([0.0, 0.0, 1.0, 1.0, 0.0, 1.0, 0.0, 1.0, 1.0, 0.0, 1.0, 1.0])))
+    _kv(lane.keys, lane.values, String("exog"), SchemaValue(SCHEMA_VALUE_ARRAY, _f64([1.0, 0.0, 1.0, 1.0, 1.0, 2.0, 1.0, 3.0, 1.0, 0.0, 1.0, 1.0, 1.0, 2.0, 1.0, 3.0, 1.0, 0.0, 1.0, 1.0, 1.0, 2.0, 1.0, 3.0]), 2, List[String]()))
+    _kv(lane.keys, lane.values, String("groups"), SchemaValue(_f64([0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 1.0, 2.0, 2.0, 2.0, 2.0])))
+    _kt(lane.keys, lane.values, String("family"), String("binomial"))
     lane.roundtrip = True
     return lane^
 
 
 def _lane_34() raises -> VerifyLane:
-    var lane = VerifyLane(String("Gaussian"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("Gaussian"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     var make_0 = VerifyMake(String("Gaussian"))
     lane.makes.append(make_0^)
     lane.estimator = String("GEE")
-    lane.keys.append(String("endog"))
-    lane.values.append(SchemaValue(_f64([1.0, 2.9, 5.2, 0.8, 3.1, 4.9, 1.2, 3.0, 5.1, 0.9, 3.2, 5.0])))
-    lane.keys.append(String("exog"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_ARRAY, _f64([1.0, 0.0, 1.0, 1.0, 1.0, 2.0, 1.0, 0.0, 1.0, 1.0, 1.0, 2.0, 1.0, 0.0, 1.0, 1.0, 1.0, 2.0, 1.0, 0.0, 1.0, 1.0, 1.0, 2.0]), 2, List[String]()))
-    lane.keys.append(String("groups"))
-    lane.values.append(SchemaValue(_f64([0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 2.0, 2.0, 2.0, 3.0, 3.0, 3.0])))
+    _kv(lane.keys, lane.values, String("endog"), SchemaValue(_f64([1.0, 2.9, 5.2, 0.8, 3.1, 4.9, 1.2, 3.0, 5.1, 0.9, 3.2, 5.0])))
+    _kv(lane.keys, lane.values, String("exog"), SchemaValue(SCHEMA_VALUE_ARRAY, _f64([1.0, 0.0, 1.0, 1.0, 1.0, 2.0, 1.0, 0.0, 1.0, 1.0, 1.0, 2.0, 1.0, 0.0, 1.0, 1.0, 1.0, 2.0, 1.0, 0.0, 1.0, 1.0, 1.0, 2.0]), 2, List[String]()))
+    _kv(lane.keys, lane.values, String("groups"), SchemaValue(_f64([0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 2.0, 2.0, 2.0, 3.0, 3.0, 3.0])))
     lane.refs.append(VerifyRef(String("family"), False, _ints([0]), List[String]()))
     return lane^
 
 
 def _lane_35() raises -> VerifyLane:
-    var lane = VerifyLane(String("Binomial"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("Binomial"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     var make_0 = VerifyMake(String("Binomial"))
     lane.makes.append(make_0^)
     lane.estimator = String("GEE")
-    lane.keys.append(String("endog"))
-    lane.values.append(SchemaValue(_f64([0.0, 0.0, 1.0, 0.0, 1.0, 1.0, 0.0, 1.0, 1.0, 0.0, 0.0, 1.0])))
-    lane.keys.append(String("exog"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_ARRAY, _f64([1.0, 0.0, 1.0, 1.0, 1.0, 2.0, 1.0, 0.0, 1.0, 1.0, 1.0, 2.0, 1.0, 0.0, 1.0, 1.0, 1.0, 2.0, 1.0, 0.0, 1.0, 1.0, 1.0, 2.0]), 2, List[String]()))
-    lane.keys.append(String("groups"))
-    lane.values.append(SchemaValue(_f64([0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 2.0, 2.0, 2.0, 3.0, 3.0, 3.0])))
+    _kv(lane.keys, lane.values, String("endog"), SchemaValue(_f64([0.0, 0.0, 1.0, 0.0, 1.0, 1.0, 0.0, 1.0, 1.0, 0.0, 0.0, 1.0])))
+    _kv(lane.keys, lane.values, String("exog"), SchemaValue(SCHEMA_VALUE_ARRAY, _f64([1.0, 0.0, 1.0, 1.0, 1.0, 2.0, 1.0, 0.0, 1.0, 1.0, 1.0, 2.0, 1.0, 0.0, 1.0, 1.0, 1.0, 2.0, 1.0, 0.0, 1.0, 1.0, 1.0, 2.0]), 2, List[String]()))
+    _kv(lane.keys, lane.values, String("groups"), SchemaValue(_f64([0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 2.0, 2.0, 2.0, 3.0, 3.0, 3.0])))
     lane.refs.append(VerifyRef(String("family"), False, _ints([0]), List[String]()))
     return lane^
 
 
 def _lane_36() raises -> VerifyLane:
-    var lane = VerifyLane(String("Poisson"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("Poisson"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     var make_0 = VerifyMake(String("Poisson"))
     lane.makes.append(make_0^)
     lane.estimator = String("GEE")
-    lane.keys.append(String("endog"))
-    lane.values.append(SchemaValue(_f64([1.0, 3.0, 5.0, 0.0, 3.0, 4.0, 1.0, 2.0, 6.0, 0.0, 3.0, 5.0])))
-    lane.keys.append(String("exog"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_ARRAY, _f64([1.0, 0.0, 1.0, 1.0, 1.0, 2.0, 1.0, 0.0, 1.0, 1.0, 1.0, 2.0, 1.0, 0.0, 1.0, 1.0, 1.0, 2.0, 1.0, 0.0, 1.0, 1.0, 1.0, 2.0]), 2, List[String]()))
-    lane.keys.append(String("groups"))
-    lane.values.append(SchemaValue(_f64([0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 2.0, 2.0, 2.0, 3.0, 3.0, 3.0])))
+    _kv(lane.keys, lane.values, String("endog"), SchemaValue(_f64([1.0, 3.0, 5.0, 0.0, 3.0, 4.0, 1.0, 2.0, 6.0, 0.0, 3.0, 5.0])))
+    _kv(lane.keys, lane.values, String("exog"), SchemaValue(SCHEMA_VALUE_ARRAY, _f64([1.0, 0.0, 1.0, 1.0, 1.0, 2.0, 1.0, 0.0, 1.0, 1.0, 1.0, 2.0, 1.0, 0.0, 1.0, 1.0, 1.0, 2.0, 1.0, 0.0, 1.0, 1.0, 1.0, 2.0]), 2, List[String]()))
+    _kv(lane.keys, lane.values, String("groups"), SchemaValue(_f64([0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 2.0, 2.0, 2.0, 3.0, 3.0, 3.0])))
     lane.refs.append(VerifyRef(String("family"), False, _ints([0]), List[String]()))
     return lane^
 
 
 def _lane_37() raises -> VerifyLane:
-    var lane = VerifyLane(String("Independence"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("Independence"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     var make_0 = VerifyMake(String("Independence"))
     lane.makes.append(make_0^)
     lane.estimator = String("GEE")
-    lane.keys.append(String("endog"))
-    lane.values.append(SchemaValue(_f64([1.0, 2.9, 5.2, 0.8, 3.1, 4.9, 1.2, 3.0, 5.1, 0.9, 3.2, 5.0])))
-    lane.keys.append(String("exog"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_ARRAY, _f64([1.0, 0.0, 1.0, 1.0, 1.0, 2.0, 1.0, 0.0, 1.0, 1.0, 1.0, 2.0, 1.0, 0.0, 1.0, 1.0, 1.0, 2.0, 1.0, 0.0, 1.0, 1.0, 1.0, 2.0]), 2, List[String]()))
-    lane.keys.append(String("groups"))
-    lane.values.append(SchemaValue(_f64([0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 2.0, 2.0, 2.0, 3.0, 3.0, 3.0])))
+    _kv(lane.keys, lane.values, String("endog"), SchemaValue(_f64([1.0, 2.9, 5.2, 0.8, 3.1, 4.9, 1.2, 3.0, 5.1, 0.9, 3.2, 5.0])))
+    _kv(lane.keys, lane.values, String("exog"), SchemaValue(SCHEMA_VALUE_ARRAY, _f64([1.0, 0.0, 1.0, 1.0, 1.0, 2.0, 1.0, 0.0, 1.0, 1.0, 1.0, 2.0, 1.0, 0.0, 1.0, 1.0, 1.0, 2.0, 1.0, 0.0, 1.0, 1.0, 1.0, 2.0]), 2, List[String]()))
+    _kv(lane.keys, lane.values, String("groups"), SchemaValue(_f64([0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 2.0, 2.0, 2.0, 3.0, 3.0, 3.0])))
     lane.refs.append(VerifyRef(String("cov_struct"), False, _ints([0]), List[String]()))
     return lane^
 
 
 def _lane_38() raises -> VerifyLane:
-    var lane = VerifyLane(String("Exchangeable"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("Exchangeable"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     var make_0 = VerifyMake(String("Exchangeable"))
     lane.makes.append(make_0^)
     lane.estimator = String("GEE")
-    lane.keys.append(String("endog"))
-    lane.values.append(SchemaValue(_f64([1.0, 2.9, 5.2, 0.8, 3.1, 4.9, 1.2, 3.0, 5.1, 0.9, 3.2, 5.0])))
-    lane.keys.append(String("exog"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_ARRAY, _f64([1.0, 0.0, 1.0, 1.0, 1.0, 2.0, 1.0, 0.0, 1.0, 1.0, 1.0, 2.0, 1.0, 0.0, 1.0, 1.0, 1.0, 2.0, 1.0, 0.0, 1.0, 1.0, 1.0, 2.0]), 2, List[String]()))
-    lane.keys.append(String("groups"))
-    lane.values.append(SchemaValue(_f64([0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 2.0, 2.0, 2.0, 3.0, 3.0, 3.0])))
+    _kv(lane.keys, lane.values, String("endog"), SchemaValue(_f64([1.0, 2.9, 5.2, 0.8, 3.1, 4.9, 1.2, 3.0, 5.1, 0.9, 3.2, 5.0])))
+    _kv(lane.keys, lane.values, String("exog"), SchemaValue(SCHEMA_VALUE_ARRAY, _f64([1.0, 0.0, 1.0, 1.0, 1.0, 2.0, 1.0, 0.0, 1.0, 1.0, 1.0, 2.0, 1.0, 0.0, 1.0, 1.0, 1.0, 2.0, 1.0, 0.0, 1.0, 1.0, 1.0, 2.0]), 2, List[String]()))
+    _kv(lane.keys, lane.values, String("groups"), SchemaValue(_f64([0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 2.0, 2.0, 2.0, 3.0, 3.0, 3.0])))
     lane.refs.append(VerifyRef(String("cov_struct"), False, _ints([0]), List[String]()))
     return lane^
 
 
 def _lane_39() raises -> VerifyLane:
-    var lane = VerifyLane(String("Autoregressive"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("Autoregressive"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     var make_0 = VerifyMake(String("Autoregressive"))
     lane.makes.append(make_0^)
     lane.estimator = String("GEE")
-    lane.keys.append(String("endog"))
-    lane.values.append(SchemaValue(_f64([1.0, 2.9, 5.2, 0.8, 3.1, 4.9, 1.2, 3.0, 5.1, 0.9, 3.2, 5.0])))
-    lane.keys.append(String("exog"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_ARRAY, _f64([1.0, 0.0, 1.0, 1.0, 1.0, 2.0, 1.0, 0.0, 1.0, 1.0, 1.0, 2.0, 1.0, 0.0, 1.0, 1.0, 1.0, 2.0, 1.0, 0.0, 1.0, 1.0, 1.0, 2.0]), 2, List[String]()))
-    lane.keys.append(String("groups"))
-    lane.values.append(SchemaValue(_f64([0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 2.0, 2.0, 2.0, 3.0, 3.0, 3.0])))
+    _kv(lane.keys, lane.values, String("endog"), SchemaValue(_f64([1.0, 2.9, 5.2, 0.8, 3.1, 4.9, 1.2, 3.0, 5.1, 0.9, 3.2, 5.0])))
+    _kv(lane.keys, lane.values, String("exog"), SchemaValue(SCHEMA_VALUE_ARRAY, _f64([1.0, 0.0, 1.0, 1.0, 1.0, 2.0, 1.0, 0.0, 1.0, 1.0, 1.0, 2.0, 1.0, 0.0, 1.0, 1.0, 1.0, 2.0, 1.0, 0.0, 1.0, 1.0, 1.0, 2.0]), 2, List[String]()))
+    _kv(lane.keys, lane.values, String("groups"), SchemaValue(_f64([0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 2.0, 2.0, 2.0, 3.0, 3.0, 3.0])))
     lane.refs.append(VerifyRef(String("cov_struct"), False, _ints([0]), List[String]()))
     return lane^
 
 
 def _lane_40() raises -> VerifyLane:
-    var lane = VerifyLane(String("NonlinearMixedEffects"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 8
-    lane.fit_form = 0
-    lane.keys.append(String("theta"))
-    lane.values.append(SchemaValue(_f64([2.0, 20.0])))
-    lane.keys.append(String("omega"))
-    lane.values.append(SchemaValue(_f64([0.09, 0.04])))
-    lane.keys.append(String("sigma"))
-    lane.values.append(SchemaValue(_f64([0.01])))
-    lane.keys.append(String("max_iter"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(5), String("")))
-    lane.fit_keys.append(String("AMT"))
-    lane.fit_values.append(SchemaValue(SCHEMA_VALUE_ARRAY, _f64([100.0, 0.0, 0.0, 0.0, 0.0, 100.0, 0.0, 0.0, 0.0, 0.0, 100.0, 0.0, 0.0, 0.0, 0.0, 100.0, 0.0, 0.0, 0.0, 0.0, 100.0, 0.0, 0.0, 0.0, 0.0]), 0, List[String]()))
+    var lane = VerifyLane(String("NonlinearMixedEffects"), VERIFY_KIND_ESTIMATOR, String(""), False, 8, 0)
+    _kv(lane.keys, lane.values, String("theta"), SchemaValue(_f64([2.0, 20.0])))
+    _kv(lane.keys, lane.values, String("omega"), SchemaValue(_f64([0.09, 0.04])))
+    _kv(lane.keys, lane.values, String("sigma"), SchemaValue(_f64([0.01])))
+    _ki(lane.keys, lane.values, String("max_iter"), 5)
+    _kv(lane.fit_keys, lane.fit_values, String("AMT"), SchemaValue(SCHEMA_VALUE_ARRAY, _f64([100.0, 0.0, 0.0, 0.0, 0.0, 100.0, 0.0, 0.0, 0.0, 0.0, 100.0, 0.0, 0.0, 0.0, 0.0, 100.0, 0.0, 0.0, 0.0, 0.0, 100.0, 0.0, 0.0, 0.0, 0.0]), 0, List[String]()))
     lane.roundtrip = True
     return lane^
 
 
 def _lane_41() raises -> VerifyLane:
-    var lane = VerifyLane(String("RandomStream"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("RandomStream"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.fit_method = String("")
     lane.call_method = String("random")
     lane.call_input = 0
-    lane.call_keys.append(String("size"))
-    lane.call_values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(8), String("")))
+    _ki(lane.call_keys, lane.call_values, String("size"), 8)
     return lane^
 
 
 def _lane_42() raises -> VerifyLane:
-    var lane = VerifyLane(String("Sobol"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("Sobol"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.fit_method = String("")
-    lane.keys.append(String("d"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(2), String("")))
-    lane.keys.append(String("seed"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(0), String("")))
+    _ki(lane.keys, lane.values, String("d"), 2)
+    _ki(lane.keys, lane.values, String("seed"), 0)
     lane.call_method = String("random")
     lane.call_input = 0
-    lane.call_keys.append(String("n"))
-    lane.call_values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(8), String("")))
+    _ki(lane.call_keys, lane.call_values, String("n"), 8)
     return lane^
 
 
 def _lane_43() raises -> VerifyLane:
-    var lane = VerifyLane(String("Halton"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("Halton"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.fit_method = String("")
-    lane.keys.append(String("d"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(2), String("")))
-    lane.keys.append(String("seed"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(0), String("")))
+    _ki(lane.keys, lane.values, String("d"), 2)
+    _ki(lane.keys, lane.values, String("seed"), 0)
     lane.call_method = String("random")
     lane.call_input = 0
-    lane.call_keys.append(String("n"))
-    lane.call_values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(8), String("")))
+    _ki(lane.call_keys, lane.call_values, String("n"), 8)
     return lane^
 
 
 def _lane_44() raises -> VerifyLane:
-    var lane = VerifyLane(String("KaplanMeierFitter"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 2
-    lane.fit_form = 3
+    var lane = VerifyLane(String("KaplanMeierFitter"), VERIFY_KIND_ESTIMATOR, String(""), False, 2, 3)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_45() raises -> VerifyLane:
-    var lane = VerifyLane(String("CoxPHFitter"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 2
-    lane.fit_form = 0
-    lane.keys.append(String("penalizer"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.1, String("")))
+    var lane = VerifyLane(String("CoxPHFitter"), VERIFY_KIND_ESTIMATOR, String(""), False, 2, 0)
+    _kf(lane.keys, lane.values, String("penalizer"), 0.1)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_46() raises -> VerifyLane:
-    var lane = VerifyLane(String("AalenJohansenFitter"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 2
-    lane.fit_form = 3
-    lane.fit_keys.append(String("event_observed"))
-    lane.fit_values.append(SchemaValue(SCHEMA_VALUE_ARRAY, _f64([1.0, 2.0, 0.0, 1.0, 2.0, 0.0, 1.0, 2.0, 0.0, 1.0, 2.0, 0.0]), 0, List[String]()))
-    lane.fit_keys.append(String("event_of_interest"))
-    lane.fit_values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(1), String("")))
+    var lane = VerifyLane(String("AalenJohansenFitter"), VERIFY_KIND_ESTIMATOR, String(""), False, 2, 3)
+    _kv(lane.fit_keys, lane.fit_values, String("event_observed"), SchemaValue(SCHEMA_VALUE_ARRAY, _f64([1.0, 2.0, 0.0, 1.0, 2.0, 0.0, 1.0, 2.0, 0.0, 1.0, 2.0, 0.0]), 0, List[String]()))
+    _ki(lane.fit_keys, lane.fit_values, String("event_of_interest"), 1)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_47() raises -> VerifyLane:
-    var lane = VerifyLane(String("FineGrayFitter"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 2
-    lane.fit_form = 0
-    lane.fit_keys.append(String("event_observed"))
-    lane.fit_values.append(SchemaValue(SCHEMA_VALUE_ARRAY, _f64([1.0, 2.0, 0.0, 1.0, 2.0, 0.0, 1.0, 2.0, 0.0, 1.0, 2.0, 0.0]), 0, List[String]()))
-    lane.fit_keys.append(String("event_of_interest"))
-    lane.fit_values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(1), String("")))
+    var lane = VerifyLane(String("FineGrayFitter"), VERIFY_KIND_ESTIMATOR, String(""), False, 2, 0)
+    _kv(lane.fit_keys, lane.fit_values, String("event_observed"), SchemaValue(SCHEMA_VALUE_ARRAY, _f64([1.0, 2.0, 0.0, 1.0, 2.0, 0.0, 1.0, 2.0, 0.0, 1.0, 2.0, 0.0]), 0, List[String]()))
+    _ki(lane.fit_keys, lane.fit_values, String("event_of_interest"), 1)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_48() raises -> VerifyLane:
-    var lane = VerifyLane(String("CauseSpecificCoxFitter"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 2
-    lane.fit_form = 0
-    lane.fit_keys.append(String("event_observed"))
-    lane.fit_values.append(SchemaValue(SCHEMA_VALUE_ARRAY, _f64([1.0, 2.0, 0.0, 1.0, 2.0, 0.0, 1.0, 2.0, 0.0, 1.0, 2.0, 0.0]), 0, List[String]()))
+    var lane = VerifyLane(String("CauseSpecificCoxFitter"), VERIFY_KIND_ESTIMATOR, String(""), False, 2, 0)
+    _kv(lane.fit_keys, lane.fit_values, String("event_observed"), SchemaValue(SCHEMA_VALUE_ARRAY, _f64([1.0, 2.0, 0.0, 1.0, 2.0, 0.0, 1.0, 2.0, 0.0, 1.0, 2.0, 0.0]), 0, List[String]()))
     lane.roundtrip = True
     return lane^
 
 
 def _lane_49() raises -> VerifyLane:
-    var lane = VerifyLane(String("WeibullAFTFitter"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 2
-    lane.fit_form = 0
+    var lane = VerifyLane(String("WeibullAFTFitter"), VERIFY_KIND_ESTIMATOR, String(""), False, 2, 0)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_50() raises -> VerifyLane:
-    var lane = VerifyLane(String("ExponentialAFTFitter"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 2
-    lane.fit_form = 0
+    var lane = VerifyLane(String("ExponentialAFTFitter"), VERIFY_KIND_ESTIMATOR, String(""), False, 2, 0)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_51() raises -> VerifyLane:
-    var lane = VerifyLane(String("LogNormalAFTFitter"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 2
-    lane.fit_form = 0
+    var lane = VerifyLane(String("LogNormalAFTFitter"), VERIFY_KIND_ESTIMATOR, String(""), False, 2, 0)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_52() raises -> VerifyLane:
-    var lane = VerifyLane(String("LogLogisticAFTFitter"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 2
-    lane.fit_form = 0
+    var lane = VerifyLane(String("LogLogisticAFTFitter"), VERIFY_KIND_ESTIMATOR, String(""), False, 2, 0)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_53() raises -> VerifyLane:
-    var lane = VerifyLane(String("RandomSurvivalForest"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 2
-    lane.fit_form = 4
-    lane.keys.append(String("n_estimators"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(4), String("")))
+    var lane = VerifyLane(String("RandomSurvivalForest"), VERIFY_KIND_ESTIMATOR, String(""), False, 2, 4)
+    _ki(lane.keys, lane.values, String("n_estimators"), 4)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_54() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.nlme-nmtran.from-nmtran-write-back"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 8
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.nlme-nmtran.from-nmtran-write-back"), VERIFY_KIND_ESTIMATOR, String(""), False, 8, 0)
     lane.estimator = String("NonlinearMixedEffects.from_nmtran")
     lane.fit_method = String("")
-    lane.keys.append(String("control_stream"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("{verify_dir}/nmtran-run.ctl")))
+    _kt(lane.keys, lane.values, String("control_stream"), String("{verify_dir}/nmtran-run.ctl"))
     var call_0 = VerifyCall(String("fit"))
     call_0.arrays.append(VerifyArray(String("X"), 0, _shape([Int64(25), Int64(2)]), verify_hex_bytes(String("0000803f000000000000803f0000803f0000803f000000400000803f000080400000803f000000410000004000000000000000400000803f0000004000000040000000400000804000000040000000410000404000000000000040400000803f0000404000000040000040400000804000004040000000410000804000000000000080400000803f0000804000000040000080400000804000008040000000410000a040000000000000a0400000803f0000a040000000400000a040000080400000a04000000041"))))
     call_0.arrays.append(VerifyArray(String("y"), 0, _shape([Int64(25)]), verify_hex_bytes(String("00000000304c824092cb6b40b30c414073680140000000003789894060e57840a8c64b405f980840000000003fc6904097ff82409d8056404bc80f400000000047039840ac8b8940933a6140dbf91640000000004f409f409318904088f46b40c7291e40"))))
@@ -850,379 +635,262 @@ def _lane_54() raises -> VerifyLane:
 
 
 def _lane_55() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.generic-params-survx.set-params"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 2
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.generic-params-survx.set-params"), VERIFY_KIND_ESTIMATOR, String(""), False, 2, 0)
     lane.estimator = String("CoxPHFitter")
-    lane.keys.append(String("penalizer"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.1, String("")))
+    _kf(lane.keys, lane.values, String("penalizer"), 0.1)
     lane.roundtrip = True
-    lane.set_keys.append(String("penalizer"))
-    lane.set_values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.2, String("")))
+    _kf(lane.set_keys, lane.set_values, String("penalizer"), 0.2)
     lane.same_as = String("identity.generic-params-survx.constructed")
     return lane^
 
 
 def _lane_56() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.generic-params-survx.constructed"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 2
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.generic-params-survx.constructed"), VERIFY_KIND_ESTIMATOR, String(""), False, 2, 0)
     lane.estimator = String("CoxPHFitter")
-    lane.keys.append(String("penalizer"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.2, String("")))
+    _kf(lane.keys, lane.values, String("penalizer"), 0.2)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_57() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.fn-survival-km"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 2
-    lane.fit_form = 3
+    var lane = VerifyLane(String("identity.fn-survival-km"), VERIFY_KIND_ESTIMATOR, String(""), False, 2, 3)
     lane.estimator = String("KaplanMeierFitter")
-    lane.keys.append(String("alpha"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.1, String("")))
-    lane.keys.append(String("ci_transform"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("log")))
+    _kf(lane.keys, lane.values, String("alpha"), 0.1)
+    _kt(lane.keys, lane.values, String("ci_transform"), String("log"))
     lane.roundtrip = True
     return lane^
 
 
 def _lane_58() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.fn-survival-cox"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 2
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.fn-survival-cox"), VERIFY_KIND_ESTIMATOR, String(""), False, 2, 0)
     lane.estimator = String("CoxPHFitter")
-    lane.keys.append(String("penalizer"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.05, String("")))
-    lane.keys.append(String("ties"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("breslow")))
-    lane.keys.append(String("l1_ratio"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.5, String("")))
+    _kf(lane.keys, lane.values, String("penalizer"), 0.05)
+    _kt(lane.keys, lane.values, String("ties"), String("breslow"))
+    _kf(lane.keys, lane.values, String("l1_ratio"), 0.5)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_59() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.bayes-nuts.gauss3"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.bayes-nuts.gauss3"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     var make_0 = VerifyMake(String("MultivariateNormalModel"))
-    make_0.keys.append(String("loc"))
-    make_0.values.append(SchemaValue(_f64([1.0, -1.0, 0.5])))
-    make_0.keys.append(String("covariance_matrix"))
-    make_0.values.append(SchemaValue(SCHEMA_VALUE_ARRAY, _f64([1.0, 0.5, 0.0, 0.5, 2.0, 0.25, 0.0, 0.25, 1.5]), 3, List[String]()))
+    _kv(make_0.keys, make_0.values, String("loc"), SchemaValue(_f64([1.0, -1.0, 0.5])))
+    _kv(make_0.keys, make_0.values, String("covariance_matrix"), SchemaValue(SCHEMA_VALUE_ARRAY, _f64([1.0, 0.5, 0.0, 0.5, 2.0, 0.25, 0.0, 0.25, 1.5]), 3, List[String]()))
     lane.makes.append(make_0^)
     var make_1 = VerifyMake(String("NUTS"))
-    make_1.keys.append(String("max_tree_depth"))
-    make_1.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(4), String("")))
+    _ki(make_1.keys, make_1.values, String("max_tree_depth"), 4)
     make_1.refs.append(VerifyRef(String("model"), False, _ints([0]), List[String]()))
     lane.makes.append(make_1^)
     lane.estimator = String("MCMC")
-    lane.keys.append(String("num_warmup"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(20), String("")))
-    lane.keys.append(String("num_samples"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(12), String("")))
-    lane.keys.append(String("num_chains"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(4), String("")))
+    _ki(lane.keys, lane.values, String("num_warmup"), 20)
+    _ki(lane.keys, lane.values, String("num_samples"), 12)
+    _ki(lane.keys, lane.values, String("num_chains"), 4)
     lane.refs.append(VerifyRef(String("sampler"), False, _ints([1]), List[String]()))
     return lane^
 
 
 def _lane_60() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.bayes-nuts.hier"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.bayes-nuts.hier"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     var make_0 = VerifyMake(String("HierarchicalNormalModel"))
-    make_0.keys.append(String("y"))
-    make_0.values.append(SchemaValue(_f64([28.0, 8.0, -3.0, 7.0, -1.0, 1.0, 18.0, 12.0])))
-    make_0.keys.append(String("sigma"))
-    make_0.values.append(SchemaValue(_f64([15.0, 10.0, 16.0, 11.0, 9.0, 11.0, 10.0, 18.0])))
+    _kv(make_0.keys, make_0.values, String("y"), SchemaValue(_f64([28.0, 8.0, -3.0, 7.0, -1.0, 1.0, 18.0, 12.0])))
+    _kv(make_0.keys, make_0.values, String("sigma"), SchemaValue(_f64([15.0, 10.0, 16.0, 11.0, 9.0, 11.0, 10.0, 18.0])))
     lane.makes.append(make_0^)
     var make_1 = VerifyMake(String("NUTS"))
-    make_1.keys.append(String("target_accept_prob"))
-    make_1.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.9, String("")))
-    make_1.keys.append(String("max_tree_depth"))
-    make_1.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(4), String("")))
+    _kf(make_1.keys, make_1.values, String("target_accept_prob"), 0.9)
+    _ki(make_1.keys, make_1.values, String("max_tree_depth"), 4)
     make_1.refs.append(VerifyRef(String("model"), False, _ints([0]), List[String]()))
     lane.makes.append(make_1^)
     lane.estimator = String("MCMC")
-    lane.keys.append(String("num_warmup"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(20), String("")))
-    lane.keys.append(String("num_samples"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(16), String("")))
-    lane.keys.append(String("num_chains"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(2), String("")))
-    lane.keys.append(String("thinning"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(2), String("")))
+    _ki(lane.keys, lane.values, String("num_warmup"), 20)
+    _ki(lane.keys, lane.values, String("num_samples"), 16)
+    _ki(lane.keys, lane.values, String("num_chains"), 2)
+    _ki(lane.keys, lane.values, String("thinning"), 2)
     lane.refs.append(VerifyRef(String("sampler"), False, _ints([1]), List[String]()))
     return lane^
 
 
 def _lane_61() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.bayes-hmc-rwm.linreg-hmc"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.bayes-hmc-rwm.linreg-hmc"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     var make_0 = VerifyMake(String("LinearRegressionModel"))
-    make_0.keys.append(String("X"))
-    make_0.values.append(SchemaValue(SCHEMA_VALUE_ARRAY, _f64([-0.9, 0.2, -0.6, -0.4, -0.3, 0.8, 0.0, -0.1, 0.3, 0.5, 0.6, -0.7, 0.9, 0.3, -0.8, -0.9, -0.2, 0.6, 0.4, 0.1, 0.7, -0.3, 0.1, 0.9]), 2, List[String]()))
-    make_0.keys.append(String("y"))
-    make_0.values.append(SchemaValue(_f64([-1.25, -0.02, -0.12, 0.61, 0.73, 2.08, 1.67, -0.04, -0.16, 1.05, 1.81, -0.31])))
+    _kv(make_0.keys, make_0.values, String("X"), SchemaValue(SCHEMA_VALUE_ARRAY, _f64([-0.9, 0.2, -0.6, -0.4, -0.3, 0.8, 0.0, -0.1, 0.3, 0.5, 0.6, -0.7, 0.9, 0.3, -0.8, -0.9, -0.2, 0.6, 0.4, 0.1, 0.7, -0.3, 0.1, 0.9]), 2, List[String]()))
+    _kv(make_0.keys, make_0.values, String("y"), SchemaValue(_f64([-1.25, -0.02, -0.12, 0.61, 0.73, 2.08, 1.67, -0.04, -0.16, 1.05, 1.81, -0.31])))
     lane.makes.append(make_0^)
     var make_1 = VerifyMake(String("HMC"))
-    make_1.keys.append(String("num_steps"))
-    make_1.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(5), String("")))
+    _ki(make_1.keys, make_1.values, String("num_steps"), 5)
     make_1.refs.append(VerifyRef(String("model"), False, _ints([0]), List[String]()))
     lane.makes.append(make_1^)
     lane.estimator = String("MCMC")
-    lane.keys.append(String("num_warmup"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(20), String("")))
-    lane.keys.append(String("num_samples"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(12), String("")))
-    lane.keys.append(String("num_chains"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
+    _ki(lane.keys, lane.values, String("num_warmup"), 20)
+    _ki(lane.keys, lane.values, String("num_samples"), 12)
+    _ki(lane.keys, lane.values, String("num_chains"), 3)
     lane.refs.append(VerifyRef(String("sampler"), False, _ints([1]), List[String]()))
     return lane^
 
 
 def _lane_62() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.bayes-hmc-rwm.logreg-trajectory"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.bayes-hmc-rwm.logreg-trajectory"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     var make_0 = VerifyMake(String("LogisticRegressionModel"))
-    make_0.keys.append(String("X"))
-    make_0.values.append(SchemaValue(SCHEMA_VALUE_ARRAY, _f64([-0.9, 0.2, -0.6, -0.4, -0.3, 0.8, 0.0, -0.1, 0.3, 0.5, 0.6, -0.7, 0.9, 0.3, -0.8, -0.9, -0.2, 0.6, 0.4, 0.1, 0.7, -0.3, 0.1, 0.9]), 2, List[String]()))
-    make_0.keys.append(String("y"))
-    make_0.values.append(SchemaValue(_f64([0.0, 1.0, 0.0, 1.0, 0.0, 1.0, 1.0, 0.0, 0.0, 1.0, 1.0, 0.0])))
-    make_0.keys.append(String("fit_intercept"))
-    make_0.values.append(SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String("")))
+    _kv(make_0.keys, make_0.values, String("X"), SchemaValue(SCHEMA_VALUE_ARRAY, _f64([-0.9, 0.2, -0.6, -0.4, -0.3, 0.8, 0.0, -0.1, 0.3, 0.5, 0.6, -0.7, 0.9, 0.3, -0.8, -0.9, -0.2, 0.6, 0.4, 0.1, 0.7, -0.3, 0.1, 0.9]), 2, List[String]()))
+    _kv(make_0.keys, make_0.values, String("y"), SchemaValue(_f64([0.0, 1.0, 0.0, 1.0, 0.0, 1.0, 1.0, 0.0, 0.0, 1.0, 1.0, 0.0])))
+    _kb(make_0.keys, make_0.values, String("fit_intercept"), False)
     lane.makes.append(make_0^)
     var make_1 = VerifyMake(String("HMC"))
-    make_1.keys.append(String("trajectory_length"))
-    make_1.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 1.5, String("")))
+    _kf(make_1.keys, make_1.values, String("trajectory_length"), 1.5)
     make_1.refs.append(VerifyRef(String("model"), False, _ints([0]), List[String]()))
     lane.makes.append(make_1^)
     lane.estimator = String("MCMC")
-    lane.keys.append(String("num_warmup"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(20), String("")))
-    lane.keys.append(String("num_samples"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(12), String("")))
-    lane.keys.append(String("num_chains"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(2), String("")))
+    _ki(lane.keys, lane.values, String("num_warmup"), 20)
+    _ki(lane.keys, lane.values, String("num_samples"), 12)
+    _ki(lane.keys, lane.values, String("num_chains"), 2)
     lane.refs.append(VerifyRef(String("sampler"), False, _ints([1]), List[String]()))
     return lane^
 
 
 def _lane_63() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.bayes-hmc-rwm.rwm-no-warmup"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.bayes-hmc-rwm.rwm-no-warmup"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     var make_0 = VerifyMake(String("MultivariateNormalModel"))
-    make_0.keys.append(String("loc"))
-    make_0.values.append(SchemaValue(_f64([0.0, 0.0, 0.0])))
-    make_0.keys.append(String("covariance_matrix"))
-    make_0.values.append(SchemaValue(SCHEMA_VALUE_ARRAY, _f64([1.0, 0.5, 0.0, 0.5, 2.0, 0.25, 0.0, 0.25, 1.5]), 3, List[String]()))
+    _kv(make_0.keys, make_0.values, String("loc"), SchemaValue(_f64([0.0, 0.0, 0.0])))
+    _kv(make_0.keys, make_0.values, String("covariance_matrix"), SchemaValue(SCHEMA_VALUE_ARRAY, _f64([1.0, 0.5, 0.0, 0.5, 2.0, 0.25, 0.0, 0.25, 1.5]), 3, List[String]()))
     lane.makes.append(make_0^)
     var make_1 = VerifyMake(String("RandomWalkMetropolis"))
-    make_1.keys.append(String("scale"))
-    make_1.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.7, String("")))
+    _kf(make_1.keys, make_1.values, String("scale"), 0.7)
     make_1.refs.append(VerifyRef(String("model"), False, _ints([0]), List[String]()))
     lane.makes.append(make_1^)
     lane.estimator = String("MCMC")
-    lane.keys.append(String("num_warmup"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(0), String("")))
-    lane.keys.append(String("num_samples"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(40), String("")))
-    lane.keys.append(String("num_chains"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
+    _ki(lane.keys, lane.values, String("num_warmup"), 0)
+    _ki(lane.keys, lane.values, String("num_samples"), 40)
+    _ki(lane.keys, lane.values, String("num_chains"), 3)
     lane.refs.append(VerifyRef(String("sampler"), False, _ints([1]), List[String]()))
     return lane^
 
 
 def _lane_64() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.fn-causal-ipw.ht-crump"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.fn-causal-ipw.ht-crump"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("IPWEstimator")
-    lane.keys.append(String("weighting"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("horvitz_thompson")))
-    lane.keys.append(String("trim"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("crump")))
-    lane.fit_keys.append(String("treatment"))
-    lane.fit_values.append(SchemaValue(_f64([0.0, 1.0, 0.0, 1.0, 0.0, 1.0, 0.0, 1.0, 0.0, 1.0, 0.0, 1.0])))
+    _kt(lane.keys, lane.values, String("weighting"), String("horvitz_thompson"))
+    _kt(lane.keys, lane.values, String("trim"), String("crump"))
+    _kv(lane.fit_keys, lane.fit_values, String("treatment"), SchemaValue(_f64([0.0, 1.0, 0.0, 1.0, 0.0, 1.0, 0.0, 1.0, 0.0, 1.0, 0.0, 1.0])))
     lane.roundtrip = True
     return lane^
 
 
 def _lane_65() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.fn-causal-ipw.att-stabilized"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.fn-causal-ipw.att-stabilized"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     var make_0 = VerifyMake(String("LogisticRegressionPropensityModel"))
-    make_0.keys.append(String("C"))
-    make_0.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 10.0, String("")))
+    _kf(make_0.keys, make_0.values, String("C"), 10.0)
     lane.makes.append(make_0^)
     lane.estimator = String("IPWEstimator")
-    lane.keys.append(String("estimand"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("att")))
-    lane.keys.append(String("weighting"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("stabilized")))
-    lane.keys.append(String("trim"))
-    lane.values.append(SchemaValue(_f64([0.05, 0.95])))
+    _kt(lane.keys, lane.values, String("estimand"), String("att"))
+    _kt(lane.keys, lane.values, String("weighting"), String("stabilized"))
+    _kv(lane.keys, lane.values, String("trim"), SchemaValue(_f64([0.05, 0.95])))
     lane.refs.append(VerifyRef(String("propensity_model"), False, _ints([0]), List[String]()))
-    lane.fit_keys.append(String("treatment"))
-    lane.fit_values.append(SchemaValue(_f64([0.0, 1.0, 0.0, 1.0, 0.0, 1.0, 0.0, 1.0, 0.0, 1.0, 0.0, 1.0])))
+    _kv(lane.fit_keys, lane.fit_values, String("treatment"), SchemaValue(_f64([0.0, 1.0, 0.0, 1.0, 0.0, 1.0, 0.0, 1.0, 0.0, 1.0, 0.0, 1.0])))
     return lane^
 
 
 def _lane_66() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.fn-causal-dr.cv3-seeded"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.fn-causal-dr.cv3-seeded"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     var make_0 = VerifyMake(String("LogisticRegressionPropensityModel"))
-    make_0.keys.append(String("C"))
-    make_0.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 10.0, String("")))
+    _kf(make_0.keys, make_0.values, String("C"), 10.0)
     lane.makes.append(make_0^)
     lane.estimator = String("DRLearner")
-    lane.keys.append(String("cv"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
-    lane.keys.append(String("random_state"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(5), String("")))
+    _ki(lane.keys, lane.values, String("cv"), 3)
+    _ki(lane.keys, lane.values, String("random_state"), 5)
     lane.refs.append(VerifyRef(String("model_propensity"), False, _ints([0]), List[String]()))
-    lane.fit_keys.append(String("T"))
-    lane.fit_values.append(SchemaValue(_f64([0.0, 1.0, 0.0, 1.0, 0.0, 1.0, 0.0, 1.0, 0.0, 1.0, 0.0, 1.0])))
+    _kv(lane.fit_keys, lane.fit_values, String("T"), SchemaValue(_f64([0.0, 1.0, 0.0, 1.0, 0.0, 1.0, 0.0, 1.0, 0.0, 1.0, 0.0, 1.0])))
     return lane^
 
 
 def _lane_67() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.fn-causal-match.seeded-caliper"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 3
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.fn-causal-match.seeded-caliper"), VERIFY_KIND_ESTIMATOR, String(""), False, 3, 0)
     lane.estimator = String("NearestNeighborMatch")
     lane.fit_method = String("")
-    lane.keys.append(String("caliper"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.05, String("")))
-    lane.keys.append(String("random_state"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(9), String("")))
+    _kf(lane.keys, lane.values, String("caliper"), 0.05)
+    _ki(lane.keys, lane.values, String("random_state"), 9)
     lane.call_method = String("match")
     lane.call_input = 1
-    lane.call_keys.append(String("treatment"))
-    lane.call_values.append(SchemaValue(_f64([0.0, 1.0, 0.0, 1.0, 0.0, 1.0, 0.0, 1.0, 0.0, 1.0, 0.0, 1.0])))
+    _kv(lane.call_keys, lane.call_values, String("treatment"), SchemaValue(_f64([0.0, 1.0, 0.0, 1.0, 0.0, 1.0, 0.0, 1.0, 0.0, 1.0, 0.0, 1.0])))
     return lane^
 
 
 def _lane_68() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.fn-causal-match.replace-ratio2"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 3
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.fn-causal-match.replace-ratio2"), VERIFY_KIND_ESTIMATOR, String(""), False, 3, 0)
     lane.estimator = String("NearestNeighborMatch")
     lane.fit_method = String("")
-    lane.keys.append(String("replace"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_BOOL, 1.0, String("")))
-    lane.keys.append(String("ratio"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(2), String("")))
+    _kb(lane.keys, lane.values, String("replace"), True)
+    _ki(lane.keys, lane.values, String("ratio"), 2)
     lane.call_method = String("match")
     lane.call_input = 1
-    lane.call_keys.append(String("treatment"))
-    lane.call_values.append(SchemaValue(_f64([0.0, 1.0, 0.0, 1.0, 0.0, 1.0, 0.0, 1.0, 0.0, 1.0, 0.0, 1.0])))
+    _kv(lane.call_keys, lane.call_values, String("treatment"), SchemaValue(_f64([0.0, 1.0, 0.0, 1.0, 0.0, 1.0, 0.0, 1.0, 0.0, 1.0, 0.0, 1.0])))
     return lane^
 
 
 def _lane_69() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.fn-causal-match.plain"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 3
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.fn-causal-match.plain"), VERIFY_KIND_ESTIMATOR, String(""), False, 3, 0)
     lane.estimator = String("NearestNeighborMatch")
     lane.fit_method = String("")
-    lane.keys.append(String("caliper"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_NONE, 0.0, String("")))
-    lane.keys.append(String("shuffle"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String("")))
+    _kn(lane.keys, lane.values, String("caliper"))
+    _kb(lane.keys, lane.values, String("shuffle"), False)
     lane.call_method = String("match")
     lane.call_input = 1
-    lane.call_keys.append(String("treatment"))
-    lane.call_values.append(SchemaValue(_f64([0.0, 1.0, 0.0, 1.0, 0.0, 1.0, 0.0, 1.0, 0.0, 1.0, 0.0, 1.0])))
+    _kv(lane.call_keys, lane.call_values, String("treatment"), SchemaValue(_f64([0.0, 1.0, 0.0, 1.0, 0.0, 1.0, 0.0, 1.0, 0.0, 1.0, 0.0, 1.0])))
     return lane^
 
 
 def _lane_70() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.fn-causal-uplift.xlearner-propensity"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.fn-causal-uplift.xlearner-propensity"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     var make_0 = VerifyMake(String("LogisticRegressionPropensityModel"))
-    make_0.keys.append(String("C"))
-    make_0.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 10.0, String("")))
+    _kf(make_0.keys, make_0.values, String("C"), 10.0)
     lane.makes.append(make_0^)
     lane.estimator = String("XLearner")
     lane.refs.append(VerifyRef(String("propensity_model"), False, _ints([0]), List[String]()))
-    lane.fit_keys.append(String("T"))
-    lane.fit_values.append(SchemaValue(_f64([0.0, 1.0, 0.0, 1.0, 0.0, 1.0, 0.0, 1.0, 0.0, 1.0, 0.0, 1.0])))
+    _kv(lane.fit_keys, lane.fit_values, String("T"), SchemaValue(_f64([0.0, 1.0, 0.0, 1.0, 0.0, 1.0, 0.0, 1.0, 0.0, 1.0, 0.0, 1.0])))
     return lane^
 
 
 def _lane_71() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.fn-geostat-fit.exponential-linear"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 3
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.fn-geostat-fit.exponential-linear"), VERIFY_KIND_ESTIMATOR, String(""), False, 3, 0)
     lane.estimator = String("VariogramModel")
-    lane.keys.append(String("model"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("exponential")))
-    lane.keys.append(String("loss"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("linear")))
+    _kt(lane.keys, lane.values, String("model"), String("exponential"))
+    _kt(lane.keys, lane.values, String("loss"), String("linear"))
     lane.roundtrip = True
     return lane^
 
 
 def _lane_72() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.fn-geostat-fit.gaussian-weighted"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 3
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.fn-geostat-fit.gaussian-weighted"), VERIFY_KIND_ESTIMATOR, String(""), False, 3, 0)
     lane.estimator = String("VariogramModel")
-    lane.keys.append(String("model"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("gaussian")))
-    lane.keys.append(String("weight"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_BOOL, 1.0, String("")))
+    _kt(lane.keys, lane.values, String("model"), String("gaussian"))
+    _kb(lane.keys, lane.values, String("weight"), True)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_73() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.fn-geostat-fit.matern"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 3
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.fn-geostat-fit.matern"), VERIFY_KIND_ESTIMATOR, String(""), False, 3, 0)
     lane.estimator = String("VariogramModel")
-    lane.keys.append(String("model"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("matern")))
-    lane.keys.append(String("nu"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 2.5, String("")))
+    _kt(lane.keys, lane.values, String("model"), String("matern"))
+    _kf(lane.keys, lane.values, String("nu"), 2.5)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_74() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.fn-geostat-fit.nugget"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 3
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.fn-geostat-fit.nugget"), VERIFY_KIND_ESTIMATOR, String(""), False, 3, 0)
     lane.estimator = String("VariogramModel")
-    lane.keys.append(String("model"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("nugget")))
+    _kt(lane.keys, lane.values, String("model"), String("nugget"))
     lane.roundtrip = True
     return lane^
 
 
 def _lane_75() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.fn-geostat-fit.unfitted"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 3
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.fn-geostat-fit.unfitted"), VERIFY_KIND_ESTIMATOR, String(""), False, 3, 0)
     lane.estimator = String("VariogramModel")
     lane.fit_method = String("")
-    lane.keys.append(String("model"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("spherical")))
-    lane.keys.append(String("psill"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.75, String("")))
-    lane.keys.append(String("range"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 2.5, String("")))
-    lane.keys.append(String("nugget"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.125, String("")))
+    _kt(lane.keys, lane.values, String("model"), String("spherical"))
+    _kf(lane.keys, lane.values, String("psill"), 0.75)
+    _kf(lane.keys, lane.values, String("range"), 2.5)
+    _kf(lane.keys, lane.values, String("nugget"), 0.125)
     var call_0 = VerifyCall(String("variogram"))
     call_0.arrays.append(VerifyArray(String("X"), 0, _shape([Int64(6), Int64(1)]), verify_hex_bytes(String("000000000000003f0000803f000000400000804000000041"))))
     call_0.digest = True
@@ -1236,249 +904,156 @@ def _lane_75() raises -> VerifyLane:
 
 
 def _lane_76() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.fn-geostat-kriging.ok-grid"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 7
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.fn-geostat-kriging.ok-grid"), VERIFY_KIND_ESTIMATOR, String(""), False, 7, 0)
     lane.estimator = String("OrdinaryKriging")
-    lane.keys.append(String("x"))
-    lane.values.append(SchemaValue(_f64([0.0, 1.0, 2.0, 3.0, 0.0, 1.0, 2.0, 3.0, 0.0, 1.0, 2.0, 3.0])))
-    lane.keys.append(String("y"))
-    lane.values.append(SchemaValue(_f64([0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 1.0, 2.0, 2.0, 2.0, 2.0])))
-    lane.keys.append(String("z"))
-    lane.values.append(SchemaValue(_f64([0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0])))
-    lane.keys.append(String("variogram_model"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("spherical")))
-    lane.keys.append(String("nlags"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(8), String("")))
+    _kv(lane.keys, lane.values, String("x"), SchemaValue(_f64([0.0, 1.0, 2.0, 3.0, 0.0, 1.0, 2.0, 3.0, 0.0, 1.0, 2.0, 3.0])))
+    _kv(lane.keys, lane.values, String("y"), SchemaValue(_f64([0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 1.0, 2.0, 2.0, 2.0, 2.0])))
+    _kv(lane.keys, lane.values, String("z"), SchemaValue(_f64([0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0])))
+    _kt(lane.keys, lane.values, String("variogram_model"), String("spherical"))
+    _ki(lane.keys, lane.values, String("nlags"), 8)
     lane.call_method = String("execute")
     lane.call_input = 0
-    lane.call_keys.append(String("style"))
-    lane.call_values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("grid")))
-    lane.call_keys.append(String("xpoints"))
-    lane.call_values.append(SchemaValue(_f64([0.0, 1.5, 3.0])))
-    lane.call_keys.append(String("ypoints"))
-    lane.call_values.append(SchemaValue(_f64([0.0, 1.0, 2.0])))
+    _kt(lane.call_keys, lane.call_values, String("style"), String("grid"))
+    _kv(lane.call_keys, lane.call_values, String("xpoints"), SchemaValue(_f64([0.0, 1.5, 3.0])))
+    _kv(lane.call_keys, lane.call_values, String("ypoints"), SchemaValue(_f64([0.0, 1.0, 2.0])))
     lane.roundtrip = True
     return lane^
 
 
 def _lane_77() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.fn-geostat-kriging.ok-aniso"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 7
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.fn-geostat-kriging.ok-aniso"), VERIFY_KIND_ESTIMATOR, String(""), False, 7, 0)
     lane.estimator = String("OrdinaryKriging")
-    lane.keys.append(String("x"))
-    lane.values.append(SchemaValue(_f64([0.0, 1.0, 2.0, 3.0, 0.0, 1.0, 2.0, 3.0, 0.0, 1.0, 2.0, 3.0])))
-    lane.keys.append(String("y"))
-    lane.values.append(SchemaValue(_f64([0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 1.0, 2.0, 2.0, 2.0, 2.0])))
-    lane.keys.append(String("z"))
-    lane.values.append(SchemaValue(_f64([0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0])))
-    lane.keys.append(String("variogram_model"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("exponential")))
-    lane.keys.append(String("variogram_parameters"))
-    lane.values.append(SchemaValue(_f64([1.0, 4.0, 0.05])))
-    lane.keys.append(String("anisotropy_scaling"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 2.0, String("")))
-    lane.keys.append(String("anisotropy_angle"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 30.0, String("")))
+    _kv(lane.keys, lane.values, String("x"), SchemaValue(_f64([0.0, 1.0, 2.0, 3.0, 0.0, 1.0, 2.0, 3.0, 0.0, 1.0, 2.0, 3.0])))
+    _kv(lane.keys, lane.values, String("y"), SchemaValue(_f64([0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 1.0, 2.0, 2.0, 2.0, 2.0])))
+    _kv(lane.keys, lane.values, String("z"), SchemaValue(_f64([0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0])))
+    _kt(lane.keys, lane.values, String("variogram_model"), String("exponential"))
+    _kv(lane.keys, lane.values, String("variogram_parameters"), SchemaValue(_f64([1.0, 4.0, 0.05])))
+    _kf(lane.keys, lane.values, String("anisotropy_scaling"), 2.0)
+    _kf(lane.keys, lane.values, String("anisotropy_angle"), 30.0)
     lane.call_method = String("execute")
     lane.call_input = 0
-    lane.call_keys.append(String("style"))
-    lane.call_values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("points")))
-    lane.call_keys.append(String("xpoints"))
-    lane.call_values.append(SchemaValue(_f64([0.5, 1.75, 2.4, 2.9])))
-    lane.call_keys.append(String("ypoints"))
-    lane.call_values.append(SchemaValue(_f64([0.3, 1.6, 0.8, 1.9])))
+    _kt(lane.call_keys, lane.call_values, String("style"), String("points"))
+    _kv(lane.call_keys, lane.call_values, String("xpoints"), SchemaValue(_f64([0.5, 1.75, 2.4, 2.9])))
+    _kv(lane.call_keys, lane.call_values, String("ypoints"), SchemaValue(_f64([0.3, 1.6, 0.8, 1.9])))
     lane.roundtrip = True
     return lane^
 
 
 def _lane_78() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.fn-geostat-kriging.sk-matern"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 7
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.fn-geostat-kriging.sk-matern"), VERIFY_KIND_ESTIMATOR, String(""), False, 7, 0)
     lane.estimator = String("SimpleKriging")
-    lane.keys.append(String("x"))
-    lane.values.append(SchemaValue(_f64([0.0, 1.0, 2.0, 3.0, 0.0, 1.0, 2.0, 3.0, 0.0, 1.0, 2.0, 3.0])))
-    lane.keys.append(String("y"))
-    lane.values.append(SchemaValue(_f64([0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 1.0, 2.0, 2.0, 2.0, 2.0])))
-    lane.keys.append(String("z"))
-    lane.values.append(SchemaValue(_f64([0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0])))
-    lane.keys.append(String("mean"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 2.0, String("")))
-    lane.keys.append(String("variogram_model"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("matern")))
-    lane.keys.append(String("variogram_parameters"))
-    lane.values.append(_dict_value(_texts([String("psill"), String("range"), String("nugget"), String("nu")]), _f64([1.0, 2.0, 0.1, 1.5]), _texts([String(""), String(""), String(""), String("")])))
+    _kv(lane.keys, lane.values, String("x"), SchemaValue(_f64([0.0, 1.0, 2.0, 3.0, 0.0, 1.0, 2.0, 3.0, 0.0, 1.0, 2.0, 3.0])))
+    _kv(lane.keys, lane.values, String("y"), SchemaValue(_f64([0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 1.0, 2.0, 2.0, 2.0, 2.0])))
+    _kv(lane.keys, lane.values, String("z"), SchemaValue(_f64([0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0])))
+    _kf(lane.keys, lane.values, String("mean"), 2.0)
+    _kt(lane.keys, lane.values, String("variogram_model"), String("matern"))
+    _kv(lane.keys, lane.values, String("variogram_parameters"), _dict_value(_texts([String("psill"), String("range"), String("nugget"), String("nu")]), _f64([1.0, 2.0, 0.1, 1.5]), _texts([String(""), String(""), String(""), String("")])))
     lane.call_method = String("execute")
     lane.call_input = 0
-    lane.call_keys.append(String("style"))
-    lane.call_values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("points")))
-    lane.call_keys.append(String("xpoints"))
-    lane.call_values.append(SchemaValue(_f64([0.5, 1.75, 2.4, 2.9])))
-    lane.call_keys.append(String("ypoints"))
-    lane.call_values.append(SchemaValue(_f64([0.3, 1.6, 0.8, 1.9])))
+    _kt(lane.call_keys, lane.call_values, String("style"), String("points"))
+    _kv(lane.call_keys, lane.call_values, String("xpoints"), SchemaValue(_f64([0.5, 1.75, 2.4, 2.9])))
+    _kv(lane.call_keys, lane.call_values, String("ypoints"), SchemaValue(_f64([0.3, 1.6, 0.8, 1.9])))
     lane.roundtrip = True
     return lane^
 
 
 def _lane_79() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.fn-geostat-kriging.uk-regional-linear"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 7
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.fn-geostat-kriging.uk-regional-linear"), VERIFY_KIND_ESTIMATOR, String(""), False, 7, 0)
     lane.estimator = String("UniversalKriging")
-    lane.keys.append(String("x"))
-    lane.values.append(SchemaValue(_f64([0.0, 1.0, 2.0, 3.0, 0.0, 1.0, 2.0, 3.0, 0.0, 1.0, 2.0, 3.0])))
-    lane.keys.append(String("y"))
-    lane.values.append(SchemaValue(_f64([0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 1.0, 2.0, 2.0, 2.0, 2.0])))
-    lane.keys.append(String("z"))
-    lane.values.append(SchemaValue(_f64([0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0])))
-    lane.keys.append(String("variogram_model"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("gaussian")))
-    lane.keys.append(String("variogram_parameters"))
-    lane.values.append(SchemaValue(_f64([0.5, 3.0, 0.05])))
-    lane.keys.append(String("drift_terms"))
-    lane.values.append(_texts_value(_texts([String("regional_linear")])))
+    _kv(lane.keys, lane.values, String("x"), SchemaValue(_f64([0.0, 1.0, 2.0, 3.0, 0.0, 1.0, 2.0, 3.0, 0.0, 1.0, 2.0, 3.0])))
+    _kv(lane.keys, lane.values, String("y"), SchemaValue(_f64([0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 1.0, 2.0, 2.0, 2.0, 2.0])))
+    _kv(lane.keys, lane.values, String("z"), SchemaValue(_f64([0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0])))
+    _kt(lane.keys, lane.values, String("variogram_model"), String("gaussian"))
+    _kv(lane.keys, lane.values, String("variogram_parameters"), SchemaValue(_f64([0.5, 3.0, 0.05])))
+    _kv(lane.keys, lane.values, String("drift_terms"), _texts_value(_texts([String("regional_linear")])))
     lane.call_method = String("execute")
     lane.call_input = 0
-    lane.call_keys.append(String("style"))
-    lane.call_values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("points")))
-    lane.call_keys.append(String("xpoints"))
-    lane.call_values.append(SchemaValue(_f64([0.5, 1.75, 2.4, 2.9])))
-    lane.call_keys.append(String("ypoints"))
-    lane.call_values.append(SchemaValue(_f64([0.3, 1.6, 0.8, 1.9])))
+    _kt(lane.call_keys, lane.call_values, String("style"), String("points"))
+    _kv(lane.call_keys, lane.call_values, String("xpoints"), SchemaValue(_f64([0.5, 1.75, 2.4, 2.9])))
+    _kv(lane.call_keys, lane.call_values, String("ypoints"), SchemaValue(_f64([0.3, 1.6, 0.8, 1.9])))
     lane.roundtrip = True
     return lane^
 
 
 def _lane_80() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.fn-geostat-kriging.ok3d"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.fn-geostat-kriging.ok3d"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("OrdinaryKriging3D")
-    lane.keys.append(String("x"))
-    lane.values.append(SchemaValue(_f64([0.0, 1.0, 2.0, 3.0, 0.0, 1.0, 2.0, 3.0, 0.0, 1.0, 2.0, 3.0])))
-    lane.keys.append(String("y"))
-    lane.values.append(SchemaValue(_f64([0.0, 0.0, 1.0, 1.0, 2.0, 2.0, 0.0, 0.0, 1.0, 1.0, 2.0, 2.0])))
-    lane.keys.append(String("z"))
-    lane.values.append(SchemaValue(_f64([0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0])))
-    lane.keys.append(String("val"))
-    lane.values.append(SchemaValue(_f64([0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0])))
-    lane.keys.append(String("variogram_parameters"))
-    lane.values.append(SchemaValue(_f64([1.0, 5.0, 0.05])))
+    _kv(lane.keys, lane.values, String("x"), SchemaValue(_f64([0.0, 1.0, 2.0, 3.0, 0.0, 1.0, 2.0, 3.0, 0.0, 1.0, 2.0, 3.0])))
+    _kv(lane.keys, lane.values, String("y"), SchemaValue(_f64([0.0, 0.0, 1.0, 1.0, 2.0, 2.0, 0.0, 0.0, 1.0, 1.0, 2.0, 2.0])))
+    _kv(lane.keys, lane.values, String("z"), SchemaValue(_f64([0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0])))
+    _kv(lane.keys, lane.values, String("val"), SchemaValue(_f64([0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0])))
+    _kv(lane.keys, lane.values, String("variogram_parameters"), SchemaValue(_f64([1.0, 5.0, 0.05])))
     lane.call_method = String("execute")
     lane.call_input = 0
-    lane.call_keys.append(String("style"))
-    lane.call_values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("points")))
-    lane.call_keys.append(String("xpoints"))
-    lane.call_values.append(SchemaValue(_f64([0.5, 1.75, 2.4, 2.9])))
-    lane.call_keys.append(String("ypoints"))
-    lane.call_values.append(SchemaValue(_f64([0.3, 1.6, 0.8, 1.9])))
-    lane.call_keys.append(String("zpoints"))
-    lane.call_values.append(SchemaValue(_f64([0.2, 0.5, 0.9, 0.1])))
+    _kt(lane.call_keys, lane.call_values, String("style"), String("points"))
+    _kv(lane.call_keys, lane.call_values, String("xpoints"), SchemaValue(_f64([0.5, 1.75, 2.4, 2.9])))
+    _kv(lane.call_keys, lane.call_values, String("ypoints"), SchemaValue(_f64([0.3, 1.6, 0.8, 1.9])))
+    _kv(lane.call_keys, lane.call_values, String("zpoints"), SchemaValue(_f64([0.2, 0.5, 0.9, 0.1])))
     lane.roundtrip = True
     return lane^
 
 
 def _lane_81() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.fn-geostat-local.ok"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 7
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.fn-geostat-local.ok"), VERIFY_KIND_ESTIMATOR, String(""), False, 7, 0)
     lane.estimator = String("OrdinaryKriging")
-    lane.keys.append(String("x"))
-    lane.values.append(SchemaValue(_f64([0.0, 1.0, 2.0, 3.0, 0.0, 1.0, 2.0, 3.0, 0.0, 1.0, 2.0, 3.0])))
-    lane.keys.append(String("y"))
-    lane.values.append(SchemaValue(_f64([0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 1.0, 2.0, 2.0, 2.0, 2.0])))
-    lane.keys.append(String("z"))
-    lane.values.append(SchemaValue(_f64([0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0])))
-    lane.keys.append(String("variogram_model"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("spherical")))
-    lane.keys.append(String("variogram_parameters"))
-    lane.values.append(SchemaValue(_f64([1.0, 3.0, 0.1])))
+    _kv(lane.keys, lane.values, String("x"), SchemaValue(_f64([0.0, 1.0, 2.0, 3.0, 0.0, 1.0, 2.0, 3.0, 0.0, 1.0, 2.0, 3.0])))
+    _kv(lane.keys, lane.values, String("y"), SchemaValue(_f64([0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 1.0, 2.0, 2.0, 2.0, 2.0])))
+    _kv(lane.keys, lane.values, String("z"), SchemaValue(_f64([0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0])))
+    _kt(lane.keys, lane.values, String("variogram_model"), String("spherical"))
+    _kv(lane.keys, lane.values, String("variogram_parameters"), SchemaValue(_f64([1.0, 3.0, 0.1])))
     lane.call_method = String("execute")
     lane.call_input = 0
-    lane.call_keys.append(String("style"))
-    lane.call_values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("points")))
-    lane.call_keys.append(String("xpoints"))
-    lane.call_values.append(SchemaValue(_f64([0.5, 1.75, 2.4, 2.9])))
-    lane.call_keys.append(String("ypoints"))
-    lane.call_values.append(SchemaValue(_f64([0.3, 1.6, 0.8, 1.9])))
-    lane.call_keys.append(String("n_closest_points"))
-    lane.call_values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(5), String("")))
+    _kt(lane.call_keys, lane.call_values, String("style"), String("points"))
+    _kv(lane.call_keys, lane.call_values, String("xpoints"), SchemaValue(_f64([0.5, 1.75, 2.4, 2.9])))
+    _kv(lane.call_keys, lane.call_values, String("ypoints"), SchemaValue(_f64([0.3, 1.6, 0.8, 1.9])))
+    _ki(lane.call_keys, lane.call_values, String("n_closest_points"), 5)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_82() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.fn-geostat-local.sk"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 7
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.fn-geostat-local.sk"), VERIFY_KIND_ESTIMATOR, String(""), False, 7, 0)
     lane.estimator = String("SimpleKriging")
-    lane.keys.append(String("x"))
-    lane.values.append(SchemaValue(_f64([0.0, 1.0, 2.0, 3.0, 0.0, 1.0, 2.0, 3.0, 0.0, 1.0, 2.0, 3.0])))
-    lane.keys.append(String("y"))
-    lane.values.append(SchemaValue(_f64([0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 1.0, 2.0, 2.0, 2.0, 2.0])))
-    lane.keys.append(String("z"))
-    lane.values.append(SchemaValue(_f64([0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0])))
-    lane.keys.append(String("mean"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 2.0, String("")))
-    lane.keys.append(String("variogram_model"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("exponential")))
-    lane.keys.append(String("variogram_parameters"))
-    lane.values.append(SchemaValue(_f64([1.0, 3.0, 0.1])))
+    _kv(lane.keys, lane.values, String("x"), SchemaValue(_f64([0.0, 1.0, 2.0, 3.0, 0.0, 1.0, 2.0, 3.0, 0.0, 1.0, 2.0, 3.0])))
+    _kv(lane.keys, lane.values, String("y"), SchemaValue(_f64([0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 1.0, 2.0, 2.0, 2.0, 2.0])))
+    _kv(lane.keys, lane.values, String("z"), SchemaValue(_f64([0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0])))
+    _kf(lane.keys, lane.values, String("mean"), 2.0)
+    _kt(lane.keys, lane.values, String("variogram_model"), String("exponential"))
+    _kv(lane.keys, lane.values, String("variogram_parameters"), SchemaValue(_f64([1.0, 3.0, 0.1])))
     lane.call_method = String("execute")
     lane.call_input = 0
-    lane.call_keys.append(String("style"))
-    lane.call_values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("points")))
-    lane.call_keys.append(String("xpoints"))
-    lane.call_values.append(SchemaValue(_f64([0.5, 1.75, 2.4, 2.9])))
-    lane.call_keys.append(String("ypoints"))
-    lane.call_values.append(SchemaValue(_f64([0.3, 1.6, 0.8, 1.9])))
-    lane.call_keys.append(String("n_closest_points"))
-    lane.call_values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(5), String("")))
+    _kt(lane.call_keys, lane.call_values, String("style"), String("points"))
+    _kv(lane.call_keys, lane.call_values, String("xpoints"), SchemaValue(_f64([0.5, 1.75, 2.4, 2.9])))
+    _kv(lane.call_keys, lane.call_values, String("ypoints"), SchemaValue(_f64([0.3, 1.6, 0.8, 1.9])))
+    _ki(lane.call_keys, lane.call_values, String("n_closest_points"), 5)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_83() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.fn-geostat-local.ok3d"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.fn-geostat-local.ok3d"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("OrdinaryKriging3D")
-    lane.keys.append(String("x"))
-    lane.values.append(SchemaValue(_f64([0.0, 1.0, 2.0, 3.0, 0.0, 1.0, 2.0, 3.0, 0.0, 1.0, 2.0, 3.0])))
-    lane.keys.append(String("y"))
-    lane.values.append(SchemaValue(_f64([0.0, 0.0, 1.0, 1.0, 2.0, 2.0, 0.0, 0.0, 1.0, 1.0, 2.0, 2.0])))
-    lane.keys.append(String("z"))
-    lane.values.append(SchemaValue(_f64([0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0])))
-    lane.keys.append(String("val"))
-    lane.values.append(SchemaValue(_f64([0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0])))
-    lane.keys.append(String("variogram_parameters"))
-    lane.values.append(SchemaValue(_f64([1.0, 3.0, 0.1])))
+    _kv(lane.keys, lane.values, String("x"), SchemaValue(_f64([0.0, 1.0, 2.0, 3.0, 0.0, 1.0, 2.0, 3.0, 0.0, 1.0, 2.0, 3.0])))
+    _kv(lane.keys, lane.values, String("y"), SchemaValue(_f64([0.0, 0.0, 1.0, 1.0, 2.0, 2.0, 0.0, 0.0, 1.0, 1.0, 2.0, 2.0])))
+    _kv(lane.keys, lane.values, String("z"), SchemaValue(_f64([0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0])))
+    _kv(lane.keys, lane.values, String("val"), SchemaValue(_f64([0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0])))
+    _kv(lane.keys, lane.values, String("variogram_parameters"), SchemaValue(_f64([1.0, 3.0, 0.1])))
     lane.call_method = String("execute")
     lane.call_input = 0
-    lane.call_keys.append(String("style"))
-    lane.call_values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("points")))
-    lane.call_keys.append(String("xpoints"))
-    lane.call_values.append(SchemaValue(_f64([0.5, 1.75, 2.4, 2.9])))
-    lane.call_keys.append(String("ypoints"))
-    lane.call_values.append(SchemaValue(_f64([0.3, 1.6, 0.8, 1.9])))
-    lane.call_keys.append(String("zpoints"))
-    lane.call_values.append(SchemaValue(_f64([0.2, 0.5, 0.9, 0.1])))
-    lane.call_keys.append(String("n_closest_points"))
-    lane.call_values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(5), String("")))
+    _kt(lane.call_keys, lane.call_values, String("style"), String("points"))
+    _kv(lane.call_keys, lane.call_values, String("xpoints"), SchemaValue(_f64([0.5, 1.75, 2.4, 2.9])))
+    _kv(lane.call_keys, lane.call_values, String("ypoints"), SchemaValue(_f64([0.3, 1.6, 0.8, 1.9])))
+    _kv(lane.call_keys, lane.call_values, String("zpoints"), SchemaValue(_f64([0.2, 0.5, 0.9, 0.1])))
+    _ki(lane.call_keys, lane.call_values, String("n_closest_points"), 5)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_84() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.fn-mcrisk-copula.gauss-logpdf"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.fn-mcrisk-copula.gauss-logpdf"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("GaussianCopula")
     lane.fit_method = String("")
-    lane.keys.append(String("corr"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.6, String("")))
+    _kf(lane.keys, lane.values, String("corr"), 0.6)
     var call_0 = VerifyCall(String("logpdf"))
     call_0.arrays.append(VerifyArray(String("X"), 0, _shape([Int64(6), Int64(2)]), verify_hex_bytes(String("8fc2f53de17a543fd7a3f03e5c8f023fc3f5683f295c8f3d9a99993eec51b83ec3f5283fa4703d3fcdcc4c3dae47613e"))))
     call_0.digest = True
@@ -1489,17 +1064,12 @@ def _lane_84() raises -> VerifyLane:
 
 
 def _lane_85() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.fn-mcrisk-copula.t3-logpdf"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.fn-mcrisk-copula.t3-logpdf"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("StudentTCopula")
     lane.fit_method = String("")
-    lane.keys.append(String("corr"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_ARRAY, _f64([1.0, 0.5, 0.2, 0.5, 1.0, 0.3, 0.2, 0.3, 1.0]), 3, List[String]()))
-    lane.keys.append(String("df"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 5.0, String("")))
-    lane.keys.append(String("k_dim"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
+    _kv(lane.keys, lane.values, String("corr"), SchemaValue(SCHEMA_VALUE_ARRAY, _f64([1.0, 0.5, 0.2, 0.5, 1.0, 0.3, 0.2, 0.3, 1.0]), 3, List[String]()))
+    _kf(lane.keys, lane.values, String("df"), 5.0)
+    _ki(lane.keys, lane.values, String("k_dim"), 3)
     var call_0 = VerifyCall(String("logpdf"))
     call_0.arrays.append(VerifyArray(String("X"), 0, _shape([Int64(6), Int64(3)]), verify_hex_bytes(String("8fc2f53de17a543fd7a3f03e5c8f023fc3f5683f295c8f3d9a99993eec51b83ec3f5283fa4703d3fcdcc4c3dae47613ee17a143f85ebd13e3333733f713d8a3eae47213f295c0f3e"))))
     call_0.digest = True
@@ -1510,15 +1080,11 @@ def _lane_85() raises -> VerifyLane:
 
 
 def _lane_86() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.fn-mcrisk-copula.clayton3-pdf"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.fn-mcrisk-copula.clayton3-pdf"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("ClaytonCopula")
     lane.fit_method = String("")
-    lane.keys.append(String("theta"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 2.0, String("")))
-    lane.keys.append(String("k_dim"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
+    _kf(lane.keys, lane.values, String("theta"), 2.0)
+    _ki(lane.keys, lane.values, String("k_dim"), 3)
     var call_0 = VerifyCall(String("pdf"))
     call_0.arrays.append(VerifyArray(String("X"), 0, _shape([Int64(6), Int64(3)]), verify_hex_bytes(String("8fc2f53de17a543fd7a3f03e5c8f023fc3f5683f295c8f3d9a99993eec51b83ec3f5283fa4703d3fcdcc4c3dae47613ee17a143f85ebd13e3333733f713d8a3eae47213f295c0f3e"))))
     call_0.digest = True
@@ -1529,15 +1095,11 @@ def _lane_86() raises -> VerifyLane:
 
 
 def _lane_87() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.fn-mcrisk-copula.clayton3-cdf"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.fn-mcrisk-copula.clayton3-cdf"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("ClaytonCopula")
     lane.fit_method = String("")
-    lane.keys.append(String("theta"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 2.0, String("")))
-    lane.keys.append(String("k_dim"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
+    _kf(lane.keys, lane.values, String("theta"), 2.0)
+    _ki(lane.keys, lane.values, String("k_dim"), 3)
     var call_0 = VerifyCall(String("cdf"))
     call_0.arrays.append(VerifyArray(String("X"), 0, _shape([Int64(6), Int64(3)]), verify_hex_bytes(String("8fc2f53de17a543fd7a3f03e5c8f023fc3f5683f295c8f3d9a99993eec51b83ec3f5283fa4703d3fcdcc4c3dae47613ee17a143f85ebd13e3333733f713d8a3eae47213f295c0f3e"))))
     call_0.digest = True
@@ -1548,13 +1110,10 @@ def _lane_87() raises -> VerifyLane:
 
 
 def _lane_88() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.fn-mcrisk-copula.gumbel-logpdf"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.fn-mcrisk-copula.gumbel-logpdf"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("GumbelCopula")
     lane.fit_method = String("")
-    lane.keys.append(String("theta"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 1.8, String("")))
+    _kf(lane.keys, lane.values, String("theta"), 1.8)
     var call_0 = VerifyCall(String("logpdf"))
     call_0.arrays.append(VerifyArray(String("X"), 0, _shape([Int64(6), Int64(2)]), verify_hex_bytes(String("8fc2f53de17a543fd7a3f03e5c8f023fc3f5683f295c8f3d9a99993eec51b83ec3f5283fa4703d3fcdcc4c3dae47613e"))))
     call_0.digest = True
@@ -1565,13 +1124,10 @@ def _lane_88() raises -> VerifyLane:
 
 
 def _lane_89() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.fn-mcrisk-copula.gumbel-cdf"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.fn-mcrisk-copula.gumbel-cdf"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("GumbelCopula")
     lane.fit_method = String("")
-    lane.keys.append(String("theta"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 1.8, String("")))
+    _kf(lane.keys, lane.values, String("theta"), 1.8)
     var call_0 = VerifyCall(String("cdf"))
     call_0.arrays.append(VerifyArray(String("X"), 0, _shape([Int64(6), Int64(2)]), verify_hex_bytes(String("8fc2f53de17a543fd7a3f03e5c8f023fc3f5683f295c8f3d9a99993eec51b83ec3f5283fa4703d3fcdcc4c3dae47613e"))))
     call_0.digest = True
@@ -1582,13 +1138,10 @@ def _lane_89() raises -> VerifyLane:
 
 
 def _lane_90() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.fn-mcrisk-copula.frank-logpdf"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.fn-mcrisk-copula.frank-logpdf"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("FrankCopula")
     lane.fit_method = String("")
-    lane.keys.append(String("theta"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 4.0, String("")))
+    _kf(lane.keys, lane.values, String("theta"), 4.0)
     var call_0 = VerifyCall(String("logpdf"))
     call_0.arrays.append(VerifyArray(String("X"), 0, _shape([Int64(6), Int64(2)]), verify_hex_bytes(String("8fc2f53de17a543fd7a3f03e5c8f023fc3f5683f295c8f3d9a99993eec51b83ec3f5283fa4703d3fcdcc4c3dae47613e"))))
     call_0.digest = True
@@ -1599,13 +1152,10 @@ def _lane_90() raises -> VerifyLane:
 
 
 def _lane_91() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.fn-mcrisk-copula.frank-cdf"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.fn-mcrisk-copula.frank-cdf"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("FrankCopula")
     lane.fit_method = String("")
-    lane.keys.append(String("theta"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 4.0, String("")))
+    _kf(lane.keys, lane.values, String("theta"), 4.0)
     var call_0 = VerifyCall(String("cdf"))
     call_0.arrays.append(VerifyArray(String("X"), 0, _shape([Int64(6), Int64(2)]), verify_hex_bytes(String("8fc2f53de17a543fd7a3f03e5c8f023fc3f5683f295c8f3d9a99993eec51b83ec3f5283fa4703d3fcdcc4c3dae47613e"))))
     call_0.digest = True
@@ -1616,214 +1166,145 @@ def _lane_91() raises -> VerifyLane:
 
 
 def _lane_92() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.fn-mixed-gee.bin-exch"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.fn-mixed-gee.bin-exch"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     var make_0 = VerifyMake(String("Binomial"))
     lane.makes.append(make_0^)
     var make_1 = VerifyMake(String("Exchangeable"))
     lane.makes.append(make_1^)
     lane.estimator = String("GEE")
-    lane.keys.append(String("endog"))
-    lane.values.append(SchemaValue(_f64([0.0, 0.0, 1.0, 0.0, 1.0, 1.0, 0.0, 1.0, 1.0, 0.0, 0.0, 1.0])))
-    lane.keys.append(String("exog"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_ARRAY, _f64([1.0, 0.0, 1.0, 1.0, 1.0, 2.0, 1.0, 0.0, 1.0, 1.0, 1.0, 2.0, 1.0, 0.0, 1.0, 1.0, 1.0, 2.0, 1.0, 0.0, 1.0, 1.0, 1.0, 2.0]), 2, List[String]()))
-    lane.keys.append(String("groups"))
-    lane.values.append(SchemaValue(_f64([0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 2.0, 2.0, 2.0, 3.0, 3.0, 3.0])))
+    _kv(lane.keys, lane.values, String("endog"), SchemaValue(_f64([0.0, 0.0, 1.0, 0.0, 1.0, 1.0, 0.0, 1.0, 1.0, 0.0, 0.0, 1.0])))
+    _kv(lane.keys, lane.values, String("exog"), SchemaValue(SCHEMA_VALUE_ARRAY, _f64([1.0, 0.0, 1.0, 1.0, 1.0, 2.0, 1.0, 0.0, 1.0, 1.0, 1.0, 2.0, 1.0, 0.0, 1.0, 1.0, 1.0, 2.0, 1.0, 0.0, 1.0, 1.0, 1.0, 2.0]), 2, List[String]()))
+    _kv(lane.keys, lane.values, String("groups"), SchemaValue(_f64([0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 2.0, 2.0, 2.0, 3.0, 3.0, 3.0])))
     lane.refs.append(VerifyRef(String("family"), False, _ints([0]), List[String]()))
     lane.refs.append(VerifyRef(String("cov_struct"), False, _ints([1]), List[String]()))
     return lane^
 
 
 def _lane_93() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.fn-mixed-gee.pois-ar1-exposure"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.fn-mixed-gee.pois-ar1-exposure"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     var make_0 = VerifyMake(String("Poisson"))
     lane.makes.append(make_0^)
     var make_1 = VerifyMake(String("Autoregressive"))
     lane.makes.append(make_1^)
     lane.estimator = String("GEE")
-    lane.keys.append(String("endog"))
-    lane.values.append(SchemaValue(_f64([1.0, 3.0, 5.0, 0.0, 3.0, 4.0, 1.0, 2.0, 6.0, 0.0, 3.0, 5.0])))
-    lane.keys.append(String("exog"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_ARRAY, _f64([1.0, 0.0, 1.0, 1.0, 1.0, 2.0, 1.0, 0.0, 1.0, 1.0, 1.0, 2.0, 1.0, 0.0, 1.0, 1.0, 1.0, 2.0, 1.0, 0.0, 1.0, 1.0, 1.0, 2.0]), 2, List[String]()))
-    lane.keys.append(String("groups"))
-    lane.values.append(SchemaValue(_f64([0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 2.0, 2.0, 2.0, 3.0, 3.0, 3.0])))
-    lane.keys.append(String("time"))
-    lane.values.append(SchemaValue(_f64([2.0, 1.0, 0.0, 2.0, 1.0, 0.0, 2.0, 1.0, 0.0, 2.0, 1.0, 0.0])))
-    lane.keys.append(String("exposure"))
-    lane.values.append(SchemaValue(_f64([1.0, 1.5, 2.25, 1.75, 1.0, 2.5, 1.25, 2.0, 1.5, 2.75, 1.0, 1.5])))
+    _kv(lane.keys, lane.values, String("endog"), SchemaValue(_f64([1.0, 3.0, 5.0, 0.0, 3.0, 4.0, 1.0, 2.0, 6.0, 0.0, 3.0, 5.0])))
+    _kv(lane.keys, lane.values, String("exog"), SchemaValue(SCHEMA_VALUE_ARRAY, _f64([1.0, 0.0, 1.0, 1.0, 1.0, 2.0, 1.0, 0.0, 1.0, 1.0, 1.0, 2.0, 1.0, 0.0, 1.0, 1.0, 1.0, 2.0, 1.0, 0.0, 1.0, 1.0, 1.0, 2.0]), 2, List[String]()))
+    _kv(lane.keys, lane.values, String("groups"), SchemaValue(_f64([0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 2.0, 2.0, 2.0, 3.0, 3.0, 3.0])))
+    _kv(lane.keys, lane.values, String("time"), SchemaValue(_f64([2.0, 1.0, 0.0, 2.0, 1.0, 0.0, 2.0, 1.0, 0.0, 2.0, 1.0, 0.0])))
+    _kv(lane.keys, lane.values, String("exposure"), SchemaValue(_f64([1.0, 1.5, 2.25, 1.75, 1.0, 2.5, 1.25, 2.0, 1.5, 2.75, 1.0, 1.5])))
     lane.refs.append(VerifyRef(String("family"), False, _ints([0]), List[String]()))
     lane.refs.append(VerifyRef(String("cov_struct"), False, _ints([1]), List[String]()))
-    lane.fit_keys.append(String("cov_type"))
-    lane.fit_values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("naive")))
+    _kt(lane.fit_keys, lane.fit_values, String("cov_type"), String("naive"))
     return lane^
 
 
 def _lane_94() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.fn-mixed-gee.ar1-time"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.fn-mixed-gee.ar1-time"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     var make_0 = VerifyMake(String("Autoregressive"))
     lane.makes.append(make_0^)
     lane.estimator = String("GEE")
-    lane.keys.append(String("endog"))
-    lane.values.append(SchemaValue(_f64([1.0, 2.9, 5.2, 0.8, 3.1, 4.9, 1.2, 3.0, 5.1, 0.9, 3.2, 5.0])))
-    lane.keys.append(String("exog"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_ARRAY, _f64([1.0, 0.0, 1.0, 1.0, 1.0, 2.0, 1.0, 0.0, 1.0, 1.0, 1.0, 2.0, 1.0, 0.0, 1.0, 1.0, 1.0, 2.0, 1.0, 0.0, 1.0, 1.0, 1.0, 2.0]), 2, List[String]()))
-    lane.keys.append(String("groups"))
-    lane.values.append(SchemaValue(_f64([0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 2.0, 2.0, 2.0, 3.0, 3.0, 3.0])))
-    lane.keys.append(String("time"))
-    lane.values.append(SchemaValue(_f64([2.0, 1.0, 0.0, 2.0, 1.0, 0.0, 2.0, 1.0, 0.0, 2.0, 1.0, 0.0])))
+    _kv(lane.keys, lane.values, String("endog"), SchemaValue(_f64([1.0, 2.9, 5.2, 0.8, 3.1, 4.9, 1.2, 3.0, 5.1, 0.9, 3.2, 5.0])))
+    _kv(lane.keys, lane.values, String("exog"), SchemaValue(SCHEMA_VALUE_ARRAY, _f64([1.0, 0.0, 1.0, 1.0, 1.0, 2.0, 1.0, 0.0, 1.0, 1.0, 1.0, 2.0, 1.0, 0.0, 1.0, 1.0, 1.0, 2.0, 1.0, 0.0, 1.0, 1.0, 1.0, 2.0]), 2, List[String]()))
+    _kv(lane.keys, lane.values, String("groups"), SchemaValue(_f64([0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 2.0, 2.0, 2.0, 3.0, 3.0, 3.0])))
+    _kv(lane.keys, lane.values, String("time"), SchemaValue(_f64([2.0, 1.0, 0.0, 2.0, 1.0, 0.0, 2.0, 1.0, 0.0, 2.0, 1.0, 0.0])))
     lane.refs.append(VerifyRef(String("cov_struct"), False, _ints([0]), List[String]()))
     return lane^
 
 
 def _lane_95() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.fn-mixed-gee.fixed-dependence"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.fn-mixed-gee.fixed-dependence"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     var make_0 = VerifyMake(String("Exchangeable"))
     lane.makes.append(make_0^)
     lane.estimator = String("GEE")
-    lane.keys.append(String("endog"))
-    lane.values.append(SchemaValue(_f64([1.0, 2.9, 5.2, 0.8, 3.1, 4.9, 1.2, 3.0, 5.1, 0.9, 3.2, 5.0])))
-    lane.keys.append(String("exog"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_ARRAY, _f64([1.0, 0.0, 1.0, 1.0, 1.0, 2.0, 1.0, 0.0, 1.0, 1.0, 1.0, 2.0, 1.0, 0.0, 1.0, 1.0, 1.0, 2.0, 1.0, 0.0, 1.0, 1.0, 1.0, 2.0]), 2, List[String]()))
-    lane.keys.append(String("groups"))
-    lane.values.append(SchemaValue(_f64([0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 2.0, 2.0, 2.0, 3.0, 3.0, 3.0])))
-    lane.keys.append(String("update_dep"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String("")))
+    _kv(lane.keys, lane.values, String("endog"), SchemaValue(_f64([1.0, 2.9, 5.2, 0.8, 3.1, 4.9, 1.2, 3.0, 5.1, 0.9, 3.2, 5.0])))
+    _kv(lane.keys, lane.values, String("exog"), SchemaValue(SCHEMA_VALUE_ARRAY, _f64([1.0, 0.0, 1.0, 1.0, 1.0, 2.0, 1.0, 0.0, 1.0, 1.0, 1.0, 2.0, 1.0, 0.0, 1.0, 1.0, 1.0, 2.0, 1.0, 0.0, 1.0, 1.0, 1.0, 2.0]), 2, List[String]()))
+    _kv(lane.keys, lane.values, String("groups"), SchemaValue(_f64([0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 2.0, 2.0, 2.0, 3.0, 3.0, 3.0])))
+    _kb(lane.keys, lane.values, String("update_dep"), False)
     lane.refs.append(VerifyRef(String("cov_struct"), False, _ints([0]), List[String]()))
-    lane.fit_keys.append(String("ddof_scale"))
-    lane.fit_values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(0), String("")))
+    _ki(lane.fit_keys, lane.fit_values, String("ddof_scale"), 0)
     return lane^
 
 
 def _lane_96() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.fn-mixed-gee.short"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.fn-mixed-gee.short"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     var make_0 = VerifyMake(String("Binomial"))
     lane.makes.append(make_0^)
     lane.estimator = String("GEE")
-    lane.keys.append(String("endog"))
-    lane.values.append(SchemaValue(_f64([0.0, 0.0, 1.0, 0.0, 1.0, 1.0, 0.0, 1.0, 1.0, 0.0, 0.0, 1.0])))
-    lane.keys.append(String("exog"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_ARRAY, _f64([1.0, 0.0, 1.0, 1.0, 1.0, 2.0, 1.0, 0.0, 1.0, 1.0, 1.0, 2.0, 1.0, 0.0, 1.0, 1.0, 1.0, 2.0, 1.0, 0.0, 1.0, 1.0, 1.0, 2.0]), 2, List[String]()))
-    lane.keys.append(String("groups"))
-    lane.values.append(SchemaValue(_f64([0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 2.0, 2.0, 2.0, 3.0, 3.0, 3.0])))
+    _kv(lane.keys, lane.values, String("endog"), SchemaValue(_f64([0.0, 0.0, 1.0, 0.0, 1.0, 1.0, 0.0, 1.0, 1.0, 0.0, 0.0, 1.0])))
+    _kv(lane.keys, lane.values, String("exog"), SchemaValue(SCHEMA_VALUE_ARRAY, _f64([1.0, 0.0, 1.0, 1.0, 1.0, 2.0, 1.0, 0.0, 1.0, 1.0, 1.0, 2.0, 1.0, 0.0, 1.0, 1.0, 1.0, 2.0, 1.0, 0.0, 1.0, 1.0, 1.0, 2.0]), 2, List[String]()))
+    _kv(lane.keys, lane.values, String("groups"), SchemaValue(_f64([0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 2.0, 2.0, 2.0, 3.0, 3.0, 3.0])))
     lane.refs.append(VerifyRef(String("family"), False, _ints([0]), List[String]()))
-    lane.fit_keys.append(String("maxiter"))
-    lane.fit_values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(2), String("")))
+    _ki(lane.fit_keys, lane.fit_values, String("maxiter"), 2)
     return lane^
 
 
 def _lane_97() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.fn-mixed-lmm.ml"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.fn-mixed-lmm.ml"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("MixedLM")
-    lane.keys.append(String("endog"))
-    lane.values.append(SchemaValue(_f64([1.3, 1.9, 2.4, 3.1, 0.8, 1.2, 1.9, 2.3, 1.1, 1.6, 2.2, 2.8])))
-    lane.keys.append(String("exog"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_ARRAY, _f64([1.0, 0.0, 1.0, 1.0, 1.0, 2.0, 1.0, 3.0, 1.0, 0.0, 1.0, 1.0, 1.0, 2.0, 1.0, 3.0, 1.0, 0.0, 1.0, 1.0, 1.0, 2.0, 1.0, 3.0]), 2, List[String]()))
-    lane.keys.append(String("groups"))
-    lane.values.append(SchemaValue(_f64([0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 1.0, 2.0, 2.0, 2.0, 2.0])))
-    lane.fit_keys.append(String("reml"))
-    lane.fit_values.append(SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String("")))
+    _kv(lane.keys, lane.values, String("endog"), SchemaValue(_f64([1.3, 1.9, 2.4, 3.1, 0.8, 1.2, 1.9, 2.3, 1.1, 1.6, 2.2, 2.8])))
+    _kv(lane.keys, lane.values, String("exog"), SchemaValue(SCHEMA_VALUE_ARRAY, _f64([1.0, 0.0, 1.0, 1.0, 1.0, 2.0, 1.0, 3.0, 1.0, 0.0, 1.0, 1.0, 1.0, 2.0, 1.0, 3.0, 1.0, 0.0, 1.0, 1.0, 1.0, 2.0, 1.0, 3.0]), 2, List[String]()))
+    _kv(lane.keys, lane.values, String("groups"), SchemaValue(_f64([0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 1.0, 2.0, 2.0, 2.0, 2.0])))
+    _kb(lane.fit_keys, lane.fit_values, String("reml"), False)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_98() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.fn-mixed-lmm.slope"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.fn-mixed-lmm.slope"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("MixedLM")
-    lane.keys.append(String("endog"))
-    lane.values.append(SchemaValue(_f64([1.3, 1.9, 2.4, 3.1, 0.8, 1.2, 1.9, 2.3, 1.1, 1.6, 2.2, 2.8])))
-    lane.keys.append(String("exog"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_ARRAY, _f64([1.0, 0.0, 1.0, 1.0, 1.0, 2.0, 1.0, 3.0, 1.0, 0.0, 1.0, 1.0, 1.0, 2.0, 1.0, 3.0, 1.0, 0.0, 1.0, 1.0, 1.0, 2.0, 1.0, 3.0]), 2, List[String]()))
-    lane.keys.append(String("groups"))
-    lane.values.append(SchemaValue(_f64([0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 1.0, 2.0, 2.0, 2.0, 2.0])))
-    lane.keys.append(String("exog_re"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_ARRAY, _f64([1.0, 0.0, 1.0, 1.0, 1.0, 2.0, 1.0, 3.0, 1.0, 0.0, 1.0, 1.0, 1.0, 2.0, 1.0, 3.0, 1.0, 0.0, 1.0, 1.0, 1.0, 2.0, 1.0, 3.0]), 2, List[String]()))
-    lane.fit_keys.append(String("maxiter"))
-    lane.fit_values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(60), String("")))
+    _kv(lane.keys, lane.values, String("endog"), SchemaValue(_f64([1.3, 1.9, 2.4, 3.1, 0.8, 1.2, 1.9, 2.3, 1.1, 1.6, 2.2, 2.8])))
+    _kv(lane.keys, lane.values, String("exog"), SchemaValue(SCHEMA_VALUE_ARRAY, _f64([1.0, 0.0, 1.0, 1.0, 1.0, 2.0, 1.0, 3.0, 1.0, 0.0, 1.0, 1.0, 1.0, 2.0, 1.0, 3.0, 1.0, 0.0, 1.0, 1.0, 1.0, 2.0, 1.0, 3.0]), 2, List[String]()))
+    _kv(lane.keys, lane.values, String("groups"), SchemaValue(_f64([0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 1.0, 2.0, 2.0, 2.0, 2.0])))
+    _kv(lane.keys, lane.values, String("exog_re"), SchemaValue(SCHEMA_VALUE_ARRAY, _f64([1.0, 0.0, 1.0, 1.0, 1.0, 2.0, 1.0, 3.0, 1.0, 0.0, 1.0, 1.0, 1.0, 2.0, 1.0, 3.0, 1.0, 0.0, 1.0, 1.0, 1.0, 2.0, 1.0, 3.0]), 2, List[String]()))
+    _ki(lane.fit_keys, lane.fit_values, String("maxiter"), 60)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_99() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.fn-mixed-glmm.poisson"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.fn-mixed-glmm.poisson"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("MixedGLM")
-    lane.keys.append(String("endog"))
-    lane.values.append(SchemaValue(_f64([1.0, 3.0, 5.0, 0.0, 3.0, 4.0, 1.0, 2.0, 6.0, 0.0, 3.0, 5.0])))
-    lane.keys.append(String("exog"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_ARRAY, _f64([1.0, 0.0, 1.0, 1.0, 1.0, 2.0, 1.0, 3.0, 1.0, 0.0, 1.0, 1.0, 1.0, 2.0, 1.0, 3.0, 1.0, 0.0, 1.0, 1.0, 1.0, 2.0, 1.0, 3.0]), 2, List[String]()))
-    lane.keys.append(String("groups"))
-    lane.values.append(SchemaValue(_f64([0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 1.0, 2.0, 2.0, 2.0, 2.0])))
-    lane.keys.append(String("family"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("poisson")))
-    lane.fit_keys.append(String("maxiter"))
-    lane.fit_values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(60), String("")))
+    _kv(lane.keys, lane.values, String("endog"), SchemaValue(_f64([1.0, 3.0, 5.0, 0.0, 3.0, 4.0, 1.0, 2.0, 6.0, 0.0, 3.0, 5.0])))
+    _kv(lane.keys, lane.values, String("exog"), SchemaValue(SCHEMA_VALUE_ARRAY, _f64([1.0, 0.0, 1.0, 1.0, 1.0, 2.0, 1.0, 3.0, 1.0, 0.0, 1.0, 1.0, 1.0, 2.0, 1.0, 3.0, 1.0, 0.0, 1.0, 1.0, 1.0, 2.0, 1.0, 3.0]), 2, List[String]()))
+    _kv(lane.keys, lane.values, String("groups"), SchemaValue(_f64([0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 1.0, 2.0, 2.0, 2.0, 2.0])))
+    _kt(lane.keys, lane.values, String("family"), String("poisson"))
+    _ki(lane.fit_keys, lane.fit_values, String("maxiter"), 60)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_100() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.fn-mixed-glmm.poisson-big"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.fn-mixed-glmm.poisson-big"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("MixedGLM")
-    lane.keys.append(String("endog"))
-    lane.values.append(SchemaValue(_f64([71.0, 73.0, 75.0, 70.0, 73.0, 74.0, 71.0, 72.0, 76.0, 70.0, 73.0, 75.0])))
-    lane.keys.append(String("exog"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_ARRAY, _f64([1.0, 0.0, 1.0, 1.0, 1.0, 2.0, 1.0, 3.0, 1.0, 0.0, 1.0, 1.0, 1.0, 2.0, 1.0, 3.0, 1.0, 0.0, 1.0, 1.0, 1.0, 2.0, 1.0, 3.0]), 2, List[String]()))
-    lane.keys.append(String("groups"))
-    lane.values.append(SchemaValue(_f64([0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 1.0, 2.0, 2.0, 2.0, 2.0])))
-    lane.keys.append(String("family"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("poisson")))
-    lane.fit_keys.append(String("maxiter"))
-    lane.fit_values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(60), String("")))
+    _kv(lane.keys, lane.values, String("endog"), SchemaValue(_f64([71.0, 73.0, 75.0, 70.0, 73.0, 74.0, 71.0, 72.0, 76.0, 70.0, 73.0, 75.0])))
+    _kv(lane.keys, lane.values, String("exog"), SchemaValue(SCHEMA_VALUE_ARRAY, _f64([1.0, 0.0, 1.0, 1.0, 1.0, 2.0, 1.0, 3.0, 1.0, 0.0, 1.0, 1.0, 1.0, 2.0, 1.0, 3.0, 1.0, 0.0, 1.0, 1.0, 1.0, 2.0, 1.0, 3.0]), 2, List[String]()))
+    _kv(lane.keys, lane.values, String("groups"), SchemaValue(_f64([0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 1.0, 2.0, 2.0, 2.0, 2.0])))
+    _kt(lane.keys, lane.values, String("family"), String("poisson"))
+    _ki(lane.fit_keys, lane.fit_values, String("maxiter"), 60)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_101() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.fn-mixedmodels-explicit.default"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.fn-mixedmodels-explicit.default"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("GEE")
-    lane.keys.append(String("endog"))
-    lane.values.append(SchemaValue(_f64([1.0, 2.9, 5.2, 0.8, 3.1, 4.9, 1.2, 3.0, 5.1, 0.9, 3.2, 5.0])))
-    lane.keys.append(String("exog"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_ARRAY, _f64([1.0, 0.0, 1.0, 1.0, 1.0, 2.0, 1.0, 0.0, 1.0, 1.0, 1.0, 2.0, 1.0, 0.0, 1.0, 1.0, 1.0, 2.0, 1.0, 0.0, 1.0, 1.0, 1.0, 2.0]), 2, List[String]()))
-    lane.keys.append(String("groups"))
-    lane.values.append(SchemaValue(_f64([0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 2.0, 2.0, 2.0, 3.0, 3.0, 3.0])))
+    _kv(lane.keys, lane.values, String("endog"), SchemaValue(_f64([1.0, 2.9, 5.2, 0.8, 3.1, 4.9, 1.2, 3.0, 5.1, 0.9, 3.2, 5.0])))
+    _kv(lane.keys, lane.values, String("exog"), SchemaValue(SCHEMA_VALUE_ARRAY, _f64([1.0, 0.0, 1.0, 1.0, 1.0, 2.0, 1.0, 0.0, 1.0, 1.0, 1.0, 2.0, 1.0, 0.0, 1.0, 1.0, 1.0, 2.0, 1.0, 0.0, 1.0, 1.0, 1.0, 2.0]), 2, List[String]()))
+    _kv(lane.keys, lane.values, String("groups"), SchemaValue(_f64([0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 2.0, 2.0, 2.0, 3.0, 3.0, 3.0])))
     lane.roundtrip = True
     return lane^
 
 
 def _lane_102() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.fn-mixedmodels-explicit.gauss-indep"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.fn-mixedmodels-explicit.gauss-indep"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     var make_0 = VerifyMake(String("Gaussian"))
     lane.makes.append(make_0^)
     var make_1 = VerifyMake(String("Independence"))
     lane.makes.append(make_1^)
     lane.estimator = String("GEE")
-    lane.keys.append(String("endog"))
-    lane.values.append(SchemaValue(_f64([1.0, 2.9, 5.2, 0.8, 3.1, 4.9, 1.2, 3.0, 5.1, 0.9, 3.2, 5.0])))
-    lane.keys.append(String("exog"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_ARRAY, _f64([1.0, 0.0, 1.0, 1.0, 1.0, 2.0, 1.0, 0.0, 1.0, 1.0, 1.0, 2.0, 1.0, 0.0, 1.0, 1.0, 1.0, 2.0, 1.0, 0.0, 1.0, 1.0, 1.0, 2.0]), 2, List[String]()))
-    lane.keys.append(String("groups"))
-    lane.values.append(SchemaValue(_f64([0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 2.0, 2.0, 2.0, 3.0, 3.0, 3.0])))
+    _kv(lane.keys, lane.values, String("endog"), SchemaValue(_f64([1.0, 2.9, 5.2, 0.8, 3.1, 4.9, 1.2, 3.0, 5.1, 0.9, 3.2, 5.0])))
+    _kv(lane.keys, lane.values, String("exog"), SchemaValue(SCHEMA_VALUE_ARRAY, _f64([1.0, 0.0, 1.0, 1.0, 1.0, 2.0, 1.0, 0.0, 1.0, 1.0, 1.0, 2.0, 1.0, 0.0, 1.0, 1.0, 1.0, 2.0, 1.0, 0.0, 1.0, 1.0, 1.0, 2.0]), 2, List[String]()))
+    _kv(lane.keys, lane.values, String("groups"), SchemaValue(_f64([0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 2.0, 2.0, 2.0, 3.0, 3.0, 3.0])))
     lane.refs.append(VerifyRef(String("family"), False, _ints([0]), List[String]()))
     lane.refs.append(VerifyRef(String("cov_struct"), False, _ints([1]), List[String]()))
     lane.same_as = String("identity.fn-mixedmodels-explicit.default")
@@ -1831,619 +1312,382 @@ def _lane_102() raises -> VerifyLane:
 
 
 def _lane_103() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.pmx-nlme-replicates.two"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 8
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.pmx-nlme-replicates.two"), VERIFY_KIND_ESTIMATOR, String(""), False, 8, 0)
     lane.estimator = String("NonlinearMixedEffects")
     lane.fit_method = String("")
-    lane.keys.append(String("theta"))
-    lane.values.append(SchemaValue(_f64([1.0, 2.0, 20.0])))
-    lane.keys.append(String("omega"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_ARRAY, _f64([0.09, 0.01, 0.0, 0.01, 0.04, 0.0, 0.0, 0.0, 0.04]), 3, List[String]()))
-    lane.keys.append(String("sigma"))
-    lane.values.append(SchemaValue(_f64([0.01, 0.02])))
-    lane.keys.append(String("max_iter"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(5), String("")))
-    lane.keys.append(String("model"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("one_compartment_oral")))
-    lane.keys.append(String("error"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("combined")))
+    _kv(lane.keys, lane.values, String("theta"), SchemaValue(_f64([1.0, 2.0, 20.0])))
+    _kv(lane.keys, lane.values, String("omega"), SchemaValue(SCHEMA_VALUE_ARRAY, _f64([0.09, 0.01, 0.0, 0.01, 0.04, 0.0, 0.0, 0.0, 0.04]), 3, List[String]()))
+    _kv(lane.keys, lane.values, String("sigma"), SchemaValue(_f64([0.01, 0.02])))
+    _ki(lane.keys, lane.values, String("max_iter"), 5)
+    _kt(lane.keys, lane.values, String("model"), String("one_compartment_oral"))
+    _kt(lane.keys, lane.values, String("error"), String("combined"))
     lane.call_method = String("simulate")
     lane.call_input = 1
-    lane.call_keys.append(String("AMT"))
-    lane.call_values.append(SchemaValue(SCHEMA_VALUE_ARRAY, _f64([100.0, 0.0, 0.0, 0.0, 0.0, 100.0, 0.0, 0.0, 0.0, 0.0, 100.0, 0.0, 0.0, 0.0, 0.0, 100.0, 0.0, 0.0, 0.0, 0.0, 100.0, 0.0, 0.0, 0.0, 0.0]), 0, List[String]()))
-    lane.call_keys.append(String("seed"))
-    lane.call_values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(17), String("")))
-    lane.call_keys.append(String("n_replicates"))
-    lane.call_values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(2), String("")))
+    _kv(lane.call_keys, lane.call_values, String("AMT"), SchemaValue(SCHEMA_VALUE_ARRAY, _f64([100.0, 0.0, 0.0, 0.0, 0.0, 100.0, 0.0, 0.0, 0.0, 0.0, 100.0, 0.0, 0.0, 0.0, 0.0, 100.0, 0.0, 0.0, 0.0, 0.0, 100.0, 0.0, 0.0, 0.0, 0.0]), 0, List[String]()))
+    _ki(lane.call_keys, lane.call_values, String("seed"), 17)
+    _ki(lane.call_keys, lane.call_values, String("n_replicates"), 2)
     return lane^
 
 
 def _lane_104() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.nlme.focei-addl"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 8
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.nlme.focei-addl"), VERIFY_KIND_ESTIMATOR, String(""), False, 8, 0)
     lane.estimator = String("NonlinearMixedEffects")
-    lane.keys.append(String("theta"))
-    lane.values.append(SchemaValue(_f64([2.0, 20.0])))
-    lane.keys.append(String("omega"))
-    lane.values.append(SchemaValue(_f64([0.09, 0.04])))
-    lane.keys.append(String("sigma"))
-    lane.values.append(SchemaValue(_f64([0.01])))
-    lane.keys.append(String("max_iter"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(2), String("")))
-    lane.keys.append(String("model"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("one_compartment")))
-    lane.keys.append(String("method"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("focei")))
-    lane.keys.append(String("error"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("proportional")))
-    lane.fit_keys.append(String("AMT"))
-    lane.fit_values.append(SchemaValue(SCHEMA_VALUE_ARRAY, _f64([100.0, 0.0, 0.0, 0.0, 0.0, 100.0, 0.0, 0.0, 0.0, 0.0, 100.0, 0.0, 0.0, 0.0, 0.0, 100.0, 0.0, 0.0, 0.0, 0.0, 100.0, 0.0, 0.0, 0.0, 0.0]), 0, List[String]()))
-    lane.fit_keys.append(String("ADDL"))
-    lane.fit_values.append(SchemaValue(SCHEMA_VALUE_ARRAY, _f64([1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0]), 0, List[String]()))
-    lane.fit_keys.append(String("II"))
-    lane.fit_values.append(SchemaValue(SCHEMA_VALUE_ARRAY, _f64([12.0, 0.0, 0.0, 0.0, 0.0, 12.0, 0.0, 0.0, 0.0, 0.0, 12.0, 0.0, 0.0, 0.0, 0.0, 12.0, 0.0, 0.0, 0.0, 0.0, 12.0, 0.0, 0.0, 0.0, 0.0]), 0, List[String]()))
+    _kv(lane.keys, lane.values, String("theta"), SchemaValue(_f64([2.0, 20.0])))
+    _kv(lane.keys, lane.values, String("omega"), SchemaValue(_f64([0.09, 0.04])))
+    _kv(lane.keys, lane.values, String("sigma"), SchemaValue(_f64([0.01])))
+    _ki(lane.keys, lane.values, String("max_iter"), 2)
+    _kt(lane.keys, lane.values, String("model"), String("one_compartment"))
+    _kt(lane.keys, lane.values, String("method"), String("focei"))
+    _kt(lane.keys, lane.values, String("error"), String("proportional"))
+    _kv(lane.fit_keys, lane.fit_values, String("AMT"), SchemaValue(SCHEMA_VALUE_ARRAY, _f64([100.0, 0.0, 0.0, 0.0, 0.0, 100.0, 0.0, 0.0, 0.0, 0.0, 100.0, 0.0, 0.0, 0.0, 0.0, 100.0, 0.0, 0.0, 0.0, 0.0, 100.0, 0.0, 0.0, 0.0, 0.0]), 0, List[String]()))
+    _kv(lane.fit_keys, lane.fit_values, String("ADDL"), SchemaValue(SCHEMA_VALUE_ARRAY, _f64([1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0]), 0, List[String]()))
+    _kv(lane.fit_keys, lane.fit_values, String("II"), SchemaValue(SCHEMA_VALUE_ARRAY, _f64([12.0, 0.0, 0.0, 0.0, 0.0, 12.0, 0.0, 0.0, 0.0, 0.0, 12.0, 0.0, 0.0, 0.0, 0.0, 12.0, 0.0, 0.0, 0.0, 0.0, 12.0, 0.0, 0.0, 0.0, 0.0]), 0, List[String]()))
     lane.roundtrip = True
     return lane^
 
 
 def _lane_105() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.nlme.foce-oral-ss"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 8
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.nlme.foce-oral-ss"), VERIFY_KIND_ESTIMATOR, String(""), False, 8, 0)
     lane.estimator = String("NonlinearMixedEffects")
-    lane.keys.append(String("theta"))
-    lane.values.append(SchemaValue(_f64([1.2, 2.0, 20.0])))
-    lane.keys.append(String("omega"))
-    lane.values.append(SchemaValue(_f64([0.1, 0.05, 0.05])))
-    lane.keys.append(String("sigma"))
-    lane.values.append(SchemaValue(_f64([0.01, 0.01])))
-    lane.keys.append(String("max_iter"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(2), String("")))
-    lane.keys.append(String("model"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("one_compartment_oral")))
-    lane.keys.append(String("method"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("foce")))
-    lane.keys.append(String("error"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("combined")))
-    lane.keys.append(String("covariance_matrix"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("S")))
-    lane.fit_keys.append(String("AMT"))
-    lane.fit_values.append(SchemaValue(SCHEMA_VALUE_ARRAY, _f64([100.0, 0.0, 0.0, 0.0, 0.0, 100.0, 0.0, 0.0, 0.0, 0.0, 100.0, 0.0, 0.0, 0.0, 0.0, 100.0, 0.0, 0.0, 0.0, 0.0, 100.0, 0.0, 0.0, 0.0, 0.0]), 0, List[String]()))
-    lane.fit_keys.append(String("SS"))
-    lane.fit_values.append(SchemaValue(SCHEMA_VALUE_ARRAY, _f64([1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0]), 0, List[String]()))
-    lane.fit_keys.append(String("II"))
-    lane.fit_values.append(SchemaValue(SCHEMA_VALUE_ARRAY, _f64([12.0, 0.0, 0.0, 0.0, 0.0, 12.0, 0.0, 0.0, 0.0, 0.0, 12.0, 0.0, 0.0, 0.0, 0.0, 12.0, 0.0, 0.0, 0.0, 0.0, 12.0, 0.0, 0.0, 0.0, 0.0]), 0, List[String]()))
-    lane.fit_keys.append(String("CMT"))
-    lane.fit_values.append(SchemaValue(SCHEMA_VALUE_ARRAY, _f64([1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0]), 0, List[String]()))
+    _kv(lane.keys, lane.values, String("theta"), SchemaValue(_f64([1.2, 2.0, 20.0])))
+    _kv(lane.keys, lane.values, String("omega"), SchemaValue(_f64([0.1, 0.05, 0.05])))
+    _kv(lane.keys, lane.values, String("sigma"), SchemaValue(_f64([0.01, 0.01])))
+    _ki(lane.keys, lane.values, String("max_iter"), 2)
+    _kt(lane.keys, lane.values, String("model"), String("one_compartment_oral"))
+    _kt(lane.keys, lane.values, String("method"), String("foce"))
+    _kt(lane.keys, lane.values, String("error"), String("combined"))
+    _kt(lane.keys, lane.values, String("covariance_matrix"), String("S"))
+    _kv(lane.fit_keys, lane.fit_values, String("AMT"), SchemaValue(SCHEMA_VALUE_ARRAY, _f64([100.0, 0.0, 0.0, 0.0, 0.0, 100.0, 0.0, 0.0, 0.0, 0.0, 100.0, 0.0, 0.0, 0.0, 0.0, 100.0, 0.0, 0.0, 0.0, 0.0, 100.0, 0.0, 0.0, 0.0, 0.0]), 0, List[String]()))
+    _kv(lane.fit_keys, lane.fit_values, String("SS"), SchemaValue(SCHEMA_VALUE_ARRAY, _f64([1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0]), 0, List[String]()))
+    _kv(lane.fit_keys, lane.fit_values, String("II"), SchemaValue(SCHEMA_VALUE_ARRAY, _f64([12.0, 0.0, 0.0, 0.0, 0.0, 12.0, 0.0, 0.0, 0.0, 0.0, 12.0, 0.0, 0.0, 0.0, 0.0, 12.0, 0.0, 0.0, 0.0, 0.0, 12.0, 0.0, 0.0, 0.0, 0.0]), 0, List[String]()))
+    _kv(lane.fit_keys, lane.fit_values, String("CMT"), SchemaValue(SCHEMA_VALUE_ARRAY, _f64([1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0]), 0, List[String]()))
     lane.roundtrip = True
     return lane^
 
 
 def _lane_106() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.nlme.fo-two-infusion"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 8
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.nlme.fo-two-infusion"), VERIFY_KIND_ESTIMATOR, String(""), False, 8, 0)
     lane.estimator = String("NonlinearMixedEffects")
-    lane.keys.append(String("theta"))
-    lane.values.append(SchemaValue(_f64([2.0, 10.0, 3.0, 30.0])))
-    lane.keys.append(String("omega"))
-    lane.values.append(SchemaValue(_f64([0.09, 0.04, 0.05, 0.05])))
-    lane.keys.append(String("sigma"))
-    lane.values.append(SchemaValue(_f64([0.05])))
-    lane.keys.append(String("max_iter"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(2), String("")))
-    lane.keys.append(String("model"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("two_compartment")))
-    lane.keys.append(String("method"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("fo")))
-    lane.keys.append(String("error"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("additive")))
-    lane.fit_keys.append(String("AMT"))
-    lane.fit_values.append(SchemaValue(SCHEMA_VALUE_ARRAY, _f64([100.0, 0.0, 0.0, 0.0, 0.0, 100.0, 0.0, 0.0, 0.0, 0.0, 100.0, 0.0, 0.0, 0.0, 0.0, 100.0, 0.0, 0.0, 0.0, 0.0, 100.0, 0.0, 0.0, 0.0, 0.0]), 0, List[String]()))
-    lane.fit_keys.append(String("RATE"))
-    lane.fit_values.append(SchemaValue(SCHEMA_VALUE_ARRAY, _f64([50.0, 0.0, 0.0, 0.0, 0.0, 50.0, 0.0, 0.0, 0.0, 0.0, 50.0, 0.0, 0.0, 0.0, 0.0, 50.0, 0.0, 0.0, 0.0, 0.0, 50.0, 0.0, 0.0, 0.0, 0.0]), 0, List[String]()))
+    _kv(lane.keys, lane.values, String("theta"), SchemaValue(_f64([2.0, 10.0, 3.0, 30.0])))
+    _kv(lane.keys, lane.values, String("omega"), SchemaValue(_f64([0.09, 0.04, 0.05, 0.05])))
+    _kv(lane.keys, lane.values, String("sigma"), SchemaValue(_f64([0.05])))
+    _ki(lane.keys, lane.values, String("max_iter"), 2)
+    _kt(lane.keys, lane.values, String("model"), String("two_compartment"))
+    _kt(lane.keys, lane.values, String("method"), String("fo"))
+    _kt(lane.keys, lane.values, String("error"), String("additive"))
+    _kv(lane.fit_keys, lane.fit_values, String("AMT"), SchemaValue(SCHEMA_VALUE_ARRAY, _f64([100.0, 0.0, 0.0, 0.0, 0.0, 100.0, 0.0, 0.0, 0.0, 0.0, 100.0, 0.0, 0.0, 0.0, 0.0, 100.0, 0.0, 0.0, 0.0, 0.0, 100.0, 0.0, 0.0, 0.0, 0.0]), 0, List[String]()))
+    _kv(lane.fit_keys, lane.fit_values, String("RATE"), SchemaValue(SCHEMA_VALUE_ARRAY, _f64([50.0, 0.0, 0.0, 0.0, 0.0, 50.0, 0.0, 0.0, 0.0, 0.0, 50.0, 0.0, 0.0, 0.0, 0.0, 50.0, 0.0, 0.0, 0.0, 0.0, 50.0, 0.0, 0.0, 0.0, 0.0]), 0, List[String]()))
     lane.roundtrip = True
     return lane^
 
 
 def _lane_107() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.nlme.focei-two-oral"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 8
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.nlme.focei-two-oral"), VERIFY_KIND_ESTIMATOR, String(""), False, 8, 0)
     lane.estimator = String("NonlinearMixedEffects")
-    lane.keys.append(String("theta"))
-    lane.values.append(SchemaValue(_f64([1.5, 2.0, 10.0, 3.0, 30.0])))
-    lane.keys.append(String("omega"))
-    lane.values.append(SchemaValue(_f64([0.05, 0.09, 0.04, 0.05, 0.05])))
-    lane.keys.append(String("sigma"))
-    lane.values.append(SchemaValue(_f64([0.01])))
-    lane.keys.append(String("max_iter"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(2), String("")))
-    lane.keys.append(String("model"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("two_compartment_oral")))
-    lane.keys.append(String("method"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("focei")))
-    lane.keys.append(String("error"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("proportional")))
-    lane.keys.append(String("covariance"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String("")))
-    lane.fit_keys.append(String("AMT"))
-    lane.fit_values.append(SchemaValue(SCHEMA_VALUE_ARRAY, _f64([100.0, 0.0, 0.0, 0.0, 0.0, 100.0, 0.0, 0.0, 0.0, 0.0, 100.0, 0.0, 0.0, 0.0, 0.0, 100.0, 0.0, 0.0, 0.0, 0.0, 100.0, 0.0, 0.0, 0.0, 0.0]), 0, List[String]()))
+    _kv(lane.keys, lane.values, String("theta"), SchemaValue(_f64([1.5, 2.0, 10.0, 3.0, 30.0])))
+    _kv(lane.keys, lane.values, String("omega"), SchemaValue(_f64([0.05, 0.09, 0.04, 0.05, 0.05])))
+    _kv(lane.keys, lane.values, String("sigma"), SchemaValue(_f64([0.01])))
+    _ki(lane.keys, lane.values, String("max_iter"), 2)
+    _kt(lane.keys, lane.values, String("model"), String("two_compartment_oral"))
+    _kt(lane.keys, lane.values, String("method"), String("focei"))
+    _kt(lane.keys, lane.values, String("error"), String("proportional"))
+    _kb(lane.keys, lane.values, String("covariance"), False)
+    _kv(lane.fit_keys, lane.fit_values, String("AMT"), SchemaValue(SCHEMA_VALUE_ARRAY, _f64([100.0, 0.0, 0.0, 0.0, 0.0, 100.0, 0.0, 0.0, 0.0, 0.0, 100.0, 0.0, 0.0, 0.0, 0.0, 100.0, 0.0, 0.0, 0.0, 0.0, 100.0, 0.0, 0.0, 0.0, 0.0]), 0, List[String]()))
     lane.roundtrip = True
     return lane^
 
 
 def _lane_108() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.nlme.laplace-combined-r"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 8
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.nlme.laplace-combined-r"), VERIFY_KIND_ESTIMATOR, String(""), False, 8, 0)
     lane.estimator = String("NonlinearMixedEffects")
-    lane.keys.append(String("theta"))
-    lane.values.append(SchemaValue(_f64([2.0, 20.0])))
-    lane.keys.append(String("omega"))
-    lane.values.append(SchemaValue(_f64([0.09, 0.04])))
-    lane.keys.append(String("sigma"))
-    lane.values.append(SchemaValue(_f64([0.01, 0.01])))
-    lane.keys.append(String("max_iter"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(2), String("")))
-    lane.keys.append(String("model"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("one_compartment")))
-    lane.keys.append(String("method"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("laplace")))
-    lane.keys.append(String("error"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("combined")))
-    lane.keys.append(String("covariance_matrix"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("R")))
-    lane.fit_keys.append(String("AMT"))
-    lane.fit_values.append(SchemaValue(SCHEMA_VALUE_ARRAY, _f64([100.0, 0.0, 0.0, 0.0, 0.0, 100.0, 0.0, 0.0, 0.0, 0.0, 100.0, 0.0, 0.0, 0.0, 0.0, 100.0, 0.0, 0.0, 0.0, 0.0, 100.0, 0.0, 0.0, 0.0, 0.0]), 0, List[String]()))
+    _kv(lane.keys, lane.values, String("theta"), SchemaValue(_f64([2.0, 20.0])))
+    _kv(lane.keys, lane.values, String("omega"), SchemaValue(_f64([0.09, 0.04])))
+    _kv(lane.keys, lane.values, String("sigma"), SchemaValue(_f64([0.01, 0.01])))
+    _ki(lane.keys, lane.values, String("max_iter"), 2)
+    _kt(lane.keys, lane.values, String("model"), String("one_compartment"))
+    _kt(lane.keys, lane.values, String("method"), String("laplace"))
+    _kt(lane.keys, lane.values, String("error"), String("combined"))
+    _kt(lane.keys, lane.values, String("covariance_matrix"), String("R"))
+    _kv(lane.fit_keys, lane.fit_values, String("AMT"), SchemaValue(SCHEMA_VALUE_ARRAY, _f64([100.0, 0.0, 0.0, 0.0, 0.0, 100.0, 0.0, 0.0, 0.0, 0.0, 100.0, 0.0, 0.0, 0.0, 0.0, 100.0, 0.0, 0.0, 0.0, 0.0, 100.0, 0.0, 0.0, 0.0, 0.0]), 0, List[String]()))
     lane.roundtrip = True
     return lane^
 
 
 def _lane_109() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.nlme.focei-three"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 8
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.nlme.focei-three"), VERIFY_KIND_ESTIMATOR, String(""), False, 8, 0)
     lane.estimator = String("NonlinearMixedEffects")
-    lane.keys.append(String("theta"))
-    lane.values.append(SchemaValue(_f64([2.0, 10.0, 3.0, 30.0, 0.5, 50.0])))
-    lane.keys.append(String("omega"))
-    lane.values.append(SchemaValue(_f64([0.09, 0.04])))
-    lane.keys.append(String("sigma"))
-    lane.values.append(SchemaValue(_f64([0.01])))
-    lane.keys.append(String("max_iter"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(2), String("")))
-    lane.keys.append(String("model"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("three_compartment")))
-    lane.keys.append(String("method"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("focei")))
-    lane.keys.append(String("eta"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("CL\x1fV1")))
-    lane.keys.append(String("error"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("proportional")))
-    lane.fit_keys.append(String("AMT"))
-    lane.fit_values.append(SchemaValue(SCHEMA_VALUE_ARRAY, _f64([100.0, 0.0, 0.0, 0.0, 0.0, 100.0, 0.0, 0.0, 0.0, 0.0, 100.0, 0.0, 0.0, 0.0, 0.0, 100.0, 0.0, 0.0, 0.0, 0.0, 100.0, 0.0, 0.0, 0.0, 0.0]), 0, List[String]()))
+    _kv(lane.keys, lane.values, String("theta"), SchemaValue(_f64([2.0, 10.0, 3.0, 30.0, 0.5, 50.0])))
+    _kv(lane.keys, lane.values, String("omega"), SchemaValue(_f64([0.09, 0.04])))
+    _kv(lane.keys, lane.values, String("sigma"), SchemaValue(_f64([0.01])))
+    _ki(lane.keys, lane.values, String("max_iter"), 2)
+    _kt(lane.keys, lane.values, String("model"), String("three_compartment"))
+    _kt(lane.keys, lane.values, String("method"), String("focei"))
+    _kt(lane.keys, lane.values, String("eta"), String("CL\x1fV1"))
+    _kt(lane.keys, lane.values, String("error"), String("proportional"))
+    _kv(lane.fit_keys, lane.fit_values, String("AMT"), SchemaValue(SCHEMA_VALUE_ARRAY, _f64([100.0, 0.0, 0.0, 0.0, 0.0, 100.0, 0.0, 0.0, 0.0, 0.0, 100.0, 0.0, 0.0, 0.0, 0.0, 100.0, 0.0, 0.0, 0.0, 0.0, 100.0, 0.0, 0.0, 0.0, 0.0]), 0, List[String]()))
     lane.roundtrip = True
     return lane^
 
 
 def _lane_110() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.nlme.laplace-three-oral"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 8
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.nlme.laplace-three-oral"), VERIFY_KIND_ESTIMATOR, String(""), False, 8, 0)
     lane.estimator = String("NonlinearMixedEffects")
-    lane.keys.append(String("theta"))
-    lane.values.append(SchemaValue(_f64([1.5, 2.0, 10.0, 3.0, 30.0, 0.5, 50.0])))
-    lane.keys.append(String("omega"))
-    lane.values.append(SchemaValue(_f64([0.05, 0.09])))
-    lane.keys.append(String("sigma"))
-    lane.values.append(SchemaValue(_f64([0.01])))
-    lane.keys.append(String("max_iter"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(2), String("")))
-    lane.keys.append(String("model"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("three_compartment_oral")))
-    lane.keys.append(String("method"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("laplace")))
-    lane.keys.append(String("eta"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("KA\x1fCL")))
-    lane.keys.append(String("error"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("proportional")))
-    lane.keys.append(String("covariance"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String("")))
-    lane.fit_keys.append(String("AMT"))
-    lane.fit_values.append(SchemaValue(SCHEMA_VALUE_ARRAY, _f64([100.0, 0.0, 0.0, 0.0, 0.0, 100.0, 0.0, 0.0, 0.0, 0.0, 100.0, 0.0, 0.0, 0.0, 0.0, 100.0, 0.0, 0.0, 0.0, 0.0, 100.0, 0.0, 0.0, 0.0, 0.0]), 0, List[String]()))
+    _kv(lane.keys, lane.values, String("theta"), SchemaValue(_f64([1.5, 2.0, 10.0, 3.0, 30.0, 0.5, 50.0])))
+    _kv(lane.keys, lane.values, String("omega"), SchemaValue(_f64([0.05, 0.09])))
+    _kv(lane.keys, lane.values, String("sigma"), SchemaValue(_f64([0.01])))
+    _ki(lane.keys, lane.values, String("max_iter"), 2)
+    _kt(lane.keys, lane.values, String("model"), String("three_compartment_oral"))
+    _kt(lane.keys, lane.values, String("method"), String("laplace"))
+    _kt(lane.keys, lane.values, String("eta"), String("KA\x1fCL"))
+    _kt(lane.keys, lane.values, String("error"), String("proportional"))
+    _kb(lane.keys, lane.values, String("covariance"), False)
+    _kv(lane.fit_keys, lane.fit_values, String("AMT"), SchemaValue(SCHEMA_VALUE_ARRAY, _f64([100.0, 0.0, 0.0, 0.0, 0.0, 100.0, 0.0, 0.0, 0.0, 0.0, 100.0, 0.0, 0.0, 0.0, 0.0, 100.0, 0.0, 0.0, 0.0, 0.0, 100.0, 0.0, 0.0, 0.0, 0.0]), 0, List[String]()))
     lane.roundtrip = True
     return lane^
 
 
 def _lane_111() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.nlme.foce-two-rate"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 8
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.nlme.foce-two-rate"), VERIFY_KIND_ESTIMATOR, String(""), False, 8, 0)
     lane.estimator = String("NonlinearMixedEffects")
-    lane.keys.append(String("theta"))
-    lane.values.append(SchemaValue(_f64([0.2, 10.0, 0.3, 0.1])))
-    lane.keys.append(String("omega"))
-    lane.values.append(SchemaValue(_f64([0.09, 0.04, 0.05, 0.05])))
-    lane.keys.append(String("sigma"))
-    lane.values.append(SchemaValue(_f64([0.01])))
-    lane.keys.append(String("max_iter"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(2), String("")))
-    lane.keys.append(String("model"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("two_compartment")))
-    lane.keys.append(String("parameterization"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("rate")))
-    lane.keys.append(String("method"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("foce")))
-    lane.keys.append(String("error"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("proportional")))
-    lane.fit_keys.append(String("AMT"))
-    lane.fit_values.append(SchemaValue(SCHEMA_VALUE_ARRAY, _f64([100.0, 0.0, 0.0, 0.0, 0.0, 100.0, 0.0, 0.0, 0.0, 0.0, 100.0, 0.0, 0.0, 0.0, 0.0, 100.0, 0.0, 0.0, 0.0, 0.0, 100.0, 0.0, 0.0, 0.0, 0.0]), 0, List[String]()))
+    _kv(lane.keys, lane.values, String("theta"), SchemaValue(_f64([0.2, 10.0, 0.3, 0.1])))
+    _kv(lane.keys, lane.values, String("omega"), SchemaValue(_f64([0.09, 0.04, 0.05, 0.05])))
+    _kv(lane.keys, lane.values, String("sigma"), SchemaValue(_f64([0.01])))
+    _ki(lane.keys, lane.values, String("max_iter"), 2)
+    _kt(lane.keys, lane.values, String("model"), String("two_compartment"))
+    _kt(lane.keys, lane.values, String("parameterization"), String("rate"))
+    _kt(lane.keys, lane.values, String("method"), String("foce"))
+    _kt(lane.keys, lane.values, String("error"), String("proportional"))
+    _kv(lane.fit_keys, lane.fit_values, String("AMT"), SchemaValue(SCHEMA_VALUE_ARRAY, _f64([100.0, 0.0, 0.0, 0.0, 0.0, 100.0, 0.0, 0.0, 0.0, 0.0, 100.0, 0.0, 0.0, 0.0, 0.0, 100.0, 0.0, 0.0, 0.0, 0.0, 100.0, 0.0, 0.0, 0.0, 0.0]), 0, List[String]()))
     lane.roundtrip = True
     return lane^
 
 
 def _lane_112() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.nlme.fo-oral-rate-clearance"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 8
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.nlme.fo-oral-rate-clearance"), VERIFY_KIND_ESTIMATOR, String(""), False, 8, 0)
     lane.estimator = String("NonlinearMixedEffects")
-    lane.keys.append(String("theta"))
-    lane.values.append(SchemaValue(_f64([1.2, 0.1, 2.0])))
-    lane.keys.append(String("omega"))
-    lane.values.append(SchemaValue(_f64([0.1, 0.05, 0.09])))
-    lane.keys.append(String("sigma"))
-    lane.values.append(SchemaValue(_f64([0.05])))
-    lane.keys.append(String("max_iter"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(2), String("")))
-    lane.keys.append(String("model"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("one_compartment_oral")))
-    lane.keys.append(String("parameterization"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("rate_clearance")))
-    lane.keys.append(String("method"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("fo")))
-    lane.keys.append(String("error"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("additive")))
-    lane.keys.append(String("covariance"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String("")))
-    lane.fit_keys.append(String("AMT"))
-    lane.fit_values.append(SchemaValue(SCHEMA_VALUE_ARRAY, _f64([100.0, 0.0, 0.0, 0.0, 0.0, 100.0, 0.0, 0.0, 0.0, 0.0, 100.0, 0.0, 0.0, 0.0, 0.0, 100.0, 0.0, 0.0, 0.0, 0.0, 100.0, 0.0, 0.0, 0.0, 0.0]), 0, List[String]()))
+    _kv(lane.keys, lane.values, String("theta"), SchemaValue(_f64([1.2, 0.1, 2.0])))
+    _kv(lane.keys, lane.values, String("omega"), SchemaValue(_f64([0.1, 0.05, 0.09])))
+    _kv(lane.keys, lane.values, String("sigma"), SchemaValue(_f64([0.05])))
+    _ki(lane.keys, lane.values, String("max_iter"), 2)
+    _kt(lane.keys, lane.values, String("model"), String("one_compartment_oral"))
+    _kt(lane.keys, lane.values, String("parameterization"), String("rate_clearance"))
+    _kt(lane.keys, lane.values, String("method"), String("fo"))
+    _kt(lane.keys, lane.values, String("error"), String("additive"))
+    _kb(lane.keys, lane.values, String("covariance"), False)
+    _kv(lane.fit_keys, lane.fit_values, String("AMT"), SchemaValue(SCHEMA_VALUE_ARRAY, _f64([100.0, 0.0, 0.0, 0.0, 0.0, 100.0, 0.0, 0.0, 0.0, 0.0, 100.0, 0.0, 0.0, 0.0, 0.0, 100.0, 0.0, 0.0, 0.0, 0.0, 100.0, 0.0, 0.0, 0.0, 0.0]), 0, List[String]()))
     lane.roundtrip = True
     return lane^
 
 
 def _lane_113() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.nlme.laplace-combined1"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 8
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.nlme.laplace-combined1"), VERIFY_KIND_ESTIMATOR, String(""), False, 8, 0)
     lane.estimator = String("NonlinearMixedEffects")
-    lane.keys.append(String("theta"))
-    lane.values.append(SchemaValue(_f64([2.0, 20.0])))
-    lane.keys.append(String("omega"))
-    lane.values.append(SchemaValue(_f64([0.09, 0.04])))
-    lane.keys.append(String("sigma"))
-    lane.values.append(SchemaValue(_f64([0.04, 0.01])))
-    lane.keys.append(String("max_iter"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(2), String("")))
-    lane.keys.append(String("model"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("one_compartment")))
-    lane.keys.append(String("method"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("laplace")))
-    lane.keys.append(String("error"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("combined1")))
-    lane.keys.append(String("covariance"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String("")))
-    lane.fit_keys.append(String("AMT"))
-    lane.fit_values.append(SchemaValue(SCHEMA_VALUE_ARRAY, _f64([100.0, 0.0, 0.0, 0.0, 0.0, 100.0, 0.0, 0.0, 0.0, 0.0, 100.0, 0.0, 0.0, 0.0, 0.0, 100.0, 0.0, 0.0, 0.0, 0.0, 100.0, 0.0, 0.0, 0.0, 0.0]), 0, List[String]()))
+    _kv(lane.keys, lane.values, String("theta"), SchemaValue(_f64([2.0, 20.0])))
+    _kv(lane.keys, lane.values, String("omega"), SchemaValue(_f64([0.09, 0.04])))
+    _kv(lane.keys, lane.values, String("sigma"), SchemaValue(_f64([0.04, 0.01])))
+    _ki(lane.keys, lane.values, String("max_iter"), 2)
+    _kt(lane.keys, lane.values, String("model"), String("one_compartment"))
+    _kt(lane.keys, lane.values, String("method"), String("laplace"))
+    _kt(lane.keys, lane.values, String("error"), String("combined1"))
+    _kb(lane.keys, lane.values, String("covariance"), False)
+    _kv(lane.fit_keys, lane.fit_values, String("AMT"), SchemaValue(SCHEMA_VALUE_ARRAY, _f64([100.0, 0.0, 0.0, 0.0, 0.0, 100.0, 0.0, 0.0, 0.0, 0.0, 100.0, 0.0, 0.0, 0.0, 0.0, 100.0, 0.0, 0.0, 0.0, 0.0, 100.0, 0.0, 0.0, 0.0, 0.0]), 0, List[String]()))
     lane.roundtrip = True
     return lane^
 
 
 def _lane_114() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.nlme.omega-fixed"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 8
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.nlme.omega-fixed"), VERIFY_KIND_ESTIMATOR, String(""), False, 8, 0)
     lane.estimator = String("NonlinearMixedEffects")
-    lane.keys.append(String("theta"))
-    lane.values.append(SchemaValue(_f64([2.0, 20.0])))
-    lane.keys.append(String("omega"))
-    lane.values.append(SchemaValue(_f64([0.09, 0.04])))
-    lane.keys.append(String("sigma"))
-    lane.values.append(SchemaValue(_f64([0.01])))
-    lane.keys.append(String("max_iter"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(2), String("")))
-    lane.keys.append(String("model"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("one_compartment")))
-    lane.keys.append(String("method"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("focei")))
-    lane.keys.append(String("error"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("proportional")))
-    lane.keys.append(String("omega_fixed"))
-    lane.values.append(SchemaValue(_f64([0.0, 1.0])))
-    lane.fit_keys.append(String("AMT"))
-    lane.fit_values.append(SchemaValue(SCHEMA_VALUE_ARRAY, _f64([100.0, 0.0, 0.0, 0.0, 0.0, 100.0, 0.0, 0.0, 0.0, 0.0, 100.0, 0.0, 0.0, 0.0, 0.0, 100.0, 0.0, 0.0, 0.0, 0.0, 100.0, 0.0, 0.0, 0.0, 0.0]), 0, List[String]()))
+    _kv(lane.keys, lane.values, String("theta"), SchemaValue(_f64([2.0, 20.0])))
+    _kv(lane.keys, lane.values, String("omega"), SchemaValue(_f64([0.09, 0.04])))
+    _kv(lane.keys, lane.values, String("sigma"), SchemaValue(_f64([0.01])))
+    _ki(lane.keys, lane.values, String("max_iter"), 2)
+    _kt(lane.keys, lane.values, String("model"), String("one_compartment"))
+    _kt(lane.keys, lane.values, String("method"), String("focei"))
+    _kt(lane.keys, lane.values, String("error"), String("proportional"))
+    _kv(lane.keys, lane.values, String("omega_fixed"), SchemaValue(_f64([0.0, 1.0])))
+    _kv(lane.fit_keys, lane.fit_values, String("AMT"), SchemaValue(SCHEMA_VALUE_ARRAY, _f64([100.0, 0.0, 0.0, 0.0, 0.0, 100.0, 0.0, 0.0, 0.0, 0.0, 100.0, 0.0, 0.0, 0.0, 0.0, 100.0, 0.0, 0.0, 0.0, 0.0, 100.0, 0.0, 0.0, 0.0, 0.0]), 0, List[String]()))
     lane.roundtrip = True
     return lane^
 
 
 def _lane_115() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.nlme-saem.closed-form"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 8
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.nlme-saem.closed-form"), VERIFY_KIND_ESTIMATOR, String(""), False, 8, 0)
     lane.estimator = String("NonlinearMixedEffects")
-    lane.keys.append(String("theta"))
-    lane.values.append(SchemaValue(_f64([2.0, 20.0])))
-    lane.keys.append(String("omega"))
-    lane.values.append(SchemaValue(_f64([0.09, 0.04])))
-    lane.keys.append(String("sigma"))
-    lane.values.append(SchemaValue(_f64([0.01])))
-    lane.keys.append(String("max_iter"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(5), String("")))
-    lane.keys.append(String("model"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("one_compartment")))
-    lane.keys.append(String("method"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("saem")))
-    lane.keys.append(String("error"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("proportional")))
-    lane.keys.append(String("n_burn"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(2), String("")))
-    lane.keys.append(String("n_exploratory"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(8), String("")))
-    lane.keys.append(String("n_smoothing"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(4), String("")))
-    lane.keys.append(String("n_annealing"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(4), String("")))
-    lane.keys.append(String("n_fim_iter"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(5), String("")))
-    lane.keys.append(String("n_is_samples"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(100), String("")))
-    lane.keys.append(String("optimization_iter"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(2), String("")))
-    lane.fit_keys.append(String("AMT"))
-    lane.fit_values.append(SchemaValue(SCHEMA_VALUE_ARRAY, _f64([100.0, 0.0, 0.0, 0.0, 0.0, 100.0, 0.0, 0.0, 0.0, 0.0, 100.0, 0.0, 0.0, 0.0, 0.0, 100.0, 0.0, 0.0, 0.0, 0.0, 100.0, 0.0, 0.0, 0.0, 0.0]), 0, List[String]()))
+    _kv(lane.keys, lane.values, String("theta"), SchemaValue(_f64([2.0, 20.0])))
+    _kv(lane.keys, lane.values, String("omega"), SchemaValue(_f64([0.09, 0.04])))
+    _kv(lane.keys, lane.values, String("sigma"), SchemaValue(_f64([0.01])))
+    _ki(lane.keys, lane.values, String("max_iter"), 5)
+    _kt(lane.keys, lane.values, String("model"), String("one_compartment"))
+    _kt(lane.keys, lane.values, String("method"), String("saem"))
+    _kt(lane.keys, lane.values, String("error"), String("proportional"))
+    _ki(lane.keys, lane.values, String("n_burn"), 2)
+    _ki(lane.keys, lane.values, String("n_exploratory"), 8)
+    _ki(lane.keys, lane.values, String("n_smoothing"), 4)
+    _ki(lane.keys, lane.values, String("n_annealing"), 4)
+    _ki(lane.keys, lane.values, String("n_fim_iter"), 5)
+    _ki(lane.keys, lane.values, String("n_is_samples"), 100)
+    _ki(lane.keys, lane.values, String("optimization_iter"), 2)
+    _kv(lane.fit_keys, lane.fit_values, String("AMT"), SchemaValue(SCHEMA_VALUE_ARRAY, _f64([100.0, 0.0, 0.0, 0.0, 0.0, 100.0, 0.0, 0.0, 0.0, 0.0, 100.0, 0.0, 0.0, 0.0, 0.0, 100.0, 0.0, 0.0, 0.0, 0.0, 100.0, 0.0, 0.0, 0.0, 0.0]), 0, List[String]()))
     lane.roundtrip = True
     return lane^
 
 
 def _lane_116() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.nlme-saem.numerical-two-chains"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 8
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.nlme-saem.numerical-two-chains"), VERIFY_KIND_ESTIMATOR, String(""), False, 8, 0)
     lane.estimator = String("NonlinearMixedEffects")
-    lane.keys.append(String("theta"))
-    lane.values.append(SchemaValue(_f64([2.0, 20.0])))
-    lane.keys.append(String("omega"))
-    lane.values.append(SchemaValue(_f64([0.09, 0.04])))
-    lane.keys.append(String("sigma"))
-    lane.values.append(SchemaValue(_f64([0.01, 0.01])))
-    lane.keys.append(String("max_iter"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(5), String("")))
-    lane.keys.append(String("model"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("one_compartment")))
-    lane.keys.append(String("method"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("saem")))
-    lane.keys.append(String("error"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("combined")))
-    lane.keys.append(String("n_chains"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(2), String("")))
-    lane.keys.append(String("n_burn"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(2), String("")))
-    lane.keys.append(String("n_exploratory"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(8), String("")))
-    lane.keys.append(String("n_smoothing"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(4), String("")))
-    lane.keys.append(String("n_annealing"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(4), String("")))
-    lane.keys.append(String("n_fim_iter"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(5), String("")))
-    lane.keys.append(String("n_is_samples"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(100), String("")))
-    lane.keys.append(String("optimization_iter"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(2), String("")))
-    lane.fit_keys.append(String("AMT"))
-    lane.fit_values.append(SchemaValue(SCHEMA_VALUE_ARRAY, _f64([100.0, 0.0, 0.0, 0.0, 0.0, 100.0, 0.0, 0.0, 0.0, 0.0, 100.0, 0.0, 0.0, 0.0, 0.0, 100.0, 0.0, 0.0, 0.0, 0.0, 100.0, 0.0, 0.0, 0.0, 0.0]), 0, List[String]()))
+    _kv(lane.keys, lane.values, String("theta"), SchemaValue(_f64([2.0, 20.0])))
+    _kv(lane.keys, lane.values, String("omega"), SchemaValue(_f64([0.09, 0.04])))
+    _kv(lane.keys, lane.values, String("sigma"), SchemaValue(_f64([0.01, 0.01])))
+    _ki(lane.keys, lane.values, String("max_iter"), 5)
+    _kt(lane.keys, lane.values, String("model"), String("one_compartment"))
+    _kt(lane.keys, lane.values, String("method"), String("saem"))
+    _kt(lane.keys, lane.values, String("error"), String("combined"))
+    _ki(lane.keys, lane.values, String("n_chains"), 2)
+    _ki(lane.keys, lane.values, String("n_burn"), 2)
+    _ki(lane.keys, lane.values, String("n_exploratory"), 8)
+    _ki(lane.keys, lane.values, String("n_smoothing"), 4)
+    _ki(lane.keys, lane.values, String("n_annealing"), 4)
+    _ki(lane.keys, lane.values, String("n_fim_iter"), 5)
+    _ki(lane.keys, lane.values, String("n_is_samples"), 100)
+    _ki(lane.keys, lane.values, String("optimization_iter"), 2)
+    _kv(lane.fit_keys, lane.fit_values, String("AMT"), SchemaValue(SCHEMA_VALUE_ARRAY, _f64([100.0, 0.0, 0.0, 0.0, 0.0, 100.0, 0.0, 0.0, 0.0, 0.0, 100.0, 0.0, 0.0, 0.0, 0.0, 100.0, 0.0, 0.0, 0.0, 0.0, 100.0, 0.0, 0.0, 0.0, 0.0]), 0, List[String]()))
     lane.roundtrip = True
     return lane^
 
 
 def _lane_117() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.fn-randstreams-draws.uniform-odd"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.fn-randstreams-draws.uniform-odd"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("RandomStream")
     lane.fit_method = String("")
-    lane.keys.append(String("seed"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(20261201), String("")))
-    lane.keys.append(String("stream"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(7), String("")))
+    _ki(lane.keys, lane.values, String("seed"), 20261201)
+    _ki(lane.keys, lane.values, String("stream"), 7)
     lane.call_method = String("uniform")
     lane.call_input = 0
-    lane.call_keys.append(String("low"))
-    lane.call_values.append(SchemaValue(SCHEMA_VALUE_FLOAT, -2.0, String("")))
-    lane.call_keys.append(String("high"))
-    lane.call_values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 3.0, String("")))
-    lane.call_keys.append(String("size"))
-    lane.call_values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(1001), String("")))
+    _kf(lane.call_keys, lane.call_values, String("low"), -2.0)
+    _kf(lane.call_keys, lane.call_values, String("high"), 3.0)
+    _ki(lane.call_keys, lane.call_values, String("size"), 1001)
     return lane^
 
 
 def _lane_118() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.fn-randstreams-draws.normal-2d"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.fn-randstreams-draws.normal-2d"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("RandomStream")
     lane.fit_method = String("")
-    lane.keys.append(String("seed"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(20261201), String("")))
-    lane.keys.append(String("stream"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(7), String("")))
+    _ki(lane.keys, lane.values, String("seed"), 20261201)
+    _ki(lane.keys, lane.values, String("stream"), 7)
     lane.call_method = String("normal")
     lane.call_input = 0
-    lane.call_keys.append(String("loc"))
-    lane.call_values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 1.0, String("")))
-    lane.call_keys.append(String("scale"))
-    lane.call_values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 2.0, String("")))
-    lane.call_keys.append(String("size"))
-    lane.call_values.append(SchemaValue(_f64([333.0, 3.0])))
+    _kf(lane.call_keys, lane.call_values, String("loc"), 1.0)
+    _kf(lane.call_keys, lane.call_values, String("scale"), 2.0)
+    _kv(lane.call_keys, lane.call_values, String("size"), SchemaValue(_f64([333.0, 3.0])))
     return lane^
 
 
 def _lane_119() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.fn-randstreams-draws.exponential"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.fn-randstreams-draws.exponential"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("RandomStream")
     lane.fit_method = String("")
-    lane.keys.append(String("seed"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(20261201), String("")))
-    lane.keys.append(String("stream"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(7), String("")))
+    _ki(lane.keys, lane.values, String("seed"), 20261201)
+    _ki(lane.keys, lane.values, String("stream"), 7)
     lane.call_method = String("exponential")
     lane.call_input = 0
-    lane.call_keys.append(String("scale"))
-    lane.call_values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.5, String("")))
-    lane.call_keys.append(String("size"))
-    lane.call_values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(513), String("")))
+    _kf(lane.call_keys, lane.call_values, String("scale"), 0.5)
+    _ki(lane.call_keys, lane.call_values, String("size"), 513)
     return lane^
 
 
 def _lane_120() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.fn-randstreams-draws.gamma"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.fn-randstreams-draws.gamma"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("RandomStream")
     lane.fit_method = String("")
-    lane.keys.append(String("seed"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(20261201), String("")))
-    lane.keys.append(String("stream"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(7), String("")))
+    _ki(lane.keys, lane.values, String("seed"), 20261201)
+    _ki(lane.keys, lane.values, String("stream"), 7)
     lane.call_method = String("gamma")
     lane.call_input = 0
-    lane.call_keys.append(String("shape"))
-    lane.call_values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 2.5, String("")))
-    lane.call_keys.append(String("scale"))
-    lane.call_values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 1.5, String("")))
-    lane.call_keys.append(String("size"))
-    lane.call_values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(257), String("")))
+    _kf(lane.call_keys, lane.call_values, String("shape"), 2.5)
+    _kf(lane.call_keys, lane.call_values, String("scale"), 1.5)
+    _ki(lane.call_keys, lane.call_values, String("size"), 257)
     return lane^
 
 
 def _lane_121() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.fn-randstreams-draws.gamma-boost"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.fn-randstreams-draws.gamma-boost"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("RandomStream")
     lane.fit_method = String("")
-    lane.keys.append(String("seed"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(20261201), String("")))
-    lane.keys.append(String("stream"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(7), String("")))
+    _ki(lane.keys, lane.values, String("seed"), 20261201)
+    _ki(lane.keys, lane.values, String("stream"), 7)
     lane.call_method = String("gamma")
     lane.call_input = 0
-    lane.call_keys.append(String("shape"))
-    lane.call_values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.4, String("")))
-    lane.call_keys.append(String("scale"))
-    lane.call_values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 1.0, String("")))
-    lane.call_keys.append(String("size"))
-    lane.call_values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(129), String("")))
+    _kf(lane.call_keys, lane.call_values, String("shape"), 0.4)
+    _kf(lane.call_keys, lane.call_values, String("scale"), 1.0)
+    _ki(lane.call_keys, lane.call_values, String("size"), 129)
     return lane^
 
 
 def _lane_122() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.fn-randstreams-draws.integers"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.fn-randstreams-draws.integers"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("RandomStream")
     lane.fit_method = String("")
-    lane.keys.append(String("seed"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(20261201), String("")))
-    lane.keys.append(String("stream"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(7), String("")))
+    _ki(lane.keys, lane.values, String("seed"), 20261201)
+    _ki(lane.keys, lane.values, String("stream"), 7)
     lane.call_method = String("integers")
     lane.call_input = 0
-    lane.call_keys.append(String("low"))
-    lane.call_values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(-5), String("")))
-    lane.call_keys.append(String("high"))
-    lane.call_values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(1000), String("")))
-    lane.call_keys.append(String("size"))
-    lane.call_values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(999), String("")))
+    _ki(lane.call_keys, lane.call_values, String("low"), -5)
+    _ki(lane.call_keys, lane.call_values, String("high"), 1000)
+    _ki(lane.call_keys, lane.call_values, String("size"), 999)
     return lane^
 
 
 def _lane_123() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.fn-randstreams-draws.integers-wide"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.fn-randstreams-draws.integers-wide"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("RandomStream")
     lane.fit_method = String("")
-    lane.keys.append(String("seed"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(20261201), String("")))
-    lane.keys.append(String("stream"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(7), String("")))
+    _ki(lane.keys, lane.values, String("seed"), 20261201)
+    _ki(lane.keys, lane.values, String("stream"), 7)
     lane.call_method = String("integers")
     lane.call_input = 0
-    lane.call_keys.append(String("low"))
-    lane.call_values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(0), String("")))
-    lane.call_keys.append(String("high"))
-    lane.call_values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(4294967296), String("")))
-    lane.call_keys.append(String("size"))
-    lane.call_values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(64), String("")))
+    _ki(lane.call_keys, lane.call_values, String("low"), 0)
+    _ki(lane.call_keys, lane.call_values, String("high"), 4294967296)
+    _ki(lane.call_keys, lane.call_values, String("size"), 64)
     return lane^
 
 
 def _lane_124() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.fn-randstreams-draws.permutation"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.fn-randstreams-draws.permutation"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("RandomStream")
     lane.fit_method = String("")
-    lane.keys.append(String("seed"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(20261201), String("")))
-    lane.keys.append(String("stream"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(7), String("")))
+    _ki(lane.keys, lane.values, String("seed"), 20261201)
+    _ki(lane.keys, lane.values, String("stream"), 7)
     lane.call_method = String("permutation")
     lane.call_input = 0
-    lane.call_keys.append(String("x"))
-    lane.call_values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(1000), String("")))
+    _ki(lane.call_keys, lane.call_values, String("x"), 1000)
     return lane^
 
 
 def _lane_125() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.fn-randstreams-draws.scalar"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.fn-randstreams-draws.scalar"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("RandomStream")
     lane.fit_method = String("")
-    lane.keys.append(String("seed"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(20261201), String("")))
-    lane.keys.append(String("stream"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(7), String("")))
+    _ki(lane.keys, lane.values, String("seed"), 20261201)
+    _ki(lane.keys, lane.values, String("stream"), 7)
     lane.call_method = String("random")
     lane.call_input = 0
     return lane^
 
 
 def _lane_126() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.fn-randstreams-draws.standard"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.fn-randstreams-draws.standard"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("RandomStream")
     lane.fit_method = String("")
-    lane.keys.append(String("seed"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(20261201), String("")))
-    lane.keys.append(String("stream"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(7), String("")))
+    _ki(lane.keys, lane.values, String("seed"), 20261201)
+    _ki(lane.keys, lane.values, String("stream"), 7)
     var call_0 = VerifyCall(String("standard_exponential"))
-    call_0.keys.append(String("size"))
-    call_0.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(33), String("")))
+    _ki(call_0.keys, call_0.values, String("size"), 33)
     lane.calls.append(call_0^)
     var call_1 = VerifyCall(String("standard_gamma"))
-    call_1.keys.append(String("shape"))
-    call_1.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 2.5, String("")))
-    call_1.keys.append(String("size"))
-    call_1.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(33), String("")))
+    _kf(call_1.keys, call_1.values, String("shape"), 2.5)
+    _ki(call_1.keys, call_1.values, String("size"), 33)
     call_1.digest = True
     lane.calls.append(call_1^)
     lane.digest_call = 1
@@ -2451,22 +1695,16 @@ def _lane_126() raises -> VerifyLane:
 
 
 def _lane_127() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.fn-randstreams-draws.state-original"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.fn-randstreams-draws.state-original"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("RandomStream")
     lane.fit_method = String("")
-    lane.keys.append(String("seed"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(20261201), String("")))
-    lane.keys.append(String("stream"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(7), String("")))
+    _ki(lane.keys, lane.values, String("seed"), 20261201)
+    _ki(lane.keys, lane.values, String("stream"), 7)
     var call_0 = VerifyCall(String("uniform"))
-    call_0.keys.append(String("size"))
-    call_0.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(5), String("")))
+    _ki(call_0.keys, call_0.values, String("size"), 5)
     lane.calls.append(call_0^)
     var call_1 = VerifyCall(String("standard_normal"))
-    call_1.keys.append(String("size"))
-    call_1.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(17), String("")))
+    _ki(call_1.keys, call_1.values, String("size"), 17)
     call_1.digest = True
     lane.calls.append(call_1^)
     lane.digest_call = 1
@@ -2474,20 +1712,15 @@ def _lane_127() raises -> VerifyLane:
 
 
 def _lane_128() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.fn-randstreams-draws.state-restored"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.fn-randstreams-draws.state-restored"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("RandomStream")
     lane.fit_method = String("")
-    lane.keys.append(String("seed"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(0), String("")))
+    _ki(lane.keys, lane.values, String("seed"), 0)
     var call_0 = VerifyCall(String("load_state_dict"))
-    call_0.keys.append(String("state"))
-    call_0.values.append(_integers_value(_i64([Int64(20261201), Int64(7), Int64(1)])))
+    _kv(call_0.keys, call_0.values, String("state"), _integers_value(_i64([Int64(20261201), Int64(7), Int64(1)])))
     lane.calls.append(call_0^)
     var call_1 = VerifyCall(String("standard_normal"))
-    call_1.keys.append(String("size"))
-    call_1.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(17), String("")))
+    _ki(call_1.keys, call_1.values, String("size"), 17)
     call_1.digest = True
     lane.calls.append(call_1^)
     lane.digest_call = 1
@@ -2496,43 +1729,31 @@ def _lane_128() raises -> VerifyLane:
 
 
 def _lane_129() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.fn-randstreams-qmc.sobol-plain"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.fn-randstreams-qmc.sobol-plain"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("Sobol")
     lane.fit_method = String("")
-    lane.keys.append(String("d"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(5), String("")))
-    lane.keys.append(String("scramble"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String("")))
+    _ki(lane.keys, lane.values, String("d"), 5)
+    _kb(lane.keys, lane.values, String("scramble"), False)
     lane.call_method = String("random")
     lane.call_input = 0
-    lane.call_keys.append(String("n"))
-    lane.call_values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(64), String("")))
+    _ki(lane.call_keys, lane.call_values, String("n"), 64)
     return lane^
 
 
 def _lane_130() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.fn-randstreams-qmc.sobol-scrambled"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.fn-randstreams-qmc.sobol-scrambled"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("Sobol")
     lane.fit_method = String("")
-    lane.keys.append(String("d"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(37), String("")))
-    lane.keys.append(String("seed"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
+    _ki(lane.keys, lane.values, String("d"), 37)
+    _ki(lane.keys, lane.values, String("seed"), 3)
     var call_0 = VerifyCall(String("random_base2"))
-    call_0.keys.append(String("m"))
-    call_0.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(5), String("")))
+    _ki(call_0.keys, call_0.values, String("m"), 5)
     lane.calls.append(call_0^)
     var call_1 = VerifyCall(String("fast_forward"))
-    call_1.keys.append(String("n"))
-    call_1.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
+    _ki(call_1.keys, call_1.values, String("n"), 3)
     lane.calls.append(call_1^)
     var call_2 = VerifyCall(String("random"))
-    call_2.keys.append(String("n"))
-    call_2.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(29), String("")))
+    _ki(call_2.keys, call_2.values, String("n"), 29)
     call_2.digest = True
     lane.calls.append(call_2^)
     lane.digest_call = 2
@@ -2540,24 +1761,18 @@ def _lane_130() raises -> VerifyLane:
 
 
 def _lane_131() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.fn-randstreams-qmc.sobol-reset"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.fn-randstreams-qmc.sobol-reset"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("Sobol")
     lane.fit_method = String("")
-    lane.keys.append(String("d"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(5), String("")))
-    lane.keys.append(String("scramble"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String("")))
+    _ki(lane.keys, lane.values, String("d"), 5)
+    _kb(lane.keys, lane.values, String("scramble"), False)
     var call_0 = VerifyCall(String("random"))
-    call_0.keys.append(String("n"))
-    call_0.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
+    _ki(call_0.keys, call_0.values, String("n"), 3)
     lane.calls.append(call_0^)
     var call_1 = VerifyCall(String("reset"))
     lane.calls.append(call_1^)
     var call_2 = VerifyCall(String("random"))
-    call_2.keys.append(String("n"))
-    call_2.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(4), String("")))
+    _ki(call_2.keys, call_2.values, String("n"), 4)
     call_2.digest = True
     lane.calls.append(call_2^)
     lane.digest_call = 2
@@ -2565,58 +1780,42 @@ def _lane_131() raises -> VerifyLane:
 
 
 def _lane_132() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.fn-randstreams-qmc.halton-plain"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.fn-randstreams-qmc.halton-plain"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("Halton")
     lane.fit_method = String("")
-    lane.keys.append(String("d"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(7), String("")))
-    lane.keys.append(String("scramble"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String("")))
+    _ki(lane.keys, lane.values, String("d"), 7)
+    _kb(lane.keys, lane.values, String("scramble"), False)
     lane.call_method = String("random")
     lane.call_input = 0
-    lane.call_keys.append(String("n"))
-    lane.call_values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(50), String("")))
+    _ki(lane.call_keys, lane.call_values, String("n"), 50)
     return lane^
 
 
 def _lane_133() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.fn-randstreams-qmc.halton-scrambled"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.fn-randstreams-qmc.halton-scrambled"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("Halton")
     lane.fit_method = String("")
-    lane.keys.append(String("d"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(20), String("")))
-    lane.keys.append(String("seed"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(9), String("")))
+    _ki(lane.keys, lane.values, String("d"), 20)
+    _ki(lane.keys, lane.values, String("seed"), 9)
     lane.call_method = String("random")
     lane.call_input = 0
-    lane.call_keys.append(String("n"))
-    lane.call_values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(33), String("")))
+    _ki(lane.call_keys, lane.call_values, String("n"), 33)
     return lane^
 
 
 def _lane_134() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.fn-randstreams-qmc.halton-reset"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.fn-randstreams-qmc.halton-reset"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("Halton")
     lane.fit_method = String("")
-    lane.keys.append(String("d"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(7), String("")))
-    lane.keys.append(String("scramble"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String("")))
+    _ki(lane.keys, lane.values, String("d"), 7)
+    _kb(lane.keys, lane.values, String("scramble"), False)
     var call_0 = VerifyCall(String("random"))
-    call_0.keys.append(String("n"))
-    call_0.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
+    _ki(call_0.keys, call_0.values, String("n"), 3)
     lane.calls.append(call_0^)
     var call_1 = VerifyCall(String("reset"))
     lane.calls.append(call_1^)
     var call_2 = VerifyCall(String("random"))
-    call_2.keys.append(String("n"))
-    call_2.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(4), String("")))
+    _ki(call_2.keys, call_2.values, String("n"), 4)
     call_2.digest = True
     lane.calls.append(call_2^)
     lane.digest_call = 2
@@ -2624,22 +1823,16 @@ def _lane_134() raises -> VerifyLane:
 
 
 def _lane_135() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.fn-randstreams-qmc.halton-forward"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.fn-randstreams-qmc.halton-forward"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("Halton")
     lane.fit_method = String("")
-    lane.keys.append(String("d"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(7), String("")))
-    lane.keys.append(String("scramble"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String("")))
+    _ki(lane.keys, lane.values, String("d"), 7)
+    _kb(lane.keys, lane.values, String("scramble"), False)
     var call_0 = VerifyCall(String("fast_forward"))
-    call_0.keys.append(String("n"))
-    call_0.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(5), String("")))
+    _ki(call_0.keys, call_0.values, String("n"), 5)
     lane.calls.append(call_0^)
     var call_1 = VerifyCall(String("random"))
-    call_1.keys.append(String("n"))
-    call_1.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(6), String("")))
+    _ki(call_1.keys, call_1.values, String("n"), 6)
     call_1.digest = True
     lane.calls.append(call_1^)
     lane.digest_call = 1
@@ -2647,14 +1840,10 @@ def _lane_135() raises -> VerifyLane:
 
 
 def _lane_136() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.fn-survx-aj.reads"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 2
-    lane.fit_form = 3
+    var lane = VerifyLane(String("identity.fn-survx-aj.reads"), VERIFY_KIND_ESTIMATOR, String(""), False, 2, 3)
     lane.estimator = String("AalenJohansenFitter")
-    lane.fit_keys.append(String("event_observed"))
-    lane.fit_values.append(SchemaValue(SCHEMA_VALUE_ARRAY, _f64([1.0, 2.0, 0.0, 1.0, 2.0, 0.0, 1.0, 2.0, 0.0, 1.0, 2.0, 0.0]), 0, List[String]()))
-    lane.fit_keys.append(String("event_of_interest"))
-    lane.fit_values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(1), String("")))
+    _kv(lane.fit_keys, lane.fit_values, String("event_observed"), SchemaValue(SCHEMA_VALUE_ARRAY, _f64([1.0, 2.0, 0.0, 1.0, 2.0, 0.0, 1.0, 2.0, 0.0, 1.0, 2.0, 0.0]), 0, List[String]()))
+    _ki(lane.fit_keys, lane.fit_values, String("event_of_interest"), 1)
     var call_0 = VerifyCall(String("cumulative_density_at_times"))
     call_0.arrays.append(VerifyArray(String("X"), 0, _shape([Int64(6), Int64(1)]), verify_hex_bytes(String("000000000000003f000000400000a0400000f04000004041"))))
     call_0.digest = True
@@ -2664,263 +1853,179 @@ def _lane_136() raises -> VerifyLane:
 
 
 def _lane_137() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.fn-survx-aj.entry"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 2
-    lane.fit_form = 3
+    var lane = VerifyLane(String("identity.fn-survx-aj.entry"), VERIFY_KIND_ESTIMATOR, String(""), False, 2, 3)
     lane.estimator = String("AalenJohansenFitter")
-    lane.keys.append(String("alpha"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.1, String("")))
-    lane.fit_keys.append(String("event_observed"))
-    lane.fit_values.append(SchemaValue(SCHEMA_VALUE_ARRAY, _f64([1.0, 2.0, 0.0, 1.0, 2.0, 0.0, 1.0, 2.0, 0.0, 1.0, 2.0, 0.0]), 0, List[String]()))
-    lane.fit_keys.append(String("event_of_interest"))
-    lane.fit_values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(2), String("")))
-    lane.fit_keys.append(String("entry"))
-    lane.fit_values.append(SchemaValue(SCHEMA_VALUE_ARRAY, _f64([0.35, 0.0, 0.0, 1.55, 0.0, 0.0, 2.75, 0.0, 0.0, 3.95, 0.0, 0.0]), 0, List[String]()))
-    lane.fit_keys.append(String("weights"))
-    lane.fit_values.append(SchemaValue(SCHEMA_VALUE_ARRAY, _f64([0.5, 1.25, 2.0, 0.75, 1.5, 1.0, 1.75, 0.6, 1.1, 1.9, 0.8, 1.3]), 0, List[String]()))
+    _kf(lane.keys, lane.values, String("alpha"), 0.1)
+    _kv(lane.fit_keys, lane.fit_values, String("event_observed"), SchemaValue(SCHEMA_VALUE_ARRAY, _f64([1.0, 2.0, 0.0, 1.0, 2.0, 0.0, 1.0, 2.0, 0.0, 1.0, 2.0, 0.0]), 0, List[String]()))
+    _ki(lane.fit_keys, lane.fit_values, String("event_of_interest"), 2)
+    _kv(lane.fit_keys, lane.fit_values, String("entry"), SchemaValue(SCHEMA_VALUE_ARRAY, _f64([0.35, 0.0, 0.0, 1.55, 0.0, 0.0, 2.75, 0.0, 0.0, 3.95, 0.0, 0.0]), 0, List[String]()))
+    _kv(lane.fit_keys, lane.fit_values, String("weights"), SchemaValue(SCHEMA_VALUE_ARRAY, _f64([0.5, 1.25, 2.0, 0.75, 1.5, 1.0, 1.75, 0.6, 1.1, 1.9, 0.8, 1.3]), 0, List[String]()))
     lane.roundtrip = True
     return lane^
 
 
 def _lane_138() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.fn-survx-aj.timeline"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 2
-    lane.fit_form = 3
+    var lane = VerifyLane(String("identity.fn-survx-aj.timeline"), VERIFY_KIND_ESTIMATOR, String(""), False, 2, 3)
     lane.estimator = String("AalenJohansenFitter")
-    lane.keys.append(String("calculate_variance"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String("")))
-    lane.fit_keys.append(String("event_observed"))
-    lane.fit_values.append(SchemaValue(SCHEMA_VALUE_ARRAY, _f64([1.0, 2.0, 0.0, 1.0, 2.0, 0.0, 1.0, 2.0, 0.0, 1.0, 2.0, 0.0]), 0, List[String]()))
-    lane.fit_keys.append(String("event_of_interest"))
-    lane.fit_values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(1), String("")))
-    lane.fit_keys.append(String("timeline"))
-    lane.fit_values.append(SchemaValue(SCHEMA_VALUE_ARRAY, _f64([0.0, 0.5, 1.0, 1.5, 2.0, 2.5, 3.0, 3.5, 4.0, 4.5, 5.0, 5.5, 6.0, 6.5, 7.0, 7.5, 8.0, 8.5, 9.0, 9.5, 10.0]), 0, List[String]()))
+    _kb(lane.keys, lane.values, String("calculate_variance"), False)
+    _kv(lane.fit_keys, lane.fit_values, String("event_observed"), SchemaValue(SCHEMA_VALUE_ARRAY, _f64([1.0, 2.0, 0.0, 1.0, 2.0, 0.0, 1.0, 2.0, 0.0, 1.0, 2.0, 0.0]), 0, List[String]()))
+    _ki(lane.fit_keys, lane.fit_values, String("event_of_interest"), 1)
+    _kv(lane.fit_keys, lane.fit_values, String("timeline"), SchemaValue(SCHEMA_VALUE_ARRAY, _f64([0.0, 0.5, 1.0, 1.5, 2.0, 2.5, 3.0, 3.5, 4.0, 4.5, 5.0, 5.5, 6.0, 6.5, 7.0, 7.5, 8.0, 8.5, 9.0, 9.5, 10.0]), 0, List[String]()))
     lane.roundtrip = True
     return lane^
 
 
 def _lane_139() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.fn-survx-finegray.breslow-incidence"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 2
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.fn-survx-finegray.breslow-incidence"), VERIFY_KIND_ESTIMATOR, String(""), False, 2, 0)
     lane.estimator = String("FineGrayFitter")
-    lane.fit_keys.append(String("event_observed"))
-    lane.fit_values.append(SchemaValue(SCHEMA_VALUE_ARRAY, _f64([1.0, 2.0, 0.0, 1.0, 2.0, 0.0, 1.0, 2.0, 0.0, 1.0, 2.0, 0.0]), 0, List[String]()))
-    lane.fit_keys.append(String("event_of_interest"))
-    lane.fit_values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(1), String("")))
+    _kv(lane.fit_keys, lane.fit_values, String("event_observed"), SchemaValue(SCHEMA_VALUE_ARRAY, _f64([1.0, 2.0, 0.0, 1.0, 2.0, 0.0, 1.0, 2.0, 0.0, 1.0, 2.0, 0.0]), 0, List[String]()))
+    _ki(lane.fit_keys, lane.fit_values, String("event_of_interest"), 1)
     lane.call_method = String("predict_cumulative_incidence")
     lane.call_input = 1
     lane.batch = True
-    lane.call_keys.append(String("times"))
-    lane.call_values.append(SchemaValue(SCHEMA_VALUE_ARRAY, _f64([0.5, 1.0, 2.5, 5.0, 8.0]), 0, List[String]()))
+    _kv(lane.call_keys, lane.call_values, String("times"), SchemaValue(SCHEMA_VALUE_ARRAY, _f64([0.5, 1.0, 2.5, 5.0, 8.0]), 0, List[String]()))
     lane.roundtrip = True
     return lane^
 
 
 def _lane_140() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.fn-survx-finegray.efron"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 2
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.fn-survx-finegray.efron"), VERIFY_KIND_ESTIMATOR, String(""), False, 2, 0)
     lane.estimator = String("FineGrayFitter")
-    lane.keys.append(String("penalizer"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.05, String("")))
-    lane.keys.append(String("ties"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("efron")))
-    lane.fit_keys.append(String("event_observed"))
-    lane.fit_values.append(SchemaValue(SCHEMA_VALUE_ARRAY, _f64([1.0, 2.0, 0.0, 1.0, 2.0, 0.0, 1.0, 2.0, 0.0, 1.0, 2.0, 0.0]), 0, List[String]()))
-    lane.fit_keys.append(String("event_of_interest"))
-    lane.fit_values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(2), String("")))
-    lane.fit_keys.append(String("weights"))
-    lane.fit_values.append(SchemaValue(SCHEMA_VALUE_ARRAY, _f64([0.5, 1.25, 2.0, 0.75, 1.5, 1.0, 1.75, 0.6, 1.1, 1.9, 0.8, 1.3]), 0, List[String]()))
-    lane.fit_keys.append(String("robust"))
-    lane.fit_values.append(SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String("")))
+    _kf(lane.keys, lane.values, String("penalizer"), 0.05)
+    _kt(lane.keys, lane.values, String("ties"), String("efron"))
+    _kv(lane.fit_keys, lane.fit_values, String("event_observed"), SchemaValue(SCHEMA_VALUE_ARRAY, _f64([1.0, 2.0, 0.0, 1.0, 2.0, 0.0, 1.0, 2.0, 0.0, 1.0, 2.0, 0.0]), 0, List[String]()))
+    _ki(lane.fit_keys, lane.fit_values, String("event_of_interest"), 2)
+    _kv(lane.fit_keys, lane.fit_values, String("weights"), SchemaValue(SCHEMA_VALUE_ARRAY, _f64([0.5, 1.25, 2.0, 0.75, 1.5, 1.0, 1.75, 0.6, 1.1, 1.9, 0.8, 1.3]), 0, List[String]()))
+    _kb(lane.fit_keys, lane.fit_values, String("robust"), False)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_141() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.fn-survx-finegray.efron-incidence"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 2
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.fn-survx-finegray.efron-incidence"), VERIFY_KIND_ESTIMATOR, String(""), False, 2, 0)
     lane.estimator = String("FineGrayFitter")
-    lane.keys.append(String("penalizer"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.05, String("")))
-    lane.keys.append(String("ties"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("efron")))
-    lane.fit_keys.append(String("event_observed"))
-    lane.fit_values.append(SchemaValue(SCHEMA_VALUE_ARRAY, _f64([1.0, 2.0, 0.0, 1.0, 2.0, 0.0, 1.0, 2.0, 0.0, 1.0, 2.0, 0.0]), 0, List[String]()))
-    lane.fit_keys.append(String("event_of_interest"))
-    lane.fit_values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(2), String("")))
-    lane.fit_keys.append(String("weights"))
-    lane.fit_values.append(SchemaValue(SCHEMA_VALUE_ARRAY, _f64([0.5, 1.25, 2.0, 0.75, 1.5, 1.0, 1.75, 0.6, 1.1, 1.9, 0.8, 1.3]), 0, List[String]()))
-    lane.fit_keys.append(String("robust"))
-    lane.fit_values.append(SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String("")))
+    _kf(lane.keys, lane.values, String("penalizer"), 0.05)
+    _kt(lane.keys, lane.values, String("ties"), String("efron"))
+    _kv(lane.fit_keys, lane.fit_values, String("event_observed"), SchemaValue(SCHEMA_VALUE_ARRAY, _f64([1.0, 2.0, 0.0, 1.0, 2.0, 0.0, 1.0, 2.0, 0.0, 1.0, 2.0, 0.0]), 0, List[String]()))
+    _ki(lane.fit_keys, lane.fit_values, String("event_of_interest"), 2)
+    _kv(lane.fit_keys, lane.fit_values, String("weights"), SchemaValue(SCHEMA_VALUE_ARRAY, _f64([0.5, 1.25, 2.0, 0.75, 1.5, 1.0, 1.75, 0.6, 1.1, 1.9, 0.8, 1.3]), 0, List[String]()))
+    _kb(lane.fit_keys, lane.fit_values, String("robust"), False)
     lane.call_method = String("predict_cumulative_incidence")
     lane.call_input = 1
     lane.batch = True
-    lane.call_keys.append(String("times"))
-    lane.call_values.append(SchemaValue(SCHEMA_VALUE_ARRAY, _f64([0.5, 1.0, 2.5, 5.0, 8.0]), 0, List[String]()))
+    _kv(lane.call_keys, lane.call_values, String("times"), SchemaValue(SCHEMA_VALUE_ARRAY, _f64([0.5, 1.0, 2.5, 5.0, 8.0]), 0, List[String]()))
     lane.roundtrip = True
     return lane^
 
 
 def _lane_142() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.fn-survx-csh.plain-incidence-1"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 2
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.fn-survx-csh.plain-incidence-1"), VERIFY_KIND_ESTIMATOR, String(""), False, 2, 0)
     lane.estimator = String("CauseSpecificCoxFitter")
-    lane.fit_keys.append(String("event_observed"))
-    lane.fit_values.append(SchemaValue(SCHEMA_VALUE_ARRAY, _f64([1.0, 2.0, 0.0, 1.0, 2.0, 0.0, 1.0, 2.0, 0.0, 1.0, 2.0, 0.0]), 0, List[String]()))
+    _kv(lane.fit_keys, lane.fit_values, String("event_observed"), SchemaValue(SCHEMA_VALUE_ARRAY, _f64([1.0, 2.0, 0.0, 1.0, 2.0, 0.0, 1.0, 2.0, 0.0, 1.0, 2.0, 0.0]), 0, List[String]()))
     lane.call_method = String("predict_cumulative_incidence")
     lane.call_input = 1
     lane.batch = True
-    lane.call_keys.append(String("times"))
-    lane.call_values.append(SchemaValue(SCHEMA_VALUE_ARRAY, _f64([0.5, 1.0, 2.5, 5.0, 8.0]), 0, List[String]()))
-    lane.call_keys.append(String("event_of_interest"))
-    lane.call_values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(1), String("")))
+    _kv(lane.call_keys, lane.call_values, String("times"), SchemaValue(SCHEMA_VALUE_ARRAY, _f64([0.5, 1.0, 2.5, 5.0, 8.0]), 0, List[String]()))
+    _ki(lane.call_keys, lane.call_values, String("event_of_interest"), 1)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_143() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.fn-survx-csh.plain-incidence-2"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 2
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.fn-survx-csh.plain-incidence-2"), VERIFY_KIND_ESTIMATOR, String(""), False, 2, 0)
     lane.estimator = String("CauseSpecificCoxFitter")
-    lane.fit_keys.append(String("event_observed"))
-    lane.fit_values.append(SchemaValue(SCHEMA_VALUE_ARRAY, _f64([1.0, 2.0, 0.0, 1.0, 2.0, 0.0, 1.0, 2.0, 0.0, 1.0, 2.0, 0.0]), 0, List[String]()))
+    _kv(lane.fit_keys, lane.fit_values, String("event_observed"), SchemaValue(SCHEMA_VALUE_ARRAY, _f64([1.0, 2.0, 0.0, 1.0, 2.0, 0.0, 1.0, 2.0, 0.0, 1.0, 2.0, 0.0]), 0, List[String]()))
     lane.call_method = String("predict_cumulative_incidence")
     lane.call_input = 1
     lane.batch = True
-    lane.call_keys.append(String("times"))
-    lane.call_values.append(SchemaValue(SCHEMA_VALUE_ARRAY, _f64([0.5, 1.0, 2.5, 5.0, 8.0]), 0, List[String]()))
-    lane.call_keys.append(String("event_of_interest"))
-    lane.call_values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(2), String("")))
+    _kv(lane.call_keys, lane.call_values, String("times"), SchemaValue(SCHEMA_VALUE_ARRAY, _f64([0.5, 1.0, 2.5, 5.0, 8.0]), 0, List[String]()))
+    _ki(lane.call_keys, lane.call_values, String("event_of_interest"), 2)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_144() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.fn-survx-csh.entry"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 2
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.fn-survx-csh.entry"), VERIFY_KIND_ESTIMATOR, String(""), False, 2, 0)
     lane.estimator = String("CauseSpecificCoxFitter")
-    lane.keys.append(String("ties"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("breslow")))
-    lane.fit_keys.append(String("event_observed"))
-    lane.fit_values.append(SchemaValue(SCHEMA_VALUE_ARRAY, _f64([1.0, 2.0, 0.0, 1.0, 2.0, 0.0, 1.0, 2.0, 0.0, 1.0, 2.0, 0.0]), 0, List[String]()))
-    lane.fit_keys.append(String("weights"))
-    lane.fit_values.append(SchemaValue(SCHEMA_VALUE_ARRAY, _f64([0.5, 1.25, 2.0, 0.75, 1.5, 1.0, 1.75, 0.6, 1.1, 1.9, 0.8, 1.3]), 0, List[String]()))
-    lane.fit_keys.append(String("entry"))
-    lane.fit_values.append(SchemaValue(SCHEMA_VALUE_ARRAY, _f64([0.35, 0.0, 0.0, 1.55, 0.0, 0.0, 2.75, 0.0, 0.0, 3.95, 0.0, 0.0]), 0, List[String]()))
-    lane.fit_keys.append(String("robust"))
-    lane.fit_values.append(SchemaValue(SCHEMA_VALUE_BOOL, 1.0, String("")))
+    _kt(lane.keys, lane.values, String("ties"), String("breslow"))
+    _kv(lane.fit_keys, lane.fit_values, String("event_observed"), SchemaValue(SCHEMA_VALUE_ARRAY, _f64([1.0, 2.0, 0.0, 1.0, 2.0, 0.0, 1.0, 2.0, 0.0, 1.0, 2.0, 0.0]), 0, List[String]()))
+    _kv(lane.fit_keys, lane.fit_values, String("weights"), SchemaValue(SCHEMA_VALUE_ARRAY, _f64([0.5, 1.25, 2.0, 0.75, 1.5, 1.0, 1.75, 0.6, 1.1, 1.9, 0.8, 1.3]), 0, List[String]()))
+    _kv(lane.fit_keys, lane.fit_values, String("entry"), SchemaValue(SCHEMA_VALUE_ARRAY, _f64([0.35, 0.0, 0.0, 1.55, 0.0, 0.0, 2.75, 0.0, 0.0, 3.95, 0.0, 0.0]), 0, List[String]()))
+    _kb(lane.fit_keys, lane.fit_values, String("robust"), True)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_145() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.fn-survx-csh.entry-incidence-1"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 2
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.fn-survx-csh.entry-incidence-1"), VERIFY_KIND_ESTIMATOR, String(""), False, 2, 0)
     lane.estimator = String("CauseSpecificCoxFitter")
-    lane.keys.append(String("ties"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("breslow")))
-    lane.fit_keys.append(String("event_observed"))
-    lane.fit_values.append(SchemaValue(SCHEMA_VALUE_ARRAY, _f64([1.0, 2.0, 0.0, 1.0, 2.0, 0.0, 1.0, 2.0, 0.0, 1.0, 2.0, 0.0]), 0, List[String]()))
-    lane.fit_keys.append(String("weights"))
-    lane.fit_values.append(SchemaValue(SCHEMA_VALUE_ARRAY, _f64([0.5, 1.25, 2.0, 0.75, 1.5, 1.0, 1.75, 0.6, 1.1, 1.9, 0.8, 1.3]), 0, List[String]()))
-    lane.fit_keys.append(String("entry"))
-    lane.fit_values.append(SchemaValue(SCHEMA_VALUE_ARRAY, _f64([0.35, 0.0, 0.0, 1.55, 0.0, 0.0, 2.75, 0.0, 0.0, 3.95, 0.0, 0.0]), 0, List[String]()))
-    lane.fit_keys.append(String("robust"))
-    lane.fit_values.append(SchemaValue(SCHEMA_VALUE_BOOL, 1.0, String("")))
+    _kt(lane.keys, lane.values, String("ties"), String("breslow"))
+    _kv(lane.fit_keys, lane.fit_values, String("event_observed"), SchemaValue(SCHEMA_VALUE_ARRAY, _f64([1.0, 2.0, 0.0, 1.0, 2.0, 0.0, 1.0, 2.0, 0.0, 1.0, 2.0, 0.0]), 0, List[String]()))
+    _kv(lane.fit_keys, lane.fit_values, String("weights"), SchemaValue(SCHEMA_VALUE_ARRAY, _f64([0.5, 1.25, 2.0, 0.75, 1.5, 1.0, 1.75, 0.6, 1.1, 1.9, 0.8, 1.3]), 0, List[String]()))
+    _kv(lane.fit_keys, lane.fit_values, String("entry"), SchemaValue(SCHEMA_VALUE_ARRAY, _f64([0.35, 0.0, 0.0, 1.55, 0.0, 0.0, 2.75, 0.0, 0.0, 3.95, 0.0, 0.0]), 0, List[String]()))
+    _kb(lane.fit_keys, lane.fit_values, String("robust"), True)
     lane.call_method = String("predict_cumulative_incidence")
     lane.call_input = 1
     lane.batch = True
-    lane.call_keys.append(String("times"))
-    lane.call_values.append(SchemaValue(SCHEMA_VALUE_ARRAY, _f64([0.5, 1.0, 2.5, 5.0, 8.0]), 0, List[String]()))
-    lane.call_keys.append(String("event_of_interest"))
-    lane.call_values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(1), String("")))
+    _kv(lane.call_keys, lane.call_values, String("times"), SchemaValue(SCHEMA_VALUE_ARRAY, _f64([0.5, 1.0, 2.5, 5.0, 8.0]), 0, List[String]()))
+    _ki(lane.call_keys, lane.call_values, String("event_of_interest"), 1)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_146() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.fn-survx-csh.entry-incidence-2"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 2
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.fn-survx-csh.entry-incidence-2"), VERIFY_KIND_ESTIMATOR, String(""), False, 2, 0)
     lane.estimator = String("CauseSpecificCoxFitter")
-    lane.keys.append(String("ties"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("breslow")))
-    lane.fit_keys.append(String("event_observed"))
-    lane.fit_values.append(SchemaValue(SCHEMA_VALUE_ARRAY, _f64([1.0, 2.0, 0.0, 1.0, 2.0, 0.0, 1.0, 2.0, 0.0, 1.0, 2.0, 0.0]), 0, List[String]()))
-    lane.fit_keys.append(String("weights"))
-    lane.fit_values.append(SchemaValue(SCHEMA_VALUE_ARRAY, _f64([0.5, 1.25, 2.0, 0.75, 1.5, 1.0, 1.75, 0.6, 1.1, 1.9, 0.8, 1.3]), 0, List[String]()))
-    lane.fit_keys.append(String("entry"))
-    lane.fit_values.append(SchemaValue(SCHEMA_VALUE_ARRAY, _f64([0.35, 0.0, 0.0, 1.55, 0.0, 0.0, 2.75, 0.0, 0.0, 3.95, 0.0, 0.0]), 0, List[String]()))
-    lane.fit_keys.append(String("robust"))
-    lane.fit_values.append(SchemaValue(SCHEMA_VALUE_BOOL, 1.0, String("")))
+    _kt(lane.keys, lane.values, String("ties"), String("breslow"))
+    _kv(lane.fit_keys, lane.fit_values, String("event_observed"), SchemaValue(SCHEMA_VALUE_ARRAY, _f64([1.0, 2.0, 0.0, 1.0, 2.0, 0.0, 1.0, 2.0, 0.0, 1.0, 2.0, 0.0]), 0, List[String]()))
+    _kv(lane.fit_keys, lane.fit_values, String("weights"), SchemaValue(SCHEMA_VALUE_ARRAY, _f64([0.5, 1.25, 2.0, 0.75, 1.5, 1.0, 1.75, 0.6, 1.1, 1.9, 0.8, 1.3]), 0, List[String]()))
+    _kv(lane.fit_keys, lane.fit_values, String("entry"), SchemaValue(SCHEMA_VALUE_ARRAY, _f64([0.35, 0.0, 0.0, 1.55, 0.0, 0.0, 2.75, 0.0, 0.0, 3.95, 0.0, 0.0]), 0, List[String]()))
+    _kb(lane.fit_keys, lane.fit_values, String("robust"), True)
     lane.call_method = String("predict_cumulative_incidence")
     lane.call_input = 1
     lane.batch = True
-    lane.call_keys.append(String("times"))
-    lane.call_values.append(SchemaValue(SCHEMA_VALUE_ARRAY, _f64([0.5, 1.0, 2.5, 5.0, 8.0]), 0, List[String]()))
-    lane.call_keys.append(String("event_of_interest"))
-    lane.call_values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(2), String("")))
+    _kv(lane.call_keys, lane.call_values, String("times"), SchemaValue(SCHEMA_VALUE_ARRAY, _f64([0.5, 1.0, 2.5, 5.0, 8.0]), 0, List[String]()))
+    _ki(lane.call_keys, lane.call_values, String("event_of_interest"), 2)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_147() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.fn-survx-aft.weibull"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 2
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.fn-survx-aft.weibull"), VERIFY_KIND_ESTIMATOR, String(""), False, 2, 0)
     lane.estimator = String("WeibullAFTFitter")
-    lane.fit_keys.append(String("event_observed"))
-    lane.fit_values.append(SchemaValue(SCHEMA_VALUE_ARRAY, _f64([1.0, 1.0, 0.0, 1.0, 1.0, 0.0, 1.0, 1.0, 0.0, 1.0, 1.0, 0.0]), 0, List[String]()))
+    _kv(lane.fit_keys, lane.fit_values, String("event_observed"), SchemaValue(SCHEMA_VALUE_ARRAY, _f64([1.0, 1.0, 0.0, 1.0, 1.0, 0.0, 1.0, 1.0, 0.0, 1.0, 1.0, 0.0]), 0, List[String]()))
     lane.roundtrip = True
     return lane^
 
 
 def _lane_148() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.fn-survx-aft.weibull-survival"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 2
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.fn-survx-aft.weibull-survival"), VERIFY_KIND_ESTIMATOR, String(""), False, 2, 0)
     lane.estimator = String("WeibullAFTFitter")
-    lane.fit_keys.append(String("event_observed"))
-    lane.fit_values.append(SchemaValue(SCHEMA_VALUE_ARRAY, _f64([1.0, 1.0, 0.0, 1.0, 1.0, 0.0, 1.0, 1.0, 0.0, 1.0, 1.0, 0.0]), 0, List[String]()))
+    _kv(lane.fit_keys, lane.fit_values, String("event_observed"), SchemaValue(SCHEMA_VALUE_ARRAY, _f64([1.0, 1.0, 0.0, 1.0, 1.0, 0.0, 1.0, 1.0, 0.0, 1.0, 1.0, 0.0]), 0, List[String]()))
     lane.call_method = String("predict_survival_function")
     lane.call_input = 1
     lane.batch = True
-    lane.call_keys.append(String("times"))
-    lane.call_values.append(SchemaValue(SCHEMA_VALUE_ARRAY, _f64([0.5, 1.0, 2.5, 5.0, 8.0]), 0, List[String]()))
+    _kv(lane.call_keys, lane.call_values, String("times"), SchemaValue(SCHEMA_VALUE_ARRAY, _f64([0.5, 1.0, 2.5, 5.0, 8.0]), 0, List[String]()))
     lane.roundtrip = True
     return lane^
 
 
 def _lane_149() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.fn-survx-aft.weibull-cumhaz"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 2
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.fn-survx-aft.weibull-cumhaz"), VERIFY_KIND_ESTIMATOR, String(""), False, 2, 0)
     lane.estimator = String("WeibullAFTFitter")
-    lane.fit_keys.append(String("event_observed"))
-    lane.fit_values.append(SchemaValue(SCHEMA_VALUE_ARRAY, _f64([1.0, 1.0, 0.0, 1.0, 1.0, 0.0, 1.0, 1.0, 0.0, 1.0, 1.0, 0.0]), 0, List[String]()))
+    _kv(lane.fit_keys, lane.fit_values, String("event_observed"), SchemaValue(SCHEMA_VALUE_ARRAY, _f64([1.0, 1.0, 0.0, 1.0, 1.0, 0.0, 1.0, 1.0, 0.0, 1.0, 1.0, 0.0]), 0, List[String]()))
     lane.call_method = String("predict_cumulative_hazard")
     lane.call_input = 1
     lane.batch = True
-    lane.call_keys.append(String("times"))
-    lane.call_values.append(SchemaValue(SCHEMA_VALUE_ARRAY, _f64([0.5, 1.0, 2.5, 5.0, 8.0]), 0, List[String]()))
+    _kv(lane.call_keys, lane.call_values, String("times"), SchemaValue(SCHEMA_VALUE_ARRAY, _f64([0.5, 1.0, 2.5, 5.0, 8.0]), 0, List[String]()))
     lane.roundtrip = True
     return lane^
 
 
 def _lane_150() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.fn-survx-aft.weibull-median"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 2
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.fn-survx-aft.weibull-median"), VERIFY_KIND_ESTIMATOR, String(""), False, 2, 0)
     lane.estimator = String("WeibullAFTFitter")
-    lane.fit_keys.append(String("event_observed"))
-    lane.fit_values.append(SchemaValue(SCHEMA_VALUE_ARRAY, _f64([1.0, 1.0, 0.0, 1.0, 1.0, 0.0, 1.0, 1.0, 0.0, 1.0, 1.0, 0.0]), 0, List[String]()))
+    _kv(lane.fit_keys, lane.fit_values, String("event_observed"), SchemaValue(SCHEMA_VALUE_ARRAY, _f64([1.0, 1.0, 0.0, 1.0, 1.0, 0.0, 1.0, 1.0, 0.0, 1.0, 1.0, 0.0]), 0, List[String]()))
     lane.call_method = String("predict_median")
     lane.call_input = 1
     lane.batch = True
@@ -2929,28 +2034,21 @@ def _lane_150() raises -> VerifyLane:
 
 
 def _lane_151() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.fn-survx-aft.weibull-percentile"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 2
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.fn-survx-aft.weibull-percentile"), VERIFY_KIND_ESTIMATOR, String(""), False, 2, 0)
     lane.estimator = String("WeibullAFTFitter")
-    lane.fit_keys.append(String("event_observed"))
-    lane.fit_values.append(SchemaValue(SCHEMA_VALUE_ARRAY, _f64([1.0, 1.0, 0.0, 1.0, 1.0, 0.0, 1.0, 1.0, 0.0, 1.0, 1.0, 0.0]), 0, List[String]()))
+    _kv(lane.fit_keys, lane.fit_values, String("event_observed"), SchemaValue(SCHEMA_VALUE_ARRAY, _f64([1.0, 1.0, 0.0, 1.0, 1.0, 0.0, 1.0, 1.0, 0.0, 1.0, 1.0, 0.0]), 0, List[String]()))
     lane.call_method = String("predict_percentile")
     lane.call_input = 1
     lane.batch = True
-    lane.call_keys.append(String("p"))
-    lane.call_values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.25, String("")))
+    _kf(lane.call_keys, lane.call_values, String("p"), 0.25)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_152() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.fn-survx-aft.weibull-expectation"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 2
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.fn-survx-aft.weibull-expectation"), VERIFY_KIND_ESTIMATOR, String(""), False, 2, 0)
     lane.estimator = String("WeibullAFTFitter")
-    lane.fit_keys.append(String("event_observed"))
-    lane.fit_values.append(SchemaValue(SCHEMA_VALUE_ARRAY, _f64([1.0, 1.0, 0.0, 1.0, 1.0, 0.0, 1.0, 1.0, 0.0, 1.0, 1.0, 0.0]), 0, List[String]()))
+    _kv(lane.fit_keys, lane.fit_values, String("event_observed"), SchemaValue(SCHEMA_VALUE_ARRAY, _f64([1.0, 1.0, 0.0, 1.0, 1.0, 0.0, 1.0, 1.0, 0.0, 1.0, 1.0, 0.0]), 0, List[String]()))
     lane.call_method = String("predict_expectation")
     lane.call_input = 1
     lane.batch = True
@@ -2959,90 +2057,65 @@ def _lane_152() raises -> VerifyLane:
 
 
 def _lane_153() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.fn-survx-aft.weibull-weighted"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 2
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.fn-survx-aft.weibull-weighted"), VERIFY_KIND_ESTIMATOR, String(""), False, 2, 0)
     lane.estimator = String("WeibullAFTFitter")
-    lane.keys.append(String("penalizer"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.1, String("")))
-    lane.fit_keys.append(String("event_observed"))
-    lane.fit_values.append(SchemaValue(SCHEMA_VALUE_ARRAY, _f64([1.0, 1.0, 0.0, 1.0, 1.0, 0.0, 1.0, 1.0, 0.0, 1.0, 1.0, 0.0]), 0, List[String]()))
-    lane.fit_keys.append(String("weights"))
-    lane.fit_values.append(SchemaValue(SCHEMA_VALUE_ARRAY, _f64([0.5, 1.25, 2.0, 0.75, 1.5, 1.0, 1.75, 0.6, 1.1, 1.9, 0.8, 1.3]), 0, List[String]()))
+    _kf(lane.keys, lane.values, String("penalizer"), 0.1)
+    _kv(lane.fit_keys, lane.fit_values, String("event_observed"), SchemaValue(SCHEMA_VALUE_ARRAY, _f64([1.0, 1.0, 0.0, 1.0, 1.0, 0.0, 1.0, 1.0, 0.0, 1.0, 1.0, 0.0]), 0, List[String]()))
+    _kv(lane.fit_keys, lane.fit_values, String("weights"), SchemaValue(SCHEMA_VALUE_ARRAY, _f64([0.5, 1.25, 2.0, 0.75, 1.5, 1.0, 1.75, 0.6, 1.1, 1.9, 0.8, 1.3]), 0, List[String]()))
     lane.roundtrip = True
     return lane^
 
 
 def _lane_154() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.fn-survx-aft.weibull-weighted-survival"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 2
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.fn-survx-aft.weibull-weighted-survival"), VERIFY_KIND_ESTIMATOR, String(""), False, 2, 0)
     lane.estimator = String("WeibullAFTFitter")
-    lane.keys.append(String("penalizer"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.1, String("")))
-    lane.fit_keys.append(String("event_observed"))
-    lane.fit_values.append(SchemaValue(SCHEMA_VALUE_ARRAY, _f64([1.0, 1.0, 0.0, 1.0, 1.0, 0.0, 1.0, 1.0, 0.0, 1.0, 1.0, 0.0]), 0, List[String]()))
-    lane.fit_keys.append(String("weights"))
-    lane.fit_values.append(SchemaValue(SCHEMA_VALUE_ARRAY, _f64([0.5, 1.25, 2.0, 0.75, 1.5, 1.0, 1.75, 0.6, 1.1, 1.9, 0.8, 1.3]), 0, List[String]()))
+    _kf(lane.keys, lane.values, String("penalizer"), 0.1)
+    _kv(lane.fit_keys, lane.fit_values, String("event_observed"), SchemaValue(SCHEMA_VALUE_ARRAY, _f64([1.0, 1.0, 0.0, 1.0, 1.0, 0.0, 1.0, 1.0, 0.0, 1.0, 1.0, 0.0]), 0, List[String]()))
+    _kv(lane.fit_keys, lane.fit_values, String("weights"), SchemaValue(SCHEMA_VALUE_ARRAY, _f64([0.5, 1.25, 2.0, 0.75, 1.5, 1.0, 1.75, 0.6, 1.1, 1.9, 0.8, 1.3]), 0, List[String]()))
     lane.call_method = String("predict_survival_function")
     lane.call_input = 1
     lane.batch = True
-    lane.call_keys.append(String("times"))
-    lane.call_values.append(SchemaValue(SCHEMA_VALUE_ARRAY, _f64([0.5, 1.0, 2.5, 5.0, 8.0]), 0, List[String]()))
+    _kv(lane.call_keys, lane.call_values, String("times"), SchemaValue(SCHEMA_VALUE_ARRAY, _f64([0.5, 1.0, 2.5, 5.0, 8.0]), 0, List[String]()))
     lane.roundtrip = True
     return lane^
 
 
 def _lane_155() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.fn-survx-aft.exponential"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 2
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.fn-survx-aft.exponential"), VERIFY_KIND_ESTIMATOR, String(""), False, 2, 0)
     lane.estimator = String("ExponentialAFTFitter")
-    lane.fit_keys.append(String("event_observed"))
-    lane.fit_values.append(SchemaValue(SCHEMA_VALUE_ARRAY, _f64([1.0, 1.0, 0.0, 1.0, 1.0, 0.0, 1.0, 1.0, 0.0, 1.0, 1.0, 0.0]), 0, List[String]()))
+    _kv(lane.fit_keys, lane.fit_values, String("event_observed"), SchemaValue(SCHEMA_VALUE_ARRAY, _f64([1.0, 1.0, 0.0, 1.0, 1.0, 0.0, 1.0, 1.0, 0.0, 1.0, 1.0, 0.0]), 0, List[String]()))
     lane.roundtrip = True
     return lane^
 
 
 def _lane_156() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.fn-survx-aft.exponential-survival"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 2
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.fn-survx-aft.exponential-survival"), VERIFY_KIND_ESTIMATOR, String(""), False, 2, 0)
     lane.estimator = String("ExponentialAFTFitter")
-    lane.fit_keys.append(String("event_observed"))
-    lane.fit_values.append(SchemaValue(SCHEMA_VALUE_ARRAY, _f64([1.0, 1.0, 0.0, 1.0, 1.0, 0.0, 1.0, 1.0, 0.0, 1.0, 1.0, 0.0]), 0, List[String]()))
+    _kv(lane.fit_keys, lane.fit_values, String("event_observed"), SchemaValue(SCHEMA_VALUE_ARRAY, _f64([1.0, 1.0, 0.0, 1.0, 1.0, 0.0, 1.0, 1.0, 0.0, 1.0, 1.0, 0.0]), 0, List[String]()))
     lane.call_method = String("predict_survival_function")
     lane.call_input = 1
     lane.batch = True
-    lane.call_keys.append(String("times"))
-    lane.call_values.append(SchemaValue(SCHEMA_VALUE_ARRAY, _f64([0.5, 1.0, 2.5, 5.0, 8.0]), 0, List[String]()))
+    _kv(lane.call_keys, lane.call_values, String("times"), SchemaValue(SCHEMA_VALUE_ARRAY, _f64([0.5, 1.0, 2.5, 5.0, 8.0]), 0, List[String]()))
     lane.roundtrip = True
     return lane^
 
 
 def _lane_157() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.fn-survx-aft.exponential-cumhaz"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 2
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.fn-survx-aft.exponential-cumhaz"), VERIFY_KIND_ESTIMATOR, String(""), False, 2, 0)
     lane.estimator = String("ExponentialAFTFitter")
-    lane.fit_keys.append(String("event_observed"))
-    lane.fit_values.append(SchemaValue(SCHEMA_VALUE_ARRAY, _f64([1.0, 1.0, 0.0, 1.0, 1.0, 0.0, 1.0, 1.0, 0.0, 1.0, 1.0, 0.0]), 0, List[String]()))
+    _kv(lane.fit_keys, lane.fit_values, String("event_observed"), SchemaValue(SCHEMA_VALUE_ARRAY, _f64([1.0, 1.0, 0.0, 1.0, 1.0, 0.0, 1.0, 1.0, 0.0, 1.0, 1.0, 0.0]), 0, List[String]()))
     lane.call_method = String("predict_cumulative_hazard")
     lane.call_input = 1
     lane.batch = True
-    lane.call_keys.append(String("times"))
-    lane.call_values.append(SchemaValue(SCHEMA_VALUE_ARRAY, _f64([0.5, 1.0, 2.5, 5.0, 8.0]), 0, List[String]()))
+    _kv(lane.call_keys, lane.call_values, String("times"), SchemaValue(SCHEMA_VALUE_ARRAY, _f64([0.5, 1.0, 2.5, 5.0, 8.0]), 0, List[String]()))
     lane.roundtrip = True
     return lane^
 
 
 def _lane_158() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.fn-survx-aft.exponential-median"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 2
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.fn-survx-aft.exponential-median"), VERIFY_KIND_ESTIMATOR, String(""), False, 2, 0)
     lane.estimator = String("ExponentialAFTFitter")
-    lane.fit_keys.append(String("event_observed"))
-    lane.fit_values.append(SchemaValue(SCHEMA_VALUE_ARRAY, _f64([1.0, 1.0, 0.0, 1.0, 1.0, 0.0, 1.0, 1.0, 0.0, 1.0, 1.0, 0.0]), 0, List[String]()))
+    _kv(lane.fit_keys, lane.fit_values, String("event_observed"), SchemaValue(SCHEMA_VALUE_ARRAY, _f64([1.0, 1.0, 0.0, 1.0, 1.0, 0.0, 1.0, 1.0, 0.0, 1.0, 1.0, 0.0]), 0, List[String]()))
     lane.call_method = String("predict_median")
     lane.call_input = 1
     lane.batch = True
@@ -3051,28 +2124,21 @@ def _lane_158() raises -> VerifyLane:
 
 
 def _lane_159() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.fn-survx-aft.exponential-percentile"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 2
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.fn-survx-aft.exponential-percentile"), VERIFY_KIND_ESTIMATOR, String(""), False, 2, 0)
     lane.estimator = String("ExponentialAFTFitter")
-    lane.fit_keys.append(String("event_observed"))
-    lane.fit_values.append(SchemaValue(SCHEMA_VALUE_ARRAY, _f64([1.0, 1.0, 0.0, 1.0, 1.0, 0.0, 1.0, 1.0, 0.0, 1.0, 1.0, 0.0]), 0, List[String]()))
+    _kv(lane.fit_keys, lane.fit_values, String("event_observed"), SchemaValue(SCHEMA_VALUE_ARRAY, _f64([1.0, 1.0, 0.0, 1.0, 1.0, 0.0, 1.0, 1.0, 0.0, 1.0, 1.0, 0.0]), 0, List[String]()))
     lane.call_method = String("predict_percentile")
     lane.call_input = 1
     lane.batch = True
-    lane.call_keys.append(String("p"))
-    lane.call_values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.25, String("")))
+    _kf(lane.call_keys, lane.call_values, String("p"), 0.25)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_160() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.fn-survx-aft.exponential-expectation"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 2
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.fn-survx-aft.exponential-expectation"), VERIFY_KIND_ESTIMATOR, String(""), False, 2, 0)
     lane.estimator = String("ExponentialAFTFitter")
-    lane.fit_keys.append(String("event_observed"))
-    lane.fit_values.append(SchemaValue(SCHEMA_VALUE_ARRAY, _f64([1.0, 1.0, 0.0, 1.0, 1.0, 0.0, 1.0, 1.0, 0.0, 1.0, 1.0, 0.0]), 0, List[String]()))
+    _kv(lane.fit_keys, lane.fit_values, String("event_observed"), SchemaValue(SCHEMA_VALUE_ARRAY, _f64([1.0, 1.0, 0.0, 1.0, 1.0, 0.0, 1.0, 1.0, 0.0, 1.0, 1.0, 0.0]), 0, List[String]()))
     lane.call_method = String("predict_expectation")
     lane.call_input = 1
     lane.batch = True
@@ -3081,55 +2147,41 @@ def _lane_160() raises -> VerifyLane:
 
 
 def _lane_161() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.fn-survx-aft.lognormal"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 2
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.fn-survx-aft.lognormal"), VERIFY_KIND_ESTIMATOR, String(""), False, 2, 0)
     lane.estimator = String("LogNormalAFTFitter")
-    lane.fit_keys.append(String("event_observed"))
-    lane.fit_values.append(SchemaValue(SCHEMA_VALUE_ARRAY, _f64([1.0, 1.0, 0.0, 1.0, 1.0, 0.0, 1.0, 1.0, 0.0, 1.0, 1.0, 0.0]), 0, List[String]()))
+    _kv(lane.fit_keys, lane.fit_values, String("event_observed"), SchemaValue(SCHEMA_VALUE_ARRAY, _f64([1.0, 1.0, 0.0, 1.0, 1.0, 0.0, 1.0, 1.0, 0.0, 1.0, 1.0, 0.0]), 0, List[String]()))
     lane.roundtrip = True
     return lane^
 
 
 def _lane_162() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.fn-survx-aft.lognormal-survival"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 2
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.fn-survx-aft.lognormal-survival"), VERIFY_KIND_ESTIMATOR, String(""), False, 2, 0)
     lane.estimator = String("LogNormalAFTFitter")
-    lane.fit_keys.append(String("event_observed"))
-    lane.fit_values.append(SchemaValue(SCHEMA_VALUE_ARRAY, _f64([1.0, 1.0, 0.0, 1.0, 1.0, 0.0, 1.0, 1.0, 0.0, 1.0, 1.0, 0.0]), 0, List[String]()))
+    _kv(lane.fit_keys, lane.fit_values, String("event_observed"), SchemaValue(SCHEMA_VALUE_ARRAY, _f64([1.0, 1.0, 0.0, 1.0, 1.0, 0.0, 1.0, 1.0, 0.0, 1.0, 1.0, 0.0]), 0, List[String]()))
     lane.call_method = String("predict_survival_function")
     lane.call_input = 1
     lane.batch = True
-    lane.call_keys.append(String("times"))
-    lane.call_values.append(SchemaValue(SCHEMA_VALUE_ARRAY, _f64([0.5, 1.0, 2.5, 5.0, 8.0]), 0, List[String]()))
+    _kv(lane.call_keys, lane.call_values, String("times"), SchemaValue(SCHEMA_VALUE_ARRAY, _f64([0.5, 1.0, 2.5, 5.0, 8.0]), 0, List[String]()))
     lane.roundtrip = True
     return lane^
 
 
 def _lane_163() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.fn-survx-aft.lognormal-cumhaz"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 2
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.fn-survx-aft.lognormal-cumhaz"), VERIFY_KIND_ESTIMATOR, String(""), False, 2, 0)
     lane.estimator = String("LogNormalAFTFitter")
-    lane.fit_keys.append(String("event_observed"))
-    lane.fit_values.append(SchemaValue(SCHEMA_VALUE_ARRAY, _f64([1.0, 1.0, 0.0, 1.0, 1.0, 0.0, 1.0, 1.0, 0.0, 1.0, 1.0, 0.0]), 0, List[String]()))
+    _kv(lane.fit_keys, lane.fit_values, String("event_observed"), SchemaValue(SCHEMA_VALUE_ARRAY, _f64([1.0, 1.0, 0.0, 1.0, 1.0, 0.0, 1.0, 1.0, 0.0, 1.0, 1.0, 0.0]), 0, List[String]()))
     lane.call_method = String("predict_cumulative_hazard")
     lane.call_input = 1
     lane.batch = True
-    lane.call_keys.append(String("times"))
-    lane.call_values.append(SchemaValue(SCHEMA_VALUE_ARRAY, _f64([0.5, 1.0, 2.5, 5.0, 8.0]), 0, List[String]()))
+    _kv(lane.call_keys, lane.call_values, String("times"), SchemaValue(SCHEMA_VALUE_ARRAY, _f64([0.5, 1.0, 2.5, 5.0, 8.0]), 0, List[String]()))
     lane.roundtrip = True
     return lane^
 
 
 def _lane_164() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.fn-survx-aft.lognormal-median"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 2
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.fn-survx-aft.lognormal-median"), VERIFY_KIND_ESTIMATOR, String(""), False, 2, 0)
     lane.estimator = String("LogNormalAFTFitter")
-    lane.fit_keys.append(String("event_observed"))
-    lane.fit_values.append(SchemaValue(SCHEMA_VALUE_ARRAY, _f64([1.0, 1.0, 0.0, 1.0, 1.0, 0.0, 1.0, 1.0, 0.0, 1.0, 1.0, 0.0]), 0, List[String]()))
+    _kv(lane.fit_keys, lane.fit_values, String("event_observed"), SchemaValue(SCHEMA_VALUE_ARRAY, _f64([1.0, 1.0, 0.0, 1.0, 1.0, 0.0, 1.0, 1.0, 0.0, 1.0, 1.0, 0.0]), 0, List[String]()))
     lane.call_method = String("predict_median")
     lane.call_input = 1
     lane.batch = True
@@ -3138,28 +2190,21 @@ def _lane_164() raises -> VerifyLane:
 
 
 def _lane_165() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.fn-survx-aft.lognormal-percentile"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 2
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.fn-survx-aft.lognormal-percentile"), VERIFY_KIND_ESTIMATOR, String(""), False, 2, 0)
     lane.estimator = String("LogNormalAFTFitter")
-    lane.fit_keys.append(String("event_observed"))
-    lane.fit_values.append(SchemaValue(SCHEMA_VALUE_ARRAY, _f64([1.0, 1.0, 0.0, 1.0, 1.0, 0.0, 1.0, 1.0, 0.0, 1.0, 1.0, 0.0]), 0, List[String]()))
+    _kv(lane.fit_keys, lane.fit_values, String("event_observed"), SchemaValue(SCHEMA_VALUE_ARRAY, _f64([1.0, 1.0, 0.0, 1.0, 1.0, 0.0, 1.0, 1.0, 0.0, 1.0, 1.0, 0.0]), 0, List[String]()))
     lane.call_method = String("predict_percentile")
     lane.call_input = 1
     lane.batch = True
-    lane.call_keys.append(String("p"))
-    lane.call_values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.25, String("")))
+    _kf(lane.call_keys, lane.call_values, String("p"), 0.25)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_166() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.fn-survx-aft.lognormal-expectation"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 2
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.fn-survx-aft.lognormal-expectation"), VERIFY_KIND_ESTIMATOR, String(""), False, 2, 0)
     lane.estimator = String("LogNormalAFTFitter")
-    lane.fit_keys.append(String("event_observed"))
-    lane.fit_values.append(SchemaValue(SCHEMA_VALUE_ARRAY, _f64([1.0, 1.0, 0.0, 1.0, 1.0, 0.0, 1.0, 1.0, 0.0, 1.0, 1.0, 0.0]), 0, List[String]()))
+    _kv(lane.fit_keys, lane.fit_values, String("event_observed"), SchemaValue(SCHEMA_VALUE_ARRAY, _f64([1.0, 1.0, 0.0, 1.0, 1.0, 0.0, 1.0, 1.0, 0.0, 1.0, 1.0, 0.0]), 0, List[String]()))
     lane.call_method = String("predict_expectation")
     lane.call_input = 1
     lane.batch = True
@@ -3168,55 +2213,41 @@ def _lane_166() raises -> VerifyLane:
 
 
 def _lane_167() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.fn-survx-aft.loglogistic"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 2
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.fn-survx-aft.loglogistic"), VERIFY_KIND_ESTIMATOR, String(""), False, 2, 0)
     lane.estimator = String("LogLogisticAFTFitter")
-    lane.fit_keys.append(String("event_observed"))
-    lane.fit_values.append(SchemaValue(SCHEMA_VALUE_ARRAY, _f64([1.0, 1.0, 0.0, 1.0, 1.0, 0.0, 1.0, 1.0, 0.0, 1.0, 1.0, 0.0]), 0, List[String]()))
+    _kv(lane.fit_keys, lane.fit_values, String("event_observed"), SchemaValue(SCHEMA_VALUE_ARRAY, _f64([1.0, 1.0, 0.0, 1.0, 1.0, 0.0, 1.0, 1.0, 0.0, 1.0, 1.0, 0.0]), 0, List[String]()))
     lane.roundtrip = True
     return lane^
 
 
 def _lane_168() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.fn-survx-aft.loglogistic-survival"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 2
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.fn-survx-aft.loglogistic-survival"), VERIFY_KIND_ESTIMATOR, String(""), False, 2, 0)
     lane.estimator = String("LogLogisticAFTFitter")
-    lane.fit_keys.append(String("event_observed"))
-    lane.fit_values.append(SchemaValue(SCHEMA_VALUE_ARRAY, _f64([1.0, 1.0, 0.0, 1.0, 1.0, 0.0, 1.0, 1.0, 0.0, 1.0, 1.0, 0.0]), 0, List[String]()))
+    _kv(lane.fit_keys, lane.fit_values, String("event_observed"), SchemaValue(SCHEMA_VALUE_ARRAY, _f64([1.0, 1.0, 0.0, 1.0, 1.0, 0.0, 1.0, 1.0, 0.0, 1.0, 1.0, 0.0]), 0, List[String]()))
     lane.call_method = String("predict_survival_function")
     lane.call_input = 1
     lane.batch = True
-    lane.call_keys.append(String("times"))
-    lane.call_values.append(SchemaValue(SCHEMA_VALUE_ARRAY, _f64([0.5, 1.0, 2.5, 5.0, 8.0]), 0, List[String]()))
+    _kv(lane.call_keys, lane.call_values, String("times"), SchemaValue(SCHEMA_VALUE_ARRAY, _f64([0.5, 1.0, 2.5, 5.0, 8.0]), 0, List[String]()))
     lane.roundtrip = True
     return lane^
 
 
 def _lane_169() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.fn-survx-aft.loglogistic-cumhaz"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 2
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.fn-survx-aft.loglogistic-cumhaz"), VERIFY_KIND_ESTIMATOR, String(""), False, 2, 0)
     lane.estimator = String("LogLogisticAFTFitter")
-    lane.fit_keys.append(String("event_observed"))
-    lane.fit_values.append(SchemaValue(SCHEMA_VALUE_ARRAY, _f64([1.0, 1.0, 0.0, 1.0, 1.0, 0.0, 1.0, 1.0, 0.0, 1.0, 1.0, 0.0]), 0, List[String]()))
+    _kv(lane.fit_keys, lane.fit_values, String("event_observed"), SchemaValue(SCHEMA_VALUE_ARRAY, _f64([1.0, 1.0, 0.0, 1.0, 1.0, 0.0, 1.0, 1.0, 0.0, 1.0, 1.0, 0.0]), 0, List[String]()))
     lane.call_method = String("predict_cumulative_hazard")
     lane.call_input = 1
     lane.batch = True
-    lane.call_keys.append(String("times"))
-    lane.call_values.append(SchemaValue(SCHEMA_VALUE_ARRAY, _f64([0.5, 1.0, 2.5, 5.0, 8.0]), 0, List[String]()))
+    _kv(lane.call_keys, lane.call_values, String("times"), SchemaValue(SCHEMA_VALUE_ARRAY, _f64([0.5, 1.0, 2.5, 5.0, 8.0]), 0, List[String]()))
     lane.roundtrip = True
     return lane^
 
 
 def _lane_170() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.fn-survx-aft.loglogistic-median"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 2
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.fn-survx-aft.loglogistic-median"), VERIFY_KIND_ESTIMATOR, String(""), False, 2, 0)
     lane.estimator = String("LogLogisticAFTFitter")
-    lane.fit_keys.append(String("event_observed"))
-    lane.fit_values.append(SchemaValue(SCHEMA_VALUE_ARRAY, _f64([1.0, 1.0, 0.0, 1.0, 1.0, 0.0, 1.0, 1.0, 0.0, 1.0, 1.0, 0.0]), 0, List[String]()))
+    _kv(lane.fit_keys, lane.fit_values, String("event_observed"), SchemaValue(SCHEMA_VALUE_ARRAY, _f64([1.0, 1.0, 0.0, 1.0, 1.0, 0.0, 1.0, 1.0, 0.0, 1.0, 1.0, 0.0]), 0, List[String]()))
     lane.call_method = String("predict_median")
     lane.call_input = 1
     lane.batch = True
@@ -3225,28 +2256,21 @@ def _lane_170() raises -> VerifyLane:
 
 
 def _lane_171() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.fn-survx-aft.loglogistic-percentile"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 2
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.fn-survx-aft.loglogistic-percentile"), VERIFY_KIND_ESTIMATOR, String(""), False, 2, 0)
     lane.estimator = String("LogLogisticAFTFitter")
-    lane.fit_keys.append(String("event_observed"))
-    lane.fit_values.append(SchemaValue(SCHEMA_VALUE_ARRAY, _f64([1.0, 1.0, 0.0, 1.0, 1.0, 0.0, 1.0, 1.0, 0.0, 1.0, 1.0, 0.0]), 0, List[String]()))
+    _kv(lane.fit_keys, lane.fit_values, String("event_observed"), SchemaValue(SCHEMA_VALUE_ARRAY, _f64([1.0, 1.0, 0.0, 1.0, 1.0, 0.0, 1.0, 1.0, 0.0, 1.0, 1.0, 0.0]), 0, List[String]()))
     lane.call_method = String("predict_percentile")
     lane.call_input = 1
     lane.batch = True
-    lane.call_keys.append(String("p"))
-    lane.call_values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.25, String("")))
+    _kf(lane.call_keys, lane.call_values, String("p"), 0.25)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_172() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.fn-survx-aft.loglogistic-expectation"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 2
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.fn-survx-aft.loglogistic-expectation"), VERIFY_KIND_ESTIMATOR, String(""), False, 2, 0)
     lane.estimator = String("LogLogisticAFTFitter")
-    lane.fit_keys.append(String("event_observed"))
-    lane.fit_values.append(SchemaValue(SCHEMA_VALUE_ARRAY, _f64([1.0, 1.0, 0.0, 1.0, 1.0, 0.0, 1.0, 1.0, 0.0, 1.0, 1.0, 0.0]), 0, List[String]()))
+    _kv(lane.fit_keys, lane.fit_values, String("event_observed"), SchemaValue(SCHEMA_VALUE_ARRAY, _f64([1.0, 1.0, 0.0, 1.0, 1.0, 0.0, 1.0, 1.0, 0.0, 1.0, 1.0, 0.0]), 0, List[String]()))
     lane.call_method = String("predict_expectation")
     lane.call_input = 1
     lane.batch = True
@@ -3255,35 +2279,23 @@ def _lane_172() raises -> VerifyLane:
 
 
 def _lane_173() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.fn-survx-rsf.bootstrap"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 2
-    lane.fit_form = 4
+    var lane = VerifyLane(String("identity.fn-survx-rsf.bootstrap"), VERIFY_KIND_ESTIMATOR, String(""), False, 2, 4)
     lane.estimator = String("RandomSurvivalForest")
-    lane.keys.append(String("n_estimators"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(8), String("")))
-    lane.keys.append(String("max_depth"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(6), String("")))
-    lane.keys.append(String("n_bins"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(16), String("")))
-    lane.keys.append(String("random_state"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(7), String("")))
+    _ki(lane.keys, lane.values, String("n_estimators"), 8)
+    _ki(lane.keys, lane.values, String("max_depth"), 6)
+    _ki(lane.keys, lane.values, String("n_bins"), 16)
+    _ki(lane.keys, lane.values, String("random_state"), 7)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_174() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.fn-survx-rsf.bootstrap-predict"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 2
-    lane.fit_form = 4
+    var lane = VerifyLane(String("identity.fn-survx-rsf.bootstrap-predict"), VERIFY_KIND_ESTIMATOR, String(""), False, 2, 4)
     lane.estimator = String("RandomSurvivalForest")
-    lane.keys.append(String("n_estimators"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(8), String("")))
-    lane.keys.append(String("max_depth"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(6), String("")))
-    lane.keys.append(String("n_bins"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(16), String("")))
-    lane.keys.append(String("random_state"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(7), String("")))
+    _ki(lane.keys, lane.values, String("n_estimators"), 8)
+    _ki(lane.keys, lane.values, String("max_depth"), 6)
+    _ki(lane.keys, lane.values, String("n_bins"), 16)
+    _ki(lane.keys, lane.values, String("random_state"), 7)
     lane.call_method = String("predict")
     lane.call_input = 1
     lane.batch = True
@@ -3292,18 +2304,12 @@ def _lane_174() raises -> VerifyLane:
 
 
 def _lane_175() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.fn-survx-rsf.bootstrap-chf"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 2
-    lane.fit_form = 4
+    var lane = VerifyLane(String("identity.fn-survx-rsf.bootstrap-chf"), VERIFY_KIND_ESTIMATOR, String(""), False, 2, 4)
     lane.estimator = String("RandomSurvivalForest")
-    lane.keys.append(String("n_estimators"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(8), String("")))
-    lane.keys.append(String("max_depth"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(6), String("")))
-    lane.keys.append(String("n_bins"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(16), String("")))
-    lane.keys.append(String("random_state"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(7), String("")))
+    _ki(lane.keys, lane.values, String("n_estimators"), 8)
+    _ki(lane.keys, lane.values, String("max_depth"), 6)
+    _ki(lane.keys, lane.values, String("n_bins"), 16)
+    _ki(lane.keys, lane.values, String("random_state"), 7)
     lane.call_method = String("predict_cumulative_hazard_function")
     lane.call_input = 1
     lane.batch = True
@@ -3312,18 +2318,12 @@ def _lane_175() raises -> VerifyLane:
 
 
 def _lane_176() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.fn-survx-rsf.bootstrap-survival"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 2
-    lane.fit_form = 4
+    var lane = VerifyLane(String("identity.fn-survx-rsf.bootstrap-survival"), VERIFY_KIND_ESTIMATOR, String(""), False, 2, 4)
     lane.estimator = String("RandomSurvivalForest")
-    lane.keys.append(String("n_estimators"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(8), String("")))
-    lane.keys.append(String("max_depth"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(6), String("")))
-    lane.keys.append(String("n_bins"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(16), String("")))
-    lane.keys.append(String("random_state"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(7), String("")))
+    _ki(lane.keys, lane.values, String("n_estimators"), 8)
+    _ki(lane.keys, lane.values, String("max_depth"), 6)
+    _ki(lane.keys, lane.values, String("n_bins"), 16)
+    _ki(lane.keys, lane.values, String("random_state"), 7)
     lane.call_method = String("predict_survival_function")
     lane.call_input = 1
     lane.batch = True
@@ -3332,47 +2332,29 @@ def _lane_176() raises -> VerifyLane:
 
 
 def _lane_177() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.fn-survx-rsf.full"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 2
-    lane.fit_form = 4
+    var lane = VerifyLane(String("identity.fn-survx-rsf.full"), VERIFY_KIND_ESTIMATOR, String(""), False, 2, 4)
     lane.estimator = String("RandomSurvivalForest")
-    lane.keys.append(String("n_estimators"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(4), String("")))
-    lane.keys.append(String("max_depth"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(5), String("")))
-    lane.keys.append(String("bootstrap"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String("")))
-    lane.keys.append(String("max_features"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_NONE, 0.0, String("")))
-    lane.keys.append(String("min_samples_leaf"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(5), String("")))
-    lane.keys.append(String("n_bins"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(16), String("")))
-    lane.keys.append(String("random_state"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(7), String("")))
+    _ki(lane.keys, lane.values, String("n_estimators"), 4)
+    _ki(lane.keys, lane.values, String("max_depth"), 5)
+    _kb(lane.keys, lane.values, String("bootstrap"), False)
+    _kn(lane.keys, lane.values, String("max_features"))
+    _ki(lane.keys, lane.values, String("min_samples_leaf"), 5)
+    _ki(lane.keys, lane.values, String("n_bins"), 16)
+    _ki(lane.keys, lane.values, String("random_state"), 7)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_178() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.fn-survx-rsf.full-predict"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 2
-    lane.fit_form = 4
+    var lane = VerifyLane(String("identity.fn-survx-rsf.full-predict"), VERIFY_KIND_ESTIMATOR, String(""), False, 2, 4)
     lane.estimator = String("RandomSurvivalForest")
-    lane.keys.append(String("n_estimators"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(4), String("")))
-    lane.keys.append(String("max_depth"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(5), String("")))
-    lane.keys.append(String("bootstrap"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String("")))
-    lane.keys.append(String("max_features"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_NONE, 0.0, String("")))
-    lane.keys.append(String("min_samples_leaf"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(5), String("")))
-    lane.keys.append(String("n_bins"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(16), String("")))
-    lane.keys.append(String("random_state"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(7), String("")))
+    _ki(lane.keys, lane.values, String("n_estimators"), 4)
+    _ki(lane.keys, lane.values, String("max_depth"), 5)
+    _kb(lane.keys, lane.values, String("bootstrap"), False)
+    _kn(lane.keys, lane.values, String("max_features"))
+    _ki(lane.keys, lane.values, String("min_samples_leaf"), 5)
+    _ki(lane.keys, lane.values, String("n_bins"), 16)
+    _ki(lane.keys, lane.values, String("random_state"), 7)
     lane.call_method = String("predict")
     lane.call_input = 1
     lane.batch = True
@@ -3381,43 +2363,27 @@ def _lane_178() raises -> VerifyLane:
 
 
 def _lane_179() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.fn-survx-rsf.leaves"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 2
-    lane.fit_form = 4
+    var lane = VerifyLane(String("identity.fn-survx-rsf.leaves"), VERIFY_KIND_ESTIMATOR, String(""), False, 2, 4)
     lane.estimator = String("RandomSurvivalForest")
-    lane.keys.append(String("n_estimators"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(4), String("")))
-    lane.keys.append(String("max_leaf_nodes"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(6), String("")))
-    lane.keys.append(String("max_features"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(2), String("")))
-    lane.keys.append(String("max_samples"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.75, String("")))
-    lane.keys.append(String("n_bins"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(16), String("")))
-    lane.keys.append(String("random_state"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(7), String("")))
+    _ki(lane.keys, lane.values, String("n_estimators"), 4)
+    _ki(lane.keys, lane.values, String("max_leaf_nodes"), 6)
+    _ki(lane.keys, lane.values, String("max_features"), 2)
+    _kf(lane.keys, lane.values, String("max_samples"), 0.75)
+    _ki(lane.keys, lane.values, String("n_bins"), 16)
+    _ki(lane.keys, lane.values, String("random_state"), 7)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_180() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.fn-survx-rsf.leaves-predict"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 2
-    lane.fit_form = 4
+    var lane = VerifyLane(String("identity.fn-survx-rsf.leaves-predict"), VERIFY_KIND_ESTIMATOR, String(""), False, 2, 4)
     lane.estimator = String("RandomSurvivalForest")
-    lane.keys.append(String("n_estimators"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(4), String("")))
-    lane.keys.append(String("max_leaf_nodes"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(6), String("")))
-    lane.keys.append(String("max_features"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(2), String("")))
-    lane.keys.append(String("max_samples"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.75, String("")))
-    lane.keys.append(String("n_bins"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(16), String("")))
-    lane.keys.append(String("random_state"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(7), String("")))
+    _ki(lane.keys, lane.values, String("n_estimators"), 4)
+    _ki(lane.keys, lane.values, String("max_leaf_nodes"), 6)
+    _ki(lane.keys, lane.values, String("max_features"), 2)
+    _kf(lane.keys, lane.values, String("max_samples"), 0.75)
+    _ki(lane.keys, lane.values, String("n_bins"), 16)
+    _ki(lane.keys, lane.values, String("random_state"), 7)
     lane.call_method = String("predict")
     lane.call_input = 1
     lane.batch = True
@@ -3426,26 +2392,17 @@ def _lane_180() raises -> VerifyLane:
 
 
 def _lane_181() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.api.NonlinearMixedEffects.simulate"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 8
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.api.NonlinearMixedEffects.simulate"), VERIFY_KIND_ESTIMATOR, String(""), False, 8, 0)
     lane.estimator = String("NonlinearMixedEffects")
-    lane.keys.append(String("theta"))
-    lane.values.append(SchemaValue(_f64([2.0, 20.0])))
-    lane.keys.append(String("omega"))
-    lane.values.append(SchemaValue(_f64([0.09, 0.04])))
-    lane.keys.append(String("sigma"))
-    lane.values.append(SchemaValue(_f64([0.01])))
-    lane.keys.append(String("max_iter"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(2), String("")))
-    lane.fit_keys.append(String("AMT"))
-    lane.fit_values.append(SchemaValue(SCHEMA_VALUE_ARRAY, _f64([100.0, 0.0, 0.0, 0.0, 0.0, 100.0, 0.0, 0.0, 0.0, 0.0, 100.0, 0.0, 0.0, 0.0, 0.0, 100.0, 0.0, 0.0, 0.0, 0.0, 100.0, 0.0, 0.0, 0.0, 0.0]), 0, List[String]()))
+    _kv(lane.keys, lane.values, String("theta"), SchemaValue(_f64([2.0, 20.0])))
+    _kv(lane.keys, lane.values, String("omega"), SchemaValue(_f64([0.09, 0.04])))
+    _kv(lane.keys, lane.values, String("sigma"), SchemaValue(_f64([0.01])))
+    _ki(lane.keys, lane.values, String("max_iter"), 2)
+    _kv(lane.fit_keys, lane.fit_values, String("AMT"), SchemaValue(SCHEMA_VALUE_ARRAY, _f64([100.0, 0.0, 0.0, 0.0, 0.0, 100.0, 0.0, 0.0, 0.0, 0.0, 100.0, 0.0, 0.0, 0.0, 0.0, 100.0, 0.0, 0.0, 0.0, 0.0, 100.0, 0.0, 0.0, 0.0, 0.0]), 0, List[String]()))
     lane.call_method = String("simulate")
     lane.call_input = 1
-    lane.call_keys.append(String("AMT"))
-    lane.call_values.append(SchemaValue(SCHEMA_VALUE_ARRAY, _f64([100.0, 0.0, 0.0, 0.0, 0.0, 100.0, 0.0, 0.0, 0.0, 0.0, 100.0, 0.0, 0.0, 0.0, 0.0, 100.0, 0.0, 0.0, 0.0, 0.0, 100.0, 0.0, 0.0, 0.0, 0.0]), 0, List[String]()))
-    lane.call_keys.append(String("seed"))
-    lane.call_values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(7), String("")))
+    _kv(lane.call_keys, lane.call_values, String("AMT"), SchemaValue(SCHEMA_VALUE_ARRAY, _f64([100.0, 0.0, 0.0, 0.0, 0.0, 100.0, 0.0, 0.0, 0.0, 0.0, 100.0, 0.0, 0.0, 0.0, 0.0, 100.0, 0.0, 0.0, 0.0, 0.0, 100.0, 0.0, 0.0, 0.0, 0.0]), 0, List[String]()))
+    _ki(lane.call_keys, lane.call_values, String("seed"), 7)
     lane.roundtrip = True
     return lane^
 
@@ -3486,20 +2443,16 @@ def _lane_186() raises -> VerifyLane:
 
 def _lane_187() raises -> VerifyLane:
     var lane = VerifyLane(String("astro.quaternion_to_euler"), VERIFY_KIND_FUNCTION, String(""), False)
-    lane.keys.append(String("seq"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("zyx")))
-    lane.keys.append(String("degrees"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_BOOL, 1.0, String("")))
+    _kt(lane.keys, lane.values, String("seq"), String("zyx"))
+    _kb(lane.keys, lane.values, String("degrees"), True)
     lane.arrays.append(VerifyArray(String("q"), 1, _shape([Int64(1), Int64(4)]), verify_hex_bytes(String("0000000000000000000000000000000050ef98709ea0e63f50ef98709ea0e63f"))))
     return lane^
 
 
 def _lane_188() raises -> VerifyLane:
     var lane = VerifyLane(String("astro.euler_to_quaternion"), VERIFY_KIND_FUNCTION, String(""), False)
-    lane.keys.append(String("seq"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("z")))
-    lane.keys.append(String("degrees"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_BOOL, 1.0, String("")))
+    _kt(lane.keys, lane.values, String("seq"), String("z"))
+    _kb(lane.keys, lane.values, String("degrees"), True)
     lane.arrays.append(VerifyArray(String("angles"), 1, List[Int64](), verify_hex_bytes(String("0000000000805640"))))
     return lane^
 
@@ -3696,10 +2649,8 @@ def _lane_208() raises -> VerifyLane:
 
 def _lane_209() raises -> VerifyLane:
     var lane = VerifyLane(String("astro.ballistic_trajectory"), VERIFY_KIND_FUNCTION, String(""), False)
-    lane.keys.append(String("method"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("leapfrog")))
-    lane.keys.append(String("dt"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.1, String("")))
+    _kt(lane.keys, lane.values, String("method"), String("leapfrog"))
+    _kf(lane.keys, lane.values, String("dt"), 0.1)
     lane.arrays.append(VerifyArray(String("r0"), 1, _shape([Int64(1), Int64(3)]), verify_hex_bytes(String("000000000000000000000000000000000000000000000000"))))
     lane.arrays.append(VerifyArray(String("v0"), 1, _shape([Int64(1), Int64(3)]), verify_hex_bytes(String("000000000000244000000000000000000000000000002440"))))
     lane.arrays.append(VerifyArray(String("t_eval"), 1, _shape([Int64(2)]), verify_hex_bytes(String("0000000000000000000000000000f03f"))))
@@ -3708,16 +2659,14 @@ def _lane_209() raises -> VerifyLane:
 
 def _lane_210() raises -> VerifyLane:
     var lane = VerifyLane(String("bayes.rhat"), VERIFY_KIND_FUNCTION, String(""), False)
-    lane.keys.append(String("method"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("identity")))
+    _kt(lane.keys, lane.values, String("method"), String("identity"))
     lane.arrays.append(VerifyArray(String("data"), 1, _shape([Int64(2), Int64(4), Int64(1)]), verify_hex_bytes(String("0000000000000000000000000000f03f0000000000000000000000000000f03f0000000000000000000000000000f03f0000000000000000000000000000f03f"))))
     return lane^
 
 
 def _lane_211() raises -> VerifyLane:
     var lane = VerifyLane(String("bayes.ess"), VERIFY_KIND_FUNCTION, String(""), False)
-    lane.keys.append(String("method"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("identity")))
+    _kt(lane.keys, lane.values, String("method"), String("identity"))
     lane.arrays.append(VerifyArray(String("data"), 1, _shape([Int64(2), Int64(4), Int64(1)]), verify_hex_bytes(String("000000000000f03f000000000000f03f000000000000f03f000000000000f03f000000000000f03f000000000000f03f000000000000f03f000000000000f03f"))))
     return lane^
 
@@ -3736,18 +2685,15 @@ def _lane_213() raises -> VerifyLane:
 
 def _lane_214() raises -> VerifyLane:
     var lane = VerifyLane(String("ecg.pan_tompkins_detect"), VERIFY_KIND_FUNCTION, String(""), False)
-    lane.keys.append(String("fs"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 100.0, String("")))
+    _kf(lane.keys, lane.values, String("fs"), 100.0)
     lane.arrays.append(VerifyArray(String("sig"), 0, _shape([Int64(1), Int64(300)]), verify_hex_bytes(String("0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000cdcc4c3dcdcc4c3e9a99193f0000803fcdcccc3ecdcc4cbecdcc4cbd000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000cdcc4c3dcdcc4c3e9a99193f0000803fcdcccc3ecdcc4cbecdcc4cbd000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000cdcc4c3dcdcc4c3e9a99193f0000803fcdcccc3ecdcc4cbecdcc4cbd00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"))))
     return lane^
 
 
 def _lane_215() raises -> VerifyLane:
     var lane = VerifyLane(String("ecg.correct_peaks"), VERIFY_KIND_FUNCTION, String(""), False)
-    lane.keys.append(String("search_radius"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(2), String("")))
-    lane.keys.append(String("smooth_window_size"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
+    _ki(lane.keys, lane.values, String("search_radius"), 2)
+    _ki(lane.keys, lane.values, String("smooth_window_size"), 3)
     lane.arrays.append(VerifyArray(String("sig"), 0, _shape([Int64(1), Int64(20)]), verify_hex_bytes(String("00000000000000000000803f000040400000803f0000000000000000000000000000000000000000000000000000000000000000000000400000a0400000004000000000000000000000000000000000"))))
     lane.arrays.append(VerifyArray(String("peak_inds"), 2, _shape([Int64(1), Int64(2)]), verify_hex_bytes(String("020000000d000000"))))
     return lane^
@@ -3755,8 +2701,7 @@ def _lane_215() raises -> VerifyLane:
 
 def _lane_216() raises -> VerifyLane:
     var lane = VerifyLane(String("ecg.compare_annotations"), VERIFY_KIND_FUNCTION, String(""), False)
-    lane.keys.append(String("window_width"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(10), String("")))
+    _ki(lane.keys, lane.values, String("window_width"), 10)
     lane.arrays.append(VerifyArray(String("ref_sample"), 2, _shape([Int64(1), Int64(3)]), verify_hex_bytes(String("64000000c80000002c010000"))))
     lane.arrays.append(VerifyArray(String("test_sample"), 2, _shape([Int64(1), Int64(3)]), verify_hex_bytes(String("66000000cd00000090010000"))))
     return lane^
@@ -3764,32 +2709,25 @@ def _lane_216() raises -> VerifyLane:
 
 def _lane_217() raises -> VerifyLane:
     var lane = VerifyLane(String("ecg.calc_rr"), VERIFY_KIND_FUNCTION, String(""), False)
-    lane.keys.append(String("fs"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 100.0, String("")))
-    lane.keys.append(String("min_rr"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.95, String("")))
-    lane.keys.append(String("max_rr"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 1.05, String("")))
-    lane.keys.append(String("rr_units"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("seconds")))
+    _kf(lane.keys, lane.values, String("fs"), 100.0)
+    _kf(lane.keys, lane.values, String("min_rr"), 0.95)
+    _kf(lane.keys, lane.values, String("max_rr"), 1.05)
+    _kt(lane.keys, lane.values, String("rr_units"), String("seconds"))
     lane.arrays.append(VerifyArray(String("qrs_locs"), 2, _shape([Int64(1), Int64(5)]), verify_hex_bytes(String("0000000064000000c80000003601000090010000"))))
     return lane^
 
 
 def _lane_218() raises -> VerifyLane:
     var lane = VerifyLane(String("ecg.calc_mean_hr"), VERIFY_KIND_FUNCTION, String(""), False)
-    lane.keys.append(String("max_rr"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.5, String("")))
-    lane.keys.append(String("rr_units"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("seconds")))
+    _kf(lane.keys, lane.values, String("max_rr"), 0.5)
+    _kt(lane.keys, lane.values, String("rr_units"), String("seconds"))
     lane.arrays.append(VerifyArray(String("rr"), 1, _shape([Int64(1), Int64(1)]), verify_hex_bytes(String("000000000000f03f"))))
     return lane^
 
 
 def _lane_219() raises -> VerifyLane:
     var lane = VerifyLane(String("ecg.hrv_time_domain"), VERIFY_KIND_FUNCTION, String(""), False)
-    lane.keys.append(String("fs"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 100.0, String("")))
+    _kf(lane.keys, lane.values, String("fs"), 100.0)
     lane.arrays.append(VerifyArray(String("qrs_locs"), 2, _shape([Int64(1), Int64(5)]), verify_hex_bytes(String("0000000064000000c80000003601000090010000"))))
     return lane^
 
@@ -3802,14 +2740,10 @@ def _lane_220() raises -> VerifyLane:
 
 def _lane_221() raises -> VerifyLane:
     var lane = VerifyLane(String("survival.add_covariate_to_timeline"), VERIFY_KIND_FUNCTION, String(""), False)
-    lane.keys.append(String("id_col"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(0), String("")))
-    lane.keys.append(String("start_col"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(1), String("")))
-    lane.keys.append(String("stop_col"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(2), String("")))
-    lane.keys.append(String("event_col"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
+    _ki(lane.keys, lane.values, String("id_col"), 0)
+    _ki(lane.keys, lane.values, String("start_col"), 1)
+    _ki(lane.keys, lane.values, String("stop_col"), 2)
+    _ki(lane.keys, lane.values, String("event_col"), 3)
     lane.arrays.append(VerifyArray(String("long_form"), 1, _shape([Int64(2), Int64(4)]), verify_hex_bytes(String("000000000000f03f00000000000000000000000000001440000000000000f03f0000000000000040000000000000000000000000000010400000000000000000"))))
     lane.arrays.append(VerifyArray(String("cv_id"), 1, _shape([Int64(3)]), verify_hex_bytes(String("000000000000f03f000000000000f03f0000000000000040"))))
     lane.arrays.append(VerifyArray(String("cv_time"), 1, _shape([Int64(3)]), verify_hex_bytes(String("000000000000000000000000000000400000000000000000"))))
@@ -3869,8 +2803,7 @@ def _lane_225() raises -> VerifyLane:
 
 def _lane_226() raises -> VerifyLane:
     var lane = VerifyLane(String("survival.cox_elastic_net_path"), VERIFY_KIND_FUNCTION, String(""), False)
-    lane.keys.append(String("n_alphas"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(5), String("")))
+    _ki(lane.keys, lane.values, String("n_alphas"), 5)
     lane.arrays.append(VerifyArray(String("X"), 1, _shape([Int64(8), Int64(2)]), verify_hex_bytes(String("000000000000e03f000000000000f03f000000000000f03f0000000000000000000000000000e0bf000000000000e03f0000000000000040000000000000f0bf00000000000000000000000000000000000000000000f83f000000000000e03f000000000000f0bf000000000000f83f000000000000e03f000000000000e0bf"))))
     lane.arrays.append(VerifyArray(String("durations"), 1, _shape([Int64(8)]), verify_hex_bytes(String("00000000000014400000000000000840000000000000204000000000000000400000000000001c40000000000000104000000000000022400000000000001840"))))
     lane.arrays.append(VerifyArray(String("event_observed"), 1, _shape([Int64(8)]), verify_hex_bytes(String("000000000000f03f000000000000f03f0000000000000000000000000000f03f0000000000000000000000000000f03f000000000000f03f0000000000000000"))))
@@ -3879,8 +2812,7 @@ def _lane_226() raises -> VerifyLane:
 
 def _lane_227() raises -> VerifyLane:
     var lane = VerifyLane(String("causal.compute_propensity_score"), VERIFY_KIND_FUNCTION, String(""), False)
-    lane.keys.append(String("clip_bounds"))
-    lane.values.append(SchemaValue(_f64([0.5, 0.5])))
+    _kv(lane.keys, lane.values, String("clip_bounds"), SchemaValue(_f64([0.5, 0.5])))
     lane.arrays.append(VerifyArray(String("X"), 1, _shape([Int64(4), Int64(1)]), verify_hex_bytes(String("0000000000000000000000000000f03f00000000000000400000000000000840"))))
     lane.arrays.append(VerifyArray(String("treatment"), 3, _shape([Int64(4)]), verify_hex_bytes(String("0000000000000000010000000000000000000000000000000100000000000000"))))
     return lane^
@@ -3888,10 +2820,8 @@ def _lane_227() raises -> VerifyLane:
 
 def _lane_228() raises -> VerifyLane:
     var lane = VerifyLane(String("causal.trim_propensity"), VERIFY_KIND_FUNCTION, String(""), False)
-    lane.keys.append(String("method"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("bounds")))
-    lane.keys.append(String("bounds"))
-    lane.values.append(SchemaValue(_f64([0.1, 0.9])))
+    _kt(lane.keys, lane.values, String("method"), String("bounds"))
+    _kv(lane.keys, lane.values, String("bounds"), SchemaValue(_f64([0.1, 0.9])))
     lane.arrays.append(VerifyArray(String("propensity"), 1, _shape([Int64(5)]), verify_hex_bytes(String("7b14ae47e17a943f9a9999999999d93f000000000000e03f333333333333e33f0ad7a3703d0aef3f"))))
     return lane^
 
@@ -3951,8 +2881,7 @@ def _lane_235() raises -> VerifyLane:
 
 def _lane_236() raises -> VerifyLane:
     var lane = VerifyLane(String("compute_propensity_score"), VERIFY_KIND_FUNCTION, String(""), False)
-    lane.keys.append(String("clip_bounds"))
-    lane.values.append(SchemaValue(_f64([0.5, 0.5])))
+    _kv(lane.keys, lane.values, String("clip_bounds"), SchemaValue(_f64([0.5, 0.5])))
     lane.arrays.append(VerifyArray(String("X"), 1, _shape([Int64(4), Int64(1)]), verify_hex_bytes(String("0000000000000000000000000000f03f00000000000000400000000000000840"))))
     lane.arrays.append(VerifyArray(String("treatment"), 3, _shape([Int64(4)]), verify_hex_bytes(String("0000000000000000010000000000000000000000000000000100000000000000"))))
     return lane^
@@ -3960,10 +2889,8 @@ def _lane_236() raises -> VerifyLane:
 
 def _lane_237() raises -> VerifyLane:
     var lane = VerifyLane(String("trim_propensity"), VERIFY_KIND_FUNCTION, String(""), False)
-    lane.keys.append(String("method"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("bounds")))
-    lane.keys.append(String("bounds"))
-    lane.values.append(SchemaValue(_f64([0.1, 0.9])))
+    _kt(lane.keys, lane.values, String("method"), String("bounds"))
+    _kv(lane.keys, lane.values, String("bounds"), SchemaValue(_f64([0.1, 0.9])))
     lane.arrays.append(VerifyArray(String("propensity"), 1, _shape([Int64(5)]), verify_hex_bytes(String("7b14ae47e17a943f9a9999999999d93f000000000000e03f333333333333e33f0ad7a3703d0aef3f"))))
     return lane^
 
@@ -4029,8 +2956,7 @@ def _lane_245() raises -> VerifyLane:
 
 def _lane_246() raises -> VerifyLane:
     var lane = VerifyLane(String("chem.morgan_fingerprint"), VERIFY_KIND_FUNCTION, String(""), False)
-    lane.keys.append(String("fp_size"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(64), String("")))
+    _ki(lane.keys, lane.values, String("fp_size"), 64)
     lane.arrays.append(VerifyArray(String("atomic_num"), 2, _shape([Int64(9)]), verify_hex_bytes(String("060000000600000008000000060000000600000006000000060000000600000006000000"))))
     lane.arrays.append(VerifyArray(String("atom_ptr"), 2, _shape([Int64(3)]), verify_hex_bytes(String("000000000300000009000000"))))
     lane.arrays.append(VerifyArray(String("formal_charge"), 2, _shape([Int64(9)]), verify_hex_bytes(String("000000000000000000000000000000000000000000000000000000000000000000000000"))))
@@ -4046,8 +2972,7 @@ def _lane_246() raises -> VerifyLane:
 
 def _lane_247() raises -> VerifyLane:
     var lane = VerifyLane(String("chem.path_fingerprint"), VERIFY_KIND_FUNCTION, String(""), False)
-    lane.keys.append(String("fp_size"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(64), String("")))
+    _ki(lane.keys, lane.values, String("fp_size"), 64)
     lane.arrays.append(VerifyArray(String("molecules"), 5, _shape([Int64(2), Int64(13)]), verify_hex_bytes(String("43434f00633163636363633100"))))
     return lane^
 
@@ -4061,18 +2986,15 @@ def _lane_248() raises -> VerifyLane:
 
 def _lane_249() raises -> VerifyLane:
     var lane = VerifyLane(String("chem.butina_clustering"), VERIFY_KIND_FUNCTION, String(""), False)
-    lane.keys.append(String("dist_thresh"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.5, String("")))
+    _kf(lane.keys, lane.values, String("dist_thresh"), 0.5)
     lane.arrays.append(VerifyArray(String("fingerprints"), 4, _shape([Int64(3), Int64(1)]), verify_hex_bytes(String("f0f00f"))))
     return lane^
 
 
 def _lane_250() raises -> VerifyLane:
     var lane = VerifyLane(String("chem.maxmin_pick"), VERIFY_KIND_FUNCTION, String(""), False)
-    lane.keys.append(String("pick_size"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(2), String("")))
-    lane.keys.append(String("first_picks"))
-    lane.values.append(_integers_value(_i64([Int64(0)])))
+    _ki(lane.keys, lane.values, String("pick_size"), 2)
+    _kv(lane.keys, lane.values, String("first_picks"), _integers_value(_i64([Int64(0)])))
     lane.arrays.append(VerifyArray(String("fingerprints"), 4, _shape([Int64(3), Int64(1)]), verify_hex_bytes(String("f0f00f"))))
     return lane^
 
@@ -4085,8 +3007,7 @@ def _lane_251() raises -> VerifyLane:
 
 def _lane_252() raises -> VerifyLane:
     var lane = VerifyLane(String("covariance.shrunk_covariance"), VERIFY_KIND_FUNCTION, String(""), False)
-    lane.keys.append(String("shrinkage"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.1, String("")))
+    _kf(lane.keys, lane.values, String("shrinkage"), 0.1)
     lane.arrays.append(VerifyArray(String("emp_cov"), 0, _shape([Int64(2), Int64(2)]), verify_hex_bytes(String("000000400000803f0000803f0000003f"))))
     return lane^
 
@@ -4099,8 +3020,7 @@ def _lane_253() raises -> VerifyLane:
 
 def _lane_254() raises -> VerifyLane:
     var lane = VerifyLane(String("covariance.ledoit_wolf_shrinkage"), VERIFY_KIND_FUNCTION, String(""), False)
-    lane.keys.append(String("assume_centered"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_BOOL, 1.0, String("")))
+    _kb(lane.keys, lane.values, String("assume_centered"), True)
     lane.arrays.append(VerifyArray(String("X"), 0, _shape([Int64(16), Int64(2)]), verify_hex_bytes(String("0000004000000000000000c000000000000000000000803f00000000000080bf0000004000000000000000c000000000000000000000803f00000000000080bf0000004000000000000000c000000000000000000000803f00000000000080bf0000004000000000000000c000000000000000000000803f00000000000080bf"))))
     return lane^
 
@@ -4120,8 +3040,7 @@ def _lane_256() raises -> VerifyLane:
 
 def _lane_257() raises -> VerifyLane:
     var lane = VerifyLane(String("vario_estimate"), VERIFY_KIND_FUNCTION, String(""), False)
-    lane.keys.append(String("return_counts"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_BOOL, 1.0, String("")))
+    _kb(lane.keys, lane.values, String("return_counts"), True)
     lane.arrays.append(VerifyArray(String("pos"), 1, _shape([Int64(1), Int64(4)]), verify_hex_bytes(String("0000000000000000000000000000f03f00000000000000400000000000000840"))))
     lane.arrays.append(VerifyArray(String("field"), 1, _shape([Int64(4)]), verify_hex_bytes(String("0000000000000000000000000000f03f0000000000000000000000000000f03f"))))
     lane.arrays.append(VerifyArray(String("bin_edges"), 1, _shape([Int64(3)]), verify_hex_bytes(String("000000000000e03f000000000000f83f0000000000000440"))))
@@ -4130,17 +3049,14 @@ def _lane_257() raises -> VerifyLane:
 
 def _lane_258() raises -> VerifyLane:
     var lane = VerifyLane(String("standard_bins"), VERIFY_KIND_FUNCTION, String(""), False)
-    lane.keys.append(String("max_dist"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 2.0, String("")))
-    lane.keys.append(String("bin_no"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(2), String("")))
+    _kf(lane.keys, lane.values, String("max_dist"), 2.0)
+    _ki(lane.keys, lane.values, String("bin_no"), 2)
     return lane^
 
 
 def _lane_259() raises -> VerifyLane:
     var lane = VerifyLane(String("mcrisk.black_scholes"), VERIFY_KIND_FUNCTION, String(""), False)
-    lane.keys.append(String("flag"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("c")))
+    _kt(lane.keys, lane.values, String("flag"), String("c"))
     lane.arrays.append(VerifyArray(String("S"), 1, _shape([Int64(1)]), verify_hex_bytes(String("0000000000005940"))))
     lane.arrays.append(VerifyArray(String("K"), 1, _shape([Int64(1)]), verify_hex_bytes(String("0000000000005940"))))
     lane.arrays.append(VerifyArray(String("t"), 1, _shape([Int64(1)]), verify_hex_bytes(String("000000000000f03f"))))
@@ -4151,8 +3067,7 @@ def _lane_259() raises -> VerifyLane:
 
 def _lane_260() raises -> VerifyLane:
     var lane = VerifyLane(String("mcrisk.black_scholes_merton"), VERIFY_KIND_FUNCTION, String(""), False)
-    lane.keys.append(String("flag"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("c")))
+    _kt(lane.keys, lane.values, String("flag"), String("c"))
     lane.arrays.append(VerifyArray(String("S"), 1, _shape([Int64(1)]), verify_hex_bytes(String("0000000000005940"))))
     lane.arrays.append(VerifyArray(String("K"), 1, _shape([Int64(1)]), verify_hex_bytes(String("0000000000005940"))))
     lane.arrays.append(VerifyArray(String("t"), 1, _shape([Int64(1)]), verify_hex_bytes(String("000000000000f03f"))))
@@ -4164,8 +3079,7 @@ def _lane_260() raises -> VerifyLane:
 
 def _lane_261() raises -> VerifyLane:
     var lane = VerifyLane(String("mcrisk.delta"), VERIFY_KIND_FUNCTION, String(""), False)
-    lane.keys.append(String("flag"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("c")))
+    _kt(lane.keys, lane.values, String("flag"), String("c"))
     lane.arrays.append(VerifyArray(String("S"), 1, _shape([Int64(1)]), verify_hex_bytes(String("0000000000005940"))))
     lane.arrays.append(VerifyArray(String("K"), 1, _shape([Int64(1)]), verify_hex_bytes(String("0000000000005940"))))
     lane.arrays.append(VerifyArray(String("t"), 1, _shape([Int64(1)]), verify_hex_bytes(String("000000000000f03f"))))
@@ -4176,8 +3090,7 @@ def _lane_261() raises -> VerifyLane:
 
 def _lane_262() raises -> VerifyLane:
     var lane = VerifyLane(String("mcrisk.gamma"), VERIFY_KIND_FUNCTION, String(""), False)
-    lane.keys.append(String("flag"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("c")))
+    _kt(lane.keys, lane.values, String("flag"), String("c"))
     lane.arrays.append(VerifyArray(String("S"), 1, _shape([Int64(1)]), verify_hex_bytes(String("0000000000005940"))))
     lane.arrays.append(VerifyArray(String("K"), 1, _shape([Int64(1)]), verify_hex_bytes(String("0000000000005940"))))
     lane.arrays.append(VerifyArray(String("t"), 1, _shape([Int64(1)]), verify_hex_bytes(String("000000000000f03f"))))
@@ -4188,8 +3101,7 @@ def _lane_262() raises -> VerifyLane:
 
 def _lane_263() raises -> VerifyLane:
     var lane = VerifyLane(String("mcrisk.vega"), VERIFY_KIND_FUNCTION, String(""), False)
-    lane.keys.append(String("flag"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("c")))
+    _kt(lane.keys, lane.values, String("flag"), String("c"))
     lane.arrays.append(VerifyArray(String("S"), 1, _shape([Int64(1)]), verify_hex_bytes(String("0000000000005940"))))
     lane.arrays.append(VerifyArray(String("K"), 1, _shape([Int64(1)]), verify_hex_bytes(String("0000000000005940"))))
     lane.arrays.append(VerifyArray(String("t"), 1, _shape([Int64(1)]), verify_hex_bytes(String("000000000000f03f"))))
@@ -4200,8 +3112,7 @@ def _lane_263() raises -> VerifyLane:
 
 def _lane_264() raises -> VerifyLane:
     var lane = VerifyLane(String("mcrisk.theta"), VERIFY_KIND_FUNCTION, String(""), False)
-    lane.keys.append(String("flag"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("c")))
+    _kt(lane.keys, lane.values, String("flag"), String("c"))
     lane.arrays.append(VerifyArray(String("S"), 1, _shape([Int64(1)]), verify_hex_bytes(String("0000000000005940"))))
     lane.arrays.append(VerifyArray(String("K"), 1, _shape([Int64(1)]), verify_hex_bytes(String("0000000000005940"))))
     lane.arrays.append(VerifyArray(String("t"), 1, _shape([Int64(1)]), verify_hex_bytes(String("000000000000f03f"))))
@@ -4212,8 +3123,7 @@ def _lane_264() raises -> VerifyLane:
 
 def _lane_265() raises -> VerifyLane:
     var lane = VerifyLane(String("mcrisk.rho"), VERIFY_KIND_FUNCTION, String(""), False)
-    lane.keys.append(String("flag"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("c")))
+    _kt(lane.keys, lane.values, String("flag"), String("c"))
     lane.arrays.append(VerifyArray(String("S"), 1, _shape([Int64(1)]), verify_hex_bytes(String("0000000000005940"))))
     lane.arrays.append(VerifyArray(String("K"), 1, _shape([Int64(1)]), verify_hex_bytes(String("0000000000005940"))))
     lane.arrays.append(VerifyArray(String("t"), 1, _shape([Int64(1)]), verify_hex_bytes(String("000000000000f03f"))))
@@ -4224,8 +3134,7 @@ def _lane_265() raises -> VerifyLane:
 
 def _lane_266() raises -> VerifyLane:
     var lane = VerifyLane(String("mcrisk.implied_volatility"), VERIFY_KIND_FUNCTION, String(""), False)
-    lane.keys.append(String("flag"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("c")))
+    _kt(lane.keys, lane.values, String("flag"), String("c"))
     lane.arrays.append(VerifyArray(String("price"), 1, _shape([Int64(1)]), verify_hex_bytes(String("573ac4e4b2e62440"))))
     lane.arrays.append(VerifyArray(String("S"), 1, _shape([Int64(1)]), verify_hex_bytes(String("0000000000005940"))))
     lane.arrays.append(VerifyArray(String("K"), 1, _shape([Int64(1)]), verify_hex_bytes(String("0000000000005940"))))
@@ -4236,187 +3145,123 @@ def _lane_266() raises -> VerifyLane:
 
 def _lane_267() raises -> VerifyLane:
     var lane = VerifyLane(String("mcrisk.simulate_gbm"), VERIFY_KIND_FUNCTION, String(""), False)
-    lane.keys.append(String("S0"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 1.0, String("")))
-    lane.keys.append(String("mu"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.0, String("")))
-    lane.keys.append(String("sigma"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.0, String("")))
-    lane.keys.append(String("T"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 1.0, String("")))
-    lane.keys.append(String("n_steps"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(2), String("")))
-    lane.keys.append(String("n_paths"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(1), String("")))
+    _kf(lane.keys, lane.values, String("S0"), 1.0)
+    _kf(lane.keys, lane.values, String("mu"), 0.0)
+    _kf(lane.keys, lane.values, String("sigma"), 0.0)
+    _kf(lane.keys, lane.values, String("T"), 1.0)
+    _ki(lane.keys, lane.values, String("n_steps"), 2)
+    _ki(lane.keys, lane.values, String("n_paths"), 1)
     return lane^
 
 
 def _lane_268() raises -> VerifyLane:
     var lane = VerifyLane(String("mcrisk.simulate_ou"), VERIFY_KIND_FUNCTION, String(""), False)
-    lane.keys.append(String("x0"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 1.0, String("")))
-    lane.keys.append(String("kappa"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.0, String("")))
-    lane.keys.append(String("theta"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.0, String("")))
-    lane.keys.append(String("sigma"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.0, String("")))
-    lane.keys.append(String("T"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 1.0, String("")))
-    lane.keys.append(String("n_steps"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(2), String("")))
-    lane.keys.append(String("n_paths"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(1), String("")))
+    _kf(lane.keys, lane.values, String("x0"), 1.0)
+    _kf(lane.keys, lane.values, String("kappa"), 0.0)
+    _kf(lane.keys, lane.values, String("theta"), 0.0)
+    _kf(lane.keys, lane.values, String("sigma"), 0.0)
+    _kf(lane.keys, lane.values, String("T"), 1.0)
+    _ki(lane.keys, lane.values, String("n_steps"), 2)
+    _ki(lane.keys, lane.values, String("n_paths"), 1)
     return lane^
 
 
 def _lane_269() raises -> VerifyLane:
     var lane = VerifyLane(String("mcrisk.simulate_heston"), VERIFY_KIND_FUNCTION, String(""), False)
-    lane.keys.append(String("S0"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 1.0, String("")))
-    lane.keys.append(String("v0"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.0, String("")))
-    lane.keys.append(String("mu"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.0, String("")))
-    lane.keys.append(String("kappa"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.0, String("")))
-    lane.keys.append(String("theta"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.0, String("")))
-    lane.keys.append(String("xi"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.0, String("")))
-    lane.keys.append(String("rho"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.0, String("")))
-    lane.keys.append(String("T"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 1.0, String("")))
-    lane.keys.append(String("n_steps"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(2), String("")))
-    lane.keys.append(String("n_paths"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(1), String("")))
+    _kf(lane.keys, lane.values, String("S0"), 1.0)
+    _kf(lane.keys, lane.values, String("v0"), 0.0)
+    _kf(lane.keys, lane.values, String("mu"), 0.0)
+    _kf(lane.keys, lane.values, String("kappa"), 0.0)
+    _kf(lane.keys, lane.values, String("theta"), 0.0)
+    _kf(lane.keys, lane.values, String("xi"), 0.0)
+    _kf(lane.keys, lane.values, String("rho"), 0.0)
+    _kf(lane.keys, lane.values, String("T"), 1.0)
+    _ki(lane.keys, lane.values, String("n_steps"), 2)
+    _ki(lane.keys, lane.values, String("n_paths"), 1)
     return lane^
 
 
 def _lane_270() raises -> VerifyLane:
     var lane = VerifyLane(String("mcrisk.mc_european"), VERIFY_KIND_FUNCTION, String(""), False)
-    lane.keys.append(String("flag"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("c")))
-    lane.keys.append(String("S"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 100.0, String("")))
-    lane.keys.append(String("K"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 90.0, String("")))
-    lane.keys.append(String("T"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 1.0, String("")))
-    lane.keys.append(String("r"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.0, String("")))
-    lane.keys.append(String("sigma"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.0, String("")))
-    lane.keys.append(String("n_paths"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(2), String("")))
+    _kt(lane.keys, lane.values, String("flag"), String("c"))
+    _kf(lane.keys, lane.values, String("S"), 100.0)
+    _kf(lane.keys, lane.values, String("K"), 90.0)
+    _kf(lane.keys, lane.values, String("T"), 1.0)
+    _kf(lane.keys, lane.values, String("r"), 0.0)
+    _kf(lane.keys, lane.values, String("sigma"), 0.0)
+    _ki(lane.keys, lane.values, String("n_paths"), 2)
     return lane^
 
 
 def _lane_271() raises -> VerifyLane:
     var lane = VerifyLane(String("mcrisk.mc_asian"), VERIFY_KIND_FUNCTION, String(""), False)
-    lane.keys.append(String("flag"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("c")))
-    lane.keys.append(String("S"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 100.0, String("")))
-    lane.keys.append(String("K"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 90.0, String("")))
-    lane.keys.append(String("T"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 1.0, String("")))
-    lane.keys.append(String("r"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.0, String("")))
-    lane.keys.append(String("sigma"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.0, String("")))
-    lane.keys.append(String("n_steps"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(4), String("")))
-    lane.keys.append(String("n_paths"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(2), String("")))
+    _kt(lane.keys, lane.values, String("flag"), String("c"))
+    _kf(lane.keys, lane.values, String("S"), 100.0)
+    _kf(lane.keys, lane.values, String("K"), 90.0)
+    _kf(lane.keys, lane.values, String("T"), 1.0)
+    _kf(lane.keys, lane.values, String("r"), 0.0)
+    _kf(lane.keys, lane.values, String("sigma"), 0.0)
+    _ki(lane.keys, lane.values, String("n_steps"), 4)
+    _ki(lane.keys, lane.values, String("n_paths"), 2)
     return lane^
 
 
 def _lane_272() raises -> VerifyLane:
     var lane = VerifyLane(String("mcrisk.mc_barrier"), VERIFY_KIND_FUNCTION, String(""), False)
-    lane.keys.append(String("flag"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("c")))
-    lane.keys.append(String("S"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 100.0, String("")))
-    lane.keys.append(String("K"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 90.0, String("")))
-    lane.keys.append(String("T"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 1.0, String("")))
-    lane.keys.append(String("r"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.02, String("")))
-    lane.keys.append(String("sigma"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.2, String("")))
-    lane.keys.append(String("barrier"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 120.0, String("")))
-    lane.keys.append(String("barrier_type"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("up-and-out")))
-    lane.keys.append(String("n_steps"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(16), String("")))
-    lane.keys.append(String("n_paths"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(256), String("")))
-    lane.keys.append(String("random_state"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(7), String("")))
+    _kt(lane.keys, lane.values, String("flag"), String("c"))
+    _kf(lane.keys, lane.values, String("S"), 100.0)
+    _kf(lane.keys, lane.values, String("K"), 90.0)
+    _kf(lane.keys, lane.values, String("T"), 1.0)
+    _kf(lane.keys, lane.values, String("r"), 0.02)
+    _kf(lane.keys, lane.values, String("sigma"), 0.2)
+    _kf(lane.keys, lane.values, String("barrier"), 120.0)
+    _kt(lane.keys, lane.values, String("barrier_type"), String("up-and-out"))
+    _ki(lane.keys, lane.values, String("n_steps"), 16)
+    _ki(lane.keys, lane.values, String("n_paths"), 256)
+    _ki(lane.keys, lane.values, String("random_state"), 7)
     return lane^
 
 
 def _lane_273() raises -> VerifyLane:
     var lane = VerifyLane(String("mcrisk.mc_american"), VERIFY_KIND_FUNCTION, String(""), False)
-    lane.keys.append(String("flag"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("p")))
-    lane.keys.append(String("S"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 100.0, String("")))
-    lane.keys.append(String("K"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 100.0, String("")))
-    lane.keys.append(String("T"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 1.0, String("")))
-    lane.keys.append(String("r"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.05, String("")))
-    lane.keys.append(String("sigma"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.2, String("")))
-    lane.keys.append(String("n_steps"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(8), String("")))
-    lane.keys.append(String("n_paths"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(256), String("")))
-    lane.keys.append(String("random_state"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(7), String("")))
+    _kt(lane.keys, lane.values, String("flag"), String("p"))
+    _kf(lane.keys, lane.values, String("S"), 100.0)
+    _kf(lane.keys, lane.values, String("K"), 100.0)
+    _kf(lane.keys, lane.values, String("T"), 1.0)
+    _kf(lane.keys, lane.values, String("r"), 0.05)
+    _kf(lane.keys, lane.values, String("sigma"), 0.2)
+    _ki(lane.keys, lane.values, String("n_steps"), 8)
+    _ki(lane.keys, lane.values, String("n_paths"), 256)
+    _ki(lane.keys, lane.values, String("random_state"), 7)
     return lane^
 
 
 def _lane_274() raises -> VerifyLane:
     var lane = VerifyLane(String("mcrisk.var_es"), VERIFY_KIND_FUNCTION, String(""), False)
-    lane.keys.append(String("confidence"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.8, String("")))
+    _kf(lane.keys, lane.values, String("confidence"), 0.8)
     lane.arrays.append(VerifyArray(String("pnl"), 1, _shape([Int64(10)]), verify_hex_bytes(String("00000000000014c000000000000010c000000000000008c000000000000000c0000000000000f0bf000000000000f03f0000000000000040000000000000084000000000000010400000000000001440"))))
     return lane^
 
 
 def _lane_275() raises -> VerifyLane:
     var lane = VerifyLane(String("mcrisk.value_at_risk"), VERIFY_KIND_FUNCTION, String(""), False)
-    lane.keys.append(String("confidence"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.8, String("")))
+    _kf(lane.keys, lane.values, String("confidence"), 0.8)
     lane.arrays.append(VerifyArray(String("pnl"), 1, _shape([Int64(10)]), verify_hex_bytes(String("00000000000014c000000000000010c000000000000008c000000000000000c0000000000000f0bf000000000000f03f0000000000000040000000000000084000000000000010400000000000001440"))))
     return lane^
 
 
 def _lane_276() raises -> VerifyLane:
     var lane = VerifyLane(String("mcrisk.expected_shortfall"), VERIFY_KIND_FUNCTION, String(""), False)
-    lane.keys.append(String("confidence"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.8, String("")))
+    _kf(lane.keys, lane.values, String("confidence"), 0.8)
     lane.arrays.append(VerifyArray(String("pnl"), 1, _shape([Int64(10), Int64(2)]), verify_hex_bytes(String("00000000000014c0000000000000144000000000000010c0000000000000104000000000000008c0000000000000084000000000000000c00000000000000040000000000000f0bf000000000000f03f000000000000f03f000000000000f0bf000000000000004000000000000000c0000000000000084000000000000008c0000000000000104000000000000010c0000000000000144000000000000014c0"))))
     return lane^
 
 
 def _lane_277() raises -> VerifyLane:
     var lane = VerifyLane(String("mcrisk.monte_carlo_var"), VERIFY_KIND_FUNCTION, String(""), False)
-    lane.keys.append(String("confidence"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.95, String("")))
-    lane.keys.append(String("n_scenarios"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(512), String("")))
-    lane.keys.append(String("random_state"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(7), String("")))
+    _kf(lane.keys, lane.values, String("confidence"), 0.95)
+    _ki(lane.keys, lane.values, String("n_scenarios"), 512)
+    _ki(lane.keys, lane.values, String("random_state"), 7)
     lane.arrays.append(VerifyArray(String("weights"), 1, _shape([Int64(2)]), verify_hex_bytes(String("333333333333e33f9a9999999999d93f"))))
     lane.arrays.append(VerifyArray(String("mean"), 1, _shape([Int64(2)]), verify_hex_bytes(String("7b14ae47e17a843f7b14ae47e17a743f"))))
     lane.arrays.append(VerifyArray(String("cov"), 1, _shape([Int64(2), Int64(2)]), verify_hex_bytes(String("7b14ae47e17aa43f7b14ae47e17a843f7b14ae47e17a843f0ad7a3703d0ab73f"))))
@@ -4449,58 +3294,44 @@ def _lane_280() raises -> VerifyLane:
 
 def _lane_281() raises -> VerifyLane:
     var lane = VerifyLane(String("optimize.minimize"), VERIFY_KIND_FUNCTION, String(""), False)
-    lane.keys.append(String("fun"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("rosenbrock")))
+    _kt(lane.keys, lane.values, String("fun"), String("rosenbrock"))
     lane.arrays.append(VerifyArray(String("x0"), 1, _shape([Int64(2)]), verify_hex_bytes(String("000000000000f03f000000000000f03f"))))
     return lane^
 
 
 def _lane_282() raises -> VerifyLane:
     var lane = VerifyLane(String("pde.heat"), VERIFY_KIND_FUNCTION, String(""), False)
-    lane.keys.append(String("diffusivity"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.05, String("")))
-    lane.keys.append(String("dt"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 1.0, String("")))
-    lane.keys.append(String("steps"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(1), String("")))
-    lane.keys.append(String("dx"))
-    lane.values.append(SchemaValue(_f64([1.0, 1.0, 0.5])))
+    _kf(lane.keys, lane.values, String("diffusivity"), 0.05)
+    _kf(lane.keys, lane.values, String("dt"), 1.0)
+    _ki(lane.keys, lane.values, String("steps"), 1)
+    _kv(lane.keys, lane.values, String("dx"), SchemaValue(_f64([1.0, 1.0, 0.5])))
     lane.arrays.append(VerifyArray(String("u0"), 0, _shape([Int64(3), Int64(3), Int64(3)]), verify_hex_bytes(String("000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000803f00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"))))
     return lane^
 
 
 def _lane_283() raises -> VerifyLane:
     var lane = VerifyLane(String("pde.advection"), VERIFY_KIND_FUNCTION, String(""), False)
-    lane.keys.append(String("velocity"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, -1.0, String("")))
-    lane.keys.append(String("dt"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 1.0, String("")))
-    lane.keys.append(String("steps"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(2), String("")))
+    _kf(lane.keys, lane.values, String("velocity"), -1.0)
+    _kf(lane.keys, lane.values, String("dt"), 1.0)
+    _ki(lane.keys, lane.values, String("steps"), 2)
     lane.arrays.append(VerifyArray(String("u0"), 0, _shape([Int64(5)]), verify_hex_bytes(String("0000803f0000004000004040000080400000a040"))))
     return lane^
 
 
 def _lane_284() raises -> VerifyLane:
     var lane = VerifyLane(String("pde.wave"), VERIFY_KIND_FUNCTION, String(""), False)
-    lane.keys.append(String("speed"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 1.0, String("")))
-    lane.keys.append(String("dt"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.1, String("")))
-    lane.keys.append(String("steps"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(0), String("")))
+    _kf(lane.keys, lane.values, String("speed"), 1.0)
+    _kf(lane.keys, lane.values, String("dt"), 0.1)
+    _ki(lane.keys, lane.values, String("steps"), 0)
     lane.arrays.append(VerifyArray(String("u0"), 1, _shape([Int64(3), Int64(3)]), verify_hex_bytes(String("0000000000000000000000000000f03f0000000000000000000000000000f03f0000000000000040000000000000f03f0000000000000000000000000000f03f0000000000000000"))))
     return lane^
 
 
 def _lane_285() raises -> VerifyLane:
     var lane = VerifyLane(String("pde.shallow_water"), VERIFY_KIND_FUNCTION, String(""), False)
-    lane.keys.append(String("steps"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(2), String("")))
-    lane.keys.append(String("dt"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.01, String("")))
-    lane.keys.append(String("bc"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("extrap")))
+    _ki(lane.keys, lane.values, String("steps"), 2)
+    _kf(lane.keys, lane.values, String("dt"), 0.01)
+    _kt(lane.keys, lane.values, String("bc"), String("extrap"))
     lane.arrays.append(VerifyArray(String("h"), 0, _shape([Int64(3), Int64(3)]), verify_hex_bytes(String("000000400000004000000040000000400000004000000040000000400000004000000040"))))
     lane.arrays.append(VerifyArray(String("hu"), 0, _shape([Int64(3), Int64(3)]), verify_hex_bytes(String("000000000000000000000000000000000000000000000000000000000000000000000000"))))
     lane.arrays.append(VerifyArray(String("hv"), 0, _shape([Int64(3), Int64(3)]), verify_hex_bytes(String("000000000000000000000000000000000000000000000000000000000000000000000000"))))
@@ -4509,38 +3340,31 @@ def _lane_285() raises -> VerifyLane:
 
 def _lane_286() raises -> VerifyLane:
     var lane = VerifyLane(String("pde.spectral_poisson"), VERIFY_KIND_FUNCTION, String(""), False)
-    lane.keys.append(String("length"))
-    lane.values.append(SchemaValue(_f64([2.0, 3.0])))
+    _kv(lane.keys, lane.values, String("length"), SchemaValue(_f64([2.0, 3.0])))
     lane.arrays.append(VerifyArray(String("f"), 0, _shape([Int64(4), Int64(4)]), verify_hex_bytes(String("000000000000803f00000000000080bf0000000000000000000000000000000000000000000080bf000000000000803f00000000000000000000000000000000"))))
     return lane^
 
 
 def _lane_287() raises -> VerifyLane:
     var lane = VerifyLane(String("pde.spectral_heat"), VERIFY_KIND_FUNCTION, String(""), False)
-    lane.keys.append(String("diffusivity"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 1.0, String("")))
-    lane.keys.append(String("t"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 1.0, String("")))
+    _kf(lane.keys, lane.values, String("diffusivity"), 1.0)
+    _kf(lane.keys, lane.values, String("t"), 1.0)
     lane.arrays.append(VerifyArray(String("u0"), 1, _shape([Int64(4)]), verify_hex_bytes(String("0000000000000000000000000000f03f0000000000000000000000000000f0bf"))))
     return lane^
 
 
 def _lane_288() raises -> VerifyLane:
     var lane = VerifyLane(String("pde.spectral_burgers"), VERIFY_KIND_FUNCTION, String(""), False)
-    lane.keys.append(String("viscosity"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.1, String("")))
-    lane.keys.append(String("dt"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.01, String("")))
-    lane.keys.append(String("steps"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
+    _kf(lane.keys, lane.values, String("viscosity"), 0.1)
+    _kf(lane.keys, lane.values, String("dt"), 0.01)
+    _ki(lane.keys, lane.values, String("steps"), 3)
     lane.arrays.append(VerifyArray(String("u0"), 1, _shape([Int64(8)]), verify_hex_bytes(String("00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"))))
     return lane^
 
 
 def _lane_289() raises -> VerifyLane:
     var lane = VerifyLane(String("pharmacometrics.simulate"), VERIFY_KIND_FUNCTION, String(""), False)
-    lane.keys.append(String("model"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("one_compartment")))
+    _kt(lane.keys, lane.values, String("model"), String("one_compartment"))
     lane.arrays.append(VerifyArray(String("time"), 0, _shape([Int64(4)]), verify_hex_bytes(String("000000000000003f0000004000000041"))))
     lane.arrays.append(VerifyArray(String("amt"), 0, _shape([Int64(4)]), verify_hex_bytes(String("0000c842000000000000000000000000"))))
     lane.arrays.append(VerifyArray(String("params"), 0, _shape([Int64(2)]), verify_hex_bytes(String("000000400000a041"))))
@@ -4549,12 +3373,9 @@ def _lane_289() raises -> VerifyLane:
 
 def _lane_290() raises -> VerifyLane:
     var lane = VerifyLane(String("pharmacometrics.vpc"), VERIFY_KIND_FUNCTION, String(""), False)
-    lane.keys.append(String("bins"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(1), String("")))
-    lane.keys.append(String("pi"))
-    lane.values.append(SchemaValue(_f64([0.5])))
-    lane.keys.append(String("ci"))
-    lane.values.append(SchemaValue(_f64([0.5])))
+    _ki(lane.keys, lane.values, String("bins"), 1)
+    _kv(lane.keys, lane.values, String("pi"), SchemaValue(_f64([0.5])))
+    _kv(lane.keys, lane.values, String("ci"), SchemaValue(_f64([0.5])))
     lane.arrays.append(VerifyArray(String("time"), 0, _shape([Int64(4)]), verify_hex_bytes(String("0000803f000000400000404000008040"))))
     lane.arrays.append(VerifyArray(String("observed"), 0, _shape([Int64(4)]), verify_hex_bytes(String("0000803f000000400000404000008040"))))
     lane.arrays.append(VerifyArray(String("simulated"), 0, _shape([Int64(2), Int64(4)]), verify_hex_bytes(String("0000803f0000004000004040000080400000004000004040000080400000a040"))))
@@ -4571,8 +3392,7 @@ def _lane_291() raises -> VerifyLane:
 
 def _lane_292() raises -> VerifyLane:
     var lane = VerifyLane(String("pharmacometrics.read_nmtran"), VERIFY_KIND_FUNCTION, String(""), False)
-    lane.keys.append(String("control_stream"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("$PROBLEM one compartment\n$INPUT ID TIME AMT DV\n$DATA data.csv IGNORE=@\n$SUBROUTINES ADVAN1 TRANS2\n$PK\n  CL = THETA(1)*EXP(ETA(1))\n  V = THETA(2)*EXP(ETA(2))\n  S1 = V\n$ERROR\n  Y = F*(1+EPS(1))\n$THETA (0, 2) (0, 20)\n$OMEGA 0.09 0.04\n$SIGMA 0.01\n$ESTIMATION METHOD=1 INTERACTION\n")))
+    _kt(lane.keys, lane.values, String("control_stream"), String("$PROBLEM one compartment\n$INPUT ID TIME AMT DV\n$DATA data.csv IGNORE=@\n$SUBROUTINES ADVAN1 TRANS2\n$PK\n  CL = THETA(1)*EXP(ETA(1))\n  V = THETA(2)*EXP(ETA(2))\n  S1 = V\n$ERROR\n  Y = F*(1+EPS(1))\n$THETA (0, 2) (0, 20)\n$OMEGA 0.09 0.04\n$SIGMA 0.01\n$ESTIMATION METHOD=1 INTERACTION\n"))
     return lane^
 
 
@@ -4642,30 +3462,21 @@ def _lane_300() raises -> VerifyLane:
 
 def _lane_301() raises -> VerifyLane:
     var lane = VerifyLane(String("portfolio.min_cvar"), VERIFY_KIND_FUNCTION, String(""), False)
-    lane.keys.append(String("beta"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.5, String("")))
-    lane.keys.append(String("eps_abs"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 1e-06, String("")))
-    lane.keys.append(String("eps_rel"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 1e-06, String("")))
-    lane.keys.append(String("max_iter"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(200000), String("")))
+    _kf(lane.keys, lane.values, String("beta"), 0.5)
+    _kf(lane.keys, lane.values, String("eps_abs"), 1e-06)
+    _kf(lane.keys, lane.values, String("eps_rel"), 1e-06)
+    _ki(lane.keys, lane.values, String("max_iter"), 200000)
     lane.arrays.append(VerifyArray(String("returns"), 0, _shape([Int64(4), Int64(2)]), verify_hex_bytes(String("cdcccc3dcdccccbdcdccccbdcdcccc3dcdcccc3dcdccccbdcdccccbdcdcccc3d"))))
     return lane^
 
 
 def _lane_302() raises -> VerifyLane:
     var lane = VerifyLane(String("portfolio.cvar_efficient_return"), VERIFY_KIND_FUNCTION, String(""), False)
-    lane.keys.append(String("target_return"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.017, String("")))
-    lane.keys.append(String("beta"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.5, String("")))
-    lane.keys.append(String("eps_abs"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 1e-06, String("")))
-    lane.keys.append(String("eps_rel"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 1e-06, String("")))
-    lane.keys.append(String("max_iter"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(200000), String("")))
+    _kf(lane.keys, lane.values, String("target_return"), 0.017)
+    _kf(lane.keys, lane.values, String("beta"), 0.5)
+    _kf(lane.keys, lane.values, String("eps_abs"), 1e-06)
+    _kf(lane.keys, lane.values, String("eps_rel"), 1e-06)
+    _ki(lane.keys, lane.values, String("max_iter"), 200000)
     lane.arrays.append(VerifyArray(String("returns"), 0, _shape([Int64(4), Int64(2)]), verify_hex_bytes(String("cdcccc3dcdccccbdcdccccbdcdcccc3dcdcccc3dcdccccbdcdccccbdcdcccc3d"))))
     lane.arrays.append(VerifyArray(String("mu"), 0, _shape([Int64(2)]), verify_hex_bytes(String("0ad7a33c0ad7233c"))))
     return lane^
@@ -4673,16 +3484,11 @@ def _lane_302() raises -> VerifyLane:
 
 def _lane_303() raises -> VerifyLane:
     var lane = VerifyLane(String("portfolio.cvar_efficient_risk"), VERIFY_KIND_FUNCTION, String(""), False)
-    lane.keys.append(String("target_cvar"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.02, String("")))
-    lane.keys.append(String("beta"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.5, String("")))
-    lane.keys.append(String("eps_abs"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 1e-06, String("")))
-    lane.keys.append(String("eps_rel"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 1e-06, String("")))
-    lane.keys.append(String("max_iter"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(200000), String("")))
+    _kf(lane.keys, lane.values, String("target_cvar"), 0.02)
+    _kf(lane.keys, lane.values, String("beta"), 0.5)
+    _kf(lane.keys, lane.values, String("eps_abs"), 1e-06)
+    _kf(lane.keys, lane.values, String("eps_rel"), 1e-06)
+    _ki(lane.keys, lane.values, String("max_iter"), 200000)
     lane.arrays.append(VerifyArray(String("returns"), 0, _shape([Int64(4), Int64(2)]), verify_hex_bytes(String("cdcccc3dcdccccbdcdccccbdcdcccc3dcdcccc3dcdccccbdcdccccbdcdcccc3d"))))
     lane.arrays.append(VerifyArray(String("mu"), 0, _shape([Int64(2)]), verify_hex_bytes(String("0ad7a33c0ad7233c"))))
     return lane^
@@ -4690,14 +3496,10 @@ def _lane_303() raises -> VerifyLane:
 
 def _lane_304() raises -> VerifyLane:
     var lane = VerifyLane(String("portfolio.cvar_efficient_frontier"), VERIFY_KIND_FUNCTION, String(""), False)
-    lane.keys.append(String("beta"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.5, String("")))
-    lane.keys.append(String("eps_abs"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 1e-06, String("")))
-    lane.keys.append(String("eps_rel"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 1e-06, String("")))
-    lane.keys.append(String("max_iter"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(200000), String("")))
+    _kf(lane.keys, lane.values, String("beta"), 0.5)
+    _kf(lane.keys, lane.values, String("eps_abs"), 1e-06)
+    _kf(lane.keys, lane.values, String("eps_rel"), 1e-06)
+    _ki(lane.keys, lane.values, String("max_iter"), 200000)
     lane.arrays.append(VerifyArray(String("returns"), 0, _shape([Int64(4), Int64(2)]), verify_hex_bytes(String("cdcccc3dcdccccbdcdccccbdcdcccc3dcdcccc3dcdccccbdcdccccbdcdcccc3d"))))
     lane.arrays.append(VerifyArray(String("mu"), 0, _shape([Int64(2)]), verify_hex_bytes(String("0ad7a33c0ad7233c"))))
     lane.arrays.append(VerifyArray(String("target_returns"), 0, _shape([Int64(2)]), verify_hex_bytes(String("8fc2753c96438b3c"))))
@@ -4706,14 +3508,10 @@ def _lane_304() raises -> VerifyLane:
 
 def _lane_305() raises -> VerifyLane:
     var lane = VerifyLane(String("woe_binning"), VERIFY_KIND_FUNCTION, String(""), False)
-    lane.keys.append(String("prebinning_method"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("quantile")))
-    lane.keys.append(String("max_n_prebins"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
-    lane.keys.append(String("monotonic_trend"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("ascending")))
-    lane.keys.append(String("min_prebin_size"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.05, String("")))
+    _kt(lane.keys, lane.values, String("prebinning_method"), String("quantile"))
+    _ki(lane.keys, lane.values, String("max_n_prebins"), 3)
+    _kt(lane.keys, lane.values, String("monotonic_trend"), String("ascending"))
+    _kf(lane.keys, lane.values, String("min_prebin_size"), 0.05)
     lane.arrays.append(VerifyArray(String("X"), 0, _shape([Int64(12), Int64(1)]), verify_hex_bytes(String("0000803f0000004000004040000080400000a0400000c0400000e0400000004100001041000020410000304100004041"))))
     lane.arrays.append(VerifyArray(String("y"), 3, _shape([Int64(12)]), verify_hex_bytes(String("010000000000000000000000000000000000000000000000000000000000000001000000000000000100000000000000000000000000000000000000000000000100000000000000010000000000000001000000000000000000000000000000"))))
     return lane^
@@ -4734,8 +3532,7 @@ def _lane_307() raises -> VerifyLane:
 
 def _lane_308() raises -> VerifyLane:
     var lane = VerifyLane(String("scorecard_points"), VERIFY_KIND_FUNCTION, String(""), False)
-    lane.keys.append(String("intercept"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.0, String("")))
+    _kf(lane.keys, lane.values, String("intercept"), 0.0)
     lane.arrays.append(VerifyArray(String("binning"), 1, _shape([Int64(57), Int64(1)]), verify_hex_bytes(String("00000060955273410000000000000040000000000000f03f0000000000000000000000000000000000000000000022400000000000000040000000000000f03f000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000e03f000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000f0bf000000000000000000000000000000000000000000000000000000000000f03f000000000000000000000000000000000000000000000000000000000000d03f000000000000000000000000000000000000000000000000000000000000e83f00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"))))
     lane.arrays.append(VerifyArray(String("coef"), 0, _shape([Int64(1)]), verify_hex_bytes(String("00000040"))))
     return lane^
@@ -4751,8 +3548,7 @@ def _lane_309() raises -> VerifyLane:
 
 def _lane_310() raises -> VerifyLane:
     var lane = VerifyLane(String("population_stability_index"), VERIFY_KIND_FUNCTION, String(""), False)
-    lane.keys.append(String("bins"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(2), String("")))
+    _ki(lane.keys, lane.values, String("bins"), 2)
     lane.arrays.append(VerifyArray(String("expected"), 0, _shape([Int64(4)]), verify_hex_bytes(String("000000000000803f0000004000004040"))))
     lane.arrays.append(VerifyArray(String("actual"), 0, _shape([Int64(4)]), verify_hex_bytes(String("000000000000803f0000004000004040"))))
     return lane^
@@ -4760,8 +3556,7 @@ def _lane_310() raises -> VerifyLane:
 
 def _lane_311() raises -> VerifyLane:
     var lane = VerifyLane(String("characteristic_stability_index"), VERIFY_KIND_FUNCTION, String(""), False)
-    lane.keys.append(String("bins"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(2), String("")))
+    _ki(lane.keys, lane.values, String("bins"), 2)
     lane.arrays.append(VerifyArray(String("expected"), 0, _shape([Int64(4), Int64(2)]), verify_hex_bytes(String("00000000000020410000803f0000304100000040000040410000404000005041"))))
     lane.arrays.append(VerifyArray(String("actual"), 0, _shape([Int64(4), Int64(2)]), verify_hex_bytes(String("00000000000020410000803f0000304100000040000040410000404000005041"))))
     return lane^
@@ -4796,8 +3591,7 @@ def _lane_314() raises -> VerifyLane:
 
 def _lane_315() raises -> VerifyLane:
     var lane = VerifyLane(String("logistic_conf_int"), VERIFY_KIND_FUNCTION, String(""), False)
-    lane.keys.append(String("alpha"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.05, String("")))
+    _kf(lane.keys, lane.values, String("alpha"), 0.05)
     lane.arrays.append(VerifyArray(String("params"), 0, _shape([Int64(2)]), verify_hex_bytes(String("000000000000803f"))))
     lane.arrays.append(VerifyArray(String("bse"), 0, _shape([Int64(2)]), verify_hex_bytes(String("0000803f0000003f"))))
     return lane^
@@ -4871,22 +3665,14 @@ def _lane_324() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.fn-mcrisk-sde.gbm-milstein"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("mcrisk.simulate_gbm")
     lane.tamper_value = String("S0")
-    lane.keys.append(String("S0"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 100.0, String("")))
-    lane.keys.append(String("mu"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.05, String("")))
-    lane.keys.append(String("sigma"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.2, String("")))
-    lane.keys.append(String("T"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 1.0, String("")))
-    lane.keys.append(String("n_steps"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(7), String("")))
-    lane.keys.append(String("n_paths"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(64), String("")))
-    lane.keys.append(String("method"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("milstein")))
-    lane.keys.append(String("random_state"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
+    _kf(lane.keys, lane.values, String("S0"), 100.0)
+    _kf(lane.keys, lane.values, String("mu"), 0.05)
+    _kf(lane.keys, lane.values, String("sigma"), 0.2)
+    _kf(lane.keys, lane.values, String("T"), 1.0)
+    _ki(lane.keys, lane.values, String("n_steps"), 7)
+    _ki(lane.keys, lane.values, String("n_paths"), 64)
+    _kt(lane.keys, lane.values, String("method"), String("milstein"))
+    _ki(lane.keys, lane.values, String("random_state"), 3)
     return lane^
 
 
@@ -4894,22 +3680,14 @@ def _lane_325() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.fn-mcrisk-sde.gbm-exact"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("mcrisk.simulate_gbm")
     lane.tamper_value = String("S0")
-    lane.keys.append(String("S0"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 100.0, String("")))
-    lane.keys.append(String("mu"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.05, String("")))
-    lane.keys.append(String("sigma"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.2, String("")))
-    lane.keys.append(String("T"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 1.0, String("")))
-    lane.keys.append(String("n_steps"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(7), String("")))
-    lane.keys.append(String("n_paths"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(64), String("")))
-    lane.keys.append(String("method"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("exact")))
-    lane.keys.append(String("random_state"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
+    _kf(lane.keys, lane.values, String("S0"), 100.0)
+    _kf(lane.keys, lane.values, String("mu"), 0.05)
+    _kf(lane.keys, lane.values, String("sigma"), 0.2)
+    _kf(lane.keys, lane.values, String("T"), 1.0)
+    _ki(lane.keys, lane.values, String("n_steps"), 7)
+    _ki(lane.keys, lane.values, String("n_paths"), 64)
+    _kt(lane.keys, lane.values, String("method"), String("exact"))
+    _ki(lane.keys, lane.values, String("random_state"), 3)
     return lane^
 
 
@@ -4917,24 +3695,15 @@ def _lane_326() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.fn-mcrisk-sde.ou-exact"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("mcrisk.simulate_ou")
     lane.tamper_value = String("x0")
-    lane.keys.append(String("x0"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 1.0, String("")))
-    lane.keys.append(String("kappa"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 2.0, String("")))
-    lane.keys.append(String("theta"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.5, String("")))
-    lane.keys.append(String("sigma"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.3, String("")))
-    lane.keys.append(String("T"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 1.0, String("")))
-    lane.keys.append(String("n_steps"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(7), String("")))
-    lane.keys.append(String("n_paths"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(64), String("")))
-    lane.keys.append(String("method"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("exact")))
-    lane.keys.append(String("random_state"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
+    _kf(lane.keys, lane.values, String("x0"), 1.0)
+    _kf(lane.keys, lane.values, String("kappa"), 2.0)
+    _kf(lane.keys, lane.values, String("theta"), 0.5)
+    _kf(lane.keys, lane.values, String("sigma"), 0.3)
+    _kf(lane.keys, lane.values, String("T"), 1.0)
+    _ki(lane.keys, lane.values, String("n_steps"), 7)
+    _ki(lane.keys, lane.values, String("n_paths"), 64)
+    _kt(lane.keys, lane.values, String("method"), String("exact"))
+    _ki(lane.keys, lane.values, String("random_state"), 3)
     return lane^
 
 
@@ -4942,30 +3711,18 @@ def _lane_327() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.fn-mcrisk-sde.heston-milstein"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("mcrisk.simulate_heston")
     lane.tamper_value = String("S0")
-    lane.keys.append(String("S0"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 100.0, String("")))
-    lane.keys.append(String("v0"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.04, String("")))
-    lane.keys.append(String("mu"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.05, String("")))
-    lane.keys.append(String("kappa"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 1.5, String("")))
-    lane.keys.append(String("theta"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.04, String("")))
-    lane.keys.append(String("xi"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.3, String("")))
-    lane.keys.append(String("rho"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, -0.7, String("")))
-    lane.keys.append(String("T"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 1.0, String("")))
-    lane.keys.append(String("n_steps"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(7), String("")))
-    lane.keys.append(String("n_paths"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(64), String("")))
-    lane.keys.append(String("method"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("milstein")))
-    lane.keys.append(String("random_state"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
+    _kf(lane.keys, lane.values, String("S0"), 100.0)
+    _kf(lane.keys, lane.values, String("v0"), 0.04)
+    _kf(lane.keys, lane.values, String("mu"), 0.05)
+    _kf(lane.keys, lane.values, String("kappa"), 1.5)
+    _kf(lane.keys, lane.values, String("theta"), 0.04)
+    _kf(lane.keys, lane.values, String("xi"), 0.3)
+    _kf(lane.keys, lane.values, String("rho"), -0.7)
+    _kf(lane.keys, lane.values, String("T"), 1.0)
+    _ki(lane.keys, lane.values, String("n_steps"), 7)
+    _ki(lane.keys, lane.values, String("n_paths"), 64)
+    _kt(lane.keys, lane.values, String("method"), String("milstein"))
+    _ki(lane.keys, lane.values, String("random_state"), 3)
     return lane^
 
 
@@ -4973,26 +3730,16 @@ def _lane_328() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.fn-mcrisk-price.european-antithetic"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("mcrisk.mc_european")
     lane.tamper_value = String("S")
-    lane.keys.append(String("flag"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("c")))
-    lane.keys.append(String("S"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 100.0, String("")))
-    lane.keys.append(String("K"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 95.0, String("")))
-    lane.keys.append(String("T"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 1.0, String("")))
-    lane.keys.append(String("r"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.03, String("")))
-    lane.keys.append(String("sigma"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.2, String("")))
-    lane.keys.append(String("q"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.01, String("")))
-    lane.keys.append(String("n_paths"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(512), String("")))
-    lane.keys.append(String("antithetic"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_BOOL, 1.0, String("")))
-    lane.keys.append(String("random_state"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
+    _kt(lane.keys, lane.values, String("flag"), String("c"))
+    _kf(lane.keys, lane.values, String("S"), 100.0)
+    _kf(lane.keys, lane.values, String("K"), 95.0)
+    _kf(lane.keys, lane.values, String("T"), 1.0)
+    _kf(lane.keys, lane.values, String("r"), 0.03)
+    _kf(lane.keys, lane.values, String("sigma"), 0.2)
+    _kf(lane.keys, lane.values, String("q"), 0.01)
+    _ki(lane.keys, lane.values, String("n_paths"), 512)
+    _kb(lane.keys, lane.values, String("antithetic"), True)
+    _ki(lane.keys, lane.values, String("random_state"), 3)
     return lane^
 
 
@@ -5000,28 +3747,17 @@ def _lane_329() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.fn-mcrisk-price.asian-geometric"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("mcrisk.mc_asian")
     lane.tamper_value = String("S")
-    lane.keys.append(String("flag"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("c")))
-    lane.keys.append(String("S"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 100.0, String("")))
-    lane.keys.append(String("K"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 95.0, String("")))
-    lane.keys.append(String("T"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 1.0, String("")))
-    lane.keys.append(String("r"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.03, String("")))
-    lane.keys.append(String("sigma"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.2, String("")))
-    lane.keys.append(String("q"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.0, String("")))
-    lane.keys.append(String("average"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("geometric")))
-    lane.keys.append(String("n_steps"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(6), String("")))
-    lane.keys.append(String("n_paths"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(512), String("")))
-    lane.keys.append(String("random_state"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
+    _kt(lane.keys, lane.values, String("flag"), String("c"))
+    _kf(lane.keys, lane.values, String("S"), 100.0)
+    _kf(lane.keys, lane.values, String("K"), 95.0)
+    _kf(lane.keys, lane.values, String("T"), 1.0)
+    _kf(lane.keys, lane.values, String("r"), 0.03)
+    _kf(lane.keys, lane.values, String("sigma"), 0.2)
+    _kf(lane.keys, lane.values, String("q"), 0.0)
+    _kt(lane.keys, lane.values, String("average"), String("geometric"))
+    _ki(lane.keys, lane.values, String("n_steps"), 6)
+    _ki(lane.keys, lane.values, String("n_paths"), 512)
+    _ki(lane.keys, lane.values, String("random_state"), 3)
     return lane^
 
 
@@ -5029,30 +3765,18 @@ def _lane_330() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.fn-mcrisk-price.asian-arithmetic"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("mcrisk.mc_asian")
     lane.tamper_value = String("S")
-    lane.keys.append(String("flag"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("p")))
-    lane.keys.append(String("S"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 100.0, String("")))
-    lane.keys.append(String("K"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 105.0, String("")))
-    lane.keys.append(String("T"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 1.0, String("")))
-    lane.keys.append(String("r"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.03, String("")))
-    lane.keys.append(String("sigma"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.2, String("")))
-    lane.keys.append(String("q"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.0, String("")))
-    lane.keys.append(String("average"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("arithmetic")))
-    lane.keys.append(String("n_steps"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(6), String("")))
-    lane.keys.append(String("n_paths"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(512), String("")))
-    lane.keys.append(String("antithetic"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_BOOL, 1.0, String("")))
-    lane.keys.append(String("random_state"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
+    _kt(lane.keys, lane.values, String("flag"), String("p"))
+    _kf(lane.keys, lane.values, String("S"), 100.0)
+    _kf(lane.keys, lane.values, String("K"), 105.0)
+    _kf(lane.keys, lane.values, String("T"), 1.0)
+    _kf(lane.keys, lane.values, String("r"), 0.03)
+    _kf(lane.keys, lane.values, String("sigma"), 0.2)
+    _kf(lane.keys, lane.values, String("q"), 0.0)
+    _kt(lane.keys, lane.values, String("average"), String("arithmetic"))
+    _ki(lane.keys, lane.values, String("n_steps"), 6)
+    _ki(lane.keys, lane.values, String("n_paths"), 512)
+    _kb(lane.keys, lane.values, String("antithetic"), True)
+    _ki(lane.keys, lane.values, String("random_state"), 3)
     return lane^
 
 
@@ -5060,32 +3784,19 @@ def _lane_331() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.fn-mcrisk-price.barrier-up-and-in"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("mcrisk.mc_barrier")
     lane.tamper_value = String("S")
-    lane.keys.append(String("flag"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("c")))
-    lane.keys.append(String("S"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 100.0, String("")))
-    lane.keys.append(String("K"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 95.0, String("")))
-    lane.keys.append(String("T"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 1.0, String("")))
-    lane.keys.append(String("r"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.02, String("")))
-    lane.keys.append(String("sigma"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.25, String("")))
-    lane.keys.append(String("barrier"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 115.0, String("")))
-    lane.keys.append(String("barrier_type"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("up-and-in")))
-    lane.keys.append(String("q"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.0, String("")))
-    lane.keys.append(String("rebate"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 2.0, String("")))
-    lane.keys.append(String("n_steps"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(6), String("")))
-    lane.keys.append(String("n_paths"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(512), String("")))
-    lane.keys.append(String("random_state"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
+    _kt(lane.keys, lane.values, String("flag"), String("c"))
+    _kf(lane.keys, lane.values, String("S"), 100.0)
+    _kf(lane.keys, lane.values, String("K"), 95.0)
+    _kf(lane.keys, lane.values, String("T"), 1.0)
+    _kf(lane.keys, lane.values, String("r"), 0.02)
+    _kf(lane.keys, lane.values, String("sigma"), 0.25)
+    _kf(lane.keys, lane.values, String("barrier"), 115.0)
+    _kt(lane.keys, lane.values, String("barrier_type"), String("up-and-in"))
+    _kf(lane.keys, lane.values, String("q"), 0.0)
+    _kf(lane.keys, lane.values, String("rebate"), 2.0)
+    _ki(lane.keys, lane.values, String("n_steps"), 6)
+    _ki(lane.keys, lane.values, String("n_paths"), 512)
+    _ki(lane.keys, lane.values, String("random_state"), 3)
     return lane^
 
 
@@ -5093,32 +3804,19 @@ def _lane_332() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.fn-mcrisk-price.barrier-down-and-out"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("mcrisk.mc_barrier")
     lane.tamper_value = String("S")
-    lane.keys.append(String("flag"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("p")))
-    lane.keys.append(String("S"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 100.0, String("")))
-    lane.keys.append(String("K"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 105.0, String("")))
-    lane.keys.append(String("T"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 1.0, String("")))
-    lane.keys.append(String("r"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.02, String("")))
-    lane.keys.append(String("sigma"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.25, String("")))
-    lane.keys.append(String("barrier"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 85.0, String("")))
-    lane.keys.append(String("barrier_type"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("down-and-out")))
-    lane.keys.append(String("q"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.0, String("")))
-    lane.keys.append(String("rebate"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 1.0, String("")))
-    lane.keys.append(String("n_steps"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(6), String("")))
-    lane.keys.append(String("n_paths"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(512), String("")))
-    lane.keys.append(String("random_state"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
+    _kt(lane.keys, lane.values, String("flag"), String("p"))
+    _kf(lane.keys, lane.values, String("S"), 100.0)
+    _kf(lane.keys, lane.values, String("K"), 105.0)
+    _kf(lane.keys, lane.values, String("T"), 1.0)
+    _kf(lane.keys, lane.values, String("r"), 0.02)
+    _kf(lane.keys, lane.values, String("sigma"), 0.25)
+    _kf(lane.keys, lane.values, String("barrier"), 85.0)
+    _kt(lane.keys, lane.values, String("barrier_type"), String("down-and-out"))
+    _kf(lane.keys, lane.values, String("q"), 0.0)
+    _kf(lane.keys, lane.values, String("rebate"), 1.0)
+    _ki(lane.keys, lane.values, String("n_steps"), 6)
+    _ki(lane.keys, lane.values, String("n_paths"), 512)
+    _ki(lane.keys, lane.values, String("random_state"), 3)
     return lane^
 
 
@@ -5126,32 +3824,19 @@ def _lane_333() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.fn-mcrisk-price.barrier-down-and-in"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("mcrisk.mc_barrier")
     lane.tamper_value = String("S")
-    lane.keys.append(String("flag"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("p")))
-    lane.keys.append(String("S"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 100.0, String("")))
-    lane.keys.append(String("K"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 105.0, String("")))
-    lane.keys.append(String("T"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 1.0, String("")))
-    lane.keys.append(String("r"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.02, String("")))
-    lane.keys.append(String("sigma"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.25, String("")))
-    lane.keys.append(String("barrier"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 85.0, String("")))
-    lane.keys.append(String("barrier_type"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("down-and-in")))
-    lane.keys.append(String("q"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.0, String("")))
-    lane.keys.append(String("n_steps"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(6), String("")))
-    lane.keys.append(String("n_paths"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(512), String("")))
-    lane.keys.append(String("antithetic"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_BOOL, 1.0, String("")))
-    lane.keys.append(String("random_state"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
+    _kt(lane.keys, lane.values, String("flag"), String("p"))
+    _kf(lane.keys, lane.values, String("S"), 100.0)
+    _kf(lane.keys, lane.values, String("K"), 105.0)
+    _kf(lane.keys, lane.values, String("T"), 1.0)
+    _kf(lane.keys, lane.values, String("r"), 0.02)
+    _kf(lane.keys, lane.values, String("sigma"), 0.25)
+    _kf(lane.keys, lane.values, String("barrier"), 85.0)
+    _kt(lane.keys, lane.values, String("barrier_type"), String("down-and-in"))
+    _kf(lane.keys, lane.values, String("q"), 0.0)
+    _ki(lane.keys, lane.values, String("n_steps"), 6)
+    _ki(lane.keys, lane.values, String("n_paths"), 512)
+    _kb(lane.keys, lane.values, String("antithetic"), True)
+    _ki(lane.keys, lane.values, String("random_state"), 3)
     return lane^
 
 
@@ -5159,32 +3844,19 @@ def _lane_334() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.fn-mcrisk-price.barrier-up-and-out"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("mcrisk.mc_barrier")
     lane.tamper_value = String("S")
-    lane.keys.append(String("flag"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("c")))
-    lane.keys.append(String("S"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 100.0, String("")))
-    lane.keys.append(String("K"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 95.0, String("")))
-    lane.keys.append(String("T"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 1.0, String("")))
-    lane.keys.append(String("r"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.02, String("")))
-    lane.keys.append(String("sigma"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.25, String("")))
-    lane.keys.append(String("barrier"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 115.0, String("")))
-    lane.keys.append(String("barrier_type"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("up-and-out")))
-    lane.keys.append(String("q"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.0, String("")))
-    lane.keys.append(String("rebate"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 3.0, String("")))
-    lane.keys.append(String("n_steps"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(6), String("")))
-    lane.keys.append(String("n_paths"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(512), String("")))
-    lane.keys.append(String("random_state"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
+    _kt(lane.keys, lane.values, String("flag"), String("c"))
+    _kf(lane.keys, lane.values, String("S"), 100.0)
+    _kf(lane.keys, lane.values, String("K"), 95.0)
+    _kf(lane.keys, lane.values, String("T"), 1.0)
+    _kf(lane.keys, lane.values, String("r"), 0.02)
+    _kf(lane.keys, lane.values, String("sigma"), 0.25)
+    _kf(lane.keys, lane.values, String("barrier"), 115.0)
+    _kt(lane.keys, lane.values, String("barrier_type"), String("up-and-out"))
+    _kf(lane.keys, lane.values, String("q"), 0.0)
+    _kf(lane.keys, lane.values, String("rebate"), 3.0)
+    _ki(lane.keys, lane.values, String("n_steps"), 6)
+    _ki(lane.keys, lane.values, String("n_paths"), 512)
+    _ki(lane.keys, lane.values, String("random_state"), 3)
     return lane^
 
 
@@ -5192,28 +3864,17 @@ def _lane_335() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.fn-mcrisk-american.put-antithetic"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("mcrisk.mc_american")
     lane.tamper_value = String("S")
-    lane.keys.append(String("flag"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("p")))
-    lane.keys.append(String("S"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 100.0, String("")))
-    lane.keys.append(String("K"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 100.0, String("")))
-    lane.keys.append(String("T"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 1.0, String("")))
-    lane.keys.append(String("r"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.05, String("")))
-    lane.keys.append(String("sigma"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.2, String("")))
-    lane.keys.append(String("q"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.0, String("")))
-    lane.keys.append(String("n_steps"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(6), String("")))
-    lane.keys.append(String("n_paths"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(256), String("")))
-    lane.keys.append(String("antithetic"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_BOOL, 1.0, String("")))
-    lane.keys.append(String("random_state"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
+    _kt(lane.keys, lane.values, String("flag"), String("p"))
+    _kf(lane.keys, lane.values, String("S"), 100.0)
+    _kf(lane.keys, lane.values, String("K"), 100.0)
+    _kf(lane.keys, lane.values, String("T"), 1.0)
+    _kf(lane.keys, lane.values, String("r"), 0.05)
+    _kf(lane.keys, lane.values, String("sigma"), 0.2)
+    _kf(lane.keys, lane.values, String("q"), 0.0)
+    _ki(lane.keys, lane.values, String("n_steps"), 6)
+    _ki(lane.keys, lane.values, String("n_paths"), 256)
+    _kb(lane.keys, lane.values, String("antithetic"), True)
+    _ki(lane.keys, lane.values, String("random_state"), 3)
     return lane^
 
 
@@ -5221,26 +3882,16 @@ def _lane_336() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.fn-mcrisk-american.call-dividend"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("mcrisk.mc_american")
     lane.tamper_value = String("S")
-    lane.keys.append(String("flag"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("c")))
-    lane.keys.append(String("S"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 100.0, String("")))
-    lane.keys.append(String("K"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 95.0, String("")))
-    lane.keys.append(String("T"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 1.0, String("")))
-    lane.keys.append(String("r"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.03, String("")))
-    lane.keys.append(String("sigma"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.2, String("")))
-    lane.keys.append(String("q"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.08, String("")))
-    lane.keys.append(String("n_steps"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(6), String("")))
-    lane.keys.append(String("n_paths"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(256), String("")))
-    lane.keys.append(String("random_state"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
+    _kt(lane.keys, lane.values, String("flag"), String("c"))
+    _kf(lane.keys, lane.values, String("S"), 100.0)
+    _kf(lane.keys, lane.values, String("K"), 95.0)
+    _kf(lane.keys, lane.values, String("T"), 1.0)
+    _kf(lane.keys, lane.values, String("r"), 0.03)
+    _kf(lane.keys, lane.values, String("sigma"), 0.2)
+    _kf(lane.keys, lane.values, String("q"), 0.08)
+    _ki(lane.keys, lane.values, String("n_steps"), 6)
+    _ki(lane.keys, lane.values, String("n_paths"), 256)
+    _ki(lane.keys, lane.values, String("random_state"), 3)
     return lane^
 
 
@@ -5248,26 +3899,16 @@ def _lane_337() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.fn-mcrisk-american.deep-itm-put"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("mcrisk.mc_american")
     lane.tamper_value = String("S")
-    lane.keys.append(String("flag"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("p")))
-    lane.keys.append(String("S"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 50.0, String("")))
-    lane.keys.append(String("K"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 100.0, String("")))
-    lane.keys.append(String("T"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 1.0, String("")))
-    lane.keys.append(String("r"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.05, String("")))
-    lane.keys.append(String("sigma"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.2, String("")))
-    lane.keys.append(String("q"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.0, String("")))
-    lane.keys.append(String("n_steps"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(6), String("")))
-    lane.keys.append(String("n_paths"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(256), String("")))
-    lane.keys.append(String("random_state"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
+    _kt(lane.keys, lane.values, String("flag"), String("p"))
+    _kf(lane.keys, lane.values, String("S"), 50.0)
+    _kf(lane.keys, lane.values, String("K"), 100.0)
+    _kf(lane.keys, lane.values, String("T"), 1.0)
+    _kf(lane.keys, lane.values, String("r"), 0.05)
+    _kf(lane.keys, lane.values, String("sigma"), 0.2)
+    _kf(lane.keys, lane.values, String("q"), 0.0)
+    _ki(lane.keys, lane.values, String("n_steps"), 6)
+    _ki(lane.keys, lane.values, String("n_paths"), 256)
+    _ki(lane.keys, lane.values, String("random_state"), 3)
     return lane^
 
 
@@ -5275,8 +3916,7 @@ def _lane_338() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.nlme-nmtran.read"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("pharmacometrics.read_nmtran")
     lane.tamper_value = String("control_stream")
-    lane.keys.append(String("control_stream"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("$PROBLEM nmtran\n$THETA (0, 2) (0, 20) (0, 1.1)\n$INPUT ID TIME AMT DV\n$DATA data.csv IGNORE=@\n$SUBROUTINES ADVAN1 TRANS2\n$PK\n  TVCL = THETA(1)\n  IF (TIME.GT.2) TVCL = TVCL*THETA(3)\n  CL = TVCL*EXP(ETA(1))\n  V = THETA(2)*EXP(ETA(2))\n  S1 = V\n$ERROR\n  Y = F*(1+EPS(1)) + EPS(2)\n$OMEGA 0.09 0.04\n$SIGMA 0.01 0.1\n$ESTIMATION METHOD=1 INTERACTION MAXEVAL=2\n$COVARIANCE\n")))
+    _kt(lane.keys, lane.values, String("control_stream"), String("$PROBLEM nmtran\n$THETA (0, 2) (0, 20) (0, 1.1)\n$INPUT ID TIME AMT DV\n$DATA data.csv IGNORE=@\n$SUBROUTINES ADVAN1 TRANS2\n$PK\n  TVCL = THETA(1)\n  IF (TIME.GT.2) TVCL = TVCL*THETA(3)\n  CL = TVCL*EXP(ETA(1))\n  V = THETA(2)*EXP(ETA(2))\n  S1 = V\n$ERROR\n  Y = F*(1+EPS(1)) + EPS(2)\n$OMEGA 0.09 0.04\n$SIGMA 0.01 0.1\n$ESTIMATION METHOD=1 INTERACTION MAXEVAL=2\n$COVARIANCE\n"))
     return lane^
 
 
@@ -5290,14 +3930,10 @@ def _lane_339() raises -> VerifyLane:
 def _lane_340() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.chem-morgan"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("chem.morgan_fingerprint")
-    lane.keys.append(String("radius"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
-    lane.keys.append(String("fp_size"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(64), String("")))
-    lane.keys.append(String("count"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_BOOL, 1.0, String("")))
-    lane.keys.append(String("include_redundant_environments"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_BOOL, 1.0, String("")))
+    _ki(lane.keys, lane.values, String("radius"), 3)
+    _ki(lane.keys, lane.values, String("fp_size"), 64)
+    _kb(lane.keys, lane.values, String("count"), True)
+    _kb(lane.keys, lane.values, String("include_redundant_environments"), True)
     lane.arrays.append(VerifyArray(String("molecules"), 5, _shape([Int64(4), Int64(44)]), verify_hex_bytes(String("43434f006331636363636331004343283d4f294f633163636363633143283d4f294f00633163636e63633100"))))
     return lane^
 
@@ -5305,14 +3941,10 @@ def _lane_340() raises -> VerifyLane:
 def _lane_341() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.chem-paths"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("chem.path_fingerprint")
-    lane.keys.append(String("min_path"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(2), String("")))
-    lane.keys.append(String("max_path"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(5), String("")))
-    lane.keys.append(String("fp_size"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(64), String("")))
-    lane.keys.append(String("count"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_BOOL, 1.0, String("")))
+    _ki(lane.keys, lane.values, String("min_path"), 2)
+    _ki(lane.keys, lane.values, String("max_path"), 5)
+    _ki(lane.keys, lane.values, String("fp_size"), 64)
+    _kb(lane.keys, lane.values, String("count"), True)
     lane.arrays.append(VerifyArray(String("molecules"), 5, _shape([Int64(4), Int64(44)]), verify_hex_bytes(String("43434f006331636363636331004343283d4f294f633163636363633143283d4f294f00633163636e63633100"))))
     return lane^
 
@@ -5327,10 +3959,8 @@ def _lane_342() raises -> VerifyLane:
 def _lane_343() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.chem-select"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("chem.butina_clustering")
-    lane.keys.append(String("dist_thresh"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.35, String("")))
-    lane.keys.append(String("metric"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("jaccard")))
+    _kf(lane.keys, lane.values, String("dist_thresh"), 0.35)
+    _kt(lane.keys, lane.values, String("metric"), String("jaccard"))
     lane.arrays.append(VerifyArray(String("fingerprints"), 4, _shape([Int64(6), Int64(2)]), verify_hex_bytes(String("f00ff00f0ff0ff00f00e0180"))))
     return lane^
 
@@ -5338,8 +3968,7 @@ def _lane_343() raises -> VerifyLane:
 def _lane_344() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.fn-pkpd-simulate-analytic"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("pharmacometrics.simulate")
-    lane.keys.append(String("model"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("three_compartment")))
+    _kt(lane.keys, lane.values, String("model"), String("three_compartment"))
     lane.arrays.append(VerifyArray(String("time"), 0, _shape([Int64(8)]), verify_hex_bytes(String("000000000000803f0000c0400000e040000040410000f0410000104200002042"))))
     lane.arrays.append(VerifyArray(String("amt"), 0, _shape([Int64(8)]), verify_hex_bytes(String("0000c84200000000000048420000000000000000000000000000a04200000000"))))
     lane.arrays.append(VerifyArray(String("evid"), 3, _shape([Int64(8)]), verify_hex_bytes(String("01000000000000000000000000000000010000000000000000000000000000000000000000000000000000000000000004000000000000000000000000000000"))))
@@ -5354,12 +3983,9 @@ def _lane_344() raises -> VerifyLane:
 def _lane_345() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.fn-pkpd-simulate-expm"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("pharmacometrics.simulate")
-    lane.keys.append(String("method"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("expm")))
-    lane.keys.append(String("ss_rtol"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.001, String("")))
-    lane.keys.append(String("ss_atol"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 1e-06, String("")))
+    _kt(lane.keys, lane.values, String("method"), String("expm"))
+    _kf(lane.keys, lane.values, String("ss_rtol"), 0.001)
+    _kf(lane.keys, lane.values, String("ss_atol"), 1e-06)
     lane.arrays.append(VerifyArray(String("time"), 0, _shape([Int64(5)]), verify_hex_bytes(String("000000000000004000000041000020410000a041"))))
     lane.arrays.append(VerifyArray(String("amt"), 0, _shape([Int64(5)]), verify_hex_bytes(String("0000c84200000000000020420000000000000000"))))
     lane.arrays.append(VerifyArray(String("evid"), 3, _shape([Int64(5)]), verify_hex_bytes(String("01000000000000000000000000000000010000000000000000000000000000000000000000000000"))))
@@ -5375,14 +4001,10 @@ def _lane_345() raises -> VerifyLane:
 def _lane_346() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.fn-pkpd-simulate-rk45"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("pharmacometrics.simulate")
-    lane.keys.append(String("method"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("RK45")))
-    lane.keys.append(String("rtol"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.0001, String("")))
-    lane.keys.append(String("atol"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 1e-06, String("")))
-    lane.keys.append(String("dense_output"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String("")))
+    _kt(lane.keys, lane.values, String("method"), String("RK45"))
+    _kf(lane.keys, lane.values, String("rtol"), 0.0001)
+    _kf(lane.keys, lane.values, String("atol"), 1e-06)
+    _kb(lane.keys, lane.values, String("dense_output"), False)
     lane.arrays.append(VerifyArray(String("time"), 0, _shape([Int64(8)]), verify_hex_bytes(String("000000000000803f0000c0400000e040000040410000f0410000104200002042"))))
     lane.arrays.append(VerifyArray(String("amt"), 0, _shape([Int64(8)]), verify_hex_bytes(String("0000c84200000000000048420000000000000000000000000000a04200000000"))))
     lane.arrays.append(VerifyArray(String("evid"), 3, _shape([Int64(8)]), verify_hex_bytes(String("01000000000000000000000000000000010000000000000000000000000000000000000000000000000000000000000004000000000000000000000000000000"))))
@@ -5398,12 +4020,9 @@ def _lane_346() raises -> VerifyLane:
 def _lane_347() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.fn-pkpd-simulate-bdf"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("pharmacometrics.simulate")
-    lane.keys.append(String("method"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("BDF")))
-    lane.keys.append(String("rtol"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.0001, String("")))
-    lane.keys.append(String("atol"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 1e-07, String("")))
+    _kt(lane.keys, lane.values, String("method"), String("BDF"))
+    _kf(lane.keys, lane.values, String("rtol"), 0.0001)
+    _kf(lane.keys, lane.values, String("atol"), 1e-07)
     lane.arrays.append(VerifyArray(String("time"), 0, _shape([Int64(8)]), verify_hex_bytes(String("000000000000803f0000c0400000e040000040410000f0410000104200002042"))))
     lane.arrays.append(VerifyArray(String("amt"), 0, _shape([Int64(8)]), verify_hex_bytes(String("0000c84200000000000048420000000000000000000000000000a04200000000"))))
     lane.arrays.append(VerifyArray(String("evid"), 3, _shape([Int64(8)]), verify_hex_bytes(String("01000000000000000000000000000000010000000000000000000000000000000000000000000000000000000000000004000000000000000000000000000000"))))
@@ -5418,14 +4037,10 @@ def _lane_347() raises -> VerifyLane:
 def _lane_348() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.fn-woe-binning"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("woe_binning")
-    lane.keys.append(String("prebinning_method"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("quantile")))
-    lane.keys.append(String("monotonic_trend"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("ascending")))
-    lane.keys.append(String("max_n_bins"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(4), String("")))
-    lane.keys.append(String("min_bin_size"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.1, String("")))
+    _kt(lane.keys, lane.values, String("prebinning_method"), String("quantile"))
+    _kt(lane.keys, lane.values, String("monotonic_trend"), String("ascending"))
+    _ki(lane.keys, lane.values, String("max_n_bins"), 4)
+    _kf(lane.keys, lane.values, String("min_bin_size"), 0.1)
     lane.arrays.append(VerifyArray(String("X"), 0, _shape([Int64(24), Int64(1)]), verify_hex_bytes(String("000000000000003f0000803f0000c03f0000004000002040000040400000604000008040000090400000a0400000b0400000c0400000d0400000e0400000f0400000004100000841000010410000184100002041000028410000304100003841"))))
     lane.arrays.append(VerifyArray(String("y"), 3, _shape([Int64(24)]), verify_hex_bytes(String("000000000000000000000000000000000000000000000000000000000000000001000000000000000000000000000000000000000000000000000000000000000100000000000000000000000000000001000000000000000000000000000000000000000000000001000000000000000100000000000000000000000000000001000000000000000100000000000000000000000000000001000000000000000100000000000000010000000000000000000000000000000100000000000000"))))
     return lane^
@@ -5434,12 +4049,9 @@ def _lane_348() raises -> VerifyLane:
 def _lane_349() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.fn-select-features-by-iv"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("select_features_by_iv")
-    lane.keys.append(String("min_iv"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.01, String("")))
-    lane.keys.append(String("max_iv"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 5.0, String("")))
-    lane.keys.append(String("top"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(1), String("")))
+    _kf(lane.keys, lane.values, String("min_iv"), 0.01)
+    _kf(lane.keys, lane.values, String("max_iv"), 5.0)
+    _ki(lane.keys, lane.values, String("top"), 1)
     lane.arrays.append(VerifyArray(String("binning"), 1, _shape([Int64(57), Int64(2)]), verify_hex_bytes(String("0000006095527341000000609552734100000000000000400000000000000040000000000000f03f000000000000f03f00000000000000000000000000000000000000000000000000000000000000000000000000002240000000000000224000000000000000400000000000000040000000000000f03f000000000000f03f000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000e03f9a9999999999e93f000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000f0bf000000000000f0bf000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000f03f000000000000f03f000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000d03f000000000000d03f000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000e83f000000000000e83f0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"))))
     return lane^
 
@@ -5447,10 +4059,8 @@ def _lane_349() raises -> VerifyLane:
 def _lane_350() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.fn-stability-index"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("population_stability_index")
-    lane.keys.append(String("bins"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(6), String("")))
-    lane.keys.append(String("strategy"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("uniform")))
+    _ki(lane.keys, lane.values, String("bins"), 6)
+    _kt(lane.keys, lane.values, String("strategy"), String("uniform"))
     lane.arrays.append(VerifyArray(String("expected"), 0, _shape([Int64(16)]), verify_hex_bytes(String("000000000000803e0000003f0000003f0000403f0000803f0000a03f0000a03f0000c03f0000e03f000000400000104000002040000030400000404000006040"))))
     lane.arrays.append(VerifyArray(String("actual"), 0, _shape([Int64(12)]), verify_hex_bytes(String("0000c07f0000c03e0000203f0000803f0000b03f0000d03f000000400000184000003840000050400000604000008040"))))
     return lane^
@@ -5459,8 +4069,7 @@ def _lane_350() raises -> VerifyLane:
 def _lane_351() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.fn-ks-2samp"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("ks_2samp")
-    lane.keys.append(String("method"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("asymp")))
+    _kt(lane.keys, lane.values, String("method"), String("asymp"))
     lane.arrays.append(VerifyArray(String("data1"), 0, _shape([Int64(10)]), verify_hex_bytes(String("0000803e0000003f0000003f0000803f0000a03f0000403f0000003f000000400000c03f00000000"))))
     lane.arrays.append(VerifyArray(String("data2"), 0, _shape([Int64(8)]), verify_hex_bytes(String("0000003f0000803f0000803f0000e03f000010400000c03e0000c03f00002040"))))
     return lane^
@@ -5469,12 +4078,9 @@ def _lane_351() raises -> VerifyLane:
 def _lane_352() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.fn-survival-logrank"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("multivariate_logrank_test")
-    lane.keys.append(String("weightings"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("fleming-harrington")))
-    lane.keys.append(String("p"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 1.0, String("")))
-    lane.keys.append(String("q"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.5, String("")))
+    _kt(lane.keys, lane.values, String("weightings"), String("fleming-harrington"))
+    _kf(lane.keys, lane.values, String("p"), 1.0)
+    _kf(lane.keys, lane.values, String("q"), 0.5)
     lane.arrays.append(VerifyArray(String("event_durations"), 1, _shape([Int64(9)]), verify_hex_bytes(String("000000000000084000000000000014400000000000001c40000000000000004000000000000020400000000000002240000000000000104000000000000018400000000000002440"))))
     lane.arrays.append(VerifyArray(String("groups"), 3, _shape([Int64(9)]), verify_hex_bytes(String("000000000000000000000000000000000000000000000000010000000000000001000000000000000100000000000000020000000000000002000000000000000200000000000000"))))
     lane.arrays.append(VerifyArray(String("event_observed"), 3, _shape([Int64(9)]), verify_hex_bytes(String("010000000000000001000000000000000000000000000000010000000000000001000000000000000100000000000000000000000000000001000000000000000100000000000000"))))
@@ -5484,8 +4090,7 @@ def _lane_352() raises -> VerifyLane:
 def _lane_353() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.fn-survival-metrics"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("concordance_index_ipcw")
-    lane.keys.append(String("tau"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 2.5, String("")))
+    _kf(lane.keys, lane.values, String("tau"), 2.5)
     lane.arrays.append(VerifyArray(String("survival_train"), 1, _shape([Int64(2), Int64(4)]), verify_hex_bytes(String("000000000000f03f0000000000000000000000000000f03f000000000000f03f000000000000f03f000000000000004000000000000008400000000000001040"))))
     lane.arrays.append(VerifyArray(String("survival_test"), 1, _shape([Int64(2), Int64(4)]), verify_hex_bytes(String("000000000000f03f000000000000f03f0000000000000000000000000000f03f000000000000f03f000000000000004000000000000004400000000000000840"))))
     lane.arrays.append(VerifyArray(String("estimate"), 1, _shape([Int64(4)]), verify_hex_bytes(String("00000000000008400000000000000440000000000000f03f000000000000e03f"))))
@@ -5495,8 +4100,7 @@ def _lane_353() raises -> VerifyLane:
 def _lane_354() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.fn-astro-attitude.multiply-scalar-first"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("astro.quaternion_multiply")
-    lane.keys.append(String("scalar_first"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_BOOL, 1.0, String("")))
+    _kb(lane.keys, lane.values, String("scalar_first"), True)
     lane.arrays.append(VerifyArray(String("p"), 1, _shape([Int64(2), Int64(4)]), verify_hex_bytes(String("cdccccccccccec3f9a9999999999b93f9a9999999999c93f333333333333d33f000000000000e03f000000000000e03f000000000000e0bf000000000000e03f"))))
     lane.arrays.append(VerifyArray(String("q"), 1, _shape([Int64(2), Int64(4)]), verify_hex_bytes(String("cd3b7f669ea0e63f00000000000000000000000000000000cd3b7f669ea0e63f9a9999999999e93f9a9999999999c93f9a9999999999b9bf9a9999999999d93f"))))
     return lane^
@@ -5505,8 +4109,7 @@ def _lane_354() raises -> VerifyLane:
 def _lane_355() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.fn-astro-attitude.rotate-inverse"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("astro.quaternion_rotate")
-    lane.keys.append(String("inverse"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_BOOL, 1.0, String("")))
+    _kb(lane.keys, lane.values, String("inverse"), True)
     lane.arrays.append(VerifyArray(String("q"), 1, _shape([Int64(2), Int64(4)]), verify_hex_bytes(String("9a9999999999b93f9a9999999999c93f333333333333d33fcdccccccccccec3f9a9999999999c93f9a9999999999b9bf9a9999999999d93f9a9999999999e93f"))))
     lane.arrays.append(VerifyArray(String("vectors"), 1, _shape([Int64(2), Int64(3)]), verify_hex_bytes(String("000000000000f03f000000000000e0bf0000000000000040000000000000d03f000000000000f83f000000000000f0bf"))))
     return lane^
@@ -5524,10 +4127,8 @@ def _lane_356() raises -> VerifyLane:
 def _lane_357() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.fn-astro-attitude.to-euler-zxz-degrees"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("astro.quaternion_to_euler")
-    lane.keys.append(String("seq"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("ZXZ")))
-    lane.keys.append(String("degrees"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_BOOL, 1.0, String("")))
+    _kt(lane.keys, lane.values, String("seq"), String("ZXZ"))
+    _kb(lane.keys, lane.values, String("degrees"), True)
     lane.arrays.append(VerifyArray(String("q"), 1, _shape([Int64(2), Int64(4)]), verify_hex_bytes(String("9a9999999999b93f9a9999999999c93f333333333333d33fcdccccccccccec3f9a9999999999c93f9a9999999999b9bf9a9999999999d93f9a9999999999e93f"))))
     return lane^
 
@@ -5535,10 +4136,8 @@ def _lane_357() raises -> VerifyLane:
 def _lane_358() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.fn-astro-attitude.from-euler-two-axes"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("astro.euler_to_quaternion")
-    lane.keys.append(String("seq"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("xz")))
-    lane.keys.append(String("degrees"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String("")))
+    _kt(lane.keys, lane.values, String("seq"), String("xz"))
+    _kb(lane.keys, lane.values, String("degrees"), False)
     lane.arrays.append(VerifyArray(String("angles"), 1, _shape([Int64(2), Int64(2)]), verify_hex_bytes(String("333333333333d33f333333333333f3bf9a9999999999f13fcdccccccccccdc3f"))))
     return lane^
 
@@ -5546,8 +4145,7 @@ def _lane_358() raises -> VerifyLane:
 def _lane_359() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.fn-astro-attitude.from-matrix-branches"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("astro.matrix_to_quaternion")
-    lane.keys.append(String("scalar_first"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_BOOL, 1.0, String("")))
+    _kb(lane.keys, lane.values, String("scalar_first"), True)
     lane.arrays.append(VerifyArray(String("matrix"), 1, _shape([Int64(3), Int64(3), Int64(3)]), verify_hex_bytes(String("000000000000f03f000000000000000000000000000000000000000000000000000000000000f0bf000000000000000000000000000000000000000000000000000000000000f0bf000000000000f0bf000000000000000000000000000000000000000000000000000000000000f03f000000000000000000000000000000000000000000000000000000000000f0bf000000000000f0bf000000000000000000000000000000000000000000000000000000000000f0bf000000000000000000000000000000000000000000000000000000000000f03f"))))
     return lane^
 
@@ -5555,8 +4153,7 @@ def _lane_359() raises -> VerifyLane:
 def _lane_360() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.fn-astro-frames.geodetic-radians"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("astro.geodetic2ecef")
-    lane.keys.append(String("deg"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String("")))
+    _kb(lane.keys, lane.values, String("deg"), False)
     lane.arrays.append(VerifyArray(String("lat"), 1, _shape([Int64(3)]), verify_hex_bytes(String("7a008bfcfa21e93f333333333333f3bf9a9999999999b93f"))))
     lane.arrays.append(VerifyArray(String("lon"), 1, _shape([Int64(3)]), verify_hex_bytes(String("fa4674cfba46bf3f3333333333330740333333333333fbbf"))))
     lane.arrays.append(VerifyArray(String("alt"), 1, _shape([Int64(3)]), verify_hex_bytes(String("0000000000c0724000000000000059c00000000080841e41"))))
@@ -5576,8 +4173,7 @@ def _lane_361() raises -> VerifyLane:
 def _lane_362() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.fn-astro-geodesy.direct-radians"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("astro.vincenty_direct")
-    lane.keys.append(String("deg"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String("")))
+    _kb(lane.keys, lane.values, String("deg"), False)
     lane.arrays.append(VerifyArray(String("lat1"), 1, _shape([Int64(2)]), verify_hex_bytes(String("000000000000e03fcdccccccccccecbf"))))
     lane.arrays.append(VerifyArray(String("lon1"), 1, _shape([Int64(2)]), verify_hex_bytes(String("9a9999999999c93f3333333333330340"))))
     lane.arrays.append(VerifyArray(String("azimuth1"), 1, _shape([Int64(2)]), verify_hex_bytes(String("000000000000f03f0000000000001240"))))
@@ -5597,18 +4193,12 @@ def _lane_363() raises -> VerifyLane:
 def _lane_364() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.fn-astro-orbits.rk45-j2-drag"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("astro.propagate_orbits")
-    lane.keys.append(String("force_model"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("j2_drag")))
-    lane.keys.append(String("rtol"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 1e-05, String("")))
-    lane.keys.append(String("rho0"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 2e-11, String("")))
-    lane.keys.append(String("h0"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 300000.0, String("")))
-    lane.keys.append(String("scale_height"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 50000.0, String("")))
-    lane.keys.append(String("ballistic_coefficient"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.02, String("")))
+    _kt(lane.keys, lane.values, String("force_model"), String("j2_drag"))
+    _kf(lane.keys, lane.values, String("rtol"), 1e-05)
+    _kf(lane.keys, lane.values, String("rho0"), 2e-11)
+    _kf(lane.keys, lane.values, String("h0"), 300000.0)
+    _kf(lane.keys, lane.values, String("scale_height"), 50000.0)
+    _kf(lane.keys, lane.values, String("ballistic_coefficient"), 0.02)
     lane.arrays.append(VerifyArray(String("r0"), 1, _shape([Int64(2), Int64(3)]), verify_hex_bytes(String("00000000f0b35a410000000000000000000000000000000000000000000000000000000048525a4100000000006af840"))))
     lane.arrays.append(VerifyArray(String("v0"), 1, _shape([Int64(2), Int64(3)]), verify_hex_bytes(String("000000000000000034d769a40d7abd40000000000000000000000000004cbdc000000000000000000000000000208c40"))))
     lane.arrays.append(VerifyArray(String("t_eval"), 1, _shape([Int64(3)]), verify_hex_bytes(String("00000000000000000000000000004e400000000000005e40"))))
@@ -5618,12 +4208,9 @@ def _lane_364() raises -> VerifyLane:
 def _lane_365() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.fn-astro-orbits.leapfrog-j2"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("astro.propagate_orbits")
-    lane.keys.append(String("method"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("leapfrog")))
-    lane.keys.append(String("dt"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 10.0, String("")))
-    lane.keys.append(String("force_model"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("j2")))
+    _kt(lane.keys, lane.values, String("method"), String("leapfrog"))
+    _kf(lane.keys, lane.values, String("dt"), 10.0)
+    _kt(lane.keys, lane.values, String("force_model"), String("j2"))
     lane.arrays.append(VerifyArray(String("r0"), 1, _shape([Int64(2), Int64(3)]), verify_hex_bytes(String("00000000f0b35a410000000000000000000000000000000000000000000000000000000048525a4100000000006af840"))))
     lane.arrays.append(VerifyArray(String("v0"), 1, _shape([Int64(2), Int64(3)]), verify_hex_bytes(String("000000000000000034d769a40d7abd40000000000000000000000000004cbdc000000000000000000000000000208c40"))))
     lane.arrays.append(VerifyArray(String("t_eval"), 1, _shape([Int64(3)]), verify_hex_bytes(String("00000000000000000000000000004e400000000000005e40"))))
@@ -5633,10 +4220,8 @@ def _lane_365() raises -> VerifyLane:
 def _lane_366() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.fn-astro-orbits.yoshida4"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("astro.propagate_orbits")
-    lane.keys.append(String("method"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("yoshida4")))
-    lane.keys.append(String("dt"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 30.0, String("")))
+    _kt(lane.keys, lane.values, String("method"), String("yoshida4"))
+    _kf(lane.keys, lane.values, String("dt"), 30.0)
     lane.arrays.append(VerifyArray(String("r0"), 1, _shape([Int64(2), Int64(3)]), verify_hex_bytes(String("00000000f0b35a410000000000000000000000000000000000000000000000000000000048525a4100000000006af840"))))
     lane.arrays.append(VerifyArray(String("v0"), 1, _shape([Int64(2), Int64(3)]), verify_hex_bytes(String("000000000000000034d769a40d7abd40000000000000000000000000004cbdc000000000000000000000000000208c40"))))
     lane.arrays.append(VerifyArray(String("t_eval"), 1, _shape([Int64(3)]), verify_hex_bytes(String("00000000000000000000000000004e400000000000005e40"))))
@@ -5646,12 +4231,9 @@ def _lane_366() raises -> VerifyLane:
 def _lane_367() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.fn-astro-orbits.rk4-j2"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("astro.propagate_orbits")
-    lane.keys.append(String("method"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("RK4")))
-    lane.keys.append(String("dt"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 20.0, String("")))
-    lane.keys.append(String("force_model"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("j2")))
+    _kt(lane.keys, lane.values, String("method"), String("RK4"))
+    _kf(lane.keys, lane.values, String("dt"), 20.0)
+    _kt(lane.keys, lane.values, String("force_model"), String("j2"))
     lane.arrays.append(VerifyArray(String("r0"), 1, _shape([Int64(2), Int64(3)]), verify_hex_bytes(String("00000000f0b35a410000000000000000000000000000000000000000000000000000000048525a4100000000006af840"))))
     lane.arrays.append(VerifyArray(String("v0"), 1, _shape([Int64(2), Int64(3)]), verify_hex_bytes(String("000000000000000034d769a40d7abd40000000000000000000000000004cbdc000000000000000000000000000208c40"))))
     lane.arrays.append(VerifyArray(String("t_eval"), 1, _shape([Int64(3)]), verify_hex_bytes(String("00000000000000000000000000004e400000000000005e40"))))
@@ -5661,8 +4243,7 @@ def _lane_367() raises -> VerifyLane:
 def _lane_368() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.bayes-diagnostics.rhat-rank"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("bayes.rhat")
-    lane.keys.append(String("method"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("rank")))
+    _kt(lane.keys, lane.values, String("method"), String("rank"))
     lane.arrays.append(VerifyArray(String("data"), 1, _shape([Int64(4), Int64(12)]), verify_hex_bytes(String("b81e85eb51b8be3f666666666666d6bfb81e85eb51b8de3f9a9999999999a93f295c8fc2f528ccbf85eb51b81e85e33f1f85eb51b81ed53f7b14ae47e17ab4bf48e17a14ae47d13f9a9999999999e13fec51b81e85ebc1bfe17a14ae47e1da3fd7a3703d0ad7d33f7b14ae47e17ab43f48e17a14ae47d1bf1f85eb51b81ee53f52b81e85eb51c83fb81e85eb51b89ebf295c8fc2f528dc3f0ad7a3703d0ae73f295c8fc2f528bc3f52b81e85eb51c8bf8fc2f5285c8fe23f0ad7a3703d0ad73f3d0ad7a3703ddabf713d0ad7a370cd3f333333333333c33fb81e85eb51b8aebfa4703d0ad7a3e03f52b81e85eb51d83fb81e85eb51b8bebf8fc2f5285c8fd23f713d0ad7a370e53f7b14ae47e17aa43f713d0ad7a370dd3fec51b81e85ebe93f0ad7a3703d0ab73f14ae47e17a14de3f0ad7a3703d0ac7bfc3f5285c8fc2d53fa4703d0ad7a3d03fb81e85eb51b8e63fa4703d0ad7a3c03fe17a14ae47e1e23f7b14ae47e17a94bf295c8fc2f528e43fae47e17a14aed73f713d0ad7a370ed3f"))))
     return lane^
 
@@ -5670,8 +4251,7 @@ def _lane_368() raises -> VerifyLane:
 def _lane_369() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.bayes-diagnostics.rhat-split"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("bayes.rhat")
-    lane.keys.append(String("method"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("split")))
+    _kt(lane.keys, lane.values, String("method"), String("split"))
     lane.arrays.append(VerifyArray(String("data"), 1, _shape([Int64(4), Int64(12)]), verify_hex_bytes(String("b81e85eb51b8be3f666666666666d6bfb81e85eb51b8de3f9a9999999999a93f295c8fc2f528ccbf85eb51b81e85e33f1f85eb51b81ed53f7b14ae47e17ab4bf48e17a14ae47d13f9a9999999999e13fec51b81e85ebc1bfe17a14ae47e1da3fd7a3703d0ad7d33f7b14ae47e17ab43f48e17a14ae47d1bf1f85eb51b81ee53f52b81e85eb51c83fb81e85eb51b89ebf295c8fc2f528dc3f0ad7a3703d0ae73f295c8fc2f528bc3f52b81e85eb51c8bf8fc2f5285c8fe23f0ad7a3703d0ad73f3d0ad7a3703ddabf713d0ad7a370cd3f333333333333c33fb81e85eb51b8aebfa4703d0ad7a3e03f52b81e85eb51d83fb81e85eb51b8bebf8fc2f5285c8fd23f713d0ad7a370e53f7b14ae47e17aa43f713d0ad7a370dd3fec51b81e85ebe93f0ad7a3703d0ab73f14ae47e17a14de3f0ad7a3703d0ac7bfc3f5285c8fc2d53fa4703d0ad7a3d03fb81e85eb51b8e63fa4703d0ad7a3c03fe17a14ae47e1e23f7b14ae47e17a94bf295c8fc2f528e43fae47e17a14aed73f713d0ad7a370ed3f"))))
     return lane^
 
@@ -5679,8 +4259,7 @@ def _lane_369() raises -> VerifyLane:
 def _lane_370() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.bayes-diagnostics.rhat-folded"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("bayes.rhat")
-    lane.keys.append(String("method"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("folded")))
+    _kt(lane.keys, lane.values, String("method"), String("folded"))
     lane.arrays.append(VerifyArray(String("data"), 1, _shape([Int64(4), Int64(12)]), verify_hex_bytes(String("b81e85eb51b8be3f666666666666d6bfb81e85eb51b8de3f9a9999999999a93f295c8fc2f528ccbf85eb51b81e85e33f1f85eb51b81ed53f7b14ae47e17ab4bf48e17a14ae47d13f9a9999999999e13fec51b81e85ebc1bfe17a14ae47e1da3fd7a3703d0ad7d33f7b14ae47e17ab43f48e17a14ae47d1bf1f85eb51b81ee53f52b81e85eb51c83fb81e85eb51b89ebf295c8fc2f528dc3f0ad7a3703d0ae73f295c8fc2f528bc3f52b81e85eb51c8bf8fc2f5285c8fe23f0ad7a3703d0ad73f3d0ad7a3703ddabf713d0ad7a370cd3f333333333333c33fb81e85eb51b8aebfa4703d0ad7a3e03f52b81e85eb51d83fb81e85eb51b8bebf8fc2f5285c8fd23f713d0ad7a370e53f7b14ae47e17aa43f713d0ad7a370dd3fec51b81e85ebe93f0ad7a3703d0ab73f14ae47e17a14de3f0ad7a3703d0ac7bfc3f5285c8fc2d53fa4703d0ad7a3d03fb81e85eb51b8e63fa4703d0ad7a3c03fe17a14ae47e1e23f7b14ae47e17a94bf295c8fc2f528e43fae47e17a14aed73f713d0ad7a370ed3f"))))
     return lane^
 
@@ -5688,8 +4267,7 @@ def _lane_370() raises -> VerifyLane:
 def _lane_371() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.bayes-diagnostics.rhat-z-scale"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("bayes.rhat")
-    lane.keys.append(String("method"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("z_scale")))
+    _kt(lane.keys, lane.values, String("method"), String("z_scale"))
     lane.arrays.append(VerifyArray(String("data"), 1, _shape([Int64(4), Int64(12)]), verify_hex_bytes(String("b81e85eb51b8be3f666666666666d6bfb81e85eb51b8de3f9a9999999999a93f295c8fc2f528ccbf85eb51b81e85e33f1f85eb51b81ed53f7b14ae47e17ab4bf48e17a14ae47d13f9a9999999999e13fec51b81e85ebc1bfe17a14ae47e1da3fd7a3703d0ad7d33f7b14ae47e17ab43f48e17a14ae47d1bf1f85eb51b81ee53f52b81e85eb51c83fb81e85eb51b89ebf295c8fc2f528dc3f0ad7a3703d0ae73f295c8fc2f528bc3f52b81e85eb51c8bf8fc2f5285c8fe23f0ad7a3703d0ad73f3d0ad7a3703ddabf713d0ad7a370cd3f333333333333c33fb81e85eb51b8aebfa4703d0ad7a3e03f52b81e85eb51d83fb81e85eb51b8bebf8fc2f5285c8fd23f713d0ad7a370e53f7b14ae47e17aa43f713d0ad7a370dd3fec51b81e85ebe93f0ad7a3703d0ab73f14ae47e17a14de3f0ad7a3703d0ac7bfc3f5285c8fc2d53fa4703d0ad7a3d03fb81e85eb51b8e63fa4703d0ad7a3c03fe17a14ae47e1e23f7b14ae47e17a94bf295c8fc2f528e43fae47e17a14aed73f713d0ad7a370ed3f"))))
     return lane^
 
@@ -5697,8 +4275,7 @@ def _lane_371() raises -> VerifyLane:
 def _lane_372() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.bayes-diagnostics.ess-bulk"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("bayes.ess")
-    lane.keys.append(String("method"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("bulk")))
+    _kt(lane.keys, lane.values, String("method"), String("bulk"))
     lane.arrays.append(VerifyArray(String("data"), 1, _shape([Int64(4), Int64(12)]), verify_hex_bytes(String("b81e85eb51b8be3f666666666666d6bfb81e85eb51b8de3f9a9999999999a93f295c8fc2f528ccbf85eb51b81e85e33f1f85eb51b81ed53f7b14ae47e17ab4bf48e17a14ae47d13f9a9999999999e13fec51b81e85ebc1bfe17a14ae47e1da3fd7a3703d0ad7d33f7b14ae47e17ab43f48e17a14ae47d1bf1f85eb51b81ee53f52b81e85eb51c83fb81e85eb51b89ebf295c8fc2f528dc3f0ad7a3703d0ae73f295c8fc2f528bc3f52b81e85eb51c8bf8fc2f5285c8fe23f0ad7a3703d0ad73f3d0ad7a3703ddabf713d0ad7a370cd3f333333333333c33fb81e85eb51b8aebfa4703d0ad7a3e03f52b81e85eb51d83fb81e85eb51b8bebf8fc2f5285c8fd23f713d0ad7a370e53f7b14ae47e17aa43f713d0ad7a370dd3fec51b81e85ebe93f0ad7a3703d0ab73f14ae47e17a14de3f0ad7a3703d0ac7bfc3f5285c8fc2d53fa4703d0ad7a3d03fb81e85eb51b8e63fa4703d0ad7a3c03fe17a14ae47e1e23f7b14ae47e17a94bf295c8fc2f528e43fae47e17a14aed73f713d0ad7a370ed3f"))))
     return lane^
 
@@ -5706,10 +4283,8 @@ def _lane_372() raises -> VerifyLane:
 def _lane_373() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.bayes-diagnostics.ess-tail-pair"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("bayes.ess")
-    lane.keys.append(String("method"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("tail")))
-    lane.keys.append(String("prob"))
-    lane.values.append(SchemaValue(_f64([0.1, 0.8])))
+    _kt(lane.keys, lane.values, String("method"), String("tail"))
+    _kv(lane.keys, lane.values, String("prob"), SchemaValue(_f64([0.1, 0.8])))
     lane.arrays.append(VerifyArray(String("data"), 1, _shape([Int64(4), Int64(12)]), verify_hex_bytes(String("b81e85eb51b8be3f666666666666d6bfb81e85eb51b8de3f9a9999999999a93f295c8fc2f528ccbf85eb51b81e85e33f1f85eb51b81ed53f7b14ae47e17ab4bf48e17a14ae47d13f9a9999999999e13fec51b81e85ebc1bfe17a14ae47e1da3fd7a3703d0ad7d33f7b14ae47e17ab43f48e17a14ae47d1bf1f85eb51b81ee53f52b81e85eb51c83fb81e85eb51b89ebf295c8fc2f528dc3f0ad7a3703d0ae73f295c8fc2f528bc3f52b81e85eb51c8bf8fc2f5285c8fe23f0ad7a3703d0ad73f3d0ad7a3703ddabf713d0ad7a370cd3f333333333333c33fb81e85eb51b8aebfa4703d0ad7a3e03f52b81e85eb51d83fb81e85eb51b8bebf8fc2f5285c8fd23f713d0ad7a370e53f7b14ae47e17aa43f713d0ad7a370dd3fec51b81e85ebe93f0ad7a3703d0ab73f14ae47e17a14de3f0ad7a3703d0ac7bfc3f5285c8fc2d53fa4703d0ad7a3d03fb81e85eb51b8e63fa4703d0ad7a3c03fe17a14ae47e1e23f7b14ae47e17a94bf295c8fc2f528e43fae47e17a14aed73f713d0ad7a370ed3f"))))
     return lane^
 
@@ -5717,10 +4292,8 @@ def _lane_373() raises -> VerifyLane:
 def _lane_374() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.bayes-diagnostics.ess-quantile"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("bayes.ess")
-    lane.keys.append(String("method"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("quantile")))
-    lane.keys.append(String("prob"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.3, String("")))
+    _kt(lane.keys, lane.values, String("method"), String("quantile"))
+    _kf(lane.keys, lane.values, String("prob"), 0.3)
     lane.arrays.append(VerifyArray(String("data"), 1, _shape([Int64(4), Int64(12)]), verify_hex_bytes(String("b81e85eb51b8be3f666666666666d6bfb81e85eb51b8de3f9a9999999999a93f295c8fc2f528ccbf85eb51b81e85e33f1f85eb51b81ed53f7b14ae47e17ab4bf48e17a14ae47d13f9a9999999999e13fec51b81e85ebc1bfe17a14ae47e1da3fd7a3703d0ad7d33f7b14ae47e17ab43f48e17a14ae47d1bf1f85eb51b81ee53f52b81e85eb51c83fb81e85eb51b89ebf295c8fc2f528dc3f0ad7a3703d0ae73f295c8fc2f528bc3f52b81e85eb51c8bf8fc2f5285c8fe23f0ad7a3703d0ad73f3d0ad7a3703ddabf713d0ad7a370cd3f333333333333c33fb81e85eb51b8aebfa4703d0ad7a3e03f52b81e85eb51d83fb81e85eb51b8bebf8fc2f5285c8fd23f713d0ad7a370e53f7b14ae47e17aa43f713d0ad7a370dd3fec51b81e85ebe93f0ad7a3703d0ab73f14ae47e17a14de3f0ad7a3703d0ac7bfc3f5285c8fc2d53fa4703d0ad7a3d03fb81e85eb51b8e63fa4703d0ad7a3c03fe17a14ae47e1e23f7b14ae47e17a94bf295c8fc2f528e43fae47e17a14aed73f713d0ad7a370ed3f"))))
     return lane^
 
@@ -5728,12 +4301,9 @@ def _lane_374() raises -> VerifyLane:
 def _lane_375() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.bayes-diagnostics.ess-local-relative"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("bayes.ess")
-    lane.keys.append(String("method"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("local")))
-    lane.keys.append(String("prob"))
-    lane.values.append(SchemaValue(_f64([0.25, 0.75])))
-    lane.keys.append(String("relative"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_BOOL, 1.0, String("")))
+    _kt(lane.keys, lane.values, String("method"), String("local"))
+    _kv(lane.keys, lane.values, String("prob"), SchemaValue(_f64([0.25, 0.75])))
+    _kb(lane.keys, lane.values, String("relative"), True)
     lane.arrays.append(VerifyArray(String("data"), 1, _shape([Int64(4), Int64(12)]), verify_hex_bytes(String("b81e85eb51b8be3f666666666666d6bfb81e85eb51b8de3f9a9999999999a93f295c8fc2f528ccbf85eb51b81e85e33f1f85eb51b81ed53f7b14ae47e17ab4bf48e17a14ae47d13f9a9999999999e13fec51b81e85ebc1bfe17a14ae47e1da3fd7a3703d0ad7d33f7b14ae47e17ab43f48e17a14ae47d1bf1f85eb51b81ee53f52b81e85eb51c83fb81e85eb51b89ebf295c8fc2f528dc3f0ad7a3703d0ae73f295c8fc2f528bc3f52b81e85eb51c8bf8fc2f5285c8fe23f0ad7a3703d0ad73f3d0ad7a3703ddabf713d0ad7a370cd3f333333333333c33fb81e85eb51b8aebfa4703d0ad7a3e03f52b81e85eb51d83fb81e85eb51b8bebf8fc2f5285c8fd23f713d0ad7a370e53f7b14ae47e17aa43f713d0ad7a370dd3fec51b81e85ebe93f0ad7a3703d0ab73f14ae47e17a14de3f0ad7a3703d0ac7bfc3f5285c8fc2d53fa4703d0ad7a3d03fb81e85eb51b8e63fa4703d0ad7a3c03fe17a14ae47e1e23f7b14ae47e17a94bf295c8fc2f528e43fae47e17a14aed73f713d0ad7a370ed3f"))))
     return lane^
 
@@ -5741,8 +4311,7 @@ def _lane_375() raises -> VerifyLane:
 def _lane_376() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.bayes-diagnostics.ess-mean"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("bayes.ess")
-    lane.keys.append(String("method"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("mean")))
+    _kt(lane.keys, lane.values, String("method"), String("mean"))
     lane.arrays.append(VerifyArray(String("data"), 1, _shape([Int64(4), Int64(12)]), verify_hex_bytes(String("b81e85eb51b8be3f666666666666d6bfb81e85eb51b8de3f9a9999999999a93f295c8fc2f528ccbf85eb51b81e85e33f1f85eb51b81ed53f7b14ae47e17ab4bf48e17a14ae47d13f9a9999999999e13fec51b81e85ebc1bfe17a14ae47e1da3fd7a3703d0ad7d33f7b14ae47e17ab43f48e17a14ae47d1bf1f85eb51b81ee53f52b81e85eb51c83fb81e85eb51b89ebf295c8fc2f528dc3f0ad7a3703d0ae73f295c8fc2f528bc3f52b81e85eb51c8bf8fc2f5285c8fe23f0ad7a3703d0ad73f3d0ad7a3703ddabf713d0ad7a370cd3f333333333333c33fb81e85eb51b8aebfa4703d0ad7a3e03f52b81e85eb51d83fb81e85eb51b8bebf8fc2f5285c8fd23f713d0ad7a370e53f7b14ae47e17aa43f713d0ad7a370dd3fec51b81e85ebe93f0ad7a3703d0ab73f14ae47e17a14de3f0ad7a3703d0ac7bfc3f5285c8fc2d53fa4703d0ad7a3d03fb81e85eb51b8e63fa4703d0ad7a3c03fe17a14ae47e1e23f7b14ae47e17a94bf295c8fc2f528e43fae47e17a14aed73f713d0ad7a370ed3f"))))
     return lane^
 
@@ -5750,8 +4319,7 @@ def _lane_376() raises -> VerifyLane:
 def _lane_377() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.bayes-diagnostics.ess-sd"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("bayes.ess")
-    lane.keys.append(String("method"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("sd")))
+    _kt(lane.keys, lane.values, String("method"), String("sd"))
     lane.arrays.append(VerifyArray(String("data"), 1, _shape([Int64(4), Int64(12)]), verify_hex_bytes(String("b81e85eb51b8be3f666666666666d6bfb81e85eb51b8de3f9a9999999999a93f295c8fc2f528ccbf85eb51b81e85e33f1f85eb51b81ed53f7b14ae47e17ab4bf48e17a14ae47d13f9a9999999999e13fec51b81e85ebc1bfe17a14ae47e1da3fd7a3703d0ad7d33f7b14ae47e17ab43f48e17a14ae47d1bf1f85eb51b81ee53f52b81e85eb51c83fb81e85eb51b89ebf295c8fc2f528dc3f0ad7a3703d0ae73f295c8fc2f528bc3f52b81e85eb51c8bf8fc2f5285c8fe23f0ad7a3703d0ad73f3d0ad7a3703ddabf713d0ad7a370cd3f333333333333c33fb81e85eb51b8aebfa4703d0ad7a3e03f52b81e85eb51d83fb81e85eb51b8bebf8fc2f5285c8fd23f713d0ad7a370e53f7b14ae47e17aa43f713d0ad7a370dd3fec51b81e85ebe93f0ad7a3703d0ab73f14ae47e17a14de3f0ad7a3703d0ac7bfc3f5285c8fc2d53fa4703d0ad7a3d03fb81e85eb51b8e63fa4703d0ad7a3c03fe17a14ae47e1e23f7b14ae47e17a94bf295c8fc2f528e43fae47e17a14aed73f713d0ad7a370ed3f"))))
     return lane^
 
@@ -5759,8 +4327,7 @@ def _lane_377() raises -> VerifyLane:
 def _lane_378() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.bayes-diagnostics.ess-median"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("bayes.ess")
-    lane.keys.append(String("method"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("median")))
+    _kt(lane.keys, lane.values, String("method"), String("median"))
     lane.arrays.append(VerifyArray(String("data"), 1, _shape([Int64(4), Int64(12)]), verify_hex_bytes(String("b81e85eb51b8be3f666666666666d6bfb81e85eb51b8de3f9a9999999999a93f295c8fc2f528ccbf85eb51b81e85e33f1f85eb51b81ed53f7b14ae47e17ab4bf48e17a14ae47d13f9a9999999999e13fec51b81e85ebc1bfe17a14ae47e1da3fd7a3703d0ad7d33f7b14ae47e17ab43f48e17a14ae47d1bf1f85eb51b81ee53f52b81e85eb51c83fb81e85eb51b89ebf295c8fc2f528dc3f0ad7a3703d0ae73f295c8fc2f528bc3f52b81e85eb51c8bf8fc2f5285c8fe23f0ad7a3703d0ad73f3d0ad7a3703ddabf713d0ad7a370cd3f333333333333c33fb81e85eb51b8aebfa4703d0ad7a3e03f52b81e85eb51d83fb81e85eb51b8bebf8fc2f5285c8fd23f713d0ad7a370e53f7b14ae47e17aa43f713d0ad7a370dd3fec51b81e85ebe93f0ad7a3703d0ab73f14ae47e17a14de3f0ad7a3703d0ac7bfc3f5285c8fc2d53fa4703d0ad7a3d03fb81e85eb51b8e63fa4703d0ad7a3c03fe17a14ae47e1e23f7b14ae47e17a94bf295c8fc2f528e43fae47e17a14aed73f713d0ad7a370ed3f"))))
     return lane^
 
@@ -5768,8 +4335,7 @@ def _lane_378() raises -> VerifyLane:
 def _lane_379() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.bayes-diagnostics.ess-mad"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("bayes.ess")
-    lane.keys.append(String("method"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("mad")))
+    _kt(lane.keys, lane.values, String("method"), String("mad"))
     lane.arrays.append(VerifyArray(String("data"), 1, _shape([Int64(4), Int64(12)]), verify_hex_bytes(String("b81e85eb51b8be3f666666666666d6bfb81e85eb51b8de3f9a9999999999a93f295c8fc2f528ccbf85eb51b81e85e33f1f85eb51b81ed53f7b14ae47e17ab4bf48e17a14ae47d13f9a9999999999e13fec51b81e85ebc1bfe17a14ae47e1da3fd7a3703d0ad7d33f7b14ae47e17ab43f48e17a14ae47d1bf1f85eb51b81ee53f52b81e85eb51c83fb81e85eb51b89ebf295c8fc2f528dc3f0ad7a3703d0ae73f295c8fc2f528bc3f52b81e85eb51c8bf8fc2f5285c8fe23f0ad7a3703d0ad73f3d0ad7a3703ddabf713d0ad7a370cd3f333333333333c33fb81e85eb51b8aebfa4703d0ad7a3e03f52b81e85eb51d83fb81e85eb51b8bebf8fc2f5285c8fd23f713d0ad7a370e53f7b14ae47e17aa43f713d0ad7a370dd3fec51b81e85ebe93f0ad7a3703d0ab73f14ae47e17a14de3f0ad7a3703d0ac7bfc3f5285c8fc2d53fa4703d0ad7a3d03fb81e85eb51b8e63fa4703d0ad7a3c03fe17a14ae47e1e23f7b14ae47e17a94bf295c8fc2f528e43fae47e17a14aed73f713d0ad7a370ed3f"))))
     return lane^
 
@@ -5777,8 +4343,7 @@ def _lane_379() raises -> VerifyLane:
 def _lane_380() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.bayes-diagnostics.ess-z-scale"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("bayes.ess")
-    lane.keys.append(String("method"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("z_scale")))
+    _kt(lane.keys, lane.values, String("method"), String("z_scale"))
     lane.arrays.append(VerifyArray(String("data"), 1, _shape([Int64(4), Int64(12)]), verify_hex_bytes(String("b81e85eb51b8be3f666666666666d6bfb81e85eb51b8de3f9a9999999999a93f295c8fc2f528ccbf85eb51b81e85e33f1f85eb51b81ed53f7b14ae47e17ab4bf48e17a14ae47d13f9a9999999999e13fec51b81e85ebc1bfe17a14ae47e1da3fd7a3703d0ad7d33f7b14ae47e17ab43f48e17a14ae47d1bf1f85eb51b81ee53f52b81e85eb51c83fb81e85eb51b89ebf295c8fc2f528dc3f0ad7a3703d0ae73f295c8fc2f528bc3f52b81e85eb51c8bf8fc2f5285c8fe23f0ad7a3703d0ad73f3d0ad7a3703ddabf713d0ad7a370cd3f333333333333c33fb81e85eb51b8aebfa4703d0ad7a3e03f52b81e85eb51d83fb81e85eb51b8bebf8fc2f5285c8fd23f713d0ad7a370e53f7b14ae47e17aa43f713d0ad7a370dd3fec51b81e85ebe93f0ad7a3703d0ab73f14ae47e17a14de3f0ad7a3703d0ac7bfc3f5285c8fc2d53fa4703d0ad7a3d03fb81e85eb51b8e63fa4703d0ad7a3c03fe17a14ae47e1e23f7b14ae47e17a94bf295c8fc2f528e43fae47e17a14aed73f713d0ad7a370ed3f"))))
     return lane^
 
@@ -5786,8 +4351,7 @@ def _lane_380() raises -> VerifyLane:
 def _lane_381() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.bayes-diagnostics.ess-folded"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("bayes.ess")
-    lane.keys.append(String("method"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("folded")))
+    _kt(lane.keys, lane.values, String("method"), String("folded"))
     lane.arrays.append(VerifyArray(String("data"), 1, _shape([Int64(4), Int64(12)]), verify_hex_bytes(String("b81e85eb51b8be3f666666666666d6bfb81e85eb51b8de3f9a9999999999a93f295c8fc2f528ccbf85eb51b81e85e33f1f85eb51b81ed53f7b14ae47e17ab4bf48e17a14ae47d13f9a9999999999e13fec51b81e85ebc1bfe17a14ae47e1da3fd7a3703d0ad7d33f7b14ae47e17ab43f48e17a14ae47d1bf1f85eb51b81ee53f52b81e85eb51c83fb81e85eb51b89ebf295c8fc2f528dc3f0ad7a3703d0ae73f295c8fc2f528bc3f52b81e85eb51c8bf8fc2f5285c8fe23f0ad7a3703d0ad73f3d0ad7a3703ddabf713d0ad7a370cd3f333333333333c33fb81e85eb51b8aebfa4703d0ad7a3e03f52b81e85eb51d83fb81e85eb51b8bebf8fc2f5285c8fd23f713d0ad7a370e53f7b14ae47e17aa43f713d0ad7a370dd3fec51b81e85ebe93f0ad7a3703d0ab73f14ae47e17a14de3f0ad7a3703d0ac7bfc3f5285c8fc2d53fa4703d0ad7a3d03fb81e85eb51b8e63fa4703d0ad7a3c03fe17a14ae47e1e23f7b14ae47e17a94bf295c8fc2f528e43fae47e17a14aed73f713d0ad7a370ed3f"))))
     return lane^
 
@@ -5795,8 +4359,7 @@ def _lane_381() raises -> VerifyLane:
 def _lane_382() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.bayes-diagnostics.mcse-sd"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("bayes.mcse")
-    lane.keys.append(String("method"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("sd")))
+    _kt(lane.keys, lane.values, String("method"), String("sd"))
     lane.arrays.append(VerifyArray(String("data"), 1, _shape([Int64(4), Int64(12)]), verify_hex_bytes(String("b81e85eb51b8be3f666666666666d6bfb81e85eb51b8de3f9a9999999999a93f295c8fc2f528ccbf85eb51b81e85e33f1f85eb51b81ed53f7b14ae47e17ab4bf48e17a14ae47d13f9a9999999999e13fec51b81e85ebc1bfe17a14ae47e1da3fd7a3703d0ad7d33f7b14ae47e17ab43f48e17a14ae47d1bf1f85eb51b81ee53f52b81e85eb51c83fb81e85eb51b89ebf295c8fc2f528dc3f0ad7a3703d0ae73f295c8fc2f528bc3f52b81e85eb51c8bf8fc2f5285c8fe23f0ad7a3703d0ad73f3d0ad7a3703ddabf713d0ad7a370cd3f333333333333c33fb81e85eb51b8aebfa4703d0ad7a3e03f52b81e85eb51d83fb81e85eb51b8bebf8fc2f5285c8fd23f713d0ad7a370e53f7b14ae47e17aa43f713d0ad7a370dd3fec51b81e85ebe93f0ad7a3703d0ab73f14ae47e17a14de3f0ad7a3703d0ac7bfc3f5285c8fc2d53fa4703d0ad7a3d03fb81e85eb51b8e63fa4703d0ad7a3c03fe17a14ae47e1e23f7b14ae47e17a94bf295c8fc2f528e43fae47e17a14aed73f713d0ad7a370ed3f"))))
     return lane^
 
@@ -5804,8 +4367,7 @@ def _lane_382() raises -> VerifyLane:
 def _lane_383() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.fn-causal-ipw.trim-crump"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("causal.trim_propensity")
-    lane.keys.append(String("method"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("crump")))
+    _kt(lane.keys, lane.values, String("method"), String("crump"))
     lane.arrays.append(VerifyArray(String("propensity"), 1, _shape([Int64(12)]), verify_hex_bytes(String("fa7e6abc7493883f666666666666ee3fd7a3703d0ad7d33f14ae47e17a14de3f04560e2db29def3f9a9999999999a93fd7a3703d0ad7e33f9a9999999999c93fa4703d0ad7a3e83f9a9999999999993f48e17a14ae47e13fcdccccccccccec3f"))))
     return lane^
 
@@ -5813,8 +4375,7 @@ def _lane_383() raises -> VerifyLane:
 def _lane_384() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.fn-causal-uplift.qini-positive"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("causal.qini_auc_score")
-    lane.keys.append(String("negative_effect"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String("")))
+    _kb(lane.keys, lane.values, String("negative_effect"), False)
     lane.arrays.append(VerifyArray(String("y_true"), 1, _shape([Int64(8)]), verify_hex_bytes(String("000000000000f03f0000000000000000000000000000f03f000000000000f03f00000000000000000000000000000000000000000000f03f0000000000000000"))))
     lane.arrays.append(VerifyArray(String("uplift"), 1, _shape([Int64(8)]), verify_hex_bytes(String("d7a3703d0ad7d33fb81e85eb51b8be3fd7a3703d0ad7d33f9a9999999999a9bf295c8fc2f528dc3fb81e85eb51b8be3f9a9999999999c93fc3f5285c8fc2c5bf"))))
     lane.arrays.append(VerifyArray(String("treatment"), 3, _shape([Int64(8)]), verify_hex_bytes(String("01000000000000000000000000000000010000000000000000000000000000000100000000000000010000000000000000000000000000000000000000000000"))))
@@ -5824,8 +4385,7 @@ def _lane_384() raises -> VerifyLane:
 def _lane_385() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.fn-causal-uplift.perfect-qini-positive"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("causal.perfect_qini_curve")
-    lane.keys.append(String("negative_effect"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String("")))
+    _kb(lane.keys, lane.values, String("negative_effect"), False)
     lane.arrays.append(VerifyArray(String("y_true"), 1, _shape([Int64(8)]), verify_hex_bytes(String("000000000000f03f0000000000000000000000000000f03f000000000000f03f00000000000000000000000000000000000000000000f03f0000000000000000"))))
     lane.arrays.append(VerifyArray(String("treatment"), 3, _shape([Int64(8)]), verify_hex_bytes(String("01000000000000000000000000000000010000000000000000000000000000000100000000000000010000000000000000000000000000000000000000000000"))))
     return lane^
@@ -5834,10 +4394,8 @@ def _lane_385() raises -> VerifyLane:
 def _lane_386() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.fn-geostat-variogram.cressie"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("vario_estimate")
-    lane.keys.append(String("estimator"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("cressie")))
-    lane.keys.append(String("return_counts"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_BOOL, 1.0, String("")))
+    _kt(lane.keys, lane.values, String("estimator"), String("cressie"))
+    _kb(lane.keys, lane.values, String("return_counts"), True)
     lane.arrays.append(VerifyArray(String("pos"), 1, _shape([Int64(2), Int64(10)]), verify_hex_bytes(String("000000000000e03f333333333333fb3f333333333333074066666666666610403333333333331540cdcccccccccc18409a99999999991d40333333333333204000000000000022406666666666660a409a9999999999d93f9a999999999901406666666666661440cdccccccccccf43f3333333333331b409a99999999990d40cdccccccccccec3f6666666666661240cdcccccccccc1c409a99999999991f40"))))
     lane.arrays.append(VerifyArray(String("field"), 1, _shape([Int64(10)]), verify_hex_bytes(String("333333333333d33fcdccccccccccec3f666666666666f63f000000000000f83fcdcccccccccc04409a99999999990140666666666666024033333333333307406666666666660e403333333333330340"))))
     lane.arrays.append(VerifyArray(String("bin_edges"), 1, _shape([Int64(5)]), verify_hex_bytes(String("0000000000000000000000000000f83f000000000000084000000000000012400000000000001a40"))))
@@ -5847,10 +4405,8 @@ def _lane_386() raises -> VerifyLane:
 def _lane_387() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.fn-geostat-variogram.direction"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("vario_estimate")
-    lane.keys.append(String("bandwidth"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 1.0, String("")))
-    lane.keys.append(String("return_counts"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_BOOL, 1.0, String("")))
+    _kf(lane.keys, lane.values, String("bandwidth"), 1.0)
+    _kb(lane.keys, lane.values, String("return_counts"), True)
     lane.arrays.append(VerifyArray(String("pos"), 1, _shape([Int64(2), Int64(10)]), verify_hex_bytes(String("000000000000e03f333333333333fb3f333333333333074066666666666610403333333333331540cdcccccccccc18409a99999999991d40333333333333204000000000000022406666666666660a409a9999999999d93f9a999999999901406666666666661440cdccccccccccf43f3333333333331b409a99999999990d40cdccccccccccec3f6666666666661240cdcccccccccc1c409a99999999991f40"))))
     lane.arrays.append(VerifyArray(String("field"), 1, _shape([Int64(10)]), verify_hex_bytes(String("333333333333d33fcdccccccccccec3f666666666666f63f000000000000f83fcdcccccccccc04409a99999999990140666666666666024033333333333307406666666666660e403333333333330340"))))
     lane.arrays.append(VerifyArray(String("bin_edges"), 1, _shape([Int64(5)]), verify_hex_bytes(String("0000000000000000000000000000f83f000000000000084000000000000012400000000000001a40"))))
@@ -5861,8 +4417,7 @@ def _lane_387() raises -> VerifyLane:
 def _lane_388() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.fn-geostat-variogram.angles"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("vario_estimate")
-    lane.keys.append(String("angles_tol"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.3, String("")))
+    _kf(lane.keys, lane.values, String("angles_tol"), 0.3)
     lane.arrays.append(VerifyArray(String("pos"), 1, _shape([Int64(2), Int64(10)]), verify_hex_bytes(String("000000000000e03f333333333333fb3f333333333333074066666666666610403333333333331540cdcccccccccc18409a99999999991d40333333333333204000000000000022406666666666660a409a9999999999d93f9a999999999901406666666666661440cdccccccccccf43f3333333333331b409a99999999990d40cdccccccccccec3f6666666666661240cdcccccccccc1c409a99999999991f40"))))
     lane.arrays.append(VerifyArray(String("field"), 1, _shape([Int64(10)]), verify_hex_bytes(String("333333333333d33fcdccccccccccec3f666666666666f63f000000000000f83fcdcccccccccc04409a99999999990140666666666666024033333333333307406666666666660e403333333333330340"))))
     lane.arrays.append(VerifyArray(String("bin_edges"), 1, _shape([Int64(5)]), verify_hex_bytes(String("0000000000000000000000000000f83f000000000000084000000000000012400000000000001a40"))))
@@ -5873,8 +4428,7 @@ def _lane_388() raises -> VerifyLane:
 def _lane_389() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.fn-mcrisk-bs.bsm-puts"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("mcrisk.black_scholes_merton")
-    lane.keys.append(String("flag"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("p")))
+    _kt(lane.keys, lane.values, String("flag"), String("p"))
     lane.arrays.append(VerifyArray(String("S"), 1, _shape([Int64(1)]), verify_hex_bytes(String("0000000000005940"))))
     lane.arrays.append(VerifyArray(String("K"), 1, _shape([Int64(6)]), verify_hex_bytes(String("000000000020524000000000000056400000000000e058400000000000105a400000000000405d400000000000306040"))))
     lane.arrays.append(VerifyArray(String("t"), 1, _shape([Int64(6)]), verify_hex_bytes(String("9a9999999999a93f9a9999999999d93f000000000000f03f9a9999999999f53fcdccccccccccfc3f0000000000000040"))))
@@ -5887,8 +4441,7 @@ def _lane_389() raises -> VerifyLane:
 def _lane_390() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.fn-mcrisk-bs.theta-puts"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("mcrisk.theta")
-    lane.keys.append(String("flag"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("p")))
+    _kt(lane.keys, lane.values, String("flag"), String("p"))
     lane.arrays.append(VerifyArray(String("S"), 1, _shape([Int64(1)]), verify_hex_bytes(String("0000000000005940"))))
     lane.arrays.append(VerifyArray(String("K"), 1, _shape([Int64(6)]), verify_hex_bytes(String("000000000020524000000000000056400000000000e058400000000000105a400000000000405d400000000000306040"))))
     lane.arrays.append(VerifyArray(String("t"), 1, _shape([Int64(6)]), verify_hex_bytes(String("9a9999999999a93f9a9999999999d93f000000000000f03f9a9999999999f53fcdccccccccccfc3f0000000000000040"))))
@@ -5901,8 +4454,7 @@ def _lane_390() raises -> VerifyLane:
 def _lane_391() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.fn-mcrisk-iv.round-trip"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("mcrisk.implied_volatility")
-    lane.keys.append(String("flag"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("p")))
+    _kt(lane.keys, lane.values, String("flag"), String("p"))
     lane.arrays.append(VerifyArray(String("price"), 1, _shape([Int64(6)]), verify_hex_bytes(String("7b14ae47e17a943fcdcccccccccc08403333333333332940666666666666334066666666666640400000000000c04540"))))
     lane.arrays.append(VerifyArray(String("S"), 1, _shape([Int64(1)]), verify_hex_bytes(String("0000000000005940"))))
     lane.arrays.append(VerifyArray(String("K"), 1, _shape([Int64(6)]), verify_hex_bytes(String("000000000020524000000000000056400000000000e058400000000000105a400000000000405d400000000000306040"))))
@@ -5915,8 +4467,7 @@ def _lane_391() raises -> VerifyLane:
 def _lane_392() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.fn-mcrisk-iv.bounds"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("mcrisk.implied_volatility")
-    lane.keys.append(String("flag"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("c")))
+    _kt(lane.keys, lane.values, String("flag"), String("c"))
     lane.arrays.append(VerifyArray(String("price"), 1, _shape([Int64(3)]), verify_hex_bytes(String("000000000000e03f00000000000069400000000000003840"))))
     lane.arrays.append(VerifyArray(String("S"), 1, _shape([Int64(1)]), verify_hex_bytes(String("0000000000005940"))))
     lane.arrays.append(VerifyArray(String("K"), 1, _shape([Int64(1)]), verify_hex_bytes(String("0000000000005440"))))
@@ -5928,12 +4479,9 @@ def _lane_392() raises -> VerifyLane:
 def _lane_393() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.fn-mcrisk-iv.tight"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("mcrisk.implied_volatility")
-    lane.keys.append(String("flag"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("p")))
-    lane.keys.append(String("tol"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 1e-09, String("")))
-    lane.keys.append(String("maxiter"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
+    _kt(lane.keys, lane.values, String("flag"), String("p"))
+    _kf(lane.keys, lane.values, String("tol"), 1e-09)
+    _ki(lane.keys, lane.values, String("maxiter"), 3)
     lane.arrays.append(VerifyArray(String("price"), 1, _shape([Int64(6)]), verify_hex_bytes(String("7b14ae47e17a943fcdcccccccccc08403333333333332940666666666666334066666666666640400000000000c04540"))))
     lane.arrays.append(VerifyArray(String("S"), 1, _shape([Int64(1)]), verify_hex_bytes(String("0000000000005940"))))
     lane.arrays.append(VerifyArray(String("K"), 1, _shape([Int64(6)]), verify_hex_bytes(String("000000000020524000000000000056400000000000e058400000000000105a400000000000405d400000000000306040"))))
@@ -5946,8 +4494,7 @@ def _lane_393() raises -> VerifyLane:
 def _lane_394() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.fn-mcrisk-var.ties"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("mcrisk.var_es")
-    lane.keys.append(String("confidence"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.9, String("")))
+    _kf(lane.keys, lane.values, String("confidence"), 0.9)
     lane.arrays.append(VerifyArray(String("pnl"), 1, _shape([Int64(20), Int64(3)]), verify_hex_bytes(String("00000000000029c03333333333333f4000000000000010c06666666666662140cdcccccccc0c46c00000000000001c4033333333337342c0000000000000044000000000000010c0cdcccccccc4c3540cdcccccccccc32c000000000000028403333333333330bc0cdcccccccccc47400000000000003fc0cdcccccccccc2f4066666666666622c000000000000010c03333333333b33bc000000000000016400000000000003340cdcccccccc0c44409a999999999936c00000000000003fc06666666666a648c09a99999999992b4000000000000000406666666666661a4033333333333343c00000000000003fc03333333333333c40cdccccccccccec3f00000000000026400000000000002fc03333333333b3384000000000000010c000000000008040409a999999999926c00000000000003fc066666666666618c0000000000040424000000000000022409a99999999d944c06666666666e63bc000000000000039406666666666660640666666666666324000000000000010c0cdcccccccc4c37c066666666666616c00000000000004640cdcccccccccc26409a99999999d940c00000000000003fc0666666666666e6bf6666666666e63d4000000000000008409a9999999999464033333333333330c000000000000031c0"))))
     return lane^
 
@@ -5955,18 +4502,12 @@ def _lane_394() raises -> VerifyLane:
 def _lane_395() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.fn-mcrisk-mcvar.student-t"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("mcrisk.monte_carlo_var")
-    lane.keys.append(String("confidence"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.99, String("")))
-    lane.keys.append(String("n_scenarios"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(512), String("")))
-    lane.keys.append(String("distribution"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("t")))
-    lane.keys.append(String("df"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 4.0, String("")))
-    lane.keys.append(String("random_state"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(402), String("")))
-    lane.keys.append(String("return_pnl"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_BOOL, 1.0, String("")))
+    _kf(lane.keys, lane.values, String("confidence"), 0.99)
+    _ki(lane.keys, lane.values, String("n_scenarios"), 512)
+    _kt(lane.keys, lane.values, String("distribution"), String("t"))
+    _kf(lane.keys, lane.values, String("df"), 4.0)
+    _ki(lane.keys, lane.values, String("random_state"), 402)
+    _kb(lane.keys, lane.values, String("return_pnl"), True)
     lane.arrays.append(VerifyArray(String("weights"), 1, _shape([Int64(3)]), verify_hex_bytes(String("000000000000f03f000000000000e0bf000000000000d03f"))))
     lane.arrays.append(VerifyArray(String("mean"), 1, _shape([Int64(3)]), verify_hex_bytes(String("fca9f1d24d62503f0000000000000000fca9f1d24d6260bf"))))
     lane.arrays.append(VerifyArray(String("cov"), 1, _shape([Int64(3), Int64(3)]), verify_hex_bytes(String("7b14ae47e17aa43f7b14ae47e17a843f00000000000000007b14ae47e17a843f0ad7a3703d0ab73f7b14ae47e17a943f00000000000000007b14ae47e17a943f000000000000b03f"))))
@@ -5976,14 +4517,10 @@ def _lane_395() raises -> VerifyLane:
 def _lane_396() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.fn-mcrisk-mcvar.normal-3f"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("mcrisk.monte_carlo_var")
-    lane.keys.append(String("confidence"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.99, String("")))
-    lane.keys.append(String("n_scenarios"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(512), String("")))
-    lane.keys.append(String("random_state"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(401), String("")))
-    lane.keys.append(String("return_pnl"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_BOOL, 1.0, String("")))
+    _kf(lane.keys, lane.values, String("confidence"), 0.99)
+    _ki(lane.keys, lane.values, String("n_scenarios"), 512)
+    _ki(lane.keys, lane.values, String("random_state"), 401)
+    _kb(lane.keys, lane.values, String("return_pnl"), True)
     lane.arrays.append(VerifyArray(String("weights"), 1, _shape([Int64(3)]), verify_hex_bytes(String("000000000000f03f000000000000e0bf000000000000d03f"))))
     lane.arrays.append(VerifyArray(String("mean"), 1, _shape([Int64(3)]), verify_hex_bytes(String("fca9f1d24d62503f0000000000000000fca9f1d24d6260bf"))))
     lane.arrays.append(VerifyArray(String("cov"), 1, _shape([Int64(3), Int64(3)]), verify_hex_bytes(String("7b14ae47e17aa43f7b14ae47e17a843f00000000000000007b14ae47e17a843f0ad7a3703d0ab73f7b14ae47e17a943f00000000000000007b14ae47e17a943f000000000000b03f"))))
@@ -6023,10 +4560,8 @@ def _lane_399() raises -> VerifyLane:
 def _lane_400() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.fn-optimize-qp.plain"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("optimize.solve_qp")
-    lane.keys.append(String("scaling"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(0), String("")))
-    lane.keys.append(String("adaptive_rho"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String("")))
+    _ki(lane.keys, lane.values, String("scaling"), 0)
+    _kb(lane.keys, lane.values, String("adaptive_rho"), False)
     lane.arrays.append(VerifyArray(String("P"), 1, _shape([Int64(3), Int64(3)]), verify_hex_bytes(String("00000000000004409a9999999999d93f333333333333d3bf9a9999999999d93fcdccccccccccfc3f9a9999999999c93f333333333333d3bf9a9999999999c93fcdcccccccccc0840"))))
     lane.arrays.append(VerifyArray(String("q"), 1, _shape([Int64(2), Int64(3)]), verify_hex_bytes(String("333333333333f33f9a9999999999e9bf000000000000e03f000000000000f8bf9a9999999999d93f9a9999999999f13f"))))
     lane.arrays.append(VerifyArray(String("A"), 1, _shape([Int64(4), Int64(3)]), verify_hex_bytes(String("333333333333e33f9a9999999999c9bf000000000000e03f9a9999999999d9bfcdccccccccccec3f9a9999999999b93f333333333333d33f333333333333d33f9a9999999999e9bf666666666666e63f000000000000e0bf9a9999999999c93f"))))
@@ -6057,10 +4592,8 @@ def _lane_402() raises -> VerifyLane:
 def _lane_403() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.fn-optimize-qp.max-iter"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("optimize.solve_qp")
-    lane.keys.append(String("max_iter"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(7), String("")))
-    lane.keys.append(String("check_termination"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(0), String("")))
+    _ki(lane.keys, lane.values, String("max_iter"), 7)
+    _ki(lane.keys, lane.values, String("check_termination"), 0)
     lane.arrays.append(VerifyArray(String("P"), 1, _shape([Int64(3), Int64(3)]), verify_hex_bytes(String("00000000000004409a9999999999d93f333333333333d3bf9a9999999999d93fcdccccccccccfc3f9a9999999999c93f333333333333d3bf9a9999999999c93fcdcccccccccc0840"))))
     lane.arrays.append(VerifyArray(String("q"), 1, _shape([Int64(2), Int64(3)]), verify_hex_bytes(String("333333333333f33f9a9999999999e9bf000000000000e03f000000000000f8bf9a9999999999d93f9a9999999999f13f"))))
     lane.arrays.append(VerifyArray(String("A"), 1, _shape([Int64(4), Int64(3)]), verify_hex_bytes(String("333333333333e33f9a9999999999c9bf000000000000e03f9a9999999999d9bfcdccccccccccec3f9a9999999999b93f333333333333d33f333333333333d33f9a9999999999e9bf666666666666e63f000000000000e0bf9a9999999999c93f"))))
@@ -6072,8 +4605,7 @@ def _lane_403() raises -> VerifyLane:
 def _lane_404() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.fn-optimize-lp-pdlp.feasible"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("optimize.linprog")
-    lane.keys.append(String("method"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("pdlp")))
+    _kt(lane.keys, lane.values, String("method"), String("pdlp"))
     lane.arrays.append(VerifyArray(String("c"), 1, _shape([Int64(3), Int64(4)]), verify_hex_bytes(String("9a9999999999d93f666666666666e6bf9a9999999999c93fcdccccccccccec3f000000000000e0bf333333333333d33f9a9999999999e93f9a9999999999c9bf333333333333e33f9a9999999999b93fcdccccccccccecbf666666666666d63f"))))
     lane.arrays.append(VerifyArray(String("A_ub"), 1, _shape([Int64(3), Int64(4)]), verify_hex_bytes(String("000000000000e03f333333333333d3bf9a9999999999e93f9a9999999999b93f333333333333e3bfcdccccccccccec3f9a9999999999c93f9a9999999999d9bf333333333333d33f9a9999999999d93f666666666666e6bf333333333333e33f"))))
     lane.arrays.append(VerifyArray(String("b_ub"), 1, _shape([Int64(3)]), verify_hex_bytes(String("333333333333fb3ff6285c8fc2f5e03f9a9999999999f93f"))))
@@ -6086,8 +4618,7 @@ def _lane_404() raises -> VerifyLane:
 def _lane_405() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.fn-optimize-lp-simplex.beale"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("optimize.linprog")
-    lane.keys.append(String("method"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("simplex")))
+    _kt(lane.keys, lane.values, String("method"), String("simplex"))
     lane.arrays.append(VerifyArray(String("c"), 1, _shape([Int64(4)]), verify_hex_bytes(String("000000000000e8bf0000000000003440000000000000e0bf0000000000001840"))))
     lane.arrays.append(VerifyArray(String("A_ub"), 1, _shape([Int64(3), Int64(4)]), verify_hex_bytes(String("000000000000d03f00000000000020c0000000000000f0bf0000000000002240000000000000e03f00000000000028c0000000000000e0bf000000000000084000000000000000000000000000000000000000000000f03f0000000000000000"))))
     lane.arrays.append(VerifyArray(String("b_ub"), 1, _shape([Int64(3)]), verify_hex_bytes(String("00000000000000000000000000000000000000000000f03f"))))
@@ -6097,8 +4628,7 @@ def _lane_405() raises -> VerifyLane:
 def _lane_406() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.fn-optimize-lp-simplex.kinds"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("optimize.linprog")
-    lane.keys.append(String("method"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("simplex")))
+    _kt(lane.keys, lane.values, String("method"), String("simplex"))
     lane.arrays.append(VerifyArray(String("c"), 1, _shape([Int64(4)]), verify_hex_bytes(String("000000000000f03f000000000000f0bf0000000000000040000000000000e03f"))))
     lane.arrays.append(VerifyArray(String("A_ub"), 1, _shape([Int64(2), Int64(4)]), verify_hex_bytes(String("000000000000f03f000000000000f03f000000000000f03f000000000000f03f000000000000f0bf00000000000000400000000000000000000000000000f03f"))))
     lane.arrays.append(VerifyArray(String("b_ub"), 1, _shape([Int64(2)]), verify_hex_bytes(String("0000000000001840000000000000f0bf"))))
@@ -6111,8 +4641,7 @@ def _lane_406() raises -> VerifyLane:
 def _lane_407() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.fn-optimize-lp-simplex.batch"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("optimize.linprog")
-    lane.keys.append(String("method"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("simplex")))
+    _kt(lane.keys, lane.values, String("method"), String("simplex"))
     lane.arrays.append(VerifyArray(String("c"), 1, _shape([Int64(3), Int64(4)]), verify_hex_bytes(String("9a9999999999d93f666666666666e6bf9a9999999999c93fcdccccccccccec3f000000000000e0bf333333333333d33f9a9999999999e93f9a9999999999c9bf333333333333e33f9a9999999999b93fcdccccccccccecbf666666666666d63f"))))
     lane.arrays.append(VerifyArray(String("A_ub"), 1, _shape([Int64(3), Int64(4)]), verify_hex_bytes(String("000000000000e03f333333333333d3bf9a9999999999e93f9a9999999999b93f333333333333e3bfcdccccccccccec3f9a9999999999c93f9a9999999999d9bf333333333333d33f9a9999999999d93f666666666666e6bf333333333333e33f"))))
     lane.arrays.append(VerifyArray(String("b_ub"), 1, _shape([Int64(3)]), verify_hex_bytes(String("333333333333fb3ff6285c8fc2f5e03f9a9999999999f93f"))))
@@ -6125,8 +4654,7 @@ def _lane_407() raises -> VerifyLane:
 def _lane_408() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.fn-optimize-lp-simplex.infeasible"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("optimize.linprog")
-    lane.keys.append(String("method"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("simplex")))
+    _kt(lane.keys, lane.values, String("method"), String("simplex"))
     lane.arrays.append(VerifyArray(String("c"), 1, _shape([Int64(2)]), verify_hex_bytes(String("000000000000f03f000000000000f03f"))))
     lane.arrays.append(VerifyArray(String("A_ub"), 1, _shape([Int64(1), Int64(2)]), verify_hex_bytes(String("000000000000f03f000000000000f03f"))))
     lane.arrays.append(VerifyArray(String("b_ub"), 1, _shape([Int64(1)]), verify_hex_bytes(String("000000000000f0bf"))))
@@ -6136,8 +4664,7 @@ def _lane_408() raises -> VerifyLane:
 def _lane_409() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.fn-optimize-lp-simplex.unbounded"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("optimize.linprog")
-    lane.keys.append(String("method"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("simplex")))
+    _kt(lane.keys, lane.values, String("method"), String("simplex"))
     lane.arrays.append(VerifyArray(String("c"), 1, _shape([Int64(2)]), verify_hex_bytes(String("000000000000f0bf0000000000000000"))))
     lane.arrays.append(VerifyArray(String("A_ub"), 1, _shape([Int64(1), Int64(2)]), verify_hex_bytes(String("000000000000f03f000000000000f0bf"))))
     lane.arrays.append(VerifyArray(String("b_ub"), 1, _shape([Int64(1)]), verify_hex_bytes(String("000000000000f03f"))))
@@ -6147,8 +4674,7 @@ def _lane_409() raises -> VerifyLane:
 def _lane_410() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.fn-optimize-minimize.rosen-lbfgs-batch"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("optimize.minimize")
-    lane.keys.append(String("fun"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("rosenbrock")))
+    _kt(lane.keys, lane.values, String("fun"), String("rosenbrock"))
     lane.arrays.append(VerifyArray(String("x0"), 1, _shape([Int64(4), Int64(3)]), verify_hex_bytes(String("333333333333f3bf9a9999999999e93f333333333333d33f000000000000e03f666666666666f6bf9a9999999999f13fcdccccccccccf43f9a9999999999c93f666666666666e6bf9a9999999999d9bf000000000000f83fcdccccccccccec3f"))))
     return lane^
 
@@ -6156,10 +4682,8 @@ def _lane_410() raises -> VerifyLane:
 def _lane_411() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.fn-optimize-minimize.rosen-nelder-mead"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("optimize.minimize")
-    lane.keys.append(String("fun"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("rosenbrock")))
-    lane.keys.append(String("method"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("Nelder-Mead")))
+    _kt(lane.keys, lane.values, String("fun"), String("rosenbrock"))
+    _kt(lane.keys, lane.values, String("method"), String("Nelder-Mead"))
     lane.arrays.append(VerifyArray(String("x0"), 1, _shape([Int64(4), Int64(3)]), verify_hex_bytes(String("333333333333f3bf9a9999999999e93f333333333333d33f000000000000e03f666666666666f6bf9a9999999999f13fcdccccccccccf43f9a9999999999c93f666666666666e6bf9a9999999999d9bf000000000000f83fcdccccccccccec3f"))))
     return lane^
 
@@ -6167,8 +4691,7 @@ def _lane_411() raises -> VerifyLane:
 def _lane_412() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.fn-optimize-minimize.quadratic"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("optimize.minimize")
-    lane.keys.append(String("fun"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("quadratic")))
+    _kt(lane.keys, lane.values, String("fun"), String("quadratic"))
     lane.arrays.append(VerifyArray(String("x0"), 1, _shape([Int64(3)]), verify_hex_bytes(String("333333333333f3bf9a9999999999e93f333333333333d33f"))))
     lane.arrays.append(VerifyArray(String("args_0"), 1, _shape([Int64(3), Int64(3)]), verify_hex_bytes(String("00000000000004409a9999999999d93f333333333333d3bf9a9999999999d93fcdccccccccccfc3f9a9999999999c93f333333333333d3bf9a9999999999c93fcdcccccccccc0840"))))
     lane.arrays.append(VerifyArray(String("args_1"), 1, _shape([Int64(3)]), verify_hex_bytes(String("666666666666e63f9a9999999999d9bfcdccccccccccec3f"))))
@@ -6178,8 +4701,7 @@ def _lane_412() raises -> VerifyLane:
 def _lane_413() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.fn-optimize-minimize.least-squares-batch"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("optimize.minimize")
-    lane.keys.append(String("fun"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("least_squares")))
+    _kt(lane.keys, lane.values, String("fun"), String("least_squares"))
     lane.arrays.append(VerifyArray(String("x0"), 1, _shape([Int64(4), Int64(3)]), verify_hex_bytes(String("333333333333f3bf9a9999999999e93f333333333333d33f000000000000e03f666666666666f6bf9a9999999999f13fcdccccccccccf43f9a9999999999c93f666666666666e6bf9a9999999999d9bf000000000000f83fcdccccccccccec3f"))))
     lane.arrays.append(VerifyArray(String("args_0"), 1, _shape([Int64(7), Int64(3)]), verify_hex_bytes(String("333333333333e33f9a9999999999c9bf000000000000e03f9a9999999999d9bfcdccccccccccec3f9a9999999999b93f333333333333d33f333333333333d33f9a9999999999e9bf666666666666e63f000000000000e0bf9a9999999999c93fcdccccccccccecbf9a9999999999b93f9a9999999999d93f9a9999999999c93f9a9999999999e93f333333333333e3bf9a9999999999b9bf666666666666e6bfcdccccccccccec3f"))))
     lane.arrays.append(VerifyArray(String("args_1"), 1, _shape([Int64(7)]), verify_hex_bytes(String("000000000000e03f333333333333d3bf9a9999999999e93f9a9999999999b93f333333333333e3bfcdccccccccccec3f9a9999999999c93f"))))
@@ -6189,10 +4711,8 @@ def _lane_413() raises -> VerifyLane:
 def _lane_414() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.fn-optimize-minimize.logistic-l2"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("optimize.minimize")
-    lane.keys.append(String("fun"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("logistic")))
-    lane.keys.append(String("args_2"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.1, String("")))
+    _kt(lane.keys, lane.values, String("fun"), String("logistic"))
+    _kf(lane.keys, lane.values, String("args_2"), 0.1)
     lane.arrays.append(VerifyArray(String("x0"), 1, _shape([Int64(3)]), verify_hex_bytes(String("000000000000e03f666666666666f6bf9a9999999999f13f"))))
     lane.arrays.append(VerifyArray(String("args_0"), 1, _shape([Int64(9), Int64(3)]), verify_hex_bytes(String("333333333333f33f9a9999999999d9bfcdccccccccccec3f9a9999999999f9bf333333333333d33f9a9999999999c9bf666666666666e63fcdccccccccccfc3f9a9999999999f1bf000000000000e0bfcdccccccccccf4bf333333333333e33f666666666666fe3f9a9999999999c93f666666666666f63f9a9999999999e9bfcdccccccccccec3f333333333333fbbf9a9999999999b93f666666666666febf9a9999999999d93f666666666666f6bf9a9999999999f13f9a9999999999e93f333333333333e33f333333333333e3bfcdccccccccccecbf"))))
     lane.arrays.append(VerifyArray(String("args_1"), 1, _shape([Int64(9)]), verify_hex_bytes(String("000000000000f03f0000000000000000000000000000f03f0000000000000000000000000000f03f00000000000000000000000000000000000000000000f03f000000000000f03f"))))
@@ -6202,10 +4722,8 @@ def _lane_414() raises -> VerifyLane:
 def _lane_415() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.fn-optimize-minimize.logistic-nelder-mead"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("optimize.minimize")
-    lane.keys.append(String("fun"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("logistic")))
-    lane.keys.append(String("method"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("Nelder-Mead")))
+    _kt(lane.keys, lane.values, String("fun"), String("logistic"))
+    _kt(lane.keys, lane.values, String("method"), String("Nelder-Mead"))
     lane.arrays.append(VerifyArray(String("x0"), 1, _shape([Int64(3)]), verify_hex_bytes(String("cdccccccccccf43f9a9999999999c93f666666666666e6bf"))))
     lane.arrays.append(VerifyArray(String("args_0"), 1, _shape([Int64(9), Int64(3)]), verify_hex_bytes(String("333333333333f33f9a9999999999d9bfcdccccccccccec3f9a9999999999f9bf333333333333d33f9a9999999999c9bf666666666666e63fcdccccccccccfc3f9a9999999999f1bf000000000000e0bfcdccccccccccf4bf333333333333e33f666666666666fe3f9a9999999999c93f666666666666f63f9a9999999999e9bfcdccccccccccec3f333333333333fbbf9a9999999999b93f666666666666febf9a9999999999d93f666666666666f6bf9a9999999999f13f9a9999999999e93f333333333333e33f333333333333e3bfcdccccccccccecbf"))))
     lane.arrays.append(VerifyArray(String("args_1"), 1, _shape([Int64(9)]), verify_hex_bytes(String("000000000000f03f0000000000000000000000000000f03f0000000000000000000000000000f03f00000000000000000000000000000000000000000000f03f000000000000f03f"))))
@@ -6215,10 +4733,8 @@ def _lane_415() raises -> VerifyLane:
 def _lane_416() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.fn-optimize-minimize-slsqp.rosen-bounds"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("optimize.minimize")
-    lane.keys.append(String("fun"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("rosenbrock")))
-    lane.keys.append(String("method"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("SLSQP")))
+    _kt(lane.keys, lane.values, String("fun"), String("rosenbrock"))
+    _kt(lane.keys, lane.values, String("method"), String("SLSQP"))
     lane.arrays.append(VerifyArray(String("x0"), 1, _shape([Int64(3)]), verify_hex_bytes(String("9a9999999999c93f333333333333d3bf9a9999999999b93f"))))
     lane.arrays.append(VerifyArray(String("bounds"), 1, _shape([Int64(3), Int64(2)]), verify_hex_bytes(String("000000000000e0bf000000000000e03f000000000000e0bf000000000000e03f000000000000e0bf000000000000e03f"))))
     return lane^
@@ -6227,10 +4743,8 @@ def _lane_416() raises -> VerifyLane:
 def _lane_417() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.fn-optimize-minimize-slsqp.quadratic-box"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("optimize.minimize")
-    lane.keys.append(String("fun"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("quadratic")))
-    lane.keys.append(String("method"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("SLSQP")))
+    _kt(lane.keys, lane.values, String("fun"), String("quadratic"))
+    _kt(lane.keys, lane.values, String("method"), String("SLSQP"))
     lane.arrays.append(VerifyArray(String("x0"), 1, _shape([Int64(3)]), verify_hex_bytes(String("9a9999999999c93f333333333333d3bf9a9999999999b93f"))))
     lane.arrays.append(VerifyArray(String("args_0"), 1, _shape([Int64(3), Int64(3)]), verify_hex_bytes(String("00000000000004409a9999999999d93f333333333333d3bf9a9999999999d93fcdccccccccccfc3f9a9999999999c93f333333333333d3bf9a9999999999c93fcdcccccccccc0840"))))
     lane.arrays.append(VerifyArray(String("args_1"), 1, _shape([Int64(3)]), verify_hex_bytes(String("9a99999999990540666666666666f6bf3333333333330740"))))
@@ -6241,18 +4755,12 @@ def _lane_417() raises -> VerifyLane:
 def _lane_418() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.fn-pde-heat.explicit-dirichlet-2d"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("pde.heat")
-    lane.keys.append(String("diffusivity"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.1, String("")))
-    lane.keys.append(String("dt"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.5, String("")))
-    lane.keys.append(String("steps"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(2), String("")))
-    lane.keys.append(String("dx"))
-    lane.values.append(SchemaValue(_f64([1.0, 0.8])))
-    lane.keys.append(String("bc"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("dirichlet")))
-    lane.keys.append(String("bc_value"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.25, String("")))
+    _kf(lane.keys, lane.values, String("diffusivity"), 0.1)
+    _kf(lane.keys, lane.values, String("dt"), 0.5)
+    _ki(lane.keys, lane.values, String("steps"), 2)
+    _kv(lane.keys, lane.values, String("dx"), SchemaValue(_f64([1.0, 0.8])))
+    _kt(lane.keys, lane.values, String("bc"), String("dirichlet"))
+    _kf(lane.keys, lane.values, String("bc_value"), 0.25)
     lane.arrays.append(VerifyArray(String("u0"), 1, _shape([Int64(6), Int64(5)]), verify_hex_bytes(String("9a9999999999c93f666666666666e63f333333333333d3bfcdccccccccccec3f333333333333e3bf9a9999999999d93f9a9999999999e9bf9a9999999999b93f000000000000e03f333333333333d33f9a9999999999c9bf333333333333e33f9a9999999999e93f000000000000e0bf0000000000000000666666666666e63f9a9999999999b9bf333333333333d33fcdccccccccccecbf9a9999999999d93f000000000000e03f9a9999999999c93f666666666666e6bf333333333333e33f333333333333d3bf9a9999999999d9bfcdccccccccccec3f9a9999999999b93f9a9999999999c9bf9a9999999999e93f"))))
     return lane^
 
@@ -6260,18 +4768,12 @@ def _lane_418() raises -> VerifyLane:
 def _lane_419() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.fn-pde-heat.jacobi-neumann"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("pde.heat")
-    lane.keys.append(String("diffusivity"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.5, String("")))
-    lane.keys.append(String("dt"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 1.0, String("")))
-    lane.keys.append(String("steps"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(2), String("")))
-    lane.keys.append(String("bc"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("neumann")))
-    lane.keys.append(String("method"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("jacobi")))
-    lane.keys.append(String("iterations"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
+    _kf(lane.keys, lane.values, String("diffusivity"), 0.5)
+    _kf(lane.keys, lane.values, String("dt"), 1.0)
+    _ki(lane.keys, lane.values, String("steps"), 2)
+    _kt(lane.keys, lane.values, String("bc"), String("neumann"))
+    _kt(lane.keys, lane.values, String("method"), String("jacobi"))
+    _ki(lane.keys, lane.values, String("iterations"), 3)
     lane.arrays.append(VerifyArray(String("u0"), 1, _shape([Int64(5), Int64(6)]), verify_hex_bytes(String("9a9999999999c93f666666666666e63f333333333333d3bfcdccccccccccec3f333333333333e3bf9a9999999999d93f9a9999999999e9bf9a9999999999b93f000000000000e03f333333333333d33f9a9999999999c9bf333333333333e33f9a9999999999e93f000000000000e0bf0000000000000000666666666666e63f9a9999999999b9bf333333333333d33fcdccccccccccecbf9a9999999999d93f000000000000e03f9a9999999999c93f666666666666e6bf333333333333e33f333333333333d3bf9a9999999999d9bfcdccccccccccec3f9a9999999999b93f9a9999999999c9bf9a9999999999e93f"))))
     return lane^
 
@@ -6279,20 +4781,13 @@ def _lane_419() raises -> VerifyLane:
 def _lane_420() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.fn-pde-heat.jacobi-dirichlet"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("pde.heat")
-    lane.keys.append(String("diffusivity"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.5, String("")))
-    lane.keys.append(String("dt"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 1.0, String("")))
-    lane.keys.append(String("steps"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(1), String("")))
-    lane.keys.append(String("bc"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("dirichlet")))
-    lane.keys.append(String("bc_value"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.5, String("")))
-    lane.keys.append(String("method"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("jacobi")))
-    lane.keys.append(String("iterations"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(2), String("")))
+    _kf(lane.keys, lane.values, String("diffusivity"), 0.5)
+    _kf(lane.keys, lane.values, String("dt"), 1.0)
+    _ki(lane.keys, lane.values, String("steps"), 1)
+    _kt(lane.keys, lane.values, String("bc"), String("dirichlet"))
+    _kf(lane.keys, lane.values, String("bc_value"), 0.5)
+    _kt(lane.keys, lane.values, String("method"), String("jacobi"))
+    _ki(lane.keys, lane.values, String("iterations"), 2)
     lane.arrays.append(VerifyArray(String("u0"), 1, _shape([Int64(9)]), verify_hex_bytes(String("000000000000e03f333333333333d3bf9a9999999999e93f9a9999999999b93f333333333333e3bf9a9999999999d93fcdccccccccccec3f9a9999999999c9bf333333333333d33f"))))
     return lane^
 
@@ -6300,20 +4795,13 @@ def _lane_420() raises -> VerifyLane:
 def _lane_421() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.fn-pde-heat.cg-dirichlet"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("pde.heat")
-    lane.keys.append(String("diffusivity"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 1.0, String("")))
-    lane.keys.append(String("dt"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.5, String("")))
-    lane.keys.append(String("steps"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(2), String("")))
-    lane.keys.append(String("bc"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("dirichlet")))
-    lane.keys.append(String("bc_value"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, -0.5, String("")))
-    lane.keys.append(String("method"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("cg")))
-    lane.keys.append(String("iterations"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
+    _kf(lane.keys, lane.values, String("diffusivity"), 1.0)
+    _kf(lane.keys, lane.values, String("dt"), 0.5)
+    _ki(lane.keys, lane.values, String("steps"), 2)
+    _kt(lane.keys, lane.values, String("bc"), String("dirichlet"))
+    _kf(lane.keys, lane.values, String("bc_value"), -0.5)
+    _kt(lane.keys, lane.values, String("method"), String("cg"))
+    _ki(lane.keys, lane.values, String("iterations"), 3)
     lane.arrays.append(VerifyArray(String("u0"), 1, _shape([Int64(9)]), verify_hex_bytes(String("000000000000e03f333333333333d3bf9a9999999999e93f9a9999999999b93f333333333333e3bf9a9999999999d93fcdccccccccccec3f9a9999999999c9bf333333333333d33f"))))
     return lane^
 
@@ -6321,18 +4809,12 @@ def _lane_421() raises -> VerifyLane:
 def _lane_422() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.fn-pde-heat.cg-neumann-3d"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("pde.heat")
-    lane.keys.append(String("diffusivity"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.3, String("")))
-    lane.keys.append(String("dt"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 1.0, String("")))
-    lane.keys.append(String("steps"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(1), String("")))
-    lane.keys.append(String("bc"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("neumann")))
-    lane.keys.append(String("method"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("cg")))
-    lane.keys.append(String("iterations"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
+    _kf(lane.keys, lane.values, String("diffusivity"), 0.3)
+    _kf(lane.keys, lane.values, String("dt"), 1.0)
+    _ki(lane.keys, lane.values, String("steps"), 1)
+    _kt(lane.keys, lane.values, String("bc"), String("neumann"))
+    _kt(lane.keys, lane.values, String("method"), String("cg"))
+    _ki(lane.keys, lane.values, String("iterations"), 3)
     lane.arrays.append(VerifyArray(String("u0"), 1, _shape([Int64(4), Int64(3), Int64(5)]), verify_hex_bytes(String("9a9999999999c93f666666666666e63f333333333333d3bfcdccccccccccec3f333333333333e3bf9a9999999999d93f9a9999999999e9bf9a9999999999b93f000000000000e03f333333333333d33f9a9999999999c9bf333333333333e33f9a9999999999e93f000000000000e0bf0000000000000000666666666666e63f9a9999999999b9bf333333333333d33fcdccccccccccecbf9a9999999999d93f000000000000e03f9a9999999999c93f666666666666e6bf333333333333e33f333333333333d3bf9a9999999999d9bfcdccccccccccec3f9a9999999999b93f9a9999999999c9bf9a9999999999e93f333333333333e33f9a9999999999d9bf9a9999999999c93f9a9999999999e93f333333333333e3bf9a9999999999b9bf000000000000e03f333333333333d3bf333333333333d33f666666666666e6bf333333333333f33f000000000000e03f9a9999999999f1bf9a9999999999e93f9a9999999999b93f9a9999999999d9bfcdccccccccccec3f9a9999999999c9bf333333333333e33fcdccccccccccecbf9a9999999999d93f666666666666e63f333333333333d3bf9a9999999999c93f9a9999999999e9bf000000000000f03f000000000000e0bf0000000000000000333333333333d33f666666666666e6bf"))))
     return lane^
 
@@ -6340,16 +4822,11 @@ def _lane_422() raises -> VerifyLane:
 def _lane_423() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.fn-pde-heat.cg-two-levels"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("pde.heat")
-    lane.keys.append(String("diffusivity"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.2, String("")))
-    lane.keys.append(String("dt"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 1.0, String("")))
-    lane.keys.append(String("steps"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(1), String("")))
-    lane.keys.append(String("method"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("cg")))
-    lane.keys.append(String("iterations"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(2), String("")))
+    _kf(lane.keys, lane.values, String("diffusivity"), 0.2)
+    _kf(lane.keys, lane.values, String("dt"), 1.0)
+    _ki(lane.keys, lane.values, String("steps"), 1)
+    _kt(lane.keys, lane.values, String("method"), String("cg"))
+    _ki(lane.keys, lane.values, String("iterations"), 2)
     lane.arrays.append(VerifyArray(String("u0"), 1, _shape([Int64(13), Int64(20)]), verify_hex_bytes(String("333333333333d33f666666666666e6bf333333333333f33f000000000000e03f9a9999999999f1bf9a9999999999e93f9a9999999999b93f9a9999999999d9bfcdccccccccccec3f9a9999999999c9bf333333333333e33fcdccccccccccecbf9a9999999999d93f666666666666e63f333333333333d3bf9a9999999999c93f9a9999999999e9bf000000000000f03f000000000000e0bf0000000000000000666666666666e6bf333333333333f33f000000000000e03f9a9999999999f1bf9a9999999999e93f9a9999999999b93f9a9999999999d9bfcdccccccccccec3f9a9999999999c9bf333333333333e33fcdccccccccccecbf9a9999999999d93f666666666666e63f333333333333d3bf9a9999999999c93f9a9999999999e9bf000000000000f03f000000000000e0bf0000000000000000333333333333d33f333333333333f33f000000000000e03f9a9999999999f1bf9a9999999999e93f9a9999999999b93f9a9999999999d9bfcdccccccccccec3f9a9999999999c9bf333333333333e33fcdccccccccccecbf9a9999999999d93f666666666666e63f333333333333d3bf9a9999999999c93f9a9999999999e9bf000000000000f03f000000000000e0bf0000000000000000333333333333d33f666666666666e6bf000000000000e03f9a9999999999f1bf9a9999999999e93f9a9999999999b93f9a9999999999d9bfcdccccccccccec3f9a9999999999c9bf333333333333e33fcdccccccccccecbf9a9999999999d93f666666666666e63f333333333333d3bf9a9999999999c93f9a9999999999e9bf000000000000f03f000000000000e0bf0000000000000000333333333333d33f666666666666e6bf333333333333f33f9a9999999999f1bf9a9999999999e93f9a9999999999b93f9a9999999999d9bfcdccccccccccec3f9a9999999999c9bf333333333333e33fcdccccccccccecbf9a9999999999d93f666666666666e63f333333333333d3bf9a9999999999c93f9a9999999999e9bf000000000000f03f000000000000e0bf0000000000000000333333333333d33f666666666666e6bf333333333333f33f000000000000e03f9a9999999999e93f9a9999999999b93f9a9999999999d9bfcdccccccccccec3f9a9999999999c9bf333333333333e33fcdccccccccccecbf9a9999999999d93f666666666666e63f333333333333d3bf9a9999999999c93f9a9999999999e9bf000000000000f03f000000000000e0bf0000000000000000333333333333d33f666666666666e6bf333333333333f33f000000000000e03f9a9999999999f1bf9a9999999999b93f9a9999999999d9bfcdccccccccccec3f9a9999999999c9bf333333333333e33fcdccccccccccecbf9a9999999999d93f666666666666e63f333333333333d3bf9a9999999999c93f9a9999999999e9bf000000000000f03f000000000000e0bf0000000000000000333333333333d33f666666666666e6bf333333333333f33f000000000000e03f9a9999999999f1bf9a9999999999e93f9a9999999999d9bfcdccccccccccec3f9a9999999999c9bf333333333333e33fcdccccccccccecbf9a9999999999d93f666666666666e63f333333333333d3bf9a9999999999c93f9a9999999999e9bf000000000000f03f000000000000e0bf0000000000000000333333333333d33f666666666666e6bf333333333333f33f000000000000e03f9a9999999999f1bf9a9999999999e93f9a9999999999b93fcdccccccccccec3f9a9999999999c9bf333333333333e33fcdccccccccccecbf9a9999999999d93f666666666666e63f333333333333d3bf9a9999999999c93f9a9999999999e9bf000000000000f03f000000000000e0bf0000000000000000333333333333d33f666666666666e6bf333333333333f33f000000000000e03f9a9999999999f1bf9a9999999999e93f9a9999999999b93f9a9999999999d9bf9a9999999999c9bf333333333333e33fcdccccccccccecbf9a9999999999d93f666666666666e63f333333333333d3bf9a9999999999c93f9a9999999999e9bf000000000000f03f000000000000e0bf0000000000000000333333333333d33f666666666666e6bf333333333333f33f000000000000e03f9a9999999999f1bf9a9999999999e93f9a9999999999b93f9a9999999999d9bfcdccccccccccec3f333333333333e33fcdccccccccccecbf9a9999999999d93f666666666666e63f333333333333d3bf9a9999999999c93f9a9999999999e9bf000000000000f03f000000000000e0bf0000000000000000333333333333d33f666666666666e6bf333333333333f33f000000000000e03f9a9999999999f1bf9a9999999999e93f9a9999999999b93f9a9999999999d9bfcdccccccccccec3f9a9999999999c9bfcdccccccccccecbf9a9999999999d93f666666666666e63f333333333333d3bf9a9999999999c93f9a9999999999e9bf000000000000f03f000000000000e0bf0000000000000000333333333333d33f666666666666e6bf333333333333f33f000000000000e03f9a9999999999f1bf9a9999999999e93f9a9999999999b93f9a9999999999d9bfcdccccccccccec3f9a9999999999c9bf333333333333e33f9a9999999999d93f666666666666e63f333333333333d3bf9a9999999999c93f9a9999999999e9bf000000000000f03f000000000000e0bf0000000000000000333333333333d33f666666666666e6bf333333333333f33f000000000000e03f9a9999999999f1bf9a9999999999e93f9a9999999999b93f9a9999999999d9bfcdccccccccccec3f9a9999999999c9bf333333333333e33fcdccccccccccecbf"))))
     return lane^
 
@@ -6357,16 +4834,11 @@ def _lane_423() raises -> VerifyLane:
 def _lane_424() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.fn-pde-transport.upwind-negative-2d"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("pde.advection")
-    lane.keys.append(String("velocity"))
-    lane.values.append(SchemaValue(_f64([-0.4, -0.3])))
-    lane.keys.append(String("dt"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 1.0, String("")))
-    lane.keys.append(String("steps"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(2), String("")))
-    lane.keys.append(String("bc"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("dirichlet")))
-    lane.keys.append(String("bc_value"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.1, String("")))
+    _kv(lane.keys, lane.values, String("velocity"), SchemaValue(_f64([-0.4, -0.3])))
+    _kf(lane.keys, lane.values, String("dt"), 1.0)
+    _ki(lane.keys, lane.values, String("steps"), 2)
+    _kt(lane.keys, lane.values, String("bc"), String("dirichlet"))
+    _kf(lane.keys, lane.values, String("bc_value"), 0.1)
     lane.arrays.append(VerifyArray(String("u0"), 1, _shape([Int64(6), Int64(5)]), verify_hex_bytes(String("9a9999999999c93f666666666666e63f333333333333d3bfcdccccccccccec3f333333333333e3bf9a9999999999d93f9a9999999999e9bf9a9999999999b93f000000000000e03f333333333333d33f9a9999999999c9bf333333333333e33f9a9999999999e93f000000000000e0bf0000000000000000666666666666e63f9a9999999999b9bf333333333333d33fcdccccccccccecbf9a9999999999d93f000000000000e03f9a9999999999c93f666666666666e6bf333333333333e33f333333333333d3bf9a9999999999d9bfcdccccccccccec3f9a9999999999b93f9a9999999999c9bf9a9999999999e93f"))))
     return lane^
 
@@ -6374,14 +4846,10 @@ def _lane_424() raises -> VerifyLane:
 def _lane_425() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.fn-pde-transport.upwind-neumann"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("pde.advection")
-    lane.keys.append(String("velocity"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, -0.6, String("")))
-    lane.keys.append(String("dt"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.5, String("")))
-    lane.keys.append(String("steps"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(2), String("")))
-    lane.keys.append(String("bc"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("neumann")))
+    _kf(lane.keys, lane.values, String("velocity"), -0.6)
+    _kf(lane.keys, lane.values, String("dt"), 0.5)
+    _ki(lane.keys, lane.values, String("steps"), 2)
+    _kt(lane.keys, lane.values, String("bc"), String("neumann"))
     lane.arrays.append(VerifyArray(String("u0"), 1, _shape([Int64(9)]), verify_hex_bytes(String("000000000000e03f333333333333d3bf9a9999999999e93f9a9999999999b93f333333333333e3bf9a9999999999d93fcdccccccccccec3f9a9999999999c9bf333333333333d33f"))))
     return lane^
 
@@ -6389,14 +4857,10 @@ def _lane_425() raises -> VerifyLane:
 def _lane_426() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.fn-pde-transport.lax-wendroff-2d"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("pde.advection")
-    lane.keys.append(String("velocity"))
-    lane.values.append(SchemaValue(_f64([0.3, -0.5])))
-    lane.keys.append(String("dt"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 1.0, String("")))
-    lane.keys.append(String("steps"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
-    lane.keys.append(String("scheme"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("lax-wendroff")))
+    _kv(lane.keys, lane.values, String("velocity"), SchemaValue(_f64([0.3, -0.5])))
+    _kf(lane.keys, lane.values, String("dt"), 1.0)
+    _ki(lane.keys, lane.values, String("steps"), 3)
+    _kt(lane.keys, lane.values, String("scheme"), String("lax-wendroff"))
     lane.arrays.append(VerifyArray(String("u0"), 1, _shape([Int64(6), Int64(5)]), verify_hex_bytes(String("9a9999999999c93f666666666666e63f333333333333d3bfcdccccccccccec3f333333333333e3bf9a9999999999d93f9a9999999999e9bf9a9999999999b93f000000000000e03f333333333333d33f9a9999999999c9bf333333333333e33f9a9999999999e93f000000000000e0bf0000000000000000666666666666e63f9a9999999999b9bf333333333333d33fcdccccccccccecbf9a9999999999d93f000000000000e03f9a9999999999c93f666666666666e6bf333333333333e33f333333333333d3bf9a9999999999d9bfcdccccccccccec3f9a9999999999b93f9a9999999999c9bf9a9999999999e93f"))))
     return lane^
 
@@ -6404,16 +4868,11 @@ def _lane_426() raises -> VerifyLane:
 def _lane_427() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.fn-pde-transport.lax-wendroff-3d-neumann"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("pde.advection")
-    lane.keys.append(String("velocity"))
-    lane.values.append(SchemaValue(_f64([0.2, 0.3, -0.25])))
-    lane.keys.append(String("dt"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 1.0, String("")))
-    lane.keys.append(String("steps"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(2), String("")))
-    lane.keys.append(String("bc"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("neumann")))
-    lane.keys.append(String("scheme"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("lax-wendroff")))
+    _kv(lane.keys, lane.values, String("velocity"), SchemaValue(_f64([0.2, 0.3, -0.25])))
+    _kf(lane.keys, lane.values, String("dt"), 1.0)
+    _ki(lane.keys, lane.values, String("steps"), 2)
+    _kt(lane.keys, lane.values, String("bc"), String("neumann"))
+    _kt(lane.keys, lane.values, String("scheme"), String("lax-wendroff"))
     lane.arrays.append(VerifyArray(String("u0"), 1, _shape([Int64(4), Int64(3), Int64(5)]), verify_hex_bytes(String("9a9999999999c93f666666666666e63f333333333333d3bfcdccccccccccec3f333333333333e3bf9a9999999999d93f9a9999999999e9bf9a9999999999b93f000000000000e03f333333333333d33f9a9999999999c9bf333333333333e33f9a9999999999e93f000000000000e0bf0000000000000000666666666666e63f9a9999999999b9bf333333333333d33fcdccccccccccecbf9a9999999999d93f000000000000e03f9a9999999999c93f666666666666e6bf333333333333e33f333333333333d3bf9a9999999999d9bfcdccccccccccec3f9a9999999999b93f9a9999999999c9bf9a9999999999e93f333333333333e33f9a9999999999d9bf9a9999999999c93f9a9999999999e93f333333333333e3bf9a9999999999b9bf000000000000e03f333333333333d3bf333333333333d33f666666666666e6bf333333333333f33f000000000000e03f9a9999999999f1bf9a9999999999e93f9a9999999999b93f9a9999999999d9bfcdccccccccccec3f9a9999999999c9bf333333333333e33fcdccccccccccecbf9a9999999999d93f666666666666e63f333333333333d3bf9a9999999999c93f9a9999999999e9bf000000000000f03f000000000000e0bf0000000000000000333333333333d33f666666666666e6bf"))))
     return lane^
 
@@ -6421,14 +4880,10 @@ def _lane_427() raises -> VerifyLane:
 def _lane_428() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.fn-pde-transport.wave-rest-dirichlet"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("pde.wave")
-    lane.keys.append(String("speed"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 1.0, String("")))
-    lane.keys.append(String("dt"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.5, String("")))
-    lane.keys.append(String("steps"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(4), String("")))
-    lane.keys.append(String("bc"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("dirichlet")))
+    _kf(lane.keys, lane.values, String("speed"), 1.0)
+    _kf(lane.keys, lane.values, String("dt"), 0.5)
+    _ki(lane.keys, lane.values, String("steps"), 4)
+    _kt(lane.keys, lane.values, String("bc"), String("dirichlet"))
     lane.arrays.append(VerifyArray(String("u0"), 1, _shape([Int64(9)]), verify_hex_bytes(String("000000000000e03f333333333333d3bf9a9999999999e93f9a9999999999b93f333333333333e3bf9a9999999999d93fcdccccccccccec3f9a9999999999c9bf333333333333d33f"))))
     return lane^
 
@@ -6436,14 +4891,10 @@ def _lane_428() raises -> VerifyLane:
 def _lane_429() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.fn-pde-transport.wave-neumann"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("pde.wave")
-    lane.keys.append(String("speed"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.8, String("")))
-    lane.keys.append(String("dt"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.5, String("")))
-    lane.keys.append(String("steps"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(2), String("")))
-    lane.keys.append(String("bc"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("neumann")))
+    _kf(lane.keys, lane.values, String("speed"), 0.8)
+    _kf(lane.keys, lane.values, String("dt"), 0.5)
+    _ki(lane.keys, lane.values, String("steps"), 2)
+    _kt(lane.keys, lane.values, String("bc"), String("neumann"))
     lane.arrays.append(VerifyArray(String("u0"), 1, _shape([Int64(12)]), verify_hex_bytes(String("333333333333d33f666666666666e6bf333333333333f33f000000000000e03f9a9999999999f1bf9a9999999999e93f9a9999999999b93f9a9999999999d9bfcdccccccccccec3f9a9999999999c9bf333333333333e33fcdccccccccccecbf"))))
     return lane^
 
@@ -6451,12 +4902,9 @@ def _lane_429() raises -> VerifyLane:
 def _lane_430() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.fn-pde-transport.wave-velocity-2d"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("pde.wave")
-    lane.keys.append(String("speed"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.6, String("")))
-    lane.keys.append(String("dt"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.5, String("")))
-    lane.keys.append(String("steps"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
+    _kf(lane.keys, lane.values, String("speed"), 0.6)
+    _kf(lane.keys, lane.values, String("dt"), 0.5)
+    _ki(lane.keys, lane.values, String("steps"), 3)
     lane.arrays.append(VerifyArray(String("u0"), 1, _shape([Int64(5), Int64(6)]), verify_hex_bytes(String("9a9999999999c93f666666666666e63f333333333333d3bfcdccccccccccec3f333333333333e3bf9a9999999999d93f9a9999999999e9bf9a9999999999b93f000000000000e03f333333333333d33f9a9999999999c9bf333333333333e33f9a9999999999e93f000000000000e0bf0000000000000000666666666666e63f9a9999999999b9bf333333333333d33fcdccccccccccecbf9a9999999999d93f000000000000e03f9a9999999999c93f666666666666e6bf333333333333e33f333333333333d3bf9a9999999999d9bfcdccccccccccec3f9a9999999999b93f9a9999999999c9bf9a9999999999e93f"))))
     lane.arrays.append(VerifyArray(String("v0"), 1, _shape([Int64(5), Int64(6)]), verify_hex_bytes(String("333333333333e33f9a9999999999d9bf9a9999999999c93f9a9999999999e93f333333333333e3bf9a9999999999b9bf000000000000e03f333333333333d3bf333333333333d33f666666666666e6bf333333333333f33f000000000000e03f9a9999999999f1bf9a9999999999e93f9a9999999999b93f9a9999999999d9bfcdccccccccccec3f9a9999999999c9bf333333333333e33fcdccccccccccecbf9a9999999999d93f666666666666e63f333333333333d3bf9a9999999999c93f9a9999999999e9bf000000000000f03f000000000000e0bf0000000000000000333333333333d33f666666666666e6bf"))))
     return lane^
@@ -6465,10 +4913,8 @@ def _lane_430() raises -> VerifyLane:
 def _lane_431() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.fn-pde-shallow-water.fixed-periodic"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("pde.shallow_water")
-    lane.keys.append(String("steps"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
-    lane.keys.append(String("dt"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.05, String("")))
+    _ki(lane.keys, lane.values, String("steps"), 3)
+    _kf(lane.keys, lane.values, String("dt"), 0.05)
     lane.arrays.append(VerifyArray(String("h"), 1, _shape([Int64(6), Int64(5)]), verify_hex_bytes(String("a4703d0ad7a3f03f3d0ad7a3703df23f14ae47e17a14ee3fe17a14ae47e1f23f295c8fc2f528ec3f48e17a14ae47f13fe17a14ae47e1ea3f52b81e85eb51f03f9a9999999999f13ff6285c8fc2f5f03fb81e85eb51b8ee3fec51b81e85ebf13f8fc2f5285c8ff23fcdccccccccccec3f000000000000f03f3d0ad7a3703df23f5c8fc2f5285cef3ff6285c8fc2f5f03f3d0ad7a3703dea3f48e17a14ae47f13f9a9999999999f13fa4703d0ad7a3f03f85eb51b81e85eb3fec51b81e85ebf13f14ae47e17a14ee3f713d0ad7a370ed3fe17a14ae47e1f23f52b81e85eb51f03fb81e85eb51b8ee3f8fc2f5285c8ff23f"))))
     lane.arrays.append(VerifyArray(String("hu"), 1, _shape([Int64(6), Int64(5)]), verify_hex_bytes(String("7b14ae47e17a943fec51b81e85ebb13fb81e85eb51b89ebf0ad7a3703d0ab73fb81e85eb51b8aebf7b14ae47e17aa43f7b14ae47e17ab4bf7b14ae47e17a843f9a9999999999a93fb81e85eb51b89e3f7b14ae47e17a94bfb81e85eb51b8ae3f7b14ae47e17ab43f9a9999999999a9bf0000000000000000ec51b81e85ebb13f7b14ae47e17a84bfb81e85eb51b89e3f0ad7a3703d0ab7bf7b14ae47e17aa43f9a9999999999a93f7b14ae47e17a943fec51b81e85ebb1bfb81e85eb51b8ae3fb81e85eb51b89ebf7b14ae47e17aa4bf0ad7a3703d0ab73f7b14ae47e17a843f7b14ae47e17a94bf7b14ae47e17ab43f"))))
     lane.arrays.append(VerifyArray(String("hv"), 1, _shape([Int64(6), Int64(5)]), verify_hex_bytes(String("b81e85eb51b8ae3f7b14ae47e17aa4bf7b14ae47e17a943f7b14ae47e17ab43fb81e85eb51b8aebf7b14ae47e17a84bf9a9999999999a93fb81e85eb51b89ebfb81e85eb51b89e3fec51b81e85ebb1bf7b14ae47e17a943f9a9999999999a93f7b14ae47e17a84bf7b14ae47e17ab43f7b14ae47e17a843f7b14ae47e17aa4bf0ad7a3703d0ab73f7b14ae47e17a94bfb81e85eb51b8ae3f0ad7a3703d0ab7bf7b14ae47e17aa43fec51b81e85ebb13fb81e85eb51b89ebf7b14ae47e17a943f7b14ae47e17ab4bf9a9999999999b93f9a9999999999a9bf0000000000000000b81e85eb51b89e3fec51b81e85ebb1bf"))))
@@ -6478,14 +4924,10 @@ def _lane_431() raises -> VerifyLane:
 def _lane_432() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.fn-pde-shallow-water.adaptive-wall"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("pde.shallow_water")
-    lane.keys.append(String("steps"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
-    lane.keys.append(String("dx"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.5, String("")))
-    lane.keys.append(String("dy"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.7, String("")))
-    lane.keys.append(String("bc"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("wall")))
+    _ki(lane.keys, lane.values, String("steps"), 3)
+    _kf(lane.keys, lane.values, String("dx"), 0.5)
+    _kf(lane.keys, lane.values, String("dy"), 0.7)
+    _kt(lane.keys, lane.values, String("bc"), String("wall"))
     lane.arrays.append(VerifyArray(String("h"), 1, _shape([Int64(6), Int64(5)]), verify_hex_bytes(String("a4703d0ad7a3f03f3d0ad7a3703df23f14ae47e17a14ee3fe17a14ae47e1f23f295c8fc2f528ec3f48e17a14ae47f13fe17a14ae47e1ea3f52b81e85eb51f03f9a9999999999f13ff6285c8fc2f5f03fb81e85eb51b8ee3fec51b81e85ebf13f8fc2f5285c8ff23fcdccccccccccec3f000000000000f03f3d0ad7a3703df23f5c8fc2f5285cef3ff6285c8fc2f5f03f3d0ad7a3703dea3f48e17a14ae47f13f9a9999999999f13fa4703d0ad7a3f03f85eb51b81e85eb3fec51b81e85ebf13f14ae47e17a14ee3f713d0ad7a370ed3fe17a14ae47e1f23f52b81e85eb51f03fb81e85eb51b8ee3f8fc2f5285c8ff23f"))))
     lane.arrays.append(VerifyArray(String("hu"), 1, _shape([Int64(6), Int64(5)]), verify_hex_bytes(String("7b14ae47e17a943fec51b81e85ebb13fb81e85eb51b89ebf0ad7a3703d0ab73fb81e85eb51b8aebf7b14ae47e17aa43f7b14ae47e17ab4bf7b14ae47e17a843f9a9999999999a93fb81e85eb51b89e3f7b14ae47e17a94bfb81e85eb51b8ae3f7b14ae47e17ab43f9a9999999999a9bf0000000000000000ec51b81e85ebb13f7b14ae47e17a84bfb81e85eb51b89e3f0ad7a3703d0ab7bf7b14ae47e17aa43f9a9999999999a93f7b14ae47e17a943fec51b81e85ebb1bfb81e85eb51b8ae3fb81e85eb51b89ebf7b14ae47e17aa4bf0ad7a3703d0ab73f7b14ae47e17a843f7b14ae47e17a94bf7b14ae47e17ab43f"))))
     lane.arrays.append(VerifyArray(String("hv"), 1, _shape([Int64(6), Int64(5)]), verify_hex_bytes(String("b81e85eb51b8ae3f7b14ae47e17aa4bf7b14ae47e17a943f7b14ae47e17ab43fb81e85eb51b8aebf7b14ae47e17a84bf9a9999999999a93fb81e85eb51b89ebfb81e85eb51b89e3fec51b81e85ebb1bf7b14ae47e17a943f9a9999999999a93f7b14ae47e17a84bf7b14ae47e17ab43f7b14ae47e17a843f7b14ae47e17aa4bf0ad7a3703d0ab73f7b14ae47e17a94bfb81e85eb51b8ae3f0ad7a3703d0ab7bf7b14ae47e17aa43fec51b81e85ebb13fb81e85eb51b89ebf7b14ae47e17a943f7b14ae47e17ab4bf9a9999999999b93f9a9999999999a9bf0000000000000000b81e85eb51b89e3fec51b81e85ebb1bf"))))
@@ -6495,14 +4937,10 @@ def _lane_432() raises -> VerifyLane:
 def _lane_433() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.fn-pde-shallow-water.adaptive-extrap-two-levels"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("pde.shallow_water")
-    lane.keys.append(String("steps"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(2), String("")))
-    lane.keys.append(String("cfl"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.3, String("")))
-    lane.keys.append(String("grav"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 1.0, String("")))
-    lane.keys.append(String("bc"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("extrap")))
+    _ki(lane.keys, lane.values, String("steps"), 2)
+    _kf(lane.keys, lane.values, String("cfl"), 0.3)
+    _kf(lane.keys, lane.values, String("grav"), 1.0)
+    _kt(lane.keys, lane.values, String("bc"), String("extrap"))
     lane.arrays.append(VerifyArray(String("h"), 1, _shape([Int64(17), Int64(16)]), verify_hex_bytes(String("f6285c8fc2f5f03f85eb51b81e85eb3fd7a3703d0ad7f33f9a9999999999f13ff6285c8fc2f5e83f8fc2f5285c8ff23f52b81e85eb51f03f713d0ad7a370ed3fe17a14ae47e1f23fb81e85eb51b8ee3fec51b81e85ebf13f3d0ad7a3703dea3f48e17a14ae47f13f3d0ad7a3703df23f14ae47e17a14ee3fa4703d0ad7a3f03f85eb51b81e85eb3fd7a3703d0ad7f33f9a9999999999f13ff6285c8fc2f5e83f8fc2f5285c8ff23f52b81e85eb51f03f713d0ad7a370ed3fe17a14ae47e1f23fb81e85eb51b8ee3fec51b81e85ebf13f3d0ad7a3703dea3f48e17a14ae47f13f3d0ad7a3703df23f14ae47e17a14ee3fa4703d0ad7a3f03ff6285c8fc2f5f03fd7a3703d0ad7f33f9a9999999999f13ff6285c8fc2f5e83f8fc2f5285c8ff23f52b81e85eb51f03f713d0ad7a370ed3fe17a14ae47e1f23fb81e85eb51b8ee3fec51b81e85ebf13f3d0ad7a3703dea3f48e17a14ae47f13f3d0ad7a3703df23f14ae47e17a14ee3fa4703d0ad7a3f03ff6285c8fc2f5f03f85eb51b81e85eb3f9a9999999999f13ff6285c8fc2f5e83f8fc2f5285c8ff23f52b81e85eb51f03f713d0ad7a370ed3fe17a14ae47e1f23fb81e85eb51b8ee3fec51b81e85ebf13f3d0ad7a3703dea3f48e17a14ae47f13f3d0ad7a3703df23f14ae47e17a14ee3fa4703d0ad7a3f03ff6285c8fc2f5f03f85eb51b81e85eb3fd7a3703d0ad7f33ff6285c8fc2f5e83f8fc2f5285c8ff23f52b81e85eb51f03f713d0ad7a370ed3fe17a14ae47e1f23fb81e85eb51b8ee3fec51b81e85ebf13f3d0ad7a3703dea3f48e17a14ae47f13f3d0ad7a3703df23f14ae47e17a14ee3fa4703d0ad7a3f03ff6285c8fc2f5f03f85eb51b81e85eb3fd7a3703d0ad7f33f9a9999999999f13f8fc2f5285c8ff23f52b81e85eb51f03f713d0ad7a370ed3fe17a14ae47e1f23fb81e85eb51b8ee3fec51b81e85ebf13f3d0ad7a3703dea3f48e17a14ae47f13f3d0ad7a3703df23f14ae47e17a14ee3fa4703d0ad7a3f03ff6285c8fc2f5f03f85eb51b81e85eb3fd7a3703d0ad7f33f9a9999999999f13ff6285c8fc2f5e83f52b81e85eb51f03f713d0ad7a370ed3fe17a14ae47e1f23fb81e85eb51b8ee3fec51b81e85ebf13f3d0ad7a3703dea3f48e17a14ae47f13f3d0ad7a3703df23f14ae47e17a14ee3fa4703d0ad7a3f03ff6285c8fc2f5f03f85eb51b81e85eb3fd7a3703d0ad7f33f9a9999999999f13ff6285c8fc2f5e83f8fc2f5285c8ff23f713d0ad7a370ed3fe17a14ae47e1f23fb81e85eb51b8ee3fec51b81e85ebf13f3d0ad7a3703dea3f48e17a14ae47f13f3d0ad7a3703df23f14ae47e17a14ee3fa4703d0ad7a3f03ff6285c8fc2f5f03f85eb51b81e85eb3fd7a3703d0ad7f33f9a9999999999f13ff6285c8fc2f5e83f8fc2f5285c8ff23f52b81e85eb51f03fe17a14ae47e1f23fb81e85eb51b8ee3fec51b81e85ebf13f3d0ad7a3703dea3f48e17a14ae47f13f3d0ad7a3703df23f14ae47e17a14ee3fa4703d0ad7a3f03ff6285c8fc2f5f03f85eb51b81e85eb3fd7a3703d0ad7f33f9a9999999999f13ff6285c8fc2f5e83f8fc2f5285c8ff23f52b81e85eb51f03f713d0ad7a370ed3fb81e85eb51b8ee3fec51b81e85ebf13f3d0ad7a3703dea3f48e17a14ae47f13f3d0ad7a3703df23f14ae47e17a14ee3fa4703d0ad7a3f03ff6285c8fc2f5f03f85eb51b81e85eb3fd7a3703d0ad7f33f9a9999999999f13ff6285c8fc2f5e83f8fc2f5285c8ff23f52b81e85eb51f03f713d0ad7a370ed3fe17a14ae47e1f23fec51b81e85ebf13f3d0ad7a3703dea3f48e17a14ae47f13f3d0ad7a3703df23f14ae47e17a14ee3fa4703d0ad7a3f03ff6285c8fc2f5f03f85eb51b81e85eb3fd7a3703d0ad7f33f9a9999999999f13ff6285c8fc2f5e83f8fc2f5285c8ff23f52b81e85eb51f03f713d0ad7a370ed3fe17a14ae47e1f23fb81e85eb51b8ee3f3d0ad7a3703dea3f48e17a14ae47f13f3d0ad7a3703df23f14ae47e17a14ee3fa4703d0ad7a3f03ff6285c8fc2f5f03f85eb51b81e85eb3fd7a3703d0ad7f33f9a9999999999f13ff6285c8fc2f5e83f8fc2f5285c8ff23f52b81e85eb51f03f713d0ad7a370ed3fe17a14ae47e1f23fb81e85eb51b8ee3fec51b81e85ebf13f48e17a14ae47f13f3d0ad7a3703df23f14ae47e17a14ee3fa4703d0ad7a3f03ff6285c8fc2f5f03f85eb51b81e85eb3fd7a3703d0ad7f33f9a9999999999f13ff6285c8fc2f5e83f8fc2f5285c8ff23f52b81e85eb51f03f713d0ad7a370ed3fe17a14ae47e1f23fb81e85eb51b8ee3fec51b81e85ebf13f3d0ad7a3703dea3f3d0ad7a3703df23f14ae47e17a14ee3fa4703d0ad7a3f03ff6285c8fc2f5f03f85eb51b81e85eb3fd7a3703d0ad7f33f9a9999999999f13ff6285c8fc2f5e83f8fc2f5285c8ff23f52b81e85eb51f03f713d0ad7a370ed3fe17a14ae47e1f23fb81e85eb51b8ee3fec51b81e85ebf13f3d0ad7a3703dea3f48e17a14ae47f13f14ae47e17a14ee3fa4703d0ad7a3f03ff6285c8fc2f5f03f85eb51b81e85eb3fd7a3703d0ad7f33f9a9999999999f13ff6285c8fc2f5e83f8fc2f5285c8ff23f52b81e85eb51f03f713d0ad7a370ed3fe17a14ae47e1f23fb81e85eb51b8ee3fec51b81e85ebf13f3d0ad7a3703dea3f48e17a14ae47f13f3d0ad7a3703df23fa4703d0ad7a3f03ff6285c8fc2f5f03f85eb51b81e85eb3fd7a3703d0ad7f33f9a9999999999f13ff6285c8fc2f5e83f8fc2f5285c8ff23f52b81e85eb51f03f713d0ad7a370ed3fe17a14ae47e1f23fb81e85eb51b8ee3fec51b81e85ebf13f3d0ad7a3703dea3f48e17a14ae47f13f3d0ad7a3703df23f14ae47e17a14ee3ff6285c8fc2f5f03f85eb51b81e85eb3fd7a3703d0ad7f33f9a9999999999f13ff6285c8fc2f5e83f8fc2f5285c8ff23f52b81e85eb51f03f713d0ad7a370ed3fe17a14ae47e1f23fb81e85eb51b8ee3fec51b81e85ebf13f3d0ad7a3703dea3f48e17a14ae47f13f3d0ad7a3703df23f14ae47e17a14ee3fa4703d0ad7a3f03f"))))
     lane.arrays.append(VerifyArray(String("hu"), 1, _shape([Int64(17), Int64(16)]), verify_hex_bytes(String("b81e85eb51b89e3fec51b81e85ebb1bf9a9999999999a93f7b14ae47e17a843f7b14ae47e17aa4bf7b14ae47e17ab43f7b14ae47e17a94bfb81e85eb51b8ae3f0ad7a3703d0ab7bf7b14ae47e17a943f7b14ae47e17aa43f9a9999999999a9bfec51b81e85ebb13f7b14ae47e17a84bf0000000000000000b81e85eb51b8aebfb81e85eb51b8aebfb81e85eb51b89e3fec51b81e85ebb1bf9a9999999999a93f7b14ae47e17a843f7b14ae47e17aa4bf7b14ae47e17ab43f7b14ae47e17a94bfb81e85eb51b8ae3f0ad7a3703d0ab7bf7b14ae47e17a943f7b14ae47e17aa43f9a9999999999a9bfec51b81e85ebb13f7b14ae47e17a84bf00000000000000000000000000000000b81e85eb51b8aebfb81e85eb51b89e3fec51b81e85ebb1bf9a9999999999a93f7b14ae47e17a843f7b14ae47e17aa4bf7b14ae47e17ab43f7b14ae47e17a94bfb81e85eb51b8ae3f0ad7a3703d0ab7bf7b14ae47e17a943f7b14ae47e17aa43f9a9999999999a9bfec51b81e85ebb13f7b14ae47e17a84bf7b14ae47e17a84bf0000000000000000b81e85eb51b8aebfb81e85eb51b89e3fec51b81e85ebb1bf9a9999999999a93f7b14ae47e17a843f7b14ae47e17aa4bf7b14ae47e17ab43f7b14ae47e17a94bfb81e85eb51b8ae3f0ad7a3703d0ab7bf7b14ae47e17a943f7b14ae47e17aa43f9a9999999999a9bfec51b81e85ebb13fec51b81e85ebb13f7b14ae47e17a84bf0000000000000000b81e85eb51b8aebfb81e85eb51b89e3fec51b81e85ebb1bf9a9999999999a93f7b14ae47e17a843f7b14ae47e17aa4bf7b14ae47e17ab43f7b14ae47e17a94bfb81e85eb51b8ae3f0ad7a3703d0ab7bf7b14ae47e17a943f7b14ae47e17aa43f9a9999999999a9bf9a9999999999a9bfec51b81e85ebb13f7b14ae47e17a84bf0000000000000000b81e85eb51b8aebfb81e85eb51b89e3fec51b81e85ebb1bf9a9999999999a93f7b14ae47e17a843f7b14ae47e17aa4bf7b14ae47e17ab43f7b14ae47e17a94bfb81e85eb51b8ae3f0ad7a3703d0ab7bf7b14ae47e17a943f7b14ae47e17aa43f7b14ae47e17aa43f9a9999999999a9bfec51b81e85ebb13f7b14ae47e17a84bf0000000000000000b81e85eb51b8aebfb81e85eb51b89e3fec51b81e85ebb1bf9a9999999999a93f7b14ae47e17a843f7b14ae47e17aa4bf7b14ae47e17ab43f7b14ae47e17a94bfb81e85eb51b8ae3f0ad7a3703d0ab7bf7b14ae47e17a943f7b14ae47e17a943f7b14ae47e17aa43f9a9999999999a9bfec51b81e85ebb13f7b14ae47e17a84bf0000000000000000b81e85eb51b8aebfb81e85eb51b89e3fec51b81e85ebb1bf9a9999999999a93f7b14ae47e17a843f7b14ae47e17aa4bf7b14ae47e17ab43f7b14ae47e17a94bfb81e85eb51b8ae3f0ad7a3703d0ab7bf0ad7a3703d0ab7bf7b14ae47e17a943f7b14ae47e17aa43f9a9999999999a9bfec51b81e85ebb13f7b14ae47e17a84bf0000000000000000b81e85eb51b8aebfb81e85eb51b89e3fec51b81e85ebb1bf9a9999999999a93f7b14ae47e17a843f7b14ae47e17aa4bf7b14ae47e17ab43f7b14ae47e17a94bfb81e85eb51b8ae3fb81e85eb51b8ae3f0ad7a3703d0ab7bf7b14ae47e17a943f7b14ae47e17aa43f9a9999999999a9bfec51b81e85ebb13f7b14ae47e17a84bf0000000000000000b81e85eb51b8aebfb81e85eb51b89e3fec51b81e85ebb1bf9a9999999999a93f7b14ae47e17a843f7b14ae47e17aa4bf7b14ae47e17ab43f7b14ae47e17a94bf7b14ae47e17a94bfb81e85eb51b8ae3f0ad7a3703d0ab7bf7b14ae47e17a943f7b14ae47e17aa43f9a9999999999a9bfec51b81e85ebb13f7b14ae47e17a84bf0000000000000000b81e85eb51b8aebfb81e85eb51b89e3fec51b81e85ebb1bf9a9999999999a93f7b14ae47e17a843f7b14ae47e17aa4bf7b14ae47e17ab43f7b14ae47e17ab43f7b14ae47e17a94bfb81e85eb51b8ae3f0ad7a3703d0ab7bf7b14ae47e17a943f7b14ae47e17aa43f9a9999999999a9bfec51b81e85ebb13f7b14ae47e17a84bf0000000000000000b81e85eb51b8aebfb81e85eb51b89e3fec51b81e85ebb1bf9a9999999999a93f7b14ae47e17a843f7b14ae47e17aa4bf7b14ae47e17aa4bf7b14ae47e17ab43f7b14ae47e17a94bfb81e85eb51b8ae3f0ad7a3703d0ab7bf7b14ae47e17a943f7b14ae47e17aa43f9a9999999999a9bfec51b81e85ebb13f7b14ae47e17a84bf0000000000000000b81e85eb51b8aebfb81e85eb51b89e3fec51b81e85ebb1bf9a9999999999a93f7b14ae47e17a843f7b14ae47e17a843f7b14ae47e17aa4bf7b14ae47e17ab43f7b14ae47e17a94bfb81e85eb51b8ae3f0ad7a3703d0ab7bf7b14ae47e17a943f7b14ae47e17aa43f9a9999999999a9bfec51b81e85ebb13f7b14ae47e17a84bf0000000000000000b81e85eb51b8aebfb81e85eb51b89e3fec51b81e85ebb1bf9a9999999999a93f9a9999999999a93f7b14ae47e17a843f7b14ae47e17aa4bf7b14ae47e17ab43f7b14ae47e17a94bfb81e85eb51b8ae3f0ad7a3703d0ab7bf7b14ae47e17a943f7b14ae47e17aa43f9a9999999999a9bfec51b81e85ebb13f7b14ae47e17a84bf0000000000000000b81e85eb51b8aebfb81e85eb51b89e3fec51b81e85ebb1bfec51b81e85ebb1bf9a9999999999a93f7b14ae47e17a843f7b14ae47e17aa4bf7b14ae47e17ab43f7b14ae47e17a94bfb81e85eb51b8ae3f0ad7a3703d0ab7bf7b14ae47e17a943f7b14ae47e17aa43f9a9999999999a9bfec51b81e85ebb13f7b14ae47e17a84bf0000000000000000b81e85eb51b8aebfb81e85eb51b89e3fb81e85eb51b89e3fec51b81e85ebb1bf9a9999999999a93f7b14ae47e17a843f7b14ae47e17aa4bf7b14ae47e17ab43f7b14ae47e17a94bfb81e85eb51b8ae3f0ad7a3703d0ab7bf7b14ae47e17a943f7b14ae47e17aa43f9a9999999999a9bfec51b81e85ebb13f7b14ae47e17a84bf0000000000000000b81e85eb51b8aebf"))))
     lane.arrays.append(VerifyArray(String("hv"), 1, _shape([Int64(17), Int64(16)]), verify_hex_bytes(String("b81e85eb51b89e3fec51b81e85ebb1bf9a9999999999a93f7b14ae47e17a843f7b14ae47e17aa4bf7b14ae47e17ab43f7b14ae47e17a94bfb81e85eb51b8ae3f0ad7a3703d0ab7bf7b14ae47e17a943f7b14ae47e17aa43f9a9999999999a9bfec51b81e85ebb13f7b14ae47e17a84bf0000000000000000b81e85eb51b8aebfec51b81e85ebb1bf9a9999999999a93f7b14ae47e17a843f7b14ae47e17aa4bf7b14ae47e17ab43f7b14ae47e17a94bfb81e85eb51b8ae3f0ad7a3703d0ab7bf7b14ae47e17a943f7b14ae47e17aa43f9a9999999999a9bfec51b81e85ebb13f7b14ae47e17a84bf0000000000000000b81e85eb51b8aebfb81e85eb51b89e3f9a9999999999a93f7b14ae47e17a843f7b14ae47e17aa4bf7b14ae47e17ab43f7b14ae47e17a94bfb81e85eb51b8ae3f0ad7a3703d0ab7bf7b14ae47e17a943f7b14ae47e17aa43f9a9999999999a9bfec51b81e85ebb13f7b14ae47e17a84bf0000000000000000b81e85eb51b8aebfb81e85eb51b89e3fec51b81e85ebb1bf7b14ae47e17a843f7b14ae47e17aa4bf7b14ae47e17ab43f7b14ae47e17a94bfb81e85eb51b8ae3f0ad7a3703d0ab7bf7b14ae47e17a943f7b14ae47e17aa43f9a9999999999a9bfec51b81e85ebb13f7b14ae47e17a84bf0000000000000000b81e85eb51b8aebfb81e85eb51b89e3fec51b81e85ebb1bf9a9999999999a93f7b14ae47e17aa4bf7b14ae47e17ab43f7b14ae47e17a94bfb81e85eb51b8ae3f0ad7a3703d0ab7bf7b14ae47e17a943f7b14ae47e17aa43f9a9999999999a9bfec51b81e85ebb13f7b14ae47e17a84bf0000000000000000b81e85eb51b8aebfb81e85eb51b89e3fec51b81e85ebb1bf9a9999999999a93f7b14ae47e17a843f7b14ae47e17ab43f7b14ae47e17a94bfb81e85eb51b8ae3f0ad7a3703d0ab7bf7b14ae47e17a943f7b14ae47e17aa43f9a9999999999a9bfec51b81e85ebb13f7b14ae47e17a84bf0000000000000000b81e85eb51b8aebfb81e85eb51b89e3fec51b81e85ebb1bf9a9999999999a93f7b14ae47e17a843f7b14ae47e17aa4bf7b14ae47e17a94bfb81e85eb51b8ae3f0ad7a3703d0ab7bf7b14ae47e17a943f7b14ae47e17aa43f9a9999999999a9bfec51b81e85ebb13f7b14ae47e17a84bf0000000000000000b81e85eb51b8aebfb81e85eb51b89e3fec51b81e85ebb1bf9a9999999999a93f7b14ae47e17a843f7b14ae47e17aa4bf7b14ae47e17ab43fb81e85eb51b8ae3f0ad7a3703d0ab7bf7b14ae47e17a943f7b14ae47e17aa43f9a9999999999a9bfec51b81e85ebb13f7b14ae47e17a84bf0000000000000000b81e85eb51b8aebfb81e85eb51b89e3fec51b81e85ebb1bf9a9999999999a93f7b14ae47e17a843f7b14ae47e17aa4bf7b14ae47e17ab43f7b14ae47e17a94bf0ad7a3703d0ab7bf7b14ae47e17a943f7b14ae47e17aa43f9a9999999999a9bfec51b81e85ebb13f7b14ae47e17a84bf0000000000000000b81e85eb51b8aebfb81e85eb51b89e3fec51b81e85ebb1bf9a9999999999a93f7b14ae47e17a843f7b14ae47e17aa4bf7b14ae47e17ab43f7b14ae47e17a94bfb81e85eb51b8ae3f7b14ae47e17a943f7b14ae47e17aa43f9a9999999999a9bfec51b81e85ebb13f7b14ae47e17a84bf0000000000000000b81e85eb51b8aebfb81e85eb51b89e3fec51b81e85ebb1bf9a9999999999a93f7b14ae47e17a843f7b14ae47e17aa4bf7b14ae47e17ab43f7b14ae47e17a94bfb81e85eb51b8ae3f0ad7a3703d0ab7bf7b14ae47e17aa43f9a9999999999a9bfec51b81e85ebb13f7b14ae47e17a84bf0000000000000000b81e85eb51b8aebfb81e85eb51b89e3fec51b81e85ebb1bf9a9999999999a93f7b14ae47e17a843f7b14ae47e17aa4bf7b14ae47e17ab43f7b14ae47e17a94bfb81e85eb51b8ae3f0ad7a3703d0ab7bf7b14ae47e17a943f9a9999999999a9bfec51b81e85ebb13f7b14ae47e17a84bf0000000000000000b81e85eb51b8aebfb81e85eb51b89e3fec51b81e85ebb1bf9a9999999999a93f7b14ae47e17a843f7b14ae47e17aa4bf7b14ae47e17ab43f7b14ae47e17a94bfb81e85eb51b8ae3f0ad7a3703d0ab7bf7b14ae47e17a943f7b14ae47e17aa43fec51b81e85ebb13f7b14ae47e17a84bf0000000000000000b81e85eb51b8aebfb81e85eb51b89e3fec51b81e85ebb1bf9a9999999999a93f7b14ae47e17a843f7b14ae47e17aa4bf7b14ae47e17ab43f7b14ae47e17a94bfb81e85eb51b8ae3f0ad7a3703d0ab7bf7b14ae47e17a943f7b14ae47e17aa43f9a9999999999a9bf7b14ae47e17a84bf0000000000000000b81e85eb51b8aebfb81e85eb51b89e3fec51b81e85ebb1bf9a9999999999a93f7b14ae47e17a843f7b14ae47e17aa4bf7b14ae47e17ab43f7b14ae47e17a94bfb81e85eb51b8ae3f0ad7a3703d0ab7bf7b14ae47e17a943f7b14ae47e17aa43f9a9999999999a9bfec51b81e85ebb13f0000000000000000b81e85eb51b8aebfb81e85eb51b89e3fec51b81e85ebb1bf9a9999999999a93f7b14ae47e17a843f7b14ae47e17aa4bf7b14ae47e17ab43f7b14ae47e17a94bfb81e85eb51b8ae3f0ad7a3703d0ab7bf7b14ae47e17a943f7b14ae47e17aa43f9a9999999999a9bfec51b81e85ebb13f7b14ae47e17a84bfb81e85eb51b8aebfb81e85eb51b89e3fec51b81e85ebb1bf9a9999999999a93f7b14ae47e17a843f7b14ae47e17aa4bf7b14ae47e17ab43f7b14ae47e17a94bfb81e85eb51b8ae3f0ad7a3703d0ab7bf7b14ae47e17a943f7b14ae47e17aa43f9a9999999999a9bfec51b81e85ebb13f7b14ae47e17a84bf0000000000000000b81e85eb51b89e3fec51b81e85ebb1bf9a9999999999a93f7b14ae47e17a843f7b14ae47e17aa4bf7b14ae47e17ab43f7b14ae47e17a94bfb81e85eb51b8ae3f0ad7a3703d0ab7bf7b14ae47e17a943f7b14ae47e17aa43f9a9999999999a9bfec51b81e85ebb13f7b14ae47e17a84bf0000000000000000b81e85eb51b8aebf"))))
@@ -6512,8 +4950,7 @@ def _lane_433() raises -> VerifyLane:
 def _lane_434() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.fn-pde-spectral.poisson-bluestein"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("pde.spectral_poisson")
-    lane.keys.append(String("length"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 3.0, String("")))
+    _kf(lane.keys, lane.values, String("length"), 3.0)
     lane.arrays.append(VerifyArray(String("f"), 1, _shape([Int64(7)]), verify_hex_bytes(String("9a9999999999d93fcdccccccccccecbf333333333333d33f666666666666e63f9a9999999999c9bf333333333333e33f000000000000e0bf"))))
     return lane^
 
@@ -6521,8 +4958,7 @@ def _lane_434() raises -> VerifyLane:
 def _lane_435() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.fn-pde-spectral.poisson-2d-lengths"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("pde.spectral_poisson")
-    lane.keys.append(String("length"))
-    lane.values.append(SchemaValue(_f64([2.0, 3.0])))
+    _kv(lane.keys, lane.values, String("length"), SchemaValue(_f64([2.0, 3.0])))
     lane.arrays.append(VerifyArray(String("f"), 1, _shape([Int64(6), Int64(8)]), verify_hex_bytes(String("333333333333d33f666666666666e6bf333333333333f33f000000000000e03f9a9999999999f1bf9a9999999999e93f9a9999999999b93f9a9999999999d9bfcdccccccccccec3f9a9999999999c9bf333333333333e33fcdccccccccccecbf9a9999999999d93f666666666666e63f333333333333d3bf9a9999999999c93f9a9999999999e9bf000000000000f03f000000000000e0bf0000000000000000333333333333d33f666666666666e6bf333333333333f33f000000000000e03f9a9999999999f1bf9a9999999999e93f9a9999999999b93f9a9999999999d9bfcdccccccccccec3f9a9999999999c9bf333333333333e33fcdccccccccccecbf9a9999999999d93f666666666666e63f333333333333d3bf9a9999999999c93f9a9999999999e9bf000000000000f03f000000000000e0bf0000000000000000333333333333e33f9a9999999999d9bf9a9999999999c93f9a9999999999e93f333333333333e3bf9a9999999999b9bf000000000000e03f333333333333d3bf"))))
     return lane^
 
@@ -6530,10 +4966,8 @@ def _lane_435() raises -> VerifyLane:
 def _lane_436() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.fn-pde-spectral.heat-3d"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("pde.spectral_heat")
-    lane.keys.append(String("diffusivity"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.3, String("")))
-    lane.keys.append(String("t"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.5, String("")))
+    _kf(lane.keys, lane.values, String("diffusivity"), 0.3)
+    _kf(lane.keys, lane.values, String("t"), 0.5)
     lane.arrays.append(VerifyArray(String("u0"), 1, _shape([Int64(4), Int64(3), Int64(5)]), verify_hex_bytes(String("9a9999999999c93f666666666666e63f333333333333d3bfcdccccccccccec3f333333333333e3bf9a9999999999d93f9a9999999999e9bf9a9999999999b93f000000000000e03f333333333333d33f9a9999999999c9bf333333333333e33f9a9999999999e93f000000000000e0bf0000000000000000666666666666e63f9a9999999999b9bf333333333333d33fcdccccccccccecbf9a9999999999d93f000000000000e03f9a9999999999c93f666666666666e6bf333333333333e33f333333333333d3bf9a9999999999d9bfcdccccccccccec3f9a9999999999b93f9a9999999999c9bf9a9999999999e93f333333333333e33f9a9999999999d9bf9a9999999999c93f9a9999999999e93f333333333333e3bf9a9999999999b9bf000000000000e03f333333333333d3bf333333333333d33f666666666666e6bf333333333333f33f000000000000e03f9a9999999999f1bf9a9999999999e93f9a9999999999b93f9a9999999999d9bfcdccccccccccec3f9a9999999999c9bf333333333333e33fcdccccccccccecbf9a9999999999d93f666666666666e63f333333333333d3bf9a9999999999c93f9a9999999999e9bf000000000000f03f000000000000e0bf0000000000000000333333333333d33f666666666666e6bf"))))
     return lane^
 
@@ -6541,12 +4975,9 @@ def _lane_436() raises -> VerifyLane:
 def _lane_437() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.fn-pde-spectral.burgers-16"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("pde.spectral_burgers")
-    lane.keys.append(String("viscosity"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.1, String("")))
-    lane.keys.append(String("dt"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.01, String("")))
-    lane.keys.append(String("steps"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
+    _kf(lane.keys, lane.values, String("viscosity"), 0.1)
+    _kf(lane.keys, lane.values, String("dt"), 0.01)
+    _ki(lane.keys, lane.values, String("steps"), 3)
     lane.arrays.append(VerifyArray(String("u0"), 1, _shape([Int64(16)]), verify_hex_bytes(String("333333333333d33f666666666666e6bf333333333333f33f000000000000e03f9a9999999999f1bf9a9999999999e93f9a9999999999b93f9a9999999999d9bfcdccccccccccec3f9a9999999999c9bf333333333333e33fcdccccccccccecbf9a9999999999d93f666666666666e63f333333333333d3bf9a9999999999c93f"))))
     return lane^
 
@@ -6554,12 +4985,9 @@ def _lane_437() raises -> VerifyLane:
 def _lane_438() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.fn-pde-spectral.burgers-bluestein"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("pde.spectral_burgers")
-    lane.keys.append(String("viscosity"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.2, String("")))
-    lane.keys.append(String("dt"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.02, String("")))
-    lane.keys.append(String("steps"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(1), String("")))
+    _kf(lane.keys, lane.values, String("viscosity"), 0.2)
+    _kf(lane.keys, lane.values, String("dt"), 0.02)
+    _ki(lane.keys, lane.values, String("steps"), 1)
     lane.arrays.append(VerifyArray(String("u0"), 1, _shape([Int64(7)]), verify_hex_bytes(String("9a9999999999d93fcdccccccccccecbf333333333333d33f666666666666e63f9a9999999999c9bf333333333333e33f000000000000e0bf"))))
     return lane^
 
@@ -6574,10 +5002,8 @@ def _lane_439() raises -> VerifyLane:
 def _lane_440() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.fn-pde-spectral.asym-heat"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("pde.spectral_heat")
-    lane.keys.append(String("diffusivity"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.3, String("")))
-    lane.keys.append(String("t"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.5, String("")))
+    _kf(lane.keys, lane.values, String("diffusivity"), 0.3)
+    _kf(lane.keys, lane.values, String("t"), 0.5)
     lane.arrays.append(VerifyArray(String("u0"), 1, _shape([Int64(12)]), verify_hex_bytes(String("0000000000000000000000000000f03f000000000000004000000000000008400000000000001040000000000000144000000000000018400000000000001c400000000000002040000000000000224000000000000024400000000000002640"))))
     return lane^
 
@@ -6585,8 +5011,7 @@ def _lane_440() raises -> VerifyLane:
 def _lane_441() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.fn-pde-spectral.asym-poisson-2d"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("pde.spectral_poisson")
-    lane.keys.append(String("length"))
-    lane.values.append(SchemaValue(_f64([2.0, 3.0])))
+    _kv(lane.keys, lane.values, String("length"), SchemaValue(_f64([2.0, 3.0])))
     lane.arrays.append(VerifyArray(String("f"), 1, _shape([Int64(6), Int64(8)]), verify_hex_bytes(String("00000000000000000000000000000040000000000000104000000000000018400000000000002040000000000000244000000000000028400000000000002c40000000000000f03f000000000000084000000000000014400000000000001c40000000000000224000000000000026400000000000002a400000000000002e400000000000000040000000000000104000000000000018400000000000002040000000000000244000000000000028400000000000002c400000000000003040000000000000084000000000000014400000000000001c40000000000000224000000000000026400000000000002a400000000000002e400000000000003140000000000000104000000000000018400000000000002040000000000000244000000000000028400000000000002c400000000000003040000000000000324000000000000014400000000000001c40000000000000224000000000000026400000000000002a400000000000002e4000000000000031400000000000003340"))))
     return lane^
 
@@ -6594,8 +5019,7 @@ def _lane_441() raises -> VerifyLane:
 def _lane_442() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.pmx-vpc.strata-equal-count"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("pharmacometrics.vpc")
-    lane.keys.append(String("bins"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(4), String("")))
+    _ki(lane.keys, lane.values, String("bins"), 4)
     lane.arrays.append(VerifyArray(String("time"), 0, _shape([Int64(24)]), verify_hex_bytes(String("0000803f0000004000004040000080400000a0400000c0400000e040000000410000803f0000004000004040000080400000a0400000c0400000e040000000410000803f0000004000004040000080400000a0400000c0400000e04000000041"))))
     lane.arrays.append(VerifyArray(String("observed"), 0, _shape([Int64(24)]), verify_hex_bytes(String("9a99b9409a998940666646409a993940666626409a9939409a991940666626403333e340666666409a997940cdcc2c40666646409a9919403333334033331340cdcc9c40cdcc8c40000040409a9959400000204033333340cdcc2c409a991940"))))
     lane.arrays.append(VerifyArray(String("simulated"), 0, _shape([Int64(5), Int64(24)]), verify_hex_bytes(String("9a99c9403333734000006040666646403333334000002040666626409a9919406666a64033339340cdcc4c40333333409a993940cdcc2c403333134066662640cdccdc4033338340cdcc6c40cdcc4c40666626409a99394000002040000020400000b040cdcc9c4033335340cdcc2c400000404066662640cdcc2c4033331340cdccec409a9979409a99394033335340cdcc2c403333334066662640cdcc2c403333c3406666864066666640000040409a993940000020409a991940000020400000a040666696409a9959409a99394066662640cdcc2c4033333340666626403333d340cdcc6c40666646409a9959400000404066662640000020409a9919406666b640cdcc8c403333734033333340cdcc2c409a99394066662640000020400000e04000008040cdcc4c4066664640333333409a991940cdcc2c40666626409a99a9409a9999400000404033335340000020403333334033331340cdcc2c40cdcccc4066666640666666409a99394066664640cdcc2c406666264033331340cdccbc40000090403333534000004040666626406666264033333340000020409a99d9403333834000006040cdcc2c409a993940333333409a99194066662640cdccac409a9989409a997940cdcc4c40cdcc2c4000002040000020409a991940"))))
@@ -6606,18 +5030,12 @@ def _lane_442() raises -> VerifyLane:
 def _lane_443() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.pmx-vpc-pc-blq.edges-pc-blq"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("pharmacometrics.vpc")
-    lane.keys.append(String("bins"))
-    lane.values.append(SchemaValue(_f64([0.5, 2.5, 4.5, 8.5])))
-    lane.keys.append(String("pi"))
-    lane.values.append(SchemaValue(_f64([0.1, 0.5, 0.9])))
-    lane.keys.append(String("ci"))
-    lane.values.append(SchemaValue(_f64([0.05, 0.95])))
-    lane.keys.append(String("pred_corr"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_BOOL, 1.0, String("")))
-    lane.keys.append(String("lloq"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 2.4, String("")))
-    lane.keys.append(String("bin_mid"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("middle")))
+    _kv(lane.keys, lane.values, String("bins"), SchemaValue(_f64([0.5, 2.5, 4.5, 8.5])))
+    _kv(lane.keys, lane.values, String("pi"), SchemaValue(_f64([0.1, 0.5, 0.9])))
+    _kv(lane.keys, lane.values, String("ci"), SchemaValue(_f64([0.05, 0.95])))
+    _kb(lane.keys, lane.values, String("pred_corr"), True)
+    _kf(lane.keys, lane.values, String("lloq"), 2.4)
+    _kt(lane.keys, lane.values, String("bin_mid"), String("middle"))
     lane.arrays.append(VerifyArray(String("time"), 0, _shape([Int64(24)]), verify_hex_bytes(String("0000803f0000004000004040000080400000a0400000c0400000e040000000410000803f0000004000004040000080400000a0400000c0400000e040000000410000803f0000004000004040000080400000a0400000c0400000e04000000041"))))
     lane.arrays.append(VerifyArray(String("observed"), 0, _shape([Int64(24)]), verify_hex_bytes(String("9a99b9409a998940666646409a993940666626409a9939409a991940666626403333e340666666409a997940cdcc2c40666646409a9919403333334033331340cdcc9c40cdcc8c40000040409a9959400000204033333340cdcc2c409a991940"))))
     lane.arrays.append(VerifyArray(String("simulated"), 0, _shape([Int64(5), Int64(24)]), verify_hex_bytes(String("9a99c9403333734000006040666646403333334000002040666626409a9919406666a64033339340cdcc4c40333333409a993940cdcc2c403333134066662640cdccdc4033338340cdcc6c40cdcc4c40666626409a99394000002040000020400000b040cdcc9c4033335340cdcc2c400000404066662640cdcc2c4033331340cdccec409a9979409a99394033335340cdcc2c403333334066662640cdcc2c403333c3406666864066666640000040409a993940000020409a991940000020400000a040666696409a9959409a99394066662640cdcc2c4033333340666626403333d340cdcc6c40666646409a9959400000404066662640000020409a9919406666b640cdcc8c403333734033333340cdcc2c409a99394066662640000020400000e04000008040cdcc4c4066664640333333409a991940cdcc2c40666626409a99a9409a9999400000404033335340000020403333334033331340cdcc2c40cdcccc4066666640666666409a99394066664640cdcc2c406666264033331340cdccbc40000090403333534000004040666626406666264033333340000020409a99d9403333834000006040cdcc2c409a993940333333409a99194066662640cdccac409a9989409a997940cdcc4c40cdcc2c4000002040000020409a991940"))))
@@ -6637,10 +5055,8 @@ def _lane_444() raises -> VerifyLane:
 def _lane_445() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.pmx-npde-inverse.inverse-lloq"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("pharmacometrics.npde")
-    lane.keys.append(String("decorr_method"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("inverse")))
-    lane.keys.append(String("lloq"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, -0.6, String("")))
+    _kt(lane.keys, lane.values, String("decorr_method"), String("inverse"))
+    _kf(lane.keys, lane.values, String("lloq"), -0.6)
     lane.arrays.append(VerifyArray(String("observed"), 0, _shape([Int64(12)]), verify_hex_bytes(String("3d0ad73e52b89ebe9a99193ec3f528bf8fc2f5bd8fc2f5bec3f5683f5c8fc23e52b81e3fcdcc4cbd713d8a3e5c8f42be"))))
     lane.arrays.append(VerifyArray(String("simulated"), 0, _shape([Int64(8), Int64(12)]), verify_hex_bytes(String("52b89e3ecdcc4c3dae47e13eb81e05bf8fc235bfcdcc4cbe52b81e3fae47613fc3f5a83e8fc2f53d000080be0ad7a33dcdccccbeae4721bfcdccccbd713d8a3e48e1fa3e8fc2753d9a9919be5c8fc23e3d0a573ea4703d3fe17a943ecdcc0c3fc3f5283f8fc2f53ec3f5683fec51b8bd295c0f3ec3f5a8beb81e053f295c8f3dec51b83e6666e6becdcc4cbef6281cbf295c8fbeb81e05bf8fc2f53c3d0a573f5c8f023fd7a3303f9a9999becdcccc3d8fc2f5bd9a99193fe17a543f6666e63e8fc2f53d14aec73e8fc275bd85ebd13e0000803eae47213fec5138bfec51b8bee17a14bfec51383e0ad723bd0ad7a33ecdcc0cbfec5138bea470bdbeae47e1bd14aec7be295c8f3d3333733fe17a143f8fc2353f0ad723bfe17a94bed7a3f0be48e13a3fd7a3703f0000003fb81e853e0ad7a3bdb81e053e5c8f423e295c0fbec3f5a83ed7a3f03e6666263fae47613e0ad7233d295c8f3e7b142ebef628dcbe8fc2753db81e85be7b142ebff6281c3f85eb513fa470bd3eec51b83df628dc3e"))))
     lane.arrays.append(VerifyArray(String("ids"), 2, _shape([Int64(12)]), verify_hex_bytes(String("000000000000000000000000010000000100000001000000020000000200000002000000030000000300000003000000"))))
@@ -6650,12 +5066,9 @@ def _lane_445() raises -> VerifyLane:
 def _lane_446() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.fn-pharmadev-nca.linear-last-tmax"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("pharmadev.nca")
-    lane.keys.append(String("auc_method"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("linear")))
-    lane.keys.append(String("first_tmax"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String("")))
-    lane.keys.append(String("allow_tmax_in_half_life"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_BOOL, 1.0, String("")))
+    _kt(lane.keys, lane.values, String("auc_method"), String("linear"))
+    _kb(lane.keys, lane.values, String("first_tmax"), False)
+    _kb(lane.keys, lane.values, String("allow_tmax_in_half_life"), True)
     lane.arrays.append(VerifyArray(String("conc"), 0, _shape([Int64(20)]), verify_hex_bytes(String("00000000cdcc4c403333a3400000c040cdcc8c4066664640cdcc0c40cdcc8c3f295c0f3e000000000000004000008040000080400000c03f9a99193f0000803e000000000000803f0000003f00000000"))))
     lane.arrays.append(VerifyArray(String("time"), 0, _shape([Int64(20)]), verify_hex_bytes(String("000000000000003f0000803f00000040000080400000c04000000041000040410000c041000000000000803f0000004000004040000000410000404100008041000000000000803f0000004000008040"))))
     lane.arrays.append(VerifyArray(String("subject"), 3, _shape([Int64(20)]), verify_hex_bytes(String("01000000000000000100000000000000010000000000000001000000000000000100000000000000010000000000000001000000000000000100000000000000010000000000000002000000000000000200000000000000020000000000000002000000000000000200000000000000020000000000000002000000000000000300000000000000030000000000000003000000000000000300000000000000"))))
@@ -6666,12 +5079,9 @@ def _lane_446() raises -> VerifyLane:
 def _lane_447() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.fn-pharmadev-nca.iv-infusion"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("pharmadev.nca")
-    lane.keys.append(String("route"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("intravascular")))
-    lane.keys.append(String("auc_method"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("lin-log")))
-    lane.keys.append(String("min_hl_points"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(4), String("")))
+    _kt(lane.keys, lane.values, String("route"), String("intravascular"))
+    _kt(lane.keys, lane.values, String("auc_method"), String("lin-log"))
+    _ki(lane.keys, lane.values, String("min_hl_points"), 4)
     lane.arrays.append(VerifyArray(String("conc"), 0, _shape([Int64(20)]), verify_hex_bytes(String("00000000cdcc4c403333a3400000c040cdcc8c4066664640cdcc0c40cdcc8c3f295c0f3e000000000000004000008040000080400000c03f9a99193f0000803e000000000000803f0000003f00000000"))))
     lane.arrays.append(VerifyArray(String("time"), 0, _shape([Int64(20)]), verify_hex_bytes(String("000000000000003f0000803f00000040000080400000c04000000041000040410000c041000000000000803f0000004000004040000000410000404100008041000000000000803f0000004000008040"))))
     lane.arrays.append(VerifyArray(String("subject"), 3, _shape([Int64(20)]), verify_hex_bytes(String("01000000000000000100000000000000010000000000000001000000000000000100000000000000010000000000000001000000000000000100000000000000010000000000000002000000000000000200000000000000020000000000000002000000000000000200000000000000020000000000000002000000000000000300000000000000030000000000000003000000000000000300000000000000"))))
@@ -6683,10 +5093,8 @@ def _lane_447() raises -> VerifyLane:
 def _lane_448() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.fn-pharmadev-bioequivalence.paired"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("pharmadev.bioequivalence")
-    lane.keys.append(String("design"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("paired")))
-    lane.keys.append(String("alpha"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.025, String("")))
+    _kt(lane.keys, lane.values, String("design"), String("paired"))
+    _kf(lane.keys, lane.values, String("alpha"), 0.025)
     lane.arrays.append(VerifyArray(String("test"), 1, _shape([Int64(8), Int64(2)]), verify_hex_bytes(String("9a999999991958403333333333135c409a99999999b953400000000000706040cdcccccccc0c5a40cdcccccccc2c56403333333333735e409a9999999959514066666666664657406666666666665940666666666626614000000000002055403333333333b350409a99999999f95d40cdcccccccc6c5b403333333333d35740"))))
     lane.arrays.append(VerifyArray(String("reference"), 1, _shape([Int64(8), Int64(2)]), verify_hex_bytes(String("cdcccccccc4c59400000000000e05a4033333333335355409a99999999395f406666666666a658409a999999991957406666666666465d403333333333f352409a99999999d95840cdcccccccc0c584066666666661660409a9999999939564033333333331352406666666666665c403333333333335a40cdccccccccec5840"))))
     return lane^
@@ -6695,10 +5103,8 @@ def _lane_448() raises -> VerifyLane:
 def _lane_449() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.fn-pharmadev-bioequivalence.parallel"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("pharmadev.bioequivalence")
-    lane.keys.append(String("design"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("parallel")))
-    lane.keys.append(String("theta1"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.75, String("")))
+    _kt(lane.keys, lane.values, String("design"), String("parallel"))
+    _kf(lane.keys, lane.values, String("theta1"), 0.75)
     lane.arrays.append(VerifyArray(String("test"), 1, _shape([Int64(8), Int64(2)]), verify_hex_bytes(String("9a999999991958403333333333135c409a99999999b953400000000000706040cdcccccccc0c5a40cdcccccccc2c56403333333333735e409a9999999959514066666666664657406666666666665940666666666626614000000000002055403333333333b350409a99999999f95d40cdcccccccc6c5b403333333333d35740"))))
     lane.arrays.append(VerifyArray(String("reference"), 1, _shape([Int64(6), Int64(2)]), verify_hex_bytes(String("cdcccccccc4c59400000000000e05a4033333333335355409a99999999395f406666666666a658409a999999991957406666666666465d403333333333f352409a99999999d95840cdcccccccc0c584066666666661660409a99999999395640"))))
     return lane^
@@ -6717,8 +5123,7 @@ def _lane_450() raises -> VerifyLane:
 def _lane_451() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.fn-pharmadev-drm.ll5-start"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("pharmadev.drm")
-    lane.keys.append(String("fct"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("LL.5")))
+    _kt(lane.keys, lane.values, String("fct"), String("LL.5"))
     lane.arrays.append(VerifyArray(String("dose"), 0, _shape([Int64(8)]), verify_hex_bytes(String("00000000cdcccc3d9a99993e0000803f00004040000020410000f0410000c842"))))
     lane.arrays.append(VerifyArray(String("response"), 0, _shape([Int64(8)]), verify_hex_bytes(String("9a99c9420ad7c342ec51bd4233b39e429a995342a470b741713d324148e1c240"))))
     lane.arrays.append(VerifyArray(String("start"), 0, _shape([Int64(5)]), verify_hex_bytes(String("0000803f0000a0400000c842000040400000803f"))))
@@ -6728,8 +5133,7 @@ def _lane_451() raises -> VerifyLane:
 def _lane_452() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.fn-pharmadev-drm.emax"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("pharmadev.drm")
-    lane.keys.append(String("fct"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("emax")))
+    _kt(lane.keys, lane.values, String("fct"), String("emax"))
     lane.arrays.append(VerifyArray(String("dose"), 0, _shape([Int64(7)]), verify_hex_bytes(String("000000000000003f0000803f00000040000080400000004100008041"))))
     lane.arrays.append(VerifyArray(String("response"), 0, _shape([Int64(7)]), verify_hex_bytes(String("713d8a3fcdcc3c40b29d8b407b14be40be9ff64014ae0f4125061f41"))))
     return lane^
@@ -6738,8 +5142,7 @@ def _lane_452() raises -> VerifyLane:
 def _lane_453() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.fn-pharmadev-drm.sigemax"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("pharmadev.drm")
-    lane.keys.append(String("fct"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("sigEmax")))
+    _kt(lane.keys, lane.values, String("fct"), String("sigEmax"))
     lane.arrays.append(VerifyArray(String("dose"), 0, _shape([Int64(7)]), verify_hex_bytes(String("000000000000803f0000004000008040000000410000804100000042"))))
     lane.arrays.append(VerifyArray(String("response"), 0, _shape([Int64(7)]), verify_hex_bytes(String("0ad7233e96432b3f7f6a344085ebf5405a646741b0729141e7fb9c41"))))
     return lane^
@@ -6748,12 +5151,9 @@ def _lane_453() raises -> VerifyLane:
 def _lane_454() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.fn-pharmadev-pbpk.bdf-saturable"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("pharmadev.pbpk_simulate")
-    lane.keys.append(String("rtol"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.0001, String("")))
-    lane.keys.append(String("atol"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 1e-07, String("")))
-    lane.keys.append(String("ss_rtol"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.001, String("")))
+    _kf(lane.keys, lane.values, String("rtol"), 0.0001)
+    _kf(lane.keys, lane.values, String("atol"), 1e-07)
+    _kf(lane.keys, lane.values, String("ss_rtol"), 0.001)
     lane.arrays.append(VerifyArray(String("time"), 0, _shape([Int64(12)]), verify_hex_bytes(String("000000000000803e000000400000204000000041000000000000803f000050410000f041000000000000404000003041"))))
     lane.arrays.append(VerifyArray(String("amt"), 0, _shape([Int64(12)]), verify_hex_bytes(String("0000c8420000000000004842000000000000000000004843000000000000000000000000000048430000000000000000"))))
     lane.arrays.append(VerifyArray(String("id"), 3, _shape([Int64(12)]), verify_hex_bytes(String("010000000000000001000000000000000100000000000000010000000000000001000000000000000200000000000000020000000000000002000000000000000200000000000000030000000000000003000000000000000300000000000000"))))
@@ -6778,10 +5178,8 @@ def _lane_454() raises -> VerifyLane:
 def _lane_455() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.fn-pharmadev-pbpk.expm-linear"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("pharmadev.pbpk_simulate")
-    lane.keys.append(String("method"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("expm")))
-    lane.keys.append(String("ss_rtol"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.001, String("")))
+    _kt(lane.keys, lane.values, String("method"), String("expm"))
+    _kf(lane.keys, lane.values, String("ss_rtol"), 0.001)
     lane.arrays.append(VerifyArray(String("time"), 0, _shape([Int64(12)]), verify_hex_bytes(String("000000000000803e000000400000204000000041000000000000803f000050410000f041000000000000404000003041"))))
     lane.arrays.append(VerifyArray(String("amt"), 0, _shape([Int64(12)]), verify_hex_bytes(String("0000c8420000000000004842000000000000000000004843000000000000000000000000000048430000000000000000"))))
     lane.arrays.append(VerifyArray(String("id"), 3, _shape([Int64(12)]), verify_hex_bytes(String("010000000000000001000000000000000100000000000000010000000000000001000000000000000200000000000000020000000000000002000000000000000200000000000000030000000000000003000000000000000300000000000000"))))
@@ -6801,8 +5199,7 @@ def _lane_455() raises -> VerifyLane:
 def _lane_456() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.fn-pharmadev-pbpk.rk45-first"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("pharmadev.pbpk_simulate")
-    lane.keys.append(String("method"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("RK45")))
+    _kt(lane.keys, lane.values, String("method"), String("RK45"))
     lane.arrays.append(VerifyArray(String("time"), 0, _shape([Int64(5)]), verify_hex_bytes(String("000000000000803e000000400000204000000041"))))
     lane.arrays.append(VerifyArray(String("amt"), 0, _shape([Int64(5)]), verify_hex_bytes(String("0000c84200000000000048420000000000000000"))))
     lane.arrays.append(VerifyArray(String("id"), 3, _shape([Int64(5)]), verify_hex_bytes(String("01000000000000000100000000000000010000000000000001000000000000000100000000000000"))))
@@ -6836,8 +5233,7 @@ def _lane_458() raises -> VerifyLane:
 def _lane_459() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.fn-portfolio-qp.utility-scenarios"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("portfolio.mean_variance")
-    lane.keys.append(String("risk_aversion"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 3.0, String("")))
+    _kf(lane.keys, lane.values, String("risk_aversion"), 3.0)
     lane.arrays.append(VerifyArray(String("mu"), 1, _shape([Int64(3), Int64(5)]), verify_hex_bytes(String("7b14ae47e17ab43fb81e85eb51b8ae3fb81e85eb51b8be3f9a9999999999a93f0ad7a3703d0ab73f295c8fc2f528bc3f7b14ae47e17aa43fec51b81e85ebb13fb81e85eb51b8ae3fa4703d0ad7a3c03f9a9999999999a93f0ad7a3703d0ab73f9a9999999999b93fb81e85eb51b89e3fec51b81e85ebb13f"))))
     lane.arrays.append(VerifyArray(String("cov"), 1, _shape([Int64(5), Int64(5)]), verify_hex_bytes(String("0ad7a3703d0ab73ffa7e6abc7493883ffa7e6abc7493783ffca9f1d24d6270bf7b14ae47e17a843ffa7e6abc7493883fb81e85eb51b8ae3ffca9f1d24d62803f7b14ae47e17a743ffa7e6abc749368bffa7e6abc7493783ffca9f1d24d62803fb81e85eb51b8be3fba490c022b87863f79e9263108ac7c3ffca9f1d24d6270bf7b14ae47e17a743fba490c022b87863f9a9999999999a93ffca9f1d24d62703f7b14ae47e17a843ffa7e6abc749368bf79e9263108ac7c3ffca9f1d24d62703f7b14ae47e17ab43f"))))
     lane.arrays.append(VerifyArray(String("weight_bounds_lower"), 1, List[Int64](), verify_hex_bytes(String("00000000000024c0"))))
@@ -6857,8 +5253,7 @@ def _lane_460() raises -> VerifyLane:
 def _lane_461() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.fn-portfolio-qp.sharpe-scenarios"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("portfolio.max_sharpe")
-    lane.keys.append(String("risk_free_rate"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.02, String("")))
+    _kf(lane.keys, lane.values, String("risk_free_rate"), 0.02)
     lane.arrays.append(VerifyArray(String("mu"), 1, _shape([Int64(3), Int64(5)]), verify_hex_bytes(String("7b14ae47e17ab43fb81e85eb51b8ae3fb81e85eb51b8be3f9a9999999999a93f0ad7a3703d0ab73f295c8fc2f528bc3f7b14ae47e17aa43fec51b81e85ebb13fb81e85eb51b8ae3fa4703d0ad7a3c03f9a9999999999a93f0ad7a3703d0ab73f9a9999999999b93fb81e85eb51b89e3fec51b81e85ebb13f"))))
     lane.arrays.append(VerifyArray(String("cov"), 1, _shape([Int64(5), Int64(5)]), verify_hex_bytes(String("0ad7a3703d0ab73ffa7e6abc7493883ffa7e6abc7493783ffca9f1d24d6270bf7b14ae47e17a843ffa7e6abc7493883fb81e85eb51b8ae3ffca9f1d24d62803f7b14ae47e17a743ffa7e6abc749368bffa7e6abc7493783ffca9f1d24d62803fb81e85eb51b8be3fba490c022b87863f79e9263108ac7c3ffca9f1d24d6270bf7b14ae47e17a743fba490c022b87863f9a9999999999a93ffca9f1d24d62703f7b14ae47e17a843ffa7e6abc749368bf79e9263108ac7c3ffca9f1d24d62703f7b14ae47e17ab43f"))))
     return lane^
@@ -6867,8 +5262,7 @@ def _lane_461() raises -> VerifyLane:
 def _lane_462() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.fn-portfolio-qp.sharpe-box-budget"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("portfolio.max_sharpe")
-    lane.keys.append(String("budget"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 2.0, String("")))
+    _kf(lane.keys, lane.values, String("budget"), 2.0)
     lane.arrays.append(VerifyArray(String("mu"), 1, _shape([Int64(2), Int64(5)]), verify_hex_bytes(String("7b14ae47e17ab43fb81e85eb51b8ae3fb81e85eb51b8be3f9a9999999999a93f0ad7a3703d0ab73f295c8fc2f528bc3f7b14ae47e17aa43fec51b81e85ebb13fb81e85eb51b8ae3fa4703d0ad7a3c03f"))))
     lane.arrays.append(VerifyArray(String("cov"), 1, _shape([Int64(5), Int64(5)]), verify_hex_bytes(String("0ad7a3703d0ab73ffa7e6abc7493883ffa7e6abc7493783ffca9f1d24d6270bf7b14ae47e17a843ffa7e6abc7493883fb81e85eb51b8ae3ffca9f1d24d62803f7b14ae47e17a743ffa7e6abc749368bffa7e6abc7493783ffca9f1d24d62803fb81e85eb51b8be3fba490c022b87863f79e9263108ac7c3ffca9f1d24d6270bf7b14ae47e17a743fba490c022b87863f9a9999999999a93ffca9f1d24d62703f7b14ae47e17a843ffa7e6abc749368bf79e9263108ac7c3ffca9f1d24d62703f7b14ae47e17ab43f"))))
     lane.arrays.append(VerifyArray(String("weight_bounds_lower"), 1, List[Int64](), verify_hex_bytes(String("9a9999999999a93f"))))
@@ -6906,8 +5300,7 @@ def _lane_465() raises -> VerifyLane:
 def _lane_466() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.fn-portfolio-qp.limit"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("portfolio.min_variance")
-    lane.keys.append(String("max_iter"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(30), String("")))
+    _ki(lane.keys, lane.values, String("max_iter"), 30)
     lane.arrays.append(VerifyArray(String("cov"), 1, _shape([Int64(5), Int64(5)]), verify_hex_bytes(String("0ad7a3703d0ab73ffa7e6abc7493883ffa7e6abc7493783ffca9f1d24d6270bf7b14ae47e17a843ffa7e6abc7493883fb81e85eb51b8ae3ffca9f1d24d62803f7b14ae47e17a743ffa7e6abc749368bffa7e6abc7493783ffca9f1d24d62803fb81e85eb51b8be3fba490c022b87863f79e9263108ac7c3ffca9f1d24d6270bf7b14ae47e17a743fba490c022b87863f9a9999999999a93ffca9f1d24d62703f7b14ae47e17a843ffa7e6abc749368bf79e9263108ac7c3ffca9f1d24d62703f7b14ae47e17ab43f"))))
     return lane^
 
@@ -6915,8 +5308,7 @@ def _lane_466() raises -> VerifyLane:
 def _lane_467() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.fn-portfolio-risk-parity.equal-mu"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("portfolio.risk_parity")
-    lane.keys.append(String("risk_free_rate"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.01, String("")))
+    _kf(lane.keys, lane.values, String("risk_free_rate"), 0.01)
     lane.arrays.append(VerifyArray(String("cov"), 1, _shape([Int64(5), Int64(5)]), verify_hex_bytes(String("0ad7a3703d0ab73ffa7e6abc7493883ffa7e6abc7493783ffca9f1d24d6270bf7b14ae47e17a843ffa7e6abc7493883fb81e85eb51b8ae3ffca9f1d24d62803f7b14ae47e17a743ffa7e6abc749368bffa7e6abc7493783ffca9f1d24d62803fb81e85eb51b8be3fba490c022b87863f79e9263108ac7c3ffca9f1d24d6270bf7b14ae47e17a743fba490c022b87863f9a9999999999a93ffca9f1d24d62703f7b14ae47e17a843ffa7e6abc749368bf79e9263108ac7c3ffca9f1d24d62703f7b14ae47e17ab43f"))))
     lane.arrays.append(VerifyArray(String("mu"), 1, _shape([Int64(5)]), verify_hex_bytes(String("7b14ae47e17ab43fb81e85eb51b8ae3fb81e85eb51b8be3f9a9999999999a93f0ad7a3703d0ab73f"))))
     return lane^
@@ -6948,8 +5340,7 @@ def _lane_470() raises -> VerifyLane:
 def _lane_471() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.fn-portfolio-risk-parity.limit"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("portfolio.risk_parity")
-    lane.keys.append(String("max_iter"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
+    _ki(lane.keys, lane.values, String("max_iter"), 3)
     lane.arrays.append(VerifyArray(String("cov"), 1, _shape([Int64(5), Int64(5)]), verify_hex_bytes(String("0ad7a3703d0ab73ffa7e6abc7493883ffa7e6abc7493783ffca9f1d24d6270bf7b14ae47e17a843ffa7e6abc7493883fb81e85eb51b8ae3ffca9f1d24d62803f7b14ae47e17a743ffa7e6abc749368bffa7e6abc7493783ffca9f1d24d62803fb81e85eb51b8be3fba490c022b87863f79e9263108ac7c3ffca9f1d24d6270bf7b14ae47e17a743fba490c022b87863f9a9999999999a93ffca9f1d24d62703f7b14ae47e17a843ffa7e6abc749368bf79e9263108ac7c3ffca9f1d24d62703f7b14ae47e17ab43f"))))
     return lane^
 

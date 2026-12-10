@@ -17,6 +17,7 @@ from core.verify_types import (
     VerifyLane, VerifyArray, VerifyFixture, verify_hex_bytes, VERIFY_KIND_ESTIMATOR, VERIFY_KIND_FUNCTION,
     VerifyRef, VerifyMake, VerifyGrid, VerifyCall,
 )
+from core.verify_types import _kv, _ki, _kf, _kb, _kt, _kn, _kc
 # lane integ2 (lm1b W-V1): a BYTES value from its hex texts
 from core.schema_bytes_value import schema_bytes_value_hex
 from core.split_verify import verify_ask_at
@@ -95,48 +96,36 @@ def _tree_value(exact: List[Int64], numbers: List[Float64], texts: List[String])
 
 
 def _lane_0() raises -> VerifyLane:
-    var lane = VerifyLane(String("LinearDiscriminantAnalysis"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("LinearDiscriminantAnalysis"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_1() raises -> VerifyLane:
-    var lane = VerifyLane(String("QuadraticDiscriminantAnalysis"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 1
-    lane.fit_form = 0
+    var lane = VerifyLane(String("QuadraticDiscriminantAnalysis"), VERIFY_KIND_ESTIMATOR, String(""), False, 1, 0)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_2() raises -> VerifyLane:
-    var lane = VerifyLane(String("GaussianProcessRegressor"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("GaussianProcessRegressor"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_3() raises -> VerifyLane:
-    var lane = VerifyLane(String("GaussianProcessClassifier"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("GaussianProcessClassifier"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_4() raises -> VerifyLane:
-    var lane = VerifyLane(String("ConstantKernel"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("ConstantKernel"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     var make_0 = VerifyMake(String("ConstantKernel"))
-    make_0.keys.append(String("constant_value"))
-    make_0.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 2.0, String("")))
+    _kf(make_0.keys, make_0.values, String("constant_value"), 2.0)
     lane.makes.append(make_0^)
     var make_1 = VerifyMake(String("WhiteKernel"))
-    make_1.keys.append(String("noise_level"))
-    make_1.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.5, String("")))
+    _kf(make_1.keys, make_1.values, String("noise_level"), 0.5)
     lane.makes.append(make_1^)
     var make_2 = VerifyMake(String("Sum"))
     make_2.refs.append(VerifyRef(String("k1"), False, _ints([0]), List[String]()))
@@ -148,12 +137,9 @@ def _lane_4() raises -> VerifyLane:
 
 
 def _lane_5() raises -> VerifyLane:
-    var lane = VerifyLane(String("WhiteKernel"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("WhiteKernel"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     var make_0 = VerifyMake(String("WhiteKernel"))
-    make_0.keys.append(String("noise_level"))
-    make_0.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.5, String("")))
+    _kf(make_0.keys, make_0.values, String("noise_level"), 0.5)
     lane.makes.append(make_0^)
     lane.estimator = String("GaussianProcessRegressor")
     lane.refs.append(VerifyRef(String("kernel"), False, _ints([0]), List[String]()))
@@ -161,12 +147,9 @@ def _lane_5() raises -> VerifyLane:
 
 
 def _lane_6() raises -> VerifyLane:
-    var lane = VerifyLane(String("RBF"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("RBF"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     var make_0 = VerifyMake(String("RBF"))
-    make_0.keys.append(String("length_scale"))
-    make_0.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 1.5, String("")))
+    _kf(make_0.keys, make_0.values, String("length_scale"), 1.5)
     lane.makes.append(make_0^)
     lane.estimator = String("GaussianProcessRegressor")
     lane.refs.append(VerifyRef(String("kernel"), False, _ints([0]), List[String]()))
@@ -174,14 +157,10 @@ def _lane_6() raises -> VerifyLane:
 
 
 def _lane_7() raises -> VerifyLane:
-    var lane = VerifyLane(String("Matern"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("Matern"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     var make_0 = VerifyMake(String("Matern"))
-    make_0.keys.append(String("length_scale"))
-    make_0.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 1.5, String("")))
-    make_0.keys.append(String("nu"))
-    make_0.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 1.5, String("")))
+    _kf(make_0.keys, make_0.values, String("length_scale"), 1.5)
+    _kf(make_0.keys, make_0.values, String("nu"), 1.5)
     lane.makes.append(make_0^)
     lane.estimator = String("GaussianProcessRegressor")
     lane.refs.append(VerifyRef(String("kernel"), False, _ints([0]), List[String]()))
@@ -189,16 +168,12 @@ def _lane_7() raises -> VerifyLane:
 
 
 def _lane_8() raises -> VerifyLane:
-    var lane = VerifyLane(String("TanimotoKernel"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 1
-    lane.fit_form = 0
+    var lane = VerifyLane(String("TanimotoKernel"), VERIFY_KIND_ESTIMATOR, String(""), False, 1, 0)
     var make_0 = VerifyMake(String("TanimotoKernel"))
-    make_0.keys.append(String("variance"))
-    make_0.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 2.0, String("")))
+    _kf(make_0.keys, make_0.values, String("variance"), 2.0)
     lane.makes.append(make_0^)
     var make_1 = VerifyMake(String("WhiteKernel"))
-    make_1.keys.append(String("noise_level"))
-    make_1.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.5, String("")))
+    _kf(make_1.keys, make_1.values, String("noise_level"), 0.5)
     lane.makes.append(make_1^)
     var make_2 = VerifyMake(String("Sum"))
     make_2.refs.append(VerifyRef(String("k1"), False, _ints([0]), List[String]()))
@@ -210,16 +185,12 @@ def _lane_8() raises -> VerifyLane:
 
 
 def _lane_9() raises -> VerifyLane:
-    var lane = VerifyLane(String("MinMaxKernel"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 1
-    lane.fit_form = 0
+    var lane = VerifyLane(String("MinMaxKernel"), VERIFY_KIND_ESTIMATOR, String(""), False, 1, 0)
     var make_0 = VerifyMake(String("MinMaxKernel"))
-    make_0.keys.append(String("variance"))
-    make_0.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 2.0, String("")))
+    _kf(make_0.keys, make_0.values, String("variance"), 2.0)
     lane.makes.append(make_0^)
     var make_1 = VerifyMake(String("WhiteKernel"))
-    make_1.keys.append(String("noise_level"))
-    make_1.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.5, String("")))
+    _kf(make_1.keys, make_1.values, String("noise_level"), 0.5)
     lane.makes.append(make_1^)
     var make_2 = VerifyMake(String("Sum"))
     make_2.refs.append(VerifyRef(String("k1"), False, _ints([0]), List[String]()))
@@ -231,16 +202,12 @@ def _lane_9() raises -> VerifyLane:
 
 
 def _lane_10() raises -> VerifyLane:
-    var lane = VerifyLane(String("Sum"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("Sum"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     var make_0 = VerifyMake(String("RBF"))
-    make_0.keys.append(String("length_scale"))
-    make_0.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 1.5, String("")))
+    _kf(make_0.keys, make_0.values, String("length_scale"), 1.5)
     lane.makes.append(make_0^)
     var make_1 = VerifyMake(String("WhiteKernel"))
-    make_1.keys.append(String("noise_level"))
-    make_1.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.5, String("")))
+    _kf(make_1.keys, make_1.values, String("noise_level"), 0.5)
     lane.makes.append(make_1^)
     var make_2 = VerifyMake(String("Sum"))
     make_2.refs.append(VerifyRef(String("k1"), False, _ints([0]), List[String]()))
@@ -252,16 +219,12 @@ def _lane_10() raises -> VerifyLane:
 
 
 def _lane_11() raises -> VerifyLane:
-    var lane = VerifyLane(String("Product"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("Product"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     var make_0 = VerifyMake(String("ConstantKernel"))
-    make_0.keys.append(String("constant_value"))
-    make_0.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 2.0, String("")))
+    _kf(make_0.keys, make_0.values, String("constant_value"), 2.0)
     lane.makes.append(make_0^)
     var make_1 = VerifyMake(String("RBF"))
-    make_1.keys.append(String("length_scale"))
-    make_1.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 1.5, String("")))
+    _kf(make_1.keys, make_1.values, String("length_scale"), 1.5)
     lane.makes.append(make_1^)
     var make_2 = VerifyMake(String("Product"))
     make_2.refs.append(VerifyRef(String("k1"), False, _ints([0]), List[String]()))
@@ -273,64 +236,49 @@ def _lane_11() raises -> VerifyLane:
 
 
 def _lane_12() raises -> VerifyLane:
-    var lane = VerifyLane(String("GaussianNB"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("GaussianNB"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_13() raises -> VerifyLane:
-    var lane = VerifyLane(String("MultinomialNB"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 1
-    lane.fit_form = 0
+    var lane = VerifyLane(String("MultinomialNB"), VERIFY_KIND_ESTIMATOR, String(""), False, 1, 0)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_14() raises -> VerifyLane:
-    var lane = VerifyLane(String("BernoulliNB"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("BernoulliNB"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_15() raises -> VerifyLane:
-    var lane = VerifyLane(String("ComplementNB"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 1
-    lane.fit_form = 0
+    var lane = VerifyLane(String("ComplementNB"), VERIFY_KIND_ESTIMATOR, String(""), False, 1, 0)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_16() raises -> VerifyLane:
-    var lane = VerifyLane(String("CategoricalNB"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 1
-    lane.fit_form = 0
+    var lane = VerifyLane(String("CategoricalNB"), VERIFY_KIND_ESTIMATOR, String(""), False, 1, 0)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_17() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.gp"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.gp"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     var make_0 = VerifyMake(String("ConstantKernel"))
-    make_0.keys.append(String("constant_value"))
-    make_0.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 1.0, String("")))
+    _kf(make_0.keys, make_0.values, String("constant_value"), 1.0)
     lane.makes.append(make_0^)
     var make_1 = VerifyMake(String("RBF"))
-    make_1.keys.append(String("length_scale"))
-    make_1.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 1.0, String("")))
+    _kf(make_1.keys, make_1.values, String("length_scale"), 1.0)
     lane.makes.append(make_1^)
     var make_2 = VerifyMake(String("Product"))
     make_2.refs.append(VerifyRef(String("k1"), False, _ints([0]), List[String]()))
     make_2.refs.append(VerifyRef(String("k2"), False, _ints([1]), List[String]()))
     lane.makes.append(make_2^)
     var make_3 = VerifyMake(String("WhiteKernel"))
-    make_3.keys.append(String("noise_level"))
-    make_3.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.1, String("")))
+    _kf(make_3.keys, make_3.values, String("noise_level"), 0.1)
     lane.makes.append(make_3^)
     var make_4 = VerifyMake(String("Sum"))
     make_4.refs.append(VerifyRef(String("k1"), False, _ints([2]), List[String]()))
@@ -345,18 +293,13 @@ def _lane_17() raises -> VerifyLane:
 
 
 def _lane_18() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.gpc-multiclass"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.gpc-multiclass"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     var make_0 = VerifyMake(String("ConstantKernel"))
-    make_0.keys.append(String("constant_value"))
-    make_0.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 2.0, String("")))
+    _kf(make_0.keys, make_0.values, String("constant_value"), 2.0)
     lane.makes.append(make_0^)
     var make_1 = VerifyMake(String("Matern"))
-    make_1.keys.append(String("length_scale"))
-    make_1.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 1.0, String("")))
-    make_1.keys.append(String("nu"))
-    make_1.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 1.5, String("")))
+    _kf(make_1.keys, make_1.values, String("length_scale"), 1.0)
+    _kf(make_1.keys, make_1.values, String("nu"), 1.5)
     lane.makes.append(make_1^)
     var make_2 = VerifyMake(String("Product"))
     make_2.refs.append(VerifyRef(String("k1"), False, _ints([0]), List[String]()))
@@ -370,32 +313,26 @@ def _lane_18() raises -> VerifyLane:
 
 
 def _lane_19() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.gp-normalize-y"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 2
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.gp-normalize-y"), VERIFY_KIND_ESTIMATOR, String(""), False, 2, 0)
     var make_0 = VerifyMake(String("ConstantKernel"))
-    make_0.keys.append(String("constant_value"))
-    make_0.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 1.0, String("")))
+    _kf(make_0.keys, make_0.values, String("constant_value"), 1.0)
     lane.makes.append(make_0^)
     var make_1 = VerifyMake(String("RBF"))
-    make_1.keys.append(String("length_scale"))
-    make_1.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 1.0, String("")))
+    _kf(make_1.keys, make_1.values, String("length_scale"), 1.0)
     lane.makes.append(make_1^)
     var make_2 = VerifyMake(String("Product"))
     make_2.refs.append(VerifyRef(String("k1"), False, _ints([0]), List[String]()))
     make_2.refs.append(VerifyRef(String("k2"), False, _ints([1]), List[String]()))
     lane.makes.append(make_2^)
     var make_3 = VerifyMake(String("WhiteKernel"))
-    make_3.keys.append(String("noise_level"))
-    make_3.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.1, String("")))
+    _kf(make_3.keys, make_3.values, String("noise_level"), 0.1)
     lane.makes.append(make_3^)
     var make_4 = VerifyMake(String("Sum"))
     make_4.refs.append(VerifyRef(String("k1"), False, _ints([2]), List[String]()))
     make_4.refs.append(VerifyRef(String("k2"), False, _ints([3]), List[String]()))
     lane.makes.append(make_4^)
     lane.estimator = String("GaussianProcessRegressor")
-    lane.keys.append(String("normalize_y"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_BOOL, 1.0, String("")))
+    _kb(lane.keys, lane.values, String("normalize_y"), True)
     lane.refs.append(VerifyRef(String("kernel"), False, _ints([4]), List[String]()))
     lane.call_method = String("predict_std")
     lane.call_input = 1
@@ -404,24 +341,19 @@ def _lane_19() raises -> VerifyLane:
 
 
 def _lane_20() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.gp-score"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.gp-score"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     var make_0 = VerifyMake(String("ConstantKernel"))
-    make_0.keys.append(String("constant_value"))
-    make_0.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 1.0, String("")))
+    _kf(make_0.keys, make_0.values, String("constant_value"), 1.0)
     lane.makes.append(make_0^)
     var make_1 = VerifyMake(String("RBF"))
-    make_1.keys.append(String("length_scale"))
-    make_1.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 1.0, String("")))
+    _kf(make_1.keys, make_1.values, String("length_scale"), 1.0)
     lane.makes.append(make_1^)
     var make_2 = VerifyMake(String("Product"))
     make_2.refs.append(VerifyRef(String("k1"), False, _ints([0]), List[String]()))
     make_2.refs.append(VerifyRef(String("k2"), False, _ints([1]), List[String]()))
     lane.makes.append(make_2^)
     var make_3 = VerifyMake(String("WhiteKernel"))
-    make_3.keys.append(String("noise_level"))
-    make_3.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.1, String("")))
+    _kf(make_3.keys, make_3.values, String("noise_level"), 0.1)
     lane.makes.append(make_3^)
     var make_4 = VerifyMake(String("Sum"))
     make_4.refs.append(VerifyRef(String("k1"), False, _ints([2]), List[String]()))
@@ -435,16 +367,12 @@ def _lane_20() raises -> VerifyLane:
 
 
 def _lane_21() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.gpc-methods"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.gpc-methods"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     var make_0 = VerifyMake(String("ConstantKernel"))
-    make_0.keys.append(String("constant_value"))
-    make_0.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 1.0, String("")))
+    _kf(make_0.keys, make_0.values, String("constant_value"), 1.0)
     lane.makes.append(make_0^)
     var make_1 = VerifyMake(String("RBF"))
-    make_1.keys.append(String("length_scale"))
-    make_1.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 1.0, String("")))
+    _kf(make_1.keys, make_1.values, String("length_scale"), 1.0)
     lane.makes.append(make_1^)
     var make_2 = VerifyMake(String("Product"))
     make_2.refs.append(VerifyRef(String("k1"), False, _ints([0]), List[String]()))
@@ -458,16 +386,12 @@ def _lane_21() raises -> VerifyLane:
 
 
 def _lane_22() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.gpc-methods.latent"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.gpc-methods.latent"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     var make_0 = VerifyMake(String("ConstantKernel"))
-    make_0.keys.append(String("constant_value"))
-    make_0.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 1.0, String("")))
+    _kf(make_0.keys, make_0.values, String("constant_value"), 1.0)
     lane.makes.append(make_0^)
     var make_1 = VerifyMake(String("RBF"))
-    make_1.keys.append(String("length_scale"))
-    make_1.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 1.0, String("")))
+    _kf(make_1.keys, make_1.values, String("length_scale"), 1.0)
     lane.makes.append(make_1^)
     var make_2 = VerifyMake(String("Product"))
     make_2.refs.append(VerifyRef(String("k1"), False, _ints([0]), List[String]()))
@@ -482,16 +406,12 @@ def _lane_22() raises -> VerifyLane:
 
 
 def _lane_23() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.gpc-methods.lml"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.gpc-methods.lml"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     var make_0 = VerifyMake(String("ConstantKernel"))
-    make_0.keys.append(String("constant_value"))
-    make_0.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 1.0, String("")))
+    _kf(make_0.keys, make_0.values, String("constant_value"), 1.0)
     lane.makes.append(make_0^)
     var make_1 = VerifyMake(String("RBF"))
-    make_1.keys.append(String("length_scale"))
-    make_1.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 1.0, String("")))
+    _kf(make_1.keys, make_1.values, String("length_scale"), 1.0)
     lane.makes.append(make_1^)
     var make_2 = VerifyMake(String("Product"))
     make_2.refs.append(VerifyRef(String("k1"), False, _ints([0]), List[String]()))
@@ -505,9 +425,7 @@ def _lane_23() raises -> VerifyLane:
 
 
 def _lane_24() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-prep-lda-methods"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-prep-lda-methods"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("LinearDiscriminantAnalysis")
     lane.call_method = String("score")
     lane.call_input = 2
@@ -516,9 +434,7 @@ def _lane_24() raises -> VerifyLane:
 
 
 def _lane_25() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-prep-lda-methods.joint"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-prep-lda-methods.joint"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("LinearDiscriminantAnalysis")
     lane.call_method = String("predict_joint_log_proba")
     lane.call_input = 1
@@ -528,9 +444,7 @@ def _lane_25() raises -> VerifyLane:
 
 
 def _lane_26() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-prep-lda-methods.log_proba"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-prep-lda-methods.log_proba"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("LinearDiscriminantAnalysis")
     lane.call_method = String("predict_log_proba")
     lane.call_input = 1
@@ -540,12 +454,9 @@ def _lane_26() raises -> VerifyLane:
 
 
 def _lane_27() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-prep-qda-methods"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 1
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-prep-qda-methods"), VERIFY_KIND_ESTIMATOR, String(""), False, 1, 0)
     lane.estimator = String("QuadraticDiscriminantAnalysis")
-    lane.keys.append(String("reg_param"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.01, String("")))
+    _kf(lane.keys, lane.values, String("reg_param"), 0.01)
     lane.call_method = String("score")
     lane.call_input = 2
     lane.roundtrip = True
@@ -553,12 +464,9 @@ def _lane_27() raises -> VerifyLane:
 
 
 def _lane_28() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-prep-qda-methods.joint"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 1
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-prep-qda-methods.joint"), VERIFY_KIND_ESTIMATOR, String(""), False, 1, 0)
     lane.estimator = String("QuadraticDiscriminantAnalysis")
-    lane.keys.append(String("reg_param"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.01, String("")))
+    _kf(lane.keys, lane.values, String("reg_param"), 0.01)
     lane.call_method = String("predict_joint_log_proba")
     lane.call_input = 1
     lane.batch = True
@@ -567,12 +475,9 @@ def _lane_28() raises -> VerifyLane:
 
 
 def _lane_29() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-prep-qda-methods.log_proba"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 1
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-prep-qda-methods.log_proba"), VERIFY_KIND_ESTIMATOR, String(""), False, 1, 0)
     lane.estimator = String("QuadraticDiscriminantAnalysis")
-    lane.keys.append(String("reg_param"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.01, String("")))
+    _kf(lane.keys, lane.values, String("reg_param"), 0.01)
     lane.call_method = String("predict_log_proba")
     lane.call_input = 1
     lane.batch = True
@@ -581,9 +486,7 @@ def _lane_29() raises -> VerifyLane:
 
 
 def _lane_30() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-prep-gaussian-nb-methods"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-prep-gaussian-nb-methods"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("GaussianNB")
     lane.call_method = String("score")
     lane.call_input = 2
@@ -592,9 +495,7 @@ def _lane_30() raises -> VerifyLane:
 
 
 def _lane_31() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-prep-gaussian-nb-methods.joint"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-prep-gaussian-nb-methods.joint"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("GaussianNB")
     lane.call_method = String("predict_joint_log_proba")
     lane.call_input = 1
@@ -604,12 +505,9 @@ def _lane_31() raises -> VerifyLane:
 
 
 def _lane_32() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-prep-bernoulli-nb-methods"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-prep-bernoulli-nb-methods"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("BernoulliNB")
-    lane.keys.append(String("binarize"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.25, String("")))
+    _kf(lane.keys, lane.values, String("binarize"), 0.25)
     lane.call_method = String("score")
     lane.call_input = 2
     lane.roundtrip = True
@@ -617,12 +515,9 @@ def _lane_32() raises -> VerifyLane:
 
 
 def _lane_33() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-prep-bernoulli-nb-methods.joint"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-prep-bernoulli-nb-methods.joint"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("BernoulliNB")
-    lane.keys.append(String("binarize"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.25, String("")))
+    _kf(lane.keys, lane.values, String("binarize"), 0.25)
     lane.call_method = String("predict_joint_log_proba")
     lane.call_input = 1
     lane.batch = True
@@ -631,12 +526,9 @@ def _lane_33() raises -> VerifyLane:
 
 
 def _lane_34() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-prep-multinomial-nb-methods"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 1
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-prep-multinomial-nb-methods"), VERIFY_KIND_ESTIMATOR, String(""), False, 1, 0)
     lane.estimator = String("MultinomialNB")
-    lane.keys.append(String("alpha"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.5, String("")))
+    _kf(lane.keys, lane.values, String("alpha"), 0.5)
     lane.call_method = String("score")
     lane.call_input = 2
     lane.roundtrip = True
@@ -644,12 +536,9 @@ def _lane_34() raises -> VerifyLane:
 
 
 def _lane_35() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-prep-multinomial-nb-methods.joint"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 1
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-prep-multinomial-nb-methods.joint"), VERIFY_KIND_ESTIMATOR, String(""), False, 1, 0)
     lane.estimator = String("MultinomialNB")
-    lane.keys.append(String("alpha"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.5, String("")))
+    _kf(lane.keys, lane.values, String("alpha"), 0.5)
     lane.call_method = String("predict_joint_log_proba")
     lane.call_input = 1
     lane.batch = True
@@ -658,12 +547,9 @@ def _lane_35() raises -> VerifyLane:
 
 
 def _lane_36() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-prep-complement-nb-methods"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 1
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-prep-complement-nb-methods"), VERIFY_KIND_ESTIMATOR, String(""), False, 1, 0)
     lane.estimator = String("ComplementNB")
-    lane.keys.append(String("alpha"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.7, String("")))
+    _kf(lane.keys, lane.values, String("alpha"), 0.7)
     lane.call_method = String("score")
     lane.call_input = 2
     lane.roundtrip = True
@@ -671,12 +557,9 @@ def _lane_36() raises -> VerifyLane:
 
 
 def _lane_37() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-prep-complement-nb-methods.joint"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 1
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-prep-complement-nb-methods.joint"), VERIFY_KIND_ESTIMATOR, String(""), False, 1, 0)
     lane.estimator = String("ComplementNB")
-    lane.keys.append(String("alpha"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.7, String("")))
+    _kf(lane.keys, lane.values, String("alpha"), 0.7)
     lane.call_method = String("predict_joint_log_proba")
     lane.call_input = 1
     lane.batch = True
@@ -685,12 +568,9 @@ def _lane_37() raises -> VerifyLane:
 
 
 def _lane_38() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-prep-categorical-nb-methods"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 1
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-prep-categorical-nb-methods"), VERIFY_KIND_ESTIMATOR, String(""), False, 1, 0)
     lane.estimator = String("CategoricalNB")
-    lane.keys.append(String("alpha"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.5, String("")))
+    _kf(lane.keys, lane.values, String("alpha"), 0.5)
     lane.call_method = String("score")
     lane.call_input = 2
     lane.roundtrip = True
@@ -698,12 +578,9 @@ def _lane_38() raises -> VerifyLane:
 
 
 def _lane_39() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-prep-categorical-nb-methods.joint"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 1
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-prep-categorical-nb-methods.joint"), VERIFY_KIND_ESTIMATOR, String(""), False, 1, 0)
     lane.estimator = String("CategoricalNB")
-    lane.keys.append(String("alpha"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.5, String("")))
+    _kf(lane.keys, lane.values, String("alpha"), 0.5)
     lane.call_method = String("predict_joint_log_proba")
     lane.call_input = 1
     lane.batch = True
@@ -712,9 +589,7 @@ def _lane_39() raises -> VerifyLane:
 
 
 def _lane_40() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.lda-transform-zero-width"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.lda-transform-zero-width"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("LinearDiscriminantAnalysis")
     lane.call_method = String("transform")
     lane.call_input = 1
@@ -724,24 +599,19 @@ def _lane_40() raises -> VerifyLane:
 
 
 def _lane_41() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.gp-lml-theta"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.gp-lml-theta"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     var make_0 = VerifyMake(String("ConstantKernel"))
-    make_0.keys.append(String("constant_value"))
-    make_0.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 1.0, String("")))
+    _kf(make_0.keys, make_0.values, String("constant_value"), 1.0)
     lane.makes.append(make_0^)
     var make_1 = VerifyMake(String("RBF"))
-    make_1.keys.append(String("length_scale"))
-    make_1.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 1.0, String("")))
+    _kf(make_1.keys, make_1.values, String("length_scale"), 1.0)
     lane.makes.append(make_1^)
     var make_2 = VerifyMake(String("Product"))
     make_2.refs.append(VerifyRef(String("k1"), False, _ints([0]), List[String]()))
     make_2.refs.append(VerifyRef(String("k2"), False, _ints([1]), List[String]()))
     lane.makes.append(make_2^)
     var make_3 = VerifyMake(String("WhiteKernel"))
-    make_3.keys.append(String("noise_level"))
-    make_3.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.1, String("")))
+    _kf(make_3.keys, make_3.values, String("noise_level"), 0.1)
     lane.makes.append(make_3^)
     var make_4 = VerifyMake(String("Sum"))
     make_4.refs.append(VerifyRef(String("k1"), False, _ints([2]), List[String]()))
@@ -751,20 +621,15 @@ def _lane_41() raises -> VerifyLane:
     lane.refs.append(VerifyRef(String("kernel"), False, _ints([4]), List[String]()))
     lane.call_method = String("log_marginal_likelihood")
     lane.call_input = 0
-    lane.call_keys.append(String("theta"))
-    lane.call_values.append(SchemaValue(_f64([0.25, 0.25, -2.0])))
-    lane.call_keys.append(String("eval_gradient"))
-    lane.call_values.append(SchemaValue(SCHEMA_VALUE_BOOL, 1.0, String("")))
+    _kv(lane.call_keys, lane.call_values, String("theta"), SchemaValue(_f64([0.25, 0.25, -2.0])))
+    _kb(lane.call_keys, lane.call_values, String("eval_gradient"), True)
     return lane^
 
 
 def _lane_42() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.gp-fingerprint"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 1
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.gp-fingerprint"), VERIFY_KIND_ESTIMATOR, String(""), False, 1, 0)
     var make_0 = VerifyMake(String("TanimotoKernel"))
-    make_0.keys.append(String("variance"))
-    make_0.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 2.0, String("")))
+    _kf(make_0.keys, make_0.values, String("variance"), 2.0)
     lane.makes.append(make_0^)
     lane.estimator = String("GaussianProcessClassifier")
     lane.refs.append(VerifyRef(String("kernel"), False, _ints([0]), List[String]()))
@@ -775,70 +640,50 @@ def _lane_42() raises -> VerifyLane:
 
 
 def _lane_43() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-prep-multinomial-nb"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 1
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-prep-multinomial-nb"), VERIFY_KIND_ESTIMATOR, String(""), False, 1, 0)
     lane.estimator = String("MultinomialNB")
-    lane.keys.append(String("alpha"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.5, String("")))
+    _kf(lane.keys, lane.values, String("alpha"), 0.5)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_44() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-prep-bernoulli-nb"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-prep-bernoulli-nb"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("BernoulliNB")
-    lane.keys.append(String("binarize"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.25, String("")))
+    _kf(lane.keys, lane.values, String("binarize"), 0.25)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_45() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-prep-qda"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 1
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-prep-qda"), VERIFY_KIND_ESTIMATOR, String(""), False, 1, 0)
     lane.estimator = String("QuadraticDiscriminantAnalysis")
-    lane.keys.append(String("reg_param"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.01, String("")))
+    _kf(lane.keys, lane.values, String("reg_param"), 0.01)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_46() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-prep-da-solvers"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-prep-da-solvers"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("LinearDiscriminantAnalysis")
-    lane.keys.append(String("solver"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("eigen")))
-    lane.keys.append(String("shrinkage"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.25, String("")))
+    _kt(lane.keys, lane.values, String("solver"), String("eigen"))
+    _kf(lane.keys, lane.values, String("shrinkage"), 0.25)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_47() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-prep-da-solvers.lsqr_auto"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-prep-da-solvers.lsqr_auto"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("LinearDiscriminantAnalysis")
-    lane.keys.append(String("solver"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("lsqr")))
-    lane.keys.append(String("shrinkage"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("auto")))
-    lane.keys.append(String("store_covariance"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_BOOL, 1.0, String("")))
+    _kt(lane.keys, lane.values, String("solver"), String("lsqr"))
+    _kt(lane.keys, lane.values, String("shrinkage"), String("auto"))
+    _kb(lane.keys, lane.values, String("store_covariance"), True)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_48() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-prep-nb-weights"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-prep-nb-weights"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("GaussianNB")
     lane.fit_method = String("")
     var call_0 = VerifyCall(String("fit"))
@@ -856,66 +701,48 @@ def _lane_48() raises -> VerifyLane:
 
 
 def _lane_49() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-prep-nb-weights.categorical"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 1
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-prep-nb-weights.categorical"), VERIFY_KIND_ESTIMATOR, String(""), False, 1, 0)
     lane.estimator = String("CategoricalNB")
-    lane.keys.append(String("min_categories"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(7), String("")))
+    _ki(lane.keys, lane.values, String("min_categories"), 7)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_50() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-prep-complement-nb"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 1
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-prep-complement-nb"), VERIFY_KIND_ESTIMATOR, String(""), False, 1, 0)
     lane.estimator = String("ComplementNB")
-    lane.keys.append(String("alpha"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.7, String("")))
-    lane.keys.append(String("norm"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_BOOL, 1.0, String("")))
+    _kf(lane.keys, lane.values, String("alpha"), 0.7)
+    _kb(lane.keys, lane.values, String("norm"), True)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_51() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-prep-categorical-nb"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 1
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-prep-categorical-nb"), VERIFY_KIND_ESTIMATOR, String(""), False, 1, 0)
     lane.estimator = String("CategoricalNB")
-    lane.keys.append(String("alpha"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.5, String("")))
+    _kf(lane.keys, lane.values, String("alpha"), 0.5)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_52() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-prep-priors"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-prep-priors"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("LinearDiscriminantAnalysis")
-    lane.keys.append(String("priors"))
-    lane.values.append(SchemaValue(_f64([0.25, 0.75])))
+    _kv(lane.keys, lane.values, String("priors"), SchemaValue(_f64([0.25, 0.75])))
     lane.roundtrip = True
     return lane^
 
 
 def _lane_53() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-prep-priors.gaussian_nb"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-prep-priors.gaussian_nb"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("GaussianNB")
-    lane.keys.append(String("priors"))
-    lane.values.append(SchemaValue(_f64([0.2, 0.8])))
+    _kv(lane.keys, lane.values, String("priors"), SchemaValue(_f64([0.2, 0.8])))
     lane.roundtrip = True
     return lane^
 
 
 def _lane_54() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-prep-nb-partial"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-prep-nb-partial"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("GaussianNB")
     lane.fit_method = String("")
     var call_0 = VerifyCall(String("partial_fit"))
@@ -938,24 +765,19 @@ def _lane_54() raises -> VerifyLane:
 
 
 def _lane_55() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-neighbors-gp-cov"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-neighbors-gp-cov"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     var make_0 = VerifyMake(String("ConstantKernel"))
-    make_0.keys.append(String("constant_value"))
-    make_0.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 1.0, String("")))
+    _kf(make_0.keys, make_0.values, String("constant_value"), 1.0)
     lane.makes.append(make_0^)
     var make_1 = VerifyMake(String("RBF"))
-    make_1.keys.append(String("length_scale"))
-    make_1.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 1.0, String("")))
+    _kf(make_1.keys, make_1.values, String("length_scale"), 1.0)
     lane.makes.append(make_1^)
     var make_2 = VerifyMake(String("Product"))
     make_2.refs.append(VerifyRef(String("k1"), False, _ints([0]), List[String]()))
     make_2.refs.append(VerifyRef(String("k2"), False, _ints([1]), List[String]()))
     lane.makes.append(make_2^)
     var make_3 = VerifyMake(String("WhiteKernel"))
-    make_3.keys.append(String("noise_level"))
-    make_3.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.1, String("")))
+    _kf(make_3.keys, make_3.values, String("noise_level"), 0.1)
     lane.makes.append(make_3^)
     var make_4 = VerifyMake(String("Sum"))
     make_4.refs.append(VerifyRef(String("k1"), False, _ints([2]), List[String]()))
@@ -969,32 +791,26 @@ def _lane_55() raises -> VerifyLane:
 
 
 def _lane_56() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-neighbors-gp-cov.fixed"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 2
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-neighbors-gp-cov.fixed"), VERIFY_KIND_ESTIMATOR, String(""), False, 2, 0)
     var make_0 = VerifyMake(String("ConstantKernel"))
-    make_0.keys.append(String("constant_value"))
-    make_0.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 4.0, String("")))
+    _kf(make_0.keys, make_0.values, String("constant_value"), 4.0)
     lane.makes.append(make_0^)
     var make_1 = VerifyMake(String("RBF"))
-    make_1.keys.append(String("length_scale"))
-    make_1.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.5, String("")))
+    _kf(make_1.keys, make_1.values, String("length_scale"), 0.5)
     lane.makes.append(make_1^)
     var make_2 = VerifyMake(String("Product"))
     make_2.refs.append(VerifyRef(String("k1"), False, _ints([0]), List[String]()))
     make_2.refs.append(VerifyRef(String("k2"), False, _ints([1]), List[String]()))
     lane.makes.append(make_2^)
     var make_3 = VerifyMake(String("WhiteKernel"))
-    make_3.keys.append(String("noise_level"))
-    make_3.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.05, String("")))
+    _kf(make_3.keys, make_3.values, String("noise_level"), 0.05)
     lane.makes.append(make_3^)
     var make_4 = VerifyMake(String("Sum"))
     make_4.refs.append(VerifyRef(String("k1"), False, _ints([2]), List[String]()))
     make_4.refs.append(VerifyRef(String("k2"), False, _ints([3]), List[String]()))
     lane.makes.append(make_4^)
     lane.estimator = String("GaussianProcessRegressor")
-    lane.keys.append(String("optimizer"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_NONE, 0.0, String("")))
+    _kn(lane.keys, lane.values, String("optimizer"))
     lane.refs.append(VerifyRef(String("kernel"), False, _ints([4]), List[String]()))
     lane.call_method = String("predict_cov")
     lane.call_input = 1
@@ -1002,20 +818,15 @@ def _lane_56() raises -> VerifyLane:
 
 
 def _lane_57() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.api.QuadraticDiscriminantAnalysis.reg_param"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 1
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.api.QuadraticDiscriminantAnalysis.reg_param"), VERIFY_KIND_ESTIMATOR, String(""), False, 1, 0)
     lane.estimator = String("QuadraticDiscriminantAnalysis")
-    lane.keys.append(String("reg_param"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.5, String("")))
+    _kf(lane.keys, lane.values, String("reg_param"), 0.5)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_58() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.api.GaussianProcessClassifier.latent_mean_and_variance"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.api.GaussianProcessClassifier.latent_mean_and_variance"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("GaussianProcessClassifier")
     lane.call_method = String("latent_mean_and_variance")
     lane.call_input = 1
@@ -1025,9 +836,7 @@ def _lane_58() raises -> VerifyLane:
 
 
 def _lane_59() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.api.GaussianProcessClassifier.log_marginal_likelihood"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.api.GaussianProcessClassifier.log_marginal_likelihood"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("GaussianProcessClassifier")
     lane.call_method = String("log_marginal_likelihood")
     lane.call_input = 0
@@ -1036,9 +845,7 @@ def _lane_59() raises -> VerifyLane:
 
 
 def _lane_60() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.api.GaussianNB.predict_joint_log_proba"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.api.GaussianNB.predict_joint_log_proba"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("GaussianNB")
     lane.call_method = String("predict_joint_log_proba")
     lane.call_input = 1
@@ -1048,9 +855,7 @@ def _lane_60() raises -> VerifyLane:
 
 
 def _lane_61() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.api.MultinomialNB.predict_joint_log_proba"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 1
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.api.MultinomialNB.predict_joint_log_proba"), VERIFY_KIND_ESTIMATOR, String(""), False, 1, 0)
     lane.estimator = String("MultinomialNB")
     lane.call_method = String("predict_joint_log_proba")
     lane.call_input = 1
@@ -1060,9 +865,7 @@ def _lane_61() raises -> VerifyLane:
 
 
 def _lane_62() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.api.BernoulliNB.predict_joint_log_proba"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.api.BernoulliNB.predict_joint_log_proba"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("BernoulliNB")
     lane.call_method = String("predict_joint_log_proba")
     lane.call_input = 1
@@ -1072,9 +875,7 @@ def _lane_62() raises -> VerifyLane:
 
 
 def _lane_63() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.api.ComplementNB.predict_joint_log_proba"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 1
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.api.ComplementNB.predict_joint_log_proba"), VERIFY_KIND_ESTIMATOR, String(""), False, 1, 0)
     lane.estimator = String("ComplementNB")
     lane.call_method = String("predict_joint_log_proba")
     lane.call_input = 1
@@ -1084,9 +885,7 @@ def _lane_63() raises -> VerifyLane:
 
 
 def _lane_64() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.api.CategoricalNB.predict_joint_log_proba"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 1
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.api.CategoricalNB.predict_joint_log_proba"), VERIFY_KIND_ESTIMATOR, String(""), False, 1, 0)
     lane.estimator = String("CategoricalNB")
     lane.call_method = String("predict_joint_log_proba")
     lane.call_input = 1
@@ -1096,9 +895,7 @@ def _lane_64() raises -> VerifyLane:
 
 
 def _lane_65() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.api.LinearDiscriminantAnalysis.predict_log_proba"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.api.LinearDiscriminantAnalysis.predict_log_proba"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("LinearDiscriminantAnalysis")
     lane.call_method = String("predict_log_proba")
     lane.call_input = 1
@@ -1108,9 +905,7 @@ def _lane_65() raises -> VerifyLane:
 
 
 def _lane_66() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.api.LinearDiscriminantAnalysis.predict_joint_log_proba"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.api.LinearDiscriminantAnalysis.predict_joint_log_proba"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("LinearDiscriminantAnalysis")
     lane.call_method = String("predict_joint_log_proba")
     lane.call_input = 1
@@ -1120,12 +915,9 @@ def _lane_66() raises -> VerifyLane:
 
 
 def _lane_67() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.api.QuadraticDiscriminantAnalysis.predict_log_proba"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 1
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.api.QuadraticDiscriminantAnalysis.predict_log_proba"), VERIFY_KIND_ESTIMATOR, String(""), False, 1, 0)
     lane.estimator = String("QuadraticDiscriminantAnalysis")
-    lane.keys.append(String("reg_param"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.5, String("")))
+    _kf(lane.keys, lane.values, String("reg_param"), 0.5)
     lane.call_method = String("predict_log_proba")
     lane.call_input = 1
     lane.batch = True
@@ -1134,12 +926,9 @@ def _lane_67() raises -> VerifyLane:
 
 
 def _lane_68() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.api.QuadraticDiscriminantAnalysis.predict_joint_log_proba"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 1
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.api.QuadraticDiscriminantAnalysis.predict_joint_log_proba"), VERIFY_KIND_ESTIMATOR, String(""), False, 1, 0)
     lane.estimator = String("QuadraticDiscriminantAnalysis")
-    lane.keys.append(String("reg_param"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.5, String("")))
+    _kf(lane.keys, lane.values, String("reg_param"), 0.5)
     lane.call_method = String("predict_joint_log_proba")
     lane.call_input = 1
     lane.batch = True
@@ -1148,9 +937,7 @@ def _lane_68() raises -> VerifyLane:
 
 
 def _lane_69() raises -> VerifyLane:
-    var lane = VerifyLane(String("doors.labels-uint8"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("doors.labels-uint8"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("GaussianNB")
     lane.fit_method = String("")
     var call_0 = VerifyCall(String("fit"))
@@ -1167,12 +954,9 @@ def _lane_69() raises -> VerifyLane:
 
 
 def _lane_70() raises -> VerifyLane:
-    var lane = VerifyLane(String("doors.gp-tanimoto-uint8-words"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("doors.gp-tanimoto-uint8-words"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     var make_0 = VerifyMake(String("TanimotoKernel"))
-    make_0.keys.append(String("variance"))
-    make_0.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 1.0, String("")))
+    _kf(make_0.keys, make_0.values, String("variance"), 1.0)
     lane.makes.append(make_0^)
     var make_1 = VerifyMake(String("GaussianProcessRegressor"))
     make_1.refs.append(VerifyRef(String("kernel"), False, _ints([0]), List[String]()))

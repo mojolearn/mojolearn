@@ -17,6 +17,7 @@ from core.verify_types import (
     VerifyLane, VerifyArray, VerifyFixture, verify_hex_bytes, VERIFY_KIND_ESTIMATOR, VERIFY_KIND_FUNCTION,
     VerifyRef, VerifyMake, VerifyGrid, VerifyCall,
 )
+from core.verify_types import _kv, _ki, _kf, _kb, _kt, _kn, _kc
 # lane integ2 (lm1b W-V1): a BYTES value from its hex texts
 from core.schema_bytes_value import schema_bytes_value_hex
 from core.split_verify import verify_ask_at
@@ -95,19 +96,13 @@ def _tree_value(exact: List[Int64], numbers: List[Float64], texts: List[String])
 
 
 def _lane_0() raises -> VerifyLane:
-    var lane = VerifyLane(String("Tokenizer"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("Tokenizer"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.fit_method = String("")
-    lane.keys.append(String("tokens"))
-    lane.values.append(schema_bytes_value_hex(_texts([String("00"), String("01"), String("02"), String("03"), String("04"), String("05"), String("06"), String("07"), String("08"), String("09"), String("0a"), String("0b"), String("0c"), String("0d"), String("0e"), String("0f"), String("10"), String("11"), String("12"), String("13"), String("14"), String("15"), String("16"), String("17"), String("18"), String("19"), String("1a"), String("1b"), String("1c"), String("1d"), String("1e"), String("1f"), String("20"), String("21"), String("22"), String("23"), String("24"), String("25"), String("26"), String("27"), String("28"), String("29"), String("2a"), String("2b"), String("2c"), String("2d"), String("2e"), String("2f"), String("30"), String("31"), String("32"), String("33"), String("34"), String("35"), String("36"), String("37"), String("38"), String("39"), String("3a"), String("3b"), String("3c"), String("3d"), String("3e"), String("3f"), String("40"), String("41"), String("42"), String("43"), String("44"), String("45"), String("46"), String("47"), String("48"), String("49"), String("4a"), String("4b"), String("4c"), String("4d"), String("4e"), String("4f"), String("50"), String("51"), String("52"), String("53"), String("54"), String("55"), String("56"), String("57"), String("58"), String("59"), String("5a"), String("5b"), String("5c"), String("5d"), String("5e"), String("5f"), String("60"), String("61"), String("62"), String("63"), String("64"), String("65"), String("66"), String("67"), String("68"), String("69"), String("6a"), String("6b"), String("6c"), String("6d"), String("6e"), String("6f"), String("70"), String("71"), String("72"), String("73"), String("74"), String("75"), String("76"), String("77"), String("78"), String("79"), String("7a"), String("7b"), String("7c"), String("7d"), String("7e"), String("7f"), String("80"), String("81"), String("82"), String("83"), String("84"), String("85"), String("86"), String("87"), String("88"), String("89"), String("8a"), String("8b"), String("8c"), String("8d"), String("8e"), String("8f"), String("90"), String("91"), String("92"), String("93"), String("94"), String("95"), String("96"), String("97"), String("98"), String("99"), String("9a"), String("9b"), String("9c"), String("9d"), String("9e"), String("9f"), String("a0"), String("a1"), String("a2"), String("a3"), String("a4"), String("a5"), String("a6"), String("a7"), String("a8"), String("a9"), String("aa"), String("ab"), String("ac"), String("ad"), String("ae"), String("af"), String("b0"), String("b1"), String("b2"), String("b3"), String("b4"), String("b5"), String("b6"), String("b7"), String("b8"), String("b9"), String("ba"), String("bb"), String("bc"), String("bd"), String("be"), String("bf"), String("c0"), String("c1"), String("c2"), String("c3"), String("c4"), String("c5"), String("c6"), String("c7"), String("c8"), String("c9"), String("ca"), String("cb"), String("cc"), String("cd"), String("ce"), String("cf"), String("d0"), String("d1"), String("d2"), String("d3"), String("d4"), String("d5"), String("d6"), String("d7"), String("d8"), String("d9"), String("da"), String("db"), String("dc"), String("dd"), String("de"), String("df"), String("e0"), String("e1"), String("e2"), String("e3"), String("e4"), String("e5"), String("e6"), String("e7"), String("e8"), String("e9"), String("ea"), String("eb"), String("ec"), String("ed"), String("ee"), String("ef"), String("f0"), String("f1"), String("f2"), String("f3"), String("f4"), String("f5"), String("f6"), String("f7"), String("f8"), String("f9"), String("fa"), String("fb"), String("fc"), String("fd"), String("fe"), String("ff"), String("7468"), String("6865")])))
-    lane.keys.append(String("merges"))
-    lane.values.append(schema_bytes_value_hex(_texts([String("74"), String("68"), String("68"), String("65")])))
-    lane.keys.append(String("pattern"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("gpt2")))
+    _kv(lane.keys, lane.values, String("tokens"), schema_bytes_value_hex(_texts([String("00"), String("01"), String("02"), String("03"), String("04"), String("05"), String("06"), String("07"), String("08"), String("09"), String("0a"), String("0b"), String("0c"), String("0d"), String("0e"), String("0f"), String("10"), String("11"), String("12"), String("13"), String("14"), String("15"), String("16"), String("17"), String("18"), String("19"), String("1a"), String("1b"), String("1c"), String("1d"), String("1e"), String("1f"), String("20"), String("21"), String("22"), String("23"), String("24"), String("25"), String("26"), String("27"), String("28"), String("29"), String("2a"), String("2b"), String("2c"), String("2d"), String("2e"), String("2f"), String("30"), String("31"), String("32"), String("33"), String("34"), String("35"), String("36"), String("37"), String("38"), String("39"), String("3a"), String("3b"), String("3c"), String("3d"), String("3e"), String("3f"), String("40"), String("41"), String("42"), String("43"), String("44"), String("45"), String("46"), String("47"), String("48"), String("49"), String("4a"), String("4b"), String("4c"), String("4d"), String("4e"), String("4f"), String("50"), String("51"), String("52"), String("53"), String("54"), String("55"), String("56"), String("57"), String("58"), String("59"), String("5a"), String("5b"), String("5c"), String("5d"), String("5e"), String("5f"), String("60"), String("61"), String("62"), String("63"), String("64"), String("65"), String("66"), String("67"), String("68"), String("69"), String("6a"), String("6b"), String("6c"), String("6d"), String("6e"), String("6f"), String("70"), String("71"), String("72"), String("73"), String("74"), String("75"), String("76"), String("77"), String("78"), String("79"), String("7a"), String("7b"), String("7c"), String("7d"), String("7e"), String("7f"), String("80"), String("81"), String("82"), String("83"), String("84"), String("85"), String("86"), String("87"), String("88"), String("89"), String("8a"), String("8b"), String("8c"), String("8d"), String("8e"), String("8f"), String("90"), String("91"), String("92"), String("93"), String("94"), String("95"), String("96"), String("97"), String("98"), String("99"), String("9a"), String("9b"), String("9c"), String("9d"), String("9e"), String("9f"), String("a0"), String("a1"), String("a2"), String("a3"), String("a4"), String("a5"), String("a6"), String("a7"), String("a8"), String("a9"), String("aa"), String("ab"), String("ac"), String("ad"), String("ae"), String("af"), String("b0"), String("b1"), String("b2"), String("b3"), String("b4"), String("b5"), String("b6"), String("b7"), String("b8"), String("b9"), String("ba"), String("bb"), String("bc"), String("bd"), String("be"), String("bf"), String("c0"), String("c1"), String("c2"), String("c3"), String("c4"), String("c5"), String("c6"), String("c7"), String("c8"), String("c9"), String("ca"), String("cb"), String("cc"), String("cd"), String("ce"), String("cf"), String("d0"), String("d1"), String("d2"), String("d3"), String("d4"), String("d5"), String("d6"), String("d7"), String("d8"), String("d9"), String("da"), String("db"), String("dc"), String("dd"), String("de"), String("df"), String("e0"), String("e1"), String("e2"), String("e3"), String("e4"), String("e5"), String("e6"), String("e7"), String("e8"), String("e9"), String("ea"), String("eb"), String("ec"), String("ed"), String("ee"), String("ef"), String("f0"), String("f1"), String("f2"), String("f3"), String("f4"), String("f5"), String("f6"), String("f7"), String("f8"), String("f9"), String("fa"), String("fb"), String("fc"), String("fd"), String("fe"), String("ff"), String("7468"), String("6865")])))
+    _kv(lane.keys, lane.values, String("merges"), schema_bytes_value_hex(_texts([String("74"), String("68"), String("68"), String("65")])))
+    _kt(lane.keys, lane.values, String("pattern"), String("gpt2"))
     var call_0 = VerifyCall(String("encode"))
-    call_0.keys.append(String("text"))
-    call_0.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("the cat sat on the mat")))
+    _kt(call_0.keys, call_0.values, String("text"), String("the cat sat on the mat"))
     call_0.digest = True
     lane.calls.append(call_0^)
     lane.digest_call = 0
@@ -115,53 +110,36 @@ def _lane_0() raises -> VerifyLane:
 
 
 def _lane_1() raises -> VerifyLane:
-    var lane = VerifyLane(String("HFConfig"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("HFConfig"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.fit_method = String("")
-    lane.keys.append(String("data"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("{\"model_type\": \"llama\", \"hidden_size\": 8}")))
+    _kt(lane.keys, lane.values, String("data"), String("{\"model_type\": \"llama\", \"hidden_size\": 8}"))
     lane.call_method = String("to_dict")
     lane.call_input = 0
     return lane^
 
 
 def _lane_2() raises -> VerifyLane:
-    var lane = VerifyLane(String("ModelPlan"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("ModelPlan"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.fit_method = String("")
-    lane.keys.append(String("kind"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("transformer")))
-    lane.keys.append(String("n_layers"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(2), String("")))
-    lane.keys.append(String("d_model"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(8), String("")))
-    lane.keys.append(String("vocab_size"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(16), String("")))
-    lane.keys.append(String("embed_name"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("model.embed_tokens.weight")))
-    lane.keys.append(String("norm_name"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("model.norm.weight")))
-    lane.keys.append(String("head_name"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("lm_head.weight")))
-    lane.keys.append(String("model_type"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("llama")))
-    lane.keys.append(String("layer_map"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("[[\"input_layernorm.weight\", \"model.layers.{i}.input_layernorm.weight\", null], [\"q_proj.weight\", \"model.layers.{i}.self_attn.q_proj.weight\", null]]")))
+    _kt(lane.keys, lane.values, String("kind"), String("transformer"))
+    _ki(lane.keys, lane.values, String("n_layers"), 2)
+    _ki(lane.keys, lane.values, String("d_model"), 8)
+    _ki(lane.keys, lane.values, String("vocab_size"), 16)
+    _kt(lane.keys, lane.values, String("embed_name"), String("model.embed_tokens.weight"))
+    _kt(lane.keys, lane.values, String("norm_name"), String("model.norm.weight"))
+    _kt(lane.keys, lane.values, String("head_name"), String("lm_head.weight"))
+    _kt(lane.keys, lane.values, String("model_type"), String("llama"))
+    _kt(lane.keys, lane.values, String("layer_map"), String("[[\"input_layernorm.weight\", \"model.layers.{i}.input_layernorm.weight\", null], [\"q_proj.weight\", \"model.layers.{i}.self_attn.q_proj.weight\", null]]"))
     lane.call_method = String("checkpoint_names")
     lane.call_input = 0
     return lane^
 
 
 def _lane_3() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.hf-causal-lm.forward"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.hf-causal-lm.forward"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("CausalLM.load")
     lane.fit_method = String("")
-    lane.keys.append(String("path"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("{verify_dir}/tiny-llama16")))
+    _kt(lane.keys, lane.values, String("path"), String("{verify_dir}/tiny-llama16"))
     var call_0 = VerifyCall(String("forward"))
     call_0.arrays.append(VerifyArray(String("ids"), 2, _shape([Int64(1), Int64(3)]), verify_hex_bytes(String("010000000200000003000000"))))
     call_0.digest = True
@@ -179,16 +157,12 @@ def _lane_3() raises -> VerifyLane:
 
 
 def _lane_4() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.hf-causal-lm.generate"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.hf-causal-lm.generate"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("CausalLM.load")
     lane.fit_method = String("")
-    lane.keys.append(String("path"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("{verify_dir}/tiny-llama16")))
+    _kt(lane.keys, lane.values, String("path"), String("{verify_dir}/tiny-llama16"))
     var call_0 = VerifyCall(String("generate"))
-    call_0.keys.append(String("max_new_tokens"))
-    call_0.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
+    _ki(call_0.keys, call_0.values, String("max_new_tokens"), 3)
     call_0.arrays.append(VerifyArray(String("ids"), 2, _shape([Int64(1), Int64(3)]), verify_hex_bytes(String("010000000200000003000000"))))
     call_0.digest = True
     lane.calls.append(call_0^)
@@ -205,24 +179,16 @@ def _lane_4() raises -> VerifyLane:
 
 
 def _lane_5() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.hf-causal-lm-stream.sampled"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.hf-causal-lm-stream.sampled"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("CausalLM.load")
     lane.fit_method = String("")
-    lane.keys.append(String("path"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("{verify_dir}/tiny-llama16")))
+    _kt(lane.keys, lane.values, String("path"), String("{verify_dir}/tiny-llama16"))
     var call_0 = VerifyCall(String("generate"))
-    call_0.keys.append(String("max_new_tokens"))
-    call_0.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
-    call_0.keys.append(String("greedy"))
-    call_0.values.append(SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String("")))
-    call_0.keys.append(String("seed"))
-    call_0.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(7), String("")))
-    call_0.keys.append(String("temperature"))
-    call_0.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.8, String("")))
-    call_0.keys.append(String("top_k"))
-    call_0.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(8), String("")))
+    _ki(call_0.keys, call_0.values, String("max_new_tokens"), 3)
+    _kb(call_0.keys, call_0.values, String("greedy"), False)
+    _ki(call_0.keys, call_0.values, String("seed"), 7)
+    _kf(call_0.keys, call_0.values, String("temperature"), 0.8)
+    _ki(call_0.keys, call_0.values, String("top_k"), 8)
     call_0.arrays.append(VerifyArray(String("ids"), 2, _shape([Int64(1), Int64(3)]), verify_hex_bytes(String("010000000200000003000000"))))
     call_0.digest = True
     lane.calls.append(call_0^)
@@ -239,13 +205,10 @@ def _lane_5() raises -> VerifyLane:
 
 
 def _lane_6() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.nn-pg-causal-lm.state-dict-round-trip"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.nn-pg-causal-lm.state-dict-round-trip"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("CausalLM.load")
     lane.fit_method = String("")
-    lane.keys.append(String("path"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("{verify_dir}/tiny-llama16")))
+    _kt(lane.keys, lane.values, String("path"), String("{verify_dir}/tiny-llama16"))
     var call_0 = VerifyCall(String("state_dict"))
     call_0.keep_result = True
     lane.calls.append(call_0^)
@@ -272,16 +235,12 @@ def _lane_6() raises -> VerifyLane:
 
 
 def _lane_7() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.nn-pg-causal-lm.load-while-streaming-refused"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.nn-pg-causal-lm.load-while-streaming-refused"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("CausalLM.load")
     lane.fit_method = String("")
-    lane.keys.append(String("path"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("{verify_dir}/tiny-llama16")))
+    _kt(lane.keys, lane.values, String("path"), String("{verify_dir}/tiny-llama16"))
     var call_0 = VerifyCall(String("stream"))
-    call_0.keys.append(String("max_new_tokens"))
-    call_0.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
+    _ki(call_0.keys, call_0.values, String("max_new_tokens"), 3)
     call_0.arrays.append(VerifyArray(String("ids"), 2, _shape([Int64(1), Int64(3)]), verify_hex_bytes(String("010000000200000003000000"))))
     call_0.tamper = True
     lane.calls.append(call_0^)
@@ -308,26 +267,18 @@ def _lane_7() raises -> VerifyLane:
 
 
 def _lane_8() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.hf-causal-lm-text.generate-text"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.hf-causal-lm-text.generate-text"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     var make_0 = VerifyMake(String("Tokenizer"))
-    make_0.keys.append(String("tokens"))
-    make_0.values.append(schema_bytes_value_hex(_texts([String("00"), String("01"), String("02"), String("03"), String("04"), String("05"), String("06"), String("07"), String("08"), String("09"), String("0a"), String("0b"), String("0c"), String("0d"), String("0e"), String("0f"), String("10"), String("11"), String("12"), String("13"), String("14"), String("15"), String("16"), String("17"), String("18"), String("19"), String("1a"), String("1b"), String("1c"), String("1d"), String("1e"), String("1f"), String("20"), String("21"), String("22"), String("23"), String("24"), String("25"), String("26"), String("27"), String("28"), String("29"), String("2a"), String("2b"), String("2c"), String("2d"), String("2e"), String("2f"), String("30"), String("31"), String("32"), String("33"), String("34"), String("35"), String("36"), String("37"), String("38"), String("39"), String("3a"), String("3b"), String("3c"), String("3d"), String("3e"), String("3f"), String("40"), String("41"), String("42"), String("43"), String("44"), String("45"), String("46"), String("47"), String("48"), String("49"), String("4a"), String("4b"), String("4c"), String("4d"), String("4e"), String("4f"), String("50"), String("51"), String("52"), String("53"), String("54"), String("55"), String("56"), String("57"), String("58"), String("59"), String("5a"), String("5b"), String("5c"), String("5d"), String("5e"), String("5f"), String("60"), String("61"), String("62"), String("63"), String("64"), String("65"), String("66"), String("67"), String("68"), String("69"), String("6a"), String("6b"), String("6c"), String("6d"), String("6e"), String("6f"), String("70"), String("71"), String("72"), String("73"), String("74"), String("75"), String("76"), String("77"), String("78"), String("79"), String("7a"), String("7b"), String("7c"), String("7d"), String("7e"), String("7f"), String("80"), String("81"), String("82"), String("83"), String("84"), String("85"), String("86"), String("87"), String("88"), String("89"), String("8a"), String("8b"), String("8c"), String("8d"), String("8e"), String("8f"), String("90"), String("91"), String("92"), String("93"), String("94"), String("95"), String("96"), String("97"), String("98"), String("99"), String("9a"), String("9b"), String("9c"), String("9d"), String("9e"), String("9f"), String("a0"), String("a1"), String("a2"), String("a3"), String("a4"), String("a5"), String("a6"), String("a7"), String("a8"), String("a9"), String("aa"), String("ab"), String("ac"), String("ad"), String("ae"), String("af"), String("b0"), String("b1"), String("b2"), String("b3"), String("b4"), String("b5"), String("b6"), String("b7"), String("b8"), String("b9"), String("ba"), String("bb"), String("bc"), String("bd"), String("be"), String("bf"), String("c0"), String("c1"), String("c2"), String("c3"), String("c4"), String("c5"), String("c6"), String("c7"), String("c8"), String("c9"), String("ca"), String("cb"), String("cc"), String("cd"), String("ce"), String("cf"), String("d0"), String("d1"), String("d2"), String("d3"), String("d4"), String("d5"), String("d6"), String("d7"), String("d8"), String("d9"), String("da"), String("db"), String("dc"), String("dd"), String("de"), String("df"), String("e0"), String("e1"), String("e2"), String("e3"), String("e4"), String("e5"), String("e6"), String("e7"), String("e8"), String("e9"), String("ea"), String("eb"), String("ec"), String("ed"), String("ee"), String("ef"), String("f0"), String("f1"), String("f2"), String("f3"), String("f4"), String("f5"), String("f6"), String("f7"), String("f8"), String("f9"), String("fa"), String("fb"), String("fc"), String("fd"), String("fe"), String("ff"), String("7468"), String("6865")])))
-    make_0.keys.append(String("merges"))
-    make_0.values.append(schema_bytes_value_hex(_texts([String("74"), String("68"), String("68"), String("65")])))
-    make_0.keys.append(String("pattern"))
-    make_0.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("gpt2")))
+    _kv(make_0.keys, make_0.values, String("tokens"), schema_bytes_value_hex(_texts([String("00"), String("01"), String("02"), String("03"), String("04"), String("05"), String("06"), String("07"), String("08"), String("09"), String("0a"), String("0b"), String("0c"), String("0d"), String("0e"), String("0f"), String("10"), String("11"), String("12"), String("13"), String("14"), String("15"), String("16"), String("17"), String("18"), String("19"), String("1a"), String("1b"), String("1c"), String("1d"), String("1e"), String("1f"), String("20"), String("21"), String("22"), String("23"), String("24"), String("25"), String("26"), String("27"), String("28"), String("29"), String("2a"), String("2b"), String("2c"), String("2d"), String("2e"), String("2f"), String("30"), String("31"), String("32"), String("33"), String("34"), String("35"), String("36"), String("37"), String("38"), String("39"), String("3a"), String("3b"), String("3c"), String("3d"), String("3e"), String("3f"), String("40"), String("41"), String("42"), String("43"), String("44"), String("45"), String("46"), String("47"), String("48"), String("49"), String("4a"), String("4b"), String("4c"), String("4d"), String("4e"), String("4f"), String("50"), String("51"), String("52"), String("53"), String("54"), String("55"), String("56"), String("57"), String("58"), String("59"), String("5a"), String("5b"), String("5c"), String("5d"), String("5e"), String("5f"), String("60"), String("61"), String("62"), String("63"), String("64"), String("65"), String("66"), String("67"), String("68"), String("69"), String("6a"), String("6b"), String("6c"), String("6d"), String("6e"), String("6f"), String("70"), String("71"), String("72"), String("73"), String("74"), String("75"), String("76"), String("77"), String("78"), String("79"), String("7a"), String("7b"), String("7c"), String("7d"), String("7e"), String("7f"), String("80"), String("81"), String("82"), String("83"), String("84"), String("85"), String("86"), String("87"), String("88"), String("89"), String("8a"), String("8b"), String("8c"), String("8d"), String("8e"), String("8f"), String("90"), String("91"), String("92"), String("93"), String("94"), String("95"), String("96"), String("97"), String("98"), String("99"), String("9a"), String("9b"), String("9c"), String("9d"), String("9e"), String("9f"), String("a0"), String("a1"), String("a2"), String("a3"), String("a4"), String("a5"), String("a6"), String("a7"), String("a8"), String("a9"), String("aa"), String("ab"), String("ac"), String("ad"), String("ae"), String("af"), String("b0"), String("b1"), String("b2"), String("b3"), String("b4"), String("b5"), String("b6"), String("b7"), String("b8"), String("b9"), String("ba"), String("bb"), String("bc"), String("bd"), String("be"), String("bf"), String("c0"), String("c1"), String("c2"), String("c3"), String("c4"), String("c5"), String("c6"), String("c7"), String("c8"), String("c9"), String("ca"), String("cb"), String("cc"), String("cd"), String("ce"), String("cf"), String("d0"), String("d1"), String("d2"), String("d3"), String("d4"), String("d5"), String("d6"), String("d7"), String("d8"), String("d9"), String("da"), String("db"), String("dc"), String("dd"), String("de"), String("df"), String("e0"), String("e1"), String("e2"), String("e3"), String("e4"), String("e5"), String("e6"), String("e7"), String("e8"), String("e9"), String("ea"), String("eb"), String("ec"), String("ed"), String("ee"), String("ef"), String("f0"), String("f1"), String("f2"), String("f3"), String("f4"), String("f5"), String("f6"), String("f7"), String("f8"), String("f9"), String("fa"), String("fb"), String("fc"), String("fd"), String("fe"), String("ff"), String("7468"), String("6865")])))
+    _kv(make_0.keys, make_0.values, String("merges"), schema_bytes_value_hex(_texts([String("74"), String("68"), String("68"), String("65")])))
+    _kt(make_0.keys, make_0.values, String("pattern"), String("gpt2"))
     lane.makes.append(make_0^)
     lane.estimator = String("CausalLM.load")
     lane.fit_method = String("")
-    lane.keys.append(String("path"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("{verify_dir}/tiny-llama260")))
+    _kt(lane.keys, lane.values, String("path"), String("{verify_dir}/tiny-llama260"))
     var call_0 = VerifyCall(String("generate_text"))
-    call_0.keys.append(String("text"))
-    call_0.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("he")))
-    call_0.keys.append(String("max_new_tokens"))
-    call_0.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
+    _kt(call_0.keys, call_0.values, String("text"), String("he"))
+    _ki(call_0.keys, call_0.values, String("max_new_tokens"), 3)
     call_0.refs.append(VerifyRef(String("tokenizer"), False, _ints([0]), List[String]()))
     call_0.digest = True
     lane.calls.append(call_0^)
@@ -344,32 +295,23 @@ def _lane_8() raises -> VerifyLane:
 
 
 def _lane_9() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.hf-causal-lm-text.stream-text"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.hf-causal-lm-text.stream-text"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     var make_0 = VerifyMake(String("Tokenizer"))
-    make_0.keys.append(String("tokens"))
-    make_0.values.append(schema_bytes_value_hex(_texts([String("00"), String("01"), String("02"), String("03"), String("04"), String("05"), String("06"), String("07"), String("08"), String("09"), String("0a"), String("0b"), String("0c"), String("0d"), String("0e"), String("0f"), String("10"), String("11"), String("12"), String("13"), String("14"), String("15"), String("16"), String("17"), String("18"), String("19"), String("1a"), String("1b"), String("1c"), String("1d"), String("1e"), String("1f"), String("20"), String("21"), String("22"), String("23"), String("24"), String("25"), String("26"), String("27"), String("28"), String("29"), String("2a"), String("2b"), String("2c"), String("2d"), String("2e"), String("2f"), String("30"), String("31"), String("32"), String("33"), String("34"), String("35"), String("36"), String("37"), String("38"), String("39"), String("3a"), String("3b"), String("3c"), String("3d"), String("3e"), String("3f"), String("40"), String("41"), String("42"), String("43"), String("44"), String("45"), String("46"), String("47"), String("48"), String("49"), String("4a"), String("4b"), String("4c"), String("4d"), String("4e"), String("4f"), String("50"), String("51"), String("52"), String("53"), String("54"), String("55"), String("56"), String("57"), String("58"), String("59"), String("5a"), String("5b"), String("5c"), String("5d"), String("5e"), String("5f"), String("60"), String("61"), String("62"), String("63"), String("64"), String("65"), String("66"), String("67"), String("68"), String("69"), String("6a"), String("6b"), String("6c"), String("6d"), String("6e"), String("6f"), String("70"), String("71"), String("72"), String("73"), String("74"), String("75"), String("76"), String("77"), String("78"), String("79"), String("7a"), String("7b"), String("7c"), String("7d"), String("7e"), String("7f"), String("80"), String("81"), String("82"), String("83"), String("84"), String("85"), String("86"), String("87"), String("88"), String("89"), String("8a"), String("8b"), String("8c"), String("8d"), String("8e"), String("8f"), String("90"), String("91"), String("92"), String("93"), String("94"), String("95"), String("96"), String("97"), String("98"), String("99"), String("9a"), String("9b"), String("9c"), String("9d"), String("9e"), String("9f"), String("a0"), String("a1"), String("a2"), String("a3"), String("a4"), String("a5"), String("a6"), String("a7"), String("a8"), String("a9"), String("aa"), String("ab"), String("ac"), String("ad"), String("ae"), String("af"), String("b0"), String("b1"), String("b2"), String("b3"), String("b4"), String("b5"), String("b6"), String("b7"), String("b8"), String("b9"), String("ba"), String("bb"), String("bc"), String("bd"), String("be"), String("bf"), String("c0"), String("c1"), String("c2"), String("c3"), String("c4"), String("c5"), String("c6"), String("c7"), String("c8"), String("c9"), String("ca"), String("cb"), String("cc"), String("cd"), String("ce"), String("cf"), String("d0"), String("d1"), String("d2"), String("d3"), String("d4"), String("d5"), String("d6"), String("d7"), String("d8"), String("d9"), String("da"), String("db"), String("dc"), String("dd"), String("de"), String("df"), String("e0"), String("e1"), String("e2"), String("e3"), String("e4"), String("e5"), String("e6"), String("e7"), String("e8"), String("e9"), String("ea"), String("eb"), String("ec"), String("ed"), String("ee"), String("ef"), String("f0"), String("f1"), String("f2"), String("f3"), String("f4"), String("f5"), String("f6"), String("f7"), String("f8"), String("f9"), String("fa"), String("fb"), String("fc"), String("fd"), String("fe"), String("ff"), String("7468"), String("6865")])))
-    make_0.keys.append(String("merges"))
-    make_0.values.append(schema_bytes_value_hex(_texts([String("74"), String("68"), String("68"), String("65")])))
-    make_0.keys.append(String("pattern"))
-    make_0.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("gpt2")))
+    _kv(make_0.keys, make_0.values, String("tokens"), schema_bytes_value_hex(_texts([String("00"), String("01"), String("02"), String("03"), String("04"), String("05"), String("06"), String("07"), String("08"), String("09"), String("0a"), String("0b"), String("0c"), String("0d"), String("0e"), String("0f"), String("10"), String("11"), String("12"), String("13"), String("14"), String("15"), String("16"), String("17"), String("18"), String("19"), String("1a"), String("1b"), String("1c"), String("1d"), String("1e"), String("1f"), String("20"), String("21"), String("22"), String("23"), String("24"), String("25"), String("26"), String("27"), String("28"), String("29"), String("2a"), String("2b"), String("2c"), String("2d"), String("2e"), String("2f"), String("30"), String("31"), String("32"), String("33"), String("34"), String("35"), String("36"), String("37"), String("38"), String("39"), String("3a"), String("3b"), String("3c"), String("3d"), String("3e"), String("3f"), String("40"), String("41"), String("42"), String("43"), String("44"), String("45"), String("46"), String("47"), String("48"), String("49"), String("4a"), String("4b"), String("4c"), String("4d"), String("4e"), String("4f"), String("50"), String("51"), String("52"), String("53"), String("54"), String("55"), String("56"), String("57"), String("58"), String("59"), String("5a"), String("5b"), String("5c"), String("5d"), String("5e"), String("5f"), String("60"), String("61"), String("62"), String("63"), String("64"), String("65"), String("66"), String("67"), String("68"), String("69"), String("6a"), String("6b"), String("6c"), String("6d"), String("6e"), String("6f"), String("70"), String("71"), String("72"), String("73"), String("74"), String("75"), String("76"), String("77"), String("78"), String("79"), String("7a"), String("7b"), String("7c"), String("7d"), String("7e"), String("7f"), String("80"), String("81"), String("82"), String("83"), String("84"), String("85"), String("86"), String("87"), String("88"), String("89"), String("8a"), String("8b"), String("8c"), String("8d"), String("8e"), String("8f"), String("90"), String("91"), String("92"), String("93"), String("94"), String("95"), String("96"), String("97"), String("98"), String("99"), String("9a"), String("9b"), String("9c"), String("9d"), String("9e"), String("9f"), String("a0"), String("a1"), String("a2"), String("a3"), String("a4"), String("a5"), String("a6"), String("a7"), String("a8"), String("a9"), String("aa"), String("ab"), String("ac"), String("ad"), String("ae"), String("af"), String("b0"), String("b1"), String("b2"), String("b3"), String("b4"), String("b5"), String("b6"), String("b7"), String("b8"), String("b9"), String("ba"), String("bb"), String("bc"), String("bd"), String("be"), String("bf"), String("c0"), String("c1"), String("c2"), String("c3"), String("c4"), String("c5"), String("c6"), String("c7"), String("c8"), String("c9"), String("ca"), String("cb"), String("cc"), String("cd"), String("ce"), String("cf"), String("d0"), String("d1"), String("d2"), String("d3"), String("d4"), String("d5"), String("d6"), String("d7"), String("d8"), String("d9"), String("da"), String("db"), String("dc"), String("dd"), String("de"), String("df"), String("e0"), String("e1"), String("e2"), String("e3"), String("e4"), String("e5"), String("e6"), String("e7"), String("e8"), String("e9"), String("ea"), String("eb"), String("ec"), String("ed"), String("ee"), String("ef"), String("f0"), String("f1"), String("f2"), String("f3"), String("f4"), String("f5"), String("f6"), String("f7"), String("f8"), String("f9"), String("fa"), String("fb"), String("fc"), String("fd"), String("fe"), String("ff"), String("7468"), String("6865")])))
+    _kv(make_0.keys, make_0.values, String("merges"), schema_bytes_value_hex(_texts([String("74"), String("68"), String("68"), String("65")])))
+    _kt(make_0.keys, make_0.values, String("pattern"), String("gpt2"))
     lane.makes.append(make_0^)
     lane.estimator = String("CausalLM.load")
     lane.fit_method = String("")
-    lane.keys.append(String("path"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("{verify_dir}/tiny-llama260")))
+    _kt(lane.keys, lane.values, String("path"), String("{verify_dir}/tiny-llama260"))
     var call_0 = VerifyCall(String("stream_text"))
-    call_0.keys.append(String("text"))
-    call_0.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("he")))
-    call_0.keys.append(String("max_new_tokens"))
-    call_0.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
+    _kt(call_0.keys, call_0.values, String("text"), String("he"))
+    _ki(call_0.keys, call_0.values, String("max_new_tokens"), 3)
     call_0.refs.append(VerifyRef(String("tokenizer"), False, _ints([0]), List[String]()))
     lane.calls.append(call_0^)
     var call_1 = VerifyCall(String("read"))
     call_1.on_call = 0
-    call_1.keys.append(String("max_tokens"))
-    call_1.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
+    _ki(call_1.keys, call_1.values, String("max_tokens"), 3)
     call_1.digest = True
     lane.calls.append(call_1^)
     lane.digest_call = 1
@@ -385,15 +327,11 @@ def _lane_9() raises -> VerifyLane:
 
 
 def _lane_10() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.psd-causal-lm.forward"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.psd-causal-lm.forward"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("ParallelCausalLM.load")
     lane.fit_method = String("")
-    lane.keys.append(String("path"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("{verify_dir}/tiny-llama16")))
-    lane.keys.append(String("layer_devices"))
-    lane.values.append(SchemaValue(_f64([0.0])))
+    _kt(lane.keys, lane.values, String("path"), String("{verify_dir}/tiny-llama16"))
+    _kv(lane.keys, lane.values, String("layer_devices"), SchemaValue(_f64([0.0])))
     var call_0 = VerifyCall(String("forward"))
     call_0.arrays.append(VerifyArray(String("ids"), 2, _shape([Int64(1), Int64(3)]), verify_hex_bytes(String("010000000200000003000000"))))
     call_0.digest = True
@@ -411,18 +349,13 @@ def _lane_10() raises -> VerifyLane:
 
 
 def _lane_11() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.psd-causal-lm.generate"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.psd-causal-lm.generate"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("ParallelCausalLM.load")
     lane.fit_method = String("")
-    lane.keys.append(String("path"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("{verify_dir}/tiny-llama16")))
-    lane.keys.append(String("layer_devices"))
-    lane.values.append(SchemaValue(_f64([0.0])))
+    _kt(lane.keys, lane.values, String("path"), String("{verify_dir}/tiny-llama16"))
+    _kv(lane.keys, lane.values, String("layer_devices"), SchemaValue(_f64([0.0])))
     var call_0 = VerifyCall(String("generate"))
-    call_0.keys.append(String("max_new_tokens"))
-    call_0.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
+    _ki(call_0.keys, call_0.values, String("max_new_tokens"), 3)
     call_0.arrays.append(VerifyArray(String("ids"), 2, _shape([Int64(1), Int64(3)]), verify_hex_bytes(String("010000000200000003000000"))))
     call_0.digest = True
     lane.calls.append(call_0^)
@@ -439,28 +372,19 @@ def _lane_11() raises -> VerifyLane:
 
 
 def _lane_12() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.psd-causal-lm-text.generate-text"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.psd-causal-lm-text.generate-text"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     var make_0 = VerifyMake(String("Tokenizer"))
-    make_0.keys.append(String("tokens"))
-    make_0.values.append(schema_bytes_value_hex(_texts([String("00"), String("01"), String("02"), String("03"), String("04"), String("05"), String("06"), String("07"), String("08"), String("09"), String("0a"), String("0b"), String("0c"), String("0d"), String("0e"), String("0f"), String("10"), String("11"), String("12"), String("13"), String("14"), String("15"), String("16"), String("17"), String("18"), String("19"), String("1a"), String("1b"), String("1c"), String("1d"), String("1e"), String("1f"), String("20"), String("21"), String("22"), String("23"), String("24"), String("25"), String("26"), String("27"), String("28"), String("29"), String("2a"), String("2b"), String("2c"), String("2d"), String("2e"), String("2f"), String("30"), String("31"), String("32"), String("33"), String("34"), String("35"), String("36"), String("37"), String("38"), String("39"), String("3a"), String("3b"), String("3c"), String("3d"), String("3e"), String("3f"), String("40"), String("41"), String("42"), String("43"), String("44"), String("45"), String("46"), String("47"), String("48"), String("49"), String("4a"), String("4b"), String("4c"), String("4d"), String("4e"), String("4f"), String("50"), String("51"), String("52"), String("53"), String("54"), String("55"), String("56"), String("57"), String("58"), String("59"), String("5a"), String("5b"), String("5c"), String("5d"), String("5e"), String("5f"), String("60"), String("61"), String("62"), String("63"), String("64"), String("65"), String("66"), String("67"), String("68"), String("69"), String("6a"), String("6b"), String("6c"), String("6d"), String("6e"), String("6f"), String("70"), String("71"), String("72"), String("73"), String("74"), String("75"), String("76"), String("77"), String("78"), String("79"), String("7a"), String("7b"), String("7c"), String("7d"), String("7e"), String("7f"), String("80"), String("81"), String("82"), String("83"), String("84"), String("85"), String("86"), String("87"), String("88"), String("89"), String("8a"), String("8b"), String("8c"), String("8d"), String("8e"), String("8f"), String("90"), String("91"), String("92"), String("93"), String("94"), String("95"), String("96"), String("97"), String("98"), String("99"), String("9a"), String("9b"), String("9c"), String("9d"), String("9e"), String("9f"), String("a0"), String("a1"), String("a2"), String("a3"), String("a4"), String("a5"), String("a6"), String("a7"), String("a8"), String("a9"), String("aa"), String("ab"), String("ac"), String("ad"), String("ae"), String("af"), String("b0"), String("b1"), String("b2"), String("b3"), String("b4"), String("b5"), String("b6"), String("b7"), String("b8"), String("b9"), String("ba"), String("bb"), String("bc"), String("bd"), String("be"), String("bf"), String("c0"), String("c1"), String("c2"), String("c3"), String("c4"), String("c5"), String("c6"), String("c7"), String("c8"), String("c9"), String("ca"), String("cb"), String("cc"), String("cd"), String("ce"), String("cf"), String("d0"), String("d1"), String("d2"), String("d3"), String("d4"), String("d5"), String("d6"), String("d7"), String("d8"), String("d9"), String("da"), String("db"), String("dc"), String("dd"), String("de"), String("df"), String("e0"), String("e1"), String("e2"), String("e3"), String("e4"), String("e5"), String("e6"), String("e7"), String("e8"), String("e9"), String("ea"), String("eb"), String("ec"), String("ed"), String("ee"), String("ef"), String("f0"), String("f1"), String("f2"), String("f3"), String("f4"), String("f5"), String("f6"), String("f7"), String("f8"), String("f9"), String("fa"), String("fb"), String("fc"), String("fd"), String("fe"), String("ff"), String("7468"), String("6865")])))
-    make_0.keys.append(String("merges"))
-    make_0.values.append(schema_bytes_value_hex(_texts([String("74"), String("68"), String("68"), String("65")])))
-    make_0.keys.append(String("pattern"))
-    make_0.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("gpt2")))
+    _kv(make_0.keys, make_0.values, String("tokens"), schema_bytes_value_hex(_texts([String("00"), String("01"), String("02"), String("03"), String("04"), String("05"), String("06"), String("07"), String("08"), String("09"), String("0a"), String("0b"), String("0c"), String("0d"), String("0e"), String("0f"), String("10"), String("11"), String("12"), String("13"), String("14"), String("15"), String("16"), String("17"), String("18"), String("19"), String("1a"), String("1b"), String("1c"), String("1d"), String("1e"), String("1f"), String("20"), String("21"), String("22"), String("23"), String("24"), String("25"), String("26"), String("27"), String("28"), String("29"), String("2a"), String("2b"), String("2c"), String("2d"), String("2e"), String("2f"), String("30"), String("31"), String("32"), String("33"), String("34"), String("35"), String("36"), String("37"), String("38"), String("39"), String("3a"), String("3b"), String("3c"), String("3d"), String("3e"), String("3f"), String("40"), String("41"), String("42"), String("43"), String("44"), String("45"), String("46"), String("47"), String("48"), String("49"), String("4a"), String("4b"), String("4c"), String("4d"), String("4e"), String("4f"), String("50"), String("51"), String("52"), String("53"), String("54"), String("55"), String("56"), String("57"), String("58"), String("59"), String("5a"), String("5b"), String("5c"), String("5d"), String("5e"), String("5f"), String("60"), String("61"), String("62"), String("63"), String("64"), String("65"), String("66"), String("67"), String("68"), String("69"), String("6a"), String("6b"), String("6c"), String("6d"), String("6e"), String("6f"), String("70"), String("71"), String("72"), String("73"), String("74"), String("75"), String("76"), String("77"), String("78"), String("79"), String("7a"), String("7b"), String("7c"), String("7d"), String("7e"), String("7f"), String("80"), String("81"), String("82"), String("83"), String("84"), String("85"), String("86"), String("87"), String("88"), String("89"), String("8a"), String("8b"), String("8c"), String("8d"), String("8e"), String("8f"), String("90"), String("91"), String("92"), String("93"), String("94"), String("95"), String("96"), String("97"), String("98"), String("99"), String("9a"), String("9b"), String("9c"), String("9d"), String("9e"), String("9f"), String("a0"), String("a1"), String("a2"), String("a3"), String("a4"), String("a5"), String("a6"), String("a7"), String("a8"), String("a9"), String("aa"), String("ab"), String("ac"), String("ad"), String("ae"), String("af"), String("b0"), String("b1"), String("b2"), String("b3"), String("b4"), String("b5"), String("b6"), String("b7"), String("b8"), String("b9"), String("ba"), String("bb"), String("bc"), String("bd"), String("be"), String("bf"), String("c0"), String("c1"), String("c2"), String("c3"), String("c4"), String("c5"), String("c6"), String("c7"), String("c8"), String("c9"), String("ca"), String("cb"), String("cc"), String("cd"), String("ce"), String("cf"), String("d0"), String("d1"), String("d2"), String("d3"), String("d4"), String("d5"), String("d6"), String("d7"), String("d8"), String("d9"), String("da"), String("db"), String("dc"), String("dd"), String("de"), String("df"), String("e0"), String("e1"), String("e2"), String("e3"), String("e4"), String("e5"), String("e6"), String("e7"), String("e8"), String("e9"), String("ea"), String("eb"), String("ec"), String("ed"), String("ee"), String("ef"), String("f0"), String("f1"), String("f2"), String("f3"), String("f4"), String("f5"), String("f6"), String("f7"), String("f8"), String("f9"), String("fa"), String("fb"), String("fc"), String("fd"), String("fe"), String("ff"), String("7468"), String("6865")])))
+    _kv(make_0.keys, make_0.values, String("merges"), schema_bytes_value_hex(_texts([String("74"), String("68"), String("68"), String("65")])))
+    _kt(make_0.keys, make_0.values, String("pattern"), String("gpt2"))
     lane.makes.append(make_0^)
     lane.estimator = String("ParallelCausalLM.load")
     lane.fit_method = String("")
-    lane.keys.append(String("path"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("{verify_dir}/tiny-llama260")))
-    lane.keys.append(String("layer_devices"))
-    lane.values.append(SchemaValue(_f64([0.0])))
+    _kt(lane.keys, lane.values, String("path"), String("{verify_dir}/tiny-llama260"))
+    _kv(lane.keys, lane.values, String("layer_devices"), SchemaValue(_f64([0.0])))
     var call_0 = VerifyCall(String("generate_text"))
-    call_0.keys.append(String("text"))
-    call_0.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("he")))
-    call_0.keys.append(String("max_new_tokens"))
-    call_0.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
+    _kt(call_0.keys, call_0.values, String("text"), String("he"))
+    _ki(call_0.keys, call_0.values, String("max_new_tokens"), 3)
     call_0.refs.append(VerifyRef(String("tokenizer"), False, _ints([0]), List[String]()))
     call_0.digest = True
     lane.calls.append(call_0^)
@@ -477,16 +401,12 @@ def _lane_12() raises -> VerifyLane:
 
 
 def _lane_13() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.hf-checkpoint.safetensors-read"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.hf-checkpoint.safetensors-read"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("SafetensorsFile")
     lane.fit_method = String("")
-    lane.keys.append(String("path"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("{verify_dir}/tiny-llama16/model.safetensors")))
+    _kt(lane.keys, lane.values, String("path"), String("{verify_dir}/tiny-llama16/model.safetensors"))
     var call_0 = VerifyCall(String("read"))
-    call_0.keys.append(String("name"))
-    call_0.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("model.layers.0.self_attn.q_proj.weight")))
+    _kt(call_0.keys, call_0.values, String("name"), String("model.layers.0.self_attn.q_proj.weight"))
     call_0.digest = True
     lane.calls.append(call_0^)
     lane.digest_call = 0
@@ -502,16 +422,12 @@ def _lane_13() raises -> VerifyLane:
 
 
 def _lane_14() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.hf-checkpoint.checkpoint-read"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.hf-checkpoint.checkpoint-read"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("Checkpoint.open")
     lane.fit_method = String("")
-    lane.keys.append(String("path"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("{verify_dir}/tiny-llama16")))
+    _kt(lane.keys, lane.values, String("path"), String("{verify_dir}/tiny-llama16"))
     var call_0 = VerifyCall(String("read"))
-    call_0.keys.append(String("name"))
-    call_0.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("model.embed_tokens.weight")))
+    _kt(call_0.keys, call_0.values, String("name"), String("model.embed_tokens.weight"))
     call_0.digest = True
     lane.calls.append(call_0^)
     lane.digest_call = 0
@@ -527,13 +443,10 @@ def _lane_14() raises -> VerifyLane:
 
 
 def _lane_15() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.hf-model-surface.config-from-json"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.hf-model-surface.config-from-json"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("HFConfig.from_json")
     lane.fit_method = String("")
-    lane.keys.append(String("path"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("{verify_dir}/hf-config/config.json")))
+    _kt(lane.keys, lane.values, String("path"), String("{verify_dir}/hf-config/config.json"))
     lane.call_method = String("to_dict")
     lane.call_input = 0
     lane.file_names.append(String("hf-config/config.json"))
@@ -544,17 +457,12 @@ def _lane_15() raises -> VerifyLane:
 
 
 def _lane_16() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.hf-tokenizer.decode-bytes"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.hf-tokenizer.decode-bytes"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("Tokenizer")
     lane.fit_method = String("")
-    lane.keys.append(String("tokens"))
-    lane.values.append(schema_bytes_value_hex(_texts([String("00"), String("01"), String("02"), String("03"), String("04"), String("05"), String("06"), String("07"), String("08"), String("09"), String("0a"), String("0b"), String("0c"), String("0d"), String("0e"), String("0f"), String("10"), String("11"), String("12"), String("13"), String("14"), String("15"), String("16"), String("17"), String("18"), String("19"), String("1a"), String("1b"), String("1c"), String("1d"), String("1e"), String("1f"), String("20"), String("21"), String("22"), String("23"), String("24"), String("25"), String("26"), String("27"), String("28"), String("29"), String("2a"), String("2b"), String("2c"), String("2d"), String("2e"), String("2f"), String("30"), String("31"), String("32"), String("33"), String("34"), String("35"), String("36"), String("37"), String("38"), String("39"), String("3a"), String("3b"), String("3c"), String("3d"), String("3e"), String("3f"), String("40"), String("41"), String("42"), String("43"), String("44"), String("45"), String("46"), String("47"), String("48"), String("49"), String("4a"), String("4b"), String("4c"), String("4d"), String("4e"), String("4f"), String("50"), String("51"), String("52"), String("53"), String("54"), String("55"), String("56"), String("57"), String("58"), String("59"), String("5a"), String("5b"), String("5c"), String("5d"), String("5e"), String("5f"), String("60"), String("61"), String("62"), String("63"), String("64"), String("65"), String("66"), String("67"), String("68"), String("69"), String("6a"), String("6b"), String("6c"), String("6d"), String("6e"), String("6f"), String("70"), String("71"), String("72"), String("73"), String("74"), String("75"), String("76"), String("77"), String("78"), String("79"), String("7a"), String("7b"), String("7c"), String("7d"), String("7e"), String("7f"), String("80"), String("81"), String("82"), String("83"), String("84"), String("85"), String("86"), String("87"), String("88"), String("89"), String("8a"), String("8b"), String("8c"), String("8d"), String("8e"), String("8f"), String("90"), String("91"), String("92"), String("93"), String("94"), String("95"), String("96"), String("97"), String("98"), String("99"), String("9a"), String("9b"), String("9c"), String("9d"), String("9e"), String("9f"), String("a0"), String("a1"), String("a2"), String("a3"), String("a4"), String("a5"), String("a6"), String("a7"), String("a8"), String("a9"), String("aa"), String("ab"), String("ac"), String("ad"), String("ae"), String("af"), String("b0"), String("b1"), String("b2"), String("b3"), String("b4"), String("b5"), String("b6"), String("b7"), String("b8"), String("b9"), String("ba"), String("bb"), String("bc"), String("bd"), String("be"), String("bf"), String("c0"), String("c1"), String("c2"), String("c3"), String("c4"), String("c5"), String("c6"), String("c7"), String("c8"), String("c9"), String("ca"), String("cb"), String("cc"), String("cd"), String("ce"), String("cf"), String("d0"), String("d1"), String("d2"), String("d3"), String("d4"), String("d5"), String("d6"), String("d7"), String("d8"), String("d9"), String("da"), String("db"), String("dc"), String("dd"), String("de"), String("df"), String("e0"), String("e1"), String("e2"), String("e3"), String("e4"), String("e5"), String("e6"), String("e7"), String("e8"), String("e9"), String("ea"), String("eb"), String("ec"), String("ed"), String("ee"), String("ef"), String("f0"), String("f1"), String("f2"), String("f3"), String("f4"), String("f5"), String("f6"), String("f7"), String("f8"), String("f9"), String("fa"), String("fb"), String("fc"), String("fd"), String("fe"), String("ff"), String("7468"), String("6865")])))
-    lane.keys.append(String("merges"))
-    lane.values.append(schema_bytes_value_hex(_texts([String("74"), String("68"), String("68"), String("65")])))
-    lane.keys.append(String("pattern"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("gpt2")))
+    _kv(lane.keys, lane.values, String("tokens"), schema_bytes_value_hex(_texts([String("00"), String("01"), String("02"), String("03"), String("04"), String("05"), String("06"), String("07"), String("08"), String("09"), String("0a"), String("0b"), String("0c"), String("0d"), String("0e"), String("0f"), String("10"), String("11"), String("12"), String("13"), String("14"), String("15"), String("16"), String("17"), String("18"), String("19"), String("1a"), String("1b"), String("1c"), String("1d"), String("1e"), String("1f"), String("20"), String("21"), String("22"), String("23"), String("24"), String("25"), String("26"), String("27"), String("28"), String("29"), String("2a"), String("2b"), String("2c"), String("2d"), String("2e"), String("2f"), String("30"), String("31"), String("32"), String("33"), String("34"), String("35"), String("36"), String("37"), String("38"), String("39"), String("3a"), String("3b"), String("3c"), String("3d"), String("3e"), String("3f"), String("40"), String("41"), String("42"), String("43"), String("44"), String("45"), String("46"), String("47"), String("48"), String("49"), String("4a"), String("4b"), String("4c"), String("4d"), String("4e"), String("4f"), String("50"), String("51"), String("52"), String("53"), String("54"), String("55"), String("56"), String("57"), String("58"), String("59"), String("5a"), String("5b"), String("5c"), String("5d"), String("5e"), String("5f"), String("60"), String("61"), String("62"), String("63"), String("64"), String("65"), String("66"), String("67"), String("68"), String("69"), String("6a"), String("6b"), String("6c"), String("6d"), String("6e"), String("6f"), String("70"), String("71"), String("72"), String("73"), String("74"), String("75"), String("76"), String("77"), String("78"), String("79"), String("7a"), String("7b"), String("7c"), String("7d"), String("7e"), String("7f"), String("80"), String("81"), String("82"), String("83"), String("84"), String("85"), String("86"), String("87"), String("88"), String("89"), String("8a"), String("8b"), String("8c"), String("8d"), String("8e"), String("8f"), String("90"), String("91"), String("92"), String("93"), String("94"), String("95"), String("96"), String("97"), String("98"), String("99"), String("9a"), String("9b"), String("9c"), String("9d"), String("9e"), String("9f"), String("a0"), String("a1"), String("a2"), String("a3"), String("a4"), String("a5"), String("a6"), String("a7"), String("a8"), String("a9"), String("aa"), String("ab"), String("ac"), String("ad"), String("ae"), String("af"), String("b0"), String("b1"), String("b2"), String("b3"), String("b4"), String("b5"), String("b6"), String("b7"), String("b8"), String("b9"), String("ba"), String("bb"), String("bc"), String("bd"), String("be"), String("bf"), String("c0"), String("c1"), String("c2"), String("c3"), String("c4"), String("c5"), String("c6"), String("c7"), String("c8"), String("c9"), String("ca"), String("cb"), String("cc"), String("cd"), String("ce"), String("cf"), String("d0"), String("d1"), String("d2"), String("d3"), String("d4"), String("d5"), String("d6"), String("d7"), String("d8"), String("d9"), String("da"), String("db"), String("dc"), String("dd"), String("de"), String("df"), String("e0"), String("e1"), String("e2"), String("e3"), String("e4"), String("e5"), String("e6"), String("e7"), String("e8"), String("e9"), String("ea"), String("eb"), String("ec"), String("ed"), String("ee"), String("ef"), String("f0"), String("f1"), String("f2"), String("f3"), String("f4"), String("f5"), String("f6"), String("f7"), String("f8"), String("f9"), String("fa"), String("fb"), String("fc"), String("fd"), String("fe"), String("ff"), String("7468"), String("6865")])))
+    _kv(lane.keys, lane.values, String("merges"), schema_bytes_value_hex(_texts([String("74"), String("68"), String("68"), String("65")])))
+    _kt(lane.keys, lane.values, String("pattern"), String("gpt2"))
     var call_0 = VerifyCall(String("decode_bytes"))
     call_0.arrays.append(VerifyArray(String("ids"), 2, _shape([Int64(8)]), verify_hex_bytes(String("6300000061000000740000002000000000010000650000002000000001010000"))))
     call_0.digest = True
@@ -565,13 +473,10 @@ def _lane_16() raises -> VerifyLane:
 
 
 def _lane_17() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.cover2.tokenizer.from-pretrained"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.cover2.tokenizer.from-pretrained"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("Tokenizer.from_pretrained")
     lane.fit_method = String("")
-    lane.keys.append(String("path"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("{verify_dir}/cover2-tok")))
+    _kt(lane.keys, lane.values, String("path"), String("{verify_dir}/cover2-tok"))
     var call_0 = VerifyCall(String("encode_bytes"))
     call_0.arrays.append(VerifyArray(String("data"), 4, _shape([Int64(9)]), verify_hex_bytes(String("746865207468656d65"))))
     call_0.digest = True
@@ -586,28 +491,21 @@ def _lane_17() raises -> VerifyLane:
 
 
 def _lane_18() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.cover2.causal-lm.state-step"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.cover2.causal-lm.state-step"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("CausalLM.load")
     lane.fit_method = String("")
-    lane.keys.append(String("path"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("{verify_dir}/cover2-llama16")))
+    _kt(lane.keys, lane.values, String("path"), String("{verify_dir}/cover2-llama16"))
     var call_0 = VerifyCall(String("allocate_state"))
-    call_0.keys.append(String("batch_size"))
-    call_0.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(1), String("")))
-    call_0.keys.append(String("max_tokens"))
-    call_0.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(8), String("")))
+    _ki(call_0.keys, call_0.values, String("batch_size"), 1)
+    _ki(call_0.keys, call_0.values, String("max_tokens"), 8)
     lane.calls.append(call_0^)
     var call_1 = VerifyCall(String("forward"))
-    call_1.ref_keys.append(String("state"))
-    call_1.ref_calls.append(0)
+    _kc(call_1.ref_keys, call_1.ref_calls, String("state"), 0)
     call_1.arrays.append(VerifyArray(String("ids"), 2, _shape([Int64(1), Int64(2)]), verify_hex_bytes(String("0100000002000000"))))
     call_1.digest = True
     lane.calls.append(call_1^)
     var call_2 = VerifyCall(String("step"))
-    call_2.ref_keys.append(String("state"))
-    call_2.ref_calls.append(0)
+    _kc(call_2.ref_keys, call_2.ref_calls, String("state"), 0)
     call_2.arrays.append(VerifyArray(String("ids"), 2, _shape([Int64(1), Int64(1)]), verify_hex_bytes(String("03000000"))))
     call_2.digest = True
     lane.calls.append(call_2^)
@@ -625,8 +523,7 @@ def _lane_18() raises -> VerifyLane:
 
 def _lane_19() raises -> VerifyLane:
     var lane = VerifyLane(String("models.plan_for"), VERIFY_KIND_FUNCTION, String(""), False)
-    lane.keys.append(String("config"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("{\"model_type\": \"llama\", \"hidden_size\": 8, \"num_attention_heads\": 2, \"intermediate_size\": 16, \"num_hidden_layers\": 1, \"vocab_size\": 32}")))
+    _kt(lane.keys, lane.values, String("config"), String("{\"model_type\": \"llama\", \"hidden_size\": 8, \"num_attention_heads\": 2, \"intermediate_size\": 16, \"num_hidden_layers\": 1, \"vocab_size\": 32}"))
     return lane^
 
 
@@ -637,15 +534,13 @@ def _lane_20() raises -> VerifyLane:
 
 def _lane_21() raises -> VerifyLane:
     var lane = VerifyLane(String("models.tokenizer.pattern_name"), VERIFY_KIND_FUNCTION, String(""), False)
-    lane.keys.append(String("regex"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("'s|'t|'re|'ve|'m|'ll|'d| ?\\p{L}+| ?\\p{N}+| ?[^\\s\\p{L}\\p{N}]+|\\s+(?!\\S)|\\s+")))
+    _kt(lane.keys, lane.values, String("regex"), String("'s|'t|'re|'ve|'m|'ll|'d| ?\\p{L}+| ?\\p{N}+| ?[^\\s\\p{L}\\p{N}]+|\\s+(?!\\S)|\\s+"))
     return lane^
 
 
 def _lane_22() raises -> VerifyLane:
     var lane = VerifyLane(String("models.tokenizer.pretokenize"), VERIFY_KIND_FUNCTION, String(""), False)
-    lane.keys.append(String("pattern"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("gpt2")))
+    _kt(lane.keys, lane.values, String("pattern"), String("gpt2"))
     lane.arrays.append(VerifyArray(String("data"), 4, _shape([Int64(11)]), verify_hex_bytes(String("48656c6c6f20776f726c64"))))
     return lane^
 
@@ -653,8 +548,7 @@ def _lane_22() raises -> VerifyLane:
 def _lane_23() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.hf-tokenizer.llama3"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("models.tokenizer.pretokenize")
-    lane.keys.append(String("pattern"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("llama3")))
+    _kt(lane.keys, lane.values, String("pattern"), String("llama3"))
     lane.arrays.append(VerifyArray(String("data"), 4, _shape([Int64(18)]), verify_hex_bytes(String("2f48656c6c6f20313233343520776f726c64"))))
     return lane^
 
@@ -662,8 +556,7 @@ def _lane_23() raises -> VerifyLane:
 def _lane_24() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.hf-tokenizer.qwen2"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("models.tokenizer.pretokenize")
-    lane.keys.append(String("pattern"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("qwen2")))
+    _kt(lane.keys, lane.values, String("pattern"), String("qwen2"))
     lane.arrays.append(VerifyArray(String("data"), 4, _shape([Int64(18)]), verify_hex_bytes(String("2f48656c6c6f20313233343520776f726c64"))))
     return lane^
 

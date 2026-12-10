@@ -17,6 +17,7 @@ from core.verify_types import (
     VerifyLane, VerifyArray, VerifyFixture, verify_hex_bytes, VERIFY_KIND_ESTIMATOR, VERIFY_KIND_FUNCTION,
     VerifyRef, VerifyMake, VerifyGrid, VerifyCall,
 )
+from core.verify_types import _kv, _ki, _kf, _kb, _kt, _kn, _kc
 # lane integ2 (lm1b W-V1): a BYTES value from its hex texts
 from core.schema_bytes_value import schema_bytes_value_hex
 from core.split_verify import verify_ask_at
@@ -95,412 +96,299 @@ def _tree_value(exact: List[Int64], numbers: List[Float64], texts: List[String])
 
 
 def _lane_0() raises -> VerifyLane:
-    var lane = VerifyLane(String("IVFPQIndex"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
-    lane.keys.append(String("n_lists"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(2), String("")))
-    lane.keys.append(String("n_probes"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(1), String("")))
-    lane.keys.append(String("pq_dim"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
-    lane.keys.append(String("pq_bits"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(2), String("")))
+    var lane = VerifyLane(String("IVFPQIndex"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
+    _ki(lane.keys, lane.values, String("n_lists"), 2)
+    _ki(lane.keys, lane.values, String("n_probes"), 1)
+    _ki(lane.keys, lane.values, String("pq_dim"), 3)
+    _ki(lane.keys, lane.values, String("pq_bits"), 2)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_1() raises -> VerifyLane:
-    var lane = VerifyLane(String("IVFSQIndex"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
-    lane.keys.append(String("n_lists"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(2), String("")))
-    lane.keys.append(String("n_probes"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(1), String("")))
+    var lane = VerifyLane(String("IVFSQIndex"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
+    _ki(lane.keys, lane.values, String("n_lists"), 2)
+    _ki(lane.keys, lane.values, String("n_probes"), 1)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_2() raises -> VerifyLane:
-    var lane = VerifyLane(String("IVFRaBitQIndex"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
-    lane.keys.append(String("n_lists"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(2), String("")))
-    lane.keys.append(String("n_probes"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(1), String("")))
+    var lane = VerifyLane(String("IVFRaBitQIndex"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
+    _ki(lane.keys, lane.values, String("n_lists"), 2)
+    _ki(lane.keys, lane.values, String("n_probes"), 1)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_3() raises -> VerifyLane:
-    var lane = VerifyLane(String("CagraIndex"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("CagraIndex"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_4() raises -> VerifyLane:
-    var lane = VerifyLane(String("KernelDensity"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("KernelDensity"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_5() raises -> VerifyLane:
-    var lane = VerifyLane(String("DBSCAN"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("DBSCAN"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_6() raises -> VerifyLane:
-    var lane = VerifyLane(String("PageRank"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 4
-    lane.fit_form = 0
+    var lane = VerifyLane(String("PageRank"), VERIFY_KIND_ESTIMATOR, String(""), False, 4, 0)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_7() raises -> VerifyLane:
-    var lane = VerifyLane(String("Louvain"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 4
-    lane.fit_form = 0
+    var lane = VerifyLane(String("Louvain"), VERIFY_KIND_ESTIMATOR, String(""), False, 4, 0)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_8() raises -> VerifyLane:
-    var lane = VerifyLane(String("Leiden"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 4
-    lane.fit_form = 0
+    var lane = VerifyLane(String("Leiden"), VERIFY_KIND_ESTIMATOR, String(""), False, 4, 0)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_9() raises -> VerifyLane:
-    var lane = VerifyLane(String("PAGA"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 4
-    lane.fit_form = 0
+    var lane = VerifyLane(String("PAGA"), VERIFY_KIND_ESTIMATOR, String(""), False, 4, 0)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_10() raises -> VerifyLane:
-    var lane = VerifyLane(String("PhenoGraph"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
-    lane.keys.append(String("k"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
-    lane.keys.append(String("min_cluster_size"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(1), String("")))
+    var lane = VerifyLane(String("PhenoGraph"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
+    _ki(lane.keys, lane.values, String("k"), 3)
+    _ki(lane.keys, lane.values, String("min_cluster_size"), 1)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_11() raises -> VerifyLane:
-    var lane = VerifyLane(String("HDBSCAN"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("HDBSCAN"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_12() raises -> VerifyLane:
-    var lane = VerifyLane(String("AgglomerativeClustering"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("AgglomerativeClustering"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_13() raises -> VerifyLane:
-    var lane = VerifyLane(String("KMeans"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("KMeans"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_14() raises -> VerifyLane:
-    var lane = VerifyLane(String("GaussianMixture"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("GaussianMixture"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_15() raises -> VerifyLane:
-    var lane = VerifyLane(String("NearestNeighbors"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("NearestNeighbors"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_16() raises -> VerifyLane:
-    var lane = VerifyLane(String("KNeighborsClassifier"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("KNeighborsClassifier"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_17() raises -> VerifyLane:
-    var lane = VerifyLane(String("KNeighborsRegressor"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("KNeighborsRegressor"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_18() raises -> VerifyLane:
-    var lane = VerifyLane(String("RadiusNeighbors"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("RadiusNeighbors"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_19() raises -> VerifyLane:
-    var lane = VerifyLane(String("RadiusNeighborsClassifier"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("RadiusNeighborsClassifier"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_20() raises -> VerifyLane:
-    var lane = VerifyLane(String("RadiusNeighborsRegressor"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("RadiusNeighborsRegressor"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_21() raises -> VerifyLane:
-    var lane = VerifyLane(String("IVFIndex"), VERIFY_KIND_ESTIMATOR, String(""), True)
-    lane.fixture = 0
-    lane.fit_form = 0
-    lane.keys.append(String("n_lists"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(2), String("")))
-    lane.keys.append(String("n_probes"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(1), String("")))
+    var lane = VerifyLane(String("IVFIndex"), VERIFY_KIND_ESTIMATOR, String(""), True, 0, 0)
+    _ki(lane.keys, lane.values, String("n_lists"), 2)
+    _ki(lane.keys, lane.values, String("n_probes"), 1)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_22() raises -> VerifyLane:
-    var lane = VerifyLane(String("SpectralClustering"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("SpectralClustering"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_23() raises -> VerifyLane:
-    var lane = VerifyLane(String("SpectralEmbedding"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("SpectralEmbedding"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_24() raises -> VerifyLane:
-    var lane = VerifyLane(String("DiffusionMap"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 4
-    lane.fit_form = 0
-    lane.keys.append(String("n_comps"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(1), String("")))
+    var lane = VerifyLane(String("DiffusionMap"), VERIFY_KIND_ESTIMATOR, String(""), False, 4, 0)
+    _ki(lane.keys, lane.values, String("n_comps"), 1)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_25() raises -> VerifyLane:
-    var lane = VerifyLane(String("MiniBatchKMeans"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("MiniBatchKMeans"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_26() raises -> VerifyLane:
-    var lane = VerifyLane(String("BisectingKMeans"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("BisectingKMeans"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_27() raises -> VerifyLane:
-    var lane = VerifyLane(String("MeanShift"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
-    lane.keys.append(String("max_iter"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(64), String("")))
+    var lane = VerifyLane(String("MeanShift"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
+    _ki(lane.keys, lane.values, String("max_iter"), 64)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_28() raises -> VerifyLane:
-    var lane = VerifyLane(String("OPTICS"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("OPTICS"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_29() raises -> VerifyLane:
-    var lane = VerifyLane(String("AffinityPropagation"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("AffinityPropagation"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_30() raises -> VerifyLane:
-    var lane = VerifyLane(String("BayesianGaussianMixture"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("BayesianGaussianMixture"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_31() raises -> VerifyLane:
-    var lane = VerifyLane(String("Harmony"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("Harmony"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_32() raises -> VerifyLane:
-    var lane = VerifyLane(String("SelfOrganizingMap"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
-    lane.keys.append(String("xdim"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(2), String("")))
-    lane.keys.append(String("ydim"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(2), String("")))
+    var lane = VerifyLane(String("SelfOrganizingMap"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
+    _ki(lane.keys, lane.values, String("xdim"), 2)
+    _ki(lane.keys, lane.values, String("ydim"), 2)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_33() raises -> VerifyLane:
-    var lane = VerifyLane(String("FlowSOM"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
-    lane.keys.append(String("n_clusters"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(2), String("")))
-    lane.keys.append(String("xdim"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(2), String("")))
-    lane.keys.append(String("ydim"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(2), String("")))
+    var lane = VerifyLane(String("FlowSOM"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
+    _ki(lane.keys, lane.values, String("n_clusters"), 2)
+    _ki(lane.keys, lane.values, String("xdim"), 2)
+    _ki(lane.keys, lane.values, String("ydim"), 2)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_34() raises -> VerifyLane:
-    var lane = VerifyLane(String("NearestCentroid"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("NearestCentroid"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_35() raises -> VerifyLane:
-    var lane = VerifyLane(String("LocalOutlierFactor"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("LocalOutlierFactor"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_36() raises -> VerifyLane:
-    var lane = VerifyLane(String("OneClassSVM"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("OneClassSVM"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_37() raises -> VerifyLane:
-    var lane = VerifyLane(String("KernelPCA"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("KernelPCA"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_38() raises -> VerifyLane:
-    var lane = VerifyLane(String("PolynomialCountSketch"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("PolynomialCountSketch"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_39() raises -> VerifyLane:
-    var lane = VerifyLane(String("AdditiveChi2Sampler"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 1
-    lane.fit_form = 0
+    var lane = VerifyLane(String("AdditiveChi2Sampler"), VERIFY_KIND_ESTIMATOR, String(""), False, 1, 0)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_40() raises -> VerifyLane:
-    var lane = VerifyLane(String("SkewedChi2Sampler"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("SkewedChi2Sampler"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_41() raises -> VerifyLane:
-    var lane = VerifyLane(String("LabelPropagation"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("LabelPropagation"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_42() raises -> VerifyLane:
-    var lane = VerifyLane(String("LabelSpreading"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("LabelSpreading"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_43() raises -> VerifyLane:
-    var lane = VerifyLane(String("KNNImputer"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("KNNImputer"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_44() raises -> VerifyLane:
-    var lane = VerifyLane(String("SVGP"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("SVGP"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_45() raises -> VerifyLane:
-    var lane = VerifyLane(String("NearestNeighbors.tanimoto"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("NearestNeighbors.tanimoto"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     var make_0 = VerifyMake(String("NearestNeighbors"))
-    make_0.keys.append(String("metric"))
-    make_0.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("tanimoto")))
-    make_0.keys.append(String("n_neighbors"))
-    make_0.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(1), String("")))
+    _kt(make_0.keys, make_0.values, String("metric"), String("tanimoto"))
+    _ki(make_0.keys, make_0.values, String("n_neighbors"), 1)
     make_0.fit = True
     make_0.fit_arrays.append(VerifyArray(String("X"), 4, _shape([Int64(2), Int64(1)]), verify_hex_bytes(String("0b06"))))
     lane.makes.append(make_0^)
@@ -508,8 +396,7 @@ def _lane_45() raises -> VerifyLane:
     lane.fit_method = String("")
     var call_0 = VerifyCall(String("radius_neighbors"))
     call_0.on = 0
-    call_0.keys.append(String("radius"))
-    call_0.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.9, String("")))
+    _kf(call_0.keys, call_0.values, String("radius"), 0.9)
     call_0.digest = True
     lane.calls.append(call_0^)
     lane.digest_call = 0
@@ -517,12 +404,9 @@ def _lane_45() raises -> VerifyLane:
 
 
 def _lane_46() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.knn"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.knn"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("NearestNeighbors")
-    lane.keys.append(String("n_neighbors"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(4), String("")))
+    _ki(lane.keys, lane.values, String("n_neighbors"), 4)
     lane.call_method = String("kneighbors")
     lane.call_input = 1
     lane.batch = True
@@ -531,12 +415,9 @@ def _lane_46() raises -> VerifyLane:
 
 
 def _lane_47() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.knn-clf"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.knn-clf"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("KNeighborsClassifier")
-    lane.keys.append(String("n_neighbors"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(4), String("")))
+    _ki(lane.keys, lane.values, String("n_neighbors"), 4)
     lane.call_method = String("predict_proba")
     lane.call_input = 1
     lane.batch = True
@@ -545,24 +426,18 @@ def _lane_47() raises -> VerifyLane:
 
 
 def _lane_48() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.knn-clf.multi"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.knn-clf.multi"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("KNeighborsClassifier")
-    lane.keys.append(String("n_neighbors"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
+    _ki(lane.keys, lane.values, String("n_neighbors"), 3)
     lane.fit_arrays.append(VerifyArray(String("X"), 0, _shape([Int64(6), Int64(2)]), verify_hex_bytes(String("0000003f000000000000803f00000000000000000000803f0000a0400000a0400000c0400000a0400000a0400000c040"))))
     lane.fit_arrays.append(VerifyArray(String("y"), 3, _shape([Int64(6), Int64(2)]), verify_hex_bytes(String("000000000000000001000000000000000000000000000000010000000000000000000000000000000000000000000000010000000000000000000000000000000100000000000000010000000000000001000000000000000000000000000000"))))
     return lane^
 
 
 def _lane_49() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.knn-reg"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.knn-reg"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("KNeighborsRegressor")
-    lane.keys.append(String("n_neighbors"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(4), String("")))
+    _ki(lane.keys, lane.values, String("n_neighbors"), 4)
     lane.call_method = String("predict")
     lane.call_input = 1
     lane.batch = True
@@ -571,16 +446,11 @@ def _lane_49() raises -> VerifyLane:
 
 
 def _lane_50() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.dbscan"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.dbscan"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("DBSCAN")
-    lane.keys.append(String("eps"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.9, String("")))
-    lane.keys.append(String("min_samples"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(5), String("")))
-    lane.keys.append(String("prediction_data"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_BOOL, 1.0, String("")))
+    _kf(lane.keys, lane.values, String("eps"), 0.9)
+    _ki(lane.keys, lane.values, String("min_samples"), 5)
+    _kb(lane.keys, lane.values, String("prediction_data"), True)
     lane.call_method = String("predict")
     lane.call_input = 1
     lane.batch = True
@@ -589,42 +459,29 @@ def _lane_50() raises -> VerifyLane:
 
 
 def _lane_51() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.dbscan.fold_order_rbc"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.dbscan.fold_order_rbc"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("DBSCAN")
-    lane.keys.append(String("eps"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 1.0, String("")))
-    lane.keys.append(String("min_samples"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(2), String("")))
-    lane.keys.append(String("algorithm"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("rbc")))
+    _kf(lane.keys, lane.values, String("eps"), 1.0)
+    _ki(lane.keys, lane.values, String("min_samples"), 2)
+    _kt(lane.keys, lane.values, String("algorithm"), String("rbc"))
     lane.fit_arrays.append(VerifyArray(String("X"), 0, _shape([Int64(7), Int64(9)]), verify_hex_bytes(String("0000c0400000c03a0000c03a0000c03a0000c03a0000c03a0000c03a0000c03a0000c03a0000a0400000a03a0000a03a0000a03a0000a03a0000a03a0000a03a0000a03a0000a03a000080400000803a0000803a0000803a0000803a0000803a0000803a0000803a0000803a000040400000403a0000403a0000403a0000403a0000403a0000403a0000403a0000403a000000400000003a0000003a0000003a0000003a0000003a0000003a0000003a0000003a0000803f0000803900008039000080390000803900008039000080390000803900008039000000000000000000000000000000000000000000000000000000000000000000000000"))))
     return lane^
 
 
 def _lane_52() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.dbscan.fold_order_brute"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.dbscan.fold_order_brute"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("DBSCAN")
-    lane.keys.append(String("eps"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 1.0, String("")))
-    lane.keys.append(String("min_samples"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(2), String("")))
-    lane.keys.append(String("algorithm"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("brute")))
+    _kf(lane.keys, lane.values, String("eps"), 1.0)
+    _ki(lane.keys, lane.values, String("min_samples"), 2)
+    _kt(lane.keys, lane.values, String("algorithm"), String("brute"))
     lane.fit_arrays.append(VerifyArray(String("X"), 0, _shape([Int64(7), Int64(9)]), verify_hex_bytes(String("0000c0400000c03a0000c03a0000c03a0000c03a0000c03a0000c03a0000c03a0000c03a0000a0400000a03a0000a03a0000a03a0000a03a0000a03a0000a03a0000a03a0000a03a000080400000803a0000803a0000803a0000803a0000803a0000803a0000803a0000803a000040400000403a0000403a0000403a0000403a0000403a0000403a0000403a0000403a000000400000003a0000003a0000003a0000003a0000003a0000003a0000003a0000003a0000803f0000803900008039000080390000803900008039000080390000803900008039000000000000000000000000000000000000000000000000000000000000000000000000"))))
     return lane^
 
 
 def _lane_53() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.kde"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.kde"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("KernelDensity")
-    lane.keys.append(String("bandwidth"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.7, String("")))
+    _kf(lane.keys, lane.values, String("bandwidth"), 0.7)
     lane.call_method = String("score_samples")
     lane.call_input = 1
     lane.batch = True
@@ -633,16 +490,11 @@ def _lane_53() raises -> VerifyLane:
 
 
 def _lane_54() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.agglomerative"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.agglomerative"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("AgglomerativeClustering")
-    lane.keys.append(String("n_clusters"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(2), String("")))
-    lane.keys.append(String("linkage"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("single")))
-    lane.keys.append(String("prediction_data"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_BOOL, 1.0, String("")))
+    _ki(lane.keys, lane.values, String("n_clusters"), 2)
+    _kt(lane.keys, lane.values, String("linkage"), String("single"))
+    _kb(lane.keys, lane.values, String("prediction_data"), True)
     lane.call_method = String("predict")
     lane.call_input = 1
     lane.batch = True
@@ -651,29 +503,20 @@ def _lane_54() raises -> VerifyLane:
 
 
 def _lane_55() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.agglomerative.fold_order"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.agglomerative.fold_order"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("AgglomerativeClustering")
-    lane.keys.append(String("n_clusters"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(2), String("")))
-    lane.keys.append(String("linkage"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("single")))
+    _ki(lane.keys, lane.values, String("n_clusters"), 2)
+    _kt(lane.keys, lane.values, String("linkage"), String("single"))
     lane.fit_arrays.append(VerifyArray(String("X"), 0, _shape([Int64(3), Int64(9)]), verify_hex_bytes(String("000000400000003a0000003a0000003a0000003a0000003a0000003a0000003a0000003a0000803f0000803900008039000080390000803900008039000080390000803900008039000000000000000000000000000000000000000000000000000000000000000000000000"))))
     return lane^
 
 
 def _lane_56() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.spectral"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.spectral"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("SpectralClustering")
-    lane.keys.append(String("n_clusters"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(2), String("")))
-    lane.keys.append(String("random_state"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
-    lane.keys.append(String("prediction_data"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_BOOL, 1.0, String("")))
+    _ki(lane.keys, lane.values, String("n_clusters"), 2)
+    _ki(lane.keys, lane.values, String("random_state"), 3)
+    _kb(lane.keys, lane.values, String("prediction_data"), True)
     lane.call_method = String("predict")
     lane.call_input = 1
     lane.batch = True
@@ -682,70 +525,47 @@ def _lane_56() raises -> VerifyLane:
 
 
 def _lane_57() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.radius"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.radius"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("RadiusNeighbors")
-    lane.keys.append(String("radius"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.5, String("")))
+    _kf(lane.keys, lane.values, String("radius"), 0.5)
     lane.call_method = String("radius_neighbors")
     lane.call_input = 1
     lane.batch = True
-    lane.call_keys.append(String("sort_results"))
-    lane.call_values.append(SchemaValue(SCHEMA_VALUE_BOOL, 1.0, String("")))
+    _kb(lane.call_keys, lane.call_values, String("sort_results"), True)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_58() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.kmeans-random"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.kmeans-random"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("KMeans")
-    lane.keys.append(String("n_clusters"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(2), String("")))
-    lane.keys.append(String("init"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("random")))
-    lane.keys.append(String("n_init"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
-    lane.keys.append(String("random_state"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
+    _ki(lane.keys, lane.values, String("n_clusters"), 2)
+    _kt(lane.keys, lane.values, String("init"), String("random"))
+    _ki(lane.keys, lane.values, String("n_init"), 3)
+    _ki(lane.keys, lane.values, String("random_state"), 3)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_59() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.kmeans-array"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.kmeans-array"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("KMeans")
-    lane.keys.append(String("n_clusters"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(2), String("")))
-    lane.keys.append(String("init"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("array")))
-    lane.keys.append(String("init_centroids"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_ARRAY, _f64([-0.25, 0.0, 0.25, 10.25, 9.75, 10.0]), 3, List[String]()))
-    lane.keys.append(String("random_state"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
+    _ki(lane.keys, lane.values, String("n_clusters"), 2)
+    _kt(lane.keys, lane.values, String("init"), String("array"))
+    _kv(lane.keys, lane.values, String("init_centroids"), SchemaValue(SCHEMA_VALUE_ARRAY, _f64([-0.25, 0.0, 0.25, 10.25, 9.75, 10.0]), 3, List[String]()))
+    _ki(lane.keys, lane.values, String("random_state"), 3)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_60() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.dbscan-brute-l1"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.dbscan-brute-l1"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("DBSCAN")
-    lane.keys.append(String("eps"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.9, String("")))
-    lane.keys.append(String("min_samples"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(5), String("")))
-    lane.keys.append(String("metric"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("manhattan")))
-    lane.keys.append(String("algorithm"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("brute")))
-    lane.keys.append(String("prediction_data"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_BOOL, 1.0, String("")))
+    _kf(lane.keys, lane.values, String("eps"), 0.9)
+    _ki(lane.keys, lane.values, String("min_samples"), 5)
+    _kt(lane.keys, lane.values, String("metric"), String("manhattan"))
+    _kt(lane.keys, lane.values, String("algorithm"), String("brute"))
+    _kb(lane.keys, lane.values, String("prediction_data"), True)
     lane.call_method = String("predict")
     lane.call_input = 1
     lane.batch = True
@@ -754,16 +574,11 @@ def _lane_60() raises -> VerifyLane:
 
 
 def _lane_61() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.kde-tophat-sqeuclidean"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.kde-tophat-sqeuclidean"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("KernelDensity")
-    lane.keys.append(String("bandwidth"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.7, String("")))
-    lane.keys.append(String("kernel"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("tophat")))
-    lane.keys.append(String("metric"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("sqeuclidean")))
+    _kf(lane.keys, lane.values, String("bandwidth"), 0.7)
+    _kt(lane.keys, lane.values, String("kernel"), String("tophat"))
+    _kt(lane.keys, lane.values, String("metric"), String("sqeuclidean"))
     lane.call_method = String("score_samples")
     lane.call_input = 1
     lane.batch = True
@@ -772,16 +587,11 @@ def _lane_61() raises -> VerifyLane:
 
 
 def _lane_62() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.kde-epanechnikov-l1"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.kde-epanechnikov-l1"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("KernelDensity")
-    lane.keys.append(String("bandwidth"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.7, String("")))
-    lane.keys.append(String("kernel"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("epanechnikov")))
-    lane.keys.append(String("metric"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("l1")))
+    _kf(lane.keys, lane.values, String("bandwidth"), 0.7)
+    _kt(lane.keys, lane.values, String("kernel"), String("epanechnikov"))
+    _kt(lane.keys, lane.values, String("metric"), String("l1"))
     lane.call_method = String("score_samples")
     lane.call_input = 1
     lane.batch = True
@@ -790,16 +600,11 @@ def _lane_62() raises -> VerifyLane:
 
 
 def _lane_63() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.kde-exponential-chebyshev"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.kde-exponential-chebyshev"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("KernelDensity")
-    lane.keys.append(String("bandwidth"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.7, String("")))
-    lane.keys.append(String("kernel"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("exponential")))
-    lane.keys.append(String("metric"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("chebyshev")))
+    _kf(lane.keys, lane.values, String("bandwidth"), 0.7)
+    _kt(lane.keys, lane.values, String("kernel"), String("exponential"))
+    _kt(lane.keys, lane.values, String("metric"), String("chebyshev"))
     lane.call_method = String("score_samples")
     lane.call_input = 1
     lane.batch = True
@@ -808,16 +613,11 @@ def _lane_63() raises -> VerifyLane:
 
 
 def _lane_64() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.kde-linear-cosine"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.kde-linear-cosine"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("KernelDensity")
-    lane.keys.append(String("bandwidth"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.7, String("")))
-    lane.keys.append(String("kernel"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("linear")))
-    lane.keys.append(String("metric"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("cosine")))
+    _kf(lane.keys, lane.values, String("bandwidth"), 0.7)
+    _kt(lane.keys, lane.values, String("kernel"), String("linear"))
+    _kt(lane.keys, lane.values, String("metric"), String("cosine"))
     lane.call_method = String("score_samples")
     lane.call_input = 1
     lane.batch = True
@@ -826,16 +626,11 @@ def _lane_64() raises -> VerifyLane:
 
 
 def _lane_65() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.kde-cosine-minkowski"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.kde-cosine-minkowski"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("KernelDensity")
-    lane.keys.append(String("bandwidth"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.7, String("")))
-    lane.keys.append(String("kernel"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("cosine")))
-    lane.keys.append(String("metric"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("minkowski")))
+    _kf(lane.keys, lane.values, String("bandwidth"), 0.7)
+    _kt(lane.keys, lane.values, String("kernel"), String("cosine"))
+    _kt(lane.keys, lane.values, String("metric"), String("minkowski"))
     lane.call_method = String("score_samples")
     lane.call_input = 1
     lane.batch = True
@@ -844,14 +639,10 @@ def _lane_65() raises -> VerifyLane:
 
 
 def _lane_66() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.knn-sqeuclidean"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.knn-sqeuclidean"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("NearestNeighbors")
-    lane.keys.append(String("n_neighbors"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(4), String("")))
-    lane.keys.append(String("metric"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("sqeuclidean")))
+    _ki(lane.keys, lane.values, String("n_neighbors"), 4)
+    _kt(lane.keys, lane.values, String("metric"), String("sqeuclidean"))
     lane.call_method = String("kneighbors")
     lane.call_input = 1
     lane.batch = True
@@ -860,14 +651,10 @@ def _lane_66() raises -> VerifyLane:
 
 
 def _lane_67() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.knn-manhattan"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.knn-manhattan"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("NearestNeighbors")
-    lane.keys.append(String("n_neighbors"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(4), String("")))
-    lane.keys.append(String("metric"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("manhattan")))
+    _ki(lane.keys, lane.values, String("n_neighbors"), 4)
+    _kt(lane.keys, lane.values, String("metric"), String("manhattan"))
     lane.call_method = String("kneighbors")
     lane.call_input = 1
     lane.batch = True
@@ -876,14 +663,10 @@ def _lane_67() raises -> VerifyLane:
 
 
 def _lane_68() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.knn-chebyshev"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.knn-chebyshev"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("NearestNeighbors")
-    lane.keys.append(String("n_neighbors"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(4), String("")))
-    lane.keys.append(String("metric"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("chebyshev")))
+    _ki(lane.keys, lane.values, String("n_neighbors"), 4)
+    _kt(lane.keys, lane.values, String("metric"), String("chebyshev"))
     lane.call_method = String("kneighbors")
     lane.call_input = 1
     lane.batch = True
@@ -892,14 +675,10 @@ def _lane_68() raises -> VerifyLane:
 
 
 def _lane_69() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.knn-cosine"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.knn-cosine"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("NearestNeighbors")
-    lane.keys.append(String("n_neighbors"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(4), String("")))
-    lane.keys.append(String("metric"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("cosine")))
+    _ki(lane.keys, lane.values, String("n_neighbors"), 4)
+    _kt(lane.keys, lane.values, String("metric"), String("cosine"))
     lane.call_method = String("kneighbors")
     lane.call_input = 1
     lane.batch = True
@@ -908,16 +687,11 @@ def _lane_69() raises -> VerifyLane:
 
 
 def _lane_70() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.knn-minkowski-p3"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.knn-minkowski-p3"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("NearestNeighbors")
-    lane.keys.append(String("n_neighbors"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(4), String("")))
-    lane.keys.append(String("metric"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("minkowski")))
-    lane.keys.append(String("p"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 3.0, String("")))
+    _ki(lane.keys, lane.values, String("n_neighbors"), 4)
+    _kt(lane.keys, lane.values, String("metric"), String("minkowski"))
+    _kf(lane.keys, lane.values, String("p"), 3.0)
     lane.call_method = String("kneighbors")
     lane.call_input = 1
     lane.batch = True
@@ -926,14 +700,10 @@ def _lane_70() raises -> VerifyLane:
 
 
 def _lane_71() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.knn-rbc"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.knn-rbc"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("NearestNeighbors")
-    lane.keys.append(String("n_neighbors"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(4), String("")))
-    lane.keys.append(String("algorithm"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("rbc")))
+    _ki(lane.keys, lane.values, String("n_neighbors"), 4)
+    _kt(lane.keys, lane.values, String("algorithm"), String("rbc"))
     lane.call_method = String("kneighbors")
     lane.call_input = 1
     lane.batch = True
@@ -942,14 +712,10 @@ def _lane_71() raises -> VerifyLane:
 
 
 def _lane_72() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.knn-clf-distance"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.knn-clf-distance"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("KNeighborsClassifier")
-    lane.keys.append(String("n_neighbors"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(4), String("")))
-    lane.keys.append(String("weights"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("distance")))
+    _ki(lane.keys, lane.values, String("n_neighbors"), 4)
+    _kt(lane.keys, lane.values, String("weights"), String("distance"))
     lane.call_method = String("predict_proba")
     lane.call_input = 1
     lane.batch = True
@@ -958,14 +724,10 @@ def _lane_72() raises -> VerifyLane:
 
 
 def _lane_73() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.knn-reg-distance"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.knn-reg-distance"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("KNeighborsRegressor")
-    lane.keys.append(String("n_neighbors"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(4), String("")))
-    lane.keys.append(String("weights"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("distance")))
+    _ki(lane.keys, lane.values, String("n_neighbors"), 4)
+    _kt(lane.keys, lane.values, String("weights"), String("distance"))
     lane.call_method = String("predict")
     lane.call_input = 1
     lane.batch = True
@@ -974,73 +736,52 @@ def _lane_73() raises -> VerifyLane:
 
 
 def _lane_74() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.radius-manhattan"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.radius-manhattan"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("RadiusNeighbors")
-    lane.keys.append(String("radius"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.75, String("")))
-    lane.keys.append(String("metric"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("manhattan")))
+    _kf(lane.keys, lane.values, String("radius"), 0.75)
+    _kt(lane.keys, lane.values, String("metric"), String("manhattan"))
     lane.call_method = String("radius_neighbors")
     lane.call_input = 1
     lane.batch = True
-    lane.call_keys.append(String("sort_results"))
-    lane.call_values.append(SchemaValue(SCHEMA_VALUE_BOOL, 1.0, String("")))
+    _kb(lane.call_keys, lane.call_values, String("sort_results"), True)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_75() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.radius-chebyshev"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.radius-chebyshev"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("RadiusNeighbors")
-    lane.keys.append(String("radius"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.4, String("")))
-    lane.keys.append(String("metric"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("chebyshev")))
+    _kf(lane.keys, lane.values, String("radius"), 0.4)
+    _kt(lane.keys, lane.values, String("metric"), String("chebyshev"))
     lane.call_method = String("radius_neighbors")
     lane.call_input = 1
     lane.batch = True
-    lane.call_keys.append(String("sort_results"))
-    lane.call_values.append(SchemaValue(SCHEMA_VALUE_BOOL, 1.0, String("")))
+    _kb(lane.call_keys, lane.call_values, String("sort_results"), True)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_76() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.radius-minkowski-p3"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.radius-minkowski-p3"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("RadiusNeighbors")
-    lane.keys.append(String("radius"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.5, String("")))
-    lane.keys.append(String("metric"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("minkowski")))
-    lane.keys.append(String("p"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 3.0, String("")))
+    _kf(lane.keys, lane.values, String("radius"), 0.5)
+    _kt(lane.keys, lane.values, String("metric"), String("minkowski"))
+    _kf(lane.keys, lane.values, String("p"), 3.0)
     lane.call_method = String("radius_neighbors")
     lane.call_input = 1
     lane.batch = True
-    lane.call_keys.append(String("sort_results"))
-    lane.call_values.append(SchemaValue(SCHEMA_VALUE_BOOL, 1.0, String("")))
+    _kb(lane.call_keys, lane.call_values, String("sort_results"), True)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_77() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.kmeans-weighted"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.kmeans-weighted"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("KMeans")
     lane.fit_method = String("")
-    lane.keys.append(String("n_clusters"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(2), String("")))
-    lane.keys.append(String("random_state"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
-    lane.keys.append(String("max_iter"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(20), String("")))
+    _ki(lane.keys, lane.values, String("n_clusters"), 2)
+    _ki(lane.keys, lane.values, String("random_state"), 3)
+    _ki(lane.keys, lane.values, String("max_iter"), 20)
     var call_0 = VerifyCall(String("fit"))
     call_0.arrays.append(VerifyArray(String("X"), 0, _shape([Int64(12), Int64(3)]), verify_hex_bytes(String("000080be000000000000803e000000000000803e000080be0000803e000080be00000000000080be000000000000803e000000000000803e000080be0000803e000080be0000000000001c410000204100002441000020410000244100001c410000244100001c410000204100001c410000204100002441000020410000244100001c410000244100001c4100002041"))))
     call_0.arrays.append(VerifyArray(String("sample_weight"), 0, _shape([Int64(12)]), verify_hex_bytes(String("0000003f0000a03f0000403f0000c03f0000803f0000003f0000a03f0000403f0000c03f0000803f0000003f0000a03f"))))
@@ -1055,17 +796,12 @@ def _lane_77() raises -> VerifyLane:
 
 
 def _lane_78() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.dbscan-weighted"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.dbscan-weighted"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("DBSCAN")
     lane.fit_method = String("")
-    lane.keys.append(String("eps"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.9, String("")))
-    lane.keys.append(String("min_samples"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(5), String("")))
-    lane.keys.append(String("prediction_data"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_BOOL, 1.0, String("")))
+    _kf(lane.keys, lane.values, String("eps"), 0.9)
+    _ki(lane.keys, lane.values, String("min_samples"), 5)
+    _kb(lane.keys, lane.values, String("prediction_data"), True)
     var call_0 = VerifyCall(String("fit"))
     call_0.arrays.append(VerifyArray(String("X"), 0, _shape([Int64(12), Int64(3)]), verify_hex_bytes(String("000080be000000000000803e000000000000803e000080be0000803e000080be00000000000080be000000000000803e000000000000803e000080be0000803e000080be0000000000001c410000204100002441000020410000244100001c410000244100001c410000204100001c410000204100002441000020410000244100001c410000244100001c4100002041"))))
     call_0.arrays.append(VerifyArray(String("sample_weight"), 0, _shape([Int64(12)]), verify_hex_bytes(String("0000003f0000a03f0000403f0000c03f0000803f0000003f0000a03f0000403f0000c03f0000803f0000003f0000a03f"))))
@@ -1080,13 +816,10 @@ def _lane_78() raises -> VerifyLane:
 
 
 def _lane_79() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.kde-weighted"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.kde-weighted"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("KernelDensity")
     lane.fit_method = String("")
-    lane.keys.append(String("bandwidth"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.7, String("")))
+    _kf(lane.keys, lane.values, String("bandwidth"), 0.7)
     var call_0 = VerifyCall(String("fit"))
     call_0.arrays.append(VerifyArray(String("X"), 0, _shape([Int64(12), Int64(3)]), verify_hex_bytes(String("000080be000000000000803e000000000000803e000080be0000803e000080be00000000000080be000000000000803e000000000000803e000080be0000803e000080be0000000000001c410000204100002441000020410000244100001c410000244100001c410000204100001c410000204100002441000020410000244100001c410000244100001c4100002041"))))
     call_0.arrays.append(VerifyArray(String("sample_weight"), 0, _shape([Int64(12)]), verify_hex_bytes(String("0000003f0000a03f0000403f0000c03f0000803f0000003f0000a03f0000403f0000c03f0000803f0000003f0000a03f"))))
@@ -1101,20 +834,13 @@ def _lane_79() raises -> VerifyLane:
 
 
 def _lane_80() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.gmm-random-init"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.gmm-random-init"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("GaussianMixture")
-    lane.keys.append(String("n_components"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(2), String("")))
-    lane.keys.append(String("max_iter"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(30), String("")))
-    lane.keys.append(String("random_state"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
-    lane.keys.append(String("init_params"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("random")))
-    lane.keys.append(String("reg_covar"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.001, String("")))
+    _ki(lane.keys, lane.values, String("n_components"), 2)
+    _ki(lane.keys, lane.values, String("max_iter"), 30)
+    _ki(lane.keys, lane.values, String("random_state"), 3)
+    _kt(lane.keys, lane.values, String("init_params"), String("random"))
+    _kf(lane.keys, lane.values, String("reg_covar"), 0.001)
     lane.call_method = String("predict_proba")
     lane.call_input = 1
     lane.batch = True
@@ -1123,14 +849,10 @@ def _lane_80() raises -> VerifyLane:
 
 
 def _lane_81() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.hdbscan"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.hdbscan"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("HDBSCAN")
-    lane.keys.append(String("min_cluster_size"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(5), String("")))
-    lane.keys.append(String("prediction_data"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_BOOL, 1.0, String("")))
+    _ki(lane.keys, lane.values, String("min_cluster_size"), 5)
+    _kb(lane.keys, lane.values, String("prediction_data"), True)
     lane.call_method = String("approximate_predict")
     lane.call_input = 1
     lane.batch = True
@@ -1139,14 +861,10 @@ def _lane_81() raises -> VerifyLane:
 
 
 def _lane_82() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.hdbscan.membership_vector"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.hdbscan.membership_vector"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("HDBSCAN")
-    lane.keys.append(String("min_cluster_size"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(5), String("")))
-    lane.keys.append(String("prediction_data"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_BOOL, 1.0, String("")))
+    _ki(lane.keys, lane.values, String("min_cluster_size"), 5)
+    _kb(lane.keys, lane.values, String("prediction_data"), True)
     lane.call_method = String("membership_vector")
     lane.call_input = 1
     lane.batch = True
@@ -1155,20 +873,13 @@ def _lane_82() raises -> VerifyLane:
 
 
 def _lane_83() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.hdbscan-leaf"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.hdbscan-leaf"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("HDBSCAN")
-    lane.keys.append(String("min_cluster_size"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
-    lane.keys.append(String("min_samples"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(2), String("")))
-    lane.keys.append(String("cluster_selection_method"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("leaf")))
-    lane.keys.append(String("allow_single_cluster"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_BOOL, 1.0, String("")))
-    lane.keys.append(String("prediction_data"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_BOOL, 1.0, String("")))
+    _ki(lane.keys, lane.values, String("min_cluster_size"), 3)
+    _ki(lane.keys, lane.values, String("min_samples"), 2)
+    _kt(lane.keys, lane.values, String("cluster_selection_method"), String("leaf"))
+    _kb(lane.keys, lane.values, String("allow_single_cluster"), True)
+    _kb(lane.keys, lane.values, String("prediction_data"), True)
     lane.call_method = String("approximate_predict")
     lane.call_input = 1
     lane.batch = True
@@ -1177,18 +888,12 @@ def _lane_83() raises -> VerifyLane:
 
 
 def _lane_84() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.ivf-extend"), VERIFY_KIND_ESTIMATOR, String(""), True)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.ivf-extend"), VERIFY_KIND_ESTIMATOR, String(""), True, 0, 0)
     lane.estimator = String("IVFIndex")
-    lane.keys.append(String("n_lists"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(2), String("")))
-    lane.keys.append(String("n_probes"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(1), String("")))
-    lane.keys.append(String("n_neighbors"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
-    lane.keys.append(String("random_state"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
+    _ki(lane.keys, lane.values, String("n_lists"), 2)
+    _ki(lane.keys, lane.values, String("n_probes"), 1)
+    _ki(lane.keys, lane.values, String("n_neighbors"), 3)
+    _ki(lane.keys, lane.values, String("random_state"), 3)
     var call_0 = VerifyCall(String("extend"))
     call_0.arrays.append(VerifyArray(String("X"), 0, _shape([Int64(12), Int64(3)]), verify_hex_bytes(String("000080be000000000000803e000000000000803e000080be0000803e000080be00000000000080be000000000000803e000000000000803e000080be0000803e000080be0000000000001c410000204100002441000020410000244100001c410000244100001c410000204100001c410000204100002441000020410000244100001c410000244100001c4100002041"))))
     lane.calls.append(call_0^)
@@ -1201,117 +906,83 @@ def _lane_84() raises -> VerifyLane:
 
 
 def _lane_85() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.kmeans-classic-pp"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.kmeans-classic-pp"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("KMeans")
-    lane.keys.append(String("n_clusters"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(2), String("")))
-    lane.keys.append(String("random_state"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
-    lane.keys.append(String("oversampling_factor"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.0, String("")))
-    lane.keys.append(String("max_iter"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(20), String("")))
+    _ki(lane.keys, lane.values, String("n_clusters"), 2)
+    _ki(lane.keys, lane.values, String("random_state"), 3)
+    _kf(lane.keys, lane.values, String("oversampling_factor"), 0.0)
+    _ki(lane.keys, lane.values, String("max_iter"), 20)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_86() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.kmeans-sqrt"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.kmeans-sqrt"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("KMeans")
-    lane.keys.append(String("n_clusters"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(2), String("")))
-    lane.keys.append(String("random_state"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
-    lane.keys.append(String("metric"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("l2_sqrt_expanded")))
-    lane.keys.append(String("max_iter"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(20), String("")))
+    _ki(lane.keys, lane.values, String("n_clusters"), 2)
+    _ki(lane.keys, lane.values, String("random_state"), 3)
+    _kt(lane.keys, lane.values, String("metric"), String("l2_sqrt_expanded"))
+    _ki(lane.keys, lane.values, String("max_iter"), 20)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_87() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.spectral-precomputed"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 4
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.spectral-precomputed"), VERIFY_KIND_ESTIMATOR, String(""), False, 4, 0)
     lane.estimator = String("SpectralClustering")
-    lane.keys.append(String("n_clusters"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(2), String("")))
-    lane.keys.append(String("affinity"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("precomputed")))
-    lane.keys.append(String("random_state"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
+    _ki(lane.keys, lane.values, String("n_clusters"), 2)
+    _kt(lane.keys, lane.values, String("affinity"), String("precomputed"))
+    _ki(lane.keys, lane.values, String("random_state"), 3)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_88() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.generic-params-neighbors.set-params"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.generic-params-neighbors.set-params"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("KNeighborsRegressor")
     lane.roundtrip = True
-    lane.set_keys.append(String("n_neighbors"))
-    lane.set_values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
+    _ki(lane.set_keys, lane.set_values, String("n_neighbors"), 3)
     lane.same_as = String("identity.generic-params-neighbors.constructed")
     return lane^
 
 
 def _lane_89() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.generic-params-neighbors.constructed"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.generic-params-neighbors.constructed"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("KNeighborsRegressor")
-    lane.keys.append(String("n_neighbors"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
+    _ki(lane.keys, lane.values, String("n_neighbors"), 3)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_90() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.generic-params-cluster.set-params"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.generic-params-cluster.set-params"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("KMeans")
     lane.roundtrip = True
-    lane.set_keys.append(String("n_clusters"))
-    lane.set_values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
+    _ki(lane.set_keys, lane.set_values, String("n_clusters"), 3)
     lane.same_as = String("identity.generic-params-cluster.constructed")
     return lane^
 
 
 def _lane_91() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.generic-params-cluster.constructed"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.generic-params-cluster.constructed"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("KMeans")
-    lane.keys.append(String("n_clusters"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
+    _ki(lane.keys, lane.values, String("n_clusters"), 3)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_92() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.public-set-params.kmeans-refit"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.public-set-params.kmeans-refit"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("KMeans")
     lane.roundtrip = True
-    lane.set_keys.append(String("n_clusters"))
-    lane.set_values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
+    _ki(lane.set_keys, lane.set_values, String("n_clusters"), 3)
     lane.set_after_fit = True
     lane.same_as = String("identity.generic-params-cluster.constructed")
     return lane^
 
 
 def _lane_93() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.feature-names.AdditiveChi2Sampler"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 1
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.feature-names.AdditiveChi2Sampler"), VERIFY_KIND_ESTIMATOR, String(""), False, 1, 0)
     lane.estimator = String("AdditiveChi2Sampler")
     var call_0 = VerifyCall(String("transform"))
     call_0.arrays.append(VerifyArray(String("X"), 0, _shape([Int64(12), Int64(3)]), verify_hex_bytes(String("00000000000000000000803f0000803f0000000000000000000000000000803f00000000000000400000803f0000803f0000803f0000004000000000000000000000803f000000400000404000004040000080400000804000004040000040400000404000008040000040400000a0400000804000008040000080400000a0400000404000004040000080400000a040"))))
@@ -1325,9 +996,7 @@ def _lane_93() raises -> VerifyLane:
 
 
 def _lane_94() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.feature-names.KNNImputer"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.feature-names.KNNImputer"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("KNNImputer")
     var call_0 = VerifyCall(String("transform"))
     call_0.arrays.append(VerifyArray(String("X"), 0, _shape([Int64(12), Int64(3)]), verify_hex_bytes(String("000080be000000000000803e000000000000803e000080be0000803e000080be00000000000080be000000000000803e000000000000803e000080be0000803e000080be0000000000001c410000204100002441000020410000244100001c410000244100001c410000204100001c410000204100002441000020410000244100001c410000244100001c4100002041"))))
@@ -1341,9 +1010,7 @@ def _lane_94() raises -> VerifyLane:
 
 
 def _lane_95() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.feature-names.KernelPCA"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.feature-names.KernelPCA"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("KernelPCA")
     var call_0 = VerifyCall(String("transform"))
     call_0.arrays.append(VerifyArray(String("X"), 0, _shape([Int64(12), Int64(3)]), verify_hex_bytes(String("000080be000000000000803e000000000000803e000080be0000803e000080be00000000000080be000000000000803e000000000000803e000080be0000803e000080be0000000000001c410000204100002441000020410000244100001c410000244100001c410000204100001c410000204100002441000020410000244100001c410000244100001c4100002041"))))
@@ -1357,9 +1024,7 @@ def _lane_95() raises -> VerifyLane:
 
 
 def _lane_96() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.feature-names.PolynomialCountSketch"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.feature-names.PolynomialCountSketch"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("PolynomialCountSketch")
     var call_0 = VerifyCall(String("transform"))
     call_0.arrays.append(VerifyArray(String("X"), 0, _shape([Int64(12), Int64(3)]), verify_hex_bytes(String("000080be000000000000803e000000000000803e000080be0000803e000080be00000000000080be000000000000803e000000000000803e000080be0000803e000080be0000000000001c410000204100002441000020410000244100001c410000244100001c410000204100001c410000204100002441000020410000244100001c410000244100001c4100002041"))))
@@ -1373,9 +1038,7 @@ def _lane_96() raises -> VerifyLane:
 
 
 def _lane_97() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.feature-names.SkewedChi2Sampler"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.feature-names.SkewedChi2Sampler"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("SkewedChi2Sampler")
     var call_0 = VerifyCall(String("transform"))
     call_0.arrays.append(VerifyArray(String("X"), 0, _shape([Int64(12), Int64(3)]), verify_hex_bytes(String("000080be000000000000803e000000000000803e000080be0000803e000080be00000000000080be000000000000803e000000000000803e000080be0000803e000080be0000000000001c410000204100002441000020410000244100001c410000244100001c410000204100001c410000204100002441000020410000244100001c410000244100001c4100002041"))))
@@ -1389,26 +1052,19 @@ def _lane_97() raises -> VerifyLane:
 
 
 def _lane_98() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.generic-params-cluster.get-params"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.generic-params-cluster.get-params"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("KMeans")
-    lane.keys.append(String("n_clusters"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
-    lane.keys.append(String("random_state"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(0), String("")))
+    _ki(lane.keys, lane.values, String("n_clusters"), 3)
+    _ki(lane.keys, lane.values, String("random_state"), 0)
     lane.roundtrip = True
     lane.param_reads = [String("random_state"), String("*")]
     return lane^
 
 
 def _lane_99() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.knn-clf-score"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.knn-clf-score"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("KNeighborsClassifier")
-    lane.keys.append(String("n_neighbors"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(8), String("")))
+    _ki(lane.keys, lane.values, String("n_neighbors"), 8)
     lane.call_method = String("score")
     lane.call_input = 2
     lane.roundtrip = True
@@ -1416,16 +1072,11 @@ def _lane_99() raises -> VerifyLane:
 
 
 def _lane_100() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-neighbors-label-propagation-score"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-neighbors-label-propagation-score"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("LabelPropagation")
-    lane.keys.append(String("kernel"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("rbf")))
-    lane.keys.append(String("gamma"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.05, String("")))
-    lane.keys.append(String("max_iter"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(200), String("")))
+    _kt(lane.keys, lane.values, String("kernel"), String("rbf"))
+    _kf(lane.keys, lane.values, String("gamma"), 0.05)
+    _ki(lane.keys, lane.values, String("max_iter"), 200)
     lane.call_method = String("score")
     lane.call_input = 2
     lane.roundtrip = True
@@ -1433,16 +1084,11 @@ def _lane_100() raises -> VerifyLane:
 
 
 def _lane_101() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-neighbors-label-spreading-score"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-neighbors-label-spreading-score"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("LabelSpreading")
-    lane.keys.append(String("kernel"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("rbf")))
-    lane.keys.append(String("gamma"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.05, String("")))
-    lane.keys.append(String("alpha"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.3, String("")))
+    _kt(lane.keys, lane.values, String("kernel"), String("rbf"))
+    _kf(lane.keys, lane.values, String("gamma"), 0.05)
+    _kf(lane.keys, lane.values, String("alpha"), 0.3)
     lane.call_method = String("score")
     lane.call_input = 2
     lane.roundtrip = True
@@ -1450,14 +1096,10 @@ def _lane_101() raises -> VerifyLane:
 
 
 def _lane_102() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-neighbors-nearest-centroid-score"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-neighbors-nearest-centroid-score"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("NearestCentroid")
-    lane.keys.append(String("shrink_threshold"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.2, String("")))
-    lane.keys.append(String("priors"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("empirical")))
+    _kf(lane.keys, lane.values, String("shrink_threshold"), 0.2)
+    _kt(lane.keys, lane.values, String("priors"), String("empirical"))
     lane.call_method = String("score")
     lane.call_input = 2
     lane.roundtrip = True
@@ -1465,18 +1107,12 @@ def _lane_102() raises -> VerifyLane:
 
 
 def _lane_103() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-neighbors-svgp-score"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-neighbors-svgp-score"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("SVGP")
-    lane.keys.append(String("n_inducing"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(6), String("")))
-    lane.keys.append(String("kernel_variance"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 2.0, String("")))
-    lane.keys.append(String("lengthscale"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 3.0, String("")))
-    lane.keys.append(String("noise_variance"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.5, String("")))
+    _ki(lane.keys, lane.values, String("n_inducing"), 6)
+    _kf(lane.keys, lane.values, String("kernel_variance"), 2.0)
+    _kf(lane.keys, lane.values, String("lengthscale"), 3.0)
+    _kf(lane.keys, lane.values, String("noise_variance"), 0.5)
     lane.call_method = String("score")
     lane.call_input = 2
     lane.roundtrip = True
@@ -1484,12 +1120,9 @@ def _lane_103() raises -> VerifyLane:
 
 
 def _lane_104() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.kde-score"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.kde-score"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("KernelDensity")
-    lane.keys.append(String("bandwidth"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.7, String("")))
+    _kf(lane.keys, lane.values, String("bandwidth"), 0.7)
     lane.call_method = String("score")
     lane.call_input = 1
     lane.batch = True
@@ -1498,16 +1131,11 @@ def _lane_104() raises -> VerifyLane:
 
 
 def _lane_105() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-cluster-bgmm-score"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-cluster-bgmm-score"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("BayesianGaussianMixture")
-    lane.keys.append(String("n_components"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(5), String("")))
-    lane.keys.append(String("max_iter"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(30), String("")))
-    lane.keys.append(String("random_state"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
+    _ki(lane.keys, lane.values, String("n_components"), 5)
+    _ki(lane.keys, lane.values, String("max_iter"), 30)
+    _ki(lane.keys, lane.values, String("random_state"), 3)
     lane.call_method = String("score")
     lane.call_input = 1
     lane.batch = True
@@ -1516,16 +1144,11 @@ def _lane_105() raises -> VerifyLane:
 
 
 def _lane_106() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-cluster-bisecting-kmeans-score"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-cluster-bisecting-kmeans-score"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("BisectingKMeans")
-    lane.keys.append(String("n_clusters"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(4), String("")))
-    lane.keys.append(String("n_init"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(2), String("")))
-    lane.keys.append(String("random_state"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
+    _ki(lane.keys, lane.values, String("n_clusters"), 4)
+    _ki(lane.keys, lane.values, String("n_init"), 2)
+    _ki(lane.keys, lane.values, String("random_state"), 3)
     lane.call_method = String("score")
     lane.call_input = 1
     lane.batch = True
@@ -1534,18 +1157,12 @@ def _lane_106() raises -> VerifyLane:
 
 
 def _lane_107() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-cluster-minibatch-kmeans-score"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-cluster-minibatch-kmeans-score"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("MiniBatchKMeans")
-    lane.keys.append(String("n_clusters"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(4), String("")))
-    lane.keys.append(String("batch_size"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(8), String("")))
-    lane.keys.append(String("max_iter"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(5), String("")))
-    lane.keys.append(String("random_state"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
+    _ki(lane.keys, lane.values, String("n_clusters"), 4)
+    _ki(lane.keys, lane.values, String("batch_size"), 8)
+    _ki(lane.keys, lane.values, String("max_iter"), 5)
+    _ki(lane.keys, lane.values, String("random_state"), 3)
     lane.call_method = String("score")
     lane.call_input = 1
     lane.batch = True
@@ -1554,18 +1171,12 @@ def _lane_107() raises -> VerifyLane:
 
 
 def _lane_108() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.m-kmeans-score"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.m-kmeans-score"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("KMeans")
-    lane.keys.append(String("n_clusters"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(4), String("")))
-    lane.keys.append(String("n_init"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(1), String("")))
-    lane.keys.append(String("max_iter"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(20), String("")))
-    lane.keys.append(String("random_state"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(1), String("")))
+    _ki(lane.keys, lane.values, String("n_clusters"), 4)
+    _ki(lane.keys, lane.values, String("n_init"), 1)
+    _ki(lane.keys, lane.values, String("max_iter"), 20)
+    _ki(lane.keys, lane.values, String("random_state"), 1)
     lane.call_method = String("score")
     lane.call_input = 1
     lane.batch = True
@@ -1574,16 +1185,11 @@ def _lane_108() raises -> VerifyLane:
 
 
 def _lane_109() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.m-knn-reg-score"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.m-knn-reg-score"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("KNeighborsRegressor")
-    lane.keys.append(String("n_neighbors"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(7), String("")))
-    lane.keys.append(String("metric"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("correlation")))
-    lane.keys.append(String("weights"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("distance")))
+    _ki(lane.keys, lane.values, String("n_neighbors"), 7)
+    _kt(lane.keys, lane.values, String("metric"), String("correlation"))
+    _kt(lane.keys, lane.values, String("weights"), String("distance"))
     lane.call_method = String("score")
     lane.call_input = 2
     lane.roundtrip = True
@@ -1591,15 +1197,11 @@ def _lane_109() raises -> VerifyLane:
 
 
 def _lane_110() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.agglomerative-fit-predict"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.agglomerative-fit-predict"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("AgglomerativeClustering")
     lane.fit_method = String("fit_predict")
-    lane.keys.append(String("n_clusters"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(4), String("")))
-    lane.keys.append(String("linkage"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("single")))
+    _ki(lane.keys, lane.values, String("n_clusters"), 4)
+    _kt(lane.keys, lane.values, String("linkage"), String("single"))
     lane.fit_arrays.append(VerifyArray(String("X"), 0, _shape([Int64(12), Int64(3)]), verify_hex_bytes(String("000000bf0000803e0000803f00000000000040bf0000003f0000003f00000000000080be000080be0000003f0000403f0000803e000000bf000000000000803f0000403f000000bf000018410000244100003041000020410000144100002841000028410000204100001c4100001c410000284100002c410000244100001841000020410000304100002c4100001841"))))
     lane.fit_dst_dtype = 2
     lane.fit_dst_shape = _shape([Int64(12)])
@@ -1607,15 +1209,11 @@ def _lane_110() raises -> VerifyLane:
 
 
 def _lane_111() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.dbscan-fit-predict"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.dbscan-fit-predict"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("DBSCAN")
     lane.fit_method = String("fit_predict")
-    lane.keys.append(String("eps"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.9, String("")))
-    lane.keys.append(String("min_samples"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(5), String("")))
+    _kf(lane.keys, lane.values, String("eps"), 0.9)
+    _ki(lane.keys, lane.values, String("min_samples"), 5)
     lane.fit_arrays.append(VerifyArray(String("X"), 0, _shape([Int64(12), Int64(3)]), verify_hex_bytes(String("000000bf0000803e0000803f00000000000040bf0000003f0000003f00000000000080be000080be0000003f0000403f0000803e000000bf000000000000803f0000403f000000bf000018410000244100003041000020410000144100002841000028410000204100001c4100001c410000284100002c410000244100001841000020410000304100002c4100001841"))))
     lane.fit_dst_dtype = 2
     lane.fit_dst_shape = _shape([Int64(12)])
@@ -1623,13 +1221,10 @@ def _lane_111() raises -> VerifyLane:
 
 
 def _lane_112() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.hdbscan-fit-predict"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.hdbscan-fit-predict"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("HDBSCAN")
     lane.fit_method = String("fit_predict")
-    lane.keys.append(String("min_cluster_size"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(5), String("")))
+    _ki(lane.keys, lane.values, String("min_cluster_size"), 5)
     lane.fit_arrays.append(VerifyArray(String("X"), 0, _shape([Int64(12), Int64(3)]), verify_hex_bytes(String("000000bf0000803e0000803f00000000000040bf0000003f0000003f00000000000080be000080be0000003f0000403f0000803e000000bf000000000000803f0000403f000000bf000018410000244100003041000020410000144100002841000028410000204100001c4100001c410000284100002c410000244100001841000020410000304100002c4100001841"))))
     lane.fit_dst_dtype = 2
     lane.fit_dst_shape = _shape([Int64(12)])
@@ -1637,15 +1232,11 @@ def _lane_112() raises -> VerifyLane:
 
 
 def _lane_113() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.spectral-fit-predict"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.spectral-fit-predict"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("SpectralClustering")
     lane.fit_method = String("fit_predict")
-    lane.keys.append(String("n_clusters"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(4), String("")))
-    lane.keys.append(String("random_state"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
+    _ki(lane.keys, lane.values, String("n_clusters"), 4)
+    _ki(lane.keys, lane.values, String("random_state"), 3)
     lane.fit_arrays.append(VerifyArray(String("X"), 0, _shape([Int64(12), Int64(3)]), verify_hex_bytes(String("000000bf0000803e0000803f00000000000040bf0000003f0000003f00000000000080be000080be0000003f0000403f0000803e000000bf000000000000803f0000403f000000bf000018410000244100003041000020410000144100002841000028410000204100001c4100001c410000284100002c410000244100001841000020410000304100002c4100001841"))))
     lane.fit_dst_dtype = 2
     lane.fit_dst_shape = _shape([Int64(12)])
@@ -1653,17 +1244,12 @@ def _lane_113() raises -> VerifyLane:
 
 
 def _lane_114() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.gmm-fit-predict"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.gmm-fit-predict"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("GaussianMixture")
     lane.fit_method = String("fit_predict")
-    lane.keys.append(String("n_components"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(2), String("")))
-    lane.keys.append(String("max_iter"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(30), String("")))
-    lane.keys.append(String("random_state"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
+    _ki(lane.keys, lane.values, String("n_components"), 2)
+    _ki(lane.keys, lane.values, String("max_iter"), 30)
+    _ki(lane.keys, lane.values, String("random_state"), 3)
     lane.fit_arrays.append(VerifyArray(String("X"), 0, _shape([Int64(12), Int64(3)]), verify_hex_bytes(String("000000bf0000803e0000803f00000000000040bf0000003f0000003f00000000000080be000080be0000003f0000403f0000803e000000bf000000000000803f0000403f000000bf000018410000244100003041000020410000144100002841000028410000204100001c4100001c410000284100002c410000244100001841000020410000304100002c4100001841"))))
     lane.fit_dst_dtype = 2
     lane.fit_dst_shape = _shape([Int64(12)])
@@ -1671,19 +1257,13 @@ def _lane_114() raises -> VerifyLane:
 
 
 def _lane_115() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.m-kmeans-fit-predict"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.m-kmeans-fit-predict"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("KMeans")
     lane.fit_method = String("fit_predict")
-    lane.keys.append(String("n_clusters"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(4), String("")))
-    lane.keys.append(String("n_init"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(1), String("")))
-    lane.keys.append(String("max_iter"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(20), String("")))
-    lane.keys.append(String("random_state"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(1), String("")))
+    _ki(lane.keys, lane.values, String("n_clusters"), 4)
+    _ki(lane.keys, lane.values, String("n_init"), 1)
+    _ki(lane.keys, lane.values, String("max_iter"), 20)
+    _ki(lane.keys, lane.values, String("random_state"), 1)
     lane.fit_arrays.append(VerifyArray(String("X"), 0, _shape([Int64(12), Int64(3)]), verify_hex_bytes(String("000000bf0000803e0000803f00000000000040bf0000003f0000003f00000000000080be000080be0000003f0000403f0000803e000000bf000000000000803f0000403f000000bf000018410000244100003041000020410000144100002841000028410000204100001c4100001c410000284100002c410000244100001841000020410000304100002c4100001841"))))
     lane.fit_dst_dtype = 2
     lane.fit_dst_shape = _shape([Int64(12)])
@@ -1691,15 +1271,11 @@ def _lane_115() raises -> VerifyLane:
 
 
 def _lane_116() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-cluster-affinity-propagation-fit-predict"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-cluster-affinity-propagation-fit-predict"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("AffinityPropagation")
     lane.fit_method = String("fit_predict")
-    lane.keys.append(String("damping"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.7, String("")))
-    lane.keys.append(String("random_state"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
+    _kf(lane.keys, lane.values, String("damping"), 0.7)
+    _ki(lane.keys, lane.values, String("random_state"), 3)
     lane.fit_arrays.append(VerifyArray(String("X"), 0, _shape([Int64(12), Int64(3)]), verify_hex_bytes(String("000000bf0000803e0000803f00000000000040bf0000003f0000003f00000000000080be000080be0000003f0000403f0000803e000000bf000000000000803f0000403f000000bf000018410000244100003041000020410000144100002841000028410000204100001c4100001c410000284100002c410000244100001841000020410000304100002c4100001841"))))
     lane.fit_dst_dtype = 2
     lane.fit_dst_shape = _shape([Int64(12)])
@@ -1707,17 +1283,12 @@ def _lane_116() raises -> VerifyLane:
 
 
 def _lane_117() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-cluster-bgmm-fit-predict"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-cluster-bgmm-fit-predict"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("BayesianGaussianMixture")
     lane.fit_method = String("fit_predict")
-    lane.keys.append(String("n_components"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(5), String("")))
-    lane.keys.append(String("max_iter"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(30), String("")))
-    lane.keys.append(String("random_state"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
+    _ki(lane.keys, lane.values, String("n_components"), 5)
+    _ki(lane.keys, lane.values, String("max_iter"), 30)
+    _ki(lane.keys, lane.values, String("random_state"), 3)
     lane.fit_arrays.append(VerifyArray(String("X"), 0, _shape([Int64(12), Int64(3)]), verify_hex_bytes(String("000000bf0000803e0000803f00000000000040bf0000003f0000003f00000000000080be000080be0000003f0000403f0000803e000000bf000000000000803f0000403f000000bf000018410000244100003041000020410000144100002841000028410000204100001c4100001c410000284100002c410000244100001841000020410000304100002c4100001841"))))
     lane.fit_dst_dtype = 2
     lane.fit_dst_shape = _shape([Int64(12)])
@@ -1725,15 +1296,11 @@ def _lane_117() raises -> VerifyLane:
 
 
 def _lane_118() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-cluster-meanshift-fit-predict"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-cluster-meanshift-fit-predict"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("MeanShift")
     lane.fit_method = String("fit_predict")
-    lane.keys.append(String("max_iter"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(64), String("")))
-    lane.keys.append(String("cluster_all"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String("")))
+    _ki(lane.keys, lane.values, String("max_iter"), 64)
+    _kb(lane.keys, lane.values, String("cluster_all"), False)
     lane.fit_arrays.append(VerifyArray(String("X"), 0, _shape([Int64(12), Int64(3)]), verify_hex_bytes(String("000000bf0000803e0000803f00000000000040bf0000003f0000003f00000000000080be000080be0000003f0000403f0000803e000000bf000000000000803f0000403f000000bf000018410000244100003041000020410000144100002841000028410000204100001c4100001c410000284100002c410000244100001841000020410000304100002c4100001841"))))
     lane.fit_dst_dtype = 2
     lane.fit_dst_shape = _shape([Int64(12)])
@@ -1741,24 +1308,18 @@ def _lane_118() raises -> VerifyLane:
 
 
 def _lane_119() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-cluster-optics-fit-predict"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-cluster-optics-fit-predict"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("OPTICS")
-    lane.keys.append(String("min_samples"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(4), String("")))
+    _ki(lane.keys, lane.values, String("min_samples"), 4)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_120() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-neighbors-ocsvm-fit-predict"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-neighbors-ocsvm-fit-predict"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("OneClassSVM")
     lane.fit_method = String("fit_predict")
-    lane.keys.append(String("nu"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.2, String("")))
+    _kf(lane.keys, lane.values, String("nu"), 0.2)
     lane.fit_arrays.append(VerifyArray(String("X"), 0, _shape([Int64(12), Int64(3)]), verify_hex_bytes(String("000000bf0000803e0000803f00000000000040bf0000003f0000003f00000000000080be000080be0000003f0000403f0000803e000000bf000000000000803f0000403f000000bf000018410000244100003041000020410000144100002841000028410000204100001c4100001c410000284100002c410000244100001841000020410000304100002c4100001841"))))
     lane.fit_dst_dtype = 3
     lane.fit_dst_shape = _shape([Int64(12)])
@@ -1766,16 +1327,11 @@ def _lane_120() raises -> VerifyLane:
 
 
 def _lane_121() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.gmm-methods"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.gmm-methods"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("GaussianMixture")
-    lane.keys.append(String("n_components"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(2), String("")))
-    lane.keys.append(String("max_iter"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(30), String("")))
-    lane.keys.append(String("random_state"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
+    _ki(lane.keys, lane.values, String("n_components"), 2)
+    _ki(lane.keys, lane.values, String("max_iter"), 30)
+    _ki(lane.keys, lane.values, String("random_state"), 3)
     lane.call_method = String("score")
     lane.call_input = 1
     lane.batch = True
@@ -1784,16 +1340,11 @@ def _lane_121() raises -> VerifyLane:
 
 
 def _lane_122() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.gmm-methods.aic"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.gmm-methods.aic"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("GaussianMixture")
-    lane.keys.append(String("n_components"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(2), String("")))
-    lane.keys.append(String("max_iter"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(30), String("")))
-    lane.keys.append(String("random_state"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
+    _ki(lane.keys, lane.values, String("n_components"), 2)
+    _ki(lane.keys, lane.values, String("max_iter"), 30)
+    _ki(lane.keys, lane.values, String("random_state"), 3)
     lane.call_method = String("aic")
     lane.call_input = 1
     lane.batch = True
@@ -1802,16 +1353,11 @@ def _lane_122() raises -> VerifyLane:
 
 
 def _lane_123() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.gmm-methods.bic"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.gmm-methods.bic"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("GaussianMixture")
-    lane.keys.append(String("n_components"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(2), String("")))
-    lane.keys.append(String("max_iter"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(30), String("")))
-    lane.keys.append(String("random_state"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
+    _ki(lane.keys, lane.values, String("n_components"), 2)
+    _ki(lane.keys, lane.values, String("max_iter"), 30)
+    _ki(lane.keys, lane.values, String("random_state"), 3)
     lane.call_method = String("bic")
     lane.call_input = 1
     lane.batch = True
@@ -1820,14 +1366,10 @@ def _lane_123() raises -> VerifyLane:
 
 
 def _lane_124() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-neighbors-lof-decision-function"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-neighbors-lof-decision-function"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("LocalOutlierFactor")
-    lane.keys.append(String("n_neighbors"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(5), String("")))
-    lane.keys.append(String("novelty"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_BOOL, 1.0, String("")))
+    _ki(lane.keys, lane.values, String("n_neighbors"), 5)
+    _kb(lane.keys, lane.values, String("novelty"), True)
     lane.call_method = String("decision_function")
     lane.call_input = 1
     lane.batch = True
@@ -1836,12 +1378,9 @@ def _lane_124() raises -> VerifyLane:
 
 
 def _lane_125() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-neighbors-ocsvm-score-samples"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-neighbors-ocsvm-score-samples"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("OneClassSVM")
-    lane.keys.append(String("nu"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.2, String("")))
+    _kf(lane.keys, lane.values, String("nu"), 0.2)
     lane.call_method = String("score_samples")
     lane.call_input = 1
     lane.batch = True
@@ -1850,17 +1389,12 @@ def _lane_125() raises -> VerifyLane:
 
 
 def _lane_126() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-cluster-bisecting-kmeans-fit-calls"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-cluster-bisecting-kmeans-fit-calls"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("BisectingKMeans")
     lane.fit_method = String("fit_transform")
-    lane.keys.append(String("n_clusters"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(4), String("")))
-    lane.keys.append(String("n_init"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(2), String("")))
-    lane.keys.append(String("random_state"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
+    _ki(lane.keys, lane.values, String("n_clusters"), 4)
+    _ki(lane.keys, lane.values, String("n_init"), 2)
+    _ki(lane.keys, lane.values, String("random_state"), 3)
     lane.fit_arrays.append(VerifyArray(String("X"), 0, _shape([Int64(12), Int64(3)]), verify_hex_bytes(String("000000bf0000803e0000803f00000000000040bf0000003f0000003f00000000000080be000080be0000003f0000403f0000803e000000bf000000000000803f0000403f000000bf000018410000244100003041000020410000144100002841000028410000204100001c4100001c410000284100002c410000244100001841000020410000304100002c4100001841"))))
     lane.fit_dst_dtype = 0
     lane.fit_dst_shape = _shape([Int64(12), Int64(4)])
@@ -1868,17 +1402,12 @@ def _lane_126() raises -> VerifyLane:
 
 
 def _lane_127() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-cluster-bisecting-kmeans-fit-calls.fit_predict"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-cluster-bisecting-kmeans-fit-calls.fit_predict"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("BisectingKMeans")
     lane.fit_method = String("fit_predict")
-    lane.keys.append(String("n_clusters"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(4), String("")))
-    lane.keys.append(String("n_init"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(2), String("")))
-    lane.keys.append(String("random_state"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
+    _ki(lane.keys, lane.values, String("n_clusters"), 4)
+    _ki(lane.keys, lane.values, String("n_init"), 2)
+    _ki(lane.keys, lane.values, String("random_state"), 3)
     lane.fit_arrays.append(VerifyArray(String("X"), 0, _shape([Int64(12), Int64(3)]), verify_hex_bytes(String("000000bf0000803e0000803f00000000000040bf0000003f0000003f00000000000080be000080be0000003f0000403f0000803e000000bf000000000000803f0000403f000000bf000018410000244100003041000020410000144100002841000028410000204100001c4100001c410000284100002c410000244100001841000020410000304100002c4100001841"))))
     lane.fit_dst_dtype = 2
     lane.fit_dst_shape = _shape([Int64(12)])
@@ -1886,19 +1415,13 @@ def _lane_127() raises -> VerifyLane:
 
 
 def _lane_128() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-cluster-minibatch-kmeans-fit-calls"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-cluster-minibatch-kmeans-fit-calls"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("MiniBatchKMeans")
     lane.fit_method = String("fit_transform")
-    lane.keys.append(String("n_clusters"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(6), String("")))
-    lane.keys.append(String("batch_size"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(8), String("")))
-    lane.keys.append(String("max_iter"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(5), String("")))
-    lane.keys.append(String("random_state"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
+    _ki(lane.keys, lane.values, String("n_clusters"), 6)
+    _ki(lane.keys, lane.values, String("batch_size"), 8)
+    _ki(lane.keys, lane.values, String("max_iter"), 5)
+    _ki(lane.keys, lane.values, String("random_state"), 3)
     lane.fit_arrays.append(VerifyArray(String("X"), 0, _shape([Int64(12), Int64(3)]), verify_hex_bytes(String("000000bf0000803e0000803f00000000000040bf0000003f0000003f00000000000080be000080be0000003f0000403f0000803e000000bf000000000000803f0000403f000000bf000018410000244100003041000020410000144100002841000028410000204100001c4100001c410000284100002c410000244100001841000020410000304100002c4100001841"))))
     lane.fit_dst_dtype = 0
     lane.fit_dst_shape = _shape([Int64(12), Int64(6)])
@@ -1906,19 +1429,13 @@ def _lane_128() raises -> VerifyLane:
 
 
 def _lane_129() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-cluster-minibatch-kmeans-fit-calls.fit_predict"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-cluster-minibatch-kmeans-fit-calls.fit_predict"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("MiniBatchKMeans")
     lane.fit_method = String("fit_predict")
-    lane.keys.append(String("n_clusters"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(6), String("")))
-    lane.keys.append(String("batch_size"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(8), String("")))
-    lane.keys.append(String("max_iter"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(5), String("")))
-    lane.keys.append(String("random_state"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
+    _ki(lane.keys, lane.values, String("n_clusters"), 6)
+    _ki(lane.keys, lane.values, String("batch_size"), 8)
+    _ki(lane.keys, lane.values, String("max_iter"), 5)
+    _ki(lane.keys, lane.values, String("random_state"), 3)
     lane.fit_arrays.append(VerifyArray(String("X"), 0, _shape([Int64(12), Int64(3)]), verify_hex_bytes(String("000000bf0000803e0000803f00000000000040bf0000003f0000003f00000000000080be000080be0000003f0000403f0000803e000000bf000000000000803f0000403f000000bf000018410000244100003041000020410000144100002841000028410000204100001c4100001c410000284100002c410000244100001841000020410000304100002c4100001841"))))
     lane.fit_dst_dtype = 2
     lane.fit_dst_shape = _shape([Int64(12)])
@@ -1926,21 +1443,14 @@ def _lane_129() raises -> VerifyLane:
 
 
 def _lane_130() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-neighbors-poly-sketch-fit-transform"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-neighbors-poly-sketch-fit-transform"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("PolynomialCountSketch")
     lane.fit_method = String("fit_transform")
-    lane.keys.append(String("degree"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
-    lane.keys.append(String("gamma"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.5, String("")))
-    lane.keys.append(String("coef0"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 1.0, String("")))
-    lane.keys.append(String("n_components"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(64), String("")))
-    lane.keys.append(String("random_state"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
+    _ki(lane.keys, lane.values, String("degree"), 3)
+    _kf(lane.keys, lane.values, String("gamma"), 0.5)
+    _kf(lane.keys, lane.values, String("coef0"), 1.0)
+    _ki(lane.keys, lane.values, String("n_components"), 64)
+    _ki(lane.keys, lane.values, String("random_state"), 3)
     lane.fit_arrays.append(VerifyArray(String("X"), 0, _shape([Int64(12), Int64(3)]), verify_hex_bytes(String("000000bf0000803e0000803f00000000000040bf0000003f0000003f00000000000080be000080be0000003f0000403f0000803e000000bf000000000000803f0000403f000000bf000018410000244100003041000020410000144100002841000028410000204100001c4100001c410000284100002c410000244100001841000020410000304100002c4100001841"))))
     lane.fit_dst_dtype = 0
     lane.fit_dst_shape = _shape([Int64(12), Int64(64)])
@@ -1948,13 +1458,10 @@ def _lane_130() raises -> VerifyLane:
 
 
 def _lane_131() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-neighbors-additive-chi2-fit-transform"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 1
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-neighbors-additive-chi2-fit-transform"), VERIFY_KIND_ESTIMATOR, String(""), False, 1, 0)
     lane.estimator = String("AdditiveChi2Sampler")
     lane.fit_method = String("fit_transform")
-    lane.keys.append(String("sample_steps"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
+    _ki(lane.keys, lane.values, String("sample_steps"), 3)
     lane.fit_arrays.append(VerifyArray(String("X"), 0, _shape([Int64(12), Int64(3)]), verify_hex_bytes(String("0000003f0000803e0000803f000000000000403f0000003f0000003f000000000000803e0000803e0000003f0000403f0000803e0000003f000000000000803f0000403f0000003f000018410000244100003041000020410000144100002841000028410000204100001c4100001c410000284100002c410000244100001841000020410000304100002c4100001841"))))
     lane.fit_dst_dtype = 0
     lane.fit_dst_shape = _shape([Int64(12), Int64(15)])
@@ -1962,17 +1469,12 @@ def _lane_131() raises -> VerifyLane:
 
 
 def _lane_132() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-neighbors-skewed-chi2-fit-transform"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-neighbors-skewed-chi2-fit-transform"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("SkewedChi2Sampler")
     lane.fit_method = String("fit_transform")
-    lane.keys.append(String("skewedness"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.5, String("")))
-    lane.keys.append(String("n_components"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(64), String("")))
-    lane.keys.append(String("random_state"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(5), String("")))
+    _kf(lane.keys, lane.values, String("skewedness"), 0.5)
+    _ki(lane.keys, lane.values, String("n_components"), 64)
+    _ki(lane.keys, lane.values, String("random_state"), 5)
     lane.fit_arrays.append(VerifyArray(String("X"), 0, _shape([Int64(12), Int64(3)]), verify_hex_bytes(String("0000003f0000803e0000803f000000000000403f0000003f0000003f000000000000803e0000803e0000003f0000403f0000803e0000003f000000000000803f0000403f0000003f000018410000244100003041000020410000144100002841000028410000204100001c4100001c410000284100002c410000244100001841000020410000304100002c4100001841"))))
     lane.fit_dst_dtype = 0
     lane.fit_dst_shape = _shape([Int64(12), Int64(64)])
@@ -1980,15 +1482,11 @@ def _lane_132() raises -> VerifyLane:
 
 
 def _lane_133() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-neighbors-knn-imputer-fit-transform"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-neighbors-knn-imputer-fit-transform"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("KNNImputer")
     lane.fit_method = String("fit_transform")
-    lane.keys.append(String("n_neighbors"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(5), String("")))
-    lane.keys.append(String("missing_values"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.0, String("")))
+    _ki(lane.keys, lane.values, String("n_neighbors"), 5)
+    _kf(lane.keys, lane.values, String("missing_values"), 0.0)
     lane.fit_arrays.append(VerifyArray(String("X"), 0, _shape([Int64(12), Int64(3)]), verify_hex_bytes(String("000000bf0000803e0000803f00000000000040bf0000003f0000003f00000000000080be000080be0000003f0000403f0000803e000000bf000000000000803f0000403f000000bf000018410000244100003041000020410000144100002841000028410000204100001c4100001c410000284100002c410000244100001841000020410000304100002c4100001841"))))
     lane.fit_dst_dtype = 0
     lane.fit_dst_shape = _shape([Int64(12), Int64(3)])
@@ -1996,19 +1494,13 @@ def _lane_133() raises -> VerifyLane:
 
 
 def _lane_134() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-neighbors-knn-imputer-fit-transform.distance"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-neighbors-knn-imputer-fit-transform.distance"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("KNNImputer")
     lane.fit_method = String("fit_transform")
-    lane.keys.append(String("n_neighbors"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(4), String("")))
-    lane.keys.append(String("weights"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("distance")))
-    lane.keys.append(String("add_indicator"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_BOOL, 1.0, String("")))
-    lane.keys.append(String("missing_values"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.0, String("")))
+    _ki(lane.keys, lane.values, String("n_neighbors"), 4)
+    _kt(lane.keys, lane.values, String("weights"), String("distance"))
+    _kb(lane.keys, lane.values, String("add_indicator"), True)
+    _kf(lane.keys, lane.values, String("missing_values"), 0.0)
     lane.fit_arrays.append(VerifyArray(String("X"), 0, _shape([Int64(12), Int64(3)]), verify_hex_bytes(String("000000bf0000803e0000803f00000000000040bf0000003f0000003f00000000000080be000080be0000003f0000403f0000803e000000bf000000000000803f0000403f000000bf000018410000244100003041000020410000144100002841000028410000204100001c4100001c410000284100002c410000244100001841000020410000304100002c4100001841"))))
     lane.fit_dst_dtype = 0
     lane.fit_dst_shape = _shape([Int64(12), Int64(6)])
@@ -2016,17 +1508,12 @@ def _lane_134() raises -> VerifyLane:
 
 
 def _lane_135() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.spectral-embedding-fit-transform"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.spectral-embedding-fit-transform"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("SpectralEmbedding")
     lane.fit_method = String("fit_transform")
-    lane.keys.append(String("n_components"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(2), String("")))
-    lane.keys.append(String("n_neighbors"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(5), String("")))
-    lane.keys.append(String("random_state"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
+    _ki(lane.keys, lane.values, String("n_components"), 2)
+    _ki(lane.keys, lane.values, String("n_neighbors"), 5)
+    _ki(lane.keys, lane.values, String("random_state"), 3)
     lane.fit_arrays.append(VerifyArray(String("X"), 0, _shape([Int64(12), Int64(3)]), verify_hex_bytes(String("000000bf0000803e0000803f00000000000040bf0000003f0000003f00000000000080be000080be0000003f0000403f0000803e000000bf000000000000803f0000403f000000bf000018410000244100003041000020410000144100002841000028410000204100001c4100001c410000284100002c410000244100001841000020410000304100002c4100001841"))))
     lane.fit_dst_dtype = 0
     lane.fit_dst_shape = _shape([Int64(12), Int64(2)])
@@ -2034,17 +1521,12 @@ def _lane_135() raises -> VerifyLane:
 
 
 def _lane_136() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.spectral-embedding-fit-transform.full_eigenspace"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.spectral-embedding-fit-transform.full_eigenspace"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("SpectralEmbedding")
     lane.fit_method = String("fit_transform")
-    lane.keys.append(String("n_components"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(2), String("")))
-    lane.keys.append(String("affinity"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("precomputed")))
-    lane.keys.append(String("random_state"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
+    _ki(lane.keys, lane.values, String("n_components"), 2)
+    _kt(lane.keys, lane.values, String("affinity"), String("precomputed"))
+    _ki(lane.keys, lane.values, String("random_state"), 3)
     lane.fit_arrays.append(VerifyArray(String("X"), 0, _shape([Int64(4), Int64(4)]), verify_hex_bytes(String("000000000000803f000000000000803f0000803f000000000000803f00000000000000000000803f000000000000803f0000803f000000000000803f00000000"))))
     lane.fit_dst_dtype = 0
     lane.fit_dst_shape = _shape([Int64(4), Int64(2)])
@@ -2052,15 +1534,11 @@ def _lane_136() raises -> VerifyLane:
 
 
 def _lane_137() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.spectral-diffmap"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 4
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.spectral-diffmap"), VERIFY_KIND_ESTIMATOR, String(""), False, 4, 0)
     lane.estimator = String("DiffusionMap")
     lane.fit_method = String("fit_transform")
-    lane.keys.append(String("n_comps"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(4), String("")))
-    lane.keys.append(String("random_state"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(5), String("")))
+    _ki(lane.keys, lane.values, String("n_comps"), 4)
+    _ki(lane.keys, lane.values, String("random_state"), 5)
     lane.fit_arrays.append(VerifyArray(String("X"), 0, _shape([Int64(6), Int64(6)]), verify_hex_bytes(String("000000000000803f0000004000000000000000000000803f0000803f000000000000803f000000400000000000000000000000400000803f000000000000803f000000000000000000000000000000400000803f000000000000803f000040400000000000000000000000000000803f000000000000803f0000803f0000000000000000000040400000803f00000000"))))
     lane.fit_dst_dtype = 0
     lane.fit_dst_shape = _shape([Int64(6), Int64(4)])
@@ -2068,13 +1546,10 @@ def _lane_137() raises -> VerifyLane:
 
 
 def _lane_138() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.spectral-diffmap.unweighted"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 4
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.spectral-diffmap.unweighted"), VERIFY_KIND_ESTIMATOR, String(""), False, 4, 0)
     lane.estimator = String("DiffusionMap")
     lane.fit_method = String("fit_transform")
-    lane.keys.append(String("n_comps"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(5), String("")))
+    _ki(lane.keys, lane.values, String("n_comps"), 5)
     lane.fit_arrays.append(VerifyArray(String("X"), 0, _shape([Int64(6), Int64(6)]), verify_hex_bytes(String("000000000000803f0000803f00000000000000000000803f0000803f000000000000803f0000803f00000000000000000000803f0000803f000000000000803f0000000000000000000000000000803f0000803f000000000000803f0000803f0000000000000000000000000000803f000000000000803f0000803f00000000000000000000803f0000803f00000000"))))
     lane.fit_dst_dtype = 0
     lane.fit_dst_shape = _shape([Int64(6), Int64(5)])
@@ -2082,48 +1557,34 @@ def _lane_138() raises -> VerifyLane:
 
 
 def _lane_139() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.spectral-dpt"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 4
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.spectral-dpt"), VERIFY_KIND_ESTIMATOR, String(""), False, 4, 0)
     lane.estimator = String("DiffusionMap")
-    lane.keys.append(String("n_comps"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(2), String("")))
+    _ki(lane.keys, lane.values, String("n_comps"), 2)
     lane.call_method = String("pseudotime")
     lane.call_input = 0
-    lane.call_keys.append(String("root"))
-    lane.call_values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(0), String("")))
+    _ki(lane.call_keys, lane.call_values, String("root"), 0)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_140() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.spectral-dpt.n_dcs"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 4
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.spectral-dpt.n_dcs"), VERIFY_KIND_ESTIMATOR, String(""), False, 4, 0)
     lane.estimator = String("DiffusionMap")
-    lane.keys.append(String("n_comps"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(2), String("")))
+    _ki(lane.keys, lane.values, String("n_comps"), 2)
     lane.call_method = String("pseudotime")
     lane.call_input = 0
-    lane.call_keys.append(String("root"))
-    lane.call_values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(2), String("")))
-    lane.call_keys.append(String("n_dcs"))
-    lane.call_values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(1), String("")))
+    _ki(lane.call_keys, lane.call_values, String("root"), 2)
+    _ki(lane.call_keys, lane.call_values, String("n_dcs"), 1)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_141() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-decomp-eigh-wide-kpca-fit"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-decomp-eigh-wide-kpca-fit"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("KernelPCA")
-    lane.keys.append(String("n_components"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(4), String("")))
-    lane.keys.append(String("kernel"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("rbf")))
-    lane.keys.append(String("eigen_solver"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("dense")))
+    _ki(lane.keys, lane.values, String("n_components"), 4)
+    _kt(lane.keys, lane.values, String("kernel"), String("rbf"))
+    _kt(lane.keys, lane.values, String("eigen_solver"), String("dense"))
     lane.call_method = String("transform")
     lane.call_input = 1
     lane.batch = True
@@ -2132,18 +1593,12 @@ def _lane_141() raises -> VerifyLane:
 
 
 def _lane_142() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.ivf-short-fill.sq"), VERIFY_KIND_ESTIMATOR, String(""), True)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.ivf-short-fill.sq"), VERIFY_KIND_ESTIMATOR, String(""), True, 0, 0)
     lane.estimator = String("IVFIndex")
-    lane.keys.append(String("n_lists"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(2), String("")))
-    lane.keys.append(String("n_probes"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(1), String("")))
-    lane.keys.append(String("n_neighbors"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(10), String("")))
-    lane.keys.append(String("random_state"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(5), String("")))
+    _ki(lane.keys, lane.values, String("n_lists"), 2)
+    _ki(lane.keys, lane.values, String("n_probes"), 1)
+    _ki(lane.keys, lane.values, String("n_neighbors"), 10)
+    _ki(lane.keys, lane.values, String("random_state"), 5)
     lane.call_method = String("search")
     lane.call_input = 1
     lane.batch = True
@@ -2152,20 +1607,13 @@ def _lane_142() raises -> VerifyLane:
 
 
 def _lane_143() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.ivf-short-fill.euclidean"), VERIFY_KIND_ESTIMATOR, String(""), True)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.ivf-short-fill.euclidean"), VERIFY_KIND_ESTIMATOR, String(""), True, 0, 0)
     lane.estimator = String("IVFIndex")
-    lane.keys.append(String("n_lists"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(2), String("")))
-    lane.keys.append(String("n_probes"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(1), String("")))
-    lane.keys.append(String("n_neighbors"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(10), String("")))
-    lane.keys.append(String("metric"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("euclidean")))
-    lane.keys.append(String("random_state"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(5), String("")))
+    _ki(lane.keys, lane.values, String("n_lists"), 2)
+    _ki(lane.keys, lane.values, String("n_probes"), 1)
+    _ki(lane.keys, lane.values, String("n_neighbors"), 10)
+    _kt(lane.keys, lane.values, String("metric"), String("euclidean"))
+    _ki(lane.keys, lane.values, String("random_state"), 5)
     lane.call_method = String("search")
     lane.call_input = 1
     lane.batch = True
@@ -2174,34 +1622,23 @@ def _lane_143() raises -> VerifyLane:
 
 
 def _lane_144() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-decomp-spectral-rbf"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-decomp-spectral-rbf"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("SpectralEmbedding")
-    lane.keys.append(String("n_components"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(2), String("")))
-    lane.keys.append(String("affinity"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("rbf")))
-    lane.keys.append(String("gamma"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.5, String("")))
-    lane.keys.append(String("eigen_tol"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.001, String("")))
+    _ki(lane.keys, lane.values, String("n_components"), 2)
+    _kt(lane.keys, lane.values, String("affinity"), String("rbf"))
+    _kf(lane.keys, lane.values, String("gamma"), 0.5)
+    _kf(lane.keys, lane.values, String("eigen_tol"), 0.001)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_145() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-decomp-eigh-wide-kpca"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-decomp-eigh-wide-kpca"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("KernelPCA")
     lane.fit_method = String("fit_transform")
-    lane.keys.append(String("n_components"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(4), String("")))
-    lane.keys.append(String("kernel"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("rbf")))
-    lane.keys.append(String("eigen_solver"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("dense")))
+    _ki(lane.keys, lane.values, String("n_components"), 4)
+    _kt(lane.keys, lane.values, String("kernel"), String("rbf"))
+    _kt(lane.keys, lane.values, String("eigen_solver"), String("dense"))
     lane.fit_arrays.append(VerifyArray(String("X"), 0, _shape([Int64(72), Int64(2)]), verify_hex_bytes(String("00000000000000000000003e0000e03f0000803e0000803e0000c03e000000400000003f0000003f0000203f000010400000403f0000403f0000603f000020400000803f0000803f0000903f000030400000a03f0000a03f0000b03f000040400000c03f0000c03f0000d03f000000000000e03f0000e03f0000f03f0000803e0000004000000040000008400000003f0000104000001040000018400000403f0000204000002040000028400000803f0000304000003040000038400000a03f0000404000004040000048400000c03f0000504000000000000058400000e03f000060400000803e0000684000000040000070400000003f0000784000001040000080400000403f0000844000002040000088400000803f00008c4000003040000090400000a03f0000944000004040000098400000c03f00009c40000000000000a0400000e03f0000a4400000803e0000a840000000400000ac400000003f0000b040000010400000b4400000403f0000b840000020400000bc400000803f0000c040000030400000c4400000a03f0000c840000040400000cc400000c03f0000d040000000000000d4400000e03f0000d8400000803e0000dc40000000400000e0400000003f0000e440000010400000e8400000403f0000ec40000020400000f0400000803f0000f440000030400000f8400000a03f0000fc4000004040000000410000c03f0000024100000000000004410000e03f000006410000803e000008410000004000000a410000003f00000c410000104000000e410000403f"))))
     lane.fit_dst_dtype = 0
     lane.fit_dst_shape = _shape([Int64(72), Int64(4)])
@@ -2209,141 +1646,94 @@ def _lane_145() raises -> VerifyLane:
 
 
 def _lane_146() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-cluster-minibatch-kmeans"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-cluster-minibatch-kmeans"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("MiniBatchKMeans")
-    lane.keys.append(String("n_clusters"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
-    lane.keys.append(String("batch_size"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(4), String("")))
-    lane.keys.append(String("max_iter"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(5), String("")))
-    lane.keys.append(String("random_state"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
+    _ki(lane.keys, lane.values, String("n_clusters"), 3)
+    _ki(lane.keys, lane.values, String("batch_size"), 4)
+    _ki(lane.keys, lane.values, String("max_iter"), 5)
+    _ki(lane.keys, lane.values, String("random_state"), 3)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_147() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-cluster-bisecting-kmeans"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-cluster-bisecting-kmeans"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("BisectingKMeans")
-    lane.keys.append(String("n_clusters"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
-    lane.keys.append(String("n_init"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(2), String("")))
-    lane.keys.append(String("random_state"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
+    _ki(lane.keys, lane.values, String("n_clusters"), 3)
+    _ki(lane.keys, lane.values, String("n_init"), 2)
+    _ki(lane.keys, lane.values, String("random_state"), 3)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_148() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-cluster-meanshift"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-cluster-meanshift"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("MeanShift")
-    lane.keys.append(String("max_iter"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(64), String("")))
-    lane.keys.append(String("cluster_all"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String("")))
+    _ki(lane.keys, lane.values, String("max_iter"), 64)
+    _kb(lane.keys, lane.values, String("cluster_all"), False)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_149() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-cluster-optics"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-cluster-optics"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("OPTICS")
-    lane.keys.append(String("min_samples"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
+    _ki(lane.keys, lane.values, String("min_samples"), 3)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_150() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-cluster-optics.dbscan"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-cluster-optics.dbscan"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("OPTICS")
-    lane.keys.append(String("min_samples"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
-    lane.keys.append(String("cluster_method"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("dbscan")))
-    lane.keys.append(String("eps"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 1.0, String("")))
-    lane.keys.append(String("max_eps"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 3.0, String("")))
+    _ki(lane.keys, lane.values, String("min_samples"), 3)
+    _kt(lane.keys, lane.values, String("cluster_method"), String("dbscan"))
+    _kf(lane.keys, lane.values, String("eps"), 1.0)
+    _kf(lane.keys, lane.values, String("max_eps"), 3.0)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_151() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-cluster-affinity-propagation"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-cluster-affinity-propagation"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("AffinityPropagation")
-    lane.keys.append(String("damping"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.7, String("")))
-    lane.keys.append(String("random_state"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
+    _kf(lane.keys, lane.values, String("damping"), 0.7)
+    _ki(lane.keys, lane.values, String("random_state"), 3)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_152() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-cluster-bgmm"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-cluster-bgmm"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("BayesianGaussianMixture")
-    lane.keys.append(String("n_components"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
-    lane.keys.append(String("max_iter"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(30), String("")))
-    lane.keys.append(String("random_state"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
+    _ki(lane.keys, lane.values, String("n_components"), 3)
+    _ki(lane.keys, lane.values, String("max_iter"), 30)
+    _ki(lane.keys, lane.values, String("random_state"), 3)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_153() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-cluster-bgmm.dirichlet_distribution"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-cluster-bgmm.dirichlet_distribution"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("BayesianGaussianMixture")
-    lane.keys.append(String("n_components"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
-    lane.keys.append(String("max_iter"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(15), String("")))
-    lane.keys.append(String("init_params"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("random")))
-    lane.keys.append(String("weight_concentration_prior_type"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("dirichlet_distribution")))
-    lane.keys.append(String("random_state"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
+    _ki(lane.keys, lane.values, String("n_components"), 3)
+    _ki(lane.keys, lane.values, String("max_iter"), 15)
+    _kt(lane.keys, lane.values, String("init_params"), String("random"))
+    _kt(lane.keys, lane.values, String("weight_concentration_prior_type"), String("dirichlet_distribution"))
+    _ki(lane.keys, lane.values, String("random_state"), 3)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_154() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-cluster-minibatch-options"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-cluster-minibatch-options"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("MiniBatchKMeans")
     lane.fit_method = String("")
-    lane.keys.append(String("n_clusters"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
-    lane.keys.append(String("init"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("random")))
-    lane.keys.append(String("batch_size"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(4), String("")))
-    lane.keys.append(String("max_iter"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(4), String("")))
-    lane.keys.append(String("random_state"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(5), String("")))
+    _ki(lane.keys, lane.values, String("n_clusters"), 3)
+    _kt(lane.keys, lane.values, String("init"), String("random"))
+    _ki(lane.keys, lane.values, String("batch_size"), 4)
+    _ki(lane.keys, lane.values, String("max_iter"), 4)
+    _ki(lane.keys, lane.values, String("random_state"), 5)
     var call_0 = VerifyCall(String("fit"))
     call_0.arrays.append(VerifyArray(String("X"), 0, _shape([Int64(12), Int64(3)]), verify_hex_bytes(String("000080be000000000000803e000000000000803e000080be0000803e000080be00000000000080be000000000000803e000000000000803e000080be0000803e000080be0000000000001c410000204100002441000020410000244100001c410000244100001c410000204100001c410000204100002441000020410000244100001c410000244100001c4100002041"))))
     call_0.arrays.append(VerifyArray(String("sample_weight"), 0, _shape([Int64(12)]), verify_hex_bytes(String("0000803e0000803f000000400000003f0000c03f0000403f0000803f000020400000403f0000803f0000003f00000040"))))
@@ -2358,19 +1748,13 @@ def _lane_154() raises -> VerifyLane:
 
 
 def _lane_155() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-cluster-bisecting-options"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-cluster-bisecting-options"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("BisectingKMeans")
     lane.fit_method = String("")
-    lane.keys.append(String("n_clusters"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
-    lane.keys.append(String("init"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("k-means++")))
-    lane.keys.append(String("bisecting_strategy"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("largest_cluster")))
-    lane.keys.append(String("random_state"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(4), String("")))
+    _ki(lane.keys, lane.values, String("n_clusters"), 3)
+    _kt(lane.keys, lane.values, String("init"), String("k-means++"))
+    _kt(lane.keys, lane.values, String("bisecting_strategy"), String("largest_cluster"))
+    _ki(lane.keys, lane.values, String("random_state"), 4)
     var call_0 = VerifyCall(String("fit"))
     call_0.arrays.append(VerifyArray(String("X"), 0, _shape([Int64(12), Int64(3)]), verify_hex_bytes(String("000080be000000000000803e000000000000803e000080be0000803e000080be00000000000080be000000000000803e000000000000803e000080be0000803e000080be0000000000001c410000204100002441000020410000244100001c410000244100001c410000204100001c410000204100002441000020410000244100001c410000244100001c4100002041"))))
     call_0.arrays.append(VerifyArray(String("sample_weight"), 0, _shape([Int64(12)]), verify_hex_bytes(String("0000803e0000803f000000400000003f0000c03f0000403f0000803f000020400000403f0000803f0000003f00000040"))))
@@ -2385,96 +1769,64 @@ def _lane_155() raises -> VerifyLane:
 
 
 def _lane_156() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-cluster-meanshift-binned"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-cluster-meanshift-binned"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("MeanShift")
-    lane.keys.append(String("max_iter"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(64), String("")))
-    lane.keys.append(String("bin_seeding"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_BOOL, 1.0, String("")))
-    lane.keys.append(String("min_bin_freq"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
-    lane.keys.append(String("bandwidth"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.9, String("")))
+    _ki(lane.keys, lane.values, String("max_iter"), 64)
+    _kb(lane.keys, lane.values, String("bin_seeding"), True)
+    _ki(lane.keys, lane.values, String("min_bin_freq"), 3)
+    _kf(lane.keys, lane.values, String("bandwidth"), 0.9)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_157() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-cluster-optics-metrics"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-cluster-optics-metrics"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("OPTICS")
-    lane.keys.append(String("min_samples"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
-    lane.keys.append(String("metric"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("chebyshev")))
+    _ki(lane.keys, lane.values, String("min_samples"), 3)
+    _kt(lane.keys, lane.values, String("metric"), String("chebyshev"))
     lane.roundtrip = True
     return lane^
 
 
 def _lane_158() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-cluster-optics-metrics.minkowski"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-cluster-optics-metrics.minkowski"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("OPTICS")
-    lane.keys.append(String("min_samples"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
-    lane.keys.append(String("metric"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("minkowski")))
-    lane.keys.append(String("p"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 3.0, String("")))
+    _ki(lane.keys, lane.values, String("min_samples"), 3)
+    _kt(lane.keys, lane.values, String("metric"), String("minkowski"))
+    _kf(lane.keys, lane.values, String("p"), 3.0)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_159() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-cluster-ap-precomputed"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 4
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-cluster-ap-precomputed"), VERIFY_KIND_ESTIMATOR, String(""), False, 4, 0)
     lane.estimator = String("AffinityPropagation")
-    lane.keys.append(String("affinity"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("precomputed")))
-    lane.keys.append(String("damping"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.8, String("")))
-    lane.keys.append(String("random_state"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(2), String("")))
+    _kt(lane.keys, lane.values, String("affinity"), String("precomputed"))
+    _kf(lane.keys, lane.values, String("damping"), 0.8)
+    _ki(lane.keys, lane.values, String("random_state"), 2)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_160() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-cluster-bgmm-inits"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-cluster-bgmm-inits"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("BayesianGaussianMixture")
-    lane.keys.append(String("n_components"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
-    lane.keys.append(String("max_iter"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(20), String("")))
-    lane.keys.append(String("init_params"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("k-means++")))
-    lane.keys.append(String("random_state"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
+    _ki(lane.keys, lane.values, String("n_components"), 3)
+    _ki(lane.keys, lane.values, String("max_iter"), 20)
+    _kt(lane.keys, lane.values, String("init_params"), String("k-means++"))
+    _ki(lane.keys, lane.values, String("random_state"), 3)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_161() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-cluster-bgmm-inits.warm_start"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-cluster-bgmm-inits.warm_start"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("BayesianGaussianMixture")
     lane.fit_method = String("")
-    lane.keys.append(String("n_components"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
-    lane.keys.append(String("max_iter"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(5), String("")))
-    lane.keys.append(String("warm_start"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_BOOL, 1.0, String("")))
-    lane.keys.append(String("random_state"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
+    _ki(lane.keys, lane.values, String("n_components"), 3)
+    _ki(lane.keys, lane.values, String("max_iter"), 5)
+    _kb(lane.keys, lane.values, String("warm_start"), True)
+    _ki(lane.keys, lane.values, String("random_state"), 3)
     var call_0 = VerifyCall(String("fit"))
     call_0.arrays.append(VerifyArray(String("X"), 0, _shape([Int64(12), Int64(3)]), verify_hex_bytes(String("000080be000000000000803e000000000000803e000080be0000803e000080be00000000000080be000000000000803e000000000000803e000080be0000803e000080be0000000000001c410000204100002441000020410000244100001c410000244100001c410000204100001c410000204100002441000020410000244100001c410000244100001c4100002041"))))
     call_0.tamper = True
@@ -2491,51 +1843,34 @@ def _lane_161() raises -> VerifyLane:
 
 
 def _lane_162() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-cluster-bgmm-covtypes"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-cluster-bgmm-covtypes"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("BayesianGaussianMixture")
-    lane.keys.append(String("n_components"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
-    lane.keys.append(String("covariance_type"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("spherical")))
-    lane.keys.append(String("max_iter"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(20), String("")))
-    lane.keys.append(String("random_state"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
+    _ki(lane.keys, lane.values, String("n_components"), 3)
+    _kt(lane.keys, lane.values, String("covariance_type"), String("spherical"))
+    _ki(lane.keys, lane.values, String("max_iter"), 20)
+    _ki(lane.keys, lane.values, String("random_state"), 3)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_163() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-cluster-bgmm-covtypes.tied"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-cluster-bgmm-covtypes.tied"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("BayesianGaussianMixture")
-    lane.keys.append(String("n_components"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
-    lane.keys.append(String("covariance_type"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("tied")))
-    lane.keys.append(String("max_iter"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(20), String("")))
-    lane.keys.append(String("random_state"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
+    _ki(lane.keys, lane.values, String("n_components"), 3)
+    _kt(lane.keys, lane.values, String("covariance_type"), String("tied"))
+    _ki(lane.keys, lane.values, String("max_iter"), 20)
+    _ki(lane.keys, lane.values, String("random_state"), 3)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_164() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-cluster-minibatch-partial"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-cluster-minibatch-partial"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("MiniBatchKMeans")
     lane.fit_method = String("")
-    lane.keys.append(String("n_clusters"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
-    lane.keys.append(String("batch_size"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(4), String("")))
-    lane.keys.append(String("random_state"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(7), String("")))
+    _ki(lane.keys, lane.values, String("n_clusters"), 3)
+    _ki(lane.keys, lane.values, String("batch_size"), 4)
+    _ki(lane.keys, lane.values, String("random_state"), 7)
     var call_0 = VerifyCall(String("partial_fit"))
     call_0.arrays.append(VerifyArray(String("X"), 0, _shape([Int64(12), Int64(3)]), verify_hex_bytes(String("000080be000000000000803e000000000000803e000080be0000803e000080be00000000000080be000000000000803e000000000000803e000080be0000803e000080be0000000000001c410000204100002441000020410000244100001c410000244100001c410000204100001c410000204100002441000020410000244100001c410000244100001c4100002041"))))
     call_0.arrays.append(VerifyArray(String("sample_weight"), 0, _shape([Int64(12)]), verify_hex_bytes(String("0000803e0000803f000000400000003f0000c03f0000403f0000803f000020400000403f0000803f0000003f00000040"))))
@@ -2554,371 +1889,236 @@ def _lane_164() raises -> VerifyLane:
 
 
 def _lane_165() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-cluster-gmm-options"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-cluster-gmm-options"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("GaussianMixture")
-    lane.keys.append(String("n_components"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(2), String("")))
-    lane.keys.append(String("covariance_type"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("spherical")))
-    lane.keys.append(String("max_iter"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(25), String("")))
-    lane.keys.append(String("random_state"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
+    _ki(lane.keys, lane.values, String("n_components"), 2)
+    _kt(lane.keys, lane.values, String("covariance_type"), String("spherical"))
+    _ki(lane.keys, lane.values, String("max_iter"), 25)
+    _ki(lane.keys, lane.values, String("random_state"), 3)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_166() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-cluster-gmm-options.inits"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-cluster-gmm-options.inits"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("GaussianMixture")
-    lane.keys.append(String("n_components"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(2), String("")))
-    lane.keys.append(String("means_init"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_ARRAY, _f64([-0.25, 0.0, 0.25, 9.75, 10.0, 10.25]), 3, List[String]()))
-    lane.keys.append(String("weights_init"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_ARRAY, _f64([0.3, 0.7]), 0, List[String]()))
-    lane.keys.append(String("max_iter"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(25), String("")))
-    lane.keys.append(String("random_state"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
+    _ki(lane.keys, lane.values, String("n_components"), 2)
+    _kv(lane.keys, lane.values, String("means_init"), SchemaValue(SCHEMA_VALUE_ARRAY, _f64([-0.25, 0.0, 0.25, 9.75, 10.0, 10.25]), 3, List[String]()))
+    _kv(lane.keys, lane.values, String("weights_init"), SchemaValue(SCHEMA_VALUE_ARRAY, _f64([0.3, 0.7]), 0, List[String]()))
+    _ki(lane.keys, lane.values, String("max_iter"), 25)
+    _ki(lane.keys, lane.values, String("random_state"), 3)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_167() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-cluster-dbscan-metrics"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-cluster-dbscan-metrics"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("DBSCAN")
-    lane.keys.append(String("eps"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.002, String("")))
-    lane.keys.append(String("min_samples"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(5), String("")))
-    lane.keys.append(String("metric"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("cosine")))
-    lane.keys.append(String("algorithm"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("brute")))
-    lane.keys.append(String("prediction_data"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_BOOL, 1.0, String("")))
+    _kf(lane.keys, lane.values, String("eps"), 0.002)
+    _ki(lane.keys, lane.values, String("min_samples"), 5)
+    _kt(lane.keys, lane.values, String("metric"), String("cosine"))
+    _kt(lane.keys, lane.values, String("algorithm"), String("brute"))
+    _kb(lane.keys, lane.values, String("prediction_data"), True)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_168() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-cluster-dbscan-metrics.precomputed"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 4
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-cluster-dbscan-metrics.precomputed"), VERIFY_KIND_ESTIMATOR, String(""), False, 4, 0)
     lane.estimator = String("DBSCAN")
-    lane.keys.append(String("eps"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 2.0, String("")))
-    lane.keys.append(String("min_samples"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(2), String("")))
-    lane.keys.append(String("metric"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("precomputed")))
+    _kf(lane.keys, lane.values, String("eps"), 2.0)
+    _ki(lane.keys, lane.values, String("min_samples"), 2)
+    _kt(lane.keys, lane.values, String("metric"), String("precomputed"))
     lane.roundtrip = True
     return lane^
 
 
 def _lane_169() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-cluster-hdbscan-epsilon"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-cluster-hdbscan-epsilon"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("HDBSCAN")
-    lane.keys.append(String("min_cluster_size"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
-    lane.keys.append(String("cluster_selection_epsilon"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 1.0, String("")))
-    lane.keys.append(String("prediction_data"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_BOOL, 1.0, String("")))
+    _ki(lane.keys, lane.values, String("min_cluster_size"), 3)
+    _kf(lane.keys, lane.values, String("cluster_selection_epsilon"), 1.0)
+    _kb(lane.keys, lane.values, String("prediction_data"), True)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_170() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-cluster-hdbscan-epsilon.leaf"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-cluster-hdbscan-epsilon.leaf"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("HDBSCAN")
-    lane.keys.append(String("min_cluster_size"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
-    lane.keys.append(String("min_samples"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(2), String("")))
-    lane.keys.append(String("cluster_selection_method"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("leaf")))
-    lane.keys.append(String("allow_single_cluster"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_BOOL, 1.0, String("")))
-    lane.keys.append(String("cluster_selection_epsilon"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 1.0, String("")))
+    _ki(lane.keys, lane.values, String("min_cluster_size"), 3)
+    _ki(lane.keys, lane.values, String("min_samples"), 2)
+    _kt(lane.keys, lane.values, String("cluster_selection_method"), String("leaf"))
+    _kb(lane.keys, lane.values, String("allow_single_cluster"), True)
+    _kf(lane.keys, lane.values, String("cluster_selection_epsilon"), 1.0)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_171() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-cluster-kmeans-init"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-cluster-kmeans-init"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("KMeans")
-    lane.keys.append(String("n_clusters"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(2), String("")))
-    lane.keys.append(String("init"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_ARRAY, _f64([0.0, 0.25, -0.25, 10.0, 10.25, 9.75]), 3, List[String]()))
-    lane.keys.append(String("max_iter"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(50), String("")))
+    _ki(lane.keys, lane.values, String("n_clusters"), 2)
+    _kv(lane.keys, lane.values, String("init"), SchemaValue(SCHEMA_VALUE_ARRAY, _f64([0.0, 0.25, -0.25, 10.0, 10.25, 9.75]), 3, List[String]()))
+    _ki(lane.keys, lane.values, String("max_iter"), 50)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_172() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-cluster-kmeans-init.minibatch"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-cluster-kmeans-init.minibatch"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("MiniBatchKMeans")
-    lane.keys.append(String("n_clusters"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(2), String("")))
-    lane.keys.append(String("init"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_ARRAY, _f64([0.0, 0.25, -0.25, 10.0, 10.25, 9.75]), 3, List[String]()))
-    lane.keys.append(String("batch_size"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(4), String("")))
-    lane.keys.append(String("max_iter"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(5), String("")))
-    lane.keys.append(String("random_state"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
+    _ki(lane.keys, lane.values, String("n_clusters"), 2)
+    _kv(lane.keys, lane.values, String("init"), SchemaValue(SCHEMA_VALUE_ARRAY, _f64([0.0, 0.25, -0.25, 10.0, 10.25, 9.75]), 3, List[String]()))
+    _ki(lane.keys, lane.values, String("batch_size"), 4)
+    _ki(lane.keys, lane.values, String("max_iter"), 5)
+    _ki(lane.keys, lane.values, String("random_state"), 3)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_173() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-cluster-agglo-linkages"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-cluster-agglo-linkages"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("AgglomerativeClustering")
-    lane.keys.append(String("n_clusters"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(2), String("")))
-    lane.keys.append(String("linkage"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("complete")))
-    lane.keys.append(String("metric"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("l1")))
-    lane.keys.append(String("compute_distances"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_BOOL, 1.0, String("")))
+    _ki(lane.keys, lane.values, String("n_clusters"), 2)
+    _kt(lane.keys, lane.values, String("linkage"), String("complete"))
+    _kt(lane.keys, lane.values, String("metric"), String("l1"))
+    _kb(lane.keys, lane.values, String("compute_distances"), True)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_174() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-cluster-agglo-linkages.threshold"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-cluster-agglo-linkages.threshold"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("AgglomerativeClustering")
-    lane.keys.append(String("n_clusters"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_NONE, 0.0, String("")))
-    lane.keys.append(String("linkage"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("ward")))
-    lane.keys.append(String("distance_threshold"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 1.0, String("")))
+    _kn(lane.keys, lane.values, String("n_clusters"))
+    _kt(lane.keys, lane.values, String("linkage"), String("ward"))
+    _kf(lane.keys, lane.values, String("distance_threshold"), 1.0)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_175() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-cluster-agglo-connectivity"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-cluster-agglo-connectivity"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("AgglomerativeClustering")
-    lane.keys.append(String("n_clusters"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
-    lane.keys.append(String("linkage"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("single")))
-    lane.keys.append(String("compute_full_tree"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String("")))
-    lane.keys.append(String("compute_distances"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_BOOL, 1.0, String("")))
-    lane.keys.append(String("connectivity"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_ARRAY, _f64([0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]), 12, List[String]()))
+    _ki(lane.keys, lane.values, String("n_clusters"), 3)
+    _kt(lane.keys, lane.values, String("linkage"), String("single"))
+    _kb(lane.keys, lane.values, String("compute_full_tree"), False)
+    _kb(lane.keys, lane.values, String("compute_distances"), True)
+    _kv(lane.keys, lane.values, String("connectivity"), SchemaValue(SCHEMA_VALUE_ARRAY, _f64([0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]), 12, List[String]()))
     lane.roundtrip = True
     return lane^
 
 
 def _lane_176() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-cluster-spectral-affinities"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-cluster-spectral-affinities"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("SpectralClustering")
-    lane.keys.append(String("n_clusters"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(2), String("")))
-    lane.keys.append(String("assign_labels"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("discretize")))
-    lane.keys.append(String("random_state"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
+    _ki(lane.keys, lane.values, String("n_clusters"), 2)
+    _kt(lane.keys, lane.values, String("assign_labels"), String("discretize"))
+    _ki(lane.keys, lane.values, String("random_state"), 3)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_177() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-cluster-spectral-affinities.cluster_qr"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-cluster-spectral-affinities.cluster_qr"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("SpectralClustering")
-    lane.keys.append(String("n_clusters"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(2), String("")))
-    lane.keys.append(String("affinity"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("rbf")))
-    lane.keys.append(String("gamma"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.5, String("")))
-    lane.keys.append(String("assign_labels"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("cluster_qr")))
-    lane.keys.append(String("random_state"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
+    _ki(lane.keys, lane.values, String("n_clusters"), 2)
+    _kt(lane.keys, lane.values, String("affinity"), String("rbf"))
+    _kf(lane.keys, lane.values, String("gamma"), 0.5)
+    _kt(lane.keys, lane.values, String("assign_labels"), String("cluster_qr"))
+    _ki(lane.keys, lane.values, String("random_state"), 3)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_178() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-cluster-harmony"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-cluster-harmony"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("Harmony")
-    lane.keys.append(String("n_clusters"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(2), String("")))
-    lane.keys.append(String("theta"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 2.0, String("")))
-    lane.keys.append(String("lamb"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.5, String("")))
-    lane.keys.append(String("tau"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 5.0, String("")))
-    lane.keys.append(String("block_size"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.1, String("")))
-    lane.keys.append(String("max_iter_harmony"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
-    lane.keys.append(String("max_iter_kmeans"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(6), String("")))
-    lane.keys.append(String("random_state"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(5), String("")))
+    _ki(lane.keys, lane.values, String("n_clusters"), 2)
+    _kf(lane.keys, lane.values, String("theta"), 2.0)
+    _kf(lane.keys, lane.values, String("lamb"), 0.5)
+    _kf(lane.keys, lane.values, String("tau"), 5.0)
+    _kf(lane.keys, lane.values, String("block_size"), 0.1)
+    _ki(lane.keys, lane.values, String("max_iter_harmony"), 3)
+    _ki(lane.keys, lane.values, String("max_iter_kmeans"), 6)
+    _ki(lane.keys, lane.values, String("random_state"), 5)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_179() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-cluster-som"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-cluster-som"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("SelfOrganizingMap")
-    lane.keys.append(String("xdim"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(2), String("")))
-    lane.keys.append(String("ydim"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(2), String("")))
-    lane.keys.append(String("rlen"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(2), String("")))
-    lane.keys.append(String("mst"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(2), String("")))
-    lane.keys.append(String("training"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("online")))
-    lane.keys.append(String("neighborhood"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("gaussian")))
-    lane.keys.append(String("distf"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("manhattan")))
-    lane.keys.append(String("seed"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(4), String("")))
+    _ki(lane.keys, lane.values, String("xdim"), 2)
+    _ki(lane.keys, lane.values, String("ydim"), 2)
+    _ki(lane.keys, lane.values, String("rlen"), 2)
+    _ki(lane.keys, lane.values, String("mst"), 2)
+    _kt(lane.keys, lane.values, String("training"), String("online"))
+    _kt(lane.keys, lane.values, String("neighborhood"), String("gaussian"))
+    _kt(lane.keys, lane.values, String("distf"), String("manhattan"))
+    _ki(lane.keys, lane.values, String("seed"), 4)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_180() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-cluster-som.pca"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-cluster-som.pca"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("SelfOrganizingMap")
-    lane.keys.append(String("xdim"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(2), String("")))
-    lane.keys.append(String("ydim"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(2), String("")))
-    lane.keys.append(String("rlen"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
-    lane.keys.append(String("init"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("pca")))
-    lane.keys.append(String("distf"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
-    lane.keys.append(String("radius"))
-    lane.values.append(SchemaValue(_f64([2.0, 0.5])))
+    _ki(lane.keys, lane.values, String("xdim"), 2)
+    _ki(lane.keys, lane.values, String("ydim"), 2)
+    _ki(lane.keys, lane.values, String("rlen"), 3)
+    _kt(lane.keys, lane.values, String("init"), String("pca"))
+    _ki(lane.keys, lane.values, String("distf"), 3)
+    _kv(lane.keys, lane.values, String("radius"), SchemaValue(_f64([2.0, 0.5])))
     lane.roundtrip = True
     return lane^
 
 
 def _lane_181() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-cluster-flowsom"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-cluster-flowsom"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("FlowSOM")
-    lane.keys.append(String("n_clusters"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(2), String("")))
-    lane.keys.append(String("xdim"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(2), String("")))
-    lane.keys.append(String("ydim"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(2), String("")))
-    lane.keys.append(String("rlen"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(2), String("")))
-    lane.keys.append(String("H"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
-    lane.keys.append(String("seed"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
+    _ki(lane.keys, lane.values, String("n_clusters"), 2)
+    _ki(lane.keys, lane.values, String("xdim"), 2)
+    _ki(lane.keys, lane.values, String("ydim"), 2)
+    _ki(lane.keys, lane.values, String("rlen"), 2)
+    _ki(lane.keys, lane.values, String("H"), 3)
+    _ki(lane.keys, lane.values, String("seed"), 3)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_182() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-cluster-flowsom.ward"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-cluster-flowsom.ward"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("FlowSOM")
-    lane.keys.append(String("n_clusters"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(2), String("")))
-    lane.keys.append(String("xdim"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(2), String("")))
-    lane.keys.append(String("ydim"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(2), String("")))
-    lane.keys.append(String("K"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
-    lane.keys.append(String("rlen"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(2), String("")))
-    lane.keys.append(String("H"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(2), String("")))
-    lane.keys.append(String("resample_proportion"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.8, String("")))
-    lane.keys.append(String("linkage"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("ward")))
-    lane.keys.append(String("training"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("online")))
-    lane.keys.append(String("seed"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(7), String("")))
+    _ki(lane.keys, lane.values, String("n_clusters"), 2)
+    _ki(lane.keys, lane.values, String("xdim"), 2)
+    _ki(lane.keys, lane.values, String("ydim"), 2)
+    _ki(lane.keys, lane.values, String("K"), 3)
+    _ki(lane.keys, lane.values, String("rlen"), 2)
+    _ki(lane.keys, lane.values, String("H"), 2)
+    _kf(lane.keys, lane.values, String("resample_proportion"), 0.8)
+    _kt(lane.keys, lane.values, String("linkage"), String("ward"))
+    _kt(lane.keys, lane.values, String("training"), String("online"))
+    _ki(lane.keys, lane.values, String("seed"), 7)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_183() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-neighbors-lof"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-neighbors-lof"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("LocalOutlierFactor")
-    lane.keys.append(String("n_neighbors"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(5), String("")))
-    lane.keys.append(String("contamination"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.1, String("")))
+    _ki(lane.keys, lane.values, String("n_neighbors"), 5)
+    _kf(lane.keys, lane.values, String("contamination"), 0.1)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_184() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-neighbors-lof.novelty"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-neighbors-lof.novelty"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("LocalOutlierFactor")
-    lane.keys.append(String("n_neighbors"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(5), String("")))
-    lane.keys.append(String("novelty"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_BOOL, 1.0, String("")))
+    _ki(lane.keys, lane.values, String("n_neighbors"), 5)
+    _kb(lane.keys, lane.values, String("novelty"), True)
     lane.call_method = String("score_samples")
     lane.call_input = 1
     lane.batch = True
@@ -2927,14 +2127,10 @@ def _lane_184() raises -> VerifyLane:
 
 
 def _lane_185() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-neighbors-nearest-centroid"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-neighbors-nearest-centroid"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("NearestCentroid")
-    lane.keys.append(String("shrink_threshold"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.2, String("")))
-    lane.keys.append(String("priors"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("empirical")))
+    _kf(lane.keys, lane.values, String("shrink_threshold"), 0.2)
+    _kt(lane.keys, lane.values, String("priors"), String("empirical"))
     lane.call_method = String("predict_proba")
     lane.call_input = 1
     lane.batch = True
@@ -2943,20 +2139,15 @@ def _lane_185() raises -> VerifyLane:
 
 
 def _lane_186() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-neighbors-nearest-centroid.manhattan"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-neighbors-nearest-centroid.manhattan"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("NearestCentroid")
-    lane.keys.append(String("metric"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("manhattan")))
+    _kt(lane.keys, lane.values, String("metric"), String("manhattan"))
     lane.roundtrip = True
     return lane^
 
 
 def _lane_187() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-neighbors-nearest-centroid.const"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-neighbors-nearest-centroid.const"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("NearestCentroid")
     lane.fit_arrays.append(VerifyArray(String("X"), 0, _shape([Int64(6), Int64(2)]), verify_hex_bytes(String("00000000000000000000803f00000040000000400000804000000000000000000000803f000000400000004000008040"))))
     lane.fit_arrays.append(VerifyArray(String("y"), 3, _shape([Int64(6)]), verify_hex_bytes(String("000000000000000001000000000000000200000000000000000000000000000001000000000000000200000000000000"))))
@@ -2964,12 +2155,9 @@ def _lane_187() raises -> VerifyLane:
 
 
 def _lane_188() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-neighbors-ocsvm"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-neighbors-ocsvm"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("OneClassSVM")
-    lane.keys.append(String("nu"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.2, String("")))
+    _kf(lane.keys, lane.values, String("nu"), 0.2)
     lane.call_method = String("decision_function")
     lane.call_input = 1
     lane.batch = True
@@ -2978,33 +2166,22 @@ def _lane_188() raises -> VerifyLane:
 
 
 def _lane_189() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-neighbors-kpca"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-neighbors-kpca"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("KernelPCA")
-    lane.keys.append(String("n_components"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(2), String("")))
-    lane.keys.append(String("kernel"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("rbf")))
+    _ki(lane.keys, lane.values, String("n_components"), 2)
+    _kt(lane.keys, lane.values, String("kernel"), String("rbf"))
     lane.roundtrip = True
     return lane^
 
 
 def _lane_190() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-neighbors-poly-sketch"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-neighbors-poly-sketch"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("PolynomialCountSketch")
-    lane.keys.append(String("degree"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
-    lane.keys.append(String("gamma"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.5, String("")))
-    lane.keys.append(String("coef0"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 1.0, String("")))
-    lane.keys.append(String("n_components"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(16), String("")))
-    lane.keys.append(String("random_state"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
+    _ki(lane.keys, lane.values, String("degree"), 3)
+    _kf(lane.keys, lane.values, String("gamma"), 0.5)
+    _kf(lane.keys, lane.values, String("coef0"), 1.0)
+    _ki(lane.keys, lane.values, String("n_components"), 16)
+    _ki(lane.keys, lane.values, String("random_state"), 3)
     lane.call_method = String("transform")
     lane.call_input = 1
     lane.batch = True
@@ -3013,12 +2190,9 @@ def _lane_190() raises -> VerifyLane:
 
 
 def _lane_191() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-neighbors-additive-chi2"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 1
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-neighbors-additive-chi2"), VERIFY_KIND_ESTIMATOR, String(""), False, 1, 0)
     lane.estimator = String("AdditiveChi2Sampler")
-    lane.keys.append(String("sample_steps"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
+    _ki(lane.keys, lane.values, String("sample_steps"), 3)
     lane.call_method = String("transform")
     lane.call_input = 1
     lane.batch = True
@@ -3027,16 +2201,11 @@ def _lane_191() raises -> VerifyLane:
 
 
 def _lane_192() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-neighbors-skewed-chi2"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 1
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-neighbors-skewed-chi2"), VERIFY_KIND_ESTIMATOR, String(""), False, 1, 0)
     lane.estimator = String("SkewedChi2Sampler")
-    lane.keys.append(String("skewedness"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.5, String("")))
-    lane.keys.append(String("n_components"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(16), String("")))
-    lane.keys.append(String("random_state"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(5), String("")))
+    _kf(lane.keys, lane.values, String("skewedness"), 0.5)
+    _ki(lane.keys, lane.values, String("n_components"), 16)
+    _ki(lane.keys, lane.values, String("random_state"), 5)
     lane.call_method = String("transform")
     lane.call_input = 1
     lane.batch = True
@@ -3045,74 +2214,52 @@ def _lane_192() raises -> VerifyLane:
 
 
 def _lane_193() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-neighbors-label-propagation"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-neighbors-label-propagation"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("LabelPropagation")
-    lane.keys.append(String("kernel"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("rbf")))
-    lane.keys.append(String("gamma"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.05, String("")))
-    lane.keys.append(String("max_iter"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(50), String("")))
+    _kt(lane.keys, lane.values, String("kernel"), String("rbf"))
+    _kf(lane.keys, lane.values, String("gamma"), 0.05)
+    _ki(lane.keys, lane.values, String("max_iter"), 50)
     lane.fit_arrays.append(VerifyArray(String("X"), 0, _shape([Int64(8), Int64(3)]), verify_hex_bytes(String("0000003f000080bf0000803e0000c03f00000000000000bf000040bf000000400000803f0000003e000080be0000403f0000a03f0000003f0000c0bf000000bf0000e03f0000c03e00000040000040bf0000203f0000a0bf0000803e0000c03f"))))
     lane.fit_arrays.append(VerifyArray(String("y"), 3, _shape([Int64(8)]), verify_hex_bytes(String("0000000000000000ffffffffffffffff0100000000000000ffffffffffffffff0000000000000000ffffffffffffffff0100000000000000ffffffffffffffff"))))
     return lane^
 
 
 def _lane_194() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-neighbors-label-propagation.knn"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-neighbors-label-propagation.knn"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("LabelPropagation")
-    lane.keys.append(String("kernel"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("knn")))
-    lane.keys.append(String("n_neighbors"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
+    _kt(lane.keys, lane.values, String("kernel"), String("knn"))
+    _ki(lane.keys, lane.values, String("n_neighbors"), 3)
     lane.fit_arrays.append(VerifyArray(String("X"), 0, _shape([Int64(8), Int64(3)]), verify_hex_bytes(String("0000003f000080bf0000803e0000c03f00000000000000bf000040bf000000400000803f0000003e000080be0000403f0000a03f0000003f0000c0bf000000bf0000e03f0000c03e00000040000040bf0000203f0000a0bf0000803e0000c03f"))))
     lane.fit_arrays.append(VerifyArray(String("y"), 3, _shape([Int64(8)]), verify_hex_bytes(String("0000000000000000ffffffffffffffff0100000000000000ffffffffffffffff0000000000000000ffffffffffffffff0100000000000000ffffffffffffffff"))))
     return lane^
 
 
 def _lane_195() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-neighbors-label-spreading"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-neighbors-label-spreading"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("LabelSpreading")
-    lane.keys.append(String("kernel"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("rbf")))
-    lane.keys.append(String("gamma"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.05, String("")))
-    lane.keys.append(String("alpha"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.3, String("")))
+    _kt(lane.keys, lane.values, String("kernel"), String("rbf"))
+    _kf(lane.keys, lane.values, String("gamma"), 0.05)
+    _kf(lane.keys, lane.values, String("alpha"), 0.3)
     lane.fit_arrays.append(VerifyArray(String("X"), 0, _shape([Int64(8), Int64(3)]), verify_hex_bytes(String("0000003f000080bf0000803e0000c03f00000000000000bf000040bf000000400000803f0000003e000080be0000403f0000a03f0000003f0000c0bf000000bf0000e03f0000c03e00000040000040bf0000203f0000a0bf0000803e0000c03f"))))
     lane.fit_arrays.append(VerifyArray(String("y"), 3, _shape([Int64(8)]), verify_hex_bytes(String("0000000000000000ffffffffffffffff0100000000000000ffffffffffffffff0000000000000000ffffffffffffffff0100000000000000ffffffffffffffff"))))
     return lane^
 
 
 def _lane_196() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-neighbors-label-spreading.knn"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-neighbors-label-spreading.knn"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("LabelSpreading")
-    lane.keys.append(String("kernel"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("knn")))
-    lane.keys.append(String("n_neighbors"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
+    _kt(lane.keys, lane.values, String("kernel"), String("knn"))
+    _ki(lane.keys, lane.values, String("n_neighbors"), 3)
     lane.fit_arrays.append(VerifyArray(String("X"), 0, _shape([Int64(8), Int64(3)]), verify_hex_bytes(String("0000003f000080bf0000803e0000c03f00000000000000bf000040bf000000400000803f0000003e000080be0000403f0000a03f0000003f0000c0bf000000bf0000e03f0000c03e00000040000040bf0000203f0000a0bf0000803e0000c03f"))))
     lane.fit_arrays.append(VerifyArray(String("y"), 3, _shape([Int64(8)]), verify_hex_bytes(String("0000000000000000ffffffffffffffff0100000000000000ffffffffffffffff0000000000000000ffffffffffffffff0100000000000000ffffffffffffffff"))))
     return lane^
 
 
 def _lane_197() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-neighbors-knn-imputer"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-neighbors-knn-imputer"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     var make_0 = VerifyMake(String("KNNImputer"))
-    make_0.keys.append(String("n_neighbors"))
-    make_0.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(2), String("")))
-    make_0.keys.append(String("missing_values"))
-    make_0.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, -7.0, String("")))
+    _ki(make_0.keys, make_0.values, String("n_neighbors"), 2)
+    _kf(make_0.keys, make_0.values, String("missing_values"), -7.0)
     make_0.fit = True
     make_0.fit_arrays.append(VerifyArray(String("X"), 0, _shape([Int64(8), Int64(3)]), verify_hex_bytes(String("0000003f0000e0c00000803e0000c03f00000000000000bf000040bf000000400000803f0000003e000080be0000e0c00000a03f0000003f0000c0bf0000e0c00000e0c00000e0c00000e0c0000040bf0000203f0000a0bf0000803e0000c03f"))))
     lane.makes.append(make_0^)
@@ -3128,18 +2275,12 @@ def _lane_197() raises -> VerifyLane:
 
 
 def _lane_198() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-neighbors-knn-imputer.distance"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-neighbors-knn-imputer.distance"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     var make_0 = VerifyMake(String("KNNImputer"))
-    make_0.keys.append(String("n_neighbors"))
-    make_0.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(2), String("")))
-    make_0.keys.append(String("weights"))
-    make_0.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("distance")))
-    make_0.keys.append(String("add_indicator"))
-    make_0.values.append(SchemaValue(SCHEMA_VALUE_BOOL, 1.0, String("")))
-    make_0.keys.append(String("missing_values"))
-    make_0.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, -7.0, String("")))
+    _ki(make_0.keys, make_0.values, String("n_neighbors"), 2)
+    _kt(make_0.keys, make_0.values, String("weights"), String("distance"))
+    _kb(make_0.keys, make_0.values, String("add_indicator"), True)
+    _kf(make_0.keys, make_0.values, String("missing_values"), -7.0)
     make_0.fit = True
     make_0.fit_arrays.append(VerifyArray(String("X"), 0, _shape([Int64(8), Int64(3)]), verify_hex_bytes(String("0000003f0000e0c00000803e0000c03f00000000000000bf000040bf000000400000803f0000003e000080be0000e0c00000a03f0000003f0000c0bf0000e0c00000e0c00000e0c00000e0c0000040bf0000203f0000a0bf0000803e0000c03f"))))
     lane.makes.append(make_0^)
@@ -3155,171 +2296,118 @@ def _lane_198() raises -> VerifyLane:
 
 
 def _lane_199() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-neighbors-pagerank"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 4
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-neighbors-pagerank"), VERIFY_KIND_ESTIMATOR, String(""), False, 4, 0)
     lane.estimator = String("PageRank")
-    lane.keys.append(String("alpha"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.85, String("")))
-    lane.keys.append(String("tol"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 1e-06, String("")))
+    _kf(lane.keys, lane.values, String("alpha"), 0.85)
+    _kf(lane.keys, lane.values, String("tol"), 1e-06)
     lane.fit_arrays.append(VerifyArray(String("X"), 0, _shape([Int64(4), Int64(4)]), verify_hex_bytes(String("000000000000803f000000400000000000000000000000000000803f000040400000803f00000000000000000000803f00000000000000000000000000000000"))))
     return lane^
 
 
 def _lane_200() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-neighbors-pagerank.personalization"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 4
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-neighbors-pagerank.personalization"), VERIFY_KIND_ESTIMATOR, String(""), False, 4, 0)
     lane.estimator = String("PageRank")
-    lane.keys.append(String("alpha"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.7, String("")))
-    lane.keys.append(String("personalization"))
-    lane.values.append(SchemaValue(_f64([1.0, 2.0, 3.0, 4.0])))
+    _kf(lane.keys, lane.values, String("alpha"), 0.7)
+    _kv(lane.keys, lane.values, String("personalization"), SchemaValue(_f64([1.0, 2.0, 3.0, 4.0])))
     lane.fit_arrays.append(VerifyArray(String("X"), 0, _shape([Int64(4), Int64(4)]), verify_hex_bytes(String("000000000000803f000000400000000000000000000000000000803f000040400000803f00000000000000000000803f00000000000000000000000000000000"))))
     return lane^
 
 
 def _lane_201() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-neighbors-pagerank.dangling"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 4
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-neighbors-pagerank.dangling"), VERIFY_KIND_ESTIMATOR, String(""), False, 4, 0)
     lane.estimator = String("PageRank")
-    lane.keys.append(String("dangling"))
-    lane.values.append(SchemaValue(_f64([1.0, 2.0, 3.0, 4.0])))
-    lane.keys.append(String("nstart"))
-    lane.values.append(SchemaValue(_f64([1.0, 2.0, 1.0, 2.0])))
+    _kv(lane.keys, lane.values, String("dangling"), SchemaValue(_f64([1.0, 2.0, 3.0, 4.0])))
+    _kv(lane.keys, lane.values, String("nstart"), SchemaValue(_f64([1.0, 2.0, 1.0, 2.0])))
     lane.fit_arrays.append(VerifyArray(String("X"), 0, _shape([Int64(4), Int64(4)]), verify_hex_bytes(String("000000000000803f000000400000000000000000000000000000803f000040400000803f00000000000000000000803f00000000000000000000000000000000"))))
     return lane^
 
 
 def _lane_202() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-neighbors-louvain"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 4
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-neighbors-louvain"), VERIFY_KIND_ESTIMATOR, String(""), False, 4, 0)
     lane.estimator = String("Louvain")
-    lane.keys.append(String("resolution"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.5, String("")))
-    lane.keys.append(String("max_level"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(1), String("")))
+    _kf(lane.keys, lane.values, String("resolution"), 0.5)
+    _ki(lane.keys, lane.values, String("max_level"), 1)
     lane.fit_arrays.append(VerifyArray(String("X"), 0, _shape([Int64(6), Int64(6)]), verify_hex_bytes(String("00000000000000400000803f0000000000000000000000000000004000000000000040400000000000000000000000000000803f00004040000000000000803f000000000000000000000000000000000000803f00000000000000400000803f0000000000000000000000000000004000000000000040400000000000000000000000000000803f0000404000000000"))))
     return lane^
 
 
 def _lane_203() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-neighbors-louvain.size"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 4
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-neighbors-louvain.size"), VERIFY_KIND_ESTIMATOR, String(""), False, 4, 0)
     lane.estimator = String("Louvain")
-    lane.keys.append(String("resolution"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 1.0, String("")))
-    lane.keys.append(String("label_order"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("size")))
+    _kf(lane.keys, lane.values, String("resolution"), 1.0)
+    _kt(lane.keys, lane.values, String("label_order"), String("size"))
     lane.fit_arrays.append(VerifyArray(String("X"), 0, _shape([Int64(6), Int64(6)]), verify_hex_bytes(String("00000000000000400000803f0000000000000000000000000000004000000000000040400000000000000000000000000000803f00004040000000000000803f000000000000000000000000000000000000803f00000000000000400000803f0000000000000000000000000000004000000000000040400000000000000000000000000000803f0000404000000000"))))
     return lane^
 
 
 def _lane_204() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-neighbors-leiden"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 4
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-neighbors-leiden"), VERIFY_KIND_ESTIMATOR, String(""), False, 4, 0)
     lane.estimator = String("Leiden")
-    lane.keys.append(String("resolution"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 1.0, String("")))
+    _kf(lane.keys, lane.values, String("resolution"), 1.0)
     lane.fit_arrays.append(VerifyArray(String("X"), 0, _shape([Int64(6), Int64(6)]), verify_hex_bytes(String("00000000000000400000803f0000000000000000000000000000004000000000000040400000000000000000000000000000803f00004040000000000000803f000000000000000000000000000000000000803f00000000000000400000803f0000000000000000000000000000004000000000000040400000000000000000000000000000803f0000404000000000"))))
     return lane^
 
 
 def _lane_205() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-neighbors-leiden.two-iterations"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 4
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-neighbors-leiden.two-iterations"), VERIFY_KIND_ESTIMATOR, String(""), False, 4, 0)
     lane.estimator = String("Leiden")
-    lane.keys.append(String("resolution"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.5, String("")))
-    lane.keys.append(String("n_iterations"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(2), String("")))
-    lane.keys.append(String("random_state"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(7), String("")))
+    _kf(lane.keys, lane.values, String("resolution"), 0.5)
+    _ki(lane.keys, lane.values, String("n_iterations"), 2)
+    _ki(lane.keys, lane.values, String("random_state"), 7)
     lane.fit_arrays.append(VerifyArray(String("X"), 0, _shape([Int64(6), Int64(6)]), verify_hex_bytes(String("00000000000000400000803f0000000000000000000000000000004000000000000040400000000000000000000000000000803f00004040000000000000803f000000000000000000000000000000000000803f00000000000000400000803f0000000000000000000000000000004000000000000040400000000000000000000000000000803f0000404000000000"))))
     return lane^
 
 
 def _lane_206() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-neighbors-leiden.cpm"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 4
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-neighbors-leiden.cpm"), VERIFY_KIND_ESTIMATOR, String(""), False, 4, 0)
     lane.estimator = String("Leiden")
-    lane.keys.append(String("resolution"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.5, String("")))
-    lane.keys.append(String("objective_function"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("cpm")))
+    _kf(lane.keys, lane.values, String("resolution"), 0.5)
+    _kt(lane.keys, lane.values, String("objective_function"), String("cpm"))
     lane.fit_arrays.append(VerifyArray(String("X"), 0, _shape([Int64(6), Int64(6)]), verify_hex_bytes(String("00000000000000400000803f0000000000000000000000000000004000000000000040400000000000000000000000000000803f00004040000000000000803f000000000000000000000000000000000000803f00000000000000400000803f0000000000000000000000000000004000000000000040400000000000000000000000000000803f0000404000000000"))))
     return lane^
 
 
 def _lane_207() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-neighbors-leiden.size-unweighted"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 4
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-neighbors-leiden.size-unweighted"), VERIFY_KIND_ESTIMATOR, String(""), False, 4, 0)
     lane.estimator = String("Leiden")
-    lane.keys.append(String("resolution"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 1.0, String("")))
-    lane.keys.append(String("label_order"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("size")))
-    lane.keys.append(String("use_weights"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String("")))
-    lane.keys.append(String("directed"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_BOOL, 1.0, String("")))
+    _kf(lane.keys, lane.values, String("resolution"), 1.0)
+    _kt(lane.keys, lane.values, String("label_order"), String("size"))
+    _kb(lane.keys, lane.values, String("use_weights"), False)
+    _kb(lane.keys, lane.values, String("directed"), True)
     lane.fit_arrays.append(VerifyArray(String("X"), 0, _shape([Int64(6), Int64(6)]), verify_hex_bytes(String("00000000000000400000803f0000000000000000000000000000004000000000000040400000000000000000000000000000803f00004040000000000000803f000000000000000000000000000000000000803f00000000000000400000803f0000000000000000000000000000004000000000000040400000000000000000000000000000803f0000404000000000"))))
     return lane^
 
 
 def _lane_208() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-neighbors-leiden.rber"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 4
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-neighbors-leiden.rber"), VERIFY_KIND_ESTIMATOR, String(""), False, 4, 0)
     lane.estimator = String("Leiden")
-    lane.keys.append(String("resolution"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 2.0, String("")))
-    lane.keys.append(String("objective_function"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("rbervertexpartition")))
+    _kf(lane.keys, lane.values, String("resolution"), 2.0)
+    _kt(lane.keys, lane.values, String("objective_function"), String("rbervertexpartition"))
     lane.fit_arrays.append(VerifyArray(String("X"), 0, _shape([Int64(6), Int64(6)]), verify_hex_bytes(String("00000000000000400000803f0000000000000000000000000000004000000000000040400000000000000000000000000000803f00004040000000000000803f000000000000000000000000000000000000803f00000000000000400000803f0000000000000000000000000000004000000000000040400000000000000000000000000000803f0000404000000000"))))
     return lane^
 
 
 def _lane_209() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-neighbors-leiden.significance"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 4
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-neighbors-leiden.significance"), VERIFY_KIND_ESTIMATOR, String(""), False, 4, 0)
     lane.estimator = String("Leiden")
-    lane.keys.append(String("resolution"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_NONE, 0.0, String("")))
-    lane.keys.append(String("objective_function"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("significancevertexpartition")))
-    lane.keys.append(String("use_weights"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String("")))
+    _kn(lane.keys, lane.values, String("resolution"))
+    _kt(lane.keys, lane.values, String("objective_function"), String("significancevertexpartition"))
+    _kb(lane.keys, lane.values, String("use_weights"), False)
     lane.fit_arrays.append(VerifyArray(String("X"), 0, _shape([Int64(6), Int64(6)]), verify_hex_bytes(String("00000000000000400000803f0000000000000000000000000000004000000000000040400000000000000000000000000000803f00004040000000000000803f000000000000000000000000000000000000803f00000000000000400000803f0000000000000000000000000000004000000000000040400000000000000000000000000000803f0000404000000000"))))
     return lane^
 
 
 def _lane_210() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-neighbors-leiden.surprise"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 4
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-neighbors-leiden.surprise"), VERIFY_KIND_ESTIMATOR, String(""), False, 4, 0)
     lane.estimator = String("Leiden")
-    lane.keys.append(String("objective_function"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("surprise")))
-    lane.keys.append(String("random_state"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
+    _kt(lane.keys, lane.values, String("objective_function"), String("surprise"))
+    _ki(lane.keys, lane.values, String("random_state"), 3)
     lane.fit_arrays.append(VerifyArray(String("X"), 0, _shape([Int64(6), Int64(6)]), verify_hex_bytes(String("00000000000000400000803f0000000000000000000000000000004000000000000040400000000000000000000000000000803f00004040000000000000803f000000000000000000000000000000000000803f00000000000000400000803f0000000000000000000000000000004000000000000040400000000000000000000000000000803f0000404000000000"))))
     return lane^
 
 
 def _lane_211() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-neighbors-paga"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 4
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-neighbors-paga"), VERIFY_KIND_ESTIMATOR, String(""), False, 4, 0)
     lane.estimator = String("PAGA")
     lane.fit_arrays.append(VerifyArray(String("X"), 0, _shape([Int64(6), Int64(6)]), verify_hex_bytes(String("00000000000000400000803f0000000000000000000000000000004000000000000040400000000000000000000000000000803f00004040000000000000803f000000000000000000000000000000000000803f00000000000000400000803f0000000000000000000000000000004000000000000040400000000000000000000000000000803f0000404000000000"))))
     lane.fit_arrays.append(VerifyArray(String("y"), 0, _shape([Int64(6)]), verify_hex_bytes(String("0000000000000000000000000000803f0000803f0000803f"))))
@@ -3327,16 +2415,11 @@ def _lane_211() raises -> VerifyLane:
 
 
 def _lane_212() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-neighbors-fingerprint-knn"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-neighbors-fingerprint-knn"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     var make_0 = VerifyMake(String("KNeighborsClassifier"))
-    make_0.keys.append(String("n_neighbors"))
-    make_0.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
-    make_0.keys.append(String("metric"))
-    make_0.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("tanimoto")))
-    make_0.keys.append(String("weights"))
-    make_0.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("distance")))
+    _ki(make_0.keys, make_0.values, String("n_neighbors"), 3)
+    _kt(make_0.keys, make_0.values, String("metric"), String("tanimoto"))
+    _kt(make_0.keys, make_0.values, String("weights"), String("distance"))
     make_0.fit = True
     make_0.fit_arrays.append(VerifyArray(String("X"), 4, _shape([Int64(6), Int64(2)]), verify_hex_bytes(String("0b4000000b400721ff010c42"))))
     make_0.fit_arrays.append(VerifyArray(String("y"), 3, _shape([Int64(6)]), verify_hex_bytes(String("000000000000000001000000000000000000000000000000010000000000000000000000000000000100000000000000"))))
@@ -3353,16 +2436,11 @@ def _lane_212() raises -> VerifyLane:
 
 
 def _lane_213() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-neighbors-fingerprint-knn.minmax-regressor"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 1
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-neighbors-fingerprint-knn.minmax-regressor"), VERIFY_KIND_ESTIMATOR, String(""), False, 1, 0)
     lane.estimator = String("KNeighborsRegressor")
-    lane.keys.append(String("n_neighbors"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
-    lane.keys.append(String("metric"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("minmax")))
-    lane.keys.append(String("weights"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("distance")))
+    _ki(lane.keys, lane.values, String("n_neighbors"), 3)
+    _kt(lane.keys, lane.values, String("metric"), String("minmax"))
+    _kt(lane.keys, lane.values, String("weights"), String("distance"))
     lane.call_method = String("predict")
     lane.call_input = 1
     lane.batch = True
@@ -3371,14 +2449,10 @@ def _lane_213() raises -> VerifyLane:
 
 
 def _lane_214() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-neighbors-fingerprint-knn.radius-minmax"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 1
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-neighbors-fingerprint-knn.radius-minmax"), VERIFY_KIND_ESTIMATOR, String(""), False, 1, 0)
     lane.estimator = String("RadiusNeighbors")
-    lane.keys.append(String("radius"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.7, String("")))
-    lane.keys.append(String("metric"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("minmax")))
+    _kf(lane.keys, lane.values, String("radius"), 0.7)
+    _kt(lane.keys, lane.values, String("metric"), String("minmax"))
     lane.call_method = String("radius_neighbors")
     lane.call_input = 1
     lane.batch = True
@@ -3387,82 +2461,54 @@ def _lane_214() raises -> VerifyLane:
 
 
 def _lane_215() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-neighbors-phenograph"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-neighbors-phenograph"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("PhenoGraph")
-    lane.keys.append(String("k"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
-    lane.keys.append(String("min_cluster_size"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
+    _ki(lane.keys, lane.values, String("k"), 3)
+    _ki(lane.keys, lane.values, String("min_cluster_size"), 3)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_216() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-neighbors-phenograph.leiden-prune"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-neighbors-phenograph.leiden-prune"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("PhenoGraph")
-    lane.keys.append(String("k"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
-    lane.keys.append(String("min_cluster_size"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(0), String("")))
-    lane.keys.append(String("clustering_algo"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("leiden")))
-    lane.keys.append(String("prune"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_BOOL, 1.0, String("")))
-    lane.keys.append(String("seed"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
+    _ki(lane.keys, lane.values, String("k"), 3)
+    _ki(lane.keys, lane.values, String("min_cluster_size"), 0)
+    _kt(lane.keys, lane.values, String("clustering_algo"), String("leiden"))
+    _kb(lane.keys, lane.values, String("prune"), True)
+    _ki(lane.keys, lane.values, String("seed"), 3)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_217() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-neighbors-phenograph.leiden-unweighted"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-neighbors-phenograph.leiden-unweighted"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("PhenoGraph")
-    lane.keys.append(String("k"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
-    lane.keys.append(String("min_cluster_size"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(0), String("")))
-    lane.keys.append(String("clustering_algo"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("leiden")))
-    lane.keys.append(String("use_weights"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String("")))
-    lane.keys.append(String("resolution_parameter"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.5, String("")))
+    _ki(lane.keys, lane.values, String("k"), 3)
+    _ki(lane.keys, lane.values, String("min_cluster_size"), 0)
+    _kt(lane.keys, lane.values, String("clustering_algo"), String("leiden"))
+    _kb(lane.keys, lane.values, String("use_weights"), False)
+    _kf(lane.keys, lane.values, String("resolution_parameter"), 0.5)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_218() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-neighbors-phenograph.size-cut"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-neighbors-phenograph.size-cut"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("PhenoGraph")
-    lane.keys.append(String("k"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(2), String("")))
-    lane.keys.append(String("min_cluster_size"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(5), String("")))
+    _ki(lane.keys, lane.values, String("k"), 2)
+    _ki(lane.keys, lane.values, String("min_cluster_size"), 5)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_219() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-neighbors-svgp"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-neighbors-svgp"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("SVGP")
-    lane.keys.append(String("n_inducing"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(6), String("")))
-    lane.keys.append(String("kernel_variance"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 2.0, String("")))
-    lane.keys.append(String("lengthscale"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 3.0, String("")))
-    lane.keys.append(String("noise_variance"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.5, String("")))
+    _ki(lane.keys, lane.values, String("n_inducing"), 6)
+    _kf(lane.keys, lane.values, String("kernel_variance"), 2.0)
+    _kf(lane.keys, lane.values, String("lengthscale"), 3.0)
+    _kf(lane.keys, lane.values, String("noise_variance"), 0.5)
     lane.call_method = String("predict_y")
     lane.call_input = 1
     lane.batch = True
@@ -3471,14 +2517,10 @@ def _lane_219() raises -> VerifyLane:
 
 
 def _lane_220() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-neighbors-metrics"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-neighbors-metrics"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("NearestNeighbors")
-    lane.keys.append(String("n_neighbors"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
-    lane.keys.append(String("metric"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("canberra")))
+    _ki(lane.keys, lane.values, String("n_neighbors"), 3)
+    _kt(lane.keys, lane.values, String("metric"), String("canberra"))
     lane.call_method = String("kneighbors")
     lane.call_input = 1
     lane.batch = True
@@ -3487,14 +2529,10 @@ def _lane_220() raises -> VerifyLane:
 
 
 def _lane_221() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-neighbors-metrics.braycurtis"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-neighbors-metrics.braycurtis"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("NearestNeighbors")
-    lane.keys.append(String("n_neighbors"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
-    lane.keys.append(String("metric"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("braycurtis")))
+    _ki(lane.keys, lane.values, String("n_neighbors"), 3)
+    _kt(lane.keys, lane.values, String("metric"), String("braycurtis"))
     lane.call_method = String("kneighbors")
     lane.call_input = 1
     lane.batch = True
@@ -3503,14 +2541,10 @@ def _lane_221() raises -> VerifyLane:
 
 
 def _lane_222() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-neighbors-metrics.correlation"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-neighbors-metrics.correlation"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("NearestNeighbors")
-    lane.keys.append(String("n_neighbors"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
-    lane.keys.append(String("metric"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("correlation")))
+    _ki(lane.keys, lane.values, String("n_neighbors"), 3)
+    _kt(lane.keys, lane.values, String("metric"), String("correlation"))
     lane.call_method = String("kneighbors")
     lane.call_input = 1
     lane.batch = True
@@ -3519,14 +2553,10 @@ def _lane_222() raises -> VerifyLane:
 
 
 def _lane_223() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-neighbors-metrics.jensenshannon"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 1
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-neighbors-metrics.jensenshannon"), VERIFY_KIND_ESTIMATOR, String(""), False, 1, 0)
     lane.estimator = String("NearestNeighbors")
-    lane.keys.append(String("n_neighbors"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
-    lane.keys.append(String("metric"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("jensenshannon")))
+    _ki(lane.keys, lane.values, String("n_neighbors"), 3)
+    _kt(lane.keys, lane.values, String("metric"), String("jensenshannon"))
     lane.call_method = String("kneighbors")
     lane.call_input = 1
     lane.batch = True
@@ -3535,14 +2565,10 @@ def _lane_223() raises -> VerifyLane:
 
 
 def _lane_224() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-neighbors-metrics.inner-product"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-neighbors-metrics.inner-product"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("NearestNeighbors")
-    lane.keys.append(String("n_neighbors"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
-    lane.keys.append(String("metric"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("inner_product")))
+    _ki(lane.keys, lane.values, String("n_neighbors"), 3)
+    _kt(lane.keys, lane.values, String("metric"), String("inner_product"))
     lane.call_method = String("kneighbors")
     lane.call_input = 1
     lane.batch = True
@@ -3551,14 +2577,10 @@ def _lane_224() raises -> VerifyLane:
 
 
 def _lane_225() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-neighbors-metrics.classifier-canberra"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-neighbors-metrics.classifier-canberra"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("KNeighborsClassifier")
-    lane.keys.append(String("n_neighbors"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(7), String("")))
-    lane.keys.append(String("metric"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("canberra")))
+    _ki(lane.keys, lane.values, String("n_neighbors"), 7)
+    _kt(lane.keys, lane.values, String("metric"), String("canberra"))
     lane.call_method = String("predict")
     lane.call_input = 1
     lane.batch = True
@@ -3567,16 +2589,11 @@ def _lane_225() raises -> VerifyLane:
 
 
 def _lane_226() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-neighbors-metrics.regressor-correlation"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-neighbors-metrics.regressor-correlation"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("KNeighborsRegressor")
-    lane.keys.append(String("n_neighbors"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(7), String("")))
-    lane.keys.append(String("metric"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("correlation")))
-    lane.keys.append(String("weights"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("distance")))
+    _ki(lane.keys, lane.values, String("n_neighbors"), 7)
+    _kt(lane.keys, lane.values, String("metric"), String("correlation"))
+    _kt(lane.keys, lane.values, String("weights"), String("distance"))
     lane.call_method = String("predict")
     lane.call_input = 1
     lane.batch = True
@@ -3585,14 +2602,10 @@ def _lane_226() raises -> VerifyLane:
 
 
 def _lane_227() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-neighbors-radius-estimators"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-neighbors-radius-estimators"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("RadiusNeighborsClassifier")
-    lane.keys.append(String("radius"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.5, String("")))
-    lane.keys.append(String("outlier_label"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("most_frequent")))
+    _kf(lane.keys, lane.values, String("radius"), 0.5)
+    _kt(lane.keys, lane.values, String("outlier_label"), String("most_frequent"))
     lane.call_method = String("predict_proba")
     lane.call_input = 1
     lane.batch = True
@@ -3601,16 +2614,11 @@ def _lane_227() raises -> VerifyLane:
 
 
 def _lane_228() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-neighbors-radius-estimators.distance"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-neighbors-radius-estimators.distance"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("RadiusNeighborsClassifier")
-    lane.keys.append(String("radius"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.5, String("")))
-    lane.keys.append(String("weights"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("distance")))
-    lane.keys.append(String("outlier_label"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("most_frequent")))
+    _kf(lane.keys, lane.values, String("radius"), 0.5)
+    _kt(lane.keys, lane.values, String("weights"), String("distance"))
+    _kt(lane.keys, lane.values, String("outlier_label"), String("most_frequent"))
     lane.call_method = String("predict_proba")
     lane.call_input = 1
     lane.batch = True
@@ -3619,16 +2627,11 @@ def _lane_228() raises -> VerifyLane:
 
 
 def _lane_229() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-neighbors-radius-estimators.manhattan"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-neighbors-radius-estimators.manhattan"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("RadiusNeighborsClassifier")
-    lane.keys.append(String("radius"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.75, String("")))
-    lane.keys.append(String("metric"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("manhattan")))
-    lane.keys.append(String("outlier_label"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("most_frequent")))
+    _kf(lane.keys, lane.values, String("radius"), 0.75)
+    _kt(lane.keys, lane.values, String("metric"), String("manhattan"))
+    _kt(lane.keys, lane.values, String("outlier_label"), String("most_frequent"))
     lane.call_method = String("predict")
     lane.call_input = 1
     lane.batch = True
@@ -3637,12 +2640,9 @@ def _lane_229() raises -> VerifyLane:
 
 
 def _lane_230() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-neighbors-radius-estimators.regressor"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-neighbors-radius-estimators.regressor"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("RadiusNeighborsRegressor")
-    lane.keys.append(String("radius"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.5, String("")))
+    _kf(lane.keys, lane.values, String("radius"), 0.5)
     lane.call_method = String("predict")
     lane.call_input = 1
     lane.batch = True
@@ -3651,16 +2651,11 @@ def _lane_230() raises -> VerifyLane:
 
 
 def _lane_231() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-neighbors-radius-estimators.regressor-chebyshev"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-neighbors-radius-estimators.regressor-chebyshev"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("RadiusNeighborsRegressor")
-    lane.keys.append(String("radius"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.5, String("")))
-    lane.keys.append(String("weights"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("distance")))
-    lane.keys.append(String("metric"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("chebyshev")))
+    _kf(lane.keys, lane.values, String("radius"), 0.5)
+    _kt(lane.keys, lane.values, String("weights"), String("distance"))
+    _kt(lane.keys, lane.values, String("metric"), String("chebyshev"))
     lane.call_method = String("predict")
     lane.call_input = 1
     lane.batch = True
@@ -3669,44 +2664,29 @@ def _lane_231() raises -> VerifyLane:
 
 
 def _lane_232() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-neighbors-radius-estimators.graph"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-neighbors-radius-estimators.graph"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("NearestNeighbors")
-    lane.keys.append(String("radius"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.5, String("")))
+    _kf(lane.keys, lane.values, String("radius"), 0.5)
     lane.call_method = String("radius_neighbors_graph")
     lane.call_input = 1
     lane.batch = True
-    lane.call_keys.append(String("mode"))
-    lane.call_values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("distance")))
-    lane.call_keys.append(String("sort_results"))
-    lane.call_values.append(SchemaValue(SCHEMA_VALUE_BOOL, 1.0, String("")))
+    _kt(lane.call_keys, lane.call_values, String("mode"), String("distance"))
+    _kb(lane.call_keys, lane.call_values, String("sort_results"), True)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_233() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-ann-ivf-pq"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-ann-ivf-pq"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("IVFPQIndex")
-    lane.keys.append(String("n_lists"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(4), String("")))
-    lane.keys.append(String("n_probes"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(2), String("")))
-    lane.keys.append(String("pq_dim"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
-    lane.keys.append(String("pq_bits"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(2), String("")))
-    lane.keys.append(String("n_neighbors"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
-    lane.keys.append(String("kmeans_n_iters"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(4), String("")))
-    lane.keys.append(String("pq_kmeans_n_iters"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(4), String("")))
-    lane.keys.append(String("random_state"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
+    _ki(lane.keys, lane.values, String("n_lists"), 4)
+    _ki(lane.keys, lane.values, String("n_probes"), 2)
+    _ki(lane.keys, lane.values, String("pq_dim"), 3)
+    _ki(lane.keys, lane.values, String("pq_bits"), 2)
+    _ki(lane.keys, lane.values, String("n_neighbors"), 3)
+    _ki(lane.keys, lane.values, String("kmeans_n_iters"), 4)
+    _ki(lane.keys, lane.values, String("pq_kmeans_n_iters"), 4)
+    _ki(lane.keys, lane.values, String("random_state"), 3)
     lane.call_method = String("search")
     lane.call_input = 1
     lane.batch = True
@@ -3715,20 +2695,13 @@ def _lane_233() raises -> VerifyLane:
 
 
 def _lane_234() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-ann-ivf-sq"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-ann-ivf-sq"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("IVFSQIndex")
-    lane.keys.append(String("n_lists"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(4), String("")))
-    lane.keys.append(String("n_probes"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(2), String("")))
-    lane.keys.append(String("n_neighbors"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
-    lane.keys.append(String("kmeans_n_iters"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(4), String("")))
-    lane.keys.append(String("random_state"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
+    _ki(lane.keys, lane.values, String("n_lists"), 4)
+    _ki(lane.keys, lane.values, String("n_probes"), 2)
+    _ki(lane.keys, lane.values, String("n_neighbors"), 3)
+    _ki(lane.keys, lane.values, String("kmeans_n_iters"), 4)
+    _ki(lane.keys, lane.values, String("random_state"), 3)
     lane.call_method = String("search")
     lane.call_input = 1
     lane.batch = True
@@ -3737,20 +2710,13 @@ def _lane_234() raises -> VerifyLane:
 
 
 def _lane_235() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-ann-ivf-rabitq"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-ann-ivf-rabitq"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("IVFRaBitQIndex")
-    lane.keys.append(String("n_lists"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(4), String("")))
-    lane.keys.append(String("n_probes"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(2), String("")))
-    lane.keys.append(String("n_neighbors"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
-    lane.keys.append(String("kmeans_n_iters"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(4), String("")))
-    lane.keys.append(String("random_state"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
+    _ki(lane.keys, lane.values, String("n_lists"), 4)
+    _ki(lane.keys, lane.values, String("n_probes"), 2)
+    _ki(lane.keys, lane.values, String("n_neighbors"), 3)
+    _ki(lane.keys, lane.values, String("kmeans_n_iters"), 4)
+    _ki(lane.keys, lane.values, String("random_state"), 3)
     lane.call_method = String("search")
     lane.call_input = 1
     lane.batch = True
@@ -3759,20 +2725,13 @@ def _lane_235() raises -> VerifyLane:
 
 
 def _lane_236() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-ann-cagra"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-ann-cagra"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("CagraIndex")
-    lane.keys.append(String("graph_degree"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(4), String("")))
-    lane.keys.append(String("intermediate_graph_degree"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(8), String("")))
-    lane.keys.append(String("n_neighbors"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
-    lane.keys.append(String("itopk_size"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(8), String("")))
-    lane.keys.append(String("n_seeds"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(4), String("")))
+    _ki(lane.keys, lane.values, String("graph_degree"), 4)
+    _ki(lane.keys, lane.values, String("intermediate_graph_degree"), 8)
+    _ki(lane.keys, lane.values, String("n_neighbors"), 3)
+    _ki(lane.keys, lane.values, String("itopk_size"), 8)
+    _ki(lane.keys, lane.values, String("n_seeds"), 4)
     lane.call_method = String("search")
     lane.call_input = 1
     lane.batch = True
@@ -3781,26 +2740,16 @@ def _lane_236() raises -> VerifyLane:
 
 
 def _lane_237() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-ann-filter"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-ann-filter"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("IVFPQIndex")
-    lane.keys.append(String("n_lists"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(4), String("")))
-    lane.keys.append(String("n_probes"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(2), String("")))
-    lane.keys.append(String("pq_dim"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
-    lane.keys.append(String("pq_bits"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(2), String("")))
-    lane.keys.append(String("n_neighbors"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
-    lane.keys.append(String("kmeans_n_iters"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(4), String("")))
-    lane.keys.append(String("pq_kmeans_n_iters"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(4), String("")))
-    lane.keys.append(String("random_state"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
+    _ki(lane.keys, lane.values, String("n_lists"), 4)
+    _ki(lane.keys, lane.values, String("n_probes"), 2)
+    _ki(lane.keys, lane.values, String("pq_dim"), 3)
+    _ki(lane.keys, lane.values, String("pq_bits"), 2)
+    _ki(lane.keys, lane.values, String("n_neighbors"), 3)
+    _ki(lane.keys, lane.values, String("kmeans_n_iters"), 4)
+    _ki(lane.keys, lane.values, String("pq_kmeans_n_iters"), 4)
+    _ki(lane.keys, lane.values, String("random_state"), 3)
     var call_0 = VerifyCall(String("search"))
     call_0.arrays.append(VerifyArray(String("X"), 0, _shape([Int64(12), Int64(3)]), verify_hex_bytes(String("000080be000000000000803e000000000000803e000080be0000803e000080be00000000000080be000000000000803e000000000000803e000080be0000803e000080be0000000000001c410000204100002441000020410000244100001c410000244100001c410000204100001c410000204100002441000020410000244100001c410000244100001c4100002041"))))
     call_0.arrays.append(VerifyArray(String("filter"), 4, _shape([Int64(12)]), verify_hex_bytes(String("000101000101000101000101"))))
@@ -3811,20 +2760,13 @@ def _lane_237() raises -> VerifyLane:
 
 
 def _lane_238() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-ann-filter.sq"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-ann-filter.sq"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("IVFSQIndex")
-    lane.keys.append(String("n_lists"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(4), String("")))
-    lane.keys.append(String("n_probes"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(2), String("")))
-    lane.keys.append(String("n_neighbors"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
-    lane.keys.append(String("kmeans_n_iters"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(4), String("")))
-    lane.keys.append(String("random_state"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
+    _ki(lane.keys, lane.values, String("n_lists"), 4)
+    _ki(lane.keys, lane.values, String("n_probes"), 2)
+    _ki(lane.keys, lane.values, String("n_neighbors"), 3)
+    _ki(lane.keys, lane.values, String("kmeans_n_iters"), 4)
+    _ki(lane.keys, lane.values, String("random_state"), 3)
     var call_0 = VerifyCall(String("search"))
     call_0.arrays.append(VerifyArray(String("X"), 0, _shape([Int64(12), Int64(3)]), verify_hex_bytes(String("000080be000000000000803e000000000000803e000080be0000803e000080be00000000000080be000000000000803e000000000000803e000080be0000803e000080be0000000000001c410000204100002441000020410000244100001c410000244100001c410000204100001c410000204100002441000020410000244100001c410000244100001c4100002041"))))
     call_0.arrays.append(VerifyArray(String("filter"), 4, _shape([Int64(12)]), verify_hex_bytes(String("000101000101000101000101"))))
@@ -3835,20 +2777,13 @@ def _lane_238() raises -> VerifyLane:
 
 
 def _lane_239() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.ivf-filter"), VERIFY_KIND_ESTIMATOR, String(""), True)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.ivf-filter"), VERIFY_KIND_ESTIMATOR, String(""), True, 0, 0)
     lane.estimator = String("IVFIndex")
-    lane.keys.append(String("n_lists"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(4), String("")))
-    lane.keys.append(String("n_probes"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(2), String("")))
-    lane.keys.append(String("n_neighbors"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
-    lane.keys.append(String("kmeans_n_iters"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(4), String("")))
-    lane.keys.append(String("random_state"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
+    _ki(lane.keys, lane.values, String("n_lists"), 4)
+    _ki(lane.keys, lane.values, String("n_probes"), 2)
+    _ki(lane.keys, lane.values, String("n_neighbors"), 3)
+    _ki(lane.keys, lane.values, String("kmeans_n_iters"), 4)
+    _ki(lane.keys, lane.values, String("random_state"), 3)
     var call_0 = VerifyCall(String("search"))
     call_0.arrays.append(VerifyArray(String("X"), 0, _shape([Int64(12), Int64(3)]), verify_hex_bytes(String("000080be000000000000803e000000000000803e000080be0000803e000080be00000000000080be000000000000803e000000000000803e000080be0000803e000080be0000000000001c410000204100002441000020410000244100001c410000244100001c410000204100001c410000204100002441000020410000244100001c410000244100001c4100002041"))))
     call_0.arrays.append(VerifyArray(String("filter"), 4, _shape([Int64(12)]), verify_hex_bytes(String("000101000101000101000101"))))
@@ -3859,20 +2794,13 @@ def _lane_239() raises -> VerifyLane:
 
 
 def _lane_240() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.x-ann-cagra-filter"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.x-ann-cagra-filter"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("CagraIndex")
-    lane.keys.append(String("graph_degree"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(4), String("")))
-    lane.keys.append(String("intermediate_graph_degree"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(8), String("")))
-    lane.keys.append(String("n_neighbors"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
-    lane.keys.append(String("itopk_size"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(8), String("")))
-    lane.keys.append(String("n_seeds"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(4), String("")))
+    _ki(lane.keys, lane.values, String("graph_degree"), 4)
+    _ki(lane.keys, lane.values, String("intermediate_graph_degree"), 8)
+    _ki(lane.keys, lane.values, String("n_neighbors"), 3)
+    _ki(lane.keys, lane.values, String("itopk_size"), 8)
+    _ki(lane.keys, lane.values, String("n_seeds"), 4)
     var call_0 = VerifyCall(String("search"))
     call_0.arrays.append(VerifyArray(String("X"), 0, _shape([Int64(12), Int64(3)]), verify_hex_bytes(String("000080be000000000000803e000000000000803e000080be0000803e000080be00000000000080be000000000000803e000000000000803e000080be0000803e000080be0000000000001c410000204100002441000020410000244100001c410000244100001c410000204100001c410000204100002441000020410000244100001c410000244100001c4100002041"))))
     call_0.arrays.append(VerifyArray(String("filter"), 4, _shape([Int64(12)]), verify_hex_bytes(String("000101000101000101000101"))))
@@ -3883,12 +2811,9 @@ def _lane_240() raises -> VerifyLane:
 
 
 def _lane_241() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.api.NearestNeighbors.rbc"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.api.NearestNeighbors.rbc"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("NearestNeighbors")
-    lane.keys.append(String("algorithm"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("rbc")))
+    _kt(lane.keys, lane.values, String("algorithm"), String("rbc"))
     lane.call_method = String("kneighbors")
     lane.call_input = 1
     lane.batch = True
@@ -3897,12 +2822,9 @@ def _lane_241() raises -> VerifyLane:
 
 
 def _lane_242() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.api.LocalOutlierFactor.novelty"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.api.LocalOutlierFactor.novelty"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("LocalOutlierFactor")
-    lane.keys.append(String("novelty"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_BOOL, 1.0, String("")))
+    _kb(lane.keys, lane.values, String("novelty"), True)
     lane.call_method = String("decision_function")
     lane.call_input = 1
     lane.batch = True
@@ -3911,9 +2833,7 @@ def _lane_242() raises -> VerifyLane:
 
 
 def _lane_243() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.api.GaussianMixture.aic"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.api.GaussianMixture.aic"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("GaussianMixture")
     lane.call_method = String("aic")
     lane.call_input = 1
@@ -3923,9 +2843,7 @@ def _lane_243() raises -> VerifyLane:
 
 
 def _lane_244() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.api.GaussianMixture.bic"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.api.GaussianMixture.bic"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("GaussianMixture")
     lane.call_method = String("bic")
     lane.call_input = 1
@@ -3935,9 +2853,7 @@ def _lane_244() raises -> VerifyLane:
 
 
 def _lane_245() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.api.KernelDensity.score_samples"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.api.KernelDensity.score_samples"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("KernelDensity")
     lane.call_method = String("score_samples")
     lane.call_input = 1
@@ -3947,9 +2863,7 @@ def _lane_245() raises -> VerifyLane:
 
 
 def _lane_246() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.api.OneClassSVM.score_samples"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.api.OneClassSVM.score_samples"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("OneClassSVM")
     lane.call_method = String("score_samples")
     lane.call_input = 1
@@ -3959,16 +2873,11 @@ def _lane_246() raises -> VerifyLane:
 
 
 def _lane_247() raises -> VerifyLane:
-    var lane = VerifyLane(String("doors.knn-tanimoto-uint32"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("doors.knn-tanimoto-uint32"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     var make_0 = VerifyMake(String("KNeighborsClassifier"))
-    make_0.keys.append(String("n_neighbors"))
-    make_0.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
-    make_0.keys.append(String("metric"))
-    make_0.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("tanimoto")))
-    make_0.keys.append(String("weights"))
-    make_0.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("distance")))
+    _ki(make_0.keys, make_0.values, String("n_neighbors"), 3)
+    _kt(make_0.keys, make_0.values, String("metric"), String("tanimoto"))
+    _kt(make_0.keys, make_0.values, String("weights"), String("distance"))
     make_0.fit = True
     make_0.fit_arrays.append(VerifyArray(String("X"), 9, _shape([Int64(6), Int64(2)]), verify_hex_bytes(String("0b0000004000000000000000000000000b000000400000000700000021000000ffffffff010000000c00000042000000"))))
     make_0.fit_arrays.append(VerifyArray(String("y"), 3, _shape([Int64(6)]), verify_hex_bytes(String("000000000000000001000000000000000000000000000000010000000000000000000000000000000100000000000000"))))
@@ -3985,9 +2894,7 @@ def _lane_247() raises -> VerifyLane:
 
 
 def _lane_248() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.doors.dbscan-predict-unavailable"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.doors.dbscan-predict-unavailable"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("DBSCAN")
     lane.call_method = String("predict")
     lane.call_input = 1
@@ -3996,12 +2903,9 @@ def _lane_248() raises -> VerifyLane:
 
 
 def _lane_249() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.doors.radius-classifier-predict-self"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.doors.radius-classifier-predict-self"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("RadiusNeighborsClassifier")
-    lane.keys.append(String("radius"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 1000000.0, String("")))
+    _kf(lane.keys, lane.values, String("radius"), 1000000.0)
     lane.call_method = String("predict")
     lane.call_input = 0
     lane.roundtrip = True
@@ -4009,12 +2913,9 @@ def _lane_249() raises -> VerifyLane:
 
 
 def _lane_250() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.doors.radius-classifier-proba-self"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.doors.radius-classifier-proba-self"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("RadiusNeighborsClassifier")
-    lane.keys.append(String("radius"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 1000000.0, String("")))
+    _kf(lane.keys, lane.values, String("radius"), 1000000.0)
     lane.call_method = String("predict_proba")
     lane.call_input = 0
     lane.roundtrip = True
@@ -4022,12 +2923,9 @@ def _lane_250() raises -> VerifyLane:
 
 
 def _lane_251() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.doors.radius-regressor-predict-self"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.doors.radius-regressor-predict-self"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("RadiusNeighborsRegressor")
-    lane.keys.append(String("radius"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 1000000.0, String("")))
+    _kf(lane.keys, lane.values, String("radius"), 1000000.0)
     lane.call_method = String("predict")
     lane.call_input = 0
     lane.roundtrip = True

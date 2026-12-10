@@ -17,6 +17,7 @@ from core.verify_types import (
     VerifyLane, VerifyArray, VerifyFixture, verify_hex_bytes, VERIFY_KIND_ESTIMATOR, VERIFY_KIND_FUNCTION,
     VerifyRef, VerifyMake, VerifyGrid, VerifyCall,
 )
+from core.verify_types import _kv, _ki, _kf, _kb, _kt, _kn, _kc
 # lane integ2 (lm1b W-V1): a BYTES value from its hex texts
 from core.schema_bytes_value import schema_bytes_value_hex
 from core.split_verify import verify_ask_at
@@ -95,121 +96,75 @@ def _tree_value(exact: List[Int64], numbers: List[Float64], texts: List[String])
 
 
 def _lane_0() raises -> VerifyLane:
-    var lane = VerifyLane(String("SCVI"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 1
-    lane.fit_form = 0
-    lane.keys.append(String("n_hidden"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(8), String("")))
-    lane.keys.append(String("n_latent"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(2), String("")))
-    lane.keys.append(String("max_epochs"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(2), String("")))
-    lane.keys.append(String("batch_size"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(6), String("")))
-    lane.keys.append(String("random_state"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(0), String("")))
+    var lane = VerifyLane(String("SCVI"), VERIFY_KIND_ESTIMATOR, String(""), False, 1, 0)
+    _ki(lane.keys, lane.values, String("n_hidden"), 8)
+    _ki(lane.keys, lane.values, String("n_latent"), 2)
+    _ki(lane.keys, lane.values, String("max_epochs"), 2)
+    _ki(lane.keys, lane.values, String("batch_size"), 6)
+    _ki(lane.keys, lane.values, String("random_state"), 0)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_1() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.neural-scvi"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 1
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.neural-scvi"), VERIFY_KIND_ESTIMATOR, String(""), False, 1, 0)
     lane.estimator = String("SCVI")
-    lane.keys.append(String("n_hidden"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(8), String("")))
-    lane.keys.append(String("n_latent"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(2), String("")))
-    lane.keys.append(String("max_epochs"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
-    lane.keys.append(String("batch_size"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(6), String("")))
-    lane.keys.append(String("random_state"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(0), String("")))
-    lane.keys.append(String("train_size"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.75, String("")))
-    lane.keys.append(String("early_stopping"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_BOOL, 1.0, String("")))
-    lane.keys.append(String("n_epochs_kl_warmup"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(2), String("")))
+    _ki(lane.keys, lane.values, String("n_hidden"), 8)
+    _ki(lane.keys, lane.values, String("n_latent"), 2)
+    _ki(lane.keys, lane.values, String("max_epochs"), 3)
+    _ki(lane.keys, lane.values, String("batch_size"), 6)
+    _ki(lane.keys, lane.values, String("random_state"), 0)
+    _kf(lane.keys, lane.values, String("train_size"), 0.75)
+    _kb(lane.keys, lane.values, String("early_stopping"), True)
+    _ki(lane.keys, lane.values, String("n_epochs_kl_warmup"), 2)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_2() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.neural-scvi.nb_layer"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 1
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.neural-scvi.nb_layer"), VERIFY_KIND_ESTIMATOR, String(""), False, 1, 0)
     lane.estimator = String("SCVI")
-    lane.keys.append(String("n_hidden"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(8), String("")))
-    lane.keys.append(String("n_latent"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(2), String("")))
-    lane.keys.append(String("max_epochs"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(2), String("")))
-    lane.keys.append(String("batch_size"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(6), String("")))
-    lane.keys.append(String("random_state"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(0), String("")))
-    lane.keys.append(String("gene_likelihood"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("nb")))
-    lane.keys.append(String("use_layer_norm"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("both")))
-    lane.keys.append(String("use_batch_norm"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("none")))
+    _ki(lane.keys, lane.values, String("n_hidden"), 8)
+    _ki(lane.keys, lane.values, String("n_latent"), 2)
+    _ki(lane.keys, lane.values, String("max_epochs"), 2)
+    _ki(lane.keys, lane.values, String("batch_size"), 6)
+    _ki(lane.keys, lane.values, String("random_state"), 0)
+    _kt(lane.keys, lane.values, String("gene_likelihood"), String("nb"))
+    _kt(lane.keys, lane.values, String("use_layer_norm"), String("both"))
+    _kt(lane.keys, lane.values, String("use_batch_norm"), String("none"))
     lane.roundtrip = True
     return lane^
 
 
 def _lane_3() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.neural-scvi.ln"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 1
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.neural-scvi.ln"), VERIFY_KIND_ESTIMATOR, String(""), False, 1, 0)
     lane.estimator = String("SCVI")
-    lane.keys.append(String("n_hidden"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(8), String("")))
-    lane.keys.append(String("n_latent"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(2), String("")))
-    lane.keys.append(String("max_epochs"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(2), String("")))
-    lane.keys.append(String("batch_size"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(6), String("")))
-    lane.keys.append(String("random_state"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(0), String("")))
-    lane.keys.append(String("latent_distribution"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("ln")))
-    lane.keys.append(String("use_observed_lib_size"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String("")))
+    _ki(lane.keys, lane.values, String("n_hidden"), 8)
+    _ki(lane.keys, lane.values, String("n_latent"), 2)
+    _ki(lane.keys, lane.values, String("max_epochs"), 2)
+    _ki(lane.keys, lane.values, String("batch_size"), 6)
+    _ki(lane.keys, lane.values, String("random_state"), 0)
+    _kt(lane.keys, lane.values, String("latent_distribution"), String("ln"))
+    _kb(lane.keys, lane.values, String("use_observed_lib_size"), False)
     lane.roundtrip = True
     return lane^
 
 
 def _lane_4() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.cover2.scvi.load"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 1
-    lane.fit_form = 0
+    var lane = VerifyLane(String("identity.cover2.scvi.load"), VERIFY_KIND_ESTIMATOR, String(""), False, 1, 0)
     lane.estimator = String("SCVI")
-    lane.keys.append(String("n_hidden"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(8), String("")))
-    lane.keys.append(String("n_latent"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(2), String("")))
-    lane.keys.append(String("max_epochs"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(2), String("")))
-    lane.keys.append(String("batch_size"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(6), String("")))
-    lane.keys.append(String("random_state"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(0), String("")))
+    _ki(lane.keys, lane.values, String("n_hidden"), 8)
+    _ki(lane.keys, lane.values, String("n_latent"), 2)
+    _ki(lane.keys, lane.values, String("max_epochs"), 2)
+    _ki(lane.keys, lane.values, String("batch_size"), 6)
+    _ki(lane.keys, lane.values, String("random_state"), 0)
     var call_0 = VerifyCall(String("save"))
-    call_0.keys.append(String("dir_path"))
-    call_0.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("{verify_dir}/cover2-scvi")))
-    call_0.keys.append(String("overwrite"))
-    call_0.values.append(SchemaValue(SCHEMA_VALUE_BOOL, 1.0, String("")))
+    _kt(call_0.keys, call_0.values, String("dir_path"), String("{verify_dir}/cover2-scvi"))
+    _kb(call_0.keys, call_0.values, String("overwrite"), True)
     lane.calls.append(call_0^)
     var call_1 = VerifyCall(String(""))
     call_1.make = String("SCVI.load")
-    call_1.keys.append(String("dir_path"))
-    call_1.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("{verify_dir}/cover2-scvi")))
+    _kt(call_1.keys, call_1.values, String("dir_path"), String("{verify_dir}/cover2-scvi"))
     lane.calls.append(call_1^)
     var call_2 = VerifyCall(String("get_latent_representation"))
     call_2.on_call = 1
