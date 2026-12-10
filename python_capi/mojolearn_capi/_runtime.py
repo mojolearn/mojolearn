@@ -6480,7 +6480,11 @@ class _Function:
         self.id, self.out_names, self.out_kinds = fid.value, tuple(names), tuple(kinds)
         # lane adapters-cost: whether each output is a plain array the core writes into a dst (no JSON, list, sparse,
         # state or by-key form), decided once here (was five set lookups per output on every call)
-        self.plain = tuple(n not in self.json_outputs and n not in self.list_outputs and n not in self.sparse_outputs
+        # (lane fix-py-conf: a result object's outputs are its RESULT's fields, never a dst: the core refuses an out=
+        # for them in its one rule, core/function_call.mojo `_takes_no_dst` `lay.result_object` ("bootstrap() output
+        # 'distribution' is sized by its data or made by the entry: it takes no out= array"))
+        self.plain = tuple(not self.result_object
+                           and n not in self.json_outputs and n not in self.list_outputs and n not in self.sparse_outputs
                            and n not in self.states and n not in self.by_key and n not in self.sizes_outputs
                            and n not in self.nested_outputs  # (lane thin6-core: the core nests it in the RESULT)
                            for n in names)
