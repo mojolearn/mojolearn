@@ -147,6 +147,8 @@ MODEL_MEMBERS = {
     "read_param_times",
     # thin4-g1: the ragged X's call and the list form's in-place call
     "call_ragged", "list_into",
+    # lane thin8-g1: the label sets' call (MultiLabelBinarizer's y as an array list)
+    "call_label_sets",
     # lane A3-CPP (ABI 10): the runtime's new members, and each class's python_class
     "save_bytes", "set_params", "get_param", "shaped_attribute", "estimators_attribute", "call_result", "call_pair",
     "adopt", "python_class",
@@ -943,6 +945,35 @@ def method_lines(e, cls, m, form, names):
     return lines
 
 
+def label_sets(m):
+    """lane thin8-g1 (core8, THE LABEL SETS): a method whose y is the samples' label sets (manifest "python_ragged"
+    {"y": {"counts": "X", "values": "y"}}: MultiLabelBinarizer's fit / transform / fit_transform): the core takes them as
+    the call's array list of entries named "y" (core/member_call_forms.mojo `member_call_label_sets`) and joins them."""
+    return m.get("python_ragged") == {"y": {"counts": "X", "values": "y"}}
+
+
+def label_sets_lines(cls, m, name, shown_name, form, lit):
+    """A label-sets method (`label_sets`): y one Input per sample (a std::vector of numbers or of std::string each,
+    viewed / packed once by Input), ONE call (Model::call_label_sets: the entries named "y" in the array block, no X, no
+    y); a plain fit returns the model, any other form every output by name. (Deleted, lane thin8-g1: the caller's
+    flatten of the sets into one y and their counts X.)"""
+    out = ["    /// %s(y): %s; y: the samples' label sets, one Input per sample (a std::vector of numbers or of "
+           "std::string), sent as the call's array list (the core joins them)." % (
+               shown_name, "fits the model in place and returns it" if form == "fit"
+               else "answers every output by name (Outputs)")]
+    out += keyword_doc(m)
+    if form == "fit":
+        out += ["    %s &%s(const std::vector<Input> &y, const Keywords &keywords = Keywords()) {" % (cls, name),
+                "        call_label_sets(%s, y, keywords);" % lit,
+                "        return *this;",
+                "    }"]
+    else:
+        out += ["    Outputs %s(const std::vector<Input> &y, const Keywords &keywords = Keywords()) {" % name,
+                "        return call_label_sets(%s, y, keywords);" % lit,
+                "    }"]
+    return out
+
+
 def _method_lines(e, cls, m, form, names):
     name = method_name(m)
     claim("class %s" % cls, names, name, "method %s" % m["name"])
@@ -976,6 +1007,8 @@ def _method_lines(e, cls, m, form, names):
                 "        return call_names(input_features, keywords);",
                 "    }"]
     lit = method_literal(m, form)
+    if label_sets(m):
+        return label_sets_lines(cls, m, name, shown_name, form, lit)
     y = input_of(m, "y")
     labels_y = y is not None and y.get("class_codes")
     labels_doc = ("; y is the class labels, numbers (float, double, int32 or int64) or text (std::vector<std::string>, "

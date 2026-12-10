@@ -3993,6 +3993,16 @@ protected:
         return out;
     }
 
+    /// THE LABEL SETS (lane thin8-g1, after core8: MultiLabelBinarizer's fit / transform / fit_transform): `y` one Input
+    /// per sample (its labels: numbers, or texts packed once by Input), each one entry of the call's ARRAY LIST named "y",
+    /// no X and no y; the core joins them (its counts and labels) across its workers. ONE call (call_result's: a fit's
+    /// warnings read, every output kept by name). Each sample's labels are borrowed for the call (Input views them).
+    Outputs call_label_sets(const detail::Method &m, const std::vector<Input> &y, const Keywords &keywords) {
+        Keywords with = keywords;
+        for (const Input &labels : y) with.array("y", labels);  // driver-loop: over the samples (one view each)
+        return call_result(m, Input(), Input(), Input(), with);
+    }
+
     /// A RAGGED X (thin4-g1, after thin3-core row 31: the manifest's "ragged", a tokenizer's encode_batch / decode_batch
     /// / train): the caller's items (byte strings for a U8 X, token-id sequences for an I64 X), each one entry of the
     /// call's ARRAY LIST named "X" (a rank-1 view of the caller's bytes: no copy, no join), no X and no y; the core joins

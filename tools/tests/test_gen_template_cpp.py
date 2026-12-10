@@ -415,3 +415,14 @@ def test_an_estimators_check_is_its_own_admit_method():
     mp = cpp.plan.method_plan(CHECK_METHOD)
     assert cpp.plan.method_left_reason(mp) is not None
     assert cpp.cpp_method_reason(mp) is None
+
+
+def test_label_sets_take_y_as_one_input_per_sample():
+    """lane thin8-g1 (core8): MultiLabelBinarizer's y is the samples' label sets, sent as the array list (no flatten)."""
+    ragged = {"python_ragged": {"y": {"counts": "X", "values": "y"}}}
+    xy = [{"name": "X", "shape": "[n,1]"}, {"name": "y", "dtype": "I32", "shape": "[m]", "class_codes": True,
+                                            "labels": True}]
+    text = header(estimator([fit(inputs=xy, **ragged), method("transform", op="TRANSFORM", inputs=xy, **ragged)]))
+    assert "Toy &fit(const std::vector<Input> &y, const Keywords &keywords = Keywords())" in text
+    assert "Outputs transform(const std::vector<Input> &y" in text
+    assert text.count("call_label_sets(") == 2
