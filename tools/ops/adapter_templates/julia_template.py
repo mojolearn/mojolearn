@@ -1134,10 +1134,8 @@ def slot_keywords(e, m):
     # (lane adapters-thin K6: no "nested" keyword: a nested_result RESULT arrives with dotted names, read nested)
     x = next((i for i in m["inputs"] if i["name"] == "X"), None)
     # (lane last-g2: no `x_dtype`: the runtime describes every X and the core reads the method's dtypes)
-    if m.get("x_table"):
-        # lane forms-c (plan TABLE_FORM, method key x_table): X may be a table (a NamedTuple of column vectors), sent
-        # as one mojolearn_table with MOJOLEARN_X_TABLE (src/runtime.jl `_table_arg`); any other method refuses one
-        out.append("x_table = true")
+    # (lane del-g2, core12: no `x_table`: a table X is always sent as one mojolearn_table (src/runtime.jl `_table_arg`)
+    # and the core refuses it in its words for a method that takes X as an array, SchemaMethod.x_table)
     if x is not None and any(m.get(k) for k in plan.X_FORM_KEYS):
         # lane thin5-g2 (thin4-core D1 a, plan.X_FORM_KEYS): the method states an x form: a described X's dst is sized
         # by mojolearn_member_output_form_x (src/runtime.jl `_output_form_x`), the answer in X's terms

@@ -105,9 +105,8 @@ const _TREE_BYTES = Int64(24)
 const _TREE_BIGINT = Int64(25)
 const _TREE_RECORD = Int64(26)
 const _TREE_OTHER = Int64(27)
-# (MOJOLEARN_VALUE_BASE1: or-ed into a TREE (explicit folds: their rows count from 1) or model[i]'s index (`_From1`);
-# the core shifts them once. ABI 15, lane adapters-thin K7: the core recognises explicit folds in a TREE; no folds words here)
-const _VALUE_BASE1 = Int64(512)
+# (lane del-g2: MOJOLEARN_VALUE_BASE1 is no longer sent: explicit folds and model[i]'s index are shifted by the call's
+# base in the core, core12; `_VALUE_BASE1` deleted)
 # (MOJOLEARN_VALUE_BOOLS, lane wiring-rows: or-ed into INTEGERS, a boolean mask's 0 / 1; never shifted by BASE1)
 const _VALUE_BOOLS = Int64(128)
 # ABI 11 value kinds (capi/mojolearn_core.h MOJOLEARN_VALUE_DATETIMES / _CALLABLE): read here by their header words, so a
@@ -856,11 +855,11 @@ function _pack!(v::_Named, key::String, x, vtype::AbstractString)
         # ABI 14 (core-params W9): any other nested value (a Dict of mixed values, a Vector of Dicts, nested lists) is
         # ONE TREE value; the core reads it (its JSON text, a grid's candidates, param groups). ABI 15 (lane
         # adapters-thin, K7 rows 7, 8): explicit folds ([(train, test), ...]) are such a value too, laid out as any other
-        # (each side a LIST of INT nodes) and marked MOJOLEARN_VALUE_BASE1 (Julia's rows count from 1); the core
-        # recognises the folds and shifts their rows once. (Deleted: `_is_side`, `_is_fold`, `_is_fold_pairs`,
-        # `_fold_pairs!`: the folds detection and THE FOLDS WORDS.)
+        # (each side a LIST of INT nodes), sent as given (Julia's rows count from 1); the core recognises the folds and
+        # shifts their rows once by the CALL's base (lane core12: the state's base, or the construction's / function's
+        # "__index_base__" 1). (Deleted: `_is_side`, `_is_fold`, `_is_fold_pairs`, `_fold_pairs!`: the folds detection
+        # and THE FOLDS WORDS; lane del-g2: the MOJOLEARN_VALUE_BASE1 mark on the TREE.)
         _pack_tree!(v, key, x)
-        v.kinds[end] |= _VALUE_BASE1
     else
         throw(ArgumentError("$key: a $(typeof(x)) is not a value the core takes (a number, a string or Symbol, " *
                             "true / false, `nothing` for None, a Tuple, Vector or Dict of such values, a numeric " *
@@ -1037,19 +1036,14 @@ end
 
 # The named values of keywords: a value not given (`_UNSET`) is not sent; `nothing` is sent as None. A keyword of
 # positions goes as given, from 1: the core takes a 1-based state's method positions from its base (lane last-g2, core11
-# `_call_named_body`; deleted: the `positions` argument and its per-value MOJOLEARN_VALUE_BASE1 mark, `_base1!`).
-# `_From1`: `model[i]`'s index (below).
+# `_call_named_body`; deleted: the `positions` argument and its per-value MOJOLEARN_VALUE_BASE1 mark, `_base1!`; lane
+# del-g2: `_From1`, model[i]'s marked index, now a positions keyword of the core, core12).
 function _keywords(kwargs, types::Dict{String,String})
     v = _Named()
     for (k, x) in pairs(kwargs)
         x isa _Unset && continue
         key = String(k)
-        if x isa _From1
-            _pack!(v, key, x.i, get(types, key, ""))
-            v.kinds[end] |= _VALUE_BASE1
-        else
-            _pack!(v, key, x, get(types, key, ""))
-        end
+        _pack!(v, key, x, get(types, key, ""))
     end
     return v
 end
@@ -1090,14 +1084,8 @@ end
 # read as written (thin6-g2: `_from0`, its map of the none to `nothing`, is deleted). In: a value of positions is sent
 # as given, from 1 (-1: the core's none); the core takes the positions of a construction, set_params!, a method's
 # keywords and a function's values from the base (lane last-g2: the per-value MOJOLEARN_VALUE_BASE1 mark of a method
-# keyword, `_base1!`, deleted). A Bool (a mask) is not a position and is passed as it is.
-
-# `model[i]`'s index i, given from 1 and sent with MOJOLEARN_VALUE_BASE1 (the core takes 1 off once; 0 and below are
-# refused in its words): the getitem keyword (ParameterGrid's `ind`) is not a param the schema marks positions, so the
-# core's base does not reach it (lane last-g2: was `i - 1` here, an index shifted in the adapter)
-struct _From1
-    i::Int64
-end
+# keyword, `_base1!`, deleted). A Bool (a mask) is not a position and is passed as it is. `model[i]`'s index is such a
+# keyword too (core12: ParameterGrid `ind` "positions"; lane del-g2 deleted `_From1`, its MOJOLEARN_VALUE_BASE1 mark).
 
 # ---- construction
 
@@ -2474,13 +2462,14 @@ _result_object(m::Estimator, s::_Method, _) =
 
 # THE PROTOCOL METHODS (the manifest's "protocol": Python's __len__, __iter__, __getitem__) in Julia's own protocol:
 # Base.length, Base.iterate and Base.getindex (generated per estimator). Julia counts from 1: model[i] sends i as given
-# with MOJOLEARN_VALUE_BASE1 (`_From1`) and the core takes 1 off. A ParameterGrid / ParameterSampler answers a candidate
+# and the core takes it from the state's base (lane core12: the getitem `ind` is a positions keyword; lane del-g2
+# deleted `_From1`, its MOJOLEARN_VALUE_BASE1 mark, which now shifted twice). A ParameterGrid / ParameterSampler answers a candidate
 # as the positions of its values in each grid entry's list (`choices`), turned back into a Dict of the caller's values
 # (`_grid_candidate`).
 _protocol_length(m::Estimator, s::_Method) = Int(_apply(m, s, nothing, nothing, nothing, NamedTuple()))
 
 function _protocol_getindex(m::Estimator, s::_Method, i::Integer)
-    r = _apply(m, s, nothing, nothing, nothing, (ind = _From1(Int64(i)),))
+    r = _apply(m, s, nothing, nothing, nothing, (ind = Int64(i),))
     grid = _grid_of(m)
     return grid === nothing ? r : _grid_candidate(grid, vec(r.choices))
 end
