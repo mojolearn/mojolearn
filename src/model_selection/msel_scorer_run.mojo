@@ -1971,7 +1971,10 @@ def msel_scorer_value(route: MetricRoute, cluster: EntryRef, label_words: List[S
         # raises the door's KeyError of its label
         if row.sel_n > 2:
             _check_listed(label_words, row, truth, count)
-        value = hinge_run(route, truth, response, count, cols, classes, row.sel_at, row.sel_n, w, String("KeyError"))
+        # lane core9 (fn-gaps "For you"): the whole text, class word and message (the bare word "KeyError" read as a
+        # text naming no class, recorded "ValueError: KeyError" by the C library's default class rule)
+        value = hinge_run(route, truth, response, count, cols, classes, row.sel_at, row.sel_n, w,
+                          String("KeyError: y_true holds a label the scorer's labels do not list"))
     elif row.family == _F_D2P:
         # lane mf-score8 round b: `_d2_proba`'s program (`d2_proba_run`)
         var few = False

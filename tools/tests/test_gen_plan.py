@@ -283,3 +283,12 @@ def test_table_form():
     assert set(plan.TABLE_FORM["natural"]) == set(LANGUAGES) | {"python"}
     for lang in LANGUAGES:
         assert plan.TABLE_FORM["natural"][lang]
+
+
+def test_label_sets_are_one_array_list_named_y():
+    # lane core9: MultiLabelBinarizer's y as an array list of label sets (core8's member_call_label_sets), no X
+    mp = plan.method_plan(dict(fit(), python_ragged={"y": {"counts": "X", "values": "y"}}))
+    assert mp["label_sets"] and mp["rich"] and mp["inputs"] == [] and mp["positional"] == ["y"]
+    assert [(a["name"], a["variadic"], tuple(a["dtypes"])) for a in mp["arrays"]] == [
+        ("y", True, plan.LABEL_SETS_DTYPES)]
+    assert not plan.method_plan(fit())["label_sets"]

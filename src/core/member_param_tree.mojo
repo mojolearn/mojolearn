@@ -136,6 +136,8 @@ def _key_text(value: SchemaValue, j: Int) raises -> String:
         return value.texts[j].copy()
     if kind == SCHEMA_VALUE_INT:
         return String(Int(tree_word(value, j)))
+    if kind == SCHEMA_VALUE_FLOAT and _row_node(value, j):
+        return String(Int(value.numbers[j]))  # lane core9: an untyped whole double, as Python's int key
     if kind == SCHEMA_VALUE_FLOAT:
         return schema_float_repr(value.numbers[j])
     if kind == SCHEMA_VALUE_BOOL:
@@ -180,6 +182,9 @@ def _tree_doc(value: SchemaValue, mut doc: JsonDoc) raises -> Int:
         var node: Int
         if kind == SCHEMA_VALUE_INT:
             node = json_add_int(doc, Int(tree_word(value, j)))
+        elif kind == SCHEMA_VALUE_FLOAT and _row_node(value, j):
+            # lane core9 (thin8-g2 FOR core9 5): an untyped whole double (R / MATLAB) is written as Python's int
+            node = json_add_int(doc, Int(value.numbers[j]))
         elif kind == SCHEMA_VALUE_FLOAT:
             node = json_add_float(doc, value.numbers[j])
         elif kind == SCHEMA_VALUE_BOOL:
@@ -369,6 +374,25 @@ def tree_digest_structure(value: SchemaValue) raises -> String:
     return String(from_utf8=out)
 
 
+def _row_node(value: SchemaValue, j: Int) -> Bool:
+    """Lane core9 (thin8-g2 FOR core9 5): node j is a fold ROW: an INT, or an untyped FLOAT (R's / MATLAB's double, the
+    mark in its second word: `_c_named_into`) whose number is whole, so no adapter tells a whole double from an int."""
+    var kind = tree_kind(value, j)
+    if kind == SCHEMA_VALUE_INT:
+        return True
+    if kind != SCHEMA_VALUE_FLOAT or tree_word(value, j) != UNTYPED_MARK:
+        return False
+    var number = value.numbers[j]
+    return number == number and abs(number) < 9.0e15 and Float64(Int64(number)) == number
+
+
+def _row_of(value: SchemaValue, j: Int) -> Float64:
+    """A `_row_node`'s row: an INT's exact word, an untyped FLOAT's whole number."""
+    if tree_kind(value, j) == SCHEMA_VALUE_INT:
+        return Float64(Int(tree_word(value, j)))
+    return value.numbers[j]
+
+
 def tree_fold_words(value: SchemaValue, base1: Bool) raises -> List[Float64]:
     """EXPLICIT FOLDS GIVEN AS A TREE (lane adapters-thin, rows 7, 8; capi `_c_named_into`'s TREE branch): THE FOLDS
     WORDS [P, n_train..., n_test..., train rows..., test rows...] (core/msel_split_spec_run.mojo
@@ -409,7 +433,7 @@ def tree_fold_words(value: SchemaValue, base1: Bool) raises -> List[Float64]:
             if j >= n:
                 return List[Float64]()
             var sk = tree_kind(value, j)
-            if sk == SCHEMA_VALUE_INT:
+            if _row_node(value, j):
                 # one row (R's 4L, MATLAB's 4: a language whose one-element vector is a scalar): a side of one row,
                 # beside a side that is a list (a pair of two ints is no fold: a nested list of numbers)
                 pair_sides.append(j)
@@ -421,7 +445,7 @@ def tree_fold_words(value: SchemaValue, base1: Bool) raises -> List[Float64]:
             listed_side = True
             var items = tree_count(value, j)
             for k in range(items):  # small-loop(one side's rows: shape check only)
-                if j + 1 + k >= n or tree_kind(value, j + 1 + k) != SCHEMA_VALUE_INT:
+                if j + 1 + k >= n or not _row_node(value, j + 1 + k):
                     return List[Float64]()
             pair_sides.append(j + 1)
             pair_lens.append(items)
@@ -446,7 +470,7 @@ def tree_fold_words(value: SchemaValue, base1: Bool) raises -> List[Float64]:
         for p in range(pairs):  # small-loop(the folds)
             var at = side_at[2 * p + which]
             for k in range(side_len[2 * p + which]):  # native data loop (one side's rows, copied once)
-                out.append(Float64(Int(tree_word(value, at + k))) - shift)
+                out.append(_row_of(value, at + k) - shift)
     return out^
 
 

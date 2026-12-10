@@ -909,6 +909,12 @@ def _over(raw, planned):
     return out
 
 
+#: lane core9: the manifest's "python_ragged" of a label-set method (MultiLabelBinarizer) and the dtypes its "y" items
+#: take (numbers as given, or TEXT; core/member_call_forms.mojo member_call_label_sets)
+LABEL_SETS_RAGGED = {"y": {"counts": "X", "values": "y"}}
+LABEL_SETS_DTYPES = ("F32", "F64", "I32", "I64", "TEXT")
+
+
 def array_plan(a):
     """One C54 array of a method's block (or a function's array): `block_dtypes` the dtypes the block states for it (an
     array that states none is F32)."""
@@ -1037,6 +1043,13 @@ def method_plan(m):
                         "labels": bool(i.get("labels")), "dtype": i.get("dtype")})
               for i in m.get("inputs") or []]
     arrays = [array_plan(a) for a in m.get("arrays") or []]
+    # lane core9 (thin8-g2 FOR orchestrator; core8's label sets, core/member_call_forms.mojo member_call_label_sets):
+    # MultiLabelBinarizer's fit / transform / fit_transform take y as ONE ARRAY LIST of label sets, each block entry
+    # named "y" (numbers or TEXT), no X: a RICH method of one variadic array; no adapter flattens or counts
+    label_sets = m.get("python_ragged") == LABEL_SETS_RAGGED
+    if label_sets:
+        inputs = []
+        arrays = [array_plan({"name": "y", "dtypes": list(LABEL_SETS_DTYPES), "variadic": True})]
     outputs = [output_plan(o) for o in m.get("outputs") or []]
     for o, raw in zip(outputs, m.get("outputs") or []):
         if raw.get("container") in ("tuple", "list", "dict") and not (raw.get("split_by") or raw.get("list")
@@ -1045,7 +1058,7 @@ def method_plan(m):
             # the core's (core/member_container_result.mojo `member_result_container`: fields "<output>.<i>", the
             # output a TUPLE / LIST in "@nesting"), read by the adapter's one nested reader by the output's name
             o["nested"] = True
-    positional = list(m.get("positional") or [])
+    positional = ["y"] if label_sets else list(m.get("positional") or [])
     python_positional = positional_keywords(m)
     positional_all = positional + [n for n in python_positional if n not in positional]
     variadic = {a["name"] for a in arrays if a["variadic"]}
@@ -1128,6 +1141,7 @@ def method_plan(m):
         "output_dtype_from_block": bool(output.get("dtype_from_block")),
         "output_positions": bool(output.get("positions")),
         "form_outputs": form_outputs,
+        "label_sets": label_sets,  # lane core9: y as an array list of label sets (above)
         "rich": bool(m.get("call") == "admit" or arrays or m.get("x_dtype") or m.get("ragged")
                      or any(o["kind"] in RICH_KINDS for o in outputs)),
         "result_object_attributes": (ro.get("attributes") or []) if isinstance(ro, dict) else [],
@@ -1581,8 +1595,9 @@ def estimator_left_reason(ep, rules=OFFER_RULES, method_reason=None):
     return "fit %s" % why if why else None
 
 
-#: the operations whose call passes a y (capi/mojolearn_core.h: SCORE's y; ABI 10 TRANSFORM's y, a label transformer's
-#: or a splitter's)
+#: (lane core9: STALE as a rule, kept only while julia_template.py:1317 reads it; its lane drops the read.) The C
+#: library takes a call's y for every operation and ignores a y the method reads none of (capi `_y_unread`, plain and
+#: named calls alike), so plan.py no longer limits which calls send y
 Y_CALL_OPS = ("SCORE", "TRANSFORM")
 #: the dtypes of a rows output a buffer runtime writes
 BUFFER_ROW_DTYPES = ("F32", "F64", "I32", "I64", "labels", None)
@@ -1631,8 +1646,8 @@ def buffer_method_reason(mp, rules):
     if y is not None and y["class_codes"] and not y["labels"]:
         # the core takes a classifier's NUMERIC labels and encodes them (MOJOLEARN_CLASSES_LABELS)
         return "its y is class codes the core does not take as labels here: encoding labels is the core's"
-    if (mp["op"] not in ("FIT", "PARTIAL_FIT") + Y_CALL_OPS and y is not None and not y["optional"]):
-        return "takes y outside fit, score and transform: the C library reads a call's y for SCORE and TRANSFORM only"
+    # (lane core9: the "takes y outside fit, score and transform" refusal is deleted: every call passes its y, the
+    # core reads it where the method does, capi `_y_unread`)
     if form == "self" and mp["op"] not in ("FIT", "PARTIAL_FIT"):
         return "returns the model from an operation that is not a fit: the runtime has no such call"
     if form == "scalar" and mp["op"] != "SCORE" and mp["route"] == "core":
@@ -1659,7 +1674,7 @@ def call_args(mp):
     fit = mp["op"] in ("FIT", "PARTIAL_FIT")
     return {"x": has_x, "x_optional": bool(has_x and names.get("X", {}).get("optional")), "y": has_y,
             "weight": mp["takes_weight"] and (fit or mp["op"] == "SCORE"),
-            "send_y": has_y and (fit or mp["op"] in Y_CALL_OPS), "fit": fit}
+            "send_y": has_y, "fit": fit}  # lane core9: y sent whenever the method states one (capi `_y_unread`)
 
 
 def offered_plans(estimators, rules=OFFER_RULES):

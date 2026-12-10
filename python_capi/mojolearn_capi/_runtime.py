@@ -1620,10 +1620,16 @@ def _text_buffer(values, arg="y"):
     n = len(values)
     if n == 0:
         return b"", 0  # no labels: the core refuses the empty y in its words (not a NUL refusal here)
-    joined = "\0".join(values)  # TypeError in Python's words when a value is not a str
+    try:
+        joined = "\0".join(values)
+    except TypeError:
+        # lane core9 (MOJOLEARN_TEXT_NA): a None label travels as the missing label's one byte 0xFF (the core refuses
+        # it in scikit-learn's words); any other non-str value still raises Python's TypeError here. Only on the path
+        # where the plain join failed: str labels pay nothing
+        joined = "\0".join("\udcff" if v is None else v for v in values)
     if joined.count("\0") != n - 1:
         raise ValueError("%s holds a label with a NUL character, which the core's text labels cannot carry" % arg)
-    return (joined + "\0").encode("utf-8"), n
+    return (joined + "\0").encode("utf-8", "surrogateescape"), n
 
 
 def _labels_in(y):
@@ -6298,6 +6304,43 @@ def load_model(source, *, device=None):
         with open(_fs_path(source, "source"), "rb") as f:  # (lane thin6-core, item 3: no caller hook invoked)
             data = f.read()
     return _Estimator.load_bytes(data, device=device)
+
+
+def model_format(source):
+    """The format tag of a model file written by an estimator's ``save`` (in any language of Mojolearn), without
+    loading it.
+
+    Parameters
+    ----------
+    source : str, path-like, or bytes
+        The file's path, or its bytes.
+
+    Returns
+    -------
+    str
+        The file's format tag (``"mojolearn-meta-1"`` for a meta-estimator's file).
+
+    Examples
+    --------
+    >>> import mojolearn_capi as ml
+    >>> ml.model_format(ml.KMeans(n_clusters=2).fit([[0.0], [1.0]]).save_bytes())  # doctest: +SKIP
+    """
+    # lane core9 (mrun-py PRODUCT GAP 1): one call of mojolearn_model_format, two-call text protocol
+    if isinstance(source, (bytes, bytearray, memoryview)):
+        data = bytes(source)
+    else:
+        with open(_fs_path(source, "source"), "rb") as f:
+            data = f.read()
+    length = c_int64(0)
+    src = data if data else None  # bytes go to the void* by pointer (ctypes), no copy; NULL only with length 0
+    rc = _model_format(src, len(data), None, 0, byref(length))
+    if rc:
+        _raise("model_format", rc)
+    buf = ctypes.create_string_buffer(length.value + 1)
+    rc = _model_format(src, len(data), ctypes.addressof(buf), length.value + 1, byref(length))
+    if rc:
+        _raise("model_format", rc)
+    return buf.raw[:length.value].decode("utf-8")
 
 
 def _from_state(cls, blob, fitted, own=None, extra=None, output=None):

@@ -249,6 +249,7 @@ from capi.capi_abi import CAPI_VALUE_BOOLS  # lane wiring-rows (parity-main G06 
 from capi.capi_abi import CAPI_VALUE_UNTYPED
 from core.member_param_tree import tree_fold_words
 from core.member_param_tree import TREE_BYTES  # lane thin3-core: a BYTES leaf with its length, hexed by the core
+from core.member_param_tree import TREE_DICT  # lane core9: a DICT get_param answered as a TREE
 from core.member_untyped import UNTYPED_MARK
 from core.array_contiguous import array_contiguous  # thin-core audit: a C-order copy of a described array
 from core.member_schema_types import SCHEMA_INTEGERS_BOOLS
@@ -588,6 +589,18 @@ def _w_view(weights: Int, weights_len: Int, weights_dtype: Int) -> MemberMatrix:
     if weights != 0 and weights_len == 0:
         return MemberMatrix(weights, 0, 1, weights_dtype)
     return _view(weights, weights_len, 1, weights_dtype)
+
+
+#: the core's words for a fit's sparse y / weights (core/member_host_door.mojo, lane thin7-core), one text for every op
+comptime _SPARSE_YW_TEXT = "ValueError: y and sample_weight are dense arrays (a sparse matrix is taken as X)"
+
+
+def _sparse_yw(y: Int, y_dtype: Int, weights: Int, weights_dtype: Int) -> Bool:
+    """Lane core9 (thin6-core (i), thin8-g3 FOR core9 3): a y or sample_weight given in the sparse layout
+    (MOJOLEARN_LAYOUT_SPARSE), which only X takes, to a call that is not a fit (a fit's is the core's own refusal):
+    refused in the core's words, never read as a dense buffer. Two bit tests per call."""
+    return ((y != 0 and (y_dtype & MEMBER_LAYOUT_SPARSE) != 0)
+            or (weights != 0 and (weights_dtype & MEMBER_LAYOUT_SPARSE) != 0))
 
 
 def _weights_word_bad(weights_len: Int, weights_dtype: Int) -> Bool:
@@ -1407,6 +1420,8 @@ def _member_call_locked(family: Int, state: Int, op: Int, x: Int, rows: Int, col
         bad = _bad_matrix("dst", dst, dst_rows, dst_cols)
     if bad.byte_length() > 0:
         return _arguments("mojolearn_member_call: " + bad)
+    if _sparse_yw(y, y_dtype, weights, weights_dtype):
+        return _refused(_SPARSE_YW_TEXT)  # lane core9: only X takes the sparse layout
     # ABI 8: the caller's fields of `flags`: bits 0-15 the query field (spec C24: k + 1 for the method's query k,
     # mojolearn_estimator_method's *query; 0 none), bits 16-47 X's step count (lane PASS2-WIRE: 0 a matrix, t a
     # rank-3 X); every other bit is refused in words (the core sets the rest; spec Q18)
@@ -1437,6 +1452,8 @@ def _member_call_locked(family: Int, state: Int, op: Int, x: Int, rows: Int, col
         call.x = _x_view(x, rows, cols, x_dtype & ~CAPI_ARRAY_INOUT)  # cast by the core's door when not f32 row-major
         call.x.steps = steps
         call.y = _y_view(y, y_rows, y_cols, y_dtype)
+        if call.y.supplied() and _y_unread(entry[].record, op, query - 1 if query > 0 else -1):
+            call.y = MemberMatrix()  # lane core9 (thin8-g2 FOR core9 2): as the named call (capi-root2 J1)
         # SCORE's sample_weight, float32 or float64 as the caller holds it (cast once by the core's door)
         call.weights = _w_view(weights, weights_len, weights_dtype)
         var strided = _StridedHeld()
@@ -1913,6 +1930,9 @@ def _call_named_body(family: Int, state: Int, var op: Int, x: Int, rows: Int, co
         bad = _text_y_refusal(op, y_rows, y_cols, y_dtype)
     if bad.byte_length() > 0:
         return _arguments("mojolearn_member_call_named: " + bad)
+    if op != MEMBER_OP_FIT and op != MEMBER_OP_PARTIAL_FIT and _sparse_yw(y, y_dtype, weights, weights_dtype):
+        # lane core9: only X takes the sparse layout (a fit's is the core's own refusal, member_host_door's fit)
+        return _refused(_SPARSE_YW_TEXT)
     # lane wire6: CAPI_CALL_NOTICES (the caller reads the call's warnings: CAPI_NOTICED) taken out first, one bit test
     var notices_word = (flags & CAPI_CALL_NOTICES) if flags >= 0 else 0
     var query = (flags & ~CAPI_CALL_NOTICES) & CAPI_QUERY_MASK
@@ -2533,6 +2553,8 @@ def _member_output_form_x_locked(family: Int, state: Int, op: Int, flags: Int, x
             cols *= Int(w[6 + a])
         if xr == 3 and x_vector == 0:
             fields |= Int(w[7]) << CAPI_X_STEPS_SHIFT  # a rank-3 X of a steps method: its t (MOJOLEARN_X_STEPS)
+        elif xr == 4 and x_vector == METHOD_X_IMAGES:
+            pass  # lane thin8-g3 (via core9): a CNN's (n, c, h, w) images, sized as `_strided_in` admits them: rows n, cols c * h * w (above)
         elif xr != 2 and not _x_form_rows(x, x_vector, rows, cols):
             return _arguments("mojolearn_member_output_form_x: this method takes no X of rank " + String(xr))
         var rc = mojolearn_member_output_form(family, state, op, fields + (CAPI_SIZE_FIT_OUTPUT if fit_ask else 0),
@@ -4566,9 +4588,17 @@ def _positions_from_base(e: SchemaEstimator, mut named: _Named, base: Int) raise
                 positions = True
         if not positions:
             continue
-        if named.values[i].lent_data != 0:
-            raise Error("ValueError: mojolearn core: " + named.keys[i] + " holds positions in index base "
-                + String(base) + " and is LENT: positions are copied, never lent")
+        if named.values[i].lent_data != 0 or named.values[i].lent_dtype == MEMBER_F32:
+            # lane core9 (thin8-g2 FOR core9 3): a 1-based language lends every construction ARRAY; positions are
+            # shifted, so the elements are copied once into the value's own words (as `_c_named_into` ignores LENT for a
+            # BASE1 value) and the view (or a float32 view's back reference) dropped. Once per construction / set_params
+            # given a base, the elements of a position param only
+            var owned = lent_owned(named.values[i])
+            owned.lent_data = 0
+            owned.lent_dtype = -1
+            owned.lent_count = 0
+            owned.integer = 0
+            named.values[i] = owned^
         if named.values[i].kind == SCHEMA_VALUE_INT and named.values[i].integer != -1:
             named.values[i].integer -= Int64(base)
             named.values[i].number -= Float64(base)
@@ -5224,6 +5254,11 @@ def _estimator_set_params_locked(state: Int, n: Int, keys: Int, kinds: Int, numb
         # kinds' NEW runs whatever its mask said before)
         lock = ProcessLockHold(entry[].process_lock,
                                0 if entry[].family == MEMBER_FAMILY_ENSEMBLE else entry[].record.mask)
+        if entry[].index_base != 0 and entry[].record.named():
+            # lane core9 (thin8-g2 FOR core9 1): a 1-based state's set_params takes its position params in that base,
+            # as its construction did ("__index_base__"): no adapter marks a position param MOJOLEARN_VALUE_BASE1.
+            # One compare per set_params; the scan only for a 1-based state
+            _positions_from_base(schema_estimator_ref(entry[].record.index)[], given, entry[].index_base)
         # decision (r): THE BODY IS THE CORE'S (core/member_host_params.mojo `member_host_set_params`, lane W2-CORE:
         # the specification / lent refusals, the other libraries' names, scikit-learn's Invalid parameter and the
         # nested `a__b` words, the merge, the remake (a META by its admission), the fit carried, the old member state
@@ -6812,6 +6847,53 @@ comptime _FW_GET_PARAM_TREE = 60
 
 
 @export
+def _dict_as_tree(value: SchemaValue) -> SchemaValue:
+    """Lane core9 (thin8-g3 FOR core9 2): a DICT value (text keys, or numeric keys as the first n numbers; each value a
+    number or, where the DICT carries value texts, a TEXT) in the TREE node form mojolearn_estimator_get_param_tree
+    answers: a TREE_DICT node of n entries, each a key node (TEXT, or an INT for a whole numeric key, else FLOAT) then
+    its value node (TEXT for a value given as text, else FLOAT). Once per read; nodes 1 + 2n."""
+    var v = lent_owned(value)
+    var text_keys = len(v.keys) > 0
+    var n = len(v.keys) if text_keys else len(v.numbers) // 2
+    var off = 0 if text_keys else n  # where the values start in `numbers`
+    var texted = len(v.texts) == n
+    var exact = List[Int64](capacity=2 * (1 + 2 * n))
+    var numbers = List[Float64](capacity=1 + 2 * n)
+    var texts = List[String](capacity=1 + 2 * n)
+    exact.append(Int64(TREE_DICT | (n << 8)))
+    exact.append(Int64(0))
+    numbers.append(0.0)
+    texts.append(String(""))
+    for k in range(n):  # small-loop(the dict's entries, once per read)
+        if text_keys:
+            exact.append(Int64(SCHEMA_VALUE_TEXT))
+            exact.append(Int64(0))
+            numbers.append(0.0)
+            texts.append(v.keys[k].copy())
+        else:
+            var key_number = v.numbers[k]
+            var whole = (key_number == key_number and abs(key_number) < 9.0e18
+                         and Float64(Int64(key_number)) == key_number)
+            exact.append(Int64(SCHEMA_VALUE_INT if whole else SCHEMA_VALUE_FLOAT))
+            exact.append(Int64(key_number) if whole else Int64(0))
+            numbers.append(key_number)
+            texts.append(String(""))
+        if texted and v.texts[k].byte_length() > 0:
+            exact.append(Int64(SCHEMA_VALUE_TEXT))
+            exact.append(Int64(0))
+            numbers.append(0.0)
+            texts.append(v.texts[k].copy())
+        else:
+            exact.append(Int64(SCHEMA_VALUE_FLOAT))
+            exact.append(Int64(0))
+            numbers.append(v.numbers[off + k] if off + k < len(v.numbers) else 0.0)
+            texts.append(String(""))
+    var tree = SchemaValue(CAPI_VALUE_TREE, numbers^, 0, List[String]())
+    tree.exact = exact^
+    tree.texts = texts^
+    return tree^
+
+
 def mojolearn_estimator_get_param_tree(state: Int, key: Int, n_nodes: Int, words: Int, doubles: Int, texts_buf: Int,
                                        texts_cap: Int, texts_length: Int) abi("C") -> Int:
     """get_params()[key] OF A NESTED VALUE (lane core8, thin6-g2 FOR 6 / capi-root2 g2 #6: a param_grid, param groups,
@@ -6831,6 +6913,8 @@ def mojolearn_estimator_get_param_tree(state: Int, key: Int, n_nodes: Int, words
                                 key, n_nodes, words, doubles, texts_buf, texts_cap, texts_length)
         with ProcessLockScope(entry[].process_lock, entry[].record.mask):
             var value = _param_value(entry, key)
+            if value.kind == SCHEMA_VALUE_DICT:
+                value = _dict_as_tree(value)  # lane core9 (thin8-g3 FOR core9 2): its entries' kinds, no NaN guessing
             if value.kind != CAPI_VALUE_TREE:
                 raise Error("TypeError: mojolearn_estimator_get_param_tree: get_params()['" + _c_text(key)
                     + "'] is not a nested value (kind " + String(_wire_kind(value))

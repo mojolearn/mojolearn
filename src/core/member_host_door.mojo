@@ -255,6 +255,8 @@ from core.seam_sequence import seam_sequence_state_dict, seam_sequence_load_stat
 # through core/seam_door_family.mojo, imported above)
 from core.member_families import MEMBER_FAMILY_NN_SEQUENTIAL
 from core.member_families import MEMBER_FAMILY_NN_OPTIM  # old-python-core r2 F13 (`_optim_device_word`)
+from core.member_families import MEMBER_FAMILY_NN_SCHEDULE  # lane nn-gaps2 / core9 (from_config's device)
+from training.schedule_schema import schedule_config_device_put
 from core.member_schema_types import SCHEMA_VALUE_ESTIMATOR
 # lane split-build round 2: through core/seam_nn_optim.mojo (the inlined direct call in the single library; the neural
 # unit's entry in a split build)
@@ -4156,6 +4158,10 @@ def _new_made(index: Int, e: SchemaEstimator, keys: List[String], values: List[S
         var no_values = List[SchemaValue]()
         var made_packed = schema_words_staged_on(made_e, no_keys, no_values)
         record = _made_record(e.constructs, made_e, no_keys, no_values, plan, call.state, words, made_packed)
+        if e.family == MEMBER_FAMILY_NN_SCHEDULE:
+            # lane nn-gaps2 (checks-c gap 8), placed by lane core9: from_config(cfg) keeps cfg['device'] as the made
+            # schedule's device (one compare for every other named constructor)
+            schedule_config_device_put(keys, values, record.keys, record.values)
     else:
         record = _made_record(index, e, keys, values, plan, call.state, words, packed)
     swap(record.aux, aux)  # the lent words (lane R1 READER-3): moved in, no copy

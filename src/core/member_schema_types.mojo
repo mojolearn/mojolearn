@@ -1407,6 +1407,12 @@ struct SchemaMethod(Copyable, Movable):
     # lane wiring-core (no adapter shifts an index): bit k set: output k holds 0-based positions (bit 0 the method's one
     # output), to which the C library adds the state's index base where it writes them; 0 none
     var out_positions: Int
+    # lane core9 (schema "x_not_features"): the method's X is not a feature matrix (Cholesky's solve takes right-hand
+    # sides B), so a call given feature names matches none of them (src/capi/mojolearn_core_capi.mojo `_feature_names_x`)
+    var x_not_features: Bool
+    # lane core9 (nn-gaps2 FOR orchestrator 2; JSON "unknown_text"): the method's own refusal of an unknown keyword,
+    # "{key}" the keyword ("" Python's generic words); its keyword view's SchemaEstimator.unknown_text
+    var unknown_text: String
 
     def __init__(out self, var name: String, op: Int, fit_output: Int, inputs: Int, output: Int, output_dtype: Int,
                  role: Int):
@@ -1499,6 +1505,8 @@ struct SchemaMethod(Copyable, Movable):
         self.block_counts = List[String]()
         self.fit_keywords_of = -1
         self.out_positions = 0
+        self.x_not_features = False
+        self.unknown_text = String("")
 
     def out_role(self, k: Int) -> Int:
         """Output k's SCHEMA_ROLE_* (lane core-labels-out): `out_roles[k]` when GEN wrote them, else the method's
@@ -1825,6 +1833,11 @@ struct SchemaEstimator(Movable):
     # in the state's named values, not refused at construction (make_scorer(**kwargs): origin/main kept them and the
     # search refused an unread one, core/msel_scorer_spec.mojo); packs nothing
     var unknown_kept: Bool
+    # lane core9 (nn-gaps2 FOR orchestrator 2; JSON "unknown_text", on an estimator, a method or a function): the
+    # family's own refusal of a keyword it has no param of, "{key}" the keyword ("" Python's generic "<callable>() got
+    # an unexpected keyword argument 'x'"). Read on the refusal path only (core/member_schema.mojo `_given`,
+    # core/function_call.mojo); a method's keyword view takes its method's (core/member_schema_cache.mojo)
+    var unknown_text: String
     # docs/plans/SCHEMA_READER_SPEC.md section 2.2 (lane SCHEMA-READER)
     var role: Int              # C23: SCHEMA_ESTIMATOR_*
     var conds: List[SchemaCond]  # C10: every cond node of the estimator (children before parents)
@@ -1902,6 +1915,7 @@ struct SchemaEstimator(Movable):
         self.drops_values = True
         self.tree_params = True
         self.unknown_kept = False
+        self.unknown_text = String("")
         self.modes = 0
         self.role = SCHEMA_ESTIMATOR_TRANSFORMER
         self.conds = List[SchemaCond]()

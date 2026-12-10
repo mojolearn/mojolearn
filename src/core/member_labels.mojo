@@ -137,7 +137,7 @@ struct MemberLabels(Copyable, Movable):
         self.text = text^
         var table = StrTable()
         var total = 0
-        _text_table(Int(self.text.unsafe_ptr()), len(self.words), table, total)
+        _ = _text_scan(Int(self.text.unsafe_ptr()), len(self.words), table, total)  # the fit's classes: never missing
         self.lookup = str_classes(table, len(self.words))
         self.lookup_table = table^
         self.sorted_words = List[UInt64]()
@@ -171,18 +171,36 @@ struct MemberLabels(Copyable, Movable):
         return one^
 
 
-def _text_table(address: Int, n: Int, mut table: StrTable, mut total: Int):
+#: lane core9 (thin6-g2b R4, ABI word approved by the orchestrator): A MISSING TEXT LABEL (R's NA_character_, a
+#: MATLAB missing string, Python's None among str labels) travels as the one byte 0xFF and its NUL: a byte that never
+#: occurs in valid UTF-8, so no label can be mistaken for it (capi/mojolearn_core.h MOJOLEARN_TEXT_NA)
+comptime MEMBER_LABELS_TEXT_NA = 255
+#: np.unique's words over None beside str labels (scikit-learn's classifiers sort the labels first)
+comptime MEMBER_LABELS_TEXT_NA_TEXT = "TypeError: '<' not supported between instances of 'NoneType' and 'str'"
+
+
+def _text_table(address: Int, n: Int, mut table: StrTable, mut total: Int) raises:
+    """A caller's TEXT labels as a str-label table (`_text_scan`); a missing label (MEMBER_LABELS_TEXT_NA alone) is
+    refused in np.unique's words."""
+    if _text_scan(address, n, table, total):
+        raise Error(MEMBER_LABELS_TEXT_NA_TEXT)
+
+
+def _text_scan(address: Int, n: Int, mut table: StrTable, mut total: Int) -> Bool:
     """The `n` NUL-ended UTF-8 values packed at `address` as a str-label table (each value's BYTES as its points: for
     valid UTF-8 their order is the code-point order and their equality the str equality, the module note). `total`
-    receives the packed length in bytes (every value and its NUL). Serial by nature: a value starts where the previous
-    one's NUL ends, so the boundaries are found by one scan of the bytes; the encode and lookup that follow run over
-    the host's cores."""
+    receives the packed length in bytes (every value and its NUL). True when some value is the missing label (one
+    compare per value, in the scan). Serial by nature: a value starts where the previous one's NUL ends, so the
+    boundaries are found by one scan of the bytes; the encode and lookup that follow run over the host's cores."""
     var src = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=address)
     table.starts = List[Int](capacity=n)
     table.lengths = List[Int](capacity=n)
     var at = 0
+    var missing = False
     for _ in range(n):  # native input marshaling: one scan over the packed values (boundaries are sequential)
         var start = len(table.points)
+        if Int(src[at]) == MEMBER_LABELS_TEXT_NA and src[at + 1] == 0:
+            missing = True
         while src[at] != 0:  # native input marshaling: the bytes of one value
             table.points.append(UInt32(src[at]))
             at += 1
@@ -190,6 +208,7 @@ def _text_table(address: Int, n: Int, mut table: StrTable, mut total: Int):
         table.starts.append(start)
         table.lengths.append(len(table.points) - start)
     total = at
+    return missing
 
 
 def member_labels_encode_text(y: MemberMatrix, est: String, mut codes: List[Int32]) raises -> MemberLabels:

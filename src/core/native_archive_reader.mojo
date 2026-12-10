@@ -2294,9 +2294,40 @@ def native_archive_ivf_plan(members: List[NativeArchiveDecoded], numpy: Bool, pr
     var offsets = archive_shape_saved(members, "list_offsets", "<i4", archive_dims(archive_add(lists, 1)))
     var indices = archive_shape_saved(members, "list_indices", "<i4", archive_dims(n))
     var data = archive_shape_saved(members, "list_data", "<f4", archive_dims(n, d))
+    _ivf_lists_ordered(members[offsets], members[indices], n, lists)
     plan.blocks = [centers, norms, offsets, indices, data]
     plan.ints = _archive_words_i64(members[meta])
     return plan^
+
+
+def _ivf_lists_ordered(offsets: NativeArchiveDecoded, indices: NativeArchiveDecoded, n: Int, lists: Int) raises:
+    """Lane core9 (checks-a gap oR258): the saved lists are the build's: list_offsets runs from 0 to n_rows without
+    going back, each list's row ids ascend (the build visits rows in ascending order, ivf/checks/sabotage_layout.mojo;
+    the search's merge emits ascending ids from it), and every row id in [0, n_rows) is stored once. A file whose
+    list_indices were swapped or repeated loaded and searched before (the old host search refused it). Once per load:
+    one pass over the ids (int32 words, the count of rows the load reads anyway) and a byte per row. Serial by nature:
+    a repeat across lists is a shared-table test."""
+    var at = archive_i32(offsets, 0)
+    if at != 0 or archive_i32(offsets, lists) != n:
+        raise Error("ValueError: model list_offsets does not run from 0 to the saved rows")
+    var seen = List[UInt8](length=max(n, 1), fill=UInt8(0))
+    for l in range(lists):  # driver-loop: over the saved lists, once per load
+        var end = archive_i32(offsets, l + 1)
+        if end < at or end > n:
+            raise Error("ValueError: model list_offsets goes back at IVF list " + String(l))
+        var last = -1
+        for s in range(at, end):  # driver-loop: over one list's saved row ids, once per load
+            var row = archive_i32(indices, s)
+            if row < 0 or row >= n:
+                raise Error("ValueError: model list_indices holds row " + String(row) + " outside the saved "
+                    + String(n) + " rows")
+            if row <= last:
+                raise Error("ValueError: model list_indices is not ascending within IVF list " + String(l))
+            if seen[row] != 0:
+                raise Error("ValueError: model list_indices stores row " + String(row) + " twice")
+            seen[row] = 1
+            last = row
+        at = end
 
 
 # The x_ann indexes' load (IVFPQIndex, CagraIndex, IVFSQIndex, IVFRaBitQIndex: the context's
