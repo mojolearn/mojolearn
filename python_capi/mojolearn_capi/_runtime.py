@@ -3006,7 +3006,9 @@ def _bunch_class(name, fields, methods=None):
     cls = _BUNCH_CLASSES.get((name, fields))
     if cls is None:
         base = collections.namedtuple(name, fields)
-        body = {"__slots__": ("__dict__",)}
+        # (lane fix-py, round5: "nonempty __slots__ not supported for subtype of 'TtestResult'": a tuple subclass takes
+        # no nonempty __slots__; a subclass that declares none has its instance __dict__, the other attributes)
+        body = {}
         for method, spec in (methods or {}).items():
             body[method] = _bunch_method(method, spec)
         cls = type(name, (base,), body)
