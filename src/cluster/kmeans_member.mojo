@@ -86,7 +86,6 @@ fitted state, as the estimator's own resident holder), released at its next
 fit, import or free. Serial by nature here: the store's bookkeeping.
 """
 from std.memory import bitcast, unsafe_memcpy
-from std.sys.info import size_of
 from std.atomic import Atomic, Ordering
 from core.admitted_refusals import admitted_finite_refuse, door_rows_refuse
 from cluster.kmeans_native_api import (
@@ -107,7 +106,8 @@ from core.member_abi import (
 from core.member_families import MEMBER_FAMILY_KMEANS
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
-from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
+from core.shared_slot import shared_slot_lock, shared_slot_unlock
+from core.member_store import MemberStore
 from core.host_finite_scan import host_all_finite_f32
 from core.cluster_member_words import member_words_take_f32, member_words_f32_slots
 from core.admitted_rows_gather import admitted_gather_rows_f32, ARG_OUT_OF_RANGE
@@ -135,8 +135,7 @@ comptime _BLOCK_LOOP = MEMBER_BLOCK_FAMILY + 2
 
 
 struct KMeansMemberSlot(Copyable, Movable, Defaultable):
-    var generation: Int
-    var live: Bool
+    # the store's words (generation, live) are the cell's (core/member_store.mojo, lane store-rollout 2026-12-10)
     var clusters: Int
     var init: Int
     var restarts: Int
@@ -161,8 +160,6 @@ struct KMeansMemberSlot(Copyable, Movable, Defaultable):
     var start: List[Float32]
 
     def __init__(out self):
-        self.generation = 0
-        self.live = False
         self.clusters = 0
         self.init = 0
         self.restarts = 1
@@ -184,103 +181,35 @@ struct KMeansMemberSlot(Copyable, Movable, Defaultable):
         self.start = List[Float32]()
 
 
-struct KMeansMemberStore(Defaultable, Movable):
-    var synchronization: List[Int64]
-    var chunks: List[List[KMeansMemberSlot]]
-    var free: List[Int]
-    var count: Int
-
-    def __init__(out self):
-        # Side-effect-free even when the process slot's initializers race.
-        self.synchronization = List[Int64](length=2, fill=0)
-        self.chunks = List[List[KMeansMemberSlot]]()
-        self.free = List[Int]()
-        self.count = 0
-
-
+# THE STORE (lane store-rollout, 2026-12-10): core/member_store.mojo, the process this file carried as
+# KMeansMemberStore / _slot_address / _lookup and the store half of _mint (same lock, same handle words, same
+# refusals; FREE's cleared lists are freed after the unlock; THE FIRST-QUERY RACE takes the same word through
+# `lock_word()`). V4: the store became MemberStoreTable[KMeansMemberSlot] (generation / live moved from the slot to the
+# store's cell); name and version moved together.
 # V3 (audit XC, wave 6): KMeansMemberSlot gained `loop` this wave (THE RULE, core/shared_slot.mojo).
-comptime _STORE = SharedSlot[KMeansMemberStore, "MojolearnKMeansMemberStoreV3", 3]
+comptime _STORE = MemberStore[KMeansMemberSlot, "MojolearnKMeansMemberStoreV4", 4, "KMeans", _CHUNK, _INDEX_SPAN]
 comptime _Slot = MutPointer[KMeansMemberSlot, MutUntrackedOrigin]
 comptime _Call = MutPointer[MemberCall, MutUntrackedOrigin]
 
 
-def _slot_address(index: Int) raises -> Int:
-    # Under the store's lock. A chunk's buffer is allocated once and never
-    # grows, so the address stays valid after the lock is released.
-    var store = _STORE.get_or_create_ptr()
-    return Int(store[].chunks[index // _CHUNK].unsafe_ptr()) + (index % _CHUNK) * size_of[KMeansMemberSlot]()
-
-
 def _mint(words: MutPointer[Float64, MutUntrackedOrigin], count: Int) raises -> Int:
-    var store = _STORE.get_or_create_ptr()
-    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
-    shared_slot_lock(lock)
-    try:
-        var index = -1
-        if len(store[].free) > 0:
-            index = store[].free.pop()
-        else:
-            if store[].count >= _INDEX_SPAN - 1:
-                raise Error("RuntimeError: mojolearn: too many live KMeans member states")
-            if store[].count == len(store[].chunks) * _CHUNK:
-                store[].chunks.append(List[KMeansMemberSlot](length=_CHUNK, fill=KMeansMemberSlot()))
-            index = store[].count
-            store[].count += 1
-        var slot = _Slot(unsafe_from_address=_slot_address(index))
-        slot[].generation += 1
-        slot[].live = True
-        slot[].clusters = Int(words[0])
-        slot[].init = Int(words[1])
-        slot[].restarts = Int(words[2])
-        slot[].iterations = Int(words[3])
-        slot[].tolerance = words[4]
-        slot[].seed = Int(bitcast[DType.int64](words[5]))
-        slot[].metric = Int(words[6])
-        slot[].oversampling = words[7]
-        slot[].fitted = False
-        slot[].features = 0
-        slot[].handle = -1
-        slot[].start_given = False
-        slot[].start_rows = 0
-        slot[].start_cols = 0
-        slot[].start = List[Float32]()
-        if slot[].init == _INIT_START and count > _WORDS:
-            slot[].start_given = words[8] != 0.0
-            slot[].start_rows = Int(words[9])
-            slot[].start_cols = Int(words[10])
-            slot[].start = member_words_take_f32(Int(words), _START_AT, slot[].start_rows * slot[].start_cols)
-        return slot[].generation * _INDEX_SPAN + index + 1
-    finally:
-        shared_slot_unlock(lock)
-
-
-def _lookup(handle: Int, release: Bool) raises -> Int:
-    """The slot address of a live handle. A released handle, a handle of
-    another store or a made-up integer is refused: never a stale read."""
-    var store = _STORE.get_or_create_ptr()
-    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
-    shared_slot_lock(lock)
-    try:
-        var index = handle % _INDEX_SPAN - 1
-        if handle <= 0 or index < 0 or index >= store[].count:
-            raise Error("NotFittedError: this member state was released or never created")
-        var address = _slot_address(index)
-        var slot = _Slot(unsafe_from_address=address)
-        if not slot[].live or slot[].generation != handle // _INDEX_SPAN:
-            raise Error("NotFittedError: this member state was released or never created")
-        if release:
-            slot[].live = False
-            slot[].fitted = False
-            slot[].handle = -1
-            slot[].centers = List[Float32]()
-            slot[].labels = List[Int32]()
-            slot[].scalars = List[Float64]()
-            slot[].loop = List[Float64]()
-            slot[].start = List[Float32]()
-            store[].free.append(index)
-        return address
-    finally:
-        shared_slot_unlock(lock)
+    """A new state holding the parameter words (built here, outside the store's lock; a default state is unfitted
+    with no resident handle and no starting centers)."""
+    var state = KMeansMemberSlot()
+    state.clusters = Int(words[0])
+    state.init = Int(words[1])
+    state.restarts = Int(words[2])
+    state.iterations = Int(words[3])
+    state.tolerance = words[4]
+    state.seed = Int(bitcast[DType.int64](words[5]))
+    state.metric = Int(words[6])
+    state.oversampling = words[7]
+    if state.init == _INIT_START and count > _WORDS:
+        state.start_given = words[8] != 0.0
+        state.start_rows = Int(words[9])
+        state.start_cols = Int(words[10])
+        state.start = member_words_take_f32(Int(words), _START_AT, state.start_rows * state.start_cols)
+    return _STORE.mint(state^)
 
 
 def _release_resident(slot: _Slot, call: _Call) raises:
@@ -301,8 +230,7 @@ def _resident_keep(slot: _Slot, driver: KMeansNativeDriver, handle: Int) raises:
     slot keeps; the other copy is released at once (never leaked, never a
     handle overwritten under a reader). Only the build path takes the lock
     (once per fitted state; a query that finds the handle takes none)."""
-    var store = _STORE.get_or_create_ptr()
-    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
+    var lock = _STORE.lock_word()  # the store's lock word, as before (core/member_store.mojo)
     var spare = handle
     shared_slot_lock(lock)
     if slot[].handle < 0:
@@ -804,17 +732,17 @@ def _kmeans_member(operation: Int, address: Int) raises -> Int:
         call[].state = _mint(words, call[].param_count)
         return 0
     if operation == MEMBER_OP_FREE:
-        var held = _Slot(unsafe_from_address=_lookup(call[].state, False))
+        var held = _Slot(unsafe_from_address=_STORE.lookup(call[].state))
         try:
             _release_resident(held, call)
         finally:
-            _ = _lookup(call[].state, True)
+            _ = _STORE.release(call[].state)  # the state's lists are freed here, after the store's unlock
         call[].state = 0
         return 0
     if operation == MEMBER_OP_OUTPUTS:
         var clusters = 0
         if call[].state != 0:
-            clusters = _Slot(unsafe_from_address=_lookup(call[].state, False))[].clusters
+            clusters = _Slot(unsafe_from_address=_STORE.lookup(call[].state))[].clusters
         elif call[].params and call[].param_count >= _WORDS:
             clusters = Int(MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].params)[0])
         call[].out_cols = clusters if call[].flags == MEMBER_OP_TRANSFORM else 1
@@ -825,7 +753,7 @@ def _kmeans_member(operation: Int, address: Int) raises -> Int:
         elif call[].flags == MEMBER_OP_TRANSFORM:
             call[].out_dtype = MEMBER_F32
         return 0
-    var slot = _Slot(unsafe_from_address=_lookup(call[].state, False))
+    var slot = _Slot(unsafe_from_address=_STORE.lookup(call[].state))
     if ((operation == MEMBER_OP_FIT or operation == MEMBER_OP_PREDICT or operation == MEMBER_OP_TRANSFORM
             or operation == MEMBER_OP_SCORE)
             and call[].x.home != MEMBER_HOME_DEVICE and call[].row_index.rows > 0):
