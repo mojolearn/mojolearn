@@ -249,6 +249,7 @@ from capi.capi_abi import CAPI_VALUE_BOOLS  # lane wiring-rows (parity-main G06 
 from capi.capi_abi import CAPI_VALUE_UNTYPED
 from core.member_param_tree import tree_fold_words
 from core.member_param_tree import TREE_BYTES  # lane thin3-core: a BYTES leaf with its length, hexed by the core
+from core.member_param_tree import TREE_DICT  # lane core9: a DICT get_param answered as a TREE
 from core.member_untyped import UNTYPED_MARK
 from core.array_contiguous import array_contiguous  # thin-core audit: a C-order copy of a described array
 from core.member_schema_types import SCHEMA_INTEGERS_BOOLS
@@ -2535,6 +2536,8 @@ def _member_output_form_x_locked(family: Int, state: Int, op: Int, flags: Int, x
             cols *= Int(w[6 + a])
         if xr == 3 and x_vector == 0:
             fields |= Int(w[7]) << CAPI_X_STEPS_SHIFT  # a rank-3 X of a steps method: its t (MOJOLEARN_X_STEPS)
+        elif xr == 4 and x_vector == METHOD_X_IMAGES:
+            pass  # lane thin8-g3 (via core9): a CNN's (n, c, h, w) images, sized as `_strided_in` admits them: rows n, cols c * h * w (above)
         elif xr != 2 and not _x_form_rows(x, x_vector, rows, cols):
             return _arguments("mojolearn_member_output_form_x: this method takes no X of rank " + String(xr))
         var rc = mojolearn_member_output_form(family, state, op, fields + (CAPI_SIZE_FIT_OUTPUT if fit_ask else 0),
@@ -6827,6 +6830,53 @@ comptime _FW_GET_PARAM_TREE = 60
 
 
 @export
+def _dict_as_tree(value: SchemaValue) -> SchemaValue:
+    """Lane core9 (thin8-g3 FOR core9 2): a DICT value (text keys, or numeric keys as the first n numbers; each value a
+    number or, where the DICT carries value texts, a TEXT) in the TREE node form mojolearn_estimator_get_param_tree
+    answers: a TREE_DICT node of n entries, each a key node (TEXT, or an INT for a whole numeric key, else FLOAT) then
+    its value node (TEXT for a value given as text, else FLOAT). Once per read; nodes 1 + 2n."""
+    var v = lent_owned(value)
+    var text_keys = len(v.keys) > 0
+    var n = len(v.keys) if text_keys else len(v.numbers) // 2
+    var off = 0 if text_keys else n  # where the values start in `numbers`
+    var texted = len(v.texts) == n
+    var exact = List[Int64](capacity=2 * (1 + 2 * n))
+    var numbers = List[Float64](capacity=1 + 2 * n)
+    var texts = List[String](capacity=1 + 2 * n)
+    exact.append(Int64(TREE_DICT | (n << 8)))
+    exact.append(Int64(0))
+    numbers.append(0.0)
+    texts.append(String(""))
+    for k in range(n):  # small-loop(the dict's entries, once per read)
+        if text_keys:
+            exact.append(Int64(SCHEMA_VALUE_TEXT))
+            exact.append(Int64(0))
+            numbers.append(0.0)
+            texts.append(v.keys[k].copy())
+        else:
+            var key_number = v.numbers[k]
+            var whole = (key_number == key_number and abs(key_number) < 9.0e18
+                         and Float64(Int64(key_number)) == key_number)
+            exact.append(Int64(SCHEMA_VALUE_INT if whole else SCHEMA_VALUE_FLOAT))
+            exact.append(Int64(key_number) if whole else Int64(0))
+            numbers.append(key_number)
+            texts.append(String(""))
+        if texted and v.texts[k].byte_length() > 0:
+            exact.append(Int64(SCHEMA_VALUE_TEXT))
+            exact.append(Int64(0))
+            numbers.append(0.0)
+            texts.append(v.texts[k].copy())
+        else:
+            exact.append(Int64(SCHEMA_VALUE_FLOAT))
+            exact.append(Int64(0))
+            numbers.append(v.numbers[off + k] if off + k < len(v.numbers) else 0.0)
+            texts.append(String(""))
+    var tree = SchemaValue(CAPI_VALUE_TREE, numbers^, 0, List[String]())
+    tree.exact = exact^
+    tree.texts = texts^
+    return tree^
+
+
 def mojolearn_estimator_get_param_tree(state: Int, key: Int, n_nodes: Int, words: Int, doubles: Int, texts_buf: Int,
                                        texts_cap: Int, texts_length: Int) abi("C") -> Int:
     """get_params()[key] OF A NESTED VALUE (lane core8, thin6-g2 FOR 6 / capi-root2 g2 #6: a param_grid, param groups,
@@ -6846,6 +6896,8 @@ def mojolearn_estimator_get_param_tree(state: Int, key: Int, n_nodes: Int, words
                                 key, n_nodes, words, doubles, texts_buf, texts_cap, texts_length)
         with ProcessLockScope(entry[].process_lock, entry[].record.mask):
             var value = _param_value(entry, key)
+            if value.kind == SCHEMA_VALUE_DICT:
+                value = _dict_as_tree(value)  # lane core9 (thin8-g3 FOR core9 2): its entries' kinds, no NaN guessing
             if value.kind != CAPI_VALUE_TREE:
                 raise Error("TypeError: mojolearn_estimator_get_param_tree: get_params()['" + _c_text(key)
                     + "'] is not a nested value (kind " + String(_wire_kind(value))

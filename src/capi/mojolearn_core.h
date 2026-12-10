@@ -2283,7 +2283,10 @@ int64_t mojolearn_estimator_get_param_shape(int64_t state, const char *key, int6
  * mojolearn_estimator_get_param kind is MOJOLEARN_VALUE_TREE), whole, in the TREE form a caller sends: *n_nodes n,
  * words[0 .. 2n) the node words, doubles[0 .. n) the node numbers, the n NUL-ended texts back to back into texts_buf
  * (*texts_length their bytes, NULs counted). words, doubles and texts_buf may be NULL to size first; a texts_buf
- * shorter than the texts is refused and nothing is written into it. Any other value is refused in words. */
+ * shorter than the texts is refused and nothing is written into it. A DICT value (lane core9) is answered in the same
+ * form: a MOJOLEARN_TREE_DICT node of its entries, each a key node (TEXT; a whole numeric key an INT, else FLOAT) then
+ * its value node (TEXT for a value given as text, else FLOAT), so no adapter tells a text value from a number by NaN.
+ * Any other value is refused in words. */
 int64_t mojolearn_estimator_get_param_tree(int64_t state, const char *key, int64_t *n_nodes, int64_t *words,
                                            double *doubles, char *texts_buf, int64_t texts_cap,
                                            int64_t *texts_length);
