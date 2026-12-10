@@ -5581,6 +5581,10 @@ def method_pass3_lines(e, m, k, texts):
         # lane core10 (item 4): int64 ids as a whole X (a tokenizer's decode), cast once by the core from float64 /
         # float32 / int32 whole values (core/member_call_forms.mojo `member_call_ids_x`)
         out.append("    m%d.x_ids = True" % k)
+    elif m.get("python_ragged") == {"y": {"counts": "X", "values": "y"}}:
+        # lane core8 (capi-root2 NOT DONE, MultiLabelBinarizer): the samples' label sets as an ARRAY LIST of y entries,
+        # joined by the core into y with X their counts (core/member_call_forms.mojo RAGGED_LABEL_SETS = 1 << 20)
+        out.append("    m%d.ragged_x = %d" % (k, 1 << 20))
     if m.get("x_dtype") or m.get("admit"):  # (the schema's admit method: its manifest entry's "call": "admit")
         # lane core12 (last-g2 FOR core 3): no TABLE X here (the adapter plan's `x_table` rule, plan.py), refused by the
         # core in words (capi `_x_table_refuse`); was each adapter's own test
@@ -5591,10 +5595,6 @@ def method_pass3_lines(e, m, k, texts):
             # by the core as the LIST "<name>" of "<name>.<k>" (core/member_result.mojo `member_result_per_output_list`)
             out.append("    m%d.per_output = String(%s)" % (k, mojo_str(o["name"])))
             break
-    elif m.get("python_ragged") == {"y": {"counts": "X", "values": "y"}}:
-        # lane core8 (capi-root2 NOT DONE, MultiLabelBinarizer): the samples' label sets as an ARRAY LIST of y entries,
-        # joined by the core into y with X their counts (core/member_call_forms.mojo RAGGED_LABEL_SETS = 1 << 20)
-        out.append("    m%d.ragged_x = %d" % (k, 1 << 20))
     # lane thin4-core (D1 f; was python_capi `_ordered_answer`): the outputs the core answers from what it was given
     # (the class's constant text, or a construction parameter's value), at their place among the outputs
     for j, o in enumerate(m.get("outputs") or []):

@@ -749,7 +749,7 @@
 # LEFT: KNNImputer.get_feature_names_out: Python's positional keywords (input_features) are given by name in R
 
 # The schema the wrappers were made from: R/model.R .onLoad refuses a library built from another.
-.ml_schema_hash <- "438144394836903724"
+.ml_schema_hash <- "224877590511638042"
 .ml_abi_version <- 15L
 # The core's words (capi/mojolearn_core.h MOJOLEARN_VALUE_* / _INPUT_* / _OUTPUT_* / _ROLE_*).
 .ml_value_kinds <- c(int = 0L, float = 1L, bool = 2L, str = 3L, None = 4L, tuple = 5L, list = 5L, array = 6L, dict = 7L, estimator = 8L, estimator_list = 9L, integers = 11L, texts = 12L, datetimes = 13L, callable = 14L, tensors = 10L, bytes = 15L, tree = 16L)
@@ -2313,7 +2313,7 @@
     attributes = c()),
   ParameterGrid = list(r_class = "mojolearn_parameter_grid", role = "spec", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "SPLIT",
     values = c(param_grid = "dict|list"),
-    methods = list("__len__" = list(output = "scalar", shape = NULL), "__iter__" = list(output = "result", shape = NULL, call = "result"), "__getitem__" = list(output = "result", shape = NULL, params = c(ind = "int"), query = 0L, call = "result")),
+    methods = list("__len__" = list(output = "scalar", shape = NULL), "__iter__" = list(output = "result", shape = NULL, call = "result"), "__getitem__" = list(output = "result", shape = NULL, params = c(ind = "int"), query = 0L, call = "result", position_params = c("ind"))),
     attributes = c(),
     readings = c(param_grid = "param_grid")),
   ParameterSampler = list(r_class = "mojolearn_parameter_sampler", role = "spec", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "SPLIT",

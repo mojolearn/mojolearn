@@ -146,8 +146,9 @@ def read_digest(g):
 
 
 def refusal_text(e):
-    """The refusal as the core raises it: its class word, then the message (an UnsupportedModel is a ValueError)."""
-    word = "ValueError" if isinstance(e, UnsupportedModel) else type(e).__name__
+    """The refusal as the core raises it: its class word, then the message (an UnsupportedModel keeps its own class
+    word since lane core12: src/autograd/import_refusal.mojo)."""
+    word = "UnsupportedModel" if isinstance(e, UnsupportedModel) else type(e).__name__
     return f"{word}: {e}"
 
 

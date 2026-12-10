@@ -1,7 +1,7 @@
 {
   "generated": "tools/ops/gen_member_schema.py from core/schema/*.json; do not edit",
   "abi_version": 15,
-  "schema_hash": 438144394836903724,
+  "schema_hash": 224877590511638042,
   "package_version": "0.9.1",
   "value_kinds": {
     "int": 0,
@@ -11528,7 +11528,8 @@
           "keyword_only": true,
           "stage": "construct",
           "doc": "The port to listen on (0: one the system chooses).",
-          "required": true
+          "required": true,
+          "command_default": 7777
         },
         {
           "name": "workers",
@@ -149217,6 +149218,7 @@
               "keyword_only": true,
               "stage": "call",
               "doc": "The candidate's index; a negative index counts from the end.",
+              "positions": true,
               "required": true
             }
           ],

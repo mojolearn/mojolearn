@@ -530,7 +530,7 @@ package mojolearn
 // built from others.
 const abiVersion = 15
 
-const schemaHash int64 = 438144394836903724
+const schemaHash int64 = 224877590511638042
 
 // PackageVersion is the Mojolearn version these wrappers were generated with (CoreVersion answers the loaded library's).
 const PackageVersion = "0.9.1"
@@ -29654,7 +29654,7 @@ func (e *ParameterGrid) At(v int64, opts ...CallOption) (Outputs, error) {
 	return e.base().callResult(parameterGridGetitemMethod, nil, nil, append([]CallOption{Keyword("ind", Int(v))}, opts...))
 }
 
-var ParameterGridGetitemKeywords = ParamTable{{"ind", ParamInt, "", "The candidate's index; a negative index counts from the end. Required."}}
+var ParameterGridGetitemKeywords = ParamTable{{"ind", ParamInt, "", "The candidate's index; a negative index counts from the end. Required. Positions are 0-based (Go's, as Python's); a negative one is none."}}
 
 var parameterGridInfo = &estimatorInfo{name: "ParameterGrid", params: ParameterGridParams, wrap: wrapAs[ParameterGrid], fit: nil, methods: []*methodInfo{parameterGridLenMethod, parameterGridIterMethod, parameterGridGetitemMethod}, attributes: []string{}}
 

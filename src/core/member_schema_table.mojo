@@ -48,7 +48,7 @@ from core.member_schema_hooks import schema_hooks_dispatch
 
 comptime SCHEMA_ESTIMATOR_COUNT = 435
 # The schema hash (tools/ops/gen_member_schema.py `schema_hash`; capi mojolearn_core_schema_hash).
-comptime SCHEMA_HASH = 438144394836903724
+comptime SCHEMA_HASH = 224877590511638042
 # The package version (capi/VERSION.txt; lane P3-F9).
 comptime SCHEMA_PACKAGE_VERSION: StaticString = "0.9.1"
 # The fit flags an estimator or a union form ORs into a staged fit's call.flags (C19), read from the
@@ -4381,6 +4381,7 @@ comptime SCHEMA_TEXT_PERMUTATIONEXPLAINER_DEVICE_KIND5: StaticString = "TypeErro
 comptime SCHEMA_TEXT_PERMUTATIONEXPLAINER_DEVICE_KIND6: StaticString = "TypeError: {estimator}: device takes str or None, not an array"
 comptime SCHEMA_TEXT_PERMUTATIONEXPLAINER_DEVICE_KIND7: StaticString = "TypeError: {estimator}: device takes str or None, not a dict"
 comptime SCHEMA_TEXT_PERMUTATIONEXPLAINER_DEVICE_ENUM: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
+comptime SCHEMA_TEXT_IMPORTEDTREEMODEL_CLOSED: StaticString = "RuntimeError: this ImportedTreeModel has been closed"
 comptime SCHEMA_TEXT_IMPORTEDTREEMODEL_FORMAT_KIND0: StaticString = "TypeError: ImportedTreeModel format must be a str"
 comptime SCHEMA_TEXT_IMPORTEDTREEMODEL_FORMAT_KIND1: StaticString = "TypeError: ImportedTreeModel format must be a str"
 comptime SCHEMA_TEXT_IMPORTEDTREEMODEL_FORMAT_KIND2: StaticString = "TypeError: ImportedTreeModel format must be a str"
@@ -10224,6 +10225,7 @@ comptime SCHEMA_TEXT_CAUSALLMLOAD_NUMERIC_PROFILE_KIND1: StaticString = "TypeErr
 comptime SCHEMA_TEXT_CAUSALLMLOAD_NUMERIC_PROFILE_KIND2: StaticString = "TypeError: numeric_profile must be a profile name"
 comptime SCHEMA_TEXT_CAUSALLMLOAD_NUMERIC_PROFILE_KIND5: StaticString = "TypeError: numeric_profile must be a profile name"
 comptime SCHEMA_TEXT_CAUSALLMLOAD_NUMERIC_PROFILE_KIND6: StaticString = "TypeError: numeric_profile must be a profile name"
+comptime SCHEMA_TEXT_PARALLELCAUSALLM_CLOSED: StaticString = "RuntimeError: ParallelCausalLM is closed"
 comptime SCHEMA_TEXT_PARALLELCAUSALLM_PLAN_KIND0: StaticString = "TypeError: plan must be a ModelPlan"
 comptime SCHEMA_TEXT_PARALLELCAUSALLM_PLAN_KIND1: StaticString = "TypeError: plan must be a ModelPlan"
 comptime SCHEMA_TEXT_PARALLELCAUSALLM_PLAN_KIND2: StaticString = "TypeError: plan must be a ModelPlan"
@@ -38351,6 +38353,7 @@ def _estimator_26() -> SchemaEstimator:
     m0.out_dtypes.append(-1)
     m0.out_ranks.append(0)
     m0.out_blocks.append(-1)
+    m0.x_table = False
     m0.out_roles.append(0)
     m0.admit = True
     m0.arrays.append(SchemaArray("X_train", 0, 15, 2, 2, False, False))
@@ -38379,6 +38382,7 @@ def _estimator_26() -> SchemaEstimator:
     m1.out_dtypes.append(-1)
     m1.out_ranks.append(0)
     m1.out_blocks.append(-1)
+    m1.x_table = False
     m1.out_roles.append(0)
     m1.admit = True
     m1.arrays.append(SchemaArray("X_conformalize", 0, 15, 2, 2, False, False))
@@ -38418,6 +38422,7 @@ def _estimator_26() -> SchemaEstimator:
     m2.out_dtypes.append(1)
     m2.out_ranks.append(3)
     m2.out_blocks.append(-1)
+    m2.x_table = False
     m2.out_roles.append(0)
     m2.out_roles.append(0)
     m2.admit = True
@@ -38442,6 +38447,7 @@ def _estimator_26() -> SchemaEstimator:
     m3.out_dtypes.append(-1)
     m3.out_ranks.append(-3)
     m3.out_blocks.append(-1)
+    m3.x_table = False
     m3.out_roles.append(0)
     m3.admit = True
     m3.arrays.append(SchemaArray("X", 0, 15, 2, 2, False, False))
@@ -38637,6 +38643,7 @@ def _estimator_27() -> SchemaEstimator:
     m0.out_dtypes.append(-1)
     m0.out_ranks.append(0)
     m0.out_blocks.append(-1)
+    m0.x_table = False
     m0.out_roles.append(0)
     m0.admit = True
     m0.arrays.append(SchemaArray("X_train", 0, 15, 2, 2, False, False))
@@ -38665,6 +38672,7 @@ def _estimator_27() -> SchemaEstimator:
     m1.out_dtypes.append(-1)
     m1.out_ranks.append(0)
     m1.out_blocks.append(-1)
+    m1.x_table = False
     m1.out_roles.append(0)
     m1.admit = True
     m1.arrays.append(SchemaArray("X_conformalize", 0, 15, 2, 2, False, False))
@@ -38697,6 +38705,7 @@ def _estimator_27() -> SchemaEstimator:
     m2.out_dtypes.append(4)
     m2.out_ranks.append(3)
     m2.out_blocks.append(-1)
+    m2.x_table = False
     m2.out_roles.append(0)
     m2.out_roles.append(0)
     m2.admit = True
@@ -38721,6 +38730,7 @@ def _estimator_27() -> SchemaEstimator:
     m3.out_dtypes.append(-1)
     m3.out_ranks.append(-3)
     m3.out_blocks.append(-1)
+    m3.x_table = False
     m3.out_roles.append(0)
     m3.admit = True
     m3.arrays.append(SchemaArray("X", 0, 15, 2, 2, False, False))
@@ -38920,6 +38930,7 @@ def _estimator_28() -> SchemaEstimator:
     m0.out_dtypes.append(-1)
     m0.out_ranks.append(0)
     m0.out_blocks.append(-1)
+    m0.x_table = False
     m0.out_roles.append(0)
     m0.admit = True
     m0.arrays.append(SchemaArray("X", 0, 15, 2, 2, False, False))
@@ -38966,6 +38977,7 @@ def _estimator_28() -> SchemaEstimator:
     m1.out_dtypes.append(1)
     m1.out_ranks.append(3)
     m1.out_blocks.append(-1)
+    m1.x_table = False
     m1.out_roles.append(0)
     m1.out_roles.append(0)
     m1.admit = True
@@ -38998,6 +39010,7 @@ def _estimator_28() -> SchemaEstimator:
     m2.out_dtypes.append(-1)
     m2.out_ranks.append(-3)
     m2.out_blocks.append(-1)
+    m2.x_table = False
     m2.out_roles.append(0)
     m2.admit = True
     m2.arrays.append(SchemaArray("X", 0, 15, 2, 2, False, False))
@@ -39097,6 +39110,7 @@ def _estimator_29() -> SchemaEstimator:
     m0.out_dtypes.append(-1)
     m0.out_ranks.append(0)
     m0.out_blocks.append(-1)
+    m0.x_table = False
     m0.out_roles.append(0)
     m0.admit = True
     m0.arrays.append(SchemaArray("X_train", 0, 15, 2, 2, False, False))
@@ -39125,6 +39139,7 @@ def _estimator_29() -> SchemaEstimator:
     m1.out_dtypes.append(-1)
     m1.out_ranks.append(0)
     m1.out_blocks.append(-1)
+    m1.x_table = False
     m1.out_roles.append(0)
     m1.admit = True
     m1.arrays.append(SchemaArray("X_conformalize", 0, 15, 2, 2, False, False))
@@ -39171,6 +39186,7 @@ def _estimator_29() -> SchemaEstimator:
     m2.out_dtypes.append(1)
     m2.out_ranks.append(3)
     m2.out_blocks.append(-1)
+    m2.x_table = False
     m2.out_roles.append(0)
     m2.out_roles.append(0)
     m2.admit = True
@@ -39195,6 +39211,7 @@ def _estimator_29() -> SchemaEstimator:
     m3.out_dtypes.append(-1)
     m3.out_ranks.append(-3)
     m3.out_blocks.append(-1)
+    m3.x_table = False
     m3.out_roles.append(0)
     m3.admit = True
     m3.arrays.append(SchemaArray("X", 0, 15, 2, 2, False, False))
@@ -41497,6 +41514,7 @@ def _estimator_42() -> SchemaEstimator:
     m0.out_dtypes.append(5)
     m0.out_ranks.append(-3)
     m0.out_blocks.append(-1)
+    m0.x_table = False
     m0.out_roles.append(0)
     m0.out_roles.append(0)
     m0.out_roles.append(0)
@@ -41581,6 +41599,7 @@ def _estimator_42() -> SchemaEstimator:
     m1.out_dtypes.append(5)
     m1.out_ranks.append(-3)
     m1.out_blocks.append(-1)
+    m1.x_table = False
     m1.out_roles.append(0)
     m1.out_roles.append(0)
     m1.out_roles.append(0)
@@ -41649,6 +41668,7 @@ def _estimator_42() -> SchemaEstimator:
     m2.out_ranks.append(-3)
     m2.out_blocks.append(-1)
     m2.out_text_string = 1
+    m2.x_table = False
     m2.out_roles.append(0)
     m2.out_roles.append(0)
     m2.out_roles.append(0)
@@ -41729,6 +41749,7 @@ def _estimator_42() -> SchemaEstimator:
     m3.out_dtypes.append(2)
     m3.out_ranks.append(-3)
     m3.out_blocks.append(-1)
+    m3.x_table = False
     m3.out_roles.append(0)
     m3.out_roles.append(0)
     m3.out_roles.append(0)
@@ -41781,6 +41802,7 @@ def _estimator_42() -> SchemaEstimator:
     m4.out_dtypes.append(1)
     m4.out_ranks.append(-3)
     m4.out_blocks.append(-1)
+    m4.x_table = False
     m4.out_roles.append(0)
     m4.admit = True
     m4.out_kinds.append(4)
@@ -41821,6 +41843,7 @@ def _estimator_42() -> SchemaEstimator:
     m5.out_dtypes.append(0)
     m5.out_ranks.append(-3)
     m5.out_blocks.append(-1)
+    m5.x_table = False
     m5.out_roles.append(0)
     m5.admit = True
     m5.out_kinds.append(4)
@@ -41841,6 +41864,7 @@ def _estimator_42() -> SchemaEstimator:
     m6.out_dtypes.append(0)
     m6.out_ranks.append(-3)
     m6.out_blocks.append(-1)
+    m6.x_table = False
     m6.out_roles.append(0)
     m6.out_roles.append(0)
     m6.admit = True
@@ -41865,6 +41889,7 @@ def _estimator_42() -> SchemaEstimator:
     m7.out_dtypes.append(3)
     m7.out_ranks.append(-3)
     m7.out_blocks.append(-1)
+    m7.x_table = False
     m7.out_roles.append(0)
     m7.admit = True
     m7.arrays.append(SchemaArray("total", 0, 1, 1, 1, False, False))
@@ -41882,6 +41907,7 @@ def _estimator_42() -> SchemaEstimator:
     m8.out_dtypes.append(-1)
     m8.out_ranks.append(0)
     m8.out_blocks.append(-1)
+    m8.x_table = False
     m8.out_roles.append(0)
     m8.admit = True
     m8.arrays.append(SchemaArray("prefix", 0, 1, 1, 1, True, False))
@@ -41899,6 +41925,7 @@ def _estimator_42() -> SchemaEstimator:
     m9.out_dtypes.append(1)
     m9.out_ranks.append(-3)
     m9.out_blocks.append(-1)
+    m9.x_table = False
     m9.out_roles.append(0)
     m9.admit = True
     m9.arrays.append(SchemaArray("ids", 0, 4, 2, 2, False, False))
@@ -41916,6 +41943,7 @@ def _estimator_42() -> SchemaEstimator:
     m10.out_dtypes.append(-1)
     m10.out_ranks.append(0)
     m10.out_blocks.append(-1)
+    m10.x_table = False
     m10.out_roles.append(0)
     m10.admit = True
     m10.arrays.append(SchemaArray("gradient", 0, 1, 1, 1, False, False))
@@ -41944,6 +41972,7 @@ def _estimator_42() -> SchemaEstimator:
     m11.out_dtypes.append(0)
     m11.out_ranks.append(-3)
     m11.out_blocks.append(-1)
+    m11.x_table = False
     m11.out_roles.append(0)
     m11.admit = True
     m11.out_kinds.append(4)
@@ -41964,6 +41993,7 @@ def _estimator_42() -> SchemaEstimator:
     m12.out_dtypes.append(5)
     m12.out_ranks.append(-3)
     m12.out_blocks.append(-1)
+    m12.x_table = False
     m12.out_roles.append(0)
     m12.out_roles.append(0)
     m12.admit = True
@@ -41991,6 +42021,7 @@ def _estimator_42() -> SchemaEstimator:
     m13.out_dtypes.append(5)
     m13.out_ranks.append(-3)
     m13.out_blocks.append(-1)
+    m13.x_table = False
     m13.out_roles.append(0)
     m13.out_roles.append(0)
     m13.admit = True
@@ -42029,6 +42060,7 @@ def _estimator_42() -> SchemaEstimator:
     m14.out_ranks.append(-3)
     m14.out_blocks.append(-1)
     m14.out_text_string = 1
+    m14.x_table = False
     m14.out_roles.append(0)
     m14.admit = True
     m14.out_kinds.append(4)
@@ -42045,6 +42077,7 @@ def _estimator_42() -> SchemaEstimator:
     m15.out_dtypes.append(-1)
     m15.out_ranks.append(0)
     m15.out_blocks.append(-1)
+    m15.x_table = False
     m15.out_roles.append(0)
     m15.admit = True
     m15.out_kinds.append(8)
@@ -42474,6 +42507,7 @@ def _estimator_44() -> SchemaEstimator:
     m0.out_dtypes.append(3)
     m0.out_ranks.append(-3)
     m0.out_blocks.append(-1)
+    m0.x_table = False
     m0.out_roles.append(0)
     m0.admit = True
     m0.out_kinds.append(4)
@@ -42550,6 +42584,7 @@ def _estimator_44() -> SchemaEstimator:
     m1.out_dtypes.append(0)
     m1.out_ranks.append(-3)
     m1.out_blocks.append(-1)
+    m1.x_table = False
     m1.out_roles.append(0)
     m1.out_roles.append(0)
     m1.out_roles.append(0)
@@ -46163,6 +46198,7 @@ def _estimator_56() -> SchemaEstimator:
     m4.out_dtypes.append(-1)
     m4.out_ranks.append(0)
     m4.out_blocks.append(-1)
+    m4.x_table = False
     m4.out_roles.append(0)
     m4.admit = True
     m4.out_kinds.append(8)
@@ -46380,6 +46416,7 @@ def _estimator_57() -> SchemaEstimator:
     m3.out_dtypes.append(-1)
     m3.out_ranks.append(0)
     m3.out_blocks.append(-1)
+    m3.x_table = False
     m3.out_roles.append(0)
     m3.admit = True
     m3.out_kinds.append(8)
@@ -48909,6 +48946,7 @@ def _estimator_72() -> SchemaEstimator:
     m0.out_dtypes.append(0)
     m0.out_ranks.append(-3)
     m0.out_blocks.append(-1)
+    m0.x_table = False
     m0.out_roles.append(0)
     m0.admit = True
     m0.arrays.append(SchemaArray("X", 0, 15, 2, 2, False, False))
@@ -48941,6 +48979,7 @@ def _estimator_72() -> SchemaEstimator:
     m1.out_dtypes.append(0)
     m1.out_ranks.append(-3)
     m1.out_blocks.append(-1)
+    m1.x_table = False
     m1.out_roles.append(0)
     m1.admit = True
     m1.arrays.append(SchemaArray("X", 0, 15, 2, 2, False, False))
@@ -48958,6 +48997,7 @@ def _estimator_72() -> SchemaEstimator:
     m2.out_dtypes.append(-1)
     m2.out_ranks.append(0)
     m2.out_blocks.append(-1)
+    m2.x_table = False
     m2.out_roles.append(0)
     m2.admit = True
     m2.out_kinds.append(8)
@@ -49116,6 +49156,7 @@ def _estimator_73() -> SchemaEstimator:
     m0.out_dtypes.append(1)
     m0.out_ranks.append(-3)
     m0.out_blocks.append(-1)
+    m0.x_table = False
     m0.out_roles.append(0)
     m0.admit = True
     m0.arrays.append(SchemaArray("X", 0, 15, 2, 2, False, False))
@@ -49248,6 +49289,7 @@ def _estimator_74() -> SchemaEstimator:
     m0.out_dtypes.append(1)
     m0.out_ranks.append(-3)
     m0.out_blocks.append(-1)
+    m0.x_table = False
     m0.out_roles.append(0)
     m0.admit = True
     m0.arrays.append(SchemaArray("X", 0, 15, 2, 2, False, False))
@@ -49277,6 +49319,7 @@ def _estimator_75() -> SchemaEstimator:
     e.role = SCHEMA_ESTIMATOR_REGRESSOR
     e.devices = 3
     e.modes = 3
+    e.closed_text = String(SCHEMA_TEXT_IMPORTEDTREEMODEL_CLOSED)
     e.fixed_index.append(0)
     e.fixed_value.append(3.0)
     e.drops_values = False
@@ -68748,6 +68791,7 @@ def _estimator_143() -> SchemaEstimator:
     m11.out_dtypes.append(-1)
     m11.out_ranks.append(0)
     m11.out_blocks.append(-1)
+    m11.x_table = False
     m11.out_roles.append(0)
     m11.admit = True
     m11.arrays_named = True
@@ -68780,6 +68824,7 @@ def _estimator_143() -> SchemaEstimator:
     m12.out_dtypes.append(-1)
     m12.out_ranks.append(0)
     m12.out_blocks.append(-1)
+    m12.x_table = False
     m12.out_roles.append(0)
     m12.admit = True
     m12.arrays.append(SchemaArray("parameters", 0, 1, 1, 1, False, False))
@@ -68816,6 +68861,7 @@ def _estimator_143() -> SchemaEstimator:
     m13.out_dtypes.append(-1)
     m13.out_ranks.append(0)
     m13.out_blocks.append(-1)
+    m13.x_table = False
     m13.out_roles.append(0)
     m13.admit = True
     m13.out_kinds.append(8)
@@ -68848,6 +68894,7 @@ def _estimator_143() -> SchemaEstimator:
     m14.out_dtypes.append(-1)
     m14.out_ranks.append(0)
     m14.out_blocks.append(-1)
+    m14.x_table = False
     m14.out_roles.append(0)
     m14.admit = True
     m14.out_kinds.append(8)
@@ -68881,6 +68928,7 @@ def _estimator_143() -> SchemaEstimator:
     m15.out_ranks.append(-3)
     m15.out_blocks.append(-1)
     m15.out_text_string = 1
+    m15.x_table = False
     m15.out_roles.append(0)
     m15.admit = True
     m15.out_kinds.append(4)
@@ -69309,6 +69357,7 @@ def _estimator_144() -> SchemaEstimator:
     m11.out_dtypes.append(-1)
     m11.out_ranks.append(0)
     m11.out_blocks.append(-1)
+    m11.x_table = False
     m11.out_roles.append(0)
     m11.admit = True
     m11.arrays_named = True
@@ -69341,6 +69390,7 @@ def _estimator_144() -> SchemaEstimator:
     m12.out_dtypes.append(-1)
     m12.out_ranks.append(0)
     m12.out_blocks.append(-1)
+    m12.x_table = False
     m12.out_roles.append(0)
     m12.admit = True
     m12.arrays.append(SchemaArray("parameters", 0, 1, 1, 1, False, False))
@@ -69377,6 +69427,7 @@ def _estimator_144() -> SchemaEstimator:
     m13.out_dtypes.append(-1)
     m13.out_ranks.append(0)
     m13.out_blocks.append(-1)
+    m13.x_table = False
     m13.out_roles.append(0)
     m13.admit = True
     m13.out_kinds.append(8)
@@ -69409,6 +69460,7 @@ def _estimator_144() -> SchemaEstimator:
     m14.out_dtypes.append(-1)
     m14.out_ranks.append(0)
     m14.out_blocks.append(-1)
+    m14.x_table = False
     m14.out_roles.append(0)
     m14.admit = True
     m14.out_kinds.append(8)
@@ -69442,6 +69494,7 @@ def _estimator_144() -> SchemaEstimator:
     m15.out_ranks.append(-3)
     m15.out_blocks.append(-1)
     m15.out_text_string = 1
+    m15.x_table = False
     m15.out_roles.append(0)
     m15.admit = True
     m15.out_kinds.append(4)
@@ -69941,6 +69994,7 @@ def _estimator_148() -> SchemaEstimator:
     m5.out_dtypes.append(-1)
     m5.out_ranks.append(0)
     m5.out_blocks.append(-1)
+    m5.x_table = False
     m5.out_roles.append(0)
     m5.admit = True
     m5.arrays_named = True
@@ -70125,6 +70179,7 @@ def _estimator_150() -> SchemaEstimator:
     m0.out_dtypes.append(0)
     m0.out_ranks.append(3)
     m0.out_blocks.append(-1)
+    m0.x_table = False
     m0.out_roles.append(0)
     m0.admit = True
     m0.arrays.append(SchemaArray("ids", 0, 1564, 2, 2, False, False))
@@ -70162,6 +70217,7 @@ def _estimator_150() -> SchemaEstimator:
     m1.out_dtypes.append(0)
     m1.out_ranks.append(2)
     m1.out_blocks.append(-1)
+    m1.x_table = False
     m1.out_roles.append(0)
     m1.admit = True
     m1.arrays.append(SchemaArray("ids", 0, 1564, 1, 2, False, False))
@@ -70208,6 +70264,7 @@ def _estimator_150() -> SchemaEstimator:
     m2.out_dtypes.append(3)
     m2.out_ranks.append(1)
     m2.out_blocks.append(-1)
+    m2.x_table = False
     m2.out_roles.append(0)
     m2.admit = True
     m2.out_kinds.append(3)
@@ -70244,6 +70301,7 @@ def _estimator_150() -> SchemaEstimator:
     m3.out_dtypes.append(-1)
     m3.out_ranks.append(0)
     m3.out_blocks.append(-1)
+    m3.x_table = False
     m3.out_roles.append(0)
     m3.admit = True
     m3.out_kinds.append(8)
@@ -70374,6 +70432,7 @@ def _estimator_150() -> SchemaEstimator:
     m4.out_dtypes.append(2)
     m4.out_ranks.append(2)
     m4.out_blocks.append(-1)
+    m4.x_table = False
     m4.out_roles.append(0)
     m4.admit = True
     m4.arrays.append(SchemaArray("ids", 0, 1564, 2, 2, False, False))
@@ -70492,6 +70551,7 @@ def _estimator_150() -> SchemaEstimator:
     m5.out_dtypes.append(3)
     m5.out_ranks.append(1)
     m5.out_blocks.append(-1)
+    m5.x_table = False
     m5.out_roles.append(0)
     m5.admit = True
     m5.arrays.append(SchemaArray("ids", 0, 1564, 2, 2, False, False))
@@ -70644,6 +70704,7 @@ def _estimator_150() -> SchemaEstimator:
     m6.out_ranks.append(1)
     m6.out_blocks.append(-1)
     m6.out_text_string = 1
+    m6.x_table = False
     m6.out_roles.append(0)
     m6.admit = True
     m6.out_kinds.append(4)
@@ -70794,6 +70855,7 @@ def _estimator_150() -> SchemaEstimator:
     m7.out_dtypes.append(3)
     m7.out_ranks.append(1)
     m7.out_blocks.append(-1)
+    m7.x_table = False
     m7.out_roles.append(0)
     m7.admit = True
     m7.out_kinds.append(3)
@@ -70828,6 +70890,7 @@ def _estimator_150() -> SchemaEstimator:
     m8.out_dtypes.append(3)
     m8.out_ranks.append(1)
     m8.out_blocks.append(-1)
+    m8.x_table = False
     m8.out_roles.append(0)
     m8.admit = True
     m8.arrays.append(SchemaArray("checkpoint", 0, 29, 0, 4, False, True))
@@ -70846,6 +70909,7 @@ def _estimator_150() -> SchemaEstimator:
     m9.out_dtypes.append(5)
     m9.out_ranks.append(1)
     m9.out_blocks.append(-1)
+    m9.x_table = False
     m9.out_roles.append(0)
     m9.admit = True
     m9.out_kinds.append(4)
@@ -70862,6 +70926,7 @@ def _estimator_150() -> SchemaEstimator:
     m10.out_dtypes.append(5)
     m10.out_ranks.append(1)
     m10.out_blocks.append(-1)
+    m10.x_table = False
     m10.out_roles.append(0)
     m10.admit = True
     m10.out_kinds.append(4)
@@ -70878,6 +70943,7 @@ def _estimator_150() -> SchemaEstimator:
     m11.out_dtypes.append(5)
     m11.out_ranks.append(1)
     m11.out_blocks.append(-1)
+    m11.x_table = False
     m11.out_roles.append(0)
     m11.admit = True
     m11.out_kinds.append(4)
@@ -70894,6 +70960,7 @@ def _estimator_150() -> SchemaEstimator:
     m12.out_dtypes.append(-1)
     m12.out_ranks.append(0)
     m12.out_blocks.append(-1)
+    m12.x_table = False
     m12.out_roles.append(0)
     m12.admit = True
     m12.arrays_named = True
@@ -70912,6 +70979,7 @@ def _estimator_150() -> SchemaEstimator:
     m13.out_ranks.append(1)
     m13.out_blocks.append(-1)
     m13.out_text_string = 1
+    m13.x_table = False
     m13.out_roles.append(0)
     m13.admit = True
     m13.out_kinds.append(4)
@@ -70929,6 +70997,7 @@ def _estimator_150() -> SchemaEstimator:
     m14.out_ranks.append(1)
     m14.out_blocks.append(-1)
     m14.out_text_string = 1
+    m14.x_table = False
     m14.out_roles.append(0)
     m14.admit = True
     m14.out_kinds.append(4)
@@ -70954,6 +71023,7 @@ def _estimator_150() -> SchemaEstimator:
     m15.out_ranks.append(1)
     m15.out_blocks.append(-1)
     m15.out_text_string = 1
+    m15.x_table = False
     m15.out_roles.append(0)
     m15.admit = True
     m15.arrays.append(SchemaArray("ids", 0, 12, 2, 2, False, False))
@@ -70986,6 +71056,7 @@ def _estimator_150() -> SchemaEstimator:
     m16.out_dtypes.append(3)
     m16.out_ranks.append(1)
     m16.out_blocks.append(-1)
+    m16.x_table = False
     m16.out_roles.append(0)
     m16.admit = True
     m16.out_kinds.append(3)
@@ -71113,6 +71184,7 @@ def _estimator_152() -> SchemaEstimator:
     e.role = SCHEMA_ESTIMATOR_SPEC
     e.devices = 3
     e.modes = 3
+    e.closed_text = String(SCHEMA_TEXT_PARALLELCAUSALLM_CLOSED)
     e.fixed_index.append(0)
     e.fixed_value.append(9.0)
     e.fixed_index.append(1)
@@ -71222,6 +71294,7 @@ def _estimator_152() -> SchemaEstimator:
     m0.out_dtypes.append(0)
     m0.out_ranks.append(3)
     m0.out_blocks.append(-1)
+    m0.x_table = False
     m0.out_roles.append(0)
     m0.admit = True
     m0.arrays.append(SchemaArray("ids", 0, 1564, 2, 2, False, False))
@@ -71259,6 +71332,7 @@ def _estimator_152() -> SchemaEstimator:
     m1.out_dtypes.append(0)
     m1.out_ranks.append(2)
     m1.out_blocks.append(-1)
+    m1.x_table = False
     m1.out_roles.append(0)
     m1.admit = True
     m1.arrays.append(SchemaArray("ids", 0, 1564, 1, 2, False, False))
@@ -71305,6 +71379,7 @@ def _estimator_152() -> SchemaEstimator:
     m2.out_dtypes.append(3)
     m2.out_ranks.append(1)
     m2.out_blocks.append(-1)
+    m2.x_table = False
     m2.out_roles.append(0)
     m2.admit = True
     m2.out_kinds.append(3)
@@ -71341,6 +71416,7 @@ def _estimator_152() -> SchemaEstimator:
     m3.out_dtypes.append(-1)
     m3.out_ranks.append(0)
     m3.out_blocks.append(-1)
+    m3.x_table = False
     m3.out_roles.append(0)
     m3.admit = True
     m3.out_kinds.append(8)
@@ -71471,6 +71547,7 @@ def _estimator_152() -> SchemaEstimator:
     m4.out_dtypes.append(2)
     m4.out_ranks.append(2)
     m4.out_blocks.append(-1)
+    m4.x_table = False
     m4.out_roles.append(0)
     m4.admit = True
     m4.arrays.append(SchemaArray("ids", 0, 1564, 2, 2, False, False))
@@ -71589,6 +71666,7 @@ def _estimator_152() -> SchemaEstimator:
     m5.out_dtypes.append(3)
     m5.out_ranks.append(1)
     m5.out_blocks.append(-1)
+    m5.x_table = False
     m5.out_roles.append(0)
     m5.admit = True
     m5.arrays.append(SchemaArray("ids", 0, 1564, 2, 2, False, False))
@@ -71741,6 +71819,7 @@ def _estimator_152() -> SchemaEstimator:
     m6.out_ranks.append(1)
     m6.out_blocks.append(-1)
     m6.out_text_string = 1
+    m6.x_table = False
     m6.out_roles.append(0)
     m6.admit = True
     m6.out_kinds.append(4)
@@ -71891,6 +71970,7 @@ def _estimator_152() -> SchemaEstimator:
     m7.out_dtypes.append(3)
     m7.out_ranks.append(1)
     m7.out_blocks.append(-1)
+    m7.x_table = False
     m7.out_roles.append(0)
     m7.admit = True
     m7.out_kinds.append(3)
@@ -71925,6 +72005,7 @@ def _estimator_152() -> SchemaEstimator:
     m8.out_dtypes.append(3)
     m8.out_ranks.append(1)
     m8.out_blocks.append(-1)
+    m8.x_table = False
     m8.out_roles.append(0)
     m8.admit = True
     m8.arrays.append(SchemaArray("checkpoint", 0, 29, 0, 4, False, True))
@@ -71943,6 +72024,7 @@ def _estimator_152() -> SchemaEstimator:
     m9.out_dtypes.append(5)
     m9.out_ranks.append(1)
     m9.out_blocks.append(-1)
+    m9.x_table = False
     m9.out_roles.append(0)
     m9.admit = True
     m9.out_kinds.append(4)
@@ -71959,6 +72041,7 @@ def _estimator_152() -> SchemaEstimator:
     m10.out_dtypes.append(5)
     m10.out_ranks.append(1)
     m10.out_blocks.append(-1)
+    m10.x_table = False
     m10.out_roles.append(0)
     m10.admit = True
     m10.out_kinds.append(4)
@@ -71975,6 +72058,7 @@ def _estimator_152() -> SchemaEstimator:
     m11.out_dtypes.append(5)
     m11.out_ranks.append(1)
     m11.out_blocks.append(-1)
+    m11.x_table = False
     m11.out_roles.append(0)
     m11.admit = True
     m11.out_kinds.append(4)
@@ -71991,6 +72075,7 @@ def _estimator_152() -> SchemaEstimator:
     m12.out_dtypes.append(-1)
     m12.out_ranks.append(0)
     m12.out_blocks.append(-1)
+    m12.x_table = False
     m12.out_roles.append(0)
     m12.admit = True
     m12.arrays_named = True
@@ -72009,6 +72094,7 @@ def _estimator_152() -> SchemaEstimator:
     m13.out_ranks.append(1)
     m13.out_blocks.append(-1)
     m13.out_text_string = 1
+    m13.x_table = False
     m13.out_roles.append(0)
     m13.admit = True
     m13.out_kinds.append(4)
@@ -72026,6 +72112,7 @@ def _estimator_152() -> SchemaEstimator:
     m14.out_ranks.append(1)
     m14.out_blocks.append(-1)
     m14.out_text_string = 1
+    m14.x_table = False
     m14.out_roles.append(0)
     m14.admit = True
     m14.out_kinds.append(4)
@@ -72051,6 +72138,7 @@ def _estimator_152() -> SchemaEstimator:
     m15.out_ranks.append(1)
     m15.out_blocks.append(-1)
     m15.out_text_string = 1
+    m15.x_table = False
     m15.out_roles.append(0)
     m15.admit = True
     m15.arrays.append(SchemaArray("ids", 0, 12, 2, 2, False, False))
@@ -72083,6 +72171,7 @@ def _estimator_152() -> SchemaEstimator:
     m16.out_dtypes.append(3)
     m16.out_ranks.append(1)
     m16.out_blocks.append(-1)
+    m16.x_table = False
     m16.out_roles.append(0)
     m16.admit = True
     m16.out_kinds.append(3)
@@ -72275,6 +72364,7 @@ def _estimator_154() -> SchemaEstimator:
     m0.out_dtypes.append(-1)
     m0.out_ranks.append(0)
     m0.out_blocks.append(-1)
+    m0.x_table = False
     m0.out_roles.append(0)
     m0.admit = True
     m0.arrays.append(SchemaArray("layers", 0, 13, 0, 4, False, True))
@@ -72309,6 +72399,7 @@ def _estimator_154() -> SchemaEstimator:
     m1.out_ranks.append(1)
     m1.out_blocks.append(-1)
     m1.out_text_string = 1
+    m1.x_table = False
     m1.out_roles.append(0)
     m1.admit = True
     m1.out_kinds.append(4)
@@ -72364,6 +72455,7 @@ def _estimator_154() -> SchemaEstimator:
     m2.out_dtypes.append(-1)
     m2.out_ranks.append(0)
     m2.out_blocks.append(-1)
+    m2.x_table = False
     m2.out_roles.append(0)
     m2.admit = True
     m2.out_kinds.append(8)
@@ -72415,6 +72507,7 @@ def _estimator_155() -> SchemaEstimator:
     m0.out_dtypes.append(-1)
     m0.out_ranks.append(-3)
     m0.out_blocks.append(-1)
+    m0.x_table = False
     m0.out_roles.append(0)
     m0.admit = True
     m0.out_kinds.append(4)
@@ -72432,6 +72525,7 @@ def _estimator_155() -> SchemaEstimator:
     m1.out_ranks.append(1)
     m1.out_blocks.append(-1)
     m1.out_text_string = 1
+    m1.x_table = False
     m1.out_roles.append(0)
     m1.admit = True
     m1.out_kinds.append(4)
@@ -72448,6 +72542,7 @@ def _estimator_155() -> SchemaEstimator:
     m2.out_dtypes.append(-1)
     m2.out_ranks.append(-3)
     m2.out_blocks.append(-1)
+    m2.x_table = False
     m2.out_roles.append(0)
     m2.admit = True
     m2.out_kinds.append(4)
@@ -72522,6 +72617,7 @@ def _estimator_156() -> SchemaEstimator:
     m0.out_dtypes.append(5)
     m0.out_ranks.append(1)
     m0.out_blocks.append(-1)
+    m0.x_table = False
     m0.out_roles.append(0)
     m0.admit = True
     m0.out_kinds.append(4)
@@ -72553,6 +72649,7 @@ def _estimator_156() -> SchemaEstimator:
     m1.out_dtypes.append(3)
     m1.out_ranks.append(1)
     m1.out_blocks.append(-1)
+    m1.x_table = False
     m1.out_roles.append(0)
     m1.admit = True
     m1.out_kinds.append(3)
@@ -72578,6 +72675,7 @@ def _estimator_156() -> SchemaEstimator:
     m2.out_dtypes.append(3)
     m2.out_ranks.append(0)
     m2.out_blocks.append(-1)
+    m2.x_table = False
     m2.out_roles.append(0)
     m2.admit = True
     m2.out_kinds.append(6)
@@ -72622,6 +72720,7 @@ def _estimator_156() -> SchemaEstimator:
     m3.out_dtypes.append(-1)
     m3.out_ranks.append(-3)
     m3.out_blocks.append(-1)
+    m3.x_table = False
     m3.out_roles.append(0)
     m3.admit = True
     m3.out_kinds.append(4)
@@ -72638,6 +72737,7 @@ def _estimator_156() -> SchemaEstimator:
     m4.out_dtypes.append(-1)
     m4.out_ranks.append(0)
     m4.out_blocks.append(-1)
+    m4.x_table = False
     m4.out_roles.append(0)
     m4.admit = True
     m4.out_kinds.append(8)
@@ -72715,6 +72815,7 @@ def _estimator_158() -> SchemaEstimator:
     m0.out_dtypes.append(5)
     m0.out_ranks.append(1)
     m0.out_blocks.append(-1)
+    m0.x_table = False
     m0.out_roles.append(0)
     m0.admit = True
     m0.out_kinds.append(4)
@@ -72746,6 +72847,7 @@ def _estimator_158() -> SchemaEstimator:
     m1.out_dtypes.append(3)
     m1.out_ranks.append(1)
     m1.out_blocks.append(-1)
+    m1.x_table = False
     m1.out_roles.append(0)
     m1.admit = True
     m1.out_kinds.append(3)
@@ -72771,6 +72873,7 @@ def _estimator_158() -> SchemaEstimator:
     m2.out_dtypes.append(3)
     m2.out_ranks.append(0)
     m2.out_blocks.append(-1)
+    m2.x_table = False
     m2.out_roles.append(0)
     m2.admit = True
     m2.out_kinds.append(6)
@@ -72815,6 +72918,7 @@ def _estimator_158() -> SchemaEstimator:
     m3.out_dtypes.append(-1)
     m3.out_ranks.append(-3)
     m3.out_blocks.append(-1)
+    m3.x_table = False
     m3.out_roles.append(0)
     m3.admit = True
     m3.out_kinds.append(4)
@@ -72831,6 +72935,7 @@ def _estimator_158() -> SchemaEstimator:
     m4.out_dtypes.append(-1)
     m4.out_ranks.append(0)
     m4.out_blocks.append(-1)
+    m4.x_table = False
     m4.out_roles.append(0)
     m4.admit = True
     m4.out_kinds.append(8)
@@ -73008,6 +73113,7 @@ def _estimator_159() -> SchemaEstimator:
     m0.out_dtypes.append(3)
     m0.out_ranks.append(1)
     m0.out_blocks.append(-1)
+    m0.x_table = False
     m0.out_roles.append(0)
     m0.admit = True
     m0.arrays.append(SchemaArray("data", 0, 16, 1, 1, True, False))
@@ -73051,6 +73157,7 @@ def _estimator_159() -> SchemaEstimator:
     m1.out_dtypes.append(3)
     m1.out_ranks.append(1)
     m1.out_blocks.append(-1)
+    m1.x_table = False
     m1.out_roles.append(0)
     m1.admit = True
     m1.arrays.append(SchemaArray("data", 0, 16, 1, 1, True, False))
@@ -73083,6 +73190,7 @@ def _estimator_159() -> SchemaEstimator:
     m2.out_ranks.append(1)
     m2.out_blocks.append(-1)
     m2.out_text_string = 1
+    m2.x_table = False
     m2.out_roles.append(0)
     m2.admit = True
     m2.arrays.append(SchemaArray("ids", 0, 12, 1, 1, False, False))
@@ -73100,6 +73208,7 @@ def _estimator_159() -> SchemaEstimator:
     m3.out_dtypes.append(4)
     m3.out_ranks.append(1)
     m3.out_blocks.append(-1)
+    m3.x_table = False
     m3.out_roles.append(0)
     m3.admit = True
     m3.arrays.append(SchemaArray("ids", 0, 12, 1, 1, False, False))
@@ -73130,6 +73239,7 @@ def _estimator_159() -> SchemaEstimator:
     m4.out_dtypes.append(4)
     m4.out_ranks.append(1)
     m4.out_blocks.append(-1)
+    m4.x_table = False
     m4.out_roles.append(0)
     m4.admit = True
     m4.arrays.append(SchemaArray("data", 0, 16, 1, 1, True, False))
@@ -73280,6 +73390,7 @@ def _estimator_161() -> SchemaEstimator:
     m0.out_ranks.append(1)
     m0.out_blocks.append(-1)
     m0.out_text_string = 1
+    m0.x_table = False
     m0.out_roles.append(0)
     m0.admit = True
     m0.out_kinds.append(4)
@@ -73312,6 +73423,7 @@ def _estimator_161() -> SchemaEstimator:
     m1.out_ranks.append(1)
     m1.out_blocks.append(-1)
     m1.out_text_string = 1
+    m1.x_table = False
     m1.out_roles.append(0)
     m1.admit = True
     m1.out_kinds.append(4)
@@ -73343,6 +73455,7 @@ def _estimator_161() -> SchemaEstimator:
     m2.out_dtypes.append(3)
     m2.out_ranks.append(0)
     m2.out_blocks.append(-1)
+    m2.x_table = False
     m2.out_roles.append(0)
     m2.admit = True
     m2.out_kinds.append(6)
@@ -73359,6 +73472,7 @@ def _estimator_161() -> SchemaEstimator:
     m3.out_dtypes.append(5)
     m3.out_ranks.append(1)
     m3.out_blocks.append(-1)
+    m3.x_table = False
     m3.out_roles.append(0)
     m3.admit = True
     m3.out_kinds.append(4)
@@ -73376,6 +73490,7 @@ def _estimator_161() -> SchemaEstimator:
     m4.out_ranks.append(1)
     m4.out_blocks.append(-1)
     m4.out_text_string = 1
+    m4.x_table = False
     m4.out_roles.append(0)
     m4.admit = True
     m4.out_kinds.append(4)
@@ -73596,6 +73711,7 @@ def _estimator_163() -> SchemaEstimator:
     m0.out_ranks.append(1)
     m0.out_blocks.append(-1)
     m0.out_text_string = 1
+    m0.x_table = False
     m0.out_roles.append(0)
     m0.admit = True
     m0.out_kinds.append(4)
@@ -73612,6 +73728,7 @@ def _estimator_163() -> SchemaEstimator:
     m1.out_dtypes.append(5)
     m1.out_ranks.append(1)
     m1.out_blocks.append(-1)
+    m1.x_table = False
     m1.out_roles.append(0)
     m1.admit = True
     m1.out_kinds.append(4)
@@ -73846,6 +73963,8 @@ def _estimator_165() -> SchemaEstimator:
     m0.out_dtypes.append(2)
     m0.out_ranks.append(1)
     m0.out_blocks.append(64)
+    m0.x_vector = 1
+    m0.x_table = False
     m0.out_roles.append(0)
     m0.sparse_rule = 0
     m0.size_rule = -1
@@ -73872,6 +73991,8 @@ def _estimator_165() -> SchemaEstimator:
     m1.out_dtypes.append(2)
     m1.out_ranks.append(1)
     m1.out_blocks.append(64)
+    m1.x_vector = 1
+    m1.x_table = False
     m1.out_roles.append(0)
     m1.sparse_rule = 0
     m1.size_rule = -1
@@ -73903,6 +74024,7 @@ def _estimator_165() -> SchemaEstimator:
     m2.out_ranks.append(1)
     m2.out_blocks.append(65)
     m2.ragged_x = 4
+    m2.x_table = False
     m2.out_roles.append(0)
     m2.out_roles.append(0)
     m2.sparse_rule = 0
@@ -73914,7 +74036,9 @@ def _estimator_165() -> SchemaEstimator:
     m3.out_dtypes.append(4)
     m3.out_ranks.append(1)
     m3.out_blocks.append(66)
+    m3.x_vector = 1
     m3.x_ids = True
+    m3.x_table = False
     m3.out_roles.append(0)
     m3.sparse_rule = 0
     m3.size_rule = -1
@@ -73943,7 +74067,9 @@ def _estimator_165() -> SchemaEstimator:
     m4.out_ranks.append(1)
     m4.out_blocks.append(66)
     m4.out_text_string = 1
+    m4.x_vector = 1
     m4.x_ids = True
+    m4.x_table = False
     m4.out_roles.append(0)
     m4.sparse_rule = 0
     m4.size_rule = -1
@@ -73959,6 +74085,7 @@ def _estimator_165() -> SchemaEstimator:
     m5.out_ranks.append(1)
     m5.out_blocks.append(67)
     m5.ragged_x = 3
+    m5.x_table = False
     m5.out_roles.append(0)
     m5.out_roles.append(0)
     m5.sparse_rule = 0
@@ -73993,6 +74120,7 @@ def _estimator_165() -> SchemaEstimator:
     m6.out_blocks.append(67)
     m6.out_text_string = 1
     m6.ragged_x = 3
+    m6.x_table = False
     m6.out_roles.append(0)
     m6.out_roles.append(0)
     m6.sparse_rule = 0
@@ -74082,6 +74210,8 @@ def _estimator_166() -> SchemaEstimator:
     m0.out_dtypes.append(2)
     m0.out_ranks.append(1)
     m0.out_blocks.append(64)
+    m0.x_vector = 1
+    m0.x_table = False
     m0.out_roles.append(0)
     m0.sparse_rule = 0
     m0.size_rule = -1
@@ -74108,6 +74238,8 @@ def _estimator_166() -> SchemaEstimator:
     m1.out_dtypes.append(2)
     m1.out_ranks.append(1)
     m1.out_blocks.append(64)
+    m1.x_vector = 1
+    m1.x_table = False
     m1.out_roles.append(0)
     m1.sparse_rule = 0
     m1.size_rule = -1
@@ -74139,6 +74271,7 @@ def _estimator_166() -> SchemaEstimator:
     m2.out_ranks.append(1)
     m2.out_blocks.append(65)
     m2.ragged_x = 4
+    m2.x_table = False
     m2.out_roles.append(0)
     m2.out_roles.append(0)
     m2.sparse_rule = 0
@@ -74150,7 +74283,9 @@ def _estimator_166() -> SchemaEstimator:
     m3.out_dtypes.append(4)
     m3.out_ranks.append(1)
     m3.out_blocks.append(66)
+    m3.x_vector = 1
     m3.x_ids = True
+    m3.x_table = False
     m3.out_roles.append(0)
     m3.sparse_rule = 0
     m3.size_rule = -1
@@ -74179,7 +74314,9 @@ def _estimator_166() -> SchemaEstimator:
     m4.out_ranks.append(1)
     m4.out_blocks.append(66)
     m4.out_text_string = 1
+    m4.x_vector = 1
     m4.x_ids = True
+    m4.x_table = False
     m4.out_roles.append(0)
     m4.sparse_rule = 0
     m4.size_rule = -1
@@ -74195,6 +74332,7 @@ def _estimator_166() -> SchemaEstimator:
     m5.out_ranks.append(1)
     m5.out_blocks.append(67)
     m5.ragged_x = 3
+    m5.x_table = False
     m5.out_roles.append(0)
     m5.out_roles.append(0)
     m5.sparse_rule = 0
@@ -74229,6 +74367,7 @@ def _estimator_166() -> SchemaEstimator:
     m6.out_blocks.append(67)
     m6.out_text_string = 1
     m6.ragged_x = 3
+    m6.x_table = False
     m6.out_roles.append(0)
     m6.out_roles.append(0)
     m6.sparse_rule = 0
@@ -74496,6 +74635,7 @@ def _estimator_170() -> SchemaEstimator:
     m0.out_ranks.append(1)
     m0.out_blocks.append(68)
     m0.ragged_x = 4
+    m0.x_table = False
     m0.out_roles.append(0)
     m0.out_kinds.append(3)
     m0.out_state_index.append(171)
@@ -86832,6 +86972,7 @@ def _estimator_215() -> SchemaEstimator:
     m0.out_dtypes.append(0)
     m0.out_ranks.append(-3)
     m0.out_blocks.append(-1)
+    m0.x_table = False
     m0.out_roles.append(0)
     m0.admit = True
     m0.arrays.append(SchemaArray("x", 0, 1631, 4, 4, False, False))
@@ -86849,6 +86990,7 @@ def _estimator_215() -> SchemaEstimator:
     m1.out_dtypes.append(0)
     m1.out_ranks.append(-3)
     m1.out_blocks.append(-1)
+    m1.x_table = False
     m1.out_roles.append(0)
     m1.admit = True
     m1.arrays.append(SchemaArray("grad_out", 0, 1631, 4, 4, False, False))
@@ -86867,6 +87009,7 @@ def _estimator_215() -> SchemaEstimator:
     m2.out_dtypes.append(0)
     m2.out_ranks.append(2)
     m2.out_blocks.append(-1)
+    m2.x_table = False
     m2.out_roles.append(0)
     m2.admit = True
     m2.arrays.append(SchemaArray("X", 0, 1631, 2, 4, False, False))
@@ -86884,6 +87027,7 @@ def _estimator_215() -> SchemaEstimator:
     m3.out_dtypes.append(-1)
     m3.out_ranks.append(0)
     m3.out_blocks.append(-1)
+    m3.x_table = False
     m3.out_roles.append(0)
     m3.admit = True
     m3.arrays.append(SchemaArray("X", 0, 1631, 2, 4, False, False))
@@ -86902,6 +87046,7 @@ def _estimator_215() -> SchemaEstimator:
     m4.out_dtypes.append(-1)
     m4.out_ranks.append(0)
     m4.out_blocks.append(-1)
+    m4.x_table = False
     m4.out_roles.append(0)
     m4.admit = True
     m4.arrays.append(SchemaArray("weight", 0, 1631, 0, 8, False, False))
@@ -86920,6 +87065,7 @@ def _estimator_215() -> SchemaEstimator:
     m5.out_dtypes.append(0)
     m5.out_ranks.append(-3)
     m5.out_blocks.append(-1)
+    m5.x_table = False
     m5.out_roles.append(0)
     m5.admit = True
     m5.out_kinds.append(4)
@@ -86936,6 +87082,7 @@ def _estimator_215() -> SchemaEstimator:
     m6.out_dtypes.append(0)
     m6.out_ranks.append(-3)
     m6.out_blocks.append(-1)
+    m6.x_table = False
     m6.out_roles.append(0)
     m6.admit = True
     m6.out_kinds.append(4)
@@ -86952,6 +87099,7 @@ def _estimator_215() -> SchemaEstimator:
     m7.out_dtypes.append(0)
     m7.out_ranks.append(-3)
     m7.out_blocks.append(-1)
+    m7.x_table = False
     m7.out_roles.append(0)
     m7.admit = True
     m7.out_kinds.append(4)
@@ -86968,6 +87116,7 @@ def _estimator_215() -> SchemaEstimator:
     m8.out_dtypes.append(-1)
     m8.out_ranks.append(0)
     m8.out_blocks.append(-1)
+    m8.x_table = False
     m8.out_roles.append(0)
     m8.admit = True
     m8.arrays_named = True
@@ -86985,6 +87134,7 @@ def _estimator_215() -> SchemaEstimator:
     m9.out_dtypes.append(-1)
     m9.out_ranks.append(0)
     m9.out_blocks.append(-1)
+    m9.x_table = False
     m9.out_roles.append(0)
     m9.admit = True
     m9.out_kinds.append(7)
@@ -87001,6 +87151,7 @@ def _estimator_215() -> SchemaEstimator:
     m10.out_dtypes.append(-1)
     m10.out_ranks.append(0)
     m10.out_blocks.append(-1)
+    m10.x_table = False
     m10.out_roles.append(0)
     m10.admit = True
     m10.out_kinds.append(7)
@@ -87048,6 +87199,7 @@ def _estimator_215() -> SchemaEstimator:
     m11.out_dtypes.append(3)
     m11.out_ranks.append(0)
     m11.out_blocks.append(-1)
+    m11.x_table = False
     m11.out_roles.append(0)
     m11.admit = True
     m11.out_kinds.append(1)
@@ -87108,6 +87260,7 @@ def _estimator_215() -> SchemaEstimator:
     m12.out_dtypes.append(3)
     m12.out_ranks.append(0)
     m12.out_blocks.append(-1)
+    m12.x_table = False
     m12.out_roles.append(0)
     m12.admit = True
     m12.out_kinds.append(1)
@@ -87292,6 +87445,7 @@ def _estimator_216() -> SchemaEstimator:
     m0.out_dtypes.append(0)
     m0.out_ranks.append(-3)
     m0.out_blocks.append(-1)
+    m0.x_table = False
     m0.out_roles.append(0)
     m0.admit = True
     m0.arrays.append(SchemaArray("x", 0, 1631, 3, 3, False, False))
@@ -87309,6 +87463,7 @@ def _estimator_216() -> SchemaEstimator:
     m1.out_dtypes.append(0)
     m1.out_ranks.append(-3)
     m1.out_blocks.append(-1)
+    m1.x_table = False
     m1.out_roles.append(0)
     m1.admit = True
     m1.arrays.append(SchemaArray("grad_out", 0, 1631, 3, 3, False, False))
@@ -87327,6 +87482,7 @@ def _estimator_216() -> SchemaEstimator:
     m2.out_dtypes.append(0)
     m2.out_ranks.append(2)
     m2.out_blocks.append(-1)
+    m2.x_table = False
     m2.out_roles.append(0)
     m2.admit = True
     m2.arrays.append(SchemaArray("X", 0, 1631, 2, 3, False, False))
@@ -87344,6 +87500,7 @@ def _estimator_216() -> SchemaEstimator:
     m3.out_dtypes.append(-1)
     m3.out_ranks.append(0)
     m3.out_blocks.append(-1)
+    m3.x_table = False
     m3.out_roles.append(0)
     m3.admit = True
     m3.arrays.append(SchemaArray("X", 0, 1631, 2, 3, False, False))
@@ -87362,6 +87519,7 @@ def _estimator_216() -> SchemaEstimator:
     m4.out_dtypes.append(-1)
     m4.out_ranks.append(0)
     m4.out_blocks.append(-1)
+    m4.x_table = False
     m4.out_roles.append(0)
     m4.admit = True
     m4.arrays.append(SchemaArray("weight", 0, 1631, 0, 8, False, False))
@@ -87380,6 +87538,7 @@ def _estimator_216() -> SchemaEstimator:
     m5.out_dtypes.append(0)
     m5.out_ranks.append(-3)
     m5.out_blocks.append(-1)
+    m5.x_table = False
     m5.out_roles.append(0)
     m5.admit = True
     m5.out_kinds.append(4)
@@ -87396,6 +87555,7 @@ def _estimator_216() -> SchemaEstimator:
     m6.out_dtypes.append(0)
     m6.out_ranks.append(-3)
     m6.out_blocks.append(-1)
+    m6.x_table = False
     m6.out_roles.append(0)
     m6.admit = True
     m6.out_kinds.append(4)
@@ -87412,6 +87572,7 @@ def _estimator_216() -> SchemaEstimator:
     m7.out_dtypes.append(0)
     m7.out_ranks.append(-3)
     m7.out_blocks.append(-1)
+    m7.x_table = False
     m7.out_roles.append(0)
     m7.admit = True
     m7.out_kinds.append(4)
@@ -87428,6 +87589,7 @@ def _estimator_216() -> SchemaEstimator:
     m8.out_dtypes.append(-1)
     m8.out_ranks.append(0)
     m8.out_blocks.append(-1)
+    m8.x_table = False
     m8.out_roles.append(0)
     m8.admit = True
     m8.arrays_named = True
@@ -87445,6 +87607,7 @@ def _estimator_216() -> SchemaEstimator:
     m9.out_dtypes.append(-1)
     m9.out_ranks.append(0)
     m9.out_blocks.append(-1)
+    m9.x_table = False
     m9.out_roles.append(0)
     m9.admit = True
     m9.out_kinds.append(7)
@@ -87461,6 +87624,7 @@ def _estimator_216() -> SchemaEstimator:
     m10.out_dtypes.append(-1)
     m10.out_ranks.append(0)
     m10.out_blocks.append(-1)
+    m10.x_table = False
     m10.out_roles.append(0)
     m10.admit = True
     m10.out_kinds.append(7)
@@ -87508,6 +87672,7 @@ def _estimator_216() -> SchemaEstimator:
     m11.out_dtypes.append(3)
     m11.out_ranks.append(0)
     m11.out_blocks.append(-1)
+    m11.x_table = False
     m11.out_roles.append(0)
     m11.admit = True
     m11.out_kinds.append(1)
@@ -87568,6 +87733,7 @@ def _estimator_216() -> SchemaEstimator:
     m12.out_dtypes.append(3)
     m12.out_ranks.append(0)
     m12.out_blocks.append(-1)
+    m12.x_table = False
     m12.out_roles.append(0)
     m12.admit = True
     m12.out_kinds.append(1)
@@ -87725,6 +87891,7 @@ def _estimator_217() -> SchemaEstimator:
     m0.out_dtypes.append(0)
     m0.out_ranks.append(-3)
     m0.out_blocks.append(-1)
+    m0.x_table = False
     m0.out_roles.append(0)
     m0.admit = True
     m0.arrays.append(SchemaArray("x", 0, 1631, 4, 4, False, False))
@@ -87742,6 +87909,7 @@ def _estimator_217() -> SchemaEstimator:
     m1.out_dtypes.append(0)
     m1.out_ranks.append(-3)
     m1.out_blocks.append(-1)
+    m1.x_table = False
     m1.out_roles.append(0)
     m1.admit = True
     m1.arrays.append(SchemaArray("grad_out", 0, 1631, 4, 4, False, False))
@@ -87790,6 +87958,7 @@ def _estimator_217() -> SchemaEstimator:
     m2.out_dtypes.append(3)
     m2.out_ranks.append(0)
     m2.out_blocks.append(-1)
+    m2.x_table = False
     m2.out_roles.append(0)
     m2.admit = True
     m2.out_kinds.append(1)
@@ -87837,6 +88006,7 @@ def _estimator_217() -> SchemaEstimator:
     m3.out_dtypes.append(3)
     m3.out_ranks.append(0)
     m3.out_blocks.append(-1)
+    m3.x_table = False
     m3.out_roles.append(0)
     m3.admit = True
     m3.out_kinds.append(1)
@@ -87853,6 +88023,7 @@ def _estimator_217() -> SchemaEstimator:
     m4.out_dtypes.append(0)
     m4.out_ranks.append(2)
     m4.out_blocks.append(-1)
+    m4.x_table = False
     m4.out_roles.append(0)
     m4.admit = True
     m4.arrays.append(SchemaArray("X", 0, 1631, 2, 4, False, False))
@@ -87870,6 +88041,7 @@ def _estimator_217() -> SchemaEstimator:
     m5.out_dtypes.append(-1)
     m5.out_ranks.append(0)
     m5.out_blocks.append(-1)
+    m5.x_table = False
     m5.out_roles.append(0)
     m5.admit = True
     m5.arrays.append(SchemaArray("X", 0, 1631, 0, 8, False, False))
@@ -87888,6 +88060,7 @@ def _estimator_217() -> SchemaEstimator:
     m6.out_dtypes.append(-1)
     m6.out_ranks.append(0)
     m6.out_blocks.append(-1)
+    m6.x_table = False
     m6.out_roles.append(0)
     m6.admit = True
     m6.arrays.append(SchemaArray("value", 0, 4, 2, 2, False, False))
@@ -88021,6 +88194,7 @@ def _estimator_218() -> SchemaEstimator:
     m0.out_dtypes.append(0)
     m0.out_ranks.append(-3)
     m0.out_blocks.append(-1)
+    m0.x_table = False
     m0.out_roles.append(0)
     m0.admit = True
     m0.arrays.append(SchemaArray("x", 0, 1631, 4, 4, False, False))
@@ -88038,6 +88212,7 @@ def _estimator_218() -> SchemaEstimator:
     m1.out_dtypes.append(0)
     m1.out_ranks.append(-3)
     m1.out_blocks.append(-1)
+    m1.x_table = False
     m1.out_roles.append(0)
     m1.admit = True
     m1.arrays.append(SchemaArray("grad_out", 0, 1631, 4, 4, False, False))
@@ -88086,6 +88261,7 @@ def _estimator_218() -> SchemaEstimator:
     m2.out_dtypes.append(3)
     m2.out_ranks.append(0)
     m2.out_blocks.append(-1)
+    m2.x_table = False
     m2.out_roles.append(0)
     m2.admit = True
     m2.out_kinds.append(1)
@@ -88133,6 +88309,7 @@ def _estimator_218() -> SchemaEstimator:
     m3.out_dtypes.append(3)
     m3.out_ranks.append(0)
     m3.out_blocks.append(-1)
+    m3.x_table = False
     m3.out_roles.append(0)
     m3.admit = True
     m3.out_kinds.append(1)
@@ -88149,6 +88326,7 @@ def _estimator_218() -> SchemaEstimator:
     m4.out_dtypes.append(0)
     m4.out_ranks.append(2)
     m4.out_blocks.append(-1)
+    m4.x_table = False
     m4.out_roles.append(0)
     m4.admit = True
     m4.arrays.append(SchemaArray("X", 0, 1631, 2, 4, False, False))
@@ -88166,6 +88344,7 @@ def _estimator_218() -> SchemaEstimator:
     m5.out_dtypes.append(-1)
     m5.out_ranks.append(0)
     m5.out_blocks.append(-1)
+    m5.x_table = False
     m5.out_roles.append(0)
     m5.admit = True
     m5.arrays.append(SchemaArray("X", 0, 1631, 0, 8, False, False))
@@ -88290,6 +88469,7 @@ def _estimator_219() -> SchemaEstimator:
     m0.out_dtypes.append(0)
     m0.out_ranks.append(-3)
     m0.out_blocks.append(-1)
+    m0.x_table = False
     m0.out_roles.append(0)
     m0.admit = True
     m0.arrays.append(SchemaArray("x", 0, 1631, 3, 3, False, False))
@@ -88307,6 +88487,7 @@ def _estimator_219() -> SchemaEstimator:
     m1.out_dtypes.append(0)
     m1.out_ranks.append(-3)
     m1.out_blocks.append(-1)
+    m1.x_table = False
     m1.out_roles.append(0)
     m1.admit = True
     m1.arrays.append(SchemaArray("grad_out", 0, 1631, 3, 3, False, False))
@@ -88355,6 +88536,7 @@ def _estimator_219() -> SchemaEstimator:
     m2.out_dtypes.append(3)
     m2.out_ranks.append(0)
     m2.out_blocks.append(-1)
+    m2.x_table = False
     m2.out_roles.append(0)
     m2.admit = True
     m2.out_kinds.append(1)
@@ -88402,6 +88584,7 @@ def _estimator_219() -> SchemaEstimator:
     m3.out_dtypes.append(3)
     m3.out_ranks.append(0)
     m3.out_blocks.append(-1)
+    m3.x_table = False
     m3.out_roles.append(0)
     m3.admit = True
     m3.out_kinds.append(1)
@@ -88418,6 +88601,7 @@ def _estimator_219() -> SchemaEstimator:
     m4.out_dtypes.append(0)
     m4.out_ranks.append(2)
     m4.out_blocks.append(-1)
+    m4.x_table = False
     m4.out_roles.append(0)
     m4.admit = True
     m4.arrays.append(SchemaArray("X", 0, 1631, 2, 3, False, False))
@@ -88435,6 +88619,7 @@ def _estimator_219() -> SchemaEstimator:
     m5.out_dtypes.append(-1)
     m5.out_ranks.append(0)
     m5.out_blocks.append(-1)
+    m5.x_table = False
     m5.out_roles.append(0)
     m5.admit = True
     m5.arrays.append(SchemaArray("X", 0, 1631, 0, 8, False, False))
@@ -88453,6 +88638,7 @@ def _estimator_219() -> SchemaEstimator:
     m6.out_dtypes.append(-1)
     m6.out_ranks.append(0)
     m6.out_blocks.append(-1)
+    m6.x_table = False
     m6.out_roles.append(0)
     m6.admit = True
     m6.arrays.append(SchemaArray("value", 0, 4, 2, 2, False, False))
@@ -88579,6 +88765,7 @@ def _estimator_220() -> SchemaEstimator:
     m0.out_dtypes.append(0)
     m0.out_ranks.append(-3)
     m0.out_blocks.append(-1)
+    m0.x_table = False
     m0.out_roles.append(0)
     m0.admit = True
     m0.arrays.append(SchemaArray("x", 0, 1631, 3, 3, False, False))
@@ -88596,6 +88783,7 @@ def _estimator_220() -> SchemaEstimator:
     m1.out_dtypes.append(0)
     m1.out_ranks.append(-3)
     m1.out_blocks.append(-1)
+    m1.x_table = False
     m1.out_roles.append(0)
     m1.admit = True
     m1.arrays.append(SchemaArray("grad_out", 0, 1631, 3, 3, False, False))
@@ -88644,6 +88832,7 @@ def _estimator_220() -> SchemaEstimator:
     m2.out_dtypes.append(3)
     m2.out_ranks.append(0)
     m2.out_blocks.append(-1)
+    m2.x_table = False
     m2.out_roles.append(0)
     m2.admit = True
     m2.out_kinds.append(1)
@@ -88691,6 +88880,7 @@ def _estimator_220() -> SchemaEstimator:
     m3.out_dtypes.append(3)
     m3.out_ranks.append(0)
     m3.out_blocks.append(-1)
+    m3.x_table = False
     m3.out_roles.append(0)
     m3.admit = True
     m3.out_kinds.append(1)
@@ -88707,6 +88897,7 @@ def _estimator_220() -> SchemaEstimator:
     m4.out_dtypes.append(0)
     m4.out_ranks.append(2)
     m4.out_blocks.append(-1)
+    m4.x_table = False
     m4.out_roles.append(0)
     m4.admit = True
     m4.arrays.append(SchemaArray("X", 0, 1631, 2, 3, False, False))
@@ -88724,6 +88915,7 @@ def _estimator_220() -> SchemaEstimator:
     m5.out_dtypes.append(-1)
     m5.out_ranks.append(0)
     m5.out_blocks.append(-1)
+    m5.x_table = False
     m5.out_roles.append(0)
     m5.admit = True
     m5.arrays.append(SchemaArray("X", 0, 1631, 0, 8, False, False))
@@ -88859,6 +89051,7 @@ def _estimator_221() -> SchemaEstimator:
     m0.out_dtypes.append(-1)
     m0.out_ranks.append(0)
     m0.out_blocks.append(-1)
+    m0.x_table = False
     m0.out_roles.append(0)
     m0.admit = True
     m0.out_kinds.append(7)
@@ -88875,6 +89068,7 @@ def _estimator_221() -> SchemaEstimator:
     m1.out_dtypes.append(-1)
     m1.out_ranks.append(0)
     m1.out_blocks.append(-1)
+    m1.x_table = False
     m1.out_roles.append(0)
     m1.admit = True
     m1.out_kinds.append(7)
@@ -88891,6 +89085,7 @@ def _estimator_221() -> SchemaEstimator:
     m2.out_dtypes.append(0)
     m2.out_ranks.append(-3)
     m2.out_blocks.append(-1)
+    m2.x_table = False
     m2.out_roles.append(0)
     m2.admit = True
     m2.arrays.append(SchemaArray("x", 0, 1631, 2, 8, False, False))
@@ -88908,6 +89103,7 @@ def _estimator_221() -> SchemaEstimator:
     m3.out_dtypes.append(0)
     m3.out_ranks.append(-3)
     m3.out_blocks.append(-1)
+    m3.x_table = False
     m3.out_roles.append(0)
     m3.admit = True
     m3.arrays.append(SchemaArray("grad_out", 0, 1631, 1, 8, False, False))
@@ -88956,6 +89152,7 @@ def _estimator_221() -> SchemaEstimator:
     m4.out_dtypes.append(3)
     m4.out_ranks.append(0)
     m4.out_blocks.append(-1)
+    m4.x_table = False
     m4.out_roles.append(0)
     m4.admit = True
     m4.out_kinds.append(1)
@@ -89003,6 +89200,7 @@ def _estimator_221() -> SchemaEstimator:
     m5.out_dtypes.append(3)
     m5.out_ranks.append(0)
     m5.out_blocks.append(-1)
+    m5.x_table = False
     m5.out_roles.append(0)
     m5.admit = True
     m5.out_kinds.append(1)
@@ -89019,6 +89217,7 @@ def _estimator_221() -> SchemaEstimator:
     m6.out_dtypes.append(0)
     m6.out_ranks.append(2)
     m6.out_blocks.append(-1)
+    m6.x_table = False
     m6.out_roles.append(0)
     m6.admit = True
     m6.arrays.append(SchemaArray("X", 0, 1631, 2, 8, False, False))
@@ -89036,6 +89235,7 @@ def _estimator_221() -> SchemaEstimator:
     m7.out_dtypes.append(-1)
     m7.out_ranks.append(0)
     m7.out_blocks.append(-1)
+    m7.x_table = False
     m7.out_roles.append(0)
     m7.admit = True
     m7.arrays.append(SchemaArray("X", 0, 1631, 2, 8, False, False))
@@ -89054,6 +89254,7 @@ def _estimator_221() -> SchemaEstimator:
     m8.out_dtypes.append(0)
     m8.out_ranks.append(-3)
     m8.out_blocks.append(-1)
+    m8.x_table = False
     m8.out_roles.append(0)
     m8.admit = True
     m8.out_kinds.append(4)
@@ -89070,6 +89271,7 @@ def _estimator_221() -> SchemaEstimator:
     m9.out_dtypes.append(0)
     m9.out_ranks.append(-3)
     m9.out_blocks.append(-1)
+    m9.x_table = False
     m9.out_roles.append(0)
     m9.admit = True
     m9.out_kinds.append(4)
@@ -89086,6 +89288,7 @@ def _estimator_221() -> SchemaEstimator:
     m10.out_dtypes.append(0)
     m10.out_ranks.append(-3)
     m10.out_blocks.append(-1)
+    m10.x_table = False
     m10.out_roles.append(0)
     m10.admit = True
     m10.out_kinds.append(4)
@@ -89102,6 +89305,7 @@ def _estimator_221() -> SchemaEstimator:
     m11.out_dtypes.append(-1)
     m11.out_ranks.append(0)
     m11.out_blocks.append(-1)
+    m11.x_table = False
     m11.out_roles.append(0)
     m11.admit = True
     m11.arrays_named = True
@@ -89238,6 +89442,7 @@ def _estimator_222() -> SchemaEstimator:
     m0.out_dtypes.append(-1)
     m0.out_ranks.append(0)
     m0.out_blocks.append(-1)
+    m0.x_table = False
     m0.out_roles.append(0)
     m0.admit = True
     m0.out_kinds.append(7)
@@ -89254,6 +89459,7 @@ def _estimator_222() -> SchemaEstimator:
     m1.out_dtypes.append(-1)
     m1.out_ranks.append(0)
     m1.out_blocks.append(-1)
+    m1.x_table = False
     m1.out_roles.append(0)
     m1.admit = True
     m1.out_kinds.append(7)
@@ -89270,6 +89476,7 @@ def _estimator_222() -> SchemaEstimator:
     m2.out_dtypes.append(0)
     m2.out_ranks.append(-3)
     m2.out_blocks.append(-1)
+    m2.x_table = False
     m2.out_roles.append(0)
     m2.admit = True
     m2.arrays.append(SchemaArray("x", 0, 1631, 2, 8, False, False))
@@ -89287,6 +89494,7 @@ def _estimator_222() -> SchemaEstimator:
     m3.out_dtypes.append(0)
     m3.out_ranks.append(-3)
     m3.out_blocks.append(-1)
+    m3.x_table = False
     m3.out_roles.append(0)
     m3.admit = True
     m3.arrays.append(SchemaArray("grad_out", 0, 1631, 1, 8, False, False))
@@ -89335,6 +89543,7 @@ def _estimator_222() -> SchemaEstimator:
     m4.out_dtypes.append(3)
     m4.out_ranks.append(0)
     m4.out_blocks.append(-1)
+    m4.x_table = False
     m4.out_roles.append(0)
     m4.admit = True
     m4.out_kinds.append(1)
@@ -89382,6 +89591,7 @@ def _estimator_222() -> SchemaEstimator:
     m5.out_dtypes.append(3)
     m5.out_ranks.append(0)
     m5.out_blocks.append(-1)
+    m5.x_table = False
     m5.out_roles.append(0)
     m5.admit = True
     m5.out_kinds.append(1)
@@ -89398,6 +89608,7 @@ def _estimator_222() -> SchemaEstimator:
     m6.out_dtypes.append(0)
     m6.out_ranks.append(2)
     m6.out_blocks.append(-1)
+    m6.x_table = False
     m6.out_roles.append(0)
     m6.admit = True
     m6.arrays.append(SchemaArray("X", 0, 1631, 2, 8, False, False))
@@ -89415,6 +89626,7 @@ def _estimator_222() -> SchemaEstimator:
     m7.out_dtypes.append(-1)
     m7.out_ranks.append(0)
     m7.out_blocks.append(-1)
+    m7.x_table = False
     m7.out_roles.append(0)
     m7.admit = True
     m7.arrays.append(SchemaArray("X", 0, 1631, 2, 8, False, False))
@@ -89433,6 +89645,7 @@ def _estimator_222() -> SchemaEstimator:
     m8.out_dtypes.append(0)
     m8.out_ranks.append(-3)
     m8.out_blocks.append(-1)
+    m8.x_table = False
     m8.out_roles.append(0)
     m8.admit = True
     m8.out_kinds.append(4)
@@ -89449,6 +89662,7 @@ def _estimator_222() -> SchemaEstimator:
     m9.out_dtypes.append(0)
     m9.out_ranks.append(-3)
     m9.out_blocks.append(-1)
+    m9.x_table = False
     m9.out_roles.append(0)
     m9.admit = True
     m9.out_kinds.append(4)
@@ -89465,6 +89679,7 @@ def _estimator_222() -> SchemaEstimator:
     m10.out_dtypes.append(0)
     m10.out_ranks.append(-3)
     m10.out_blocks.append(-1)
+    m10.x_table = False
     m10.out_roles.append(0)
     m10.admit = True
     m10.out_kinds.append(4)
@@ -89481,6 +89696,7 @@ def _estimator_222() -> SchemaEstimator:
     m11.out_dtypes.append(-1)
     m11.out_ranks.append(0)
     m11.out_blocks.append(-1)
+    m11.x_table = False
     m11.out_roles.append(0)
     m11.admit = True
     m11.arrays_named = True
@@ -89595,6 +89811,7 @@ def _estimator_223() -> SchemaEstimator:
     m0.out_dtypes.append(-1)
     m0.out_ranks.append(0)
     m0.out_blocks.append(-1)
+    m0.x_table = False
     m0.out_roles.append(0)
     m0.admit = True
     m0.out_kinds.append(7)
@@ -89611,6 +89828,7 @@ def _estimator_223() -> SchemaEstimator:
     m1.out_dtypes.append(-1)
     m1.out_ranks.append(0)
     m1.out_blocks.append(-1)
+    m1.x_table = False
     m1.out_roles.append(0)
     m1.admit = True
     m1.out_kinds.append(7)
@@ -89627,6 +89845,7 @@ def _estimator_223() -> SchemaEstimator:
     m2.out_dtypes.append(0)
     m2.out_ranks.append(-3)
     m2.out_blocks.append(-1)
+    m2.x_table = False
     m2.out_roles.append(0)
     m2.admit = True
     m2.arrays.append(SchemaArray("x", 0, 1631, 3, 4, False, False))
@@ -89644,6 +89863,7 @@ def _estimator_223() -> SchemaEstimator:
     m3.out_dtypes.append(0)
     m3.out_ranks.append(-3)
     m3.out_blocks.append(-1)
+    m3.x_table = False
     m3.out_roles.append(0)
     m3.admit = True
     m3.arrays.append(SchemaArray("grad_out", 0, 1631, 0, 8, False, False))
@@ -89692,6 +89912,7 @@ def _estimator_223() -> SchemaEstimator:
     m4.out_dtypes.append(3)
     m4.out_ranks.append(0)
     m4.out_blocks.append(-1)
+    m4.x_table = False
     m4.out_roles.append(0)
     m4.admit = True
     m4.out_kinds.append(1)
@@ -89739,6 +89960,7 @@ def _estimator_223() -> SchemaEstimator:
     m5.out_dtypes.append(3)
     m5.out_ranks.append(0)
     m5.out_blocks.append(-1)
+    m5.x_table = False
     m5.out_roles.append(0)
     m5.admit = True
     m5.out_kinds.append(1)
@@ -89755,6 +89977,7 @@ def _estimator_223() -> SchemaEstimator:
     m6.out_dtypes.append(0)
     m6.out_ranks.append(2)
     m6.out_blocks.append(-1)
+    m6.x_table = False
     m6.out_roles.append(0)
     m6.admit = True
     m6.arrays.append(SchemaArray("X", 0, 1631, 2, 4, False, False))
@@ -89772,6 +89995,7 @@ def _estimator_223() -> SchemaEstimator:
     m7.out_dtypes.append(-1)
     m7.out_ranks.append(0)
     m7.out_blocks.append(-1)
+    m7.x_table = False
     m7.out_roles.append(0)
     m7.admit = True
     m7.arrays.append(SchemaArray("X", 0, 1631, 0, 8, False, False))
@@ -89857,6 +90081,7 @@ def _estimator_224() -> SchemaEstimator:
     m0.out_dtypes.append(0)
     m0.out_ranks.append(-3)
     m0.out_blocks.append(-1)
+    m0.x_table = False
     m0.out_roles.append(0)
     m0.admit = True
     m0.arrays.append(SchemaArray("x", 0, 1631, 4, 4, False, False))
@@ -89874,6 +90099,7 @@ def _estimator_224() -> SchemaEstimator:
     m1.out_dtypes.append(0)
     m1.out_ranks.append(-3)
     m1.out_blocks.append(-1)
+    m1.x_table = False
     m1.out_roles.append(0)
     m1.admit = True
     m1.arrays.append(SchemaArray("grad_out", 0, 1631, 4, 4, False, False))
@@ -89922,6 +90148,7 @@ def _estimator_224() -> SchemaEstimator:
     m2.out_dtypes.append(3)
     m2.out_ranks.append(0)
     m2.out_blocks.append(-1)
+    m2.x_table = False
     m2.out_roles.append(0)
     m2.admit = True
     m2.out_kinds.append(1)
@@ -89969,6 +90196,7 @@ def _estimator_224() -> SchemaEstimator:
     m3.out_dtypes.append(3)
     m3.out_ranks.append(0)
     m3.out_blocks.append(-1)
+    m3.x_table = False
     m3.out_roles.append(0)
     m3.admit = True
     m3.out_kinds.append(1)
@@ -89985,6 +90213,7 @@ def _estimator_224() -> SchemaEstimator:
     m4.out_dtypes.append(0)
     m4.out_ranks.append(2)
     m4.out_blocks.append(-1)
+    m4.x_table = False
     m4.out_roles.append(0)
     m4.admit = True
     m4.arrays.append(SchemaArray("X", 0, 1631, 2, 4, False, False))
@@ -90002,6 +90231,7 @@ def _estimator_224() -> SchemaEstimator:
     m5.out_dtypes.append(-1)
     m5.out_ranks.append(0)
     m5.out_blocks.append(-1)
+    m5.x_table = False
     m5.out_roles.append(0)
     m5.admit = True
     m5.arrays.append(SchemaArray("X", 0, 1631, 0, 8, False, False))
@@ -90079,6 +90309,7 @@ def _estimator_225() -> SchemaEstimator:
     m0.out_dtypes.append(0)
     m0.out_ranks.append(-3)
     m0.out_blocks.append(-1)
+    m0.x_table = False
     m0.out_roles.append(0)
     m0.admit = True
     m0.arrays.append(SchemaArray("x", 0, 1631, 4, 4, False, False))
@@ -90096,6 +90327,7 @@ def _estimator_225() -> SchemaEstimator:
     m1.out_dtypes.append(0)
     m1.out_ranks.append(-3)
     m1.out_blocks.append(-1)
+    m1.x_table = False
     m1.out_roles.append(0)
     m1.admit = True
     m1.arrays.append(SchemaArray("grad_out", 0, 1631, 4, 4, False, False))
@@ -90144,6 +90376,7 @@ def _estimator_225() -> SchemaEstimator:
     m2.out_dtypes.append(3)
     m2.out_ranks.append(0)
     m2.out_blocks.append(-1)
+    m2.x_table = False
     m2.out_roles.append(0)
     m2.admit = True
     m2.out_kinds.append(1)
@@ -90191,6 +90424,7 @@ def _estimator_225() -> SchemaEstimator:
     m3.out_dtypes.append(3)
     m3.out_ranks.append(0)
     m3.out_blocks.append(-1)
+    m3.x_table = False
     m3.out_roles.append(0)
     m3.admit = True
     m3.out_kinds.append(1)
@@ -90207,6 +90441,7 @@ def _estimator_225() -> SchemaEstimator:
     m4.out_dtypes.append(0)
     m4.out_ranks.append(2)
     m4.out_blocks.append(-1)
+    m4.x_table = False
     m4.out_roles.append(0)
     m4.admit = True
     m4.arrays.append(SchemaArray("X", 0, 1631, 2, 4, False, False))
@@ -90224,6 +90459,7 @@ def _estimator_225() -> SchemaEstimator:
     m5.out_dtypes.append(-1)
     m5.out_ranks.append(0)
     m5.out_blocks.append(-1)
+    m5.x_table = False
     m5.out_roles.append(0)
     m5.admit = True
     m5.arrays.append(SchemaArray("X", 0, 1631, 0, 8, False, False))
@@ -90242,6 +90478,7 @@ def _estimator_225() -> SchemaEstimator:
     m6.out_dtypes.append(-1)
     m6.out_ranks.append(0)
     m6.out_blocks.append(-1)
+    m6.x_table = False
     m6.out_roles.append(0)
     m6.admit = True
     m6.arrays.append(SchemaArray("value", 0, 4, 2, 2, False, False))
@@ -90360,6 +90597,7 @@ def _estimator_226() -> SchemaEstimator:
     m0.out_dtypes.append(-1)
     m0.out_ranks.append(0)
     m0.out_blocks.append(-1)
+    m0.x_table = False
     m0.out_roles.append(0)
     m0.admit = True
     m0.out_kinds.append(7)
@@ -90376,6 +90614,7 @@ def _estimator_226() -> SchemaEstimator:
     m1.out_dtypes.append(-1)
     m1.out_ranks.append(0)
     m1.out_blocks.append(-1)
+    m1.x_table = False
     m1.out_roles.append(0)
     m1.admit = True
     m1.out_kinds.append(7)
@@ -90392,6 +90631,7 @@ def _estimator_226() -> SchemaEstimator:
     m2.out_dtypes.append(0)
     m2.out_ranks.append(-3)
     m2.out_blocks.append(-1)
+    m2.x_table = False
     m2.out_roles.append(0)
     m2.admit = True
     m2.arrays.append(SchemaArray("x", 0, 1631, 4, 4, False, False))
@@ -90409,6 +90649,7 @@ def _estimator_226() -> SchemaEstimator:
     m3.out_dtypes.append(0)
     m3.out_ranks.append(-3)
     m3.out_blocks.append(-1)
+    m3.x_table = False
     m3.out_roles.append(0)
     m3.admit = True
     m3.arrays.append(SchemaArray("grad_out", 0, 1631, 4, 4, False, False))
@@ -90457,6 +90698,7 @@ def _estimator_226() -> SchemaEstimator:
     m4.out_dtypes.append(3)
     m4.out_ranks.append(0)
     m4.out_blocks.append(-1)
+    m4.x_table = False
     m4.out_roles.append(0)
     m4.admit = True
     m4.out_kinds.append(1)
@@ -90504,6 +90746,7 @@ def _estimator_226() -> SchemaEstimator:
     m5.out_dtypes.append(3)
     m5.out_ranks.append(0)
     m5.out_blocks.append(-1)
+    m5.x_table = False
     m5.out_roles.append(0)
     m5.admit = True
     m5.out_kinds.append(1)
@@ -90520,6 +90763,7 @@ def _estimator_226() -> SchemaEstimator:
     m6.out_dtypes.append(0)
     m6.out_ranks.append(-3)
     m6.out_blocks.append(-1)
+    m6.x_table = False
     m6.out_roles.append(0)
     m6.admit = True
     m6.out_kinds.append(4)
@@ -90536,6 +90780,7 @@ def _estimator_226() -> SchemaEstimator:
     m7.out_dtypes.append(0)
     m7.out_ranks.append(-3)
     m7.out_blocks.append(-1)
+    m7.x_table = False
     m7.out_roles.append(0)
     m7.admit = True
     m7.out_kinds.append(4)
@@ -90552,6 +90797,7 @@ def _estimator_226() -> SchemaEstimator:
     m8.out_dtypes.append(0)
     m8.out_ranks.append(-3)
     m8.out_blocks.append(-1)
+    m8.x_table = False
     m8.out_roles.append(0)
     m8.admit = True
     m8.out_kinds.append(4)
@@ -90568,6 +90814,7 @@ def _estimator_226() -> SchemaEstimator:
     m9.out_dtypes.append(-1)
     m9.out_ranks.append(0)
     m9.out_blocks.append(-1)
+    m9.x_table = False
     m9.out_roles.append(0)
     m9.admit = True
     m9.arrays_named = True
@@ -90585,6 +90832,7 @@ def _estimator_226() -> SchemaEstimator:
     m10.out_dtypes.append(0)
     m10.out_ranks.append(2)
     m10.out_blocks.append(-1)
+    m10.x_table = False
     m10.out_roles.append(0)
     m10.admit = True
     m10.arrays.append(SchemaArray("X", 0, 1631, 2, 4, False, False))
@@ -90602,6 +90850,7 @@ def _estimator_226() -> SchemaEstimator:
     m11.out_dtypes.append(-1)
     m11.out_ranks.append(0)
     m11.out_blocks.append(-1)
+    m11.x_table = False
     m11.out_roles.append(0)
     m11.admit = True
     m11.arrays.append(SchemaArray("X", 0, 1631, 0, 8, False, False))
@@ -91349,6 +91598,7 @@ def _estimator_227() -> SchemaEstimator:
     m8.out_dtypes.append(0)
     m8.out_ranks.append(1)
     m8.out_blocks.append(-1)
+    m8.x_table = False
     m8.out_roles.append(0)
     m8.out_roles.append(0)
     m8.out_roles.append(0)
@@ -91500,6 +91750,7 @@ def _estimator_227() -> SchemaEstimator:
     m9.out_dtypes.append(3)
     m9.out_ranks.append(0)
     m9.out_blocks.append(-1)
+    m9.x_table = False
     m9.out_roles.append(0)
     m9.admit = True
     m9.out_kinds.append(1)
@@ -91720,6 +91971,7 @@ def _estimator_228() -> SchemaEstimator:
     m0.out_dtypes.append(0)
     m0.out_ranks.append(2)
     m0.out_blocks.append(-1)
+    m0.x_table = False
     m0.out_roles.append(0)
     m0.admit = True
     m0.arrays.append(SchemaArray("x", 0, 1, 2, 2, False, False))
@@ -91739,6 +91991,7 @@ def _estimator_228() -> SchemaEstimator:
     m1.out_dtypes.append(0)
     m1.out_ranks.append(2)
     m1.out_blocks.append(-1)
+    m1.x_table = False
     m1.out_roles.append(0)
     m1.admit = True
     m1.arrays.append(SchemaArray("grad_out", 0, 1, 2, 2, False, False))
@@ -91756,6 +92009,7 @@ def _estimator_228() -> SchemaEstimator:
     m2.out_dtypes.append(0)
     m2.out_ranks.append(-3)
     m2.out_blocks.append(-1)
+    m2.x_table = False
     m2.out_roles.append(0)
     m2.admit = True
     m2.out_kinds.append(4)
@@ -91772,6 +92026,7 @@ def _estimator_228() -> SchemaEstimator:
     m3.out_dtypes.append(0)
     m3.out_ranks.append(-3)
     m3.out_blocks.append(-1)
+    m3.x_table = False
     m3.out_roles.append(0)
     m3.admit = True
     m3.out_kinds.append(4)
@@ -91788,6 +92043,7 @@ def _estimator_228() -> SchemaEstimator:
     m4.out_dtypes.append(0)
     m4.out_ranks.append(-3)
     m4.out_blocks.append(-1)
+    m4.x_table = False
     m4.out_roles.append(0)
     m4.admit = True
     m4.out_kinds.append(4)
@@ -91804,6 +92060,7 @@ def _estimator_228() -> SchemaEstimator:
     m5.out_dtypes.append(-1)
     m5.out_ranks.append(0)
     m5.out_blocks.append(-1)
+    m5.x_table = False
     m5.out_roles.append(0)
     m5.admit = True
     m5.arrays_named = True
@@ -91833,6 +92090,7 @@ def _estimator_228() -> SchemaEstimator:
     m6.out_dtypes.append(-1)
     m6.out_ranks.append(0)
     m6.out_blocks.append(-1)
+    m6.x_table = False
     m6.out_roles.append(0)
     m6.admit = True
     m6.out_kinds.append(8)
@@ -92041,6 +92299,7 @@ def _estimator_229() -> SchemaEstimator:
     m0.out_dtypes.append(0)
     m0.out_ranks.append(2)
     m0.out_blocks.append(-1)
+    m0.x_table = False
     m0.out_roles.append(0)
     m0.admit = True
     m0.arrays.append(SchemaArray("x", 0, 1, 2, 2, False, False))
@@ -92059,6 +92318,7 @@ def _estimator_229() -> SchemaEstimator:
     m1.out_dtypes.append(0)
     m1.out_ranks.append(2)
     m1.out_blocks.append(-1)
+    m1.x_table = False
     m1.out_roles.append(0)
     m1.admit = True
     m1.arrays.append(SchemaArray("grad_out", 0, 1, 2, 2, False, False))
@@ -92076,6 +92336,7 @@ def _estimator_229() -> SchemaEstimator:
     m2.out_dtypes.append(0)
     m2.out_ranks.append(-3)
     m2.out_blocks.append(-1)
+    m2.x_table = False
     m2.out_roles.append(0)
     m2.admit = True
     m2.out_kinds.append(4)
@@ -92092,6 +92353,7 @@ def _estimator_229() -> SchemaEstimator:
     m3.out_dtypes.append(0)
     m3.out_ranks.append(-3)
     m3.out_blocks.append(-1)
+    m3.x_table = False
     m3.out_roles.append(0)
     m3.admit = True
     m3.out_kinds.append(4)
@@ -92108,6 +92370,7 @@ def _estimator_229() -> SchemaEstimator:
     m4.out_dtypes.append(0)
     m4.out_ranks.append(-3)
     m4.out_blocks.append(-1)
+    m4.x_table = False
     m4.out_roles.append(0)
     m4.admit = True
     m4.out_kinds.append(4)
@@ -92124,6 +92387,7 @@ def _estimator_229() -> SchemaEstimator:
     m5.out_dtypes.append(-1)
     m5.out_ranks.append(0)
     m5.out_blocks.append(-1)
+    m5.x_table = False
     m5.out_roles.append(0)
     m5.admit = True
     m5.arrays_named = True
@@ -92153,6 +92417,7 @@ def _estimator_229() -> SchemaEstimator:
     m6.out_dtypes.append(-1)
     m6.out_ranks.append(0)
     m6.out_blocks.append(-1)
+    m6.x_table = False
     m6.out_roles.append(0)
     m6.admit = True
     m6.out_kinds.append(8)
@@ -92357,6 +92622,7 @@ def _estimator_230() -> SchemaEstimator:
     m1.out_dtypes.append(0)
     m1.out_ranks.append(-3)
     m1.out_blocks.append(-1)
+    m1.x_table = False
     m1.out_roles.append(0)
     m1.admit = True
     m1.arrays.append(SchemaArray("x", 0, 1629, 1, 8, False, False))
@@ -92375,6 +92641,7 @@ def _estimator_230() -> SchemaEstimator:
     m2.out_dtypes.append(-1)
     m2.out_ranks.append(0)
     m2.out_blocks.append(-1)
+    m2.x_table = False
     m2.out_roles.append(0)
     m2.admit = True
     m2.arrays_named = True
@@ -92392,6 +92659,7 @@ def _estimator_230() -> SchemaEstimator:
     m3.out_dtypes.append(-1)
     m3.out_ranks.append(0)
     m3.out_blocks.append(-1)
+    m3.x_table = False
     m3.out_roles.append(0)
     m3.admit = True
     m3.arrays.append(SchemaArray("router", 0, 1759, 0, 8, True, False))
@@ -92429,6 +92697,7 @@ def _estimator_230() -> SchemaEstimator:
     m4.out_dtypes.append(3)
     m4.out_ranks.append(0)
     m4.out_blocks.append(-1)
+    m4.x_table = False
     m4.out_roles.append(0)
     m4.admit = True
     m4.arrays.append(SchemaArray("a", 0, 1567, 0, 8, False, False))
@@ -92477,6 +92746,7 @@ def _estimator_230() -> SchemaEstimator:
     m5.out_dtypes.append(3)
     m5.out_ranks.append(0)
     m5.out_blocks.append(-1)
+    m5.x_table = False
     m5.out_roles.append(0)
     m5.admit = True
     m5.out_kinds.append(1)
@@ -92536,6 +92806,7 @@ def _estimator_230() -> SchemaEstimator:
     m6.out_dtypes.append(3)
     m6.out_ranks.append(0)
     m6.out_blocks.append(-1)
+    m6.x_table = False
     m6.out_roles.append(0)
     m6.admit = True
     m6.arrays.append(SchemaArray("dy", 0, 1629, 1, 8, True, False))
@@ -92782,6 +93053,7 @@ def _estimator_231() -> SchemaEstimator:
     m0.out_dtypes.append(3)
     m0.out_ranks.append(0)
     m0.out_blocks.append(-1)
+    m0.x_table = False
     m0.out_roles.append(0)
     m0.out_roles.append(0)
     m0.admit = True
@@ -92851,6 +93123,7 @@ def _estimator_231() -> SchemaEstimator:
     m1.out_dtypes.append(3)
     m1.out_ranks.append(0)
     m1.out_blocks.append(-1)
+    m1.x_table = False
     m1.out_roles.append(0)
     m1.out_roles.append(0)
     m1.admit = True
@@ -92877,6 +93150,7 @@ def _estimator_231() -> SchemaEstimator:
     m2.out_dtypes.append(-1)
     m2.out_ranks.append(0)
     m2.out_blocks.append(-1)
+    m2.x_table = False
     m2.out_roles.append(0)
     m2.admit = True
     m2.arrays.append(SchemaArray("weight", 0, 1567, 2, 2, False, False))
@@ -92911,6 +93185,7 @@ def _estimator_231() -> SchemaEstimator:
     m3.out_dtypes.append(3)
     m3.out_ranks.append(0)
     m3.out_blocks.append(-1)
+    m3.x_table = False
     m3.out_roles.append(0)
     m3.admit = True
     m3.arrays.append(SchemaArray("a", 0, 1567, 0, 8, False, False))
@@ -93522,6 +93797,7 @@ def _estimator_238() -> SchemaEstimator:
     m3.out_dtypes.append(3)
     m3.out_ranks.append(0)
     m3.out_blocks.append(-1)
+    m3.x_table = False
     m3.out_roles.append(0)
     m3.admit = True
     m3.arrays.append(SchemaArray("a", 0, 1567, 0, 8, False, False))
@@ -93570,6 +93846,7 @@ def _estimator_238() -> SchemaEstimator:
     m4.out_dtypes.append(3)
     m4.out_ranks.append(0)
     m4.out_blocks.append(-1)
+    m4.x_table = False
     m4.out_roles.append(0)
     m4.admit = True
     m4.out_kinds.append(1)
@@ -93615,6 +93892,7 @@ def _estimator_238() -> SchemaEstimator:
     m5.out_dtypes.append(3)
     m5.out_ranks.append(0)
     m5.out_blocks.append(-1)
+    m5.x_table = False
     m5.out_roles.append(0)
     m5.admit = True
     m5.arrays.append(SchemaArray("dy", 0, 1567, 1, 8, True, False))
@@ -93917,6 +94195,7 @@ def _estimator_239() -> SchemaEstimator:
     m0.out_dtypes.append(-1)
     m0.out_ranks.append(0)
     m0.out_blocks.append(-1)
+    m0.x_table = False
     m0.out_roles.append(0)
     m0.admit = True
     m0.arrays.append(SchemaArray("params", 2, 223, 0, 8, False, True))
@@ -93945,6 +94224,7 @@ def _estimator_239() -> SchemaEstimator:
     m1.out_dtypes.append(1)
     m1.out_ranks.append(0)
     m1.out_blocks.append(-1)
+    m1.x_table = False
     m1.out_roles.append(0)
     m1.admit = True
     m1.arrays.append(SchemaArray("params", 2, 1, 0, 8, False, True))
@@ -93986,6 +94266,7 @@ def _estimator_239() -> SchemaEstimator:
     m2.out_dtypes.append(1)
     m2.out_ranks.append(0)
     m2.out_blocks.append(-1)
+    m2.x_table = False
     m2.out_roles.append(0)
     m2.admit = True
     m2.arrays.append(SchemaArray("params", 2, 1, 0, 8, False, True))
@@ -94004,6 +94285,7 @@ def _estimator_239() -> SchemaEstimator:
     m3.out_dtypes.append(-1)
     m3.out_ranks.append(0)
     m3.out_blocks.append(-1)
+    m3.x_table = False
     m3.out_roles.append(0)
     m3.admit = True
     m3.arrays.append(SchemaArray("grads", 2, 1, 0, 8, False, True))
@@ -94021,6 +94303,7 @@ def _estimator_239() -> SchemaEstimator:
     m4.out_dtypes.append(1)
     m4.out_ranks.append(-3)
     m4.out_blocks.append(-1)
+    m4.x_table = False
     m4.out_roles.append(0)
     m4.admit = True
     m4.out_kinds.append(4)
@@ -94048,6 +94331,7 @@ def _estimator_239() -> SchemaEstimator:
     m5.out_dtypes.append(-1)
     m5.out_ranks.append(0)
     m5.out_blocks.append(-1)
+    m5.x_table = False
     m5.out_roles.append(0)
     m5.admit = True
     m5.arrays_named = True
@@ -94066,6 +94350,7 @@ def _estimator_239() -> SchemaEstimator:
     m6.out_ranks.append(0)
     m6.out_blocks.append(-1)
     m6.out_text_bool = 1
+    m6.x_table = False
     m6.out_roles.append(0)
     m6.admit = True
     m6.out_kinds.append(4)
@@ -94082,6 +94367,7 @@ def _estimator_239() -> SchemaEstimator:
     m7.out_dtypes.append(-1)
     m7.out_ranks.append(0)
     m7.out_blocks.append(-1)
+    m7.x_table = False
     m7.out_roles.append(0)
     m7.admit = True
     m7.arrays.append(SchemaArray("params", 2, 1, 0, 8, False, True))
@@ -94099,6 +94385,7 @@ def _estimator_239() -> SchemaEstimator:
     m8.out_dtypes.append(-1)
     m8.out_ranks.append(0)
     m8.out_blocks.append(-1)
+    m8.x_table = False
     m8.out_roles.append(0)
     m8.admit = True
     m8.arrays.append(SchemaArray("params", 2, 1, 0, 8, False, True))
@@ -94116,6 +94403,7 @@ def _estimator_239() -> SchemaEstimator:
     m9.out_dtypes.append(-1)
     m9.out_ranks.append(0)
     m9.out_blocks.append(-1)
+    m9.x_table = False
     m9.out_roles.append(0)
     m9.admit = True
     m9.arrays.append(SchemaArray("grads", 0, 1, 0, 8, False, True))
@@ -94133,6 +94421,7 @@ def _estimator_239() -> SchemaEstimator:
     m10.out_dtypes.append(-1)
     m10.out_ranks.append(0)
     m10.out_blocks.append(-1)
+    m10.x_table = False
     m10.out_roles.append(0)
     m10.admit = True
     m10.arrays.append(SchemaArray("grads", 2, 1, 0, 8, False, True))
@@ -94161,6 +94450,7 @@ def _estimator_239() -> SchemaEstimator:
     m11.out_dtypes.append(1)
     m11.out_ranks.append(0)
     m11.out_blocks.append(-1)
+    m11.x_table = False
     m11.out_roles.append(0)
     m11.admit = True
     m11.arrays.append(SchemaArray("params", 2, 1, 0, 8, False, True))
@@ -94191,6 +94481,7 @@ def _estimator_239() -> SchemaEstimator:
     m12.out_dtypes.append(-1)
     m12.out_ranks.append(0)
     m12.out_blocks.append(-1)
+    m12.x_table = False
     m12.out_roles.append(0)
     m12.admit = True
     m12.out_kinds.append(8)
@@ -94223,6 +94514,7 @@ def _estimator_239() -> SchemaEstimator:
     m13.out_dtypes.append(-1)
     m13.out_ranks.append(0)
     m13.out_blocks.append(-1)
+    m13.x_table = False
     m13.out_roles.append(0)
     m13.admit = True
     m13.out_kinds.append(8)
@@ -94251,6 +94543,7 @@ def _estimator_239() -> SchemaEstimator:
     m14.out_dtypes.append(-1)
     m14.out_ranks.append(0)
     m14.out_blocks.append(-1)
+    m14.x_table = False
     m14.out_roles.append(0)
     m14.admit = True
     m14.out_kinds.append(8)
@@ -94278,6 +94571,7 @@ def _estimator_239() -> SchemaEstimator:
     m15.out_dtypes.append(-1)
     m15.out_ranks.append(0)
     m15.out_blocks.append(-1)
+    m15.x_table = False
     m15.out_roles.append(0)
     m15.admit = True
     m15.arrays.append(SchemaArray("value", 0, 1, 1, 1, False, False))
@@ -94306,6 +94600,7 @@ def _estimator_239() -> SchemaEstimator:
     m16.out_dtypes.append(-1)
     m16.out_ranks.append(0)
     m16.out_blocks.append(-1)
+    m16.x_table = False
     m16.out_roles.append(0)
     m16.admit = True
     m16.arrays.append(SchemaArray("value", 0, 1, 1, 1, False, False))
@@ -94351,6 +94646,7 @@ def _estimator_239() -> SchemaEstimator:
     m17.out_dtypes.append(3)
     m17.out_ranks.append(0)
     m17.out_blocks.append(-1)
+    m17.x_table = False
     m17.out_roles.append(0)
     m17.admit = True
     m17.out_kinds.append(1)
@@ -94388,6 +94684,7 @@ def _estimator_239() -> SchemaEstimator:
     m18.out_dtypes.append(1)
     m18.out_ranks.append(0)
     m18.out_blocks.append(-1)
+    m18.x_table = False
     m18.out_roles.append(0)
     m18.admit = True
     m18.arrays.append(SchemaArray("params", 2, 1, 0, 8, False, True))
@@ -94469,6 +94766,7 @@ def _estimator_239() -> SchemaEstimator:
     m19.out_dtypes.append(-1)
     m19.out_ranks.append(0)
     m19.out_blocks.append(-1)
+    m19.x_table = False
     m19.out_roles.append(0)
     m19.admit = True
     m19.arrays.append(SchemaArray("params", 2, 1, 0, 8, False, True))
@@ -94486,6 +94784,7 @@ def _estimator_239() -> SchemaEstimator:
     m20.out_dtypes.append(3)
     m20.out_ranks.append(0)
     m20.out_blocks.append(-1)
+    m20.x_table = False
     m20.out_roles.append(0)
     m20.admit = True
     m20.out_kinds.append(4)
@@ -94833,6 +95132,7 @@ def _estimator_240() -> SchemaEstimator:
     m0.out_dtypes.append(-1)
     m0.out_ranks.append(0)
     m0.out_blocks.append(-1)
+    m0.x_table = False
     m0.out_roles.append(0)
     m0.admit = True
     m0.arrays.append(SchemaArray("params", 2, 223, 0, 8, False, True))
@@ -94861,6 +95161,7 @@ def _estimator_240() -> SchemaEstimator:
     m1.out_dtypes.append(1)
     m1.out_ranks.append(0)
     m1.out_blocks.append(-1)
+    m1.x_table = False
     m1.out_roles.append(0)
     m1.admit = True
     m1.arrays.append(SchemaArray("params", 2, 1, 0, 8, False, True))
@@ -94902,6 +95203,7 @@ def _estimator_240() -> SchemaEstimator:
     m2.out_dtypes.append(1)
     m2.out_ranks.append(0)
     m2.out_blocks.append(-1)
+    m2.x_table = False
     m2.out_roles.append(0)
     m2.admit = True
     m2.arrays.append(SchemaArray("params", 2, 1, 0, 8, False, True))
@@ -94920,6 +95222,7 @@ def _estimator_240() -> SchemaEstimator:
     m3.out_dtypes.append(-1)
     m3.out_ranks.append(0)
     m3.out_blocks.append(-1)
+    m3.x_table = False
     m3.out_roles.append(0)
     m3.admit = True
     m3.arrays.append(SchemaArray("grads", 2, 1, 0, 8, False, True))
@@ -94937,6 +95240,7 @@ def _estimator_240() -> SchemaEstimator:
     m4.out_dtypes.append(1)
     m4.out_ranks.append(-3)
     m4.out_blocks.append(-1)
+    m4.x_table = False
     m4.out_roles.append(0)
     m4.admit = True
     m4.out_kinds.append(4)
@@ -94964,6 +95268,7 @@ def _estimator_240() -> SchemaEstimator:
     m5.out_dtypes.append(-1)
     m5.out_ranks.append(0)
     m5.out_blocks.append(-1)
+    m5.x_table = False
     m5.out_roles.append(0)
     m5.admit = True
     m5.arrays_named = True
@@ -94982,6 +95287,7 @@ def _estimator_240() -> SchemaEstimator:
     m6.out_ranks.append(0)
     m6.out_blocks.append(-1)
     m6.out_text_bool = 1
+    m6.x_table = False
     m6.out_roles.append(0)
     m6.admit = True
     m6.out_kinds.append(4)
@@ -94998,6 +95304,7 @@ def _estimator_240() -> SchemaEstimator:
     m7.out_dtypes.append(-1)
     m7.out_ranks.append(0)
     m7.out_blocks.append(-1)
+    m7.x_table = False
     m7.out_roles.append(0)
     m7.admit = True
     m7.arrays.append(SchemaArray("params", 2, 1, 0, 8, False, True))
@@ -95015,6 +95322,7 @@ def _estimator_240() -> SchemaEstimator:
     m8.out_dtypes.append(-1)
     m8.out_ranks.append(0)
     m8.out_blocks.append(-1)
+    m8.x_table = False
     m8.out_roles.append(0)
     m8.admit = True
     m8.arrays.append(SchemaArray("params", 2, 1, 0, 8, False, True))
@@ -95032,6 +95340,7 @@ def _estimator_240() -> SchemaEstimator:
     m9.out_dtypes.append(-1)
     m9.out_ranks.append(0)
     m9.out_blocks.append(-1)
+    m9.x_table = False
     m9.out_roles.append(0)
     m9.admit = True
     m9.arrays.append(SchemaArray("grads", 0, 1, 0, 8, False, True))
@@ -95049,6 +95358,7 @@ def _estimator_240() -> SchemaEstimator:
     m10.out_dtypes.append(-1)
     m10.out_ranks.append(0)
     m10.out_blocks.append(-1)
+    m10.x_table = False
     m10.out_roles.append(0)
     m10.admit = True
     m10.arrays.append(SchemaArray("grads", 2, 1, 0, 8, False, True))
@@ -95077,6 +95387,7 @@ def _estimator_240() -> SchemaEstimator:
     m11.out_dtypes.append(1)
     m11.out_ranks.append(0)
     m11.out_blocks.append(-1)
+    m11.x_table = False
     m11.out_roles.append(0)
     m11.admit = True
     m11.arrays.append(SchemaArray("params", 2, 1, 0, 8, False, True))
@@ -95107,6 +95418,7 @@ def _estimator_240() -> SchemaEstimator:
     m12.out_dtypes.append(-1)
     m12.out_ranks.append(0)
     m12.out_blocks.append(-1)
+    m12.x_table = False
     m12.out_roles.append(0)
     m12.admit = True
     m12.out_kinds.append(8)
@@ -95139,6 +95451,7 @@ def _estimator_240() -> SchemaEstimator:
     m13.out_dtypes.append(-1)
     m13.out_ranks.append(0)
     m13.out_blocks.append(-1)
+    m13.x_table = False
     m13.out_roles.append(0)
     m13.admit = True
     m13.out_kinds.append(8)
@@ -95167,6 +95480,7 @@ def _estimator_240() -> SchemaEstimator:
     m14.out_dtypes.append(-1)
     m14.out_ranks.append(0)
     m14.out_blocks.append(-1)
+    m14.x_table = False
     m14.out_roles.append(0)
     m14.admit = True
     m14.out_kinds.append(8)
@@ -95194,6 +95508,7 @@ def _estimator_240() -> SchemaEstimator:
     m15.out_dtypes.append(-1)
     m15.out_ranks.append(0)
     m15.out_blocks.append(-1)
+    m15.x_table = False
     m15.out_roles.append(0)
     m15.admit = True
     m15.arrays.append(SchemaArray("value", 0, 1, 1, 1, False, False))
@@ -95222,6 +95537,7 @@ def _estimator_240() -> SchemaEstimator:
     m16.out_dtypes.append(-1)
     m16.out_ranks.append(0)
     m16.out_blocks.append(-1)
+    m16.x_table = False
     m16.out_roles.append(0)
     m16.admit = True
     m16.arrays.append(SchemaArray("value", 0, 1, 1, 1, False, False))
@@ -95267,6 +95583,7 @@ def _estimator_240() -> SchemaEstimator:
     m17.out_dtypes.append(3)
     m17.out_ranks.append(0)
     m17.out_blocks.append(-1)
+    m17.x_table = False
     m17.out_roles.append(0)
     m17.admit = True
     m17.out_kinds.append(1)
@@ -95304,6 +95621,7 @@ def _estimator_240() -> SchemaEstimator:
     m18.out_dtypes.append(1)
     m18.out_ranks.append(0)
     m18.out_blocks.append(-1)
+    m18.x_table = False
     m18.out_roles.append(0)
     m18.admit = True
     m18.arrays.append(SchemaArray("params", 2, 1, 0, 8, False, True))
@@ -95385,6 +95703,7 @@ def _estimator_240() -> SchemaEstimator:
     m19.out_dtypes.append(-1)
     m19.out_ranks.append(0)
     m19.out_blocks.append(-1)
+    m19.x_table = False
     m19.out_roles.append(0)
     m19.admit = True
     m19.arrays.append(SchemaArray("params", 2, 1, 0, 8, False, True))
@@ -95402,6 +95721,7 @@ def _estimator_240() -> SchemaEstimator:
     m20.out_dtypes.append(3)
     m20.out_ranks.append(0)
     m20.out_blocks.append(-1)
+    m20.x_table = False
     m20.out_roles.append(0)
     m20.admit = True
     m20.out_kinds.append(4)
@@ -95746,6 +96066,7 @@ def _estimator_241() -> SchemaEstimator:
     m0.out_dtypes.append(-1)
     m0.out_ranks.append(0)
     m0.out_blocks.append(-1)
+    m0.x_table = False
     m0.out_roles.append(0)
     m0.admit = True
     m0.arrays.append(SchemaArray("params", 2, 223, 0, 8, False, True))
@@ -95774,6 +96095,7 @@ def _estimator_241() -> SchemaEstimator:
     m1.out_dtypes.append(1)
     m1.out_ranks.append(0)
     m1.out_blocks.append(-1)
+    m1.x_table = False
     m1.out_roles.append(0)
     m1.admit = True
     m1.arrays.append(SchemaArray("params", 2, 1, 0, 8, False, True))
@@ -95815,6 +96137,7 @@ def _estimator_241() -> SchemaEstimator:
     m2.out_dtypes.append(1)
     m2.out_ranks.append(0)
     m2.out_blocks.append(-1)
+    m2.x_table = False
     m2.out_roles.append(0)
     m2.admit = True
     m2.arrays.append(SchemaArray("params", 2, 1, 0, 8, False, True))
@@ -95833,6 +96156,7 @@ def _estimator_241() -> SchemaEstimator:
     m3.out_dtypes.append(-1)
     m3.out_ranks.append(0)
     m3.out_blocks.append(-1)
+    m3.x_table = False
     m3.out_roles.append(0)
     m3.admit = True
     m3.arrays.append(SchemaArray("grads", 2, 1, 0, 8, False, True))
@@ -95850,6 +96174,7 @@ def _estimator_241() -> SchemaEstimator:
     m4.out_dtypes.append(1)
     m4.out_ranks.append(-3)
     m4.out_blocks.append(-1)
+    m4.x_table = False
     m4.out_roles.append(0)
     m4.admit = True
     m4.out_kinds.append(4)
@@ -95877,6 +96202,7 @@ def _estimator_241() -> SchemaEstimator:
     m5.out_dtypes.append(-1)
     m5.out_ranks.append(0)
     m5.out_blocks.append(-1)
+    m5.x_table = False
     m5.out_roles.append(0)
     m5.admit = True
     m5.arrays_named = True
@@ -95895,6 +96221,7 @@ def _estimator_241() -> SchemaEstimator:
     m6.out_ranks.append(0)
     m6.out_blocks.append(-1)
     m6.out_text_bool = 1
+    m6.x_table = False
     m6.out_roles.append(0)
     m6.admit = True
     m6.out_kinds.append(4)
@@ -95911,6 +96238,7 @@ def _estimator_241() -> SchemaEstimator:
     m7.out_dtypes.append(-1)
     m7.out_ranks.append(0)
     m7.out_blocks.append(-1)
+    m7.x_table = False
     m7.out_roles.append(0)
     m7.admit = True
     m7.arrays.append(SchemaArray("params", 2, 1, 0, 8, False, True))
@@ -95928,6 +96256,7 @@ def _estimator_241() -> SchemaEstimator:
     m8.out_dtypes.append(-1)
     m8.out_ranks.append(0)
     m8.out_blocks.append(-1)
+    m8.x_table = False
     m8.out_roles.append(0)
     m8.admit = True
     m8.arrays.append(SchemaArray("params", 2, 1, 0, 8, False, True))
@@ -95945,6 +96274,7 @@ def _estimator_241() -> SchemaEstimator:
     m9.out_dtypes.append(-1)
     m9.out_ranks.append(0)
     m9.out_blocks.append(-1)
+    m9.x_table = False
     m9.out_roles.append(0)
     m9.admit = True
     m9.arrays.append(SchemaArray("grads", 0, 1, 0, 8, False, True))
@@ -95962,6 +96292,7 @@ def _estimator_241() -> SchemaEstimator:
     m10.out_dtypes.append(-1)
     m10.out_ranks.append(0)
     m10.out_blocks.append(-1)
+    m10.x_table = False
     m10.out_roles.append(0)
     m10.admit = True
     m10.arrays.append(SchemaArray("grads", 2, 1, 0, 8, False, True))
@@ -95990,6 +96321,7 @@ def _estimator_241() -> SchemaEstimator:
     m11.out_dtypes.append(1)
     m11.out_ranks.append(0)
     m11.out_blocks.append(-1)
+    m11.x_table = False
     m11.out_roles.append(0)
     m11.admit = True
     m11.arrays.append(SchemaArray("params", 2, 1, 0, 8, False, True))
@@ -96020,6 +96352,7 @@ def _estimator_241() -> SchemaEstimator:
     m12.out_dtypes.append(-1)
     m12.out_ranks.append(0)
     m12.out_blocks.append(-1)
+    m12.x_table = False
     m12.out_roles.append(0)
     m12.admit = True
     m12.out_kinds.append(8)
@@ -96052,6 +96385,7 @@ def _estimator_241() -> SchemaEstimator:
     m13.out_dtypes.append(-1)
     m13.out_ranks.append(0)
     m13.out_blocks.append(-1)
+    m13.x_table = False
     m13.out_roles.append(0)
     m13.admit = True
     m13.out_kinds.append(8)
@@ -96080,6 +96414,7 @@ def _estimator_241() -> SchemaEstimator:
     m14.out_dtypes.append(-1)
     m14.out_ranks.append(0)
     m14.out_blocks.append(-1)
+    m14.x_table = False
     m14.out_roles.append(0)
     m14.admit = True
     m14.out_kinds.append(8)
@@ -96107,6 +96442,7 @@ def _estimator_241() -> SchemaEstimator:
     m15.out_dtypes.append(-1)
     m15.out_ranks.append(0)
     m15.out_blocks.append(-1)
+    m15.x_table = False
     m15.out_roles.append(0)
     m15.admit = True
     m15.arrays.append(SchemaArray("value", 0, 1, 1, 1, False, False))
@@ -96135,6 +96471,7 @@ def _estimator_241() -> SchemaEstimator:
     m16.out_dtypes.append(-1)
     m16.out_ranks.append(0)
     m16.out_blocks.append(-1)
+    m16.x_table = False
     m16.out_roles.append(0)
     m16.admit = True
     m16.arrays.append(SchemaArray("value", 0, 1, 1, 1, False, False))
@@ -96180,6 +96517,7 @@ def _estimator_241() -> SchemaEstimator:
     m17.out_dtypes.append(3)
     m17.out_ranks.append(0)
     m17.out_blocks.append(-1)
+    m17.x_table = False
     m17.out_roles.append(0)
     m17.admit = True
     m17.out_kinds.append(1)
@@ -96217,6 +96555,7 @@ def _estimator_241() -> SchemaEstimator:
     m18.out_dtypes.append(1)
     m18.out_ranks.append(0)
     m18.out_blocks.append(-1)
+    m18.x_table = False
     m18.out_roles.append(0)
     m18.admit = True
     m18.arrays.append(SchemaArray("params", 2, 1, 0, 8, False, True))
@@ -96298,6 +96637,7 @@ def _estimator_241() -> SchemaEstimator:
     m19.out_dtypes.append(-1)
     m19.out_ranks.append(0)
     m19.out_blocks.append(-1)
+    m19.x_table = False
     m19.out_roles.append(0)
     m19.admit = True
     m19.arrays.append(SchemaArray("params", 2, 1, 0, 8, False, True))
@@ -96315,6 +96655,7 @@ def _estimator_241() -> SchemaEstimator:
     m20.out_dtypes.append(3)
     m20.out_ranks.append(0)
     m20.out_blocks.append(-1)
+    m20.x_table = False
     m20.out_roles.append(0)
     m20.admit = True
     m20.out_kinds.append(4)
@@ -96516,6 +96857,7 @@ def _estimator_242() -> SchemaEstimator:
     m0.out_dtypes.append(-1)
     m0.out_ranks.append(0)
     m0.out_blocks.append(-1)
+    m0.x_table = False
     m0.out_roles.append(0)
     m0.admit = True
     m0.arrays.append(SchemaArray("params", 2, 1, 0, 8, False, True))
@@ -96533,6 +96875,7 @@ def _estimator_242() -> SchemaEstimator:
     m1.out_dtypes.append(-1)
     m1.out_ranks.append(0)
     m1.out_blocks.append(-1)
+    m1.x_table = False
     m1.out_roles.append(0)
     m1.admit = True
     m1.arrays.append(SchemaArray("params", 2, 1, 0, 8, False, True))
@@ -96552,6 +96895,7 @@ def _estimator_242() -> SchemaEstimator:
     m2.out_dtypes.append(1)
     m2.out_ranks.append(-3)
     m2.out_blocks.append(-1)
+    m2.x_table = False
     m2.out_roles.append(0)
     m2.admit = True
     m2.out_kinds.append(4)
@@ -96579,6 +96923,7 @@ def _estimator_242() -> SchemaEstimator:
     m3.out_dtypes.append(-1)
     m3.out_ranks.append(0)
     m3.out_blocks.append(-1)
+    m3.x_table = False
     m3.out_roles.append(0)
     m3.admit = True
     m3.arrays_named = True
@@ -96608,6 +96953,7 @@ def _estimator_242() -> SchemaEstimator:
     m4.out_dtypes.append(-1)
     m4.out_ranks.append(0)
     m4.out_blocks.append(-1)
+    m4.x_table = False
     m4.out_roles.append(0)
     m4.admit = True
     m4.out_kinds.append(8)
@@ -96641,6 +96987,7 @@ def _estimator_242() -> SchemaEstimator:
     m5.out_dtypes.append(-1)
     m5.out_ranks.append(0)
     m5.out_blocks.append(-1)
+    m5.x_table = False
     m5.out_roles.append(0)
     m5.admit = True
     m5.out_kinds.append(8)
@@ -96669,6 +97016,7 @@ def _estimator_242() -> SchemaEstimator:
     m6.out_dtypes.append(-1)
     m6.out_ranks.append(0)
     m6.out_blocks.append(-1)
+    m6.x_table = False
     m6.out_roles.append(0)
     m6.admit = True
     m6.out_kinds.append(8)
@@ -96696,6 +97044,7 @@ def _estimator_242() -> SchemaEstimator:
     m7.out_dtypes.append(-1)
     m7.out_ranks.append(0)
     m7.out_blocks.append(-1)
+    m7.x_table = False
     m7.out_roles.append(0)
     m7.admit = True
     m7.arrays_named = True
@@ -96734,6 +97083,7 @@ def _estimator_242() -> SchemaEstimator:
     m8.out_dtypes.append(-1)
     m8.out_ranks.append(0)
     m8.out_blocks.append(-1)
+    m8.x_table = False
     m8.out_roles.append(0)
     m8.admit = True
     m8.arrays.append(SchemaArray("params", 2, 1, 0, 8, False, True))
@@ -96815,6 +97165,7 @@ def _estimator_242() -> SchemaEstimator:
     m9.out_dtypes.append(-1)
     m9.out_ranks.append(0)
     m9.out_blocks.append(-1)
+    m9.x_table = False
     m9.out_roles.append(0)
     m9.admit = True
     m9.arrays.append(SchemaArray("params", 2, 1, 0, 8, False, True))
@@ -96832,6 +97183,7 @@ def _estimator_242() -> SchemaEstimator:
     m10.out_dtypes.append(3)
     m10.out_ranks.append(0)
     m10.out_blocks.append(-1)
+    m10.x_table = False
     m10.out_roles.append(0)
     m10.admit = True
     m10.out_kinds.append(4)
@@ -96988,6 +97340,7 @@ def _estimator_243() -> SchemaEstimator:
     m0.out_dtypes.append(-1)
     m0.out_ranks.append(0)
     m0.out_blocks.append(-1)
+    m0.x_table = False
     m0.out_roles.append(0)
     m0.admit = True
     m0.arrays.append(SchemaArray("params", 2, 1, 0, 8, False, True))
@@ -97005,6 +97358,7 @@ def _estimator_243() -> SchemaEstimator:
     m1.out_dtypes.append(-1)
     m1.out_ranks.append(0)
     m1.out_blocks.append(-1)
+    m1.x_table = False
     m1.out_roles.append(0)
     m1.admit = True
     m1.arrays.append(SchemaArray("params", 2, 1, 0, 8, False, True))
@@ -97024,6 +97378,7 @@ def _estimator_243() -> SchemaEstimator:
     m2.out_dtypes.append(1)
     m2.out_ranks.append(-3)
     m2.out_blocks.append(-1)
+    m2.x_table = False
     m2.out_roles.append(0)
     m2.admit = True
     m2.out_kinds.append(4)
@@ -97051,6 +97406,7 @@ def _estimator_243() -> SchemaEstimator:
     m3.out_dtypes.append(-1)
     m3.out_ranks.append(0)
     m3.out_blocks.append(-1)
+    m3.x_table = False
     m3.out_roles.append(0)
     m3.admit = True
     m3.arrays_named = True
@@ -97080,6 +97436,7 @@ def _estimator_243() -> SchemaEstimator:
     m4.out_dtypes.append(-1)
     m4.out_ranks.append(0)
     m4.out_blocks.append(-1)
+    m4.x_table = False
     m4.out_roles.append(0)
     m4.admit = True
     m4.out_kinds.append(8)
@@ -97113,6 +97470,7 @@ def _estimator_243() -> SchemaEstimator:
     m5.out_dtypes.append(-1)
     m5.out_ranks.append(0)
     m5.out_blocks.append(-1)
+    m5.x_table = False
     m5.out_roles.append(0)
     m5.admit = True
     m5.out_kinds.append(8)
@@ -97141,6 +97499,7 @@ def _estimator_243() -> SchemaEstimator:
     m6.out_dtypes.append(-1)
     m6.out_ranks.append(0)
     m6.out_blocks.append(-1)
+    m6.x_table = False
     m6.out_roles.append(0)
     m6.admit = True
     m6.out_kinds.append(8)
@@ -97168,6 +97527,7 @@ def _estimator_243() -> SchemaEstimator:
     m7.out_dtypes.append(-1)
     m7.out_ranks.append(0)
     m7.out_blocks.append(-1)
+    m7.x_table = False
     m7.out_roles.append(0)
     m7.admit = True
     m7.arrays_named = True
@@ -97206,6 +97566,7 @@ def _estimator_243() -> SchemaEstimator:
     m8.out_dtypes.append(-1)
     m8.out_ranks.append(0)
     m8.out_blocks.append(-1)
+    m8.x_table = False
     m8.out_roles.append(0)
     m8.admit = True
     m8.arrays.append(SchemaArray("params", 2, 1, 0, 8, False, True))
@@ -97287,6 +97648,7 @@ def _estimator_243() -> SchemaEstimator:
     m9.out_dtypes.append(-1)
     m9.out_ranks.append(0)
     m9.out_blocks.append(-1)
+    m9.x_table = False
     m9.out_roles.append(0)
     m9.admit = True
     m9.arrays.append(SchemaArray("params", 2, 1, 0, 8, False, True))
@@ -97304,6 +97666,7 @@ def _estimator_243() -> SchemaEstimator:
     m10.out_dtypes.append(3)
     m10.out_ranks.append(0)
     m10.out_blocks.append(-1)
+    m10.x_table = False
     m10.out_roles.append(0)
     m10.admit = True
     m10.out_kinds.append(4)
@@ -97435,6 +97798,7 @@ def _estimator_244() -> SchemaEstimator:
     m0.out_dtypes.append(-1)
     m0.out_ranks.append(0)
     m0.out_blocks.append(-1)
+    m0.x_table = False
     m0.out_roles.append(0)
     m0.admit = True
     m0.arrays.append(SchemaArray("params", 2, 1, 0, 8, False, True))
@@ -97452,6 +97816,7 @@ def _estimator_244() -> SchemaEstimator:
     m1.out_dtypes.append(-1)
     m1.out_ranks.append(0)
     m1.out_blocks.append(-1)
+    m1.x_table = False
     m1.out_roles.append(0)
     m1.admit = True
     m1.arrays.append(SchemaArray("params", 2, 1, 0, 8, False, True))
@@ -97471,6 +97836,7 @@ def _estimator_244() -> SchemaEstimator:
     m2.out_dtypes.append(1)
     m2.out_ranks.append(-3)
     m2.out_blocks.append(-1)
+    m2.x_table = False
     m2.out_roles.append(0)
     m2.admit = True
     m2.out_kinds.append(4)
@@ -97498,6 +97864,7 @@ def _estimator_244() -> SchemaEstimator:
     m3.out_dtypes.append(-1)
     m3.out_ranks.append(0)
     m3.out_blocks.append(-1)
+    m3.x_table = False
     m3.out_roles.append(0)
     m3.admit = True
     m3.arrays_named = True
@@ -97527,6 +97894,7 @@ def _estimator_244() -> SchemaEstimator:
     m4.out_dtypes.append(-1)
     m4.out_ranks.append(0)
     m4.out_blocks.append(-1)
+    m4.x_table = False
     m4.out_roles.append(0)
     m4.admit = True
     m4.out_kinds.append(8)
@@ -97560,6 +97928,7 @@ def _estimator_244() -> SchemaEstimator:
     m5.out_dtypes.append(-1)
     m5.out_ranks.append(0)
     m5.out_blocks.append(-1)
+    m5.x_table = False
     m5.out_roles.append(0)
     m5.admit = True
     m5.out_kinds.append(8)
@@ -97588,6 +97957,7 @@ def _estimator_244() -> SchemaEstimator:
     m6.out_dtypes.append(-1)
     m6.out_ranks.append(0)
     m6.out_blocks.append(-1)
+    m6.x_table = False
     m6.out_roles.append(0)
     m6.admit = True
     m6.out_kinds.append(8)
@@ -97615,6 +97985,7 @@ def _estimator_244() -> SchemaEstimator:
     m7.out_dtypes.append(-1)
     m7.out_ranks.append(0)
     m7.out_blocks.append(-1)
+    m7.x_table = False
     m7.out_roles.append(0)
     m7.admit = True
     m7.arrays_named = True
@@ -97653,6 +98024,7 @@ def _estimator_244() -> SchemaEstimator:
     m8.out_dtypes.append(-1)
     m8.out_ranks.append(0)
     m8.out_blocks.append(-1)
+    m8.x_table = False
     m8.out_roles.append(0)
     m8.admit = True
     m8.arrays.append(SchemaArray("params", 2, 1, 0, 8, False, True))
@@ -97734,6 +98106,7 @@ def _estimator_244() -> SchemaEstimator:
     m9.out_dtypes.append(-1)
     m9.out_ranks.append(0)
     m9.out_blocks.append(-1)
+    m9.x_table = False
     m9.out_roles.append(0)
     m9.admit = True
     m9.arrays.append(SchemaArray("params", 2, 1, 0, 8, False, True))
@@ -97751,6 +98124,7 @@ def _estimator_244() -> SchemaEstimator:
     m10.out_dtypes.append(3)
     m10.out_ranks.append(0)
     m10.out_blocks.append(-1)
+    m10.x_table = False
     m10.out_roles.append(0)
     m10.admit = True
     m10.out_kinds.append(4)
@@ -97922,6 +98296,7 @@ def _estimator_245() -> SchemaEstimator:
     m0.out_dtypes.append(-1)
     m0.out_ranks.append(0)
     m0.out_blocks.append(-1)
+    m0.x_table = False
     m0.out_roles.append(0)
     m0.admit = True
     m0.arrays.append(SchemaArray("params", 2, 1, 1, 2, False, True))
@@ -97939,6 +98314,7 @@ def _estimator_245() -> SchemaEstimator:
     m1.out_dtypes.append(-1)
     m1.out_ranks.append(0)
     m1.out_blocks.append(-1)
+    m1.x_table = False
     m1.out_roles.append(0)
     m1.admit = True
     m1.arrays.append(SchemaArray("params", 2, 1, 1, 2, False, True))
@@ -97970,6 +98346,7 @@ def _estimator_245() -> SchemaEstimator:
     m2.out_dtypes.append(-1)
     m2.out_ranks.append(0)
     m2.out_blocks.append(-1)
+    m2.x_table = False
     m2.out_roles.append(0)
     m2.admit = True
     m2.out_kinds.append(8)
@@ -98003,6 +98380,7 @@ def _estimator_245() -> SchemaEstimator:
     m3.out_dtypes.append(-1)
     m3.out_ranks.append(0)
     m3.out_blocks.append(-1)
+    m3.x_table = False
     m3.out_roles.append(0)
     m3.admit = True
     m3.out_kinds.append(8)
@@ -98031,6 +98409,7 @@ def _estimator_245() -> SchemaEstimator:
     m4.out_dtypes.append(-1)
     m4.out_ranks.append(0)
     m4.out_blocks.append(-1)
+    m4.x_table = False
     m4.out_roles.append(0)
     m4.admit = True
     m4.out_kinds.append(8)
@@ -98058,6 +98437,7 @@ def _estimator_245() -> SchemaEstimator:
     m5.out_dtypes.append(-1)
     m5.out_ranks.append(0)
     m5.out_blocks.append(-1)
+    m5.x_table = False
     m5.out_roles.append(0)
     m5.admit = True
     m5.arrays_named = True
@@ -98071,6 +98451,7 @@ def _estimator_245() -> SchemaEstimator:
     e.methods.append(m5^)
     var m6 = SchemaMethod("state_dict", 4, 0, 256, 3, 0, 0)
     m6.query = 4
+    m6.x_table = False
     m6.admit = True
     m6.size_rule = -1
     e.methods.append(m6^)
@@ -98080,6 +98461,7 @@ def _estimator_245() -> SchemaEstimator:
     m7.out_dtypes.append(0)
     m7.out_ranks.append(-3)
     m7.out_blocks.append(-1)
+    m7.x_table = False
     m7.out_roles.append(0)
     m7.admit = True
     m7.out_kinds.append(4)
@@ -98117,6 +98499,7 @@ def _estimator_245() -> SchemaEstimator:
     m8.out_dtypes.append(-1)
     m8.out_ranks.append(0)
     m8.out_blocks.append(-1)
+    m8.x_table = False
     m8.out_roles.append(0)
     m8.admit = True
     m8.arrays.append(SchemaArray("params", 2, 1, 1, 2, False, True))
@@ -98198,6 +98581,7 @@ def _estimator_245() -> SchemaEstimator:
     m9.out_dtypes.append(-1)
     m9.out_ranks.append(0)
     m9.out_blocks.append(-1)
+    m9.x_table = False
     m9.out_roles.append(0)
     m9.admit = True
     m9.arrays.append(SchemaArray("params", 2, 1, 1, 2, False, True))
@@ -98215,6 +98599,7 @@ def _estimator_245() -> SchemaEstimator:
     m10.out_dtypes.append(3)
     m10.out_ranks.append(0)
     m10.out_blocks.append(-1)
+    m10.x_table = False
     m10.out_roles.append(0)
     m10.admit = True
     m10.out_kinds.append(4)
@@ -98418,6 +98803,7 @@ def _estimator_246() -> SchemaEstimator:
     m0.out_dtypes.append(-1)
     m0.out_ranks.append(0)
     m0.out_blocks.append(-1)
+    m0.x_table = False
     m0.out_roles.append(0)
     m0.admit = True
     m0.arrays.append(SchemaArray("params", 2, 1, 0, 8, False, True))
@@ -98435,6 +98821,7 @@ def _estimator_246() -> SchemaEstimator:
     m1.out_dtypes.append(-1)
     m1.out_ranks.append(0)
     m1.out_blocks.append(-1)
+    m1.x_table = False
     m1.out_roles.append(0)
     m1.admit = True
     m1.arrays.append(SchemaArray("params", 2, 1, 0, 8, False, True))
@@ -98454,6 +98841,7 @@ def _estimator_246() -> SchemaEstimator:
     m2.out_dtypes.append(1)
     m2.out_ranks.append(-3)
     m2.out_blocks.append(-1)
+    m2.x_table = False
     m2.out_roles.append(0)
     m2.admit = True
     m2.out_kinds.append(4)
@@ -98481,6 +98869,7 @@ def _estimator_246() -> SchemaEstimator:
     m3.out_dtypes.append(-1)
     m3.out_ranks.append(0)
     m3.out_blocks.append(-1)
+    m3.x_table = False
     m3.out_roles.append(0)
     m3.admit = True
     m3.arrays_named = True
@@ -98510,6 +98899,7 @@ def _estimator_246() -> SchemaEstimator:
     m4.out_dtypes.append(-1)
     m4.out_ranks.append(0)
     m4.out_blocks.append(-1)
+    m4.x_table = False
     m4.out_roles.append(0)
     m4.admit = True
     m4.out_kinds.append(8)
@@ -98543,6 +98933,7 @@ def _estimator_246() -> SchemaEstimator:
     m5.out_dtypes.append(-1)
     m5.out_ranks.append(0)
     m5.out_blocks.append(-1)
+    m5.x_table = False
     m5.out_roles.append(0)
     m5.admit = True
     m5.out_kinds.append(8)
@@ -98571,6 +98962,7 @@ def _estimator_246() -> SchemaEstimator:
     m6.out_dtypes.append(-1)
     m6.out_ranks.append(0)
     m6.out_blocks.append(-1)
+    m6.x_table = False
     m6.out_roles.append(0)
     m6.admit = True
     m6.out_kinds.append(8)
@@ -98599,6 +98991,7 @@ def _estimator_246() -> SchemaEstimator:
     m7.out_dtypes.append(-1)
     m7.out_ranks.append(0)
     m7.out_blocks.append(-1)
+    m7.x_table = False
     m7.out_roles.append(0)
     m7.admit = True
     m7.out_kinds.append(8)
@@ -98626,6 +99019,7 @@ def _estimator_246() -> SchemaEstimator:
     m8.out_dtypes.append(-1)
     m8.out_ranks.append(0)
     m8.out_blocks.append(-1)
+    m8.x_table = False
     m8.out_roles.append(0)
     m8.admit = True
     m8.arrays_named = True
@@ -98664,6 +99058,7 @@ def _estimator_246() -> SchemaEstimator:
     m9.out_dtypes.append(-1)
     m9.out_ranks.append(0)
     m9.out_blocks.append(-1)
+    m9.x_table = False
     m9.out_roles.append(0)
     m9.admit = True
     m9.arrays.append(SchemaArray("params", 2, 1, 0, 8, False, True))
@@ -98745,6 +99140,7 @@ def _estimator_246() -> SchemaEstimator:
     m10.out_dtypes.append(-1)
     m10.out_ranks.append(0)
     m10.out_blocks.append(-1)
+    m10.x_table = False
     m10.out_roles.append(0)
     m10.admit = True
     m10.arrays.append(SchemaArray("params", 2, 1, 0, 8, False, True))
@@ -98762,6 +99158,7 @@ def _estimator_246() -> SchemaEstimator:
     m11.out_dtypes.append(3)
     m11.out_ranks.append(0)
     m11.out_blocks.append(-1)
+    m11.x_table = False
     m11.out_roles.append(0)
     m11.admit = True
     m11.out_kinds.append(4)
@@ -98907,6 +99304,7 @@ def _estimator_247() -> SchemaEstimator:
     m0.out_dtypes.append(-1)
     m0.out_ranks.append(0)
     m0.out_blocks.append(-1)
+    m0.x_table = False
     m0.out_roles.append(0)
     m0.admit = True
     m0.arrays.append(SchemaArray("params", 2, 1, 0, 8, False, True))
@@ -98924,6 +99322,7 @@ def _estimator_247() -> SchemaEstimator:
     m1.out_dtypes.append(-1)
     m1.out_ranks.append(0)
     m1.out_blocks.append(-1)
+    m1.x_table = False
     m1.out_roles.append(0)
     m1.admit = True
     m1.arrays.append(SchemaArray("params", 2, 1, 0, 8, False, True))
@@ -98943,6 +99342,7 @@ def _estimator_247() -> SchemaEstimator:
     m2.out_dtypes.append(1)
     m2.out_ranks.append(-3)
     m2.out_blocks.append(-1)
+    m2.x_table = False
     m2.out_roles.append(0)
     m2.admit = True
     m2.out_kinds.append(4)
@@ -98970,6 +99370,7 @@ def _estimator_247() -> SchemaEstimator:
     m3.out_dtypes.append(-1)
     m3.out_ranks.append(0)
     m3.out_blocks.append(-1)
+    m3.x_table = False
     m3.out_roles.append(0)
     m3.admit = True
     m3.arrays_named = True
@@ -98999,6 +99400,7 @@ def _estimator_247() -> SchemaEstimator:
     m4.out_dtypes.append(-1)
     m4.out_ranks.append(0)
     m4.out_blocks.append(-1)
+    m4.x_table = False
     m4.out_roles.append(0)
     m4.admit = True
     m4.out_kinds.append(8)
@@ -99032,6 +99434,7 @@ def _estimator_247() -> SchemaEstimator:
     m5.out_dtypes.append(-1)
     m5.out_ranks.append(0)
     m5.out_blocks.append(-1)
+    m5.x_table = False
     m5.out_roles.append(0)
     m5.admit = True
     m5.out_kinds.append(8)
@@ -99060,6 +99463,7 @@ def _estimator_247() -> SchemaEstimator:
     m6.out_dtypes.append(-1)
     m6.out_ranks.append(0)
     m6.out_blocks.append(-1)
+    m6.x_table = False
     m6.out_roles.append(0)
     m6.admit = True
     m6.out_kinds.append(8)
@@ -99087,6 +99491,7 @@ def _estimator_247() -> SchemaEstimator:
     m7.out_dtypes.append(-1)
     m7.out_ranks.append(0)
     m7.out_blocks.append(-1)
+    m7.x_table = False
     m7.out_roles.append(0)
     m7.admit = True
     m7.arrays_named = True
@@ -99125,6 +99530,7 @@ def _estimator_247() -> SchemaEstimator:
     m8.out_dtypes.append(-1)
     m8.out_ranks.append(0)
     m8.out_blocks.append(-1)
+    m8.x_table = False
     m8.out_roles.append(0)
     m8.admit = True
     m8.arrays.append(SchemaArray("params", 2, 1, 0, 8, False, True))
@@ -99206,6 +99612,7 @@ def _estimator_247() -> SchemaEstimator:
     m9.out_dtypes.append(-1)
     m9.out_ranks.append(0)
     m9.out_blocks.append(-1)
+    m9.x_table = False
     m9.out_roles.append(0)
     m9.admit = True
     m9.arrays.append(SchemaArray("params", 2, 1, 0, 8, False, True))
@@ -99223,6 +99630,7 @@ def _estimator_247() -> SchemaEstimator:
     m10.out_dtypes.append(3)
     m10.out_ranks.append(0)
     m10.out_blocks.append(-1)
+    m10.x_table = False
     m10.out_roles.append(0)
     m10.admit = True
     m10.out_kinds.append(4)
@@ -99392,6 +99800,7 @@ def _estimator_248() -> SchemaEstimator:
     m0.out_dtypes.append(-1)
     m0.out_ranks.append(0)
     m0.out_blocks.append(-1)
+    m0.x_table = False
     m0.out_roles.append(0)
     m0.admit = True
     m0.arrays.append(SchemaArray("params", 2, 1, 0, 8, False, True))
@@ -99409,6 +99818,7 @@ def _estimator_248() -> SchemaEstimator:
     m1.out_dtypes.append(-1)
     m1.out_ranks.append(0)
     m1.out_blocks.append(-1)
+    m1.x_table = False
     m1.out_roles.append(0)
     m1.admit = True
     m1.arrays.append(SchemaArray("params", 2, 1, 0, 8, False, True))
@@ -99428,6 +99838,7 @@ def _estimator_248() -> SchemaEstimator:
     m2.out_dtypes.append(1)
     m2.out_ranks.append(-3)
     m2.out_blocks.append(-1)
+    m2.x_table = False
     m2.out_roles.append(0)
     m2.admit = True
     m2.out_kinds.append(4)
@@ -99455,6 +99866,7 @@ def _estimator_248() -> SchemaEstimator:
     m3.out_dtypes.append(-1)
     m3.out_ranks.append(0)
     m3.out_blocks.append(-1)
+    m3.x_table = False
     m3.out_roles.append(0)
     m3.admit = True
     m3.arrays_named = True
@@ -99484,6 +99896,7 @@ def _estimator_248() -> SchemaEstimator:
     m4.out_dtypes.append(-1)
     m4.out_ranks.append(0)
     m4.out_blocks.append(-1)
+    m4.x_table = False
     m4.out_roles.append(0)
     m4.admit = True
     m4.out_kinds.append(8)
@@ -99517,6 +99930,7 @@ def _estimator_248() -> SchemaEstimator:
     m5.out_dtypes.append(-1)
     m5.out_ranks.append(0)
     m5.out_blocks.append(-1)
+    m5.x_table = False
     m5.out_roles.append(0)
     m5.admit = True
     m5.out_kinds.append(8)
@@ -99545,6 +99959,7 @@ def _estimator_248() -> SchemaEstimator:
     m6.out_dtypes.append(-1)
     m6.out_ranks.append(0)
     m6.out_blocks.append(-1)
+    m6.x_table = False
     m6.out_roles.append(0)
     m6.admit = True
     m6.out_kinds.append(8)
@@ -99572,6 +99987,7 @@ def _estimator_248() -> SchemaEstimator:
     m7.out_dtypes.append(-1)
     m7.out_ranks.append(0)
     m7.out_blocks.append(-1)
+    m7.x_table = False
     m7.out_roles.append(0)
     m7.admit = True
     m7.arrays_named = True
@@ -99610,6 +100026,7 @@ def _estimator_248() -> SchemaEstimator:
     m8.out_dtypes.append(-1)
     m8.out_ranks.append(0)
     m8.out_blocks.append(-1)
+    m8.x_table = False
     m8.out_roles.append(0)
     m8.admit = True
     m8.arrays.append(SchemaArray("params", 2, 1, 0, 8, False, True))
@@ -99691,6 +100108,7 @@ def _estimator_248() -> SchemaEstimator:
     m9.out_dtypes.append(-1)
     m9.out_ranks.append(0)
     m9.out_blocks.append(-1)
+    m9.x_table = False
     m9.out_roles.append(0)
     m9.admit = True
     m9.arrays.append(SchemaArray("params", 2, 1, 0, 8, False, True))
@@ -99708,6 +100126,7 @@ def _estimator_248() -> SchemaEstimator:
     m10.out_dtypes.append(3)
     m10.out_ranks.append(0)
     m10.out_blocks.append(-1)
+    m10.x_table = False
     m10.out_roles.append(0)
     m10.admit = True
     m10.out_kinds.append(4)
@@ -99849,6 +100268,7 @@ def _estimator_249() -> SchemaEstimator:
     m0.out_dtypes.append(0)
     m0.out_ranks.append(-3)
     m0.out_blocks.append(-1)
+    m0.x_table = False
     m0.out_roles.append(0)
     m0.admit = True
     m0.arrays.append(SchemaArray("outputs", 0, 1, 0, 8, False, True))
@@ -99883,6 +100303,7 @@ def _estimator_249() -> SchemaEstimator:
     m1.out_dtypes.append(-1)
     m1.out_ranks.append(0)
     m1.out_blocks.append(-1)
+    m1.x_table = False
     m1.out_roles.append(0)
     m1.admit = True
     m1.arrays.append(SchemaArray("grads", 2, 1, 0, 8, False, True))
@@ -99927,6 +100348,7 @@ def _estimator_249() -> SchemaEstimator:
     m2.out_dtypes.append(1)
     m2.out_ranks.append(0)
     m2.out_blocks.append(-1)
+    m2.x_table = False
     m2.out_roles.append(0)
     m2.admit = True
     m2.arrays.append(SchemaArray("params", 2, 1, 0, 8, False, True))
@@ -99957,6 +100379,7 @@ def _estimator_249() -> SchemaEstimator:
     m3.out_dtypes.append(-1)
     m3.out_ranks.append(0)
     m3.out_blocks.append(-1)
+    m3.x_table = False
     m3.out_roles.append(0)
     m3.admit = True
     m3.out_kinds.append(8)
@@ -99984,6 +100407,7 @@ def _estimator_249() -> SchemaEstimator:
     m4.out_dtypes.append(1)
     m4.out_ranks.append(0)
     m4.out_blocks.append(-1)
+    m4.x_table = False
     m4.out_roles.append(0)
     m4.admit = True
     m4.out_kinds.append(4)
@@ -100011,6 +100435,7 @@ def _estimator_249() -> SchemaEstimator:
     m5.out_dtypes.append(1)
     m5.out_ranks.append(0)
     m5.out_blocks.append(-1)
+    m5.x_table = False
     m5.out_roles.append(0)
     m5.admit = True
     m5.out_kinds.append(4)
@@ -100038,6 +100463,7 @@ def _estimator_249() -> SchemaEstimator:
     m6.out_dtypes.append(1)
     m6.out_ranks.append(0)
     m6.out_blocks.append(-1)
+    m6.x_table = False
     m6.out_roles.append(0)
     m6.admit = True
     m6.out_kinds.append(4)
@@ -100065,6 +100491,7 @@ def _estimator_249() -> SchemaEstimator:
     m7.out_dtypes.append(3)
     m7.out_ranks.append(0)
     m7.out_blocks.append(-1)
+    m7.x_table = False
     m7.out_roles.append(0)
     m7.admit = True
     m7.out_kinds.append(4)
@@ -100093,6 +100520,7 @@ def _estimator_249() -> SchemaEstimator:
     m8.out_ranks.append(0)
     m8.out_blocks.append(-1)
     m8.out_text_bool = 1
+    m8.x_table = False
     m8.out_roles.append(0)
     m8.admit = True
     m8.out_kinds.append(4)
@@ -100131,6 +100559,7 @@ def _estimator_249() -> SchemaEstimator:
     m9.out_dtypes.append(-1)
     m9.out_ranks.append(0)
     m9.out_blocks.append(-1)
+    m9.x_table = False
     m9.out_roles.append(0)
     m9.admit = True
     m9.out_kinds.append(8)
@@ -100169,6 +100598,7 @@ def _estimator_249() -> SchemaEstimator:
     m10.out_dtypes.append(-1)
     m10.out_ranks.append(0)
     m10.out_blocks.append(-1)
+    m10.x_table = False
     m10.out_roles.append(0)
     m10.admit = True
     m10.out_kinds.append(8)
@@ -100207,6 +100637,7 @@ def _estimator_249() -> SchemaEstimator:
     m11.out_dtypes.append(-1)
     m11.out_ranks.append(0)
     m11.out_blocks.append(-1)
+    m11.x_table = False
     m11.out_roles.append(0)
     m11.admit = True
     m11.out_kinds.append(8)
@@ -100223,6 +100654,7 @@ def _estimator_249() -> SchemaEstimator:
     m12.out_dtypes.append(1)
     m12.out_ranks.append(-3)
     m12.out_blocks.append(-1)
+    m12.x_table = False
     m12.out_roles.append(0)
     m12.admit = True
     m12.out_kinds.append(4)
@@ -100250,6 +100682,7 @@ def _estimator_249() -> SchemaEstimator:
     m13.out_dtypes.append(-1)
     m13.out_ranks.append(0)
     m13.out_blocks.append(-1)
+    m13.x_table = False
     m13.out_roles.append(0)
     m13.admit = True
     m13.arrays_named = True
@@ -102372,6 +102805,7 @@ def _estimator_260() -> SchemaEstimator:
     m2.out_dtypes.append(0)
     m2.out_ranks.append(2)
     m2.out_blocks.append(-1)
+    m2.x_table = False
     m2.out_roles.append(0)
     m2.out_roles.append(0)
     m2.out_roles.append(0)
@@ -102473,6 +102907,7 @@ def _estimator_260() -> SchemaEstimator:
     m3.out_dtypes.append(0)
     m3.out_ranks.append(-3)
     m3.out_blocks.append(-1)
+    m3.x_table = False
     m3.out_roles.append(0)
     m3.admit = True
     m3.arrays.append(SchemaArray("X", 0, 67167, 2, 2, False, False))
@@ -102522,6 +102957,7 @@ def _estimator_260() -> SchemaEstimator:
     m4.out_dtypes.append(0)
     m4.out_ranks.append(-3)
     m4.out_blocks.append(-1)
+    m4.x_table = False
     m4.out_roles.append(0)
     m4.admit = True
     m4.arrays.append(SchemaArray("X", 0, 67167, 2, 2, False, False))
@@ -102575,6 +103011,7 @@ def _estimator_260() -> SchemaEstimator:
     m5.out_dtypes.append(0)
     m5.out_ranks.append(1)
     m5.out_blocks.append(-1)
+    m5.x_table = False
     m5.out_roles.append(0)
     m5.out_roles.append(0)
     m5.admit = True
@@ -102630,6 +103067,7 @@ def _estimator_260() -> SchemaEstimator:
     m6.out_dtypes.append(1)
     m6.out_ranks.append(-3)
     m6.out_blocks.append(-1)
+    m6.x_table = False
     m6.out_roles.append(0)
     m6.admit = True
     m6.arrays.append(SchemaArray("X", 0, 67167, 2, 2, False, False))
@@ -102694,6 +103132,7 @@ def _estimator_260() -> SchemaEstimator:
     m7.out_dtypes.append(0)
     m7.out_ranks.append(1)
     m7.out_blocks.append(-1)
+    m7.x_table = False
     m7.out_roles.append(0)
     m7.out_roles.append(0)
     m7.admit = True
@@ -102748,6 +103187,7 @@ def _estimator_260() -> SchemaEstimator:
     m8.out_dtypes.append(0)
     m8.out_ranks.append(1)
     m8.out_blocks.append(-1)
+    m8.x_table = False
     m8.out_roles.append(0)
     m8.out_roles.append(0)
     m8.out_roles.append(0)
@@ -102842,6 +103282,7 @@ def _estimator_260() -> SchemaEstimator:
     m9.out_dtypes.append(-1)
     m9.out_ranks.append(0)
     m9.out_blocks.append(-1)
+    m9.x_table = False
     m9.out_roles.append(0)
     m9.settings_param = 4
     m9.admit = True
@@ -102897,6 +103338,7 @@ def _estimator_260() -> SchemaEstimator:
     m10.out_ranks.append(0)
     m10.out_blocks.append(-1)
     m10.unknown_text = String("TypeError: SCVI.save: unexpected keyword arguments ['{key}'] (not offered)")
+    m10.x_table = False
     m10.out_roles.append(0)
     m10.admit = True
     m10.out_kinds.append(8)
@@ -103720,6 +104162,7 @@ def _estimator_262() -> SchemaEstimator:
     m29.out_dtypes.append(-1)
     m29.out_ranks.append(0)
     m29.out_blocks.append(-1)
+    m29.x_table = False
     m29.out_roles.append(0)
     m29.admit = True
     m29.out_kinds.append(7)
@@ -103752,6 +104195,7 @@ def _estimator_262() -> SchemaEstimator:
     m30.out_dtypes.append(-1)
     m30.out_ranks.append(0)
     m30.out_blocks.append(-1)
+    m30.x_table = False
     m30.out_roles.append(0)
     m30.admit = True
     m30.out_kinds.append(7)
@@ -104849,6 +105293,7 @@ def _estimator_262() -> SchemaEstimator:
     m83.out_dtypes.append(-1)
     m83.out_ranks.append(0)
     m83.out_blocks.append(-1)
+    m83.x_table = False
     m83.out_roles.append(0)
     m83.admit = True
     m83.out_kinds.append(7)
@@ -105177,6 +105622,7 @@ def _estimator_262() -> SchemaEstimator:
     m88.out_dtypes.append(-1)
     m88.out_ranks.append(0)
     m88.out_blocks.append(-1)
+    m88.x_table = False
     m88.out_roles.append(0)
     m88.admit = True
     m88.out_kinds.append(7)
@@ -105242,6 +105688,7 @@ def _estimator_262() -> SchemaEstimator:
     m89.out_dtypes.append(-1)
     m89.out_ranks.append(0)
     m89.out_blocks.append(-1)
+    m89.x_table = False
     m89.out_roles.append(0)
     m89.admit = True
     m89.out_kinds.append(7)
@@ -106372,6 +106819,7 @@ def _estimator_262() -> SchemaEstimator:
     m113.out_dtypes.append(1)
     m113.out_ranks.append(0)
     m113.out_blocks.append(-1)
+    m113.x_table = False
     m113.out_roles.append(0)
     m113.admit = True
     m113.arrays.append(SchemaArray("X", 0, 1631, 2, 8, False, False))
@@ -106429,6 +106877,7 @@ def _estimator_262() -> SchemaEstimator:
     m114.out_dtypes.append(-1)
     m114.out_ranks.append(1)
     m114.out_blocks.append(-1)
+    m114.x_table = False
     m114.out_roles.append(0)
     m114.admit = True
     m114.arrays.append(SchemaArray("X", 0, 1631, 3, 8, False, False))
@@ -106467,6 +106916,7 @@ def _estimator_262() -> SchemaEstimator:
     m115.out_dtypes.append(-1)
     m115.out_ranks.append(1)
     m115.out_blocks.append(-1)
+    m115.x_table = False
     m115.out_roles.append(0)
     m115.out_roles.append(0)
     m115.admit = True
@@ -106494,6 +106944,7 @@ def _estimator_262() -> SchemaEstimator:
     m116.out_dtypes.append(-1)
     m116.out_ranks.append(0)
     m116.out_blocks.append(-1)
+    m116.x_table = False
     m116.out_roles.append(0)
     m116.admit = True
     m116.arrays.append(SchemaArray("grads", 0, 67, 1, 1, False, False))
@@ -106511,6 +106962,7 @@ def _estimator_262() -> SchemaEstimator:
     m117.out_dtypes.append(-1)
     m117.out_ranks.append(2)
     m117.out_blocks.append(-1)
+    m117.x_table = False
     m117.out_roles.append(0)
     m117.admit = True
     m117.arrays.append(SchemaArray("X", 0, 1631, 2, 8, False, False))
@@ -106529,6 +106981,7 @@ def _estimator_262() -> SchemaEstimator:
     m118.out_dtypes.append(1)
     m118.out_ranks.append(0)
     m118.out_blocks.append(-1)
+    m118.x_table = False
     m118.out_roles.append(0)
     m118.admit = True
     m118.arrays.append(SchemaArray("X", 0, 1631, 2, 8, False, False))
@@ -106558,6 +107011,7 @@ def _estimator_262() -> SchemaEstimator:
     m119.out_ranks.append(1)
     m119.out_blocks.append(-1)
     m119.out_text_string = 1
+    m119.x_table = False
     m119.out_roles.append(0)
     m119.admit = True
     m119.arrays.append(SchemaArray("X", 0, 15, 1, 8, False, False))
@@ -106575,6 +107029,7 @@ def _estimator_262() -> SchemaEstimator:
     m120.out_dtypes.append(2)
     m120.out_ranks.append(1)
     m120.out_blocks.append(-1)
+    m120.x_table = False
     m120.out_roles.append(0)
     m120.admit = True
     m120.arrays.append(SchemaArray("X", 0, 1631, 2, 2, False, False))
@@ -106601,6 +107056,7 @@ def _estimator_262() -> SchemaEstimator:
     m121.out_dtypes.append(2)
     m121.out_ranks.append(-3)
     m121.out_blocks.append(-1)
+    m121.x_table = False
     m121.out_roles.append(0)
     m121.admit = True
     m121.arrays.append(SchemaArray("X", 0, 1631, 2, 8, False, False))
@@ -106618,6 +107074,7 @@ def _estimator_262() -> SchemaEstimator:
     m122.out_dtypes.append(-1)
     m122.out_ranks.append(-3)
     m122.out_blocks.append(-1)
+    m122.x_table = False
     m122.out_roles.append(0)
     m122.admit = True
     m122.out_kinds.append(4)
@@ -106692,6 +107149,7 @@ def _estimator_262() -> SchemaEstimator:
     m123.out_dtypes.append(-1)
     m123.out_ranks.append(0)
     m123.out_blocks.append(-1)
+    m123.x_table = False
     m123.out_roles.append(0)
     m123.admit = True
     m123.arrays.append(SchemaArray("state", 0, 195, 1, 8, True, True))
@@ -106710,6 +107168,7 @@ def _estimator_262() -> SchemaEstimator:
     m124.out_dtypes.append(-1)
     m124.out_ranks.append(0)
     m124.out_blocks.append(-1)
+    m124.x_table = False
     m124.out_roles.append(0)
     m124.admit = True
     m124.arrays.append(SchemaArray("parameters", 0, 195, 1, 2, False, True))
@@ -106728,6 +107187,7 @@ def _estimator_262() -> SchemaEstimator:
     m125.out_dtypes.append(-1)
     m125.out_ranks.append(-3)
     m125.out_blocks.append(-1)
+    m125.x_table = False
     m125.out_roles.append(0)
     m125.admit = True
     m125.out_kinds.append(4)
@@ -106744,6 +107204,7 @@ def _estimator_262() -> SchemaEstimator:
     m126.out_dtypes.append(-1)
     m126.out_ranks.append(-3)
     m126.out_blocks.append(-1)
+    m126.x_table = False
     m126.out_roles.append(0)
     m126.admit = True
     m126.out_kinds.append(4)
@@ -106800,6 +107261,7 @@ def _estimator_262() -> SchemaEstimator:
     m127.out_dtypes.append(-1)
     m127.out_ranks.append(0)
     m127.out_blocks.append(-1)
+    m127.x_table = False
     m127.out_roles.append(0)
     m127.admit = True
     m127.out_kinds.append(7)
@@ -106832,6 +107294,7 @@ def _estimator_262() -> SchemaEstimator:
     m128.out_dtypes.append(-1)
     m128.out_ranks.append(0)
     m128.out_blocks.append(-1)
+    m128.x_table = False
     m128.out_roles.append(0)
     m128.admit = True
     m128.out_kinds.append(8)
@@ -106864,6 +107327,7 @@ def _estimator_262() -> SchemaEstimator:
     m129.out_dtypes.append(-1)
     m129.out_ranks.append(0)
     m129.out_blocks.append(-1)
+    m129.x_table = False
     m129.out_roles.append(0)
     m129.admit = True
     m129.out_kinds.append(8)
@@ -106993,6 +107457,7 @@ def _estimator_262() -> SchemaEstimator:
     m130.out_dtypes.append(0)
     m130.out_ranks.append(-3)
     m130.out_blocks.append(-1)
+    m130.x_table = False
     m130.out_roles.append(0)
     m130.admit = True
     m130.arrays.append(SchemaArray("X", 0, 1631, 3, 5, False, False))
@@ -107414,11 +107879,13 @@ def _estimator_267() -> SchemaEstimator:
     e.params.append(p2^)
     var m0 = SchemaMethod("close", 4, 0, 256, 3, 0, 0)
     m0.query = 5
+    m0.x_table = False
     m0.admit = True
     m0.size_rule = -1
     e.methods.append(m0^)
     var m1 = SchemaMethod("reset", 4, 0, 256, 3, 0, 0)
     m1.query = 31
+    m1.x_table = False
     m1.admit = True
     m1.size_rule = -1
     e.methods.append(m1^)
@@ -107439,6 +107906,7 @@ def _estimator_267() -> SchemaEstimator:
     m2_p0.stage = SCHEMA_STAGE_CALL
     m2_p0.value_stage = SCHEMA_STAGE_CALL
     m2.params.append(m2_p0^)
+    m2.x_table = False
     m2.admit = True
     m2.size_rule = -1
     e.methods.append(m2^)
@@ -107476,6 +107944,7 @@ def _estimator_267() -> SchemaEstimator:
     m3.out_ranks.append(-3)
     m3.out_blocks.append(-1)
     m3.out_text_string = 1
+    m3.x_table = False
     m3.out_roles.append(0)
     m3.admit = True
     m3.out_kinds.append(4)
@@ -107488,6 +107957,7 @@ def _estimator_267() -> SchemaEstimator:
     e.methods.append(m3^)
     var m4 = SchemaMethod("execution_profile_begin", 4, 0, 256, 3, 0, 0)
     m4.query = 15
+    m4.x_table = False
     m4.admit = True
     m4.size_rule = -1
     e.methods.append(m4^)
@@ -107498,6 +107968,7 @@ def _estimator_267() -> SchemaEstimator:
     m5.out_ranks.append(-3)
     m5.out_blocks.append(-1)
     m5.out_text_string = 1
+    m5.x_table = False
     m5.out_roles.append(0)
     m5.admit = True
     m5.out_kinds.append(4)
@@ -107510,6 +107981,7 @@ def _estimator_267() -> SchemaEstimator:
     e.methods.append(m5^)
     var m6 = SchemaMethod("profile_reset", 4, 0, 256, 3, 0, 0)
     m6.query = 7
+    m6.x_table = False
     m6.admit = True
     m6.size_rule = -1
     e.methods.append(m6^)
@@ -107520,6 +107992,7 @@ def _estimator_267() -> SchemaEstimator:
     m7.out_ranks.append(-3)
     m7.out_blocks.append(-1)
     m7.out_text_string = 1
+    m7.x_table = False
     m7.out_roles.append(0)
     m7.admit = True
     m7.out_kinds.append(4)
@@ -107547,6 +108020,7 @@ def _estimator_267() -> SchemaEstimator:
     m8.out_dtypes.append(3)
     m8.out_ranks.append(0)
     m8.out_blocks.append(-1)
+    m8.x_table = False
     m8.out_roles.append(0)
     m8.admit = True
     m8.arrays.append(SchemaArray("x", 0, 1631, 0, 8, False, False))
@@ -107579,6 +108053,7 @@ def _estimator_267() -> SchemaEstimator:
     m9.out_dtypes.append(3)
     m9.out_ranks.append(0)
     m9.out_blocks.append(-1)
+    m9.x_table = False
     m9.out_roles.append(0)
     m9.admit = True
     m9.arrays.append(SchemaArray("a", 0, 1631, 0, 8, False, False))
@@ -107596,6 +108071,7 @@ def _estimator_267() -> SchemaEstimator:
     m10.out_dtypes.append(3)
     m10.out_ranks.append(0)
     m10.out_blocks.append(-1)
+    m10.x_table = False
     m10.out_roles.append(0)
     m10.admit = True
     m10.arrays.append(SchemaArray("x", 0, 1564, 0, 8, False, False))
@@ -107624,6 +108100,7 @@ def _estimator_267() -> SchemaEstimator:
     m11.out_dtypes.append(3)
     m11.out_ranks.append(0)
     m11.out_blocks.append(-1)
+    m11.x_table = False
     m11.out_roles.append(0)
     m11.admit = True
     m11.arrays.append(SchemaArray("x", 0, 1631, 0, 8, False, False))
@@ -107659,6 +108136,7 @@ def _estimator_267() -> SchemaEstimator:
     m12.container_output = 0
     m12.container_form = 1
     m12.container_types.append(0)
+    m12.x_table = False
     m12.out_roles.append(0)
     m12.admit = True
     m12.out_kinds.append(4)
@@ -107690,6 +108168,7 @@ def _estimator_267() -> SchemaEstimator:
     m13.out_dtypes.append(0)
     m13.out_ranks.append(-3)
     m13.out_blocks.append(-1)
+    m13.x_table = False
     m13.out_roles.append(0)
     m13.admit = True
     m13.out_kinds.append(4)
@@ -107721,6 +108200,7 @@ def _estimator_267() -> SchemaEstimator:
     m14.out_dtypes.append(1)
     m14.out_ranks.append(0)
     m14.out_blocks.append(-1)
+    m14.x_table = False
     m14.out_roles.append(0)
     m14.admit = True
     m14.out_kinds.append(5)
@@ -107759,6 +108239,7 @@ def _estimator_267() -> SchemaEstimator:
     m15.out_dtypes.append(3)
     m15.out_ranks.append(0)
     m15.out_blocks.append(-1)
+    m15.x_table = False
     m15.out_roles.append(0)
     m15.admit = True
     m15.out_kinds.append(1)
@@ -107790,6 +108271,7 @@ def _estimator_267() -> SchemaEstimator:
     m16.out_dtypes.append(3)
     m16.out_ranks.append(0)
     m16.out_blocks.append(-1)
+    m16.x_table = False
     m16.out_roles.append(0)
     m16.admit = True
     m16.out_kinds.append(1)
@@ -107821,6 +108303,7 @@ def _estimator_267() -> SchemaEstimator:
     m17.out_dtypes.append(3)
     m17.out_ranks.append(0)
     m17.out_blocks.append(-1)
+    m17.x_table = False
     m17.out_roles.append(0)
     m17.admit = True
     m17.out_kinds.append(1)
@@ -107866,6 +108349,7 @@ def _estimator_267() -> SchemaEstimator:
     m18.out_dtypes.append(3)
     m18.out_ranks.append(0)
     m18.out_blocks.append(-1)
+    m18.x_table = False
     m18.out_roles.append(0)
     m18.admit = True
     m18.out_kinds.append(1)
@@ -107911,6 +108395,7 @@ def _estimator_267() -> SchemaEstimator:
     m19.out_dtypes.append(3)
     m19.out_ranks.append(0)
     m19.out_blocks.append(-1)
+    m19.x_table = False
     m19.out_roles.append(0)
     m19.admit = True
     m19.out_kinds.append(1)
@@ -107956,6 +108441,7 @@ def _estimator_267() -> SchemaEstimator:
     m20.out_dtypes.append(3)
     m20.out_ranks.append(0)
     m20.out_blocks.append(-1)
+    m20.x_table = False
     m20.out_roles.append(0)
     m20.admit = True
     m20.out_kinds.append(1)
@@ -108001,6 +108487,7 @@ def _estimator_267() -> SchemaEstimator:
     m21.out_dtypes.append(3)
     m21.out_ranks.append(0)
     m21.out_blocks.append(-1)
+    m21.x_table = False
     m21.out_roles.append(0)
     m21.admit = True
     m21.out_kinds.append(1)
@@ -108046,6 +108533,7 @@ def _estimator_267() -> SchemaEstimator:
     m22.out_dtypes.append(3)
     m22.out_ranks.append(0)
     m22.out_blocks.append(-1)
+    m22.x_table = False
     m22.out_roles.append(0)
     m22.admit = True
     m22.out_kinds.append(1)
@@ -108077,6 +108565,7 @@ def _estimator_267() -> SchemaEstimator:
     m23.out_dtypes.append(3)
     m23.out_ranks.append(0)
     m23.out_blocks.append(-1)
+    m23.x_table = False
     m23.out_roles.append(0)
     m23.admit = True
     m23.out_kinds.append(1)
@@ -108108,6 +108597,7 @@ def _estimator_267() -> SchemaEstimator:
     m24.out_dtypes.append(3)
     m24.out_ranks.append(0)
     m24.out_blocks.append(-1)
+    m24.x_table = False
     m24.out_roles.append(0)
     m24.admit = True
     m24.out_kinds.append(1)
@@ -108139,6 +108629,7 @@ def _estimator_267() -> SchemaEstimator:
     m25.out_dtypes.append(3)
     m25.out_ranks.append(0)
     m25.out_blocks.append(-1)
+    m25.x_table = False
     m25.out_roles.append(0)
     m25.admit = True
     m25.out_kinds.append(1)
@@ -108170,6 +108661,7 @@ def _estimator_267() -> SchemaEstimator:
     m26.out_dtypes.append(3)
     m26.out_ranks.append(0)
     m26.out_blocks.append(-1)
+    m26.x_table = False
     m26.out_roles.append(0)
     m26.admit = True
     m26.out_kinds.append(1)
@@ -108201,6 +108693,7 @@ def _estimator_267() -> SchemaEstimator:
     m27.out_dtypes.append(3)
     m27.out_ranks.append(0)
     m27.out_blocks.append(-1)
+    m27.x_table = False
     m27.out_roles.append(0)
     m27.admit = True
     m27.out_kinds.append(1)
@@ -108232,6 +108725,7 @@ def _estimator_267() -> SchemaEstimator:
     m28.out_dtypes.append(3)
     m28.out_ranks.append(0)
     m28.out_blocks.append(-1)
+    m28.x_table = False
     m28.out_roles.append(0)
     m28.admit = True
     m28.out_kinds.append(1)
@@ -108274,6 +108768,7 @@ def _estimator_267() -> SchemaEstimator:
     m29.out_dtypes.append(3)
     m29.out_ranks.append(0)
     m29.out_blocks.append(-1)
+    m29.x_table = False
     m29.out_roles.append(0)
     m29.admit = True
     m29.out_kinds.append(1)
@@ -108325,6 +108820,7 @@ def _estimator_267() -> SchemaEstimator:
     m30.out_dtypes.append(3)
     m30.out_ranks.append(0)
     m30.out_blocks.append(-1)
+    m30.x_table = False
     m30.out_roles.append(0)
     m30.admit = True
     m30.out_kinds.append(1)
@@ -108366,6 +108862,7 @@ def _estimator_267() -> SchemaEstimator:
     m31.out_dtypes.append(3)
     m31.out_ranks.append(0)
     m31.out_blocks.append(-1)
+    m31.x_table = False
     m31.out_roles.append(0)
     m31.admit = True
     m31.out_kinds.append(1)
@@ -108407,6 +108904,7 @@ def _estimator_267() -> SchemaEstimator:
     m32.out_dtypes.append(3)
     m32.out_ranks.append(0)
     m32.out_blocks.append(-1)
+    m32.x_table = False
     m32.out_roles.append(0)
     m32.admit = True
     m32.out_kinds.append(1)
@@ -108458,6 +108956,7 @@ def _estimator_267() -> SchemaEstimator:
     m33.out_dtypes.append(3)
     m33.out_ranks.append(0)
     m33.out_blocks.append(-1)
+    m33.x_table = False
     m33.out_roles.append(0)
     m33.admit = True
     m33.out_kinds.append(1)
@@ -108498,6 +108997,7 @@ def _estimator_267() -> SchemaEstimator:
     m34.out_dtypes.append(3)
     m34.out_ranks.append(0)
     m34.out_blocks.append(-1)
+    m34.x_table = False
     m34.out_roles.append(0)
     m34.admit = True
     m34.out_kinds.append(1)
@@ -108540,6 +109040,7 @@ def _estimator_267() -> SchemaEstimator:
     m35.out_dtypes.append(3)
     m35.out_ranks.append(0)
     m35.out_blocks.append(-1)
+    m35.x_table = False
     m35.out_roles.append(0)
     m35.admit = True
     m35.out_kinds.append(1)
@@ -108590,6 +109091,7 @@ def _estimator_267() -> SchemaEstimator:
     m36.out_dtypes.append(3)
     m36.out_ranks.append(0)
     m36.out_blocks.append(-1)
+    m36.x_table = False
     m36.out_roles.append(0)
     m36.admit = True
     m36.out_kinds.append(1)
@@ -108640,6 +109142,7 @@ def _estimator_267() -> SchemaEstimator:
     m37.out_dtypes.append(3)
     m37.out_ranks.append(0)
     m37.out_blocks.append(-1)
+    m37.x_table = False
     m37.out_roles.append(0)
     m37.admit = True
     m37.out_kinds.append(1)
@@ -108690,6 +109193,7 @@ def _estimator_267() -> SchemaEstimator:
     m38.out_dtypes.append(3)
     m38.out_ranks.append(0)
     m38.out_blocks.append(-1)
+    m38.x_table = False
     m38.out_roles.append(0)
     m38.admit = True
     m38.out_kinds.append(1)
@@ -108731,6 +109235,7 @@ def _estimator_267() -> SchemaEstimator:
     m39.out_dtypes.append(3)
     m39.out_ranks.append(0)
     m39.out_blocks.append(-1)
+    m39.x_table = False
     m39.out_roles.append(0)
     m39.admit = True
     m39.out_kinds.append(1)
@@ -108772,6 +109277,7 @@ def _estimator_267() -> SchemaEstimator:
     m40.out_dtypes.append(3)
     m40.out_ranks.append(0)
     m40.out_blocks.append(-1)
+    m40.x_table = False
     m40.out_roles.append(0)
     m40.admit = True
     m40.out_kinds.append(1)
@@ -108815,6 +109321,7 @@ def _estimator_267() -> SchemaEstimator:
     m41.out_dtypes.append(3)
     m41.out_ranks.append(0)
     m41.out_blocks.append(-1)
+    m41.x_table = False
     m41.out_roles.append(0)
     m41.admit = True
     m41.out_kinds.append(1)
@@ -108866,6 +109373,7 @@ def _estimator_267() -> SchemaEstimator:
     m42.out_dtypes.append(3)
     m42.out_ranks.append(1)
     m42.out_blocks.append(-1)
+    m42.x_table = False
     m42.out_roles.append(0)
     m42.admit = True
     m42.out_kinds.append(2)
@@ -108919,6 +109427,7 @@ def _estimator_267() -> SchemaEstimator:
     m43.out_dtypes.append(3)
     m43.out_ranks.append(0)
     m43.out_blocks.append(-1)
+    m43.x_table = False
     m43.out_roles.append(0)
     m43.admit = True
     m43.arrays.append(SchemaArray("indices", 0, 1564, 0, 8, True, False))
@@ -109014,6 +109523,7 @@ def _estimator_267() -> SchemaEstimator:
     m44.out_dtypes.append(3)
     m44.out_ranks.append(0)
     m44.out_blocks.append(-1)
+    m44.x_table = False
     m44.out_roles.append(0)
     m44.admit = True
     m44.out_kinds.append(1)
@@ -109102,6 +109612,7 @@ def _estimator_267() -> SchemaEstimator:
     m45.out_dtypes.append(3)
     m45.out_ranks.append(0)
     m45.out_blocks.append(-1)
+    m45.x_table = False
     m45.out_roles.append(0)
     m45.admit = True
     m45.out_kinds.append(1)
@@ -109191,6 +109702,7 @@ def _estimator_267() -> SchemaEstimator:
     m46.out_dtypes.append(3)
     m46.out_ranks.append(0)
     m46.out_blocks.append(-1)
+    m46.x_table = False
     m46.out_roles.append(0)
     m46.admit = True
     m46.out_kinds.append(1)
@@ -109222,6 +109734,7 @@ def _estimator_267() -> SchemaEstimator:
     m47.out_dtypes.append(3)
     m47.out_ranks.append(0)
     m47.out_blocks.append(-1)
+    m47.x_table = False
     m47.out_roles.append(0)
     m47.admit = True
     m47.out_kinds.append(1)
@@ -109263,6 +109776,7 @@ def _estimator_267() -> SchemaEstimator:
     m48.out_dtypes.append(3)
     m48.out_ranks.append(0)
     m48.out_blocks.append(-1)
+    m48.x_table = False
     m48.out_roles.append(0)
     m48.admit = True
     m48.out_kinds.append(1)
@@ -109294,6 +109808,7 @@ def _estimator_267() -> SchemaEstimator:
     m49.out_dtypes.append(3)
     m49.out_ranks.append(0)
     m49.out_blocks.append(-1)
+    m49.x_table = False
     m49.out_roles.append(0)
     m49.admit = True
     m49.out_kinds.append(1)
@@ -109325,6 +109840,7 @@ def _estimator_267() -> SchemaEstimator:
     m50.out_dtypes.append(3)
     m50.out_ranks.append(0)
     m50.out_blocks.append(-1)
+    m50.x_table = False
     m50.out_roles.append(0)
     m50.admit = True
     m50.out_kinds.append(1)
@@ -109366,6 +109882,7 @@ def _estimator_267() -> SchemaEstimator:
     m51.out_dtypes.append(3)
     m51.out_ranks.append(0)
     m51.out_blocks.append(-1)
+    m51.x_table = False
     m51.out_roles.append(0)
     m51.admit = True
     m51.out_kinds.append(1)
@@ -109407,6 +109924,7 @@ def _estimator_267() -> SchemaEstimator:
     m52.out_dtypes.append(3)
     m52.out_ranks.append(0)
     m52.out_blocks.append(-1)
+    m52.x_table = False
     m52.out_roles.append(0)
     m52.admit = True
     m52.out_kinds.append(1)
@@ -109458,6 +109976,7 @@ def _estimator_267() -> SchemaEstimator:
     m53.out_dtypes.append(3)
     m53.out_ranks.append(0)
     m53.out_blocks.append(-1)
+    m53.x_table = False
     m53.out_roles.append(0)
     m53.admit = True
     m53.out_kinds.append(1)
@@ -109489,6 +110008,7 @@ def _estimator_267() -> SchemaEstimator:
     m54.out_dtypes.append(3)
     m54.out_ranks.append(0)
     m54.out_blocks.append(-1)
+    m54.x_table = False
     m54.out_roles.append(0)
     m54.admit = True
     m54.out_kinds.append(1)
@@ -109540,6 +110060,7 @@ def _estimator_267() -> SchemaEstimator:
     m55.out_dtypes.append(3)
     m55.out_ranks.append(0)
     m55.out_blocks.append(-1)
+    m55.x_table = False
     m55.out_roles.append(0)
     m55.admit = True
     m55.out_kinds.append(1)
@@ -109571,6 +110092,7 @@ def _estimator_267() -> SchemaEstimator:
     m56.out_dtypes.append(3)
     m56.out_ranks.append(0)
     m56.out_blocks.append(-1)
+    m56.x_table = False
     m56.out_roles.append(0)
     m56.admit = True
     m56.out_kinds.append(1)
@@ -109602,6 +110124,7 @@ def _estimator_267() -> SchemaEstimator:
     m57.out_dtypes.append(3)
     m57.out_ranks.append(0)
     m57.out_blocks.append(-1)
+    m57.x_table = False
     m57.out_roles.append(0)
     m57.admit = True
     m57.out_kinds.append(1)
@@ -109633,6 +110156,7 @@ def _estimator_267() -> SchemaEstimator:
     m58.out_dtypes.append(3)
     m58.out_ranks.append(0)
     m58.out_blocks.append(-1)
+    m58.x_table = False
     m58.out_roles.append(0)
     m58.admit = True
     m58.out_kinds.append(1)
@@ -109664,6 +110188,7 @@ def _estimator_267() -> SchemaEstimator:
     m59.out_dtypes.append(3)
     m59.out_ranks.append(0)
     m59.out_blocks.append(-1)
+    m59.x_table = False
     m59.out_roles.append(0)
     m59.admit = True
     m59.out_kinds.append(1)
@@ -109695,6 +110220,7 @@ def _estimator_267() -> SchemaEstimator:
     m60.out_dtypes.append(3)
     m60.out_ranks.append(0)
     m60.out_blocks.append(-1)
+    m60.x_table = False
     m60.out_roles.append(0)
     m60.admit = True
     m60.out_kinds.append(1)
@@ -109726,6 +110252,7 @@ def _estimator_267() -> SchemaEstimator:
     m61.out_dtypes.append(3)
     m61.out_ranks.append(0)
     m61.out_blocks.append(-1)
+    m61.x_table = False
     m61.out_roles.append(0)
     m61.admit = True
     m61.out_kinds.append(1)
@@ -109757,6 +110284,7 @@ def _estimator_267() -> SchemaEstimator:
     m62.out_dtypes.append(3)
     m62.out_ranks.append(0)
     m62.out_blocks.append(-1)
+    m62.x_table = False
     m62.out_roles.append(0)
     m62.admit = True
     m62.out_kinds.append(1)
@@ -109788,6 +110316,7 @@ def _estimator_267() -> SchemaEstimator:
     m63.out_dtypes.append(3)
     m63.out_ranks.append(0)
     m63.out_blocks.append(-1)
+    m63.x_table = False
     m63.out_roles.append(0)
     m63.admit = True
     m63.out_kinds.append(1)
@@ -109833,6 +110362,7 @@ def _estimator_267() -> SchemaEstimator:
     m64.out_dtypes.append(3)
     m64.out_ranks.append(0)
     m64.out_blocks.append(-1)
+    m64.x_table = False
     m64.out_roles.append(0)
     m64.admit = True
     m64.out_kinds.append(1)
@@ -109875,6 +110405,7 @@ def _estimator_267() -> SchemaEstimator:
     m65.out_dtypes.append(3)
     m65.out_ranks.append(0)
     m65.out_blocks.append(-1)
+    m65.x_table = False
     m65.out_roles.append(0)
     m65.admit = True
     m65.out_kinds.append(1)
@@ -109920,6 +110451,7 @@ def _estimator_267() -> SchemaEstimator:
     m66.out_dtypes.append(3)
     m66.out_ranks.append(0)
     m66.out_blocks.append(-1)
+    m66.x_table = False
     m66.out_roles.append(0)
     m66.admit = True
     m66.out_kinds.append(1)
@@ -109965,6 +110497,7 @@ def _estimator_267() -> SchemaEstimator:
     m67.out_dtypes.append(3)
     m67.out_ranks.append(0)
     m67.out_blocks.append(-1)
+    m67.x_table = False
     m67.out_roles.append(0)
     m67.admit = True
     m67.out_kinds.append(1)
@@ -110024,6 +110557,7 @@ def _estimator_267() -> SchemaEstimator:
     m68.out_dtypes.append(3)
     m68.out_ranks.append(0)
     m68.out_blocks.append(-1)
+    m68.x_table = False
     m68.out_roles.append(0)
     m68.admit = True
     m68.out_kinds.append(1)
@@ -110069,6 +110603,7 @@ def _estimator_267() -> SchemaEstimator:
     m69.out_dtypes.append(3)
     m69.out_ranks.append(0)
     m69.out_blocks.append(-1)
+    m69.x_table = False
     m69.out_roles.append(0)
     m69.admit = True
     m69.out_kinds.append(1)
@@ -110114,6 +110649,7 @@ def _estimator_267() -> SchemaEstimator:
     m70.out_dtypes.append(3)
     m70.out_ranks.append(0)
     m70.out_blocks.append(-1)
+    m70.x_table = False
     m70.out_roles.append(0)
     m70.admit = True
     m70.out_kinds.append(1)
@@ -110159,6 +110695,7 @@ def _estimator_267() -> SchemaEstimator:
     m71.out_dtypes.append(3)
     m71.out_ranks.append(0)
     m71.out_blocks.append(-1)
+    m71.x_table = False
     m71.out_roles.append(0)
     m71.admit = True
     m71.out_kinds.append(1)
@@ -110204,6 +110741,7 @@ def _estimator_267() -> SchemaEstimator:
     m72.out_dtypes.append(3)
     m72.out_ranks.append(0)
     m72.out_blocks.append(-1)
+    m72.x_table = False
     m72.out_roles.append(0)
     m72.admit = True
     m72.out_kinds.append(1)
@@ -110249,6 +110787,7 @@ def _estimator_267() -> SchemaEstimator:
     m73.out_dtypes.append(3)
     m73.out_ranks.append(0)
     m73.out_blocks.append(-1)
+    m73.x_table = False
     m73.out_roles.append(0)
     m73.admit = True
     m73.out_kinds.append(1)
@@ -110294,6 +110833,7 @@ def _estimator_267() -> SchemaEstimator:
     m74.out_dtypes.append(3)
     m74.out_ranks.append(0)
     m74.out_blocks.append(-1)
+    m74.x_table = False
     m74.out_roles.append(0)
     m74.admit = True
     m74.out_kinds.append(1)
@@ -110325,6 +110865,7 @@ def _estimator_267() -> SchemaEstimator:
     m75.out_dtypes.append(3)
     m75.out_ranks.append(0)
     m75.out_blocks.append(-1)
+    m75.x_table = False
     m75.out_roles.append(0)
     m75.admit = True
     m75.out_kinds.append(1)
@@ -110370,6 +110911,7 @@ def _estimator_267() -> SchemaEstimator:
     m76.out_dtypes.append(3)
     m76.out_ranks.append(0)
     m76.out_blocks.append(-1)
+    m76.x_table = False
     m76.out_roles.append(0)
     m76.admit = True
     m76.out_kinds.append(1)
@@ -110415,6 +110957,7 @@ def _estimator_267() -> SchemaEstimator:
     m77.out_dtypes.append(3)
     m77.out_ranks.append(0)
     m77.out_blocks.append(-1)
+    m77.x_table = False
     m77.out_roles.append(0)
     m77.admit = True
     m77.out_kinds.append(1)
@@ -110456,6 +110999,7 @@ def _estimator_267() -> SchemaEstimator:
     m78.out_dtypes.append(3)
     m78.out_ranks.append(0)
     m78.out_blocks.append(-1)
+    m78.x_table = False
     m78.out_roles.append(0)
     m78.admit = True
     m78.out_kinds.append(1)
@@ -110517,6 +111061,7 @@ def _estimator_267() -> SchemaEstimator:
     m79.out_dtypes.append(3)
     m79.out_ranks.append(0)
     m79.out_blocks.append(-1)
+    m79.x_table = False
     m79.out_roles.append(0)
     m79.admit = True
     m79.out_kinds.append(1)
@@ -110578,6 +111123,7 @@ def _estimator_267() -> SchemaEstimator:
     m80.out_dtypes.append(3)
     m80.out_ranks.append(0)
     m80.out_blocks.append(-1)
+    m80.x_table = False
     m80.out_roles.append(0)
     m80.admit = True
     m80.out_kinds.append(1)
@@ -110628,6 +111174,7 @@ def _estimator_267() -> SchemaEstimator:
     m81.out_dtypes.append(3)
     m81.out_ranks.append(0)
     m81.out_blocks.append(-1)
+    m81.x_table = False
     m81.out_roles.append(0)
     m81.admit = True
     m81.out_kinds.append(1)
@@ -110678,6 +111225,7 @@ def _estimator_267() -> SchemaEstimator:
     m82.out_dtypes.append(3)
     m82.out_ranks.append(0)
     m82.out_blocks.append(-1)
+    m82.x_table = False
     m82.out_roles.append(0)
     m82.admit = True
     m82.out_kinds.append(1)
@@ -110740,6 +111288,7 @@ def _estimator_267() -> SchemaEstimator:
     m83.out_dtypes.append(3)
     m83.out_ranks.append(0)
     m83.out_blocks.append(-1)
+    m83.x_table = False
     m83.out_roles.append(0)
     m83.admit = True
     m83.out_kinds.append(1)
@@ -110796,6 +111345,7 @@ def _estimator_267() -> SchemaEstimator:
     m84.out_dtypes.append(3)
     m84.out_ranks.append(0)
     m84.out_blocks.append(-1)
+    m84.x_table = False
     m84.out_roles.append(0)
     m84.admit = True
     m84.out_kinds.append(1)
@@ -110863,6 +111413,7 @@ def _estimator_267() -> SchemaEstimator:
     m85.out_dtypes.append(3)
     m85.out_ranks.append(0)
     m85.out_blocks.append(-1)
+    m85.x_table = False
     m85.out_roles.append(0)
     m85.admit = True
     m85.out_kinds.append(1)
@@ -110932,6 +111483,7 @@ def _estimator_267() -> SchemaEstimator:
     m86.out_dtypes.append(3)
     m86.out_ranks.append(0)
     m86.out_blocks.append(-1)
+    m86.x_table = False
     m86.out_roles.append(0)
     m86.admit = True
     m86.out_kinds.append(1)
@@ -110994,6 +111546,7 @@ def _estimator_267() -> SchemaEstimator:
     m87.out_dtypes.append(3)
     m87.out_ranks.append(0)
     m87.out_blocks.append(-1)
+    m87.x_table = False
     m87.out_roles.append(0)
     m87.admit = True
     m87.out_kinds.append(1)
@@ -111049,6 +111602,7 @@ def _estimator_267() -> SchemaEstimator:
     m88.out_dtypes.append(3)
     m88.out_ranks.append(0)
     m88.out_blocks.append(-1)
+    m88.x_table = False
     m88.out_roles.append(0)
     m88.admit = True
     m88.out_kinds.append(1)
@@ -111111,6 +111665,7 @@ def _estimator_267() -> SchemaEstimator:
     m89.out_dtypes.append(3)
     m89.out_ranks.append(0)
     m89.out_blocks.append(-1)
+    m89.x_table = False
     m89.out_roles.append(0)
     m89.admit = True
     m89.out_kinds.append(1)
@@ -111168,6 +111723,7 @@ def _estimator_267() -> SchemaEstimator:
     m90.out_dtypes.append(3)
     m90.out_ranks.append(1)
     m90.out_blocks.append(-1)
+    m90.x_table = False
     m90.out_roles.append(0)
     m90.admit = True
     m90.arrays.append(SchemaArray("weights", 0, 195, 0, 8, False, True))
@@ -111210,6 +111766,7 @@ def _estimator_267() -> SchemaEstimator:
     m91.out_dtypes.append(3)
     m91.out_ranks.append(0)
     m91.out_blocks.append(-1)
+    m91.x_table = False
     m91.out_roles.append(0)
     m91.admit = True
     m91.out_kinds.append(1)
@@ -111409,6 +111966,7 @@ def _estimator_267() -> SchemaEstimator:
     m92.out_dtypes.append(3)
     m92.out_ranks.append(1)
     m92.out_blocks.append(-1)
+    m92.x_table = False
     m92.out_roles.append(0)
     m92.admit = True
     m92.arrays.append(SchemaArray("weights", 0, 195, 0, 8, False, True))
@@ -111451,6 +112009,7 @@ def _estimator_267() -> SchemaEstimator:
     m93.out_dtypes.append(3)
     m93.out_ranks.append(0)
     m93.out_blocks.append(-1)
+    m93.x_table = False
     m93.out_roles.append(0)
     m93.admit = True
     m93.out_kinds.append(1)
@@ -111538,6 +112097,7 @@ def _estimator_267() -> SchemaEstimator:
     m94.out_dtypes.append(3)
     m94.out_ranks.append(0)
     m94.out_blocks.append(-1)
+    m94.x_table = False
     m94.out_roles.append(0)
     m94.admit = True
     m94.out_kinds.append(1)
@@ -111597,6 +112157,7 @@ def _estimator_267() -> SchemaEstimator:
     m95.out_dtypes.append(3)
     m95.out_ranks.append(0)
     m95.out_blocks.append(-1)
+    m95.x_table = False
     m95.out_roles.append(0)
     m95.admit = True
     m95.out_kinds.append(1)
@@ -111756,6 +112317,7 @@ def _estimator_267() -> SchemaEstimator:
     m96.out_dtypes.append(3)
     m96.out_ranks.append(1)
     m96.out_blocks.append(-1)
+    m96.x_table = False
     m96.out_roles.append(0)
     m96.out_roles.append(0)
     m96.admit = True
@@ -111898,6 +112460,7 @@ def _estimator_267() -> SchemaEstimator:
     m97.out_dtypes.append(3)
     m97.out_ranks.append(1)
     m97.out_blocks.append(-1)
+    m97.x_table = False
     m97.out_roles.append(0)
     m97.out_roles.append(0)
     m97.admit = True
@@ -112040,6 +112603,7 @@ def _estimator_267() -> SchemaEstimator:
     m98.out_dtypes.append(3)
     m98.out_ranks.append(1)
     m98.out_blocks.append(-1)
+    m98.x_table = False
     m98.out_roles.append(0)
     m98.out_roles.append(0)
     m98.admit = True
@@ -112126,6 +112690,7 @@ def _estimator_267() -> SchemaEstimator:
     m99.out_dtypes.append(3)
     m99.out_ranks.append(0)
     m99.out_blocks.append(-1)
+    m99.x_table = False
     m99.out_roles.append(0)
     m99.admit = True
     m99.out_kinds.append(1)
@@ -112185,6 +112750,7 @@ def _estimator_267() -> SchemaEstimator:
     m100.out_dtypes.append(3)
     m100.out_ranks.append(0)
     m100.out_blocks.append(-1)
+    m100.x_table = False
     m100.out_roles.append(0)
     m100.admit = True
     m100.out_kinds.append(1)
@@ -112240,6 +112806,7 @@ def _estimator_267() -> SchemaEstimator:
     m101.out_dtypes.append(3)
     m101.out_ranks.append(0)
     m101.out_blocks.append(-1)
+    m101.x_table = False
     m101.out_roles.append(0)
     m101.admit = True
     m101.out_kinds.append(1)
@@ -112277,6 +112844,7 @@ def _estimator_267() -> SchemaEstimator:
     m102.out_dtypes.append(3)
     m102.out_ranks.append(0)
     m102.out_blocks.append(-1)
+    m102.x_table = False
     m102.out_roles.append(0)
     m102.admit = True
     m102.out_kinds.append(1)
@@ -112382,6 +112950,7 @@ def _estimator_267() -> SchemaEstimator:
     m103.out_dtypes.append(3)
     m103.out_ranks.append(0)
     m103.out_blocks.append(-1)
+    m103.x_table = False
     m103.out_roles.append(0)
     m103.admit = True
     m103.out_kinds.append(1)
@@ -112427,6 +112996,7 @@ def _estimator_267() -> SchemaEstimator:
     m104.out_dtypes.append(3)
     m104.out_ranks.append(0)
     m104.out_blocks.append(-1)
+    m104.x_table = False
     m104.out_roles.append(0)
     m104.admit = True
     m104.out_kinds.append(1)
@@ -112475,6 +113045,7 @@ def _estimator_267() -> SchemaEstimator:
     m105.out_dtypes.append(3)
     m105.out_ranks.append(0)
     m105.out_blocks.append(-1)
+    m105.x_table = False
     m105.out_roles.append(0)
     m105.admit = True
     m105.out_kinds.append(1)
@@ -112540,6 +113111,7 @@ def _estimator_267() -> SchemaEstimator:
     m106.out_dtypes.append(3)
     m106.out_ranks.append(0)
     m106.out_blocks.append(-1)
+    m106.x_table = False
     m106.out_roles.append(0)
     m106.admit = True
     m106.out_kinds.append(1)
@@ -112593,6 +113165,7 @@ def _estimator_267() -> SchemaEstimator:
     m107.out_dtypes.append(3)
     m107.out_ranks.append(0)
     m107.out_blocks.append(-1)
+    m107.x_table = False
     m107.out_roles.append(0)
     m107.admit = True
     m107.arrays.append(SchemaArray("ids", 0, 1564, 0, 8, True, False))
@@ -112661,6 +113234,7 @@ def _estimator_267() -> SchemaEstimator:
     m108.out_dtypes.append(3)
     m108.out_ranks.append(0)
     m108.out_blocks.append(-1)
+    m108.x_table = False
     m108.out_roles.append(0)
     m108.admit = True
     m108.out_kinds.append(1)
@@ -112728,6 +113302,7 @@ def _estimator_267() -> SchemaEstimator:
     m109.out_dtypes.append(3)
     m109.out_ranks.append(0)
     m109.out_blocks.append(-1)
+    m109.x_table = False
     m109.out_roles.append(0)
     m109.admit = True
     m109.out_kinds.append(1)
@@ -112805,6 +113380,7 @@ def _estimator_267() -> SchemaEstimator:
     m110.out_dtypes.append(3)
     m110.out_ranks.append(0)
     m110.out_blocks.append(-1)
+    m110.x_table = False
     m110.out_roles.append(0)
     m110.admit = True
     m110.out_kinds.append(1)
@@ -112872,6 +113448,7 @@ def _estimator_267() -> SchemaEstimator:
     m111.out_dtypes.append(3)
     m111.out_ranks.append(0)
     m111.out_blocks.append(-1)
+    m111.x_table = False
     m111.out_roles.append(0)
     m111.admit = True
     m111.out_kinds.append(1)
@@ -112949,6 +113526,7 @@ def _estimator_267() -> SchemaEstimator:
     m112.out_dtypes.append(3)
     m112.out_ranks.append(0)
     m112.out_blocks.append(-1)
+    m112.x_table = False
     m112.out_roles.append(0)
     m112.admit = True
     m112.out_kinds.append(1)
@@ -112994,6 +113572,7 @@ def _estimator_267() -> SchemaEstimator:
     m113.out_dtypes.append(1)
     m113.out_ranks.append(0)
     m113.out_blocks.append(-1)
+    m113.x_table = False
     m113.out_roles.append(0)
     m113.admit = True
     m113.out_kinds.append(5)
@@ -113039,6 +113618,7 @@ def _estimator_267() -> SchemaEstimator:
     m114.out_dtypes.append(1)
     m114.out_ranks.append(0)
     m114.out_blocks.append(-1)
+    m114.x_table = False
     m114.out_roles.append(0)
     m114.admit = True
     m114.out_kinds.append(5)
@@ -113084,6 +113664,7 @@ def _estimator_267() -> SchemaEstimator:
     m115.out_dtypes.append(1)
     m115.out_ranks.append(0)
     m115.out_blocks.append(-1)
+    m115.x_table = False
     m115.out_roles.append(0)
     m115.admit = True
     m115.out_kinds.append(5)
@@ -113131,6 +113712,7 @@ def _estimator_267() -> SchemaEstimator:
     m116_p2.stage = SCHEMA_STAGE_CALL
     m116_p2.value_stage = SCHEMA_STAGE_CALL
     m116.params.append(m116_p2^)
+    m116.x_table = False
     m116.admit = True
     m116.size_rule = -1
     e.methods.append(m116^)
@@ -113155,6 +113737,7 @@ def _estimator_267() -> SchemaEstimator:
     m117.out_dtypes.append(0)
     m117.out_ranks.append(-3)
     m117.out_blocks.append(-1)
+    m117.x_table = False
     m117.out_roles.append(0)
     m117.admit = True
     m117.out_kinds.append(4)
@@ -113186,6 +113769,7 @@ def _estimator_267() -> SchemaEstimator:
     m118.out_dtypes.append(3)
     m118.out_ranks.append(0)
     m118.out_blocks.append(-1)
+    m118.x_table = False
     m118.out_roles.append(0)
     m118.admit = True
     m118.out_kinds.append(1)
@@ -113257,6 +113841,7 @@ def _estimator_267() -> SchemaEstimator:
     m119.out_dtypes.append(3)
     m119.out_ranks.append(1)
     m119.out_blocks.append(-1)
+    m119.x_table = False
     m119.out_roles.append(0)
     m119.admit = True
     m119.out_kinds.append(2)
@@ -113320,6 +113905,7 @@ def _estimator_267() -> SchemaEstimator:
     m120.out_dtypes.append(3)
     m120.out_ranks.append(0)
     m120.out_blocks.append(-1)
+    m120.x_table = False
     m120.out_roles.append(0)
     m120.admit = True
     m120.out_kinds.append(1)
@@ -113383,6 +113969,7 @@ def _estimator_267() -> SchemaEstimator:
     m121.out_dtypes.append(3)
     m121.out_ranks.append(1)
     m121.out_blocks.append(-1)
+    m121.x_table = False
     m121.out_roles.append(0)
     m121.admit = True
     m121.out_kinds.append(2)
@@ -113432,6 +114019,7 @@ def _estimator_267() -> SchemaEstimator:
     m122.out_dtypes.append(3)
     m122.out_ranks.append(1)
     m122.out_blocks.append(-1)
+    m122.x_table = False
     m122.out_roles.append(0)
     m122.admit = True
     m122.out_kinds.append(3)
@@ -113488,6 +114076,8 @@ def _estimator_267() -> SchemaEstimator:
     m123.out_dtypes.append(0)
     m123.out_ranks.append(-3)
     m123.out_blocks.append(-1)
+    m123.x_table = False
+    m123.per_output = String("outputs")
     m123.out_roles.append(0)
     m123.admit = True
     m123.arrays.append(SchemaArray("arrays", 0, 1631, 0, 8, False, True))
@@ -113612,6 +114202,7 @@ def _estimator_267() -> SchemaEstimator:
     m124.out_dtypes.append(3)
     m124.out_ranks.append(1)
     m124.out_blocks.append(-1)
+    m124.x_table = False
     m124.out_roles.append(0)
     m124.out_roles.append(0)
     m124.admit = True
@@ -113703,6 +114294,7 @@ def _estimator_267() -> SchemaEstimator:
     m125.out_dtypes.append(3)
     m125.out_ranks.append(1)
     m125.out_blocks.append(-1)
+    m125.x_table = False
     m125.out_roles.append(0)
     m125.admit = True
     m125.out_kinds.append(2)
@@ -113757,6 +114349,7 @@ def _estimator_267() -> SchemaEstimator:
     m126.out_ranks.append(0)
     m126.out_blocks.append(-1)
     m126.out_text_string = 8
+    m126.x_table = False
     m126.out_absent_when_empty = 48
     m126.out_roles.append(0)
     m126.out_roles.append(0)
@@ -113853,6 +114446,7 @@ def _estimator_267() -> SchemaEstimator:
     m127.out_dtypes.append(3)
     m127.out_ranks.append(1)
     m127.out_blocks.append(-1)
+    m127.x_table = False
     m127.out_roles.append(0)
     m127.out_roles.append(0)
     m127.out_roles.append(0)
@@ -113896,6 +114490,7 @@ def _estimator_267() -> SchemaEstimator:
     m128.out_dtypes.append(3)
     m128.out_ranks.append(1)
     m128.out_blocks.append(-1)
+    m128.x_table = False
     m128.out_roles.append(0)
     m128.admit = True
     m128.out_kinds.append(3)
@@ -113939,6 +114534,7 @@ def _estimator_267() -> SchemaEstimator:
     m129.out_dtypes.append(3)
     m129.out_ranks.append(1)
     m129.out_blocks.append(-1)
+    m129.x_table = False
     m129.out_roles.append(0)
     m129.admit = True
     m129.out_kinds.append(3)
@@ -113982,6 +114578,7 @@ def _estimator_267() -> SchemaEstimator:
     m130.out_dtypes.append(3)
     m130.out_ranks.append(1)
     m130.out_blocks.append(-1)
+    m130.x_table = False
     m130.out_roles.append(0)
     m130.admit = True
     m130.out_kinds.append(3)
@@ -114063,6 +114660,7 @@ def _estimator_267() -> SchemaEstimator:
     m131_p5.stage = SCHEMA_STAGE_CALL
     m131_p5.value_stage = SCHEMA_STAGE_CALL
     m131.params.append(m131_p5^)
+    m131.x_table = False
     m131.admit = True
     m131.size_rule = -1
     e.methods.append(m131^)
@@ -114117,6 +114715,7 @@ def _estimator_267() -> SchemaEstimator:
     m132.out_dtypes.append(3)
     m132.out_ranks.append(0)
     m132.out_blocks.append(-1)
+    m132.x_table = False
     m132.out_roles.append(0)
     m132.out_roles.append(0)
     m132.out_roles.append(0)
@@ -114190,6 +114789,7 @@ def _estimator_267() -> SchemaEstimator:
     m133.out_dtypes.append(3)
     m133.out_ranks.append(1)
     m133.out_blocks.append(-1)
+    m133.x_table = False
     m133.out_roles.append(0)
     m133.admit = True
     m133.arrays_named = True
@@ -114203,6 +114803,7 @@ def _estimator_267() -> SchemaEstimator:
     e.methods.append(m133^)
     var m134 = SchemaMethod("zero_grad", 4, 0, 256, 3, 0, 0)
     m134.query = 38
+    m134.x_table = False
     m134.admit = True
     m134.size_rule = -1
     e.methods.append(m134^)
@@ -114383,6 +114984,7 @@ def _estimator_267() -> SchemaEstimator:
     m135.out_dtypes.append(3)
     m135.out_ranks.append(0)
     m135.out_blocks.append(-1)
+    m135.x_table = False
     m135.out_roles.append(0)
     m135.admit = True
     m135.out_kinds.append(6)
@@ -114423,6 +115025,7 @@ def _estimator_267() -> SchemaEstimator:
     m136_p1.tensor_scalar_list = True
     m136_p1.scalar_as_list = 1
     m136.params.append(m136_p1^)
+    m136.x_table = False
     m136.admit = True
     m136.size_rule = -1
     e.methods.append(m136^)
@@ -114440,6 +115043,7 @@ def _estimator_267() -> SchemaEstimator:
     m137_p0.stage = SCHEMA_STAGE_CALL
     m137_p0.value_stage = SCHEMA_STAGE_CALL
     m137.params.append(m137_p0^)
+    m137.x_table = False
     m137.admit = True
     m137.size_rule = -1
     e.methods.append(m137^)
@@ -114461,6 +115065,7 @@ def _estimator_267() -> SchemaEstimator:
     m138.out_dtypes.append(1)
     m138.out_ranks.append(0)
     m138.out_blocks.append(-1)
+    m138.x_table = False
     m138.out_roles.append(0)
     m138.admit = True
     m138.out_kinds.append(5)
@@ -114504,6 +115109,7 @@ def _estimator_267() -> SchemaEstimator:
     m139.out_ranks.append(-3)
     m139.out_blocks.append(-1)
     m139.out_text_string = 1
+    m139.x_table = False
     m139.out_roles.append(0)
     m139.admit = True
     m139.out_kinds.append(4)
@@ -114553,6 +115159,7 @@ def _estimator_267() -> SchemaEstimator:
     m140_p2.value_stage = SCHEMA_STAGE_CALL
     m140_p2.dict_text_keys = True
     m140.params.append(m140_p2^)
+    m140.x_table = False
     m140.admit = True
     m140.size_rule = -1
     e.methods.append(m140^)
@@ -114637,6 +115244,7 @@ def _estimator_267() -> SchemaEstimator:
     m141.out_dtypes.append(3)
     m141.out_ranks.append(0)
     m141.out_blocks.append(-1)
+    m141.x_table = False
     m141.out_roles.append(0)
     m141.admit = True
     m141.out_kinds.append(1)
@@ -114842,6 +115450,7 @@ def _estimator_267() -> SchemaEstimator:
     m142.out_dtypes.append(3)
     m142.out_ranks.append(0)
     m142.out_blocks.append(-1)
+    m142.x_table = False
     m142.out_roles.append(0)
     m142.admit = True
     m142.out_kinds.append(6)
@@ -114873,6 +115482,7 @@ def _estimator_267() -> SchemaEstimator:
     m143.container_output = 0
     m143.container_form = 2
     m143.container_types.append(1)
+    m143.x_table = False
     m143.out_roles.append(0)
     m143.admit = True
     m143.out_kinds.append(4)
@@ -114901,6 +115511,7 @@ def _estimator_267() -> SchemaEstimator:
     m144.out_dtypes.append(1)
     m144.out_ranks.append(-3)
     m144.out_blocks.append(-1)
+    m144.x_table = False
     m144.out_roles.append(0)
     m144.admit = True
     m144.out_kinds.append(4)
@@ -114943,6 +115554,7 @@ def _estimator_267() -> SchemaEstimator:
     m145.out_dtypes.append(-1)
     m145.out_ranks.append(0)
     m145.out_blocks.append(-1)
+    m145.x_table = False
     m145.out_roles.append(0)
     m145.admit = True
     m145.out_kinds.append(8)
@@ -115010,6 +115622,7 @@ def _estimator_267() -> SchemaEstimator:
     m146.out_dtypes.append(3)
     m146.out_ranks.append(0)
     m146.out_blocks.append(-1)
+    m146.x_table = False
     m146.out_roles.append(0)
     m146.admit = True
     m146.out_kinds.append(1)
@@ -115063,6 +115676,7 @@ def _estimator_267() -> SchemaEstimator:
     m147.out_dtypes.append(3)
     m147.out_ranks.append(0)
     m147.out_blocks.append(-1)
+    m147.x_table = False
     m147.out_roles.append(0)
     m147.admit = True
     m147.out_kinds.append(1)
@@ -115116,6 +115730,7 @@ def _estimator_267() -> SchemaEstimator:
     m148.out_dtypes.append(3)
     m148.out_ranks.append(0)
     m148.out_blocks.append(-1)
+    m148.x_table = False
     m148.out_roles.append(0)
     m148.admit = True
     m148.out_kinds.append(1)
@@ -115169,6 +115784,7 @@ def _estimator_267() -> SchemaEstimator:
     m149.out_dtypes.append(3)
     m149.out_ranks.append(0)
     m149.out_blocks.append(-1)
+    m149.x_table = False
     m149.out_roles.append(0)
     m149.admit = True
     m149.out_kinds.append(1)
@@ -115244,6 +115860,7 @@ def _estimator_267() -> SchemaEstimator:
     m150.out_dtypes.append(3)
     m150.out_ranks.append(0)
     m150.out_blocks.append(-1)
+    m150.x_table = False
     m150.out_roles.append(0)
     m150.admit = True
     m150.out_kinds.append(6)
@@ -115288,6 +115905,7 @@ def _estimator_267() -> SchemaEstimator:
     m151.out_dtypes.append(3)
     m151.out_ranks.append(1)
     m151.out_blocks.append(-1)
+    m151.x_table = False
     m151.out_roles.append(0)
     m151.admit = True
     m151.out_kinds.append(2)
@@ -115377,6 +115995,7 @@ def _estimator_267() -> SchemaEstimator:
     m152.out_dtypes.append(3)
     m152.out_ranks.append(0)
     m152.out_blocks.append(-1)
+    m152.x_table = False
     m152.out_roles.append(0)
     m152.admit = True
     m152.out_kinds.append(1)
@@ -115419,6 +116038,7 @@ def _estimator_267() -> SchemaEstimator:
     m153.out_dtypes.append(3)
     m153.out_ranks.append(0)
     m153.out_blocks.append(-1)
+    m153.x_table = False
     m153.out_roles.append(0)
     m153.admit = True
     m153.out_kinds.append(1)
@@ -115461,6 +116081,7 @@ def _estimator_267() -> SchemaEstimator:
     m154.out_dtypes.append(3)
     m154.out_ranks.append(0)
     m154.out_blocks.append(-1)
+    m154.x_table = False
     m154.out_roles.append(0)
     m154.admit = True
     m154.out_kinds.append(1)
@@ -115555,6 +116176,7 @@ def _estimator_267() -> SchemaEstimator:
     m155.out_dtypes.append(3)
     m155.out_ranks.append(0)
     m155.out_blocks.append(-1)
+    m155.x_table = False
     m155.out_roles.append(0)
     m155.admit = True
     m155.out_kinds.append(1)
@@ -115649,6 +116271,7 @@ def _estimator_267() -> SchemaEstimator:
     m156.out_dtypes.append(3)
     m156.out_ranks.append(0)
     m156.out_blocks.append(-1)
+    m156.x_table = False
     m156.out_roles.append(0)
     m156.admit = True
     m156.out_kinds.append(1)
@@ -115752,6 +116375,7 @@ def _estimator_267() -> SchemaEstimator:
     m157.out_dtypes.append(3)
     m157.out_ranks.append(0)
     m157.out_blocks.append(-1)
+    m157.x_table = False
     m157.out_roles.append(0)
     m157.admit = True
     m157.out_kinds.append(1)
@@ -115855,6 +116479,7 @@ def _estimator_267() -> SchemaEstimator:
     m158.out_dtypes.append(3)
     m158.out_ranks.append(0)
     m158.out_blocks.append(-1)
+    m158.x_table = False
     m158.out_roles.append(0)
     m158.admit = True
     m158.out_kinds.append(1)
@@ -115958,6 +116583,7 @@ def _estimator_267() -> SchemaEstimator:
     m159.out_dtypes.append(3)
     m159.out_ranks.append(0)
     m159.out_blocks.append(-1)
+    m159.x_table = False
     m159.out_roles.append(0)
     m159.admit = True
     m159.out_kinds.append(1)
@@ -116046,6 +116672,7 @@ def _estimator_267() -> SchemaEstimator:
     m160.out_dtypes.append(3)
     m160.out_ranks.append(0)
     m160.out_blocks.append(-1)
+    m160.x_table = False
     m160.out_roles.append(0)
     m160.admit = True
     m160.out_kinds.append(1)
@@ -116125,6 +116752,7 @@ def _estimator_267() -> SchemaEstimator:
     m161.out_dtypes.append(3)
     m161.out_ranks.append(0)
     m161.out_blocks.append(-1)
+    m161.x_table = False
     m161.out_roles.append(0)
     m161.admit = True
     m161.out_kinds.append(1)
@@ -116213,6 +116841,7 @@ def _estimator_267() -> SchemaEstimator:
     m162.out_dtypes.append(3)
     m162.out_ranks.append(0)
     m162.out_blocks.append(-1)
+    m162.x_table = False
     m162.out_roles.append(0)
     m162.admit = True
     m162.out_kinds.append(1)
@@ -116302,6 +116931,7 @@ def _estimator_267() -> SchemaEstimator:
     m163.out_dtypes.append(3)
     m163.out_ranks.append(0)
     m163.out_blocks.append(-1)
+    m163.x_table = False
     m163.out_roles.append(0)
     m163.admit = True
     m163.out_kinds.append(1)
@@ -116343,6 +116973,7 @@ def _estimator_267() -> SchemaEstimator:
     m164.out_dtypes.append(3)
     m164.out_ranks.append(0)
     m164.out_blocks.append(-1)
+    m164.x_table = False
     m164.out_roles.append(0)
     m164.admit = True
     m164.out_kinds.append(1)
@@ -116384,6 +117015,7 @@ def _estimator_267() -> SchemaEstimator:
     m165.out_dtypes.append(3)
     m165.out_ranks.append(0)
     m165.out_blocks.append(-1)
+    m165.x_table = False
     m165.out_roles.append(0)
     m165.admit = True
     m165.out_kinds.append(1)
@@ -116425,6 +117057,7 @@ def _estimator_267() -> SchemaEstimator:
     m166.out_dtypes.append(3)
     m166.out_ranks.append(0)
     m166.out_blocks.append(-1)
+    m166.x_table = False
     m166.out_roles.append(0)
     m166.admit = True
     m166.out_kinds.append(1)
@@ -116476,6 +117109,7 @@ def _estimator_267() -> SchemaEstimator:
     m167.out_dtypes.append(3)
     m167.out_ranks.append(0)
     m167.out_blocks.append(-1)
+    m167.x_table = False
     m167.out_roles.append(0)
     m167.admit = True
     m167.out_kinds.append(1)
@@ -116527,6 +117161,7 @@ def _estimator_267() -> SchemaEstimator:
     m168.out_dtypes.append(3)
     m168.out_ranks.append(0)
     m168.out_blocks.append(-1)
+    m168.x_table = False
     m168.out_roles.append(0)
     m168.admit = True
     m168.out_kinds.append(1)
@@ -116569,6 +117204,7 @@ def _estimator_267() -> SchemaEstimator:
     m169.out_dtypes.append(3)
     m169.out_ranks.append(0)
     m169.out_blocks.append(-1)
+    m169.x_table = False
     m169.out_roles.append(0)
     m169.admit = True
     m169.out_kinds.append(1)
@@ -116645,6 +117281,7 @@ def _estimator_267() -> SchemaEstimator:
     m170.out_dtypes.append(3)
     m170.out_ranks.append(0)
     m170.out_blocks.append(-1)
+    m170.x_table = False
     m170.out_roles.append(0)
     m170.out_roles.append(0)
     m170.admit = True
@@ -116705,6 +117342,7 @@ def _estimator_267() -> SchemaEstimator:
     m171.out_dtypes.append(3)
     m171.out_ranks.append(0)
     m171.out_blocks.append(-1)
+    m171.x_table = False
     m171.out_roles.append(0)
     m171.admit = True
     m171.out_kinds.append(1)
@@ -116757,6 +117395,7 @@ def _estimator_267() -> SchemaEstimator:
     m172.out_dtypes.append(3)
     m172.out_ranks.append(0)
     m172.out_blocks.append(-1)
+    m172.x_table = False
     m172.out_roles.append(0)
     m172.admit = True
     m172.out_kinds.append(1)
@@ -116798,6 +117437,7 @@ def _estimator_267() -> SchemaEstimator:
     m173.out_dtypes.append(3)
     m173.out_ranks.append(0)
     m173.out_blocks.append(-1)
+    m173.x_table = False
     m173.out_roles.append(0)
     m173.admit = True
     m173.out_kinds.append(1)
@@ -116840,6 +117480,7 @@ def _estimator_267() -> SchemaEstimator:
     m174.out_dtypes.append(3)
     m174.out_ranks.append(0)
     m174.out_blocks.append(-1)
+    m174.x_table = False
     m174.out_roles.append(0)
     m174.admit = True
     m174.out_kinds.append(1)
@@ -116881,6 +117522,7 @@ def _estimator_267() -> SchemaEstimator:
     m175.out_dtypes.append(3)
     m175.out_ranks.append(0)
     m175.out_blocks.append(-1)
+    m175.x_table = False
     m175.out_roles.append(0)
     m175.admit = True
     m175.out_kinds.append(1)
@@ -116953,6 +117595,7 @@ def _estimator_267() -> SchemaEstimator:
     m176.out_dtypes.append(3)
     m176.out_ranks.append(0)
     m176.out_blocks.append(-1)
+    m176.x_table = False
     m176.out_roles.append(0)
     m176.admit = True
     m176.out_kinds.append(1)
@@ -117009,6 +117652,7 @@ def _estimator_267() -> SchemaEstimator:
     m177.out_dtypes.append(3)
     m177.out_ranks.append(0)
     m177.out_blocks.append(-1)
+    m177.x_table = False
     m177.out_roles.append(0)
     m177.admit = True
     m177.out_kinds.append(1)
@@ -117059,6 +117703,7 @@ def _estimator_267() -> SchemaEstimator:
     m178.out_dtypes.append(3)
     m178.out_ranks.append(0)
     m178.out_blocks.append(-1)
+    m178.x_table = False
     m178.out_roles.append(0)
     m178.admit = True
     m178.out_kinds.append(1)
@@ -117100,6 +117745,7 @@ def _estimator_267() -> SchemaEstimator:
     m179.out_dtypes.append(3)
     m179.out_ranks.append(0)
     m179.out_blocks.append(-1)
+    m179.x_table = False
     m179.out_roles.append(0)
     m179.admit = True
     m179.out_kinds.append(1)
@@ -117141,6 +117787,7 @@ def _estimator_267() -> SchemaEstimator:
     m180.out_dtypes.append(3)
     m180.out_ranks.append(0)
     m180.out_blocks.append(-1)
+    m180.x_table = False
     m180.out_roles.append(0)
     m180.admit = True
     m180.out_kinds.append(1)
@@ -117194,6 +117841,7 @@ def _estimator_267() -> SchemaEstimator:
     m181.out_dtypes.append(3)
     m181.out_ranks.append(0)
     m181.out_blocks.append(-1)
+    m181.x_table = False
     m181.out_roles.append(0)
     m181.admit = True
     m181.out_kinds.append(1)
@@ -117235,6 +117883,7 @@ def _estimator_267() -> SchemaEstimator:
     m182.out_dtypes.append(3)
     m182.out_ranks.append(0)
     m182.out_blocks.append(-1)
+    m182.x_table = False
     m182.out_roles.append(0)
     m182.admit = True
     m182.out_kinds.append(1)
@@ -117276,6 +117925,7 @@ def _estimator_267() -> SchemaEstimator:
     m183.out_dtypes.append(3)
     m183.out_ranks.append(0)
     m183.out_blocks.append(-1)
+    m183.x_table = False
     m183.out_roles.append(0)
     m183.admit = True
     m183.out_kinds.append(1)
@@ -117332,6 +117982,7 @@ def _estimator_267() -> SchemaEstimator:
     m184.out_dtypes.append(3)
     m184.out_ranks.append(0)
     m184.out_blocks.append(-1)
+    m184.x_table = False
     m184.out_roles.append(0)
     m184.admit = True
     m184.out_kinds.append(1)
@@ -117387,6 +118038,7 @@ def _estimator_267() -> SchemaEstimator:
     m185.out_dtypes.append(3)
     m185.out_ranks.append(0)
     m185.out_blocks.append(-1)
+    m185.x_table = False
     m185.out_roles.append(0)
     m185.admit = True
     m185.out_kinds.append(1)
@@ -117432,6 +118084,7 @@ def _estimator_267() -> SchemaEstimator:
     m186.out_dtypes.append(3)
     m186.out_ranks.append(0)
     m186.out_blocks.append(-1)
+    m186.x_table = False
     m186.out_roles.append(0)
     m186.admit = True
     m186.out_kinds.append(1)
@@ -117474,6 +118127,7 @@ def _estimator_267() -> SchemaEstimator:
     m187.out_dtypes.append(3)
     m187.out_ranks.append(0)
     m187.out_blocks.append(-1)
+    m187.x_table = False
     m187.out_roles.append(0)
     m187.admit = True
     m187.out_kinds.append(1)
@@ -117524,6 +118178,7 @@ def _estimator_267() -> SchemaEstimator:
     m188.out_dtypes.append(3)
     m188.out_ranks.append(0)
     m188.out_blocks.append(-1)
+    m188.x_table = False
     m188.out_roles.append(0)
     m188.admit = True
     m188.out_kinds.append(1)
@@ -117585,6 +118240,7 @@ def _estimator_267() -> SchemaEstimator:
     m189.out_dtypes.append(3)
     m189.out_ranks.append(0)
     m189.out_blocks.append(-1)
+    m189.x_table = False
     m189.out_roles.append(0)
     m189.admit = True
     m189.out_kinds.append(1)
@@ -117645,6 +118301,7 @@ def _estimator_267() -> SchemaEstimator:
     m190.out_dtypes.append(3)
     m190.out_ranks.append(0)
     m190.out_blocks.append(-1)
+    m190.x_table = False
     m190.out_roles.append(0)
     m190.admit = True
     m190.out_kinds.append(1)
@@ -117705,6 +118362,7 @@ def _estimator_267() -> SchemaEstimator:
     m191.out_dtypes.append(3)
     m191.out_ranks.append(0)
     m191.out_blocks.append(-1)
+    m191.x_table = False
     m191.out_roles.append(0)
     m191.admit = True
     m191.out_kinds.append(1)
@@ -117760,6 +118418,7 @@ def _estimator_267() -> SchemaEstimator:
     m192.out_dtypes.append(3)
     m192.out_ranks.append(0)
     m192.out_blocks.append(-1)
+    m192.x_table = False
     m192.out_roles.append(0)
     m192.out_roles.append(0)
     m192.admit = True
@@ -117818,6 +118477,7 @@ def _estimator_267() -> SchemaEstimator:
     m193.out_dtypes.append(3)
     m193.out_ranks.append(0)
     m193.out_blocks.append(-1)
+    m193.x_table = False
     m193.out_roles.append(0)
     m193.admit = True
     m193.out_kinds.append(1)
@@ -117870,6 +118530,7 @@ def _estimator_267() -> SchemaEstimator:
     m194.out_dtypes.append(3)
     m194.out_ranks.append(0)
     m194.out_blocks.append(-1)
+    m194.x_table = False
     m194.out_roles.append(0)
     m194.admit = True
     m194.out_kinds.append(1)
@@ -117922,6 +118583,7 @@ def _estimator_267() -> SchemaEstimator:
     m195.out_dtypes.append(3)
     m195.out_ranks.append(0)
     m195.out_blocks.append(-1)
+    m195.x_table = False
     m195.out_roles.append(0)
     m195.admit = True
     m195.out_kinds.append(1)
@@ -117974,6 +118636,7 @@ def _estimator_267() -> SchemaEstimator:
     m196.out_dtypes.append(3)
     m196.out_ranks.append(0)
     m196.out_blocks.append(-1)
+    m196.x_table = False
     m196.out_roles.append(0)
     m196.admit = True
     m196.out_kinds.append(1)
@@ -118054,6 +118717,7 @@ def _estimator_267() -> SchemaEstimator:
     m197.out_dtypes.append(3)
     m197.out_ranks.append(0)
     m197.out_blocks.append(-1)
+    m197.x_table = False
     m197.out_roles.append(0)
     m197.admit = True
     m197.out_kinds.append(1)
@@ -118145,6 +118809,7 @@ def _estimator_267() -> SchemaEstimator:
     m198.out_dtypes.append(3)
     m198.out_ranks.append(0)
     m198.out_blocks.append(-1)
+    m198.x_table = False
     m198.out_roles.append(0)
     m198.admit = True
     m198.out_kinds.append(1)
@@ -118176,6 +118841,7 @@ def _estimator_267() -> SchemaEstimator:
     m199.out_dtypes.append(3)
     m199.out_ranks.append(0)
     m199.out_blocks.append(-1)
+    m199.x_table = False
     m199.out_roles.append(0)
     m199.admit = True
     m199.out_kinds.append(1)
@@ -118207,6 +118873,7 @@ def _estimator_267() -> SchemaEstimator:
     m200.out_dtypes.append(3)
     m200.out_ranks.append(0)
     m200.out_blocks.append(-1)
+    m200.x_table = False
     m200.out_roles.append(0)
     m200.admit = True
     m200.out_kinds.append(1)
@@ -118238,6 +118905,7 @@ def _estimator_267() -> SchemaEstimator:
     m201.out_dtypes.append(3)
     m201.out_ranks.append(0)
     m201.out_blocks.append(-1)
+    m201.x_table = False
     m201.out_roles.append(0)
     m201.admit = True
     m201.out_kinds.append(1)
@@ -118283,6 +118951,7 @@ def _estimator_267() -> SchemaEstimator:
     m202.out_dtypes.append(3)
     m202.out_ranks.append(0)
     m202.out_blocks.append(-1)
+    m202.x_table = False
     m202.out_roles.append(0)
     m202.admit = True
     m202.out_kinds.append(1)
@@ -118331,6 +119000,7 @@ def _estimator_267() -> SchemaEstimator:
     m203.out_dtypes.append(3)
     m203.out_ranks.append(0)
     m203.out_blocks.append(-1)
+    m203.x_table = False
     m203.out_roles.append(0)
     m203.admit = True
     m203.out_kinds.append(1)
@@ -118369,6 +119039,7 @@ def _estimator_267() -> SchemaEstimator:
     m204.out_dtypes.append(3)
     m204.out_ranks.append(0)
     m204.out_blocks.append(-1)
+    m204.x_table = False
     m204.out_roles.append(0)
     m204.admit = True
     m204.out_kinds.append(1)
@@ -118438,6 +119109,7 @@ def _estimator_267() -> SchemaEstimator:
     m205.out_dtypes.append(3)
     m205.out_ranks.append(0)
     m205.out_blocks.append(-1)
+    m205.x_table = False
     m205.out_roles.append(0)
     m205.admit = True
     m205.out_kinds.append(1)
@@ -118527,6 +119199,7 @@ def _estimator_267() -> SchemaEstimator:
     m206.out_dtypes.append(3)
     m206.out_ranks.append(0)
     m206.out_blocks.append(-1)
+    m206.x_table = False
     m206.out_roles.append(0)
     m206.out_roles.append(0)
     m206.admit = True
@@ -118565,6 +119238,7 @@ def _estimator_267() -> SchemaEstimator:
     m207.out_dtypes.append(3)
     m207.out_ranks.append(0)
     m207.out_blocks.append(-1)
+    m207.x_table = False
     m207.out_roles.append(0)
     m207.admit = True
     m207.out_kinds.append(1)
@@ -118596,6 +119270,7 @@ def _estimator_267() -> SchemaEstimator:
     m208.out_dtypes.append(3)
     m208.out_ranks.append(0)
     m208.out_blocks.append(-1)
+    m208.x_table = False
     m208.out_roles.append(0)
     m208.admit = True
     m208.out_kinds.append(1)
@@ -118647,6 +119322,7 @@ def _estimator_267() -> SchemaEstimator:
     m209.out_dtypes.append(3)
     m209.out_ranks.append(0)
     m209.out_blocks.append(-1)
+    m209.x_table = False
     m209.out_roles.append(0)
     m209.admit = True
     m209.out_kinds.append(1)
@@ -118716,6 +119392,7 @@ def _estimator_267() -> SchemaEstimator:
     m210.out_dtypes.append(3)
     m210.out_ranks.append(0)
     m210.out_blocks.append(-1)
+    m210.x_table = False
     m210.out_roles.append(0)
     m210.admit = True
     m210.out_kinds.append(1)
@@ -118799,6 +119476,7 @@ def _estimator_267() -> SchemaEstimator:
     m211.out_dtypes.append(3)
     m211.out_ranks.append(0)
     m211.out_blocks.append(-1)
+    m211.x_table = False
     m211.out_roles.append(0)
     m211.admit = True
     m211.out_kinds.append(1)
@@ -118844,6 +119522,7 @@ def _estimator_267() -> SchemaEstimator:
     m212.out_dtypes.append(3)
     m212.out_ranks.append(0)
     m212.out_blocks.append(-1)
+    m212.x_table = False
     m212.out_roles.append(0)
     m212.admit = True
     m212.out_kinds.append(1)
@@ -118909,6 +119588,7 @@ def _estimator_267() -> SchemaEstimator:
     m213.out_dtypes.append(3)
     m213.out_ranks.append(0)
     m213.out_blocks.append(-1)
+    m213.x_table = False
     m213.out_roles.append(0)
     m213.admit = True
     m213.out_kinds.append(1)
@@ -118960,6 +119640,7 @@ def _estimator_267() -> SchemaEstimator:
     m214.out_dtypes.append(3)
     m214.out_ranks.append(0)
     m214.out_blocks.append(-1)
+    m214.x_table = False
     m214.out_roles.append(0)
     m214.admit = True
     m214.out_kinds.append(1)
@@ -119021,6 +119702,7 @@ def _estimator_267() -> SchemaEstimator:
     m215.out_dtypes.append(3)
     m215.out_ranks.append(0)
     m215.out_blocks.append(-1)
+    m215.x_table = False
     m215.out_roles.append(0)
     m215.admit = True
     m215.out_kinds.append(1)
@@ -119082,6 +119764,7 @@ def _estimator_267() -> SchemaEstimator:
     m216.out_dtypes.append(3)
     m216.out_ranks.append(0)
     m216.out_blocks.append(-1)
+    m216.x_table = False
     m216.out_roles.append(0)
     m216.admit = True
     m216.out_kinds.append(1)
@@ -119143,6 +119826,7 @@ def _estimator_267() -> SchemaEstimator:
     m217.out_dtypes.append(3)
     m217.out_ranks.append(0)
     m217.out_blocks.append(-1)
+    m217.x_table = False
     m217.out_roles.append(0)
     m217.admit = True
     m217.out_kinds.append(1)
@@ -119204,6 +119888,7 @@ def _estimator_267() -> SchemaEstimator:
     m218.out_dtypes.append(3)
     m218.out_ranks.append(0)
     m218.out_blocks.append(-1)
+    m218.x_table = False
     m218.out_roles.append(0)
     m218.admit = True
     m218.out_kinds.append(1)
@@ -119263,6 +119948,7 @@ def _estimator_267() -> SchemaEstimator:
     m219.out_dtypes.append(3)
     m219.out_ranks.append(0)
     m219.out_blocks.append(-1)
+    m219.x_table = False
     m219.out_roles.append(0)
     m219.admit = True
     m219.out_kinds.append(1)
@@ -119322,6 +120008,7 @@ def _estimator_267() -> SchemaEstimator:
     m220.out_dtypes.append(3)
     m220.out_ranks.append(0)
     m220.out_blocks.append(-1)
+    m220.x_table = False
     m220.out_roles.append(0)
     m220.admit = True
     m220.out_kinds.append(1)
@@ -119381,6 +120068,7 @@ def _estimator_267() -> SchemaEstimator:
     m221.out_dtypes.append(3)
     m221.out_ranks.append(0)
     m221.out_blocks.append(-1)
+    m221.x_table = False
     m221.out_roles.append(0)
     m221.admit = True
     m221.out_kinds.append(1)
@@ -119440,6 +120128,7 @@ def _estimator_267() -> SchemaEstimator:
     m222.out_dtypes.append(3)
     m222.out_ranks.append(0)
     m222.out_blocks.append(-1)
+    m222.x_table = False
     m222.out_roles.append(0)
     m222.admit = True
     m222.out_kinds.append(1)
@@ -119500,6 +120189,7 @@ def _estimator_267() -> SchemaEstimator:
     m223.out_dtypes.append(3)
     m223.out_ranks.append(0)
     m223.out_blocks.append(-1)
+    m223.x_table = False
     m223.out_roles.append(0)
     m223.admit = True
     m223.out_kinds.append(1)
@@ -119560,6 +120250,7 @@ def _estimator_267() -> SchemaEstimator:
     m224.out_dtypes.append(3)
     m224.out_ranks.append(0)
     m224.out_blocks.append(-1)
+    m224.x_table = False
     m224.out_roles.append(0)
     m224.admit = True
     m224.out_kinds.append(1)
@@ -119620,6 +120311,7 @@ def _estimator_267() -> SchemaEstimator:
     m225.out_dtypes.append(3)
     m225.out_ranks.append(0)
     m225.out_blocks.append(-1)
+    m225.x_table = False
     m225.out_roles.append(0)
     m225.admit = True
     m225.out_kinds.append(1)
@@ -119680,6 +120372,7 @@ def _estimator_267() -> SchemaEstimator:
     m226.out_dtypes.append(3)
     m226.out_ranks.append(0)
     m226.out_blocks.append(-1)
+    m226.x_table = False
     m226.out_roles.append(0)
     m226.admit = True
     m226.out_kinds.append(1)
@@ -119797,6 +120490,7 @@ def _estimator_267() -> SchemaEstimator:
     m227.out_dtypes.append(3)
     m227.out_ranks.append(0)
     m227.out_blocks.append(-1)
+    m227.x_table = False
     m227.out_roles.append(0)
     m227.admit = True
     m227.out_kinds.append(1)
@@ -119908,6 +120602,7 @@ def _estimator_267() -> SchemaEstimator:
     m228.out_dtypes.append(3)
     m228.out_ranks.append(0)
     m228.out_blocks.append(-1)
+    m228.x_table = False
     m228.out_roles.append(0)
     m228.admit = True
     m228.out_kinds.append(1)
@@ -119984,6 +120679,7 @@ def _estimator_267() -> SchemaEstimator:
     m229.out_dtypes.append(3)
     m229.out_ranks.append(0)
     m229.out_blocks.append(-1)
+    m229.x_table = False
     m229.out_roles.append(0)
     m229.admit = True
     m229.out_kinds.append(1)
@@ -120093,6 +120789,7 @@ def _estimator_267() -> SchemaEstimator:
     m230.out_dtypes.append(3)
     m230.out_ranks.append(0)
     m230.out_blocks.append(-1)
+    m230.x_table = False
     m230.out_roles.append(0)
     m230.admit = True
     m230.out_kinds.append(1)
@@ -120138,6 +120835,7 @@ def _estimator_267() -> SchemaEstimator:
     m231.out_dtypes.append(3)
     m231.out_ranks.append(0)
     m231.out_blocks.append(-1)
+    m231.x_table = False
     m231.out_roles.append(0)
     m231.admit = True
     m231.out_kinds.append(1)
@@ -120169,6 +120867,7 @@ def _estimator_267() -> SchemaEstimator:
     m232.out_dtypes.append(3)
     m232.out_ranks.append(0)
     m232.out_blocks.append(-1)
+    m232.x_table = False
     m232.out_roles.append(0)
     m232.admit = True
     m232.out_kinds.append(1)
@@ -120358,6 +121057,7 @@ def _estimator_267() -> SchemaEstimator:
     m233.out_dtypes.append(3)
     m233.out_ranks.append(0)
     m233.out_blocks.append(-1)
+    m233.x_table = False
     m233.out_roles.append(0)
     m233.admit = True
     m233.out_kinds.append(1)
@@ -120429,6 +121129,7 @@ def _estimator_267() -> SchemaEstimator:
     m234.out_dtypes.append(3)
     m234.out_ranks.append(0)
     m234.out_blocks.append(-1)
+    m234.x_table = False
     m234.out_roles.append(0)
     m234.admit = True
     m234.out_kinds.append(1)
@@ -120494,6 +121195,7 @@ def _estimator_267() -> SchemaEstimator:
     m235.out_dtypes.append(3)
     m235.out_ranks.append(0)
     m235.out_blocks.append(-1)
+    m235.x_table = False
     m235.out_roles.append(0)
     m235.admit = True
     m235.out_kinds.append(1)
@@ -120569,6 +121271,7 @@ def _estimator_267() -> SchemaEstimator:
     m236.out_dtypes.append(3)
     m236.out_ranks.append(0)
     m236.out_blocks.append(-1)
+    m236.x_table = False
     m236.out_roles.append(0)
     m236.admit = True
     m236.out_kinds.append(1)
@@ -120634,6 +121337,7 @@ def _estimator_267() -> SchemaEstimator:
     m237.out_dtypes.append(3)
     m237.out_ranks.append(0)
     m237.out_blocks.append(-1)
+    m237.x_table = False
     m237.out_roles.append(0)
     m237.admit = True
     m237.out_kinds.append(1)
@@ -120709,6 +121413,7 @@ def _estimator_267() -> SchemaEstimator:
     m238.out_dtypes.append(3)
     m238.out_ranks.append(0)
     m238.out_blocks.append(-1)
+    m238.x_table = False
     m238.out_roles.append(0)
     m238.admit = True
     m238.out_kinds.append(1)
@@ -120812,6 +121517,7 @@ def _estimator_267() -> SchemaEstimator:
     m239.out_dtypes.append(3)
     m239.out_ranks.append(0)
     m239.out_blocks.append(-1)
+    m239.x_table = False
     m239.out_roles.append(0)
     m239.admit = True
     m239.out_kinds.append(1)
@@ -120913,6 +121619,7 @@ def _estimator_267() -> SchemaEstimator:
     m240.out_dtypes.append(3)
     m240.out_ranks.append(0)
     m240.out_blocks.append(-1)
+    m240.x_table = False
     m240.out_roles.append(0)
     m240.admit = True
     m240.out_kinds.append(1)
@@ -120986,6 +121693,7 @@ def _estimator_267() -> SchemaEstimator:
     m241.out_dtypes.append(3)
     m241.out_ranks.append(0)
     m241.out_blocks.append(-1)
+    m241.x_table = False
     m241.out_roles.append(0)
     m241.admit = True
     m241.out_kinds.append(1)
@@ -121112,6 +121820,7 @@ def _estimator_267() -> SchemaEstimator:
     m242.out_dtypes.append(3)
     m242.out_ranks.append(0)
     m242.out_blocks.append(-1)
+    m242.x_table = False
     m242.out_roles.append(0)
     m242.admit = True
     m242.out_kinds.append(1)
@@ -121215,6 +121924,7 @@ def _estimator_267() -> SchemaEstimator:
     m243.out_dtypes.append(3)
     m243.out_ranks.append(0)
     m243.out_blocks.append(-1)
+    m243.x_table = False
     m243.out_roles.append(0)
     m243.admit = True
     m243.out_kinds.append(1)
@@ -121594,6 +122304,7 @@ def _estimator_267() -> SchemaEstimator:
     m244.out_dtypes.append(3)
     m244.out_ranks.append(0)
     m244.out_blocks.append(-1)
+    m244.x_table = False
     m244.out_roles.append(0)
     m244.admit = True
     m244.out_kinds.append(1)
@@ -121713,6 +122424,7 @@ def _estimator_267() -> SchemaEstimator:
     m245.out_dtypes.append(3)
     m245.out_ranks.append(0)
     m245.out_blocks.append(-1)
+    m245.x_table = False
     m245.out_roles.append(0)
     m245.admit = True
     m245.out_kinds.append(1)
@@ -121764,6 +122476,8 @@ def _estimator_268() -> SchemaEstimator:
     m0.out_dtypes.append(0)
     m0.out_ranks.append(-3)
     m0.out_blocks.append(-1)
+    m0.x_table = False
+    m0.per_output = String("outputs")
     m0.out_roles.append(0)
     m0.admit = True
     m0.arrays.append(SchemaArray("arrays", 0, 1631, 0, 8, False, True))
@@ -121793,6 +122507,7 @@ def _estimator_268() -> SchemaEstimator:
     m1.out_ranks.append(-3)
     m1.out_blocks.append(-1)
     m1.out_text_string = 1
+    m1.x_table = False
     m1.out_roles.append(0)
     m1.admit = True
     m1.out_kinds.append(4)
@@ -121835,6 +122550,8 @@ def _estimator_268() -> SchemaEstimator:
     m2.out_ranks.append(-3)
     m2.out_blocks.append(-1)
     m2.out_text_string = 2
+    m2.x_table = False
+    m2.per_output = String("outputs")
     m2.out_roles.append(0)
     m2.out_roles.append(0)
     m2.admit = True
@@ -121906,6 +122623,8 @@ def _estimator_268() -> SchemaEstimator:
     m3.out_dtypes.append(0)
     m3.out_ranks.append(-3)
     m3.out_blocks.append(-1)
+    m3.x_table = False
+    m3.per_output = String("outputs")
     m3.out_roles.append(0)
     m3.admit = True
     m3.arrays.append(SchemaArray("arrays", 0, 1631, 0, 8, False, True))
@@ -121949,6 +122668,8 @@ def _estimator_268() -> SchemaEstimator:
     m4.out_ranks.append(-3)
     m4.out_blocks.append(-1)
     m4.out_text_string = 2
+    m4.x_table = False
+    m4.per_output = String("outputs")
     m4.out_roles.append(0)
     m4.out_roles.append(0)
     m4.admit = True
@@ -122040,6 +122761,8 @@ def _estimator_268() -> SchemaEstimator:
     m5.out_dtypes.append(3)
     m5.out_ranks.append(0)
     m5.out_blocks.append(-1)
+    m5.x_table = False
+    m5.per_output = String("outputs")
     m5.out_roles.append(0)
     m5.out_roles.append(0)
     m5.out_roles.append(0)
@@ -122148,6 +122871,8 @@ def _estimator_268() -> SchemaEstimator:
     m6.out_dtypes.append(3)
     m6.out_ranks.append(0)
     m6.out_blocks.append(-1)
+    m6.x_table = False
+    m6.per_output = String("outputs")
     m6.out_roles.append(0)
     m6.out_roles.append(0)
     m6.out_roles.append(0)
@@ -122264,6 +122989,8 @@ def _estimator_268() -> SchemaEstimator:
     m7.out_dtypes.append(3)
     m7.out_ranks.append(0)
     m7.out_blocks.append(-1)
+    m7.x_table = False
+    m7.per_output = String("outputs")
     m7.out_roles.append(0)
     m7.out_roles.append(0)
     m7.out_roles.append(0)
@@ -122347,6 +123074,8 @@ def _estimator_268() -> SchemaEstimator:
     m8.out_dtypes.append(3)
     m8.out_ranks.append(0)
     m8.out_blocks.append(-1)
+    m8.x_table = False
+    m8.per_output = String("outputs")
     m8.out_roles.append(0)
     m8.out_roles.append(0)
     m8.out_roles.append(0)
@@ -122609,6 +123338,7 @@ def _estimator_268() -> SchemaEstimator:
     m9.out_dtypes.append(3)
     m9.out_ranks.append(0)
     m9.out_blocks.append(-1)
+    m9.x_table = False
     m9.out_roles.append(0)
     m9.out_roles.append(0)
     m9.out_roles.append(0)
@@ -122804,6 +123534,7 @@ def _estimator_268() -> SchemaEstimator:
     m10.out_dtypes.append(3)
     m10.out_ranks.append(0)
     m10.out_blocks.append(-1)
+    m10.x_table = False
     m10.out_roles.append(0)
     m10.out_roles.append(0)
     m10.out_roles.append(0)
@@ -122933,6 +123664,7 @@ def _estimator_268() -> SchemaEstimator:
     m11.out_dtypes.append(3)
     m11.out_ranks.append(1)
     m11.out_blocks.append(-1)
+    m11.x_table = False
     m11.out_roles.append(0)
     m11.admit = True
     m11.out_kinds.append(3)
@@ -123018,6 +123750,7 @@ def _estimator_268() -> SchemaEstimator:
     m12.out_dtypes.append(3)
     m12.out_ranks.append(1)
     m12.out_blocks.append(-1)
+    m12.x_table = False
     m12.out_roles.append(0)
     m12.admit = True
     m12.out_kinds.append(3)
@@ -123111,6 +123844,7 @@ def _estimator_268() -> SchemaEstimator:
     m13.out_dtypes.append(3)
     m13.out_ranks.append(0)
     m13.out_blocks.append(-1)
+    m13.x_table = False
     m13.out_roles.append(0)
     m13.admit = True
     m13.out_kinds.append(6)
@@ -123167,6 +123901,7 @@ def _estimator_268() -> SchemaEstimator:
     m14.out_dtypes.append(3)
     m14.out_ranks.append(0)
     m14.out_blocks.append(-1)
+    m14.x_table = False
     m14.out_roles.append(0)
     m14.admit = True
     m14.out_kinds.append(6)
@@ -123202,11 +123937,13 @@ def _estimator_268() -> SchemaEstimator:
     m15_p1.stage = SCHEMA_STAGE_CALL
     m15_p1.value_stage = SCHEMA_STAGE_CALL
     m15.params.append(m15_p1^)
+    m15.x_table = False
     m15.admit = True
     m15.size_rule = -1
     e.methods.append(m15^)
     var m16 = SchemaMethod("free", 4, 0, 256, 3, 0, 0)
     m16.query = 2014
+    m16.x_table = False
     m16.admit = True
     m16.size_rule = -1
     e.methods.append(m16^)
@@ -123217,6 +123954,7 @@ def _estimator_268() -> SchemaEstimator:
     m17.out_ranks.append(-3)
     m17.out_blocks.append(-1)
     m17.out_text_string = 1
+    m17.x_table = False
     m17.out_roles.append(0)
     m17.admit = True
     m17.out_kinds.append(4)
@@ -123274,6 +124012,8 @@ def _estimator_269() -> SchemaEstimator:
     m0.out_dtypes.append(0)
     m0.out_ranks.append(-3)
     m0.out_blocks.append(-1)
+    m0.x_table = False
+    m0.per_output = String("outputs")
     m0.out_roles.append(0)
     m0.admit = True
     m0.arrays.append(SchemaArray("arrays", 0, 1631, 0, 8, False, True))
@@ -123292,6 +124032,8 @@ def _estimator_269() -> SchemaEstimator:
     m1.out_dtypes.append(0)
     m1.out_ranks.append(-3)
     m1.out_blocks.append(-1)
+    m1.x_table = False
+    m1.per_output = String("outputs")
     m1.out_roles.append(0)
     m1.admit = True
     m1.arrays.append(SchemaArray("tensors", 0, 1631, 0, 8, False, True))
@@ -123328,11 +124070,13 @@ def _estimator_269() -> SchemaEstimator:
     m2_p1.stage = SCHEMA_STAGE_CALL
     m2_p1.value_stage = SCHEMA_STAGE_CALL
     m2.params.append(m2_p1^)
+    m2.x_table = False
     m2.admit = True
     m2.size_rule = -1
     e.methods.append(m2^)
     var m3 = SchemaMethod("free", 4, 0, 256, 3, 0, 0)
     m3.query = 2014
+    m3.x_table = False
     m3.admit = True
     m3.size_rule = -1
     e.methods.append(m3^)
@@ -123343,6 +124087,7 @@ def _estimator_269() -> SchemaEstimator:
     m4.out_ranks.append(-3)
     m4.out_blocks.append(-1)
     m4.out_text_string = 1
+    m4.x_table = False
     m4.out_roles.append(0)
     m4.admit = True
     m4.out_kinds.append(4)
@@ -123371,6 +124116,7 @@ def _estimator_269() -> SchemaEstimator:
     m5.out_ranks.append(-3)
     m5.out_blocks.append(-1)
     m5.out_text_string = 1
+    m5.x_table = False
     m5.out_roles.append(0)
     m5.admit = True
     m5.out_kinds.append(4)
@@ -123413,6 +124159,8 @@ def _estimator_269() -> SchemaEstimator:
     m6.out_ranks.append(-3)
     m6.out_blocks.append(-1)
     m6.out_text_string = 2
+    m6.x_table = False
+    m6.per_output = String("outputs")
     m6.out_roles.append(0)
     m6.out_roles.append(0)
     m6.admit = True
@@ -123484,6 +124232,8 @@ def _estimator_269() -> SchemaEstimator:
     m7.out_dtypes.append(0)
     m7.out_ranks.append(-3)
     m7.out_blocks.append(-1)
+    m7.x_table = False
+    m7.per_output = String("outputs")
     m7.out_roles.append(0)
     m7.admit = True
     m7.arrays.append(SchemaArray("arrays", 0, 1631, 0, 8, False, True))
@@ -123527,6 +124277,8 @@ def _estimator_269() -> SchemaEstimator:
     m8.out_ranks.append(-3)
     m8.out_blocks.append(-1)
     m8.out_text_string = 2
+    m8.x_table = False
+    m8.per_output = String("outputs")
     m8.out_roles.append(0)
     m8.out_roles.append(0)
     m8.admit = True
@@ -123618,6 +124370,8 @@ def _estimator_269() -> SchemaEstimator:
     m9.out_dtypes.append(3)
     m9.out_ranks.append(0)
     m9.out_blocks.append(-1)
+    m9.x_table = False
+    m9.per_output = String("outputs")
     m9.out_roles.append(0)
     m9.out_roles.append(0)
     m9.out_roles.append(0)
@@ -123726,6 +124480,8 @@ def _estimator_269() -> SchemaEstimator:
     m10.out_dtypes.append(3)
     m10.out_ranks.append(0)
     m10.out_blocks.append(-1)
+    m10.x_table = False
+    m10.per_output = String("outputs")
     m10.out_roles.append(0)
     m10.out_roles.append(0)
     m10.out_roles.append(0)
@@ -123842,6 +124598,8 @@ def _estimator_269() -> SchemaEstimator:
     m11.out_dtypes.append(3)
     m11.out_ranks.append(0)
     m11.out_blocks.append(-1)
+    m11.x_table = False
+    m11.per_output = String("outputs")
     m11.out_roles.append(0)
     m11.out_roles.append(0)
     m11.out_roles.append(0)
@@ -123925,6 +124683,8 @@ def _estimator_269() -> SchemaEstimator:
     m12.out_dtypes.append(3)
     m12.out_ranks.append(0)
     m12.out_blocks.append(-1)
+    m12.x_table = False
+    m12.per_output = String("outputs")
     m12.out_roles.append(0)
     m12.out_roles.append(0)
     m12.out_roles.append(0)
@@ -124187,6 +124947,7 @@ def _estimator_269() -> SchemaEstimator:
     m13.out_dtypes.append(3)
     m13.out_ranks.append(0)
     m13.out_blocks.append(-1)
+    m13.x_table = False
     m13.out_roles.append(0)
     m13.out_roles.append(0)
     m13.out_roles.append(0)
@@ -124382,6 +125143,7 @@ def _estimator_269() -> SchemaEstimator:
     m14.out_dtypes.append(3)
     m14.out_ranks.append(0)
     m14.out_blocks.append(-1)
+    m14.x_table = False
     m14.out_roles.append(0)
     m14.out_roles.append(0)
     m14.out_roles.append(0)
@@ -124511,6 +125273,7 @@ def _estimator_269() -> SchemaEstimator:
     m15.out_dtypes.append(3)
     m15.out_ranks.append(1)
     m15.out_blocks.append(-1)
+    m15.x_table = False
     m15.out_roles.append(0)
     m15.admit = True
     m15.out_kinds.append(3)
@@ -124596,6 +125359,7 @@ def _estimator_269() -> SchemaEstimator:
     m16.out_dtypes.append(3)
     m16.out_ranks.append(1)
     m16.out_blocks.append(-1)
+    m16.x_table = False
     m16.out_roles.append(0)
     m16.admit = True
     m16.out_kinds.append(3)
@@ -124689,6 +125453,7 @@ def _estimator_269() -> SchemaEstimator:
     m17.out_dtypes.append(3)
     m17.out_ranks.append(0)
     m17.out_blocks.append(-1)
+    m17.x_table = False
     m17.out_roles.append(0)
     m17.admit = True
     m17.out_kinds.append(6)
@@ -124745,6 +125510,7 @@ def _estimator_269() -> SchemaEstimator:
     m18.out_dtypes.append(3)
     m18.out_ranks.append(0)
     m18.out_blocks.append(-1)
+    m18.x_table = False
     m18.out_roles.append(0)
     m18.admit = True
     m18.out_kinds.append(6)
@@ -124762,6 +125528,7 @@ def _estimator_269() -> SchemaEstimator:
     m19.out_ranks.append(-3)
     m19.out_blocks.append(-1)
     m19.out_text_string = 1
+    m19.x_table = False
     m19.out_roles.append(0)
     m19.admit = True
     m19.out_kinds.append(4)
@@ -124862,6 +125629,7 @@ def _estimator_270() -> SchemaEstimator:
     m0.out_dtypes.append(4)
     m0.out_ranks.append(1)
     m0.out_blocks.append(-1)
+    m0.x_table = False
     m0.out_roles.append(0)
     m0.admit = True
     m0.out_kinds.append(4)
@@ -124993,6 +125761,7 @@ def _estimator_271() -> SchemaEstimator:
     m0.out_dtypes.append(0)
     m0.out_ranks.append(-3)
     m0.out_blocks.append(-1)
+    m0.x_table = False
     m0.out_roles.append(0)
     m0.admit = True
     m0.arrays.append(SchemaArray("targets", 0, 15, 0, 8, True, False))
@@ -125011,6 +125780,7 @@ def _estimator_271() -> SchemaEstimator:
     m1.out_dtypes.append(0)
     m1.out_ranks.append(-3)
     m1.out_blocks.append(-1)
+    m1.x_table = False
     m1.out_roles.append(0)
     m1.admit = True
     m1.arrays.append(SchemaArray("arrays", 0, 31, 0, 8, False, True))
@@ -125056,6 +125826,8 @@ def _estimator_271() -> SchemaEstimator:
     m2.out_dtypes.append(3)
     m2.out_ranks.append(0)
     m2.out_blocks.append(-1)
+    m2.x_table = False
+    m2.per_output = String("parameters_")
     m2.out_roles.append(0)
     m2.out_roles.append(0)
     m2.out_roles.append(0)
@@ -125175,6 +125947,7 @@ def _estimator_271() -> SchemaEstimator:
     m3_p4.stage = SCHEMA_STAGE_CALL
     m3_p4.value_stage = SCHEMA_STAGE_CALL
     m3.params.append(m3_p4^)
+    m3.x_table = False
     m3.admit = True
     m3.size_rule = -1
     e.methods.append(m3^)
@@ -125184,6 +125957,7 @@ def _estimator_271() -> SchemaEstimator:
     m4.out_dtypes.append(3)
     m4.out_ranks.append(0)
     m4.out_blocks.append(-1)
+    m4.x_table = False
     m4.out_roles.append(0)
     m4.admit = True
     m4.out_kinds.append(6)
@@ -125228,6 +126002,7 @@ def _estimator_271() -> SchemaEstimator:
     m5.out_dtypes.append(5)
     m5.out_ranks.append(-3)
     m5.out_blocks.append(-1)
+    m5.x_table = False
     m5.out_roles.append(0)
     m5.out_roles.append(0)
     m5.out_roles.append(0)
@@ -125306,6 +126081,7 @@ def _estimator_271() -> SchemaEstimator:
     m6.out_dtypes.append(3)
     m6.out_ranks.append(0)
     m6.out_blocks.append(-1)
+    m6.x_table = False
     m6.out_roles.append(0)
     m6.admit = True
     m6.out_kinds.append(6)
@@ -125318,6 +126094,7 @@ def _estimator_271() -> SchemaEstimator:
     e.methods.append(m6^)
     var m7 = SchemaMethod("close", 4, 0, 256, 3, 0, 0)
     m7.query = 2205
+    m7.x_table = False
     m7.admit = True
     m7.size_rule = -1
     e.methods.append(m7^)
@@ -125445,6 +126222,7 @@ def _estimator_272() -> SchemaEstimator:
     m0.out_dtypes.append(0)
     m0.out_ranks.append(-3)
     m0.out_blocks.append(-1)
+    m0.x_table = False
     m0.out_roles.append(0)
     m0.admit = True
     m0.arrays.append(SchemaArray("targets", 0, 15, 0, 8, True, False))
@@ -125463,6 +126241,7 @@ def _estimator_272() -> SchemaEstimator:
     m1.out_dtypes.append(0)
     m1.out_ranks.append(-3)
     m1.out_blocks.append(-1)
+    m1.x_table = False
     m1.out_roles.append(0)
     m1.admit = True
     m1.arrays.append(SchemaArray("arrays", 0, 31, 0, 8, False, True))
@@ -125512,6 +126291,8 @@ def _estimator_272() -> SchemaEstimator:
     m2.out_dtypes.append(3)
     m2.out_ranks.append(0)
     m2.out_blocks.append(-1)
+    m2.x_table = False
+    m2.per_output = String("parameters_")
     m2.out_roles.append(0)
     m2.out_roles.append(0)
     m2.out_roles.append(0)
@@ -125624,6 +126405,7 @@ def _estimator_272() -> SchemaEstimator:
     m3.out_dtypes.append(3)
     m3.out_ranks.append(0)
     m3.out_blocks.append(-1)
+    m3.x_table = False
     m3.out_roles.append(0)
     m3.out_roles.append(0)
     m3.out_roles.append(0)
@@ -125723,6 +126505,7 @@ def _estimator_272() -> SchemaEstimator:
     m4.out_dtypes.append(3)
     m4.out_ranks.append(0)
     m4.out_blocks.append(-1)
+    m4.x_table = False
     m4.out_roles.append(0)
     m4.admit = True
     m4.out_kinds.append(6)
@@ -125735,6 +126518,7 @@ def _estimator_272() -> SchemaEstimator:
     e.methods.append(m4^)
     var m5 = SchemaMethod("close", 4, 0, 256, 3, 0, 0)
     m5.query = 2205
+    m5.x_table = False
     m5.admit = True
     m5.size_rule = -1
     e.methods.append(m5^)
@@ -125744,6 +126528,7 @@ def _estimator_272() -> SchemaEstimator:
     m6.out_dtypes.append(3)
     m6.out_ranks.append(-3)
     m6.out_blocks.append(-1)
+    m6.x_table = False
     m6.out_roles.append(0)
     m6.admit = True
     m6.out_kinds.append(4)
@@ -125885,6 +126670,7 @@ def _estimator_273() -> SchemaEstimator:
     m0.out_ranks.append(-3)
     m0.out_blocks.append(-1)
     m0.out_text_string = 1
+    m0.x_table = False
     m0.out_roles.append(0)
     m0.admit = True
     m0.out_kinds.append(4)
@@ -125909,6 +126695,7 @@ def _estimator_273() -> SchemaEstimator:
     m1_p0.stage = SCHEMA_STAGE_CALL
     m1_p0.value_stage = SCHEMA_STAGE_CALL
     m1.params.append(m1_p0^)
+    m1.x_table = False
     m1.admit = True
     m1.size_rule = -1
     e.methods.append(m1^)
@@ -125918,6 +126705,7 @@ def _estimator_273() -> SchemaEstimator:
     m2.out_dtypes.append(3)
     m2.out_ranks.append(1)
     m2.out_blocks.append(-1)
+    m2.x_table = False
     m2.out_roles.append(0)
     m2.admit = True
     m2.out_kinds.append(2)
@@ -146265,6 +147053,7 @@ def _estimator_357() -> SchemaEstimator:
     m2_p0.kind_texts[7] = String(SCHEMA_TEXT_PARAMETERGRID___GETITEM___IND_KIND7)
     m2_p0.pack = SCHEMA_PACK_WORD
     m2_p0.index = 0
+    m2_p0.positions = True
     m2_p0.required = True
     m2_p0.stage = SCHEMA_STAGE_CALL
     m2_p0.value_stage = SCHEMA_STAGE_CALL

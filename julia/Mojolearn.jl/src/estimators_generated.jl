@@ -11285,7 +11285,7 @@ const _M_ParameterGrid___len__ = _Method("ParameterGrid", "__len__", :none, _NO_
 Base.length(model::ParameterGrid) = _protocol_length(model, _M_ParameterGrid___len__)
 const _M_ParameterGrid___iter__ = _Method("ParameterGrid", "__iter__", :none, _NO_TYPES; call = :result)
 Base.iterate(model::ParameterGrid, st = nothing) = _protocol_iterate(model, _M_ParameterGrid___iter__, st)
-const _M_ParameterGrid___getitem__ = _Method("ParameterGrid", "__getitem__", :none, _NO_TYPES; call = :result)
+const _M_ParameterGrid___getitem__ = _Method("ParameterGrid", "__getitem__", :none, _NO_TYPES; call = :result, position_params = String["ind"])
 Base.getindex(model::ParameterGrid, i::Integer) = _protocol_getindex(model, _M_ParameterGrid___getitem__, i)
 Base.firstindex(model::ParameterGrid) = 1
 Base.lastindex(model::ParameterGrid) = length(model)
