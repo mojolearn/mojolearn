@@ -7585,6 +7585,15 @@ mod forms_tests {
         assert_eq!(e.kind(), &ErrorKind::from_word("UnsupportedModel"));
         let plain = Error::from_text("ValueError: bad".to_owned());
         assert!(plain.fields().is_empty() && plain.text() == "ValueError: bad" && plain.field("source").is_none());
+        assert!(plain.problems().is_empty());
+    }
+
+    #[test]
+    fn an_import_refusals_problems_in_graph_order() {
+        // lane thin9-g1 (core10 M2): one "problem" field line per refused construct, "<name>\t<op>\t<why>", op empty for
+        // a value
+        let e = Error::from_text("ValueError: 2 nodes cannot be imported:\n@problem: a\tFoo\tno kernel\n@problem: w\t\tno shape".to_owned());
+        assert_eq!(e.problems(), vec![("a", Some("Foo"), "no kernel"), ("w", None, "no shape")]);
     }
 
     #[test]
