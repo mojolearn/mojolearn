@@ -136,6 +136,13 @@ def test_function_out_and_lists():
     assert 'for (item, array) in named { call.array_named("named", item, array); }' in text
     assert "pub fn out<T: ArrayElement>(mut self, dst: &'a mut [T]) -> Self {" in text
     assert 'self.call.out(c"y", dst);' in text
+    # lane last-g1 (core11): a named item of name "" is unnamed (the runtime's array_named), said in the docs; a
+    # per_item output stating one_item_itself says its one-array form
+    assert ": an unnamed item)" in text
+    f["outputs"] = [{"name": "r", "kind": "data", "dtype": "as_item", "per_item": "named", "one_item_itself": True}]
+    f["params"], f["signature"] = [], f["signature"][:2]
+    text = rs.functions_text(manifest([], functions=[f]))
+    assert "`r` (data; one unnamed array given: the array itself)" in text
 
 
 def test_containers_are_rusts_vecs_tuples_pairs_and_csr():

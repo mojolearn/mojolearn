@@ -2235,7 +2235,8 @@ def function_rs(f, ind, names):
                 # W2-GEN T-CR (an ARRAY LIST of named items): one array per item, keyed "<list>.<name>"
                 item = (arg, "impl IntoIterator<Item = (&'a str, ArrayRef<'a>)>",
                         "for (item, array) in %s { call.array_named(%s, item, array); }" % (arg, rust_str(n)),
-                        "the named arrays `%s` (%s), one per item" % (n, dtypes), a.get("optional", False))
+                        "the named arrays `%s` (%s), one per item (a name \"\": an unnamed item)" % (n, dtypes),
+                        a.get("optional", False))
             elif a.get("list"):
                 # W2-GEN T-CR (an ARRAY LIST): the key repeated once per item, in order
                 item = (arg, "impl IntoIterator<Item = ArrayRef<'a>>",
@@ -2267,7 +2268,9 @@ def function_rs(f, ind, names):
                     "%s (default `%s`)" % (str(p["doc"]).rstrip("."), default_shown(p)), not p.get("required"))
         (optional if item[4] else required).append(item)
     pad = ind
-    outs_doc = ", ".join("`%s` (%s)" % (o["name"], o["kind"]) for o in f["outputs"])
+    # (lane last-g1, core11 "one_item_itself": one unnamed item given, the output is that array itself, not a list)
+    outs_doc = ", ".join("`%s` (%s%s)" % (o["name"], o["kind"], "; one unnamed array given: the array itself"
+                                          if o.get("one_item_itself") else "") for o in f["outputs"])
     out = doc(f["doc"], pad)
     # lane adapter-names: a renamed function (a class-scoped `Class.method`, a keyword) says its core name
     out += renamed_doc(f["path"], ident, pad, f["name"])

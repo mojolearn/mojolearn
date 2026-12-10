@@ -6814,7 +6814,10 @@ impl<'a> FunctionCall<'a> {
     /// One item of a NAMED array list (ABI 11, the manifest's "named"): its key `"<list>.<name>"` (made once).
     #[allow(dead_code)] // a target of the GENERATED wrappers: used when the manifest offers such a function
     pub(crate) fn array_named(&mut self, list: &str, name: &str, array: ArrayRef<'a>) {
-        match c_string(&format!("{list}.{name}"), "an array list item's name") {
+        // lane last-g1 (core11): an item named "" is UNNAMED (Python's positional resample(*arrays)), keyed by the
+        // list alone; the core answers unnamed items' outputs as a list, one unnamed item's as the array itself
+        let key = if name.is_empty() { list.to_owned() } else { format!("{list}.{name}") };
+        match c_string(&key, "an array list item's name") {
             Ok(key) => self.arrays.push((Cow::Owned(key), array)),
             Err(e) => self.error = Some(e),
         }
