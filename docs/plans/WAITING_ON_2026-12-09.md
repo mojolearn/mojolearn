@@ -10,6 +10,32 @@ the GPU boxes. No builds while lanes are working. This is not a release.
 
 ## 0. STATE ON 2026-12-09, EVENING (read this first; sections 1, 1b and 2 below are history)
 
+### 0f. STATE AT ABOUT 21:00 UTC ON 2026-12-10 (read this first)
+
+- Integration head f53987b0d1: every lane of the second fix round and of the adapters' first run is merged after its
+  audit (fix-round2, fix-round2b, fix-cpp-args, fix-go-lean, fix-julia-r, fix-py-conf, fix-locks, fix-py; reports
+  `fix-*-RESULT.md` / `-AUDIT.md` in `briefs-20261210/`). No lane is running. All generators and checks pass, 1,483
+  tool tests, check_layering b=17. Local checks on the merged tree: Lean library and tests compile, go vet, cargo
+  check with conformance, C++ with -Wall -Wextra -Werror, C runners, Python compileall, Julia loads to the library
+  load, R parses.
+- THE DEADLOCK IS MEASURED: `sync_parallelize` entered from several outside threads at once hangs (Rust abi10's
+  four-thread KMeans / StandardScaler test: default hangs 3 of 3; `MOJOLEARN_CPU_THREADS=1` passes 3 of 3). Fix merged,
+  NOT YET RUN: one gate at the host split (`src/core/device_work_lock.mojo` `device_work_split_claim`): a second
+  outside caller runs its items in its own thread, never waits. The ask for Modular is a local file,
+  `briefs-20261210/modular-ask-sync_parallelize.md`, not sent.
+- BOX cpc1: round 6 (bcd631197a: everything but fix-locks and fix-py) building, then its smoke and seven adapters'
+  tests; round 7 (f53987b0d1, with both) is queued on the box to start when round 6 ends (`run.sh` in
+  `/root/mojolearn/box-out/round7-f53987b0d1/`); Rust runs with default threads in round 7 (the deadlock test).
+  Progress: `~/mojolearn-evidence/compile-20261210/box/round6-progress.txt`. Native checks `cpc1-0002` still compiling
+  its 14 group programs (raise NC_TS_GROUPS to the cores next time).
+- OWED, next round: IterativeImputer save / import in the core (pickling); svd / butter answer the one array as the
+  old package did; `__dlpack_device__` called on a user object and an object posing as pandas trusted by its module
+  (Python boundary); Go and Rust read of a non-estimator `result` attribute; accuracy_score's words for non-integral
+  float labels; a multi-output fit on codes answers one class list; MATLAB shifts a missing required array; the Mojo
+  API takes no fit_params for fit_conformalize; a CPU request for a neural family on a GPU wheel takes no lock; the
+  14 layering seams; MATLAB / Octave and the Mojo API runner have not been run; single-library smoke; verify
+  re-record (205 lanes; `fix-verify-explained.txt` covers 201).
+
 ### 0e. STATE AT ABOUT 19:10 UTC ON 2026-12-10 (read this first)
 
 - SECOND SMOKE (split library at 4ae9bdc9ee, all six fix lanes): member cases 8 of 1,191 fail (215 before); function
