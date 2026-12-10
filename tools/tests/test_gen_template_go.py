@@ -104,9 +104,13 @@ def test_every_class_has_its_wrapper_and_the_package_version():
 
 def test_construct_input_data_fits_in_the_constructor():
     text = render(manifest([estimator(construct_input="data")]))[ESTIMATORS]
-    # lane thin6-g1 (THE PARAMETER TABLE): the parameters given with Set, read once by paramOptions by TParams
-    assert "func NewT(data Array, params ...Option) (*T, error)" in text
-    assert "o_, err_ := paramOptions(TParams, params)" in text
+    # lane go-api (THE TYPED PARAMETER STRUCT): a class of no parameter takes no struct; its options by name, read once
+    assert "func NewT(data Array, more ...Option) (*T, error)" in text
+    assert "o_, err_ := paramOptions(nil, more)" in text
+    ps = [{"name": "alpha", "value": "float", "default": 1.0, "keyword_only": True, "stage": "construct", "doc": "A."}]
+    typed = render(manifest([estimator(construct_input="data", params=ps)]))[ESTIMATORS]
+    assert "func NewT(data Array, p TParams, more ...Option) (*T, error)" in typed
+    assert "o_, err_ := givenOptions(p, more)" in typed
     # ABI 14 (core-state row 28): the state and its fit on the data in ONE call (newModelBlock's x)
     assert 'm_, err_ := newModelBlock("T", o_, nil, nil, data)' in text
     assert "func (e *T) Fit(" not in text
@@ -114,37 +118,59 @@ def test_construct_input_data_fits_in_the_constructor():
 
 def test_python_def_is_an_alias_constructor():
     text = render(manifest([estimator(python_def="make_t")]))[ESTIMATORS]
-    assert "func MakeT(" in text and "return NewT(params...)" in text
+    assert "func MakeT(" in text and "return NewT(more...)" in text
+    ps = [{"name": "alpha", "value": "float", "default": 1.0, "keyword_only": True, "stage": "construct", "doc": "A."}]
+    typed = render(manifest([estimator(python_def="make_t", params=ps)]))[ESTIMATORS]
+    assert "func MakeT(p TParams, more ...Option) (*T, error) { return NewT(p, more...) }" in typed
 
 
-def test_the_constructor_reads_one_parameter_table():
-    # lane thin6-g1 (decided item 7, "Go uses the table"): one ParamTable per estimator, one row per parameter (name,
-    # kind, default, doc), given with the one generic Set; SetParams by the table; no struct, no option functions
+def test_the_constructor_takes_one_typed_parameter_struct():
+    # lane go-api (brief go-typed: Go's parameters are checked by the compiler again, in compact form): ONE struct per
+    # estimator, one line per parameter (Opt of its Go type, the core's name in the tag, doc and default in the
+    # trailing comment, gofmt's columns), declared beside the type; the runtime reads it once per type (paramsOf);
+    # no table, no option functions
     ps = [{"name": "alpha", "value": "float", "default": 1.0, "keyword_only": True, "stage": "construct",
            "doc": "Strength."},
           {"name": "seed", "value": "int|None", "default": None, "keyword_only": True, "stage": "construct",
            "doc": "Seed."}]
     text = render(manifest([estimator(params=ps)]))[ESTIMATORS]
-    # lane mrun-g1 (size): the table is one line, its rows side by side, with no doc comment of its own
-    assert ('\nvar TParams = ParamTable{{"alpha", ParamFloat, "1.0", "Strength."}, '
-            '{"seed", ParamInt, "None", "Seed."}}\n') in text
-    assert "is the parameter table of" not in text and "is the keyword table of" not in text
-    assert "type TParams struct" not in text and "Opt[" not in text and "paramSpec" not in text
+    assert ("type T struct {\n\t*Model\n\tcloner[T]\n\tfitX\n}\ntype TParams struct {\n"
+            "\tAlpha Opt[float64] `ml:\"alpha\"` // Strength. Default: 1.0.\n"
+            "\tSeed  Opt[int]     `ml:\"seed\"`  // Seed. Default: None.\n}\n\nfunc (e *T) bind(") in text
+    assert "ParamTable" not in text and "Set(name, v) gives one by name" in text
     # thin5-g1 (D3) / lane mrun-g1: the common constructors are the runtime's generic ones, one instantiation each, one
-    # line apiece, consecutive and documented once in the type's doc (the call form NewT(Set(...)) unchanged)
-    assert ("\nvar NewT = newOf[T](tInfo)\nvar RestoreT = restoreOf[T](tInfo)\nvar LoadT = loadOf[T](tInfo)\n"
+    # line apiece, consecutive and documented once in the type's doc (the call form NewT(TParams{...}))
+    assert ("\nvar NewT = newOf[T, TParams](tInfo)\nvar RestoreT = restoreOf[T](tInfo)\nvar LoadT = loadOf[T](tInfo)\n"
             "var LoadTFile = loadFileOf[T](tInfo)\n") in text
     assert "func NewT(" not in text and "func RestoreT(" not in text and "// LoadT makes" not in text
     assert "NewT checks the parameters given now" in text and "RestoreT makes it again" in text
-    # lane g1-size2 (THE MIXINS): the struct embeds *Model, cloner (Clone) and the fit's mixin; bind fills it; no
-    # base, Clone or SetParams of the type's own (the embedded Model's SetParams reads info.params)
-    assert "type T struct {\n\t*Model\n\tcloner[T]\n\tfitX\n}" in text
+    # lane g1-size2 (THE MIXINS): bind fills the struct; no base, Clone or SetParams of the type's own (the embedded
+    # Model's SetParams reads info.params, the struct's packed form)
     assert "func (e *T) bind(m *Model) {\n\t*e = T{m, cloner[T]{m}, fitX{m, tFitMethod}}\n}" in text
-    assert "params: TParams, wrap: wrapAs[T], fit: tFitMethod" in text
+    assert "params: paramsOf[TParams], wrap: wrapAs[T], fit: tFitMethod" in text
     for gone in ("func (e *T) SetParams(", "func (e *T) base()", "func (e *T) Clone()", "func (e *T) Fit("):
         assert gone not in text, gone
-    assert "o_, err_ := paramOptions(" not in text and "paramFields" not in text
     assert "func TAlpha(" not in text and "func TSeedNone(" not in text
+    # a required parameter stays New's typed argument, before the struct
+    req = dict(ps[0], name="n", value="int", required=True, default=None)
+    text = render(manifest([estimator(params=[req] + ps)]))[ESTIMATORS]
+    assert ('func NewT(n int, p TParams, more ...Option) (*T, error) { return newFrom[T](tInfo, '
+            '[]Option{With("n", Int(int64(n)))}, p, more) }') in text.replace("{\n\treturn", "{ return").replace(
+                ")\n}", ") }")
+
+
+def test_struct_fields_upper_and_decimal_and_a_clash_fails():
+    # the constructor options' case rule (d / D) and a big integer's second field; two parameters of one field name
+    # fail (the estimator LEFT in words, never a field dropped)
+    ps = [plan.param_plan({"name": n, "value": "int", "default": 0, "doc": n}) for n in ("d", "D")]
+    ps.append(plan.param_plan({"name": "seed", "value": "int", "default": 0, "doc": "S.", "lent_text": True}))
+    fields = [(f, ty, core, opt) for f, ty, core, opt, _doc in go_template.struct_fields(ps)]
+    assert fields == [("D", "int", "d", ""), ("DUpper", "int", "D", ""), ("Seed", "int", "seed", ""),
+                      ("SeedDecimal", "string", "seed", "decimal")]
+    clash = [plan.param_plan({"name": n, "value": "int", "default": 0, "doc": n}) for n in ("n_iter", "n_iter_")]
+    import pytest
+    with pytest.raises(ValueError, match="both give the struct field NIter"):
+        go_template.struct_fields(clash)
 
 
 def test_result_object_is_a_struct_of_reads():
@@ -183,11 +209,11 @@ def test_keyword_inputs_and_array_keywords_are_values():
     text = render(manifest([estimator(methods=[fit])]))[ESTIMATORS]
     assert 'Keyword("exog", MatrixValue(m))' in text
     assert 'Keyword("lengths", Integers(v...))' in text
-    # lane thin6-g1 (THE PARAMETER TABLE): a method's keywords are one table (Arg), read through methodInfo.keywords;
-    # an array of numbers is a VectorValue (ParamVector)
-    assert '\nvar TFitKeywords = ParamTable{{"weights", ParamVector, "None", "W."}}\n' in text
-    assert "keywords: TFitKeywords}" in text
-    assert "func TFitWeights(" not in text and "func TFitWeightsNone(" not in text
+    # lane go-api (THE TYPED PARAMETER STRUCT): a method's keywords are one struct <T><Method>Args (Args; Arg by name),
+    # read through methodInfo.args; an array of numbers is a []float64 field (a VectorValue in a method's Args)
+    assert '\ntype TFitArgs struct {\n\tWeights Opt[[]float64] `ml:"weights"` // W. Default: None.\n}\n' in text
+    assert "args: argsOf[TFitArgs]}" in text
+    assert "func TFitWeights(" not in text and "Keywords" not in text
 
 
 def test_protocol_call_and_public_name():
@@ -373,7 +399,7 @@ def test_a_broken_manifest_entry_never_raises():
     weird["name"] = "lower"
     files = render(manifest([broken, weird, estimator("Fine")]))
     assert "// LEFT: Odd:" in files[ESTIMATORS] and "// LEFT: lower:" in files[ESTIMATORS]
-    assert "var NewFine = newOf[Fine](fineInfo)" in files[ESTIMATORS]
+    assert "var NewFine = newPlainOf[Fine](fineInfo)" in files[ESTIMATORS]
 
 
 # ---- lane adapter-names: the one name rule (adapter_templates/names.py) and the generator's name check
@@ -400,8 +426,8 @@ def test_a_non_identifier_estimator_name_is_renamed_and_documented():
     text = render(manifest([estimator("make_thing")]))[ESTIMATORS]
     assert "type MakeThing struct {\n\t*Model\n\tcloner[MakeThing]\n" in text
     assert "// Its core name is `make_thing`." in text
-    assert 'name: "make_thing", params: MakeThingParams, wrap: wrapAs[MakeThing]' in text
-    assert "var NewMakeThing = newOf[MakeThing](makeThingInfo)" in text
+    assert 'name: "make_thing", wrap: wrapAs[MakeThing]' in text
+    assert "var NewMakeThing = newPlainOf[MakeThing](makeThingInfo)" in text
 
 
 def test_names_colliding_after_pascal_and_illegal_names_fail_the_check():
@@ -584,14 +610,18 @@ def test_two_core_names_are_told_apart_and_a_core_name_keeps_its_name():
 
 
 def test_a_core_name_meeting_a_runtime_member_fails_generation():
-    # audit left-rust (rule 2): never a silent rename, never a LEFT line: generation fails, naming both sides (a
-    # digest_ with an accessor meets the *Model's Digest: CausalLM's, once text attributes have accessors)
+    # audit left-rust (rule 2): never a silent rename, never a LEFT line: generation fails, naming both sides (lane
+    # go-api: the *Model's Digest is IdentityDigest, so CausalLM's text digest_ keeps Digest; an identity_digest_
+    # would meet it)
     import pytest
     for e in (estimator(methods=[method(), method("release", "PREDICT", "rows")]),
-              estimator(attributes=[{"name": "digest_", "dtype": "F64", "rank": 0, "shape": "[]",
+              estimator(attributes=[{"name": "identity_digest_", "dtype": "F64", "rank": 0, "shape": "[]",
                                      "doc": "A number."}])):
         with pytest.raises(go_template.NameClash, match="the runtime's own member"):
             render(manifest([e]))
+    digest = {"name": "digest_", "dtype": "text", "rank": 0, "shape": "scalar", "doc": "The hash."}
+    text = render(manifest([estimator(attributes=[digest])]))[ESTIMATORS]
+    assert 'func (e *T) Digest() (string, error) { return attributeText(e.base(), "digest_") }' in text
 
 
 def test_an_attribute_named_model_takes_the_suffix():
@@ -624,3 +654,80 @@ def test_y_then_x_and_a_keyword_only_x():
     assert go_template.go_positional(plan.method_plan(att)) == ["y", "x"]
     dr = method(inputs=[x_input(optional=True), ys[1]], positional=["y", "T"])
     assert go_template.go_positional(plan.method_plan(dr)) == ["y", "x"]
+
+
+# ---- lane go-api: what Go did not offer (left-rust's audit, its NOT OFFERED table), by reason class
+
+
+def test_text_bool_estimator_and_result_attributes_have_accessors():
+    attrs = [{"name": "mode_", "dtype": "text", "rank": 0, "shape": "scalar", "doc": "M."},
+             {"name": "spec_", "dtype": "text", "rank": 0, "shape": "scalar", "doc": "S.", "text": "json"},
+             {"name": "names_", "dtype": "text", "rank": 1, "shape": "[k]", "doc": "N."},
+             {"name": "converged_", "dtype": "F64", "as": "BOOL", "rank": 0, "shape": "scalar", "doc": "C."},
+             {"name": "maybe_", "dtype": "I64", "as": "BOOL", "rank": 0, "shape": "scalar", "doc": "M.",
+              "none_negative": True},
+             {"name": "mask_", "dtype": "F32", "as": "BOOL", "rank": 1, "shape": "[n]", "doc": "K."},
+             {"name": "schedule", "dtype": "ESTIMATOR", "rank": 0, "shape": "scalar", "doc": "L."},
+             {"name": "cv_results_", "dtype": "F64", "rank": 0, "shape": "scalar", "doc": "R.", "result": True}]
+    text = render(manifest([estimator(attributes=attrs)]))[ESTIMATORS]
+    assert "NOT OFFERED" not in text
+    for want in ('func (e *T) Mode() (string, error) { return attributeText(e.base(), "mode_") }',
+                 'func (e *T) Spec() (JSON, error) { return attributeJSON(e.base(), "spec_") }',
+                 'func (e *T) Names() ([]string, error) { return attributeTexts(e.base(), "names_") }',
+                 'func (e *T) Converged() (bool, error) { return attributeBool(e.base(), "converged_") }',
+                 'func (e *T) Maybe() (*bool, error) { return attributeOptionalBool(e.base(), "maybe_") }',
+                 'func (e *T) Mask() ([]bool, error) { return attributeBoolVector(e.base(), "mask_") }',
+                 'func (e *T) Schedule() (Estimator, error) { return attributeEstimator(e.base(), "schedule") }',
+                 'func (e *T) CvResults() (Outputs, error) { return e.base().AttributeResult("cv_results_") }'):
+        assert want in text, want
+
+
+def test_a_method_answering_the_model_and_a_number_of_another_operation():
+    relu = method("relu", "TRANSFORM", "self", inputs=[], positional=[], query=1)
+    linear = method("linear", "TRANSFORM", "self", inputs=[], positional=["units", "bias"], query=0,
+                    params=[{"name": "units", "value": "int|float|bool|str|None|tuple|list", "default": None,
+                             "keyword_only": False, "stage": "call", "doc": "Outputs.", "required": True},
+                            {"name": "bias", "value": "bool", "default": True, "keyword_only": False,
+                             "stage": "call", "doc": "Bias."}])
+    load = method("load_state_dict", "TRANSFORM", "self", inputs=[], positional=[], query=4,
+                  arrays=[{"name": "norm.weight", "role": "input", "dtypes": ["F32"], "rank": [1, 1],
+                           "optional": False, "variadic": False}])
+    depth = method("get_depth", "PREDICT", "scalar", inputs=[], positional=[], query=2,
+                   output={"form": "scalar", "dtype": "I64", "shape": None, "role": "values"})
+    text = render(manifest([estimator(methods=[method(), relu, linear, load, depth])]))[ESTIMATORS]
+    assert "NOT OFFERED" not in text
+    assert ("func (e *T) Relu(opts ...CallOption) (*T, error) {\n"
+            "\treturn selfOr(e, e.base().callSelf(tReluMethod, nil, nil, opts))\n}") in text
+    # a required keyword is positional (sent with Keyword), the others the method's Args struct
+    assert "func (e *T) Linear(units Value, opts ...CallOption) (*T, error) {" in text
+    assert 'callSelf(tLinearMethod, nil, nil, append([]CallOption{Keyword("units", units)}, opts...))' in text
+    assert '\ntype TLinearArgs struct {\n\tBias Opt[bool] `ml:"bias"` // Bias. Default: True.\n}\n' in text
+    # a declared array is a positional Array, sent in the array block by its core name
+    assert "func (e *T) LoadStateDict(normWeight Array, opts ...CallOption) (*T, error) {" in text
+    assert 'KeywordArrays("norm.weight", normWeight)' in text
+    assert ("func (e *T) GetDepth(opts ...CallOption) (int64, error) {\n"
+            "\treturn scalarAs[int64](e.base().callDynamic(tGetDepthMethod, nil, nil, opts))\n}") in text
+    assert go_template.unused_parameters(text) == []
+
+
+def test_a_method_whose_python_answer_is_an_attribute_returns_it():
+    state = {"name": "state", "dtype": "ESTIMATOR", "rank": 0, "shape": "scalar", "doc": "The state."}
+    close = method("close", "TRANSFORM", "self", inputs=[], positional=[], query=5,
+                   python_answer={"form": "attribute", "values": "state"})
+    text = render(manifest([estimator("Session", methods=[close], attributes=[state])]))[ESTIMATORS]
+    assert ("func (e *Session) Close(opts ...CallOption) (Estimator, error) {\n"
+            "\tif err := e.base().callSelf(sessionCloseMethod, nil, nil, opts); err != nil {\n"
+            "\t\tvar zero Estimator\n\t\treturn zero, err\n\t}\n"
+            '\treturn attributeEstimator(e.base(), "state")\n}') in text
+
+
+def test_an_admit_methods_positional_keywords_are_no_args_fields():
+    adm = admit("step", ["x"])
+    adm["params"] = [{"name": "lr", "value": "float", "default": None, "keyword_only": False, "stage": "call",
+                      "doc": "L.", "required": True},
+                     {"name": "momentum", "value": "float", "default": 0.0, "keyword_only": True, "stage": "call",
+                      "doc": "M."}]
+    text = render(manifest([estimator(methods=[method(), adm])]))[ESTIMATORS]
+    assert "func (e *T) Step(x Array, lr float64, opts ...CallOption) (int64, error) {" in text
+    assert '\ntype TStepArgs struct {\n\tMomentum Opt[float64] `ml:"momentum"` // M. Default: 0.0.\n}\n' in text
+    assert "args: argsOf[TStepArgs]" in text
