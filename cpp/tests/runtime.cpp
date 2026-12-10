@@ -21,6 +21,7 @@
 
 #include "check.hpp"
 #include "mojolearn/estimators.hpp"
+#include "mojolearn/functions.hpp"
 
 // the one shared case file's C reader (lane thin2-g1, Layer 3: conformance_generated.hpp is gone)
 #if defined(__GNUC__)

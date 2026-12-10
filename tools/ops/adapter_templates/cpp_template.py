@@ -712,6 +712,11 @@ def signature(m):
     params, given, optional_seen, extra = [], {}, False, []
     taken = {"keywords"}
     for name in positional(m):
+        if name in (m.get("python_input_alias") or {}):
+            # (compile round 2026-12-10: Python's other name of an input, PLSRegression.fit's deprecated Y for y, is
+            # skipped as plan.unused_names says every template but Python's does; before, the whole method was left
+            # out of C++: PLSRegression had no fit)
+            continue
         if name in plan.KEYWORD_INPUTS and name in inputs:
             # lane A3-CPP (ABI 10): a partial fit's `classes` (Python's classes=, labels: numbers, INTEGERS or TEXTS)
             # travels as its keyword; W2-GEN T-CR (ABI 11): exog and lengths too (Value::array / Value::integers /
@@ -1184,8 +1189,12 @@ def _method_lines(e, cls, m, form, names):
             out.append("    Matrix<T> %s(%sconst Keywords &keywords = Keywords()) {" % (name, lead))
             out.append("        return call_rows<T>(%s, %s, keywords%s%s);" % (lit, x_arg, y_arg, kextra))
         out.append("    }")
-        if not kparams:
-            # (the Output overload takes the keyword arguments' place: with them, `f(X, out)` would be ambiguous)
+        if True:
+            # (the Output overload takes the keyword arguments' place: its keywords travel in `keywords`. Compile round
+            # 2026-12-10: it is offered beside positional keyword arguments too; an Output is not a Value, so
+            # `f(X, out)` picks it. Before, a transform with a keyword (StandardScaler's copy) lost the caller's buffer.)
+            lead = ", ".join(p for p in [x_param, y_param] if p)
+            lead = lead + ", " if lead else ""
             out.append("    void %s(%sconst Output &out, const Keywords &keywords = Keywords()) {" % (name, lead))
             out.append("        call_into(%s, %s, out, keywords%s);" % (lit, x_arg, y_arg))
             out.append("    }")
@@ -2186,7 +2195,7 @@ def functions_hpp(plans, top, scopes, left_functions=None):
             claim("namespace mojolearn", top, "check_result_object", "the check of a result object")
             out += ["", "/// The check of a result object of class `result_class` (Python's result.check()): nothing is "
                         "compared; the core's report says why, in its words.",
-                    "inline AnyArray check_result_object(const std::string &result_class) {",
+                    "inline std::string check_result_object(const std::string &result_class) {",
                     "    check_params params_;", "    params_.estimator = Value();",
                     "    params_.result_class = Value(result_class);", "    return check(Input(), {}, params_);", "}"]
     out += verify_hpp(plans["verify"], top)

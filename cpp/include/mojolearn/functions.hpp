@@ -1684,7 +1684,7 @@ inline std::string check(const Input &X, const std::vector<Input> &fit = {}, con
 
 
 /// The check of a result object of class `result_class` (Python's result.check()): nothing is compared; the core's report says why, in its words.
-inline AnyArray check_result_object(const std::string &result_class) {
+inline std::string check_result_object(const std::string &result_class) {
     check_params params_;
     params_.estimator = Value();
     params_.result_class = Value(result_class);
