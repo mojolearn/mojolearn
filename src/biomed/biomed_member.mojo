@@ -590,6 +590,11 @@ def _biomed_member(operation: Int, address: Int) raises -> Int:
         # handed a float64 caller's dst to the member as a float32 view and the prediction refused it
         # (smoke_biomed.h:103)
         call[].out_dtype = MEMBER_F64 if kind == BIOMED_KIND_COX_TV else MEMBER_F32
+        if kind == BIOMED_KIND_COX_TV and call[].x.rows > 0:
+            # lane fix-csmoke (round 1: csmoke_a.cases2_biomed_cox_tv_relations, predict_log_partial_hazard (the family
+            # query, block 1) refused "its output is not sized by the core"): a query is sized only by the rows its
+            # member answers (core/member_host_door.mojo `member_host_call_result`); both hazards are one per X row
+            call[].dst.rows = call[].x.rows
         return 0
     if operation == MEMBER_OP_FIT:
         if kind == BIOMED_KIND_COX_TV:

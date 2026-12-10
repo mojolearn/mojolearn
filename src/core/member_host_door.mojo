@@ -3011,6 +3011,10 @@ def member_host_call_result(plan: MemberPlan, record: MemberSchemaRecord, operat
         ask.param_count = len(options)
     ask.x.rows = call.x.rows if call.x.given() else 0
     ask.x.cols = call.x.cols if call.x.given() else 0
+    # lane fix-csmoke (round 1: csmoke_a.new_csp_xdawn, Xdawn.transform of a rank-3 X refused "the width of
+    # transform_into='csp_space' is n_components x the times of X"): X's steps reach the member's sizing, as they reach
+    # its call (a rank-3 X's width is per step)
+    ask.x.steps = call.x.steps if call.x.given() else 0
     ask.y.cols = call.y.cols if call.y.given() else 0
     if asks_query:
         try:
@@ -3043,6 +3047,7 @@ def member_host_call_result(plan: MemberPlan, record: MemberSchemaRecord, operat
         plain.flags = sized_as
         plain.x.rows = ask.x.rows
         plain.x.cols = ask.x.cols
+        plain.x.steps = ask.x.steps  # lane fix-csmoke (above)
         plain.y.cols = ask.y.cols
         var said = String("")
         var answered = True
