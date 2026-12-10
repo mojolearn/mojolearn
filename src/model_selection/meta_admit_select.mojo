@@ -59,10 +59,11 @@ from core.member_families import (
     MEMBER_FAMILY_ENSEMBLE, MEMBER_FAMILY_TREE, MEMBER_FAMILY_FOREST, MEMBER_FAMILY_XCLUSTER,
     MEMBER_FAMILY_DISCRIMINANT, MEMBER_FAMILY_XDECOMP, MEMBER_FAMILY_PREP,
 )
-from core.member_route_resolve import member_route
+# lane layer-ens (2026-12-10): the Prep route's words through the floor's resolver (`member_route_words`, the same
+# fam2f_route_words in one build, the prepsel unit's answer in a split build), not the prepsel unit's rows file
+from core.member_route_resolve import member_route, member_route_words
 from core.member_route_rule import MEMBER_ROUTE_DEVICE_DEFAULT, MEMBER_ROUTE_MODE_DEFAULT
 from model_selection.msel_route_entries import meta_route_entries  # lane untangle2-meta: not the Ensemble rows
-from metricsfn.member_route_rows_fam2f import fam2f_route_words
 from core.member_schema_types import (
     SchemaValue, SchemaEstimator, SchemaNested, SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_BOOL,
     SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NONE, SCHEMA_VALUE_NUMBERS, SCHEMA_VALUE_ARRAY, SCHEMA_VALUE_ESTIMATOR,
@@ -73,8 +74,8 @@ from ensemble.meta_admit import (
 )
 from core.member_plan_own import member_plan_own_words  # lane nested-meta P3 a4: the owner's copy of its estimator
 from x_prep.x_prep_native_owner_run import xprep_r3
-from x_prep.prep_member import PREP_KIND_IMPUTER
-from x_prep.prep_x_record import PREP_ROUTE_OUT
+from core.prep_kinds import PREP_KIND_IMPUTER  # lane layer-ens: the kind word's home, not the Prep member
+from x_prep.prep_route_words import PREP_ROUTE_OUT  # lane layer-ens: the words leaf, not the prep record's run
 from x_prep.prep_encode_imputer_run import IMP_MEAN, IMP_MEDIAN, IMP_MOST_FREQUENT, IMP_CONSTANT
 from x_prep.prep_select_run import (
     rfe_member_source_named, RfeSource, rfe_block_of, RFE_COMPUTED_BAYES_SIGMA, RFE_SELECT_HALF, RFE_SELECT_FRACTION,
@@ -629,14 +630,16 @@ def _admit_iterimp(e: SchemaEstimator, keys: List[String], values: List[SchemaVa
     words[II_OWNER_KEEP_EMPTY] = 1.0 if _truthy(_given(e, keys, values, String("keep_empty_features"))) else 0.0
     # the initial SimpleImputer's route words on this library (fam2f's SimpleImputer row: word 1 its strategy, then
     # 4 the radix median, 5 the blocked statistics, 9 the R3 work region)
+    # (the Prep plan first: the floor's `member_route_words` takes it; fam2f's words do not read it, so the words and
+    # the refusal words are those of the former order)
+    var prep = member_route(MEMBER_FAMILY_PREP, PREP_KIND_IMPUTER, MEMBER_ROUTE_DEVICE_DEFAULT,
+                            MEMBER_ROUTE_MODE_DEFAULT, -1)
     var route_words = List[Float64](length=10, fill=0.0)
     route_words[1] = Float64(strategy)
-    fam2f_route_words(MEMBER_FAMILY_PREP, PREP_KIND_IMPUTER, route_words)
+    member_route_words(MEMBER_FAMILY_PREP, PREP_KIND_IMPUTER, prep, route_words)
     words[II_OWNER_QSELECT] = route_words[4]
     words[II_OWNER_STATS] = route_words[5]
     words[II_OWNER_WORK] = route_words[9]
-    var prep = member_route(MEMBER_FAMILY_PREP, PREP_KIND_IMPUTER, MEMBER_ROUTE_DEVICE_DEFAULT,
-                            MEMBER_ROUTE_MODE_DEFAULT, -1)
     words[II_OWNER_REGION] = 1.0 if (prep.route.flags & PREP_ROUTE_OUT) != 0 else 0.0
     words.append(Float64(len(tail)))
     for k in range(len(tail)):  # small-loop(the supplied estimator's NEW words, once per construction)
