@@ -1,0 +1,56 @@
+{
+  "source": "lane cases-fix (2026-12-09): the conformance cases lane core10 owed to cases2 (~/mojolearn-evidence/briefs-20261209/core10-RESULT.md, FOR cases2): the core's own answers for what the Python adapter used to decide (eval_set's one pair, conf_int at the kept alpha, a container attribute's given spelling, int64 ids given as other dtypes, an undefined metric's replacement)",
+  "cases": [
+    {"name": "eval_set_two_pairs",
+     "fixture": "core10-RESULT.md M6 (capi `_array_one_refusal`, SchemaParam.list_one_text; the manifest's GradientBoostingClassifier.fit eval_set list_one_text): eval_set given two (X, y) pairs (four block entries keyed eval_set) is refused before the fit in the param's words",
+     "estimator": "GradientBoostingClassifier", "construct": [{"param": "n_estimators", "kind": "int", "value": 2}],
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 2, "data": [0.0, 1.0, 1.0, 0.0, 2.0, 1.0, 3.0, 0.0]},
+                                    {"key": "y", "dtype": "I32", "rows": 4, "cols": 0, "data": [0, 1, 0, 1]},
+                                    {"key": "eval_set", "dtype": "F32", "rows": 2, "cols": 2, "data": [0.0, 1.0, 1.0, 0.0]},
+                                    {"key": "eval_set", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]},
+                                    {"key": "eval_set", "dtype": "F32", "rows": 2, "cols": 2, "data": [2.0, 1.0, 3.0, 0.0]},
+                                    {"key": "eval_set", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}],
+        "refusal": {"contains": "eval_set accepts one (X, y) pair"}}
+     ]},
+    {"name": "logistic_conf_int_at_the_kept_alpha",
+     "fixture": "core10-RESULT.md M10: logistic_conf_int (x_prep/scorecard.mojo sc_logit_conf_int) is the fit's own interval body, so logistic_conf_int(params, bse, alpha 0.05) of a logistic_inference(alpha 0.05) result equals that result's stored interval (_conf_int) value by value (the Python adapter's kept-alpha compare is deleted); X 0..5, y [0, 0, 1, 0, 1, 1] (not separable)",
+     "calls": [
+       {"function": "logistic_inference", "as": "$r", "values": [{"key": "alpha", "kind": "float", "number": 0.05}],
+        "arrays": [{"key": "X", "dtype": "F32", "rows": 6, "cols": 1, "data": [0.0, 1.0, 2.0, 3.0, 4.0, 5.0]},
+                   {"key": "y", "dtype": "I64", "rows": 6, "cols": 0, "data": [0, 0, 1, 0, 1, 1]}],
+        "expect": [{"of": "_conf_int", "finite": true}]},
+       {"function": "logistic_conf_int", "values": [{"key": "alpha", "kind": "float", "number": 0.05}],
+        "arrays": [{"key": "params", "ref": "$r.params"}, {"key": "bse", "ref": "$r.bse"}],
+        "expect": [{"of": "conf_int", "same_as": "$r._conf_int", "rtol": 1e-12}]}
+     ]},
+    {"name": "conv2d_padding_same_spelling",
+     "fixture": "core10-RESULT.md M9 (core/member_schema_run.mojo schema_attribute_given_text; capi attribute_info PRESENT_RESULT): Conv2d(padding='same').padding answers the given spelling 'same' (one rank-0 text field named as the attribute), not the resolved integers",
+     "estimator": "Conv2d",
+     "construct": [{"param": "in_channels", "kind": "int", "value": 1}, {"param": "out_channels", "kind": "int", "value": 1},
+                   {"param": "kernel_size", "kind": "int", "value": 3}, {"param": "padding", "kind": "str", "value": "same"}],
+     "calls": [
+       {"attribute": "padding", "expect": [{"text": "same"}]}
+     ]},
+    {"name": "tokenizer_decode_ids_any_dtype",
+     "fixture": "core10-RESULT.md item 4 (core/member_call_forms.mojo member_call_ids_x): BpeTokenizer.from_ranks_file(the committed rank file).decode of the ids [257, 32, 99] as int64, then as float64 and int32: the same text bytes; float64 [257, 2.5] refused (element 1 is not a whole number)",
+     "calls": [
+       {"make": {"estimator": "BpeTokenizer.from_ranks_file", "construct": [{"param": "path", "kind": "str", "value": "src/checks/oracle_fixtures/tokenizer_lm1/ranks.tsv"}]}, "as": "$tok"},
+       {"method": "decode", "on": "$tok", "as": "$i64", "arrays": [{"key": "X", "dtype": "I64", "rows": 3, "cols": 0, "data": [257, 32, 99]}],
+        "expect": [{"of": "text", "count": 5}]},
+       {"method": "decode", "on": "$tok", "arrays": [{"key": "X", "dtype": "F64", "rows": 3, "cols": 0, "data": [257, 32, 99]}],
+        "expect": [{"of": "text", "same_as": "$i64.text"}]},
+       {"method": "decode", "on": "$tok", "arrays": [{"key": "X", "dtype": "I32", "rows": 3, "cols": 0, "data": [257, 32, 99]}],
+        "expect": [{"of": "text", "same_as": "$i64.text"}]},
+       {"method": "decode", "on": "$tok", "arrays": [{"key": "X", "dtype": "F64", "rows": 2, "cols": 0, "data": [257, 2.5]}],
+        "refusal": {"contains": "X, element 1, is not a whole number; ids are whole numbers"}}
+     ]},
+    {"name": "cohen_kappa_replace_undefined_by_text",
+     "fixture": "core10-RESULT.md M5 (SchemaParam.undefined_any; a str / None / bool / list replace_undefined_by is read as NaN by the core): cohen_kappa_score of two constant raters (y1 = y2 = [1, 1, 1]: observed and chance agreement both 1, kappa 0 / 0, undefined) with replace_undefined_by='x' answers NaN (the Python adapter returns the caller's 'x' in its place)",
+     "calls": [
+       {"function": "metrics.cohen_kappa_score", "values": [{"key": "replace_undefined_by", "kind": "str", "text": "x"}],
+        "arrays": [{"key": "y1", "dtype": "I64", "rows": 3, "cols": 0, "data": [1, 1, 1]}, {"key": "y2", "dtype": "I64", "rows": 3, "cols": 0, "data": [1, 1, 1]}],
+        "expect": [{"of": "score", "nan": true}]}
+     ]}
+  ]
+}

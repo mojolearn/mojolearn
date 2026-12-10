@@ -908,6 +908,21 @@ def _expect(case, items, outputs, call, positions=frozenset()):
     return out
 
 
+_CLASSED = []
+
+
+def _classed(text):
+    """tools/ops/gen_member_schema.py `classed` (THE one rule of the default class word), loaded once."""
+    if not _CLASSED:
+        try:
+            from gen_member_schema import classed
+        except ImportError:  # loaded by path: its sibling by path too
+            sys.path.insert(0, str(Path(__file__).resolve().parent))
+            from gen_member_schema import classed
+        _CLASSED.append(classed)
+    return _CLASSED[0](text)
+
+
 def _refusal(case, given, call=None):
     """A refusal (one object, or a list of them for several columns), normalized: [{match, text, column}]."""
     if given is None:
@@ -935,6 +950,10 @@ def _refusal(case, given, call=None):
             text = r[match]
             if not isinstance(text, str) or not text:
                 case.fail("a refusal's %s is a text" % match, call)
+            if match in ("text", "prefix"):
+                # lane core9 (FOR cases2): the C library records a refusal without a class word under the default
+                # one ("ValueError: "); an exact text or a prefix is compared with what it records
+                text = _classed(text)
         column = r.get("column", "any")
         if column not in COLUMNS:
             case.fail("a refusal's column is %s" % " / ".join(COLUMNS), call)

@@ -120,8 +120,17 @@ def test_save_load_refusal_column_and_files():
     assert rec["files"] == [{"name": "c_file.txt", "text": "x"}]
     assert [c["op"] for c in rec["calls"]] == ["save", "load", "attribute", "method"]
     assert rec["calls"][1]["on"] == "$f"
+    # an exact text or a prefix without a class word is compared with the C library's default-classed record (core9)
     assert rec["calls"][3]["refusal"] == [{"match": "contains", "text": "a", "column": "cpu"},
-                                          {"match": "prefix", "text": "b", "column": "gpu"}]
+                                          {"match": "prefix", "text": "ValueError: b", "column": "gpu"}]
+
+
+def test_refusal_texts_take_the_default_class_word():
+    case = _case(calls=[{"method": "predict", "arrays": [X], "refusal": [{"text": "alpha must be in [1,2]", "column": "cpu"},
+                                                                         {"text": "TypeError: no", "column": "gpu"},
+                                                                         {"contains": "must be", "column": "fast"}]}])
+    got = [r["text"] for r in _records(case)[0]["calls"][0]["refusal"]]
+    assert got == ["ValueError: alpha must be in [1,2]", "TypeError: no", "must be"]
 
 
 def test_a_label_set_method_takes_its_samples_as_block_entries_y():
