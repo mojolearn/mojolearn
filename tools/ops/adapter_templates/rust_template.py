@@ -2589,7 +2589,10 @@ VERIFY_FIELD_DOCS = {"lane": "The lane: the estimator's class name or the functi
                      "name": "The estimator's class name or the function's path.",
                      "fixture": "Whether it has a conformance fixture or succeeding case.",
                      "reference": "Whether a reference is recorded for its lane.",
-                     "why": "Why it has no lane (empty when it has one)."}
+                     "why": "Why it has no lane (empty when it has one).",
+                     # lane verify-cover2
+                     "covered": "How many verify lanes execute it (its own, and every lane that makes or calls it).",
+                     "covered_by": "The verify lanes that execute it, joined by \", \" (empty: none)."}
 
 
 def verify_rust(verify, top_level):

@@ -20,7 +20,9 @@ everything the core needs for that, compiled into the core as core/member_schema
               edited by hand); a lane without a reference is OWED in the verify, never a pass. The first plain run
               on a tree with only the merged file writes the unit files from it (--check refuses that tree)
   coverage    one row per estimator and function of the manifest capi/mojolearn_api.json: whether it has a lane, a
-              fixture, a digest and a recorded reference, and why not
+              fixture, a digest and a recorded reference, and why not; and (lane verify-cover2) the lanes that EXECUTE
+              it, read from each lane's source (its makes, calls, named constructors and the states they answer), in
+              the index (VERIFY_COVERAGE_BY) and in core/verify_coverage.tsv (tools/ops/check_verify_coverage.py)
 
     python3 tools/ops/gen_verify_table.py                       write the verify's tables (below, TABLES)
     python3 tools/ops/gen_verify_table.py --check               rc 1 when the file differs from what the inputs give
@@ -55,6 +57,8 @@ TABLES (sub-lane split-verify, 2026-12-08: the verify untangled by unit of the s
                                  tables: the lanes of that unit's families and entry tables (a lane no unit names goes
                                  to FALLBACK_UNIT), without references, and `verify_<unit>_answer`
   core/verify_fixtures.mojo      the conformance fixtures (read by core/verify_run.mojo in the unit)
+  core/verify_coverage.tsv       lane verify-cover2: per estimator and function, the lanes that execute it and their
+                                 arms (read by tools/ops/check_verify_coverage.py; data, not compiled)
   core/verify_lanes.mojo         the single library's ask of a table (direct calls)
   capi/split/front/core/verify_lanes.mojo   its split-build overlay (the unit's entry, SPLIT_OP_VERIFY)
 --check compares every one of them, and refuses a core/verify_table_<unit>.mojo of a unit the map no longer has.
@@ -657,7 +661,7 @@ def estimator_lanes(conformance, fixture_codes, fit_forms, references):
                           "expected": references.get("estimator:" + name, ""), "gpu_only": bool(v.get("gpu_only")),
                           "fixture": fixture_codes[v["fixture"]], "fit_form": fit_forms[v.get("fit_form", "xy")],
                           "before_fit": bool(v.get("before_fit")), "lines": verify_lane_lines(v, name),
-                          "estimator": v["estimator"]})
+                          "estimator": v["estimator"], "src": v, "own": name})
             continue
         if skip in SKIP_WHY:
             why[name] = entry.get("verify_none") or SKIP_WHY[skip]
@@ -680,7 +684,7 @@ def estimator_lanes(conformance, fixture_codes, fit_forms, references):
                       "expected": references.get("estimator:" + name, ""),
                       "gpu_only": bool(entry.get("gpu_only")), "fixture": fixture_codes[fixture],
                       "fit_form": fit_forms[entry.get("fit_form", "xy")], "before_fit": bool(entry.get("before_fit")),
-                      "lines": lines, "estimator": name})
+                      "lines": lines, "estimator": name, "src": entry, "own": name})
     # genfix3 (lane core-verify-commands W-VC2): core/schema/verify_lanes.json's lanes (conformance.json "verify_lanes",
     # tools/ops/gen_member_schema.py `check_verify_lanes`), ESTIMATOR lanes after the schema's (before every function
     # lane: VERIFY_ESTIMATOR_LANES counts them), reference key "estimator:<lane>". They have no manifest row, so the
@@ -705,7 +709,7 @@ def estimator_lanes(conformance, fixture_codes, fit_forms, references):
                       "expected": references.get("estimator:" + name, ""), "gpu_only": bool(v.get("gpu_only")),
                       "fixture": fixture_codes[v["fixture"]], "fit_form": fit_forms[v.get("fit_form", "xy")],
                       "before_fit": bool(v.get("before_fit")), "lines": lines, "same_as": v.get("same_as", ""),
-                      "estimator": v["estimator"]})
+                      "estimator": v["estimator"], "src": v, "own": ""})
     return lanes, why
 
 
@@ -1031,8 +1035,26 @@ def calls_lines(calls, fixture, where, makes_count, target="lane.calls", prefix=
         # (lane wire5-gen, leftovers3 W-LO10: genfix2's before_make is GONE with core VerifyCall.before_make; the
         # lane's own "files" are the one mechanism)
         json_dicts = 0
+        plain = 0  # lane verify-cover2: the call's plain values so far (a saved value's index in VerifyCall.values)
         for v in call.get("values", []):
-            if "json_dict" in v:
+            if "saved" in v:
+                # lane verify-cover2: {"key", "saved": "lane" | "make:<k>"}: a "{verify_dir}" text value naming a scratch
+                # file the core writes first with that state saved by the C library's save body (core
+                # VerifyCall.saved_values / saved_of, core/verify_run.mojo `_run_lane_call`)
+                src = str(v["saved"])
+                if src == "lane":
+                    of = "-1"  # core VERIFY_ON_LANE (the lane's own state)
+                elif re.fullmatch(r"make:\d+", src) and int(src[5:]) < makes_count:
+                    of = src[5:]
+                else:
+                    raise TableError("%s: saved %r is \"lane\" or \"make:<k>\" of a make" % (w, src))
+                file_name = re.sub(r"[^A-Za-z0-9.-]", "-", "%s-call%d-%s.model" % (where, k, v["key"]))
+                out += function_value_lines({"key": v["key"], "kind": "str", "text": "{verify_dir}/" + file_name}, w,
+                                            owner=var)
+                out.append("    %s.saved_values.append(%d)" % (var, plain))
+                out.append("    %s.saved_of.append(%s)" % (var, of))
+                plain += 1
+            elif "json_dict" in v:
                 # lane fault-arms (2026-12-09): a DICT from the JSON object in an earlier call's kept TEXT field, its
                 # number members as float64, the "remap" members the products of the calls they name (core
                 # VerifyCall.json_dict_keys, core/verify_run.mojo `_json_dict_values`)
@@ -1063,6 +1085,7 @@ def calls_lines(calls, fixture, where, makes_count, target="lane.calls", prefix=
                     var, mojo_string(v["key"]), ", ".join(str(k2) for k2 in ks)))
             else:
                 out += function_value_lines(v, w, owner=var)
+                plain += 1
         # (lane wire-gen2: {name: JSON value} keywords, the raw verify form nn2a2 / nn-cnn write, as construct values)
         for c in keyword_values(call.get("keywords"), w):
             out += construct_value_lines("", c, w, owner=var)
@@ -1331,7 +1354,7 @@ def function_lanes(function_conformance, manifest, references):
                 col = c.get("column", "any")
                 if col not in fast_only and (col in on_gpu) == gpu:
                     candidates.append(("estimator", c, gpu))
-        chosen, last, chosen_gpu, chosen_form = None, None, False, ""
+        chosen, last, chosen_gpu, chosen_form, chosen_src = None, None, False, "", None
         for form, c, gpu in candidates:
             fixture.add(path)
             if form == "case" and any(v.get("key") == "device" for v in c.get("values", [])):
@@ -1363,7 +1386,7 @@ def function_lanes(function_conformance, manifest, references):
             except (TableError, KeyError, ValueError, TypeError, struct.error) as e:
                 last = "its case cannot be stated here: %s" % e
                 continue
-            chosen, chosen_gpu, chosen_form = lines, gpu, form
+            chosen, chosen_gpu, chosen_form, chosen_src = lines, gpu, form, c
             break
         if path in process_state:
             why[path] = "reads or writes process state (two equal calls may differ by design): no fixed reference"
@@ -1388,7 +1411,7 @@ def function_lanes(function_conformance, manifest, references):
         lanes.append({"name": path, "kind": 1, "key": "function:" + path,
                       "expected": references.get("function:" + path, ""),
                       "gpu_only": chosen_gpu or "cpu" not in m.get("devices", ["cpu"]), "fixture": 0, "fit_form": 0,
-                      "before_fit": False, "lines": chosen, "function": path})
+                      "before_fit": False, "lines": chosen, "function": path, "src": chosen_src, "own": path})
     return lanes, fixture, why
 
 
@@ -1431,7 +1454,8 @@ def verify_function_lanes(conformance, manifest, references):
         lanes.append({"name": name, "kind": 1, "key": "function:" + name,
                       "expected": references.get("function:" + name, ""),
                       "gpu_only": "cpu" not in m.get("devices", ["cpu"]), "fixture": 0, "fit_form": 0,
-                      "before_fit": False, "lines": lines, "function": path, "same_as": entry.get("same_as", "")})
+                      "before_fit": False, "lines": lines, "function": path, "same_as": entry.get("same_as", ""),
+                      "src": entry, "own": path})
     return lanes
 
 
@@ -1447,6 +1471,9 @@ def lane_lines(k, lane):
         out += ["    lane.fixture = %d" % lane["fixture"], "    lane.fit_form = %d" % lane["fit_form"]]
         if lane["before_fit"]:
             out.append("    lane.before_fit = True")
+    if lane.get("cpu_column"):
+        # audit verify-cover2: it runs a class served on the CPU only (core VerifyLane.cpu_column; `coverage_lanes`)
+        out.append("    lane.cpu_column = True")
     out += lane["lines"]
     out += ["    return lane^", "", ""]
     return out
@@ -1505,6 +1532,232 @@ def coverage_rows(manifest, lanes, est_why, fn_fixture, fn_why, conformance):
     return rows
 
 
+# ---- lane verify-cover2 (2026-12-10): WHICH LANES EXECUTE EACH PUBLIC NAME, from the lanes' own data
+#
+# The coverage listing above says whether a row has a lane OF ITS OWN NAME. A public name is also executed by lanes of
+# other names: a make, a make call, a function call or a named constructor inside another lane's spec, a state a called
+# function or method answers (import_model -> ImportedProgram, CausalLM.stream -> GenerationStream), the class a named
+# constructor builds (Checkpoint.open -> Checkpoint). These are read from each lane's SOURCE (the conformance entry,
+# verify form or function case the generator wrote the lane's statements from) and the manifest, never matched by name.
+# The answer is emitted twice from one computation: VERIFY_COVERAGE_BY in the index (core/core_verify.mojo
+# `verify_coverage_report` answers it at run time as "covered" / "covered_by") and COVERAGE_TSV, the file
+# tools/ops/check_verify_coverage.py reads. A lane that expects a refusal (`lane.expect_refusal`) runs the name's
+# admission only: it is listed apart ("refused_by") and never counts as executing it.
+
+COVERAGE_TSV = SRC / "core" / "verify_coverage.tsv"
+#: the keys of a lane's source whose text value names a schema class or named constructor ("estimator", "make") or a
+#: public function path ("function"), and the key naming a method a call runs on a state
+_EXEC_CLASS_KEYS = ("estimator", "make")
+_EXEC_FUNCTION_KEY = "function"
+_METHOD_KEY = "method"
+#: the lane's arms, read from the statements the generator wrote for it (what the core runs), in this order
+_ARM_LINES = (("lane.fit_partial = True", "partial_fit"), ("lane.partial_fits = ", "partial_fits"),
+              ("lane.fit_weights = ", "sample_weight"), ("lane.fit_block.append", "fit_block"),
+              ("lane.source_batch = ", "batch_source"), ("lane.roundtrip = True", "roundtrip"),
+              ("lane.batch = True", "batch"), ("lane.set_keys.append", "set_params"),
+              ("lane.param_reads = ", "get_params"), ("lane.grid.append", "grid"), ("lane.resident = True", "resident"),
+              ("lane.shards = True", "shards"), ("lane.peer.append", "peer"), ("lane.file_names.append", "files"),
+              (".tamper = True", "tamper"), ("lane.same_as = ", "same_as"), ("lane.expect_values = ", "oracle"),
+              ("lane.needs_float64 = True", "float64"), ("lane.expect_refusal = ", "refusal"))
+_CALL_RE = re.compile(r'^    lane\.call_method = String\("([^"]*)"\)|^    var (?:call|after)_\d+ = VerifyCall\(String\("([^"]+)"\)\)')
+
+
+#: audit verify-cover2 (2026-12-10): the keys of a source whose subtree the verify never RUNS: a comparison target the
+#: C smoke checks (a function case's "same_as" method, "same_as_function"), so a name only there is not executed
+_NOT_RUN_KEYS = ("same_as", "same_as_function")
+
+
+def _source_names(src, top_estimator=True):
+    """(class names, function paths, method names) a lane's source names anywhere in it (`_EXEC_*_KEYS`), except under
+    `_NOT_RUN_KEYS`. `top_estimator` False: the source's own top-level "estimator" (a verify form's lane state) is left
+    to the caller (`lane_executes`: counted only when the lane runs something on it). One walk with an explicit stack
+    (no recursion limit on a deep spec)."""
+    classes, functions, methods = set(), set(), set()
+    stack = [(src, True)]
+    while stack:
+        x, top = stack.pop()
+        if isinstance(x, dict):
+            for key, value in x.items():
+                if key in _NOT_RUN_KEYS:
+                    continue
+                if isinstance(value, str) and value:
+                    if key in _EXEC_CLASS_KEYS:
+                        if top_estimator or not top or key != "estimator":
+                            classes.add(value)
+                    elif key == _EXEC_FUNCTION_KEY:
+                        functions.add(value)
+                    elif key == _METHOD_KEY:
+                        methods.add(value)
+                elif isinstance(value, (dict, list)):
+                    stack.append((value, False))
+        elif isinstance(x, list):
+            stack.extend((item, False) for item in x)
+    return classes, functions, methods
+
+
+def _lane_state_used(v):
+    """audit verify-cover2 (2026-12-10): whether a verify form RUNS something on the lane's own state, so that its
+    class reaches the digest: its fit (fit_method), its one call, calls that build it before the fit, a grid, a fit
+    output, a call on it (no "on": core VERIFY_ON_LANE), or a call value naming it ("ref" / "saved": "lane"). A form
+    whose calls all run on its makes (identity.sequence-onnx-import-*: a StandardScaler placeholder state, never fitted
+    or called) does not execute its own class."""
+    if v.get("fit_method", "fit") or v.get("call") or v.get("calls_first") or v.get("grid") or v.get("fit_output"):
+        return True
+    for call in v.get("calls") or []:
+        if not isinstance(call, dict):
+            continue
+        if not call.get("function") and not call.get("make") and call.get("on", -1) == -1:
+            return True
+        for value in call.get("values") or []:
+            if isinstance(value, dict) and "lane" in (value.get("ref"), value.get("saved")):
+                return True
+    return False
+
+
+def _state_kinds(outputs, est_rows):
+    """The schema classes among an output list's state outputs (C55 kind_name)."""
+    return {o.get("kind_name") for o in outputs or []
+            if isinstance(o, dict) and o.get("kind") == "state" and o.get("kind_name") in est_rows}
+
+
+def lane_executes(lane, est_rows, fn_rows):
+    """(estimator rows, function rows) lane `lane` executes: its own row, every class, named constructor and function
+    its source names that is a manifest row, the class each named constructor builds ("constructs"), the state classes
+    the functions it calls answer, and (to a fixed point) the state classes the methods it calls answer on a class it
+    holds. A verify form's own top-level estimator (the lane's state) counts only when the lane runs something on it
+    (`_lane_state_used`; audit verify-cover2)."""
+    src = lane.get("src") or {}
+    form = lane["kind"] == 0 and isinstance(src.get("fit_method"), str)  # a verify form (it always names fit_method)
+    classes, functions, methods = _source_names(src, top_estimator=not form)
+    if form and isinstance(src.get("estimator"), str) and src["estimator"] and _lane_state_used(src):
+        classes.add(src["estimator"])
+    if lane["kind"] == 1:
+        functions.add(lane["function"])
+    elif lane.get("own"):
+        classes.add(lane["own"])
+    est = {c for c in classes if c in est_rows}
+    fns = {f for f in functions if f in fn_rows}
+    held = set(est)
+    for c in est:
+        built = est_rows[c].get("constructs")
+        if built in est_rows:
+            held.add(built)
+    for f in fns:
+        held |= _state_kinds(fn_rows[f].get("outputs"), est_rows)
+    grown = True
+    while grown:  # a fixed point over the few classes one lane holds
+        grown = False
+        for c in list(held):
+            for m in est_rows[c].get("methods") or []:
+                if isinstance(m, dict) and m.get("name") in methods:
+                    more = _state_kinds(m.get("outputs"), est_rows) - held
+                    if more:
+                        held |= more
+                        grown = True
+    return held, fns
+
+
+def lane_arms(lane):
+    """The arms lane `lane` runs, from its source's fit method and its generated statements: fit (an estimator lane
+    fitted, "fit:<method>" through another method), each
+    method it calls ("call:<method>"), each function a call of it runs ("fn:<path>"), the flags of `_ARM_LINES`, and
+    "gpu" for a lane only a GPU column runs."""
+    arms = []
+    if lane["kind"] == 0:
+        # a verify form's fit_method ("" no fit: a named constructor's state, a specification); the generic case fits
+        fit_method = (lane.get("src") or {}).get("fit_method", "fit")
+        if fit_method:
+            arms.append("fit" if fit_method == "fit" else "fit:" + fit_method)
+    seen = set()
+    for line in lane["lines"]:
+        m = _CALL_RE.match(line)
+        if m:
+            word = "call:" + (m.group(1) or m.group(2))
+            if word not in seen:
+                seen.add(word)
+                arms.append(word)
+        elif re.match(r"^    (?:call|after)_\d+\.(?:function|make) = String\(", line):
+            # a public function call, or a make call (a construction after the calls before it), inside the calls
+            word = ("fn:" if ".function = " in line else "make:") + line.split('String("', 1)[1].rsplit('")', 1)[0]
+            if word not in seen:
+                seen.add(word)
+                arms.append(word)
+    for needle, word in _ARM_LINES:
+        if word not in seen and any(needle in line for line in lane["lines"]):
+            seen.add(word)
+            arms.append(word)
+    if lane["gpu_only"]:
+        arms.append("gpu")
+    if lane.get("cpu_column"):
+        arms.append("cpu")  # audit verify-cover2: the CPU column's lane (`coverage_lanes`)
+    return arms
+
+
+def lane_refuses(lane):
+    """True when the lane expects a refusal (it runs the name's admission, not its computation)."""
+    return any(line.startswith("    lane.expect_refusal = ") for line in lane["lines"])
+
+
+def coverage_lanes(manifest, lanes):
+    """Per coverage row (manifest order: estimators, then functions, as `coverage_rows`): (the lanes that execute it,
+    the lanes that only expect its refusal), as lane numbers in lane order.
+
+    audit verify-cover2 (2026-12-10): from the same read, each lane that runs a class the manifest serves on the CPU
+    only ("devices" without "gpu": LanguageModelInference, HostGBDT and their named constructors) is marked
+    lane["cpu_column"] (those classes): a GPU library's own route refuses them by design (core/member_route_rule.mojo
+    MEMBER_ROUTE_CPU_FORWARD_TEXT; its C entries forward such a call to the CPU column's library beside it, which the
+    core verify inside the GPU library does not pass through), so the lane is the CPU column's (core VerifyLane.cpu_column:
+    NOT_ON_COLUMN on a GPU column, never a REFUSED, never a pass) and the CPU column's verify compares it. A lane that is
+    also gpu_only can run on no column: refused here."""
+    est_rows = {e["name"]: e for e in manifest.get("estimators", [])}
+    fn_rows = {f["path"]: f for f in manifest.get("functions", [])}
+    by_row = {}
+    for k, lane in enumerate(lanes):
+        est, fns = lane_executes(lane, est_rows, fn_rows)
+        host_only = sorted(c for c in est if "gpu" not in (est_rows[c].get("devices") or ["cpu", "gpu"]))
+        if host_only:
+            if lane["gpu_only"]:
+                raise TableError("lane %s runs %s (served on the CPU only) and is gpu_only: no column runs it" % (
+                    lane["name"], ", ".join(host_only)))
+            lane["cpu_column"] = host_only
+        slot = 1 if lane_refuses(lane) else 0
+        for name in est:
+            by_row.setdefault((0, name), ([], []))[slot].append(k)
+        for path in fns:
+            by_row.setdefault((1, path), ([], []))[slot].append(k)
+    keys = [(0, e["name"]) for e in manifest.get("estimators", [])] + [
+        (1, f["path"]) for f in manifest.get("functions", [])]
+    return [by_row.get(key, ([], [])) for key in keys]
+
+
+COVERAGE_TSV_HEAD = ("# GENERATED by tools/ops/gen_verify_table.py (lane verify-cover2): one row per estimator and function "
+                     "of capi/mojolearn_api.json and the verify lanes that execute it; do not edit.\n"
+                     "# own: 1 when a lane has the row's own name. covered: how many lanes execute it (a refusal lane "
+                     "never counts). lanes: each executing lane as name[arms]. refused_by: lanes that only expect its "
+                     "refusal. why: why it has no lane of its own name.\n"
+                     "# tools/ops/check_verify_coverage.py fails on a row with covered 0 that "
+                     "tools/ops/verify_coverage_exempt.tsv does not list.\n")
+
+
+def coverage_tsv_text(rows, cover, lanes):
+    """COVERAGE_TSV: name, kind (estimator / function), own, covered, lanes, refused_by, why."""
+    def clean(text):
+        return text.replace("\t", " ").replace("\n", " ")
+
+    out = [COVERAGE_TSV_HEAD, "name\tkind\town\tcovered\tlanes\trefused_by\twhy\n"]
+    arms = {}
+    for r, (runs, refusals) in zip(rows, cover):
+        words = []
+        for k in runs:
+            if k not in arms:
+                arms[k] = ",".join(lane_arms(lanes[k]))
+            words.append("%s[%s]" % (lanes[k]["name"], arms[k]))
+        out.append("%s\t%s\t%d\t%d\t%s\t%s\t%s\n" % (
+            clean(r[0]), "function" if r[1] else "estimator", r[2], len(runs), clean("; ".join(words)),
+            clean("; ".join(lanes[k]["name"] for k in refusals)), clean(r[6] or "-")))
+    return "".join(out)
+
+
 def table_text(conformance, function_conformance, manifest, references):
     gen = member_schema()
     _FIXTURES.clear()
@@ -1529,10 +1782,15 @@ def table_text(conformance, function_conformance, manifest, references):
         if lane.get("same_as") and (lane["same_as"] not in names or lane["same_as"] == lane["name"]):
             raise TableError("lane %s: same_as %r names no other lane of the table" % (lane["name"], lane["same_as"]))
     rows = coverage_rows(manifest, lanes, est_why, fn_fixture, fn_why, conformance)
+    # lane verify-cover2: the lanes that execute each row (the same rows, the same order)
+    cover = coverage_lanes(manifest, lanes)
+    if len(cover) != len(rows):
+        raise TableError("the coverage of %d rows has %d entries" % (len(rows), len(cover)))
     # sub-lane split-verify: each lane's table (its unit) and its number in it, and its estimator family
     units = verify_units(manifest, lanes)
     files = {}
-    files[TABLE] = index_text(conformance, lanes, est, rows, units)
+    files[TABLE] = index_text(conformance, lanes, est, rows, units, cover)
+    files[COVERAGE_TSV] = coverage_tsv_text(rows, cover, lanes)
     files[FIXTURES_TABLE] = fixtures_text(conformance, fixture_codes)
     for t, u in enumerate(units):
         files[SRC / (UNIT_TABLE % u)] = unit_table_text(u, [l for l in lanes if l["table"] == t])
@@ -1613,7 +1871,7 @@ def verify_units(manifest, lanes):
     return names
 
 
-def index_text(conformance, lanes, est, rows, units):
+def index_text(conformance, lanes, est, rows, units, cover):
     """core/verify_table.mojo: THE FRONT'S INDEX (core/core_verify.mojo reads it): no lane, no fixture."""
     names = [l["name"] for l in lanes]
     places = "".join("%02d%05d" % (l["table"], l["at"]) for l in lanes)
@@ -1656,6 +1914,11 @@ def index_text(conformance, lanes, est, rows, units):
             "%d%d%d%d%d" % r[1:6] for r in rows)),
         "comptime VERIFY_COVERAGE_WHY: StaticString = %s" % mojo_string("\n".join(
             (r[6] or "-").replace("\n", " ") for r in rows)),
+        "#: lane verify-cover2: per coverage row one line, the lanes that EXECUTE it (its own, and every lane whose makes,",
+        "#: calls, named constructors or answered states reach it; a lane expecting a refusal never), as lane numbers",
+        "#: joined by ','; \"-\": no lane executes it (tools/ops/verify_coverage_exempt.tsv says why)",
+        "comptime VERIFY_COVERAGE_BY: StaticString = %s" % mojo_string("\n".join(
+            ",".join(str(k) for k in runs) or "-" for runs, _refusals in cover)),
         "", "",
         "def _digits(text: StaticString, start: Int, width: Int) -> Int:",
         '    """The decimal number of `width` digits at byte `start` of an index text; -1 when it holds a \'-\'."""',
@@ -2136,8 +2399,13 @@ def main():
     est = sum(1 for l in lanes if l["kind"] == 0)
     owed = sum(1 for l in lanes if not l["expected"])
     tables = sorted({l["table"] for l in lanes})
-    summary = ("%d lanes (%d estimators, %d functions), %d OWED, in %d unit tables; coverage %d rows: %d with a lane" % (
-        len(lanes), est, len(lanes) - est, owed, len(tables), len(rows), sum(r[2] for r in rows)))
+    # lane verify-cover2: and how many rows some lane executes (COVERAGE_TSV's "covered" > 0)
+    executed = sum(1 for line in files[COVERAGE_TSV].splitlines()
+                   if not line.startswith(("#", "name\t")) and line.split("\t")[3] != "0")
+    summary = ("%d lanes (%d estimators, %d functions), %d OWED, in %d unit tables; coverage %d rows: %d with a lane "
+               "of their own name, %d executed by a lane" % (
+                   len(lanes), est, len(lanes) - est, owed, len(tables), len(rows), sum(r[2] for r in rows),
+                   executed))
     # sub-lane split-verify: every generated file, and no stale unit table (a unit the map no longer has); lane
     # verify-parts: every unit's reference file and the merged view, and no reference file of a unit the map no
     # longer has (its references are placed in the units' files first)
