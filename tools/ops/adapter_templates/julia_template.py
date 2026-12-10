@@ -1281,7 +1281,7 @@ def method_def(e, m, defs=None):
 
 def python_order_def(m, model, slot, po):
     """thin6-g2: the method line of a `python_order` method: Julia's positional arguments in Python's order. X and y
-    are the call's X / y (y sent where the C method reads one, as `plan.call_args`), an input's alias is handed to its
+    are the call's X / y (y sent whenever given, as `plan.call_args`), an input's alias is handed to its
     input when that is not given, an unused name is taken and dropped, another input or a positional keyword goes with
     the keywords (not given: `_UNSET`, not sent). An argument is required while every earlier one is and its input is
     not optional; every later one takes a default (`nothing`, or `_UNSET` for a keyword). Layout only: the core checks
@@ -1313,7 +1313,9 @@ def python_order_def(m, model, slot, po):
             else:
                 merged.append("%s = %s" % (keyword(target), keyword(name)))
     x = given.get("X", "nothing")
-    y = given.get("y", "nothing") if (fit or m["op"] in plan.Y_CALL_OPS) else "nothing"
+    # (lane thin8-g2, core9 item 4: a y given is sent on every call, the core ignores one its method does not read;
+    # deleted: the plan.Y_CALL_OPS test)
+    y = given.get("y", "nothing")
     weight = m["takes_weight"] and (fit or m["op"] == "SCORE") and "sample_weight" not in dict(po)
     kw = "kwargs"
     if merged:

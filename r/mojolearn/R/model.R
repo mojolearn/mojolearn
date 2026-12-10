@@ -246,7 +246,7 @@ centers <- function(model, ...) UseMethod("centers")
       # ABI 14 (core-params row 22; lane adapters2): a param_grid is ONE TREE value (`.ml_tree`): the core checks every
       # candidate against the nested estimator's parameter in its words (no entry-by-entry grid calls)
       # (lane thin8-g2: a candidate's double goes UNTYPED; the nested estimator's value types are no longer read here)
-      t <- .ml_tree(key, v, untyped = TRUE)
+      t <- .ml_tree(key, v)
       kinds[i] <- .ml_kind("tree", 16L)
       tuples[[i]] <- list(t$words, t$numbers, t$texts)
       integers[i] <- length(t$numbers)
@@ -419,9 +419,8 @@ centers <- function(model, ...) UseMethod("centers")
 
 # A NESTED VALUE as ONE TREE (ABI 14, capi/mojolearn_core.h MOJOLEARN_VALUE_TREE; lane adapters2): its nodes in
 # pre-order, each two structure words (kind | count << 8, and the exact int or the position of a nested model in
-# `states`), a number and a text: NULL None, TRUE / FALSE a bool, a string a str, an R integer an int, an R double in a
-# grid (`untyped`) a FLOAT marked MOJOLEARN_VALUE_UNTYPED (the core's int-or-float rule, lane thin8-g2), elsewhere a
-# whole double an int and any other a float, a named list a dict (each key node then its value node), an unnamed list or a vector of other
+# `states`), a number and a text: NULL None, TRUE / FALSE a bool, a string a str, an R integer an int, an R double a
+# FLOAT marked MOJOLEARN_VALUE_UNTYPED (the core's int-or-float rule, lane thin8-g2), a named list a dict (each key node then its value node), an unnamed list or a vector of other
 # than one element a list, a model a nested estimator (its state in `states`; the glue lays its handle in). Structure
 # only, never data: the walk is over the value's nodes.
 # ABI 15 (lane adapters-thin, K5 row 6): `leaves` (digest(value) only, `.ml_digest_tree`) takes ANY R value: a raw
@@ -433,7 +432,7 @@ centers <- function(model, ...) UseMethod("centers")
 # every value is kept in the `leaves` branch, in its order: thin-g2 audit.)
 # A TEXT node's word 2 (its UTF-8 byte length + 1, capi/mojolearn_core.h "A TEXT LEAF WITH ITS LENGTH") is written by
 # the glue from the bytes it packs (src/mojolearn_glue.c, the TREE branch), so it is 0 here; an R string holds no NUL.
-.ml_tree <- function(key, x, leaves = FALSE, untyped = FALSE) {
+.ml_tree <- function(key, x, leaves = FALSE) {
   words <- double(0)
   numbers <- double(0)
   texts <- character(0)
@@ -523,19 +522,15 @@ centers <- function(model, ...) UseMethod("centers")
       kind <- vk[["str"]]
       texts[j] <<- x
     } else if (is.numeric(x)) {
-      # lane thin8-g2 (core8 g2 #4): an R integer is an INT. In a grid (`untyped`) an R double is a FLOAT marked
-      # MOJOLEARN_VALUE_UNTYPED (1024, or-ed into the node's kind word) and the core applies the int-or-float rule by
-      # the nested parameter's value type (core/member_param_tree.mojo `tree_node_value`; deleted: that rule here, with
-      # the nested estimator's value types it read). Elsewhere (explicit folds' rows, a JSON value) a whole double is
-      # still an INT until the core reads an untyped whole FLOAT there (thin8-g2-RESULT "FOR core9" 5).
-      whole <- is.finite(x) && x == round(x) && abs(x) < 2^53
-      if (is.integer(x) || (!untyped && whole)) {
+      # lane thin8-g2 (core8 g2 #4, core9 item 12): an R integer is an INT; an R double is a FLOAT marked
+      # MOJOLEARN_VALUE_UNTYPED (1024, or-ed into the node's kind word): the core applies the int-or-float rule by the
+      # nested parameter's value type (core/member_param_tree.mojo `tree_node_value`), reads a whole one as a fold's row
+      # and writes it as a JSON int. (Deleted: the whole-double rule here, with the nested estimator's value types.)
+      if (is.integer(x)) {
         kind <- vk[["int"]]
         exact <- x
-      } else if (untyped) {
-        kind <- bitwOr(as.integer(vk[["float"]]), 1024L)
       } else {
-        kind <- vk[["float"]]
+        kind <- bitwOr(as.integer(vk[["float"]]), 1024L)
       }
       numbers[j] <<- as.double(x)
     } else {
@@ -1799,11 +1794,9 @@ vendor_used <- function(model) .Call(C_ml_used, .ml_used_state(model))$vendor
   if (k == kinds[["array"]]) {
     return(if (isTRUE(p$number > 0)) matrix(p$numbers, ncol = as.integer(p$number), byrow = TRUE) else p$numbers)
   }
-  if (k == kinds[["dict"]]) {
-    if (!is.null(p$texts)) return(stats::setNames(p$numbers, strsplit(p$texts, "\x1f", fixed = TRUE)[[1L]]))
-    n <- length(p$numbers) %/% 2L
-    return(stats::setNames(p$numbers[seq_len(n) + n], format(p$numbers[seq_len(n)])))
-  }
+  # (lane thin8-g2, core9 item 4: a DICT is answered as a TREE_DICT, read by `.ml_tree_value` below: a named list.
+  # Deleted: the text / numeric key split of the items here)
+  if (k == kinds[["dict"]]) return(.ml_tree_value(p, key, params))
   if (k == kinds[["integers"]]) {
     v <- big(p$integers, p$integer_bits)
     # (a matrix as ARRAY above, when the core answers its columns and R's integers hold it)
@@ -1821,7 +1814,8 @@ vendor_used <- function(model) .Call(C_ml_used, .ml_used_state(model))$vendor
 }
 
 # A TREE get_param answered (the glue's `ml_get_param`: `integers` the node words, `numbers` the node numbers, `texts`
-# the node texts) as R's value, node by node in pre-order: a dict a named list, a list or tuple an unnamed list, an INT
+# the node texts; a TREE or a DICT value) as R's value, node by node in pre-order: a dict a named list (a number key by
+# its decimal text), a list or tuple an unnamed list, an INT
 # an R integer (a double beyond R's integers), a FLOAT a double, a BOOL a logical, a TEXT a string, None NULL. A value
 # holding models is the one the R model was given (`params`), as a nested estimator is read. The structure walk only.
 .ml_tree_value <- function(p, key, params) {
@@ -1910,9 +1904,9 @@ set_params <- function(model, ...) {
   out <- model
   for (k in nm) out$params[k] <- list(new[[k]])
   # (ABI 11: a new ARRAY / INTEGERS value is lent, `.ml_lend`; ABI 14: a param_grid is a TREE value like any other)
-  # (position params marked MOJOLEARN_VALUE_BASE1 here until the core takes set_params in the state's base:
-  # thin8-g2-RESULT "FOR core9" 1)
-  v <- .ml_lend(.ml_values(model$estimator, new))
+  # (lane thin8-g2, core9 item 3: the core takes a 1-based state's position params in its base at set_params too, a
+  # lent one copied; deleted: their MOJOLEARN_VALUE_BASE1 marks here)
+  v <- .ml_lend(.ml_values(model$estimator, new, pos_params = character(0)))
   if (is_live(model)) {
     # R values are not shared: the fit is copied into a state of its own (save, restore), then set in place there
     copy <- mojolearn_restore_state(mojolearn_save_state(model))

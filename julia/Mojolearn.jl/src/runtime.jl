@@ -1684,10 +1684,13 @@ _inout(xa::_Arr, op::Int64) =
 
 const _TextLabel = Union{AbstractString,Symbol,AbstractChar}
 
+_missing_label(e) = e === missing || e === nothing
+
 function _y_arg(y)
     y === nothing && return _NO_ARR
     if y isa AbstractVector && (eltype(y) <: _TextLabel ||
-                                (!(eltype(y) <: Real) && !isempty(y) && all(e -> e isa _TextLabel, y)))
+                                (!(eltype(y) <: Real) && !isempty(y) &&
+                                 all(e -> e isa _TextLabel || _missing_label(e), y) && any(e -> e isa _TextLabel, y)))
         return _text_labels_arg(y)
     end
     return _array_arg(y, "y"; ranks = (1,))
@@ -1695,9 +1698,16 @@ end
 
 # The packed TEXT buffer of `labels` (the one copy the C library's text form needs: each value's UTF-8 bytes and a
 # NUL, one after the other). Once per fit, score or restore; `write` copies a String's / Symbol's bytes as they are.
+# Lane thin8-g2 (core9 item 9, capi/mojolearn_core.h MOJOLEARN_TEXT_NA): a `missing` / `nothing` label among text labels
+# is the one byte 0xFF, the missing label; the core refuses it in scikit-learn's words where it takes labels.
 function _text_labels_arg(labels::AbstractVector)
     io = IOBuffer(; sizehint = 8 * length(labels))
     for v in labels
+        if _missing_label(v)
+            write(io, 0xff)
+            write(io, 0x00)
+            continue
+        end
         v isa _TextLabel || throw(ArgumentError("y holds a label of type $(typeof(v)): a classifier takes numbers " *
                                                 "(a real eltype) or text (strings, Symbols, Chars); pass string.(y) " *
                                                 "for other labels"))
@@ -2273,9 +2283,9 @@ function _apply(m::Estimator, s::_Method, X, y, w, kwargs)
     xa = _inout(_x_arg(X, s), s.op)
     flags = s.query >= 0 ? s.query + 1 : Int64(0)
     kw = _keywords(s.call === :names ? _names_keywords(kwargs) : kwargs, s.types, s.position_params)
-    # a y the C method does not read (KMeans.score(X, y=None): Python ignores it) is not sent (lane thin8-g2: kept until
-    # mojolearn_member_call ignores it as mojolearn_member_call_named does: thin8-g2-RESULT "FOR core9" 2)
-    ya =y === nothing || !_has(s.inputs, _INPUT.y) ? _NO_ARR : _y_arg(y)
+    # (lane thin8-g2, core9 item 3: a y the C method does not read, KMeans.score(X, y=None), is sent too: every member
+    # entry ignores it as Python does. Deleted: the input-mask test here.)
+    ya = _y_arg(y)
     wa = w === nothing ? _NO_ARR : _weights_arg(w)
     if s.call === :self
         # thin6-g2b (julia_template.py `self_call`): the model from an operation that is not a fit (Sequential.add and
@@ -2767,9 +2777,9 @@ function set_params!(m::Estimator{N}; kwargs...) where {N}
                                                                                   x isa NamedTuple ||
                                                                                   x isa AbstractVector ||
                                                                                   x isa Tuple)))...)
-    # (the position params marked MOJOLEARN_VALUE_BASE1 until the core takes set_params in the state's base:
-    # thin8-g2-RESULT "FOR core9" 1)
-    v = _keywords(plain, _param_types(Estimator{N}), _position_params(Estimator{N}))
+    # (lane thin8-g2, core9 item 3: the core takes a 1-based state's position params in its base at set_params too;
+    # deleted: their MOJOLEARN_VALUE_BASE1 marks here)
+    v = _keywords(plain, _param_types(Estimator{N}))
     for (k, x) in pairs(kwargs)
         haskey(plain, k) && continue
         _pack_tree!(v, String(k), x)
@@ -2841,7 +2851,9 @@ function _get_params(m::Estimator, key::Union{Symbol,AbstractString})
     kd == _VALUE.None && return nothing
     kd == _VALUE.texts && return String[String(t) for t in split(String(resize!(buf, len[])), '\x1f')]
     # lane thin8-g2 (core8 g2 #6): a nested value (a param_grid, param groups) whole, as the core holds it
-    kd == _VALUE_TREE && return _tree_julia(_serially(() -> _param_tree(m, h, k), m))
+    # (and a DICT: core9 item 4, the core answers it as a TREE_DICT of its text / number keys and values; deleted: the
+    # dict branch of `_param_items`, its text / numeric key split)
+    (kd == _VALUE_TREE || kd == _VALUE.dict) && return _tree_julia(_serially(() -> _param_tree(m, h, k), m))
     if kd == _VALUE.estimator || kd == _VALUE.estimator_list
         # the handles the core answers are those given (the core cloned their settings): the models themselves
         i = findfirst(p -> String(first(p)) == k, m.params)
@@ -2880,41 +2892,22 @@ function _param_items(m::Estimator{N}, h::Int64, k::String, kind::Int64, number:
         dts = Dates.DateTime[Dates.DateTime(Dates.UTM(t)) for t in ticks]
         return cols > 0 ? permutedims(reshape(dts, cols, :)) : dts
     end
-    is_dict = kind == _VALUE.dict
-    # INTEGERS and (ABI 11) DATETIMES answer their exact int64 elements
+    # INTEGERS and (ABI 11) DATETIMES answer their exact int64 elements (a DICT is read whole as a TREE: `_get_params`)
     exact = kind == _VALUE.integers || kind == _VALUE_DATETIMES
-    nums = Vector{Float64}(undef, exact ? 0 : (is_dict ? 2 * count : count))
+    nums = Vector{Float64}(undef, exact ? 0 : count)
     ints = Vector{Int64}(undef, exact ? count : 0)
     n, tlen = Ref{Int64}(0), Ref{Int64}(0)
-    texts = UInt8[]
     # a part not asked for is NULL (not written; an empty Julia vector's pointer need not be NULL, and the core refuses a
     # non-NULL part too short for the value)
-    items(np, ip, tp) = ccall(_fp_estimator_get_param_items[], Int64,
-                              (Int64, Cstring, Ptr{Float64}, Int64, Ptr{Int64}, Int64, Ptr{UInt8}, Int64, Ptr{Int64},
-                               Ptr{Int64}),
-                              h, k, np, length(nums), ip, length(ints), tp, length(texts), n, tlen)
     _serially(m) do
-        if is_dict
-            # a dict with text keys: its keys joined in the text part, sized by a first call that asks the lengths
-            _check("estimator_get_param_items", items(C_NULL, C_NULL, C_NULL))
-            resize!(nums, tlen[] > 0 ? n[] : 2 * n[])
-            resize!(texts, tlen[] > 0 ? tlen[] + 1 : 0)
-        end
-        GC.@preserve nums ints texts begin
-            _check("estimator_get_param_items",
-                   items(isempty(nums) ? Ptr{Float64}(C_NULL) : pointer(nums),
-                         isempty(ints) ? Ptr{Int64}(C_NULL) : pointer(ints),
-                         isempty(texts) ? Ptr{UInt8}(C_NULL) : pointer(texts)))
-        end
+        GC.@preserve nums ints _check("estimator_get_param_items",
+            ccall(_fp_estimator_get_param_items[], Int64,
+                  (Int64, Cstring, Ptr{Float64}, Int64, Ptr{Int64}, Int64, Ptr{UInt8}, Int64, Ptr{Int64}, Ptr{Int64}),
+                  h, k, isempty(nums) ? Ptr{Float64}(C_NULL) : pointer(nums), length(nums),
+                  isempty(ints) ? Ptr{Int64}(C_NULL) : pointer(ints), length(ints), Ptr{UInt8}(C_NULL), 0, n, tlen))
     end
     if kind == _VALUE.integers
         return cols > 0 ? permutedims(reshape(ints, cols, :)) : ints
-    elseif is_dict
-        if tlen[] > 0
-            ks = split(String(resize!(texts, tlen[])), '\x1f')
-            return Dict{String,Float64}(String(ks[i]) => nums[i] for i in 1:n[])
-        end
-        return Dict{Float64,Float64}(nums[i] => nums[n[] + i] for i in 1:n[])
     elseif kind == _VALUE.array
         return cols > 0 ? permutedims(reshape(nums, cols, :)) : nums
     end

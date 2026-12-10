@@ -516,18 +516,22 @@ static const void *ml_weights(SEXP v, int64_t *n) {
 /* TEXT LABELS (ABI 9 amended, capi/mojolearn_core.h "THE LABELS RULE"): R's character labels (a character vector; a
  * factor arrives as.character'ed from R/model.R) as ONE buffer of the values' UTF-8 bytes, each followed by a NUL
  * (MOJOLEARN_DTYPE_TEXT): the one copy of the labels this adapter makes, R_alloc'd for this .Call. Each value is read
- * in UTF-8 (translateCharUTF8: enc2utf8's C form; the value's own bytes when it is ASCII or UTF-8 already). R's NA is
- * a value the core cannot see in text: refused here. Two passes over the n value pointers (the lengths, then the
- * copy); no sort, no lookup: the core encodes. *count the values. */
+ * in UTF-8 (translateCharUTF8: enc2utf8's C form; the value's own bytes when it is ASCII or UTF-8 already). Lane
+ * thin8-g2 (core9 item 9, capi/mojolearn_core.h MOJOLEARN_TEXT_NA): R's NA is the one byte 0xFF (+ its NUL), the
+ * missing label; the core refuses it in scikit-learn's words where it takes labels (deleted: this glue's own NA
+ * refusal). Two passes over the n value pointers (the lengths, then the copy); no sort, no lookup: the core encodes.
+ * *count the values. */
+static const char ml_text_na[2] = {(char)MOJOLEARN_TEXT_NA, '\0'};
+
 static const void *ml_text(SEXP v, const char *what, int64_t *count) {
+    (void)what;
     R_xlen_t n = XLENGTH(v);
     *count = (int64_t)n;
     const char **at = (const char **)ml_alloc((int64_t)n, sizeof(char *));
     size_t bytes = 0;
     for (R_xlen_t i = 0; i < n; i++) {  /* one label of the caller's: its UTF-8 bytes */
         SEXP s = STRING_ELT(v, i);
-        if (s == NA_STRING) Rf_error("%s has NA labels: a label must be a class", what);
-        at[i] = translateCharUTF8(s);
+        at[i] = s == NA_STRING ? ml_text_na : translateCharUTF8(s);
         bytes += strlen(at[i]) + 1;
     }
     char *buf = (char *)ml_alloc(bytes > 0 ? (int64_t)bytes : 1, 1);
@@ -2739,8 +2743,10 @@ SEXP ml_get_param(SEXP state, SEXP key_) {
         UNPROTECT(2);
         return out;
     }
-    if (kind == MOJOLEARN_VALUE_TREE) {
-        /* lane thin8-g2 (core8 g2 #6; mojolearn_estimator_get_param_tree): a NESTED value (a param_grid, param groups)
+    if (kind == MOJOLEARN_VALUE_TREE || kind == MOJOLEARN_VALUE_DICT) {
+        /* lane thin8-g2 (core8 g2 #6; mojolearn_estimator_get_param_tree): a NESTED value (a param_grid, param groups;
+         * core9 item 4: a DICT too, answered as a TREE_DICT of its text / number keys and values: the items branch's
+         * dict key split below is no longer reached)
          * whole, in the TREE form a caller sends, sized by a first call: `integers` its 2n node words (as doubles: every
          * word is a kind | count << 8 or an exact int / handle), `numbers` its n node numbers, `texts` its n node texts
          * (a character vector). R/model.R `.ml_tree_value` decodes the nodes; nothing is decided here. */
@@ -2772,21 +2778,21 @@ SEXP ml_get_param(SEXP state, SEXP key_) {
     }
     /* (ABI 11: `number` is an ARRAY's column count) */
     int is_ints = kind == MOJOLEARN_VALUE_INTEGERS;
-    int with_items = kind == MOJOLEARN_VALUE_NUMBERS || kind == MOJOLEARN_VALUE_ARRAY || kind == MOJOLEARN_VALUE_DICT ||
-                     is_ints || kind == MOJOLEARN_VALUE_TEXTS || kind == MOJOLEARN_VALUE_ESTIMATOR_LIST;
+    int with_items = kind == MOJOLEARN_VALUE_NUMBERS || kind == MOJOLEARN_VALUE_ARRAY || is_ints ||
+                     kind == MOJOLEARN_VALUE_TEXTS || kind == MOJOLEARN_VALUE_ESTIMATOR_LIST;
     if (with_items) {
         int64_t count = 0, tlen = 0;
         ML_CHECK("estimator_get_param_items", mojolearn_estimator_get_param_items(h->state, key, NULL, 0, NULL, 0, NULL, 0,
                                                                                   &count, &tlen));
         if (count < 0 || count > INT_MAX / 2 || tlen < 0) Rf_error("mojolearn: %s answered %lld items", key, (long long)count);
-        /* the doubles: at most 2 per item (a dict with numeric keys: its keys then its values) */
+        /* the doubles: one per item (lane thin8-g2: a DICT is read as a TREE above) */
         double *nums = (double *)ml_alloc(2 * count > 0 ? 2 * count : 1, sizeof(double));
         int64_t *ints = (int64_t *)ml_alloc(count > 0 ? count : 1, sizeof(int64_t));
         char *tbuf = (char *)ml_alloc(tlen + 1, 1);
         tbuf[0] = '\0';
         ML_CHECK("estimator_get_param_items", mojolearn_estimator_get_param_items(h->state, key, nums, 2 * count, ints,
                                                                                   count, tbuf, tlen + 1, &count, &tlen));
-        int64_t n_numbers = kind == MOJOLEARN_VALUE_DICT && tlen == 0 ? 2 * count : count;
+        int64_t n_numbers = count;
         if (is_ints || kind == MOJOLEARN_VALUE_TEXTS || kind == MOJOLEARN_VALUE_ESTIMATOR_LIST) {
             n_numbers = 0;
         }

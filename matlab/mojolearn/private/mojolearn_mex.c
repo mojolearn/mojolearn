@@ -623,7 +623,17 @@ static char *ml_pack_texts(const mxArray *c, const char *what, int64_t *count, s
     size_t bytes = 0;
     for (size_t i = 0; i < n; i++) {  /* one label of the caller's: its UTF-8 bytes */
         const mxArray *e = mxGetCell(c, (mwIndex)i);
-        if (e == NULL) ml_fail("%s holds an empty cell: every value is a text", what);
+        if (e == NULL || ml_is_none(e)) {
+            /* lane thin8-g2 (core9 item 9, capi/mojolearn_core.h MOJOLEARN_TEXT_NA): an unset cell or [] is the
+             * missing label, the one byte 0xFF; the core refuses it in scikit-learn's words where it takes labels
+             * (deleted: this gateway's empty-cell refusal) */
+            parts[i] = (char *)mxMalloc(2);
+            parts[i][0] = (char)MOJOLEARN_TEXT_NA;
+            parts[i][1] = '\0';
+            lens[i] = 1;
+            bytes += 2;
+            continue;
+        }
         parts[i] = ml_utf8(e, what, &lens[i]);
         if (memchr(parts[i], '\0', lens[i]) != NULL) {
             ml_fail("%s holds a text with a NUL character, which the core cannot read as one value", what);
@@ -1453,9 +1463,6 @@ typedef struct {
     int leaves;
     const mxArray **items;
     size_t n_items, items_cap;
-    /* lane thin8-g2 (core8 g2 #4): 1 for a grid (a param_grid, typed "tree"): a double / single element is a FLOAT
-     * marked MOJOLEARN_VALUE_UNTYPED and the core applies the int-or-float rule by the nested parameter's value type */
-    int untyped;
 } ml_tree;
 
 static void ml_tree_text(ml_tree *t, const char *s, size_t len) {
@@ -1499,18 +1506,15 @@ static void ml_tree_scalar(ml_tree *t, int64_t j, const mxArray *x, const double
     if (mxIsLogical(x)) {
         t->words[2 * j] = MOJOLEARN_VALUE_BOOL;
         t->numbers[j] = d != 0.0;
-    } else if (t->untyped && !ml_is_integer_class(mxGetClassID(x))) {
-        /* lane thin8-g2 (core8 g2 #4): a grid's double: UNTYPED, the core's int-or-float rule (deleted: the whole test
-         * for it here). Outside a grid (explicit folds' rows, a JSON value) a whole double stays an INT below until the
-         * core reads an untyped whole FLOAT there (thin8-g2-RESULT "FOR core9" 5). */
-        t->words[2 * j] = MOJOLEARN_VALUE_FLOAT | MOJOLEARN_VALUE_UNTYPED;
-        t->numbers[j] = d;
-    } else if (ml_whole(d, &whole)) {
+    } else if (ml_is_integer_class(mxGetClassID(x)) && ml_whole(d, &whole)) {
         t->words[2 * j] = MOJOLEARN_VALUE_INT;
         t->words[2 * j + 1] = whole;
         t->numbers[j] = d;
     } else {
-        t->words[2 * j] = MOJOLEARN_VALUE_FLOAT;
+        /* lane thin8-g2 (core8 g2 #4, core9 item 12): a double / single element is a FLOAT marked
+         * MOJOLEARN_VALUE_UNTYPED: the core applies the int-or-float rule by the nested parameter's value type, reads a
+         * whole one as a fold's row and writes it as a JSON int. (Deleted: the whole-double -> INT rule here.) */
+        t->words[2 * j] = MOJOLEARN_VALUE_FLOAT | MOJOLEARN_VALUE_UNTYPED;
         t->numbers[j] = d;
     }
     (void)key;
@@ -1789,7 +1793,6 @@ static void ml_value_of_given(const mxArray *v, const char *key, const char *typ
         /* ABI 14 (lane adapters2): a param_grid (+mojolearn/Model.m types it "tree"): ONE TREE value, checked by the
          * core against the nested estimator's parameters in the construction itself */
         ml_tree t = {0, 0, NULL, NULL, NULL, 0, 0};
-        t.untyped = 1;  /* (lane thin8-g2: a grid's doubles go UNTYPED) */
         ml_tree_node(&t, v, key);
         out->kinds[i] = MOJOLEARN_VALUE_TREE;
         out->integers[i] = t.n;
@@ -2095,8 +2098,9 @@ static void ml_value_of_given(const mxArray *v, const char *key, const char *typ
 
 /* The named values of keys (a cell of texts) / values (a cell) / types (a cell of the manifest's value types, "" where
  * unknown), each array mxMalloc'd for this call. `mark_positions`: 0 for a CONSTRUCTION (lane thin8-g2, capi-root2
- * J3: +mojolearn/Model.m sends the reserved "__index_base__" 1 and the core takes the schema's position params from 1),
- * 1 for every other call (set_params, a method's keywords, a function's values: a position value marked BASE1). */
+ * J3: +mojolearn/Model.m sends the reserved "__index_base__" 1 and the core takes the schema's position params from 1)
+ * and a set_params (core9: the state's own base), 1 for a method's keywords and a function's values (a position value
+ * marked BASE1). */
 static void ml_named_with(const mxArray *keys, const mxArray *values, const mxArray *types, ml_named *v,
                           int mark_positions) {
     memset(v, 0, sizeof *v);
@@ -3457,7 +3461,9 @@ static void cmd_set_params(ML_ARGS) {
     ML_NEED(5);
     int64_t state = ml_i64(prhs[1], "handle");
     ml_named v;
-    ml_named_of(prhs[2], prhs[3], prhs[4], &v);
+    /* (lane thin8-g2, core9 item 3: the core takes a 1-based state's position params in its base at set_params too;
+     * deleted: their BASE1 marks here) */
+    ml_named_with(prhs[2], prhs[3], prhs[4], &v, 0);
     ML_CHECK("estimator_set_params", ml_estimator_set_params(state, v.n, v.keys, v.kinds, v.numbers, v.integers, v.texts,
                                                              v.tuples, v.handles));
 }
@@ -3546,9 +3552,12 @@ static void cmd_get_param(ML_ARGS) {
             return;
         }
         case MOJOLEARN_VALUE_CALLABLE: plhs[0] = ml_str(text, (size_t)length); return;
-        case MOJOLEARN_VALUE_TREE: {
+        case MOJOLEARN_VALUE_TREE:
+        case MOJOLEARN_VALUE_DICT: {
             /* lane thin8-g2 (core8 g2 #6; mojolearn_estimator_get_param_tree): a NESTED value (a param_grid, param
-             * groups) whole, as the core holds it, sized by a first call, decoded node by node (`ml_tree_out`) */
+             * groups; core9 item 4: a DICT too, a TREE_DICT of its text / number keys and values) whole, as the core
+             * holds it, sized by a first call, decoded node by node (`ml_tree_out`). (Deleted: the DICT items branch
+             * below, its {ml_dict_keys, values} and the numeric-key split.) */
             int64_t n = 0, tl = 0;
             ML_CHECK("estimator_get_param_tree", ml_estimator_get_param_tree(state, key, &n, NULL, NULL, NULL, 0, &tl));
             if (n < 1 || n > (int64_t)1 << 32 || tl < 0) ml_fail("mojolearn: %s answered %lld nodes", key, (long long)n);
@@ -3621,31 +3630,6 @@ static void cmd_get_param(ML_ARGS) {
             start = end + 1;
         }
         plhs[0] = c;
-        return;
-    }
-    if (kind == MOJOLEARN_VALUE_DICT) {
-        static const char *f[] = {"ml_dict_keys", "values"};
-        plhs[0] = mxCreateStructMatrix(1, 1, 2, f);
-        mxArray *keys = mxCreateCellMatrix(1, (mwSize)count);
-        mxArray *vals = mxCreateDoubleMatrix(1, (mwSize)count, mxREAL);
-        if (tlen > 0 || count == 0) {
-            int64_t start = 0;
-            for (int64_t k = 0; k < count; k++) {
-                int64_t end = start;
-                while (end < tlen && tbuf[end] != ML_SEP[0]) end++;
-                mxSetCell(keys, (mwIndex)k, ml_str(tbuf + start, (size_t)(end - start)));
-                start = end + 1;
-                mxGetPr(vals)[k] = nums[k];
-            }
-        } else {
-            /* numeric keys: the n keys then the n values */
-            for (int64_t k = 0; k < count; k++) {
-                mxSetCell(keys, (mwIndex)k, ml_scalar(nums[k]));
-                mxGetPr(vals)[k] = nums[count + k];
-            }
-        }
-        mxSetField(plhs[0], 0, "ml_dict_keys", keys);
-        mxSetField(plhs[0], 0, "values", vals);
         return;
     }
     if (kind == MOJOLEARN_VALUE_ESTIMATOR_LIST) {

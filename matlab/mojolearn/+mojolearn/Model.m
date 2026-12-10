@@ -2236,19 +2236,9 @@ classdef Model < handle
                 else
                     v = items(:);
                 end
-            elseif isfield(v, 'ml_dict_keys')
-                keys = v.ml_dict_keys;
-                vals = v.values;
-                if all(cellfun(@ischar, keys))
-                    s = struct();
-                    for k = 1:numel(keys)
-                        s.(mojolearn.Model.field_name(keys{k})) = vals(k);
-                    end
-                    v = s;
-                else
-                    v = [keys(:), num2cell(vals(:))];
-                end
             end
+            % (lane thin8-g2, core9 item 4: a DICT arrives as a TREE dict, {ml_tree_keys, ml_tree_values} above; deleted:
+            % the {ml_dict_keys, values} reading)
         end
 
         function m = nested_model(obj, h)
