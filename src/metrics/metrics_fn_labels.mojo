@@ -33,6 +33,8 @@ from std.memory import bitcast, unsafe_memcpy
 from core.member_abi import MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64
 from core.member_labels import MemberLabels, member_labels_encode, MEMBER_LABELS_TEXT
 from core.label_storage_impl import LABELS_CONTINUOUS_WORDS  # lane owed-core: a continuous side is caught by its text
+from core.label_storage_impl import label_float_target_refusal, LABELS_FLOAT_NONFINITE  # owed-core audit: NaN after
+from core.admitted_refusals import admitted_finite_wording  # a fraction (the encoder's non-finite words)
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 from metrics.metrics_reg_run import reg_check_weights
@@ -284,6 +286,13 @@ def fn_lab_number(address: Int, dtype: Int, n: Int, name: String, mut continuous
     except error:
         if String(error) != String(LABELS_CONTINUOUS_WORDS):
             raise error^
+    # owed-core audit: the encoder stops at the FIRST refused label, so [0.5, NaN] reached here as continuous; scikit-
+    # learn's `type_of_target` runs `_assert_all_finite` on any non-integral float side, so a NaN / infinity ANYWHERE
+    # is refused before a type is named. One finite pass, on this refusal path only, in the encoder's own words.
+    var shape: List[Int] = [n]
+    var strides: List[Int] = [8 if dtype == MEMBER_F64 else 4]
+    if label_float_target_refusal(address, dtype == MEMBER_F64, shape, strides, integral=False) == LABELS_FLOAT_NONFINITE:
+        raise Error("ValueError: " + admitted_finite_wording(name, "y"))
     continuous = True
     return FnLab(FnClasses(False), List[Int32](), n)
 
