@@ -2223,7 +2223,15 @@ def _apply(plan: MemberPlan, record: MemberSchemaRecord, operation: Int, mut cal
         # the NEW words and the precomputed flag read in place (were copied out of the store per call)
         var fitted_n = -1
         if plan.family == MEMBER_FAMILY_CHOLESKY:
-            fitted_n = member_host_shape(plan, call.state, mask, record.kind, record.fitted_shape)[0]
+            # lane fix-round2 (C smoke py214_cholesky_refusals call 3): a solve of an UNFITTED state is refused in the
+            # solve's words (the old door's, bindings/linalg_native_door.mojo:534, and the member's own `_solve`), not
+            # the export's NotFittedError that this shape read met first. Only the refusal edge is caught.
+            try:
+                fitted_n = member_host_shape(plan, call.state, mask, record.kind, record.fitted_shape)[0]
+            except error:
+                if operation == MEMBER_OP_PREDICT and String(error).startswith("NotFittedError"):
+                    raise Error("ValueError: mojolearn Cholesky: call fit before solve")
+                raise error^
         member_host_admit_settings(plan.family, record.kind, operation, call.x, est, record.words,
                                    record.precomputed, plan.route.mode, fitted_n)
         if operation == MEMBER_OP_TRANSFORM:

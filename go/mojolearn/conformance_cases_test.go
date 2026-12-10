@@ -32,6 +32,10 @@ import (
 type caseNode struct {
 	kind  byte // 'n' 't' 'f' 'i' 'd' 's' 'a' 'o'
 	i     int64
+	// wide: an int beyond int64 (the format's ints have any size: Python's int, tools/ops/conformance_cases.py
+	// read_cases), held whole as its decimal digits; d then holds its nearest float64 (Python's float(int)), which is
+	// what number() and every float comparison read. i is 0 for a wide int; no int64 reader takes it as an int64.
+	wide  string
 	d     float64
 	s     string
 	keys  []string   // an object's keys, in the file's order
@@ -74,6 +78,9 @@ func (n caseNode) text() string {
 func (n caseNode) number() float64 {
 	switch n.kind {
 	case 'i':
+		if n.wide != "" {
+			return n.d
+		}
 		return float64(n.i)
 	case 'd':
 		return n.d
@@ -89,7 +96,7 @@ func (n caseNode) truthy() bool {
 	case 't':
 		return true
 	case 'i':
-		return n.i != 0
+		return n.i != 0 || n.wide != ""
 	case 'd':
 		return n.d != 0
 	case 's':
@@ -110,6 +117,9 @@ func (n caseNode) String() string {
 	case 'f':
 		return "False"
 	case 'i':
+		if n.wide != "" {
+			return n.wide
+		}
 		return strconv.FormatInt(n.i, 10)
 	case 'd':
 		return strconv.FormatFloat(n.d, 'g', -1, 64)
@@ -141,11 +151,32 @@ func floatsOfNode(n caseNode) []float64 {
 	return out
 }
 
-// intsOfNode is an array's numbers as int.
+// wideIntRefusal is the panic value of a reader that needs an int64 and meets an int beyond it (caseNode.wide): the
+// value has no exact int64 form, so the reader refuses it in words, never a clamped or rounded count, id or index.
+// runMemberCase turns it into its case's failure.
+type wideIntRefusal struct{ digits string }
+
+func (w wideIntRefusal) Error() string {
+	return "the stated integer " + w.digits + " is beyond int64; this reader has no exact int64 form of it"
+}
+
+// exactInt is an 'i' node's int64, refusing (wideIntRefusal) an int beyond int64.
+func (n caseNode) exactInt() int64 {
+	if n.wide != "" {
+		panic(wideIntRefusal{n.wide})
+	}
+	return n.i
+}
+
+// intsOfNode is an array's numbers as int (an int beyond int64 is refused, wideIntRefusal).
 func intsOfNode(n caseNode) []int {
 	out := make([]int, len(n.items))
 	for k, x := range n.items {
-		out[k] = int(x.number())
+		if x.kind == 'i' {
+			out[k] = int(x.exactInt())
+		} else {
+			out[k] = int(x.number())
+		}
 	}
 	return out
 }
@@ -200,6 +231,14 @@ func parseCaseNode(toks []string, at *int) (caseNode, error) {
 		return caseNode{kind: tok[0]}, nil
 	case 'i':
 		v, err := strconv.ParseInt(tok[1:], 10, 64)
+		if ne, ok := err.(*strconv.NumError); ok && ne.Err == strconv.ErrRange {
+			// an int beyond int64 (e.g. a scale of 2^121): held whole, never clamped or refused (field wide)
+			d, ferr := strconv.ParseFloat(tok[1:], 64)
+			if ferr != nil && !math.IsInf(d, 0) {
+				return caseNode{}, fmt.Errorf("an int token %q: %v", tok, ferr)
+			}
+			return caseNode{kind: 'i', wide: tok[1:], d: d}, nil
+		}
 		return caseNode{kind: 'i', i: v}, err
 	case 'd':
 		switch tok[1:] {
@@ -436,10 +475,10 @@ func fitFormName(e caseNode) string {
 	case !form.truthy():
 		return "xy"
 	case form.kind == 'i':
-		if name, ok := goFitForms[form.i]; ok {
+		if name, ok := goFitForms[form.i]; ok && form.wide == "" {
 			return name
 		}
-		return strconv.FormatInt(form.i, 10)
+		return form.String() // (an int beyond int64: its digits, never "0")
 	}
 	return form.text()
 }
@@ -509,10 +548,10 @@ func loadMemberCases(es []caseNode) {
 		skip := e.field("skip")
 		skipWord := skip.text()
 		if skip.kind == 'i' {
-			if w, ok := goSkipNumbers[skip.i]; ok {
+			if w, ok := goSkipNumbers[skip.i]; ok && skip.wide == "" {
 				skipWord = w
 			} else {
-				skipWord = strconv.FormatInt(skip.i, 10)
+				skipWord = skip.String() // (an int beyond int64: its digits, never "0")
 			}
 		}
 		left := func(why string) { conformanceSkipped = append(conformanceSkipped, conformanceSkip{name, why}) }
@@ -589,6 +628,9 @@ func loadMemberCases(es []caseNode) {
 func statedInt(v caseNode) (int64, error) {
 	switch v.kind {
 	case 'i':
+		if v.wide != "" {
+			return 0, fmt.Errorf("the stated value %s is beyond int64", v)
+		}
 		return v.i, nil
 	case 'd':
 		if !math.IsNaN(v.d) && !math.IsInf(v.d, 0) && v.d == math.Trunc(v.d) {
@@ -690,8 +732,8 @@ func caseValue(kind string, v caseNode, cols int) (Value, error) {
 		}
 		out := make([]int64, len(v.items))
 		for k, x := range v.items {
-			if x.kind != 'i' {
-				return Value{}, fmt.Errorf("the stated value %s is no list of integers", v)
+			if x.kind != 'i' || x.wide != "" {
+				return Value{}, fmt.Errorf("the stated value %s is no list of int64 integers", v)
 			}
 			out[k] = x.i
 		}
@@ -770,12 +812,21 @@ func caseFunctionValue(v caseNode) (Value, error) {
 	return caseValue(kind, raw, 0)
 }
 
+// caseElems is an array's elements as T. An int beyond int64 is its nearest float64 for a float T (Python's float(int));
+// for an integer T it has no exact form and is refused (wideIntRefusal), never T of a rounded or clamped float.
 func caseElems[T float32 | float64 | int32 | int64 | uint8 | uint32 | int8](data caseNode) []T {
+	var zero T
+	// a float T keeps a half, an integer T truncates it to 0 (a variable: a constant 0.5 does not convert to every T)
+	half := 0.5
+	floatT := T(half) != zero
 	out := make([]T, len(data.items))
 	for k, x := range data.items {
-		if x.kind == 'i' {
+		switch {
+		case x.kind == 'i' && x.wide == "":
 			out[k] = T(x.i)
-		} else {
+		case x.kind == 'i' && !floatT:
+			panic(wideIntRefusal{x.wide})
+		default:
 			out[k] = T(x.number())
 		}
 	}
@@ -913,7 +964,18 @@ func caseExpectation(x caseNode) (functionExpect, error) {
 	return e, nil
 }
 
-func caseInline(ic caseNode) (functionInlineCase, error) {
+func caseInline(ic caseNode) (out functionInlineCase, err error) {
+	defer func() {
+		// an int beyond int64 where an int64 is needed (an integer array's element, a shape): this case's refusal in
+		// words (wideIntRefusal), never a rounded value and never a stop of the whole file
+		if r := recover(); r != nil {
+			w, ok := r.(wideIntRefusal)
+			if !ok {
+				panic(r)
+			}
+			out, err = functionInlineCase{}, w
+		}
+	}()
 	c := functionInlineCase{source: ic.field("source").text(), refusal: ic.field("refusal").text()}
 	for _, v := range ic.field("values").items {
 		val, err := caseFunctionValue(v)

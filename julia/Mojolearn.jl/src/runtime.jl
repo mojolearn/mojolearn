@@ -1975,7 +1975,17 @@ function _call_rich(m::Estimator, s::_Method, args::Tuple, kwargs, r::_Rich = s.
             continue
         end
         a = pop!(given, name, nothing)
-        if variadic
+        if variadic && r.arrays_named && (a isa AbstractDict || a isa NamedTuple)
+            # audit fix-cpp-args (2026-12-10): a named block's list given as a Dict / NamedTuple (the conformal
+            # fit_params_arrays = Dict("sample_weight" => w)) goes under the caller's keys, as R's and C++'s do; it went
+            # through `collect` as Pairs under the list's own name, and the core found no entry by the caller's key
+            for (key, item) in pairs(a)
+                push_array!(String(key), item, dtypes)
+            end
+            for item in extra
+                push_array!(name, item, dtypes)
+            end
+        elseif variadic
             items = a === nothing ? extra : vcat(collect(Any, a), extra)
             for item in items
                 push_array!(name, item, dtypes)

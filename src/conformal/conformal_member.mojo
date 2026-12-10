@@ -485,18 +485,64 @@ def _key_at(call: _CallPtr, i: Int) -> String:
     return String(StringSlice(unsafe_from_utf8=Span(bytes)))
 
 
-def _keywords(call: _CallPtr, v: SchemaValue, who: String, name: String) raises -> _Kw:
+#: the declared arrays of every method that takes fit_params / predict_params (X_train, y_train; X_conformalize,
+#: y_conformalize; X, y): the block's entries after them are the dicts' arrays
+comptime _DECLARED = 2
+
+
+def _named_by(v: SchemaValue, key: String) -> Bool:
+    """Whether the DICT `v` names `key` (None names nothing)."""
+    if v.kind != SCHEMA_VALUE_DICT:
+        return False
+    for j in range(len(v.keys)):  # small-loop(the dict's entries: a few)
+        if v.keys[j] == key:
+            return True
+    return False
+
+
+def _first_entry(call: _CallPtr, i: Int, key: String) -> Bool:
+    """Whether entry `i` is the first of the block's entries (after the declared arrays) named `key`."""
+    for p in range(_DECLARED, i):  # small-loop(the call's arrays)
+        if _key_at(call, p) == key:
+            return False
+    return True
+
+
+def _take_entry(call: _CallPtr, i: Int, key: String, who: String, mut kw: _Kw) raises:
+    """Array entry `i` of the block as the keyword `key`: sample_weight the nested fit's weights (borrowed), any other
+    an ARRAY keyword value (one float64 copy, once per call)."""
+    var a = _array(call, i, who, key)
+    if key == "sample_weight":
+        kw.weights = a.matrix()
+        return
+    var count = a.rows * (a.cols if a.cols > 0 else 1)
+    var words = _f64(a.data, count, a.dtype, who, key)
+    kw.keys.append(key.copy())
+    kw.values.append(SchemaValue(SCHEMA_VALUE_ARRAY, words^, a.cols, List[String]()))
+
+
+def _keywords(call: _CallPtr, v: SchemaValue, who: String, name: String, unnamed: Bool) raises -> _Kw:
     """`keywords_of` (:104): fit_params / predict_params are None or a dict whose entries the nested estimator's fit /
     call takes as keywords. THE C FORM (leftovers3; misc-a2 left it refused): the dict is a DICT naming its entries,
     each array entry given in the method's array block under its name (after the declared arrays; the method is
     "named"), a number entry as the DICT's number. sample_weight becomes the nested fit's weights (the C fit's weight
     view, borrowed), any other array an ARRAY keyword value (one float64 copy, once per call), a number a FLOAT
-    keyword. Once per call."""
+    keyword. Once per call.
+    Audit fix-cpp-args (2026-12-10): `unnamed` (a method with ONE dict param): a block entry after the declared arrays
+    that the DICT does not name is the dict's array entry too (the C++, Rust, Go and Mojo forms take the dict's arrays
+    as their own list argument, so a caller gives `{{"sample_weight", w}}` and no DICT naming it: the core read only
+    what the DICT named and dropped that array without a word). Python's block holds only what its DICT names, so its
+    calls are unchanged. A key given twice is one array, the first given (Python's `_dict_of_block`)."""
     var kw = _Kw()
+    if v.kind != SCHEMA_VALUE_NONE and v.kind != SCHEMA_VALUE_DICT:
+        raise Error("TypeError: " + who + ": " + name + " must be None or a dict")
+    if unnamed:
+        for i in range(_DECLARED, call[].array_count):  # small-loop(the call's arrays)
+            var key = _key_at(call, i)
+            if key != "" and not _named_by(v, key) and _first_entry(call, i, key):
+                _take_entry(call, i, key, who, kw)
     if v.kind == SCHEMA_VALUE_NONE:
         return kw^
-    if v.kind != SCHEMA_VALUE_DICT:
-        raise Error("TypeError: " + who + ": " + name + " must be None or a dict")
     for j in range(len(v.keys)):  # small-loop(the dict's entries: a few)
         ref key = v.keys[j]
         var found = -1
@@ -507,14 +553,7 @@ def _keywords(call: _CallPtr, v: SchemaValue, who: String, name: String) raises 
             kw.keys.append(key.copy())
             kw.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, v.numbers[j] if j < len(v.numbers) else 0.0, String("")))
             continue
-        var a = _array(call, found, who, key)
-        if key == "sample_weight":
-            kw.weights = a.matrix()
-            continue
-        var count = a.rows * (a.cols if a.cols > 0 else 1)
-        var words = _f64(a.data, count, a.dtype, who, key)
-        kw.keys.append(key.copy())
-        kw.values.append(SchemaValue(SCHEMA_VALUE_ARRAY, words^, a.cols, List[String]()))
+        _take_entry(call, found, key, who, kw)
     return kw^
 
 
@@ -779,7 +818,7 @@ def _fitted(s: _StatePtr, who: String) raises -> Int:
 
 def _fit_clone(s: _StatePtr, call: _CallPtr, who: String) raises:
     """`fit_clone` (:114): a copy of the estimator fitted on (X_train, y_train), kept as estimator_."""
-    var kw = _keywords(call, _value(call, 0), who, "fit_params")
+    var kw = _keywords(call, _value(call, 0), who, "fit_params", True)
     if s[].prefit:
         raise Error("ValueError: " + who + ": the estimator is prefit (prefit=True); call conformalize directly, or"
             + " construct the wrapper with prefit=False to fit here")
@@ -831,7 +870,7 @@ def _scr_conformalize(s: _StatePtr, call: _CallPtr) raises:
     var y = _vec(_array(call, 1, who, "y_conformalize"), who, "y_conformalize")
     if y.n < 1:
         raise Error("ValueError: " + who + ": y_conformalize must hold at least one row")
-    var kw = _keywords(call, _value(call, 0), who, "predict_params")
+    var kw = _keywords(call, _value(call, 0), who, "predict_params", True)
     var yhat = _out_vec(_call_kw(est, MEMBER_OP_PREDICT, _array(call, 0, who, "X_conformalize").matrix(), kw), who,
                         "the estimator's predictions")
     _same(yhat.n, y.n, who, "the estimator's predictions", "y_conformalize")
@@ -933,7 +972,7 @@ def _scc_conformalize(s: _StatePtr, call: _CallPtr) raises:
     var y = _vec(_array(call, 1, who, "y_conformalize"), who, "y_conformalize")
     if y.n < 1:
         raise Error("ValueError: " + who + ": y_conformalize must hold at least one row")
-    var kw = _keywords(call, _value(call, 0), who, "predict_params")
+    var kw = _keywords(call, _value(call, 0), who, "predict_params", True)
     var proba = _out_mat(_call_kw(est, MEMBER_OP_PREDICT_PROBA, _array(call, 0, who, "X_conformalize").matrix(), kw),
                          who, "the estimator's probabilities")
     _same(proba.n, y.n, who, "the estimator's probabilities", "y_conformalize")
@@ -1088,8 +1127,16 @@ def _ccr_fit_conformalize(s: _StatePtr, call: _CallPtr) raises:
     _score_kind(s, who)
     var levels = _levels(s, who)
     # (the door hands the same keywords to every fold's fit and predict, unsliced, as it does: :494-560)
-    var fit_kw = _keywords(call, _value(call, 1), who, "fit_params")
-    var predict_kw = _keywords(call, _value(call, 2), who, "predict_params")
+    var fit_kw = _keywords(call, _value(call, 1), who, "fit_params", False)
+    var predict_kw = _keywords(call, _value(call, 2), who, "predict_params", False)
+    # audit fix-cpp-args (2026-12-10): two dicts share the one entry list of the C++, Rust, Go and Mojo forms, so an
+    # entry neither DICT names cannot be placed; it was dropped without a word. Refused in the method's words (a
+    # Python call never has one: its block holds only what its DICTs name). Once per call.
+    for i in range(_DECLARED, call[].array_count):  # small-loop(the call's arrays)
+        var key = _key_at(call, i)
+        if key != "" and not _named_by(_value(call, 1), key) and not _named_by(_value(call, 2), key):
+            raise Error("TypeError: " + who + ": the array '" + key + "' is named by neither fit_params nor"
+                + " predict_params: give it as an entry of the dict it belongs to")
     var xa = _array(call, 0, who, "X")
     if xa.rank != 2:
         raise Error("ValueError: " + who + ": X must be two-dimensional")
@@ -1287,7 +1334,7 @@ def _cqr_fit(s: _StatePtr, call: _CallPtr) raises:
         raise Error("ValueError: " + who + ": the estimators are prefit (prefit=True); call conformalize directly, or"
             + " construct the wrapper with prefit=False to fit here")
     var c = _level_one(s, who)
-    var kw = _keywords(call, _value(call, 0), who, "fit_params")
+    var kw = _keywords(call, _value(call, 0), who, "fit_params", True)
     var x = _array(call, 0, who, "X_train").matrix()
     var y = _array(call, 1, who, "y_train").matrix()
     var fitted = List[Int]()
@@ -1340,7 +1387,7 @@ def _cqr_conformalize(s: _StatePtr, call: _CallPtr) raises:
                 + " median]")
         _replace_ests(s, s[].given.copy(), False)  # the construction's copies stay owned by `given`
     _cqr_models(s, who)
-    var kw = _keywords(call, _value(call, 0), who, "predict_params")
+    var kw = _keywords(call, _value(call, 0), who, "predict_params", True)
     var y = _vec(_array(call, 1, who, "y_conformalize"), who, "y_conformalize")
     if y.n < 1:
         raise Error("ValueError: " + who + ": y_conformalize must hold at least one row")

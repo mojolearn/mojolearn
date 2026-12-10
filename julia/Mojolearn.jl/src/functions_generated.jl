@@ -8502,7 +8502,7 @@ fit_boosting(X, y; estimator, devices = Mojolearn._UNSET, sample_weight = nothin
 Fit a random forest or Extra Trees model with contiguous tree-ID ranges on separate GPUs; the trees and predictions do not depend on the number of GPUs.
 
 - `X`: an array (F32).
-- `y`: an array (F32/F64/I32/I64/BOOL).
+- `y`: an array (labels/text/F32/F64/I32/I64/BOOL).
 - `estimator` (required): An unfitted RandomForestClassifier, RandomForestRegressor, ExtraTreesClassifier or ExtraTreesRegressor made by name (its state handle).
 - `devices` (default `[0]`): Distinct device indices: range r of the trees runs on device r mod len(devices) (the CPU library runs each on a host worker).
 - `trees_per_shard` (default `1`): Number of trees in each range.

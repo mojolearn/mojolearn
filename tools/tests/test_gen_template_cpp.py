@@ -591,3 +591,80 @@ def test_contains_protocol_is_a_bool():
     text = header(estimator([fit(), m]))
     assert "bool contains(std::string name, const Keywords &keywords = Keywords())" in text
     assert '{{"name", &key_}}).words[0] != 0;' in text
+
+
+def _admit_array(name, variadic=False, optional=False):
+    return {"name": name, "variadic": variadic, "optional": optional, "held": False, "held_by": None}
+
+
+def test_named_block_sends_every_declared_array_under_its_core_name():
+    # lane fix-cpp-args (2026-12-10): SplitConformalRegressor.fit(X_train, y_train, fit_params) sent only the
+    # fit_params list; X_train / y_train were list arguments the body never read
+    m = {"name": "fit", "arrays_named": True, "outputs": [{"name": "self", "kind": "self"}],
+         "arrays": [_admit_array("X_train"), _admit_array("y_train"),
+                    _admit_array("fit_params_arrays", variadic=True, optional=True)]}
+    text = "\n".join(cpp.admit_lines("Toy", m, "fit", "fit"))
+    assert ("Toy &fit(const Input &X_train, const Input &y_train, const std::vector<std::pair<std::string, Input>> "
+            "&fit_params_arrays, const Keywords &keywords = Keywords())") in text
+    assert 'keys_.push_back("X_train");' in text and "arrays_.push_back(X_train);" in text
+    assert 'keys_.push_back("y_train");' in text and "arrays_.push_back(y_train);" in text
+    # the dict param's entries after the declared arrays, a key already given skipped (Python's _dict_of_block)
+    assert text.index("arrays_.push_back(y_train);") < text.index("for (const auto &item : fit_params_arrays)")
+    assert "std::find(keys_.begin(), keys_.end(), item.first) != keys_.end()) continue;" in text
+    assert cpp.unused_parameters("struct Toy {\n" + text + "\n};") == []
+
+
+def test_named_block_optional_arrays_send_only_what_is_given():
+    # MoEBlock.set_weights: router, gate_up_proj, down_proj, any of them (Python's attribute setters send one)
+    m = {"name": "set_weights", "arrays_named": True, "outputs": [{"name": "self", "kind": "self"}],
+         "arrays": [_admit_array(n, optional=True) for n in ("router", "gate_up_proj", "down_proj")]}
+    text = "\n".join(cpp.admit_lines("Toy", m, "set_weights", "set_weights"))
+    assert ("Toy &set_weights(const Input &router = Input(), const Input &gate_up_proj = Input(), "
+            "const Input &down_proj = Input(), const Keywords &keywords = Keywords())") in text
+    for n in ("router", "gate_up_proj", "down_proj"):
+        assert "        if (%s.present()) {\n            keys_.push_back(\"%s\");\n            arrays_.push_back(%s);" % (
+            n, n, n) in text
+    assert cpp.unused_parameters("struct Toy {\n" + text + "\n};") == []
+
+
+def test_named_block_of_one_list_is_unchanged():
+    m = {"name": "load_state_dict", "arrays_named": True, "outputs": [{"name": "self", "kind": "self"}],
+         "arrays": [_admit_array("weights", variadic=True)]}
+    text = "\n".join(cpp.admit_lines("Toy", m, "load_state_dict", "load_state_dict"))
+    assert "for (const auto &item : weights) {\n            keys_.push_back(item.first);" in text
+    assert "std::find" not in text
+
+
+def test_a_named_parameter_the_body_never_reads_fails_generation():
+    import pytest
+
+    dropped = "\n".join([
+        "class Toy : public Model {",
+        "    /// fit: X_train is taken; the \"X_train\" key alone is not a use",
+        "    Toy &fit(const std::vector<std::pair<std::string, Input>> &X_train, "
+        "const std::vector<std::pair<std::string, Input>> &fit_params_arrays, const Keywords &keywords = Keywords()) {",
+        "        std::vector<std::string> keys_{\"X_train\"};  // X_train",
+        "        for (const auto &item : fit_params_arrays) {",
+        "            keys_.push_back(item.first);",
+        "        }",
+        "        call_admit(method_, keys_, keywords);",
+        "        return *this;",
+        "    }",
+        "    Outputs predict(const Input &X, const Input & /* y: ignored, as Python ignores it */ = Input(), "
+        "const Keywords &keywords = Keywords()) { return call(X, keywords); }  ///< Python's predict",
+        "    explicit Toy(const Params &params = Params()) : Model(\"Toy\", {{\"a\", 1}}, params.pack()) {}",
+        "    template <class T = float> Matrix<T> operator()(const Input &X, const Keywords &keywords = Keywords()) "
+        "{ return rows<T>(X, keywords); }",
+        "    void save_model(const std::string &path) = delete;",
+        "};"])
+    assert cpp.unused_parameters(dropped) == [(3, "fit", "X_train")]
+    with pytest.raises(cpp.UnusedParameter, match=r"line 3 fit\(\.\.\. X_train \.\.\.\)"):
+        cpp.no_unused_parameters("estimators.hpp", dropped)
+    assert not issubclass(cpp.UnusedParameter, cpp.Refused)
+    used = dropped.replace("call_admit(method_, keys_, keywords);", "call_admit(method_, X_train, keys_, keywords);")
+    assert cpp.no_unused_parameters("estimators.hpp", used) == used
+    # (audit fix-cpp-args: a head the scan cannot read fails, never passes unread)
+    for unread in ("inline int split(int a,\n    int b) {\n    return a + b;\n}",
+                   "inline int split(int a, int b)\n{\n    return a + b;\n}"):
+        with pytest.raises(cpp.UnusedParameter, match="one-line heads only"):
+            cpp.unused_parameters(unread)

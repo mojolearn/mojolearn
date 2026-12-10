@@ -417,7 +417,11 @@ def _rfe_weights_words(clone: MetaNested, mask: Int, classifier: Bool) -> String
         return String("")
     if (clone.plan.family == MEMBER_FAMILY_FOREST or clone.plan.family == MEMBER_FAMILY_TREE) and not classifier:
         return String("NotImplementedError: sample_weight is not implemented together with oob_score or a tree-ID shard")
-    return "NotImplementedError: mojolearn: RFE: " + clone.name + "'s native member fit reads no sample_weight"
+    # lane fix-round2: the old package's words (bindings/mojolearn/tests/test_native_prep_no_callbacks.py:167 at
+    # 216b2387dc: RFE(LinearDiscriminantAnalysis()).fit(X, y, sample_weight=...) raised TypeError "unexpected keyword
+    # argument 'sample_weight'", as scikit-learn's RFE does for an estimator whose fit takes no sample_weight), in
+    # Python's form for a fit without the keyword (core/member_fit_arrays.mojo:219). It said NotImplementedError.
+    return "TypeError: " + clone.name + ".fit() got an unexpected keyword argument 'sample_weight'"
 
 
 # nested-meta AUDIT H (2026-12-09): `_rfe_cw_dict` (RFE's construction refusal of an estimator made with a class_weight

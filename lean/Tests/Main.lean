@@ -55,7 +55,7 @@ def expectError {α : Type} (act : IO α) (want : String) : IO Unit := do
     let got := toString e
     unless got.startsWith want do throw (IO.userError s!"expected {repr want}, got {repr got}")
 
-/-! ---- THE CASE FILE (tools/ops/conformance_cases.py FORMAT): one record per line, TAB-separated tokens, the record's
+/-! THE CASE FILE (tools/ops/conformance_cases.py FORMAT): one record per line, TAB-separated tokens, the record's
 kind then its JSON value in pre-order (n, t, f, i<int>, d<repr>, s<text>, a<n>, o<n> with k<key> before each entry). -/
 
 /-- A record's value. -/
@@ -213,7 +213,7 @@ def readCases (path : System.FilePath) : IO CaseFile := do
     | .error why => throw (IO.userError s!"{path}: a record that does not parse: {why}")
   return f
 
-/-! ---- the case values as Lean values (the stated kind first: plan.stated_value's reading) -/
+/-! the case values as Lean values (the stated kind first: plan.stated_value's reading) -/
 
 def numberWord (s : String) : Option Float :=
   match s.trimAscii.copy.toLower with
@@ -316,7 +316,7 @@ def wholeSkips : Array String := #["nested", "own_smoke"]
 def skippedKinds : Array (Char × String) :=
   #[('V', "a verify lane: Lean runs the whole verify (testVerify)")]
 
-/-! ---- the hand-written tests -/
+/-! the hand-written tests -/
 
 /-- 12 rows x 3 columns of test data, row-major float64, and a target that depends on them. -/
 def xRows : Nat := 12
@@ -506,7 +506,7 @@ def testVerify : IO Unit := do
   let cov ← Mojolearn.verifyCoverage
   check (cov.size > 0) "the coverage listing is empty"
 
-/-! ---- the replay of the case file -/
+/-! the replay of the case file -/
 
 /-- The case's fit data as its fit takes it (the fit's input words, read from the core) in the case's fit form (the C
 smoke's `case_fit_of`; lane thin9-g3: every form, was "xy" only): "xy" / "y_only" X and y as the inputs name them (y
@@ -757,7 +757,7 @@ def testSplit (s : J) : IO Unit := do
     | _ => #[]
   check (shape == #[rows, counts[0]!]) s!"{est}.{method} of one output is {shape}, not one array"
 
-/-! ---- THE MEMBER CASES (kind M; lane mrun-g3, 2026-12-09). The C interpreter src/capi/tests/member_cases_run.h
+/-! THE MEMBER CASES (kind M; lane mrun-g3, 2026-12-09). The C interpreter src/capi/tests/member_cases_run.h
 (its function beside each word below) in Lean, through the adapter's PUBLIC API: `Estimator.make` (mc_make),
 `Estimator.call` / `Estimator.callArrays` (mc_method: a method with block arrays answers every output), `attr`
 (mc_attribute_field), `saveModel` + `Estimator.modelFormat` (save), `loadModel` (load), `clone`, `setParams`, `digest`.
@@ -1095,6 +1095,18 @@ partial def mcLookup (v : Value) (path : String) : Option Value :=
       match path.splitOn "." with
       | head :: rest@(_ :: _) => (fs.find? (·.1 == head)).bind fun (_, x) => mcLookup x (".".intercalate rest)
       | _ => Option.none
+  -- a list's / tuple's item by its 0-based number (CONFORMANCE_MEMBER_CASES.md section 5, "Names of nested outputs":
+  -- a method's list output "<output>.<j>", a RESULT read of a list "<j>")
+  | .list items | .tuple items =>
+    match path.splitOn "." with
+    | head :: rest =>
+      match head.toNat? with
+      | some j =>
+        match items[j]? with
+        | some x => if rest.isEmpty then some x else mcLookup x (".".intercalate rest)
+        | Option.none => Option.none
+      | Option.none => Option.none
+    | [] => Option.none
   | _ => Option.none
 
 /-- mc_read: output `of` of a slot ("" its one output). A method's answer of one output answers itself whatever its
@@ -1112,7 +1124,17 @@ def mcRead (s : MSlot) (outName : String) : Except String Value :=
         (match mcLookup v outName with
          | some x => .ok x
          | Option.none => .error s!"no output {outName} (the call answers {fs.map (·.1)})")
-    | other => .ok other
+    | other =>
+      -- one output answered as itself: "<output>.<j>" walks its items, "<j>..." (a RESULT read of a list) its root
+      let parts := outName.splitOn "."
+      let rest := match parts with
+        | head :: tl => if head.toNat?.isSome then parts else tl
+        | [] => []
+      if rest.isEmpty then .ok other
+      else
+        match mcLookup other (".".intercalate rest) with
+        | some x => .ok x
+        | Option.none => .ok other
   | .named fs _ =>
     if outName.isEmpty then
       (match fs[0]? with
@@ -1609,24 +1631,32 @@ element by element (one element broadcast). -/
 def mcOtherSide (c : MCase) (x : J) (ref what : String) : IO (Except String MView) := do
   let got ← mcReadRef c ref
   let side : Except String MView := got >>= fun gv => mcField gv >>= fun g => mcViewOf g x "ref_" what
-  let mut w ← match side with
-    | .ok w0 => pure w0
-    | .error why => return .error why
-  if let some a := (x.get "ref_scale").number? then w := { w with v := w.v.map fun g => a * g }
-  if let some b := (x.get "ref_shift").number? then w := { w with v := w.v.map fun g => g + b }
-  for minus in [false, true] do
-    let .str other := x.get (if minus then "ref_minus" else "ref_plus") | continue
-    let hv ← mcReadRef c other
-    let h ← match hv >>= mcField with
-      | .ok h => pure h
+  -- (do-level matches, each arm its own block: a `let mut w ← match ... | .error why => return ...` left `w` unbound
+  -- for the statements after it, "Unknown identifier `w`"; the scale and the shift are bound first, the view built
+  -- once, each only when stated: a shift of 0.0 would turn -0.0 into 0.0)
+  match side with
+  | .error why => return .error why
+  | .ok w0 =>
+    let scaled : Array Float := match (x.get "ref_scale").number? with
+      | some a => w0.v.map fun g => a * g
+      | none => w0.v
+    let shifted : Array Float := match (x.get "ref_shift").number? with
+      | some b => scaled.map fun g => g + b
+      | none => scaled
+    let mut w : MView := { w0 with v := shifted }
+    for minus in [false, true] do
+      let .str other := x.get (if minus then "ref_minus" else "ref_plus") | continue
+      let hv ← mcReadRef c other
+      match hv >>= mcField with
       | .error why => return .error s!"{other}: {why}"
-    if h.values.size != w.v.size && h.values.size != 1 then
-      return .error s!"{what}: {other} holds {h.values.size} elements, the other side {w.v.size}"
-    let cur := w.v
-    w := { w with v := (Array.range cur.size).map fun i =>
-      let d := h.values[if h.values.size == 1 then 0 else i]!
-      if minus then cur[i]! - d else cur[i]! + d }
-  return .ok w
+      | .ok h =>
+        if h.values.size != w.v.size && h.values.size != 1 then
+          return .error s!"{what}: {other} holds {h.values.size} elements, the other side {w.v.size}"
+        let cur := w.v
+        w := { w with v := (Array.range cur.size).map fun i =>
+          let d := h.values[if h.values.size == 1 then 0 else i]!
+          if minus then cur[i]! - d else cur[i]! + d }
+    return .ok w
 
 /-- mc_expect: one expectation of a call's answer. Version 2: `absent` first (the call answers no such output: Lean
 answers an absent output as none), then the checks of the output as stored (dtype, shape with -1 any extent, text and
@@ -1689,7 +1719,7 @@ def mcExpect (c : MCase) (s : MSlot) (x : J) : IO Unit := do
         | some t => mcHas t phrase
         | Option.none => false
       if has == neg then
-        mcFail c s!"{what}: the text {if neg then "holds" else "lacks"} \"{phrase}\": {((t.getD "(no text)").toList.take 600).asString}"
+        mcFail c s!"{what}: the text {if neg then "holds" else "lacks"} \"{phrase}\": {String.ofList ((t.getD "(no text)").toList.take 600)}"
   -- every check below reads the expectation's view (version 2: at / row / col, then apply)
   let some w ← mcOrFail c (mcViewOf f x "" what) | return
   let vs := w.v
@@ -1976,7 +2006,7 @@ def mcRunCase (t : IO.Ref Tally) (column : Array String) (r : J) : IO Unit := do
   else if !skips.isEmpty then t.modify fun s => { s with skipped := s.skipped + 1 }
   else t.modify fun s => { s with passed := s.passed + 1 }
 
-/-! ---- THE FUNCTION CASES (kind X; lane thin9-g3, the Lean X replay mrun2-g3 owed). The C reference
+/-! THE FUNCTION CASES (kind X; lane thin9-g3, the Lean X replay mrun2-g3 owed). The C reference
 src/capi/tests/function_smoke.c, as the Mojo runner replays it (src/mojo_api/tests/conformance_runner.mojo
 `replay_function`), through the adapter's public `Runtime.function` by the function's path: each case's values and
 arrays (any rank, the dtype the record names), its expectations (texts, `contains`, shape, elements within the
@@ -2247,8 +2277,11 @@ def main (args : List String) : IO UInt32 := do
     runOne t "a Table X laid out as the header says (lane forms-c)" testTable
     runOne t "verify and coverage" testVerify
   -- the fixtures (kind F, one record)
-  let fixtures : Array (String × Fixture) := match (file.records.find? (·.1 == 'F')).map (·.2) with
-    | some (.obj kv) => kv.map fun (k, v) => (k, fixtureOf v)
+  -- (the F record typed first and the pattern's constructor named in full: the scrutinee `(...).map (·.2)` left its
+  -- type a metavariable, so `.obj` had no expected type and `kv` no place to bind)
+  let fRecord : Option J := (file.records.find? (fun (r : Char × J) => r.1 == 'F')).map (fun (r : Char × J) => r.2)
+  let fixtures : Array (String × Fixture) := match fRecord with
+    | some (J.obj kv) => kv.map fun (k, v) => (k, fixtureOf v)
     | _ => #[]
   -- every record, each kind counted; E, S, M and X replayed by shard; the kind Lean does not replay skipped with a reason
   let mut read : Array (Char × Nat) := #[]

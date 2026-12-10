@@ -212,7 +212,7 @@ use crate::runtime::{count_of, dict_of, split_pairs, Windows};
 
 /// The estimator schema these wrappers were generated from: the linked library must be of the same
 /// (`mojolearn_core_schema_hash`), else every construction is refused in words.
-pub const SCHEMA_HASH: i64 = 202484515979275582;
+pub const SCHEMA_HASH: i64 = 726171433220557487;
 
 /// The Mojolearn package version these wrappers were generated with (the manifest's `package_version`).
 pub const PACKAGE_VERSION: &str = "0.9.1";
@@ -1366,9 +1366,18 @@ impl SplitConformalRegressor {
     /// `fit` of the Python class: a typed core admission (its values checked by the core, in Python's
     /// order and words; every keyword through [`Options::keyword`], a list of tensors as
     /// [`Value::Tensors`]).
-    pub fn fit(&self, x_train: &[(&str, ArrayRef<'_>)], y_train: &[(&str, ArrayRef<'_>)], fit_params_arrays: &[(&str, ArrayRef<'_>)], options: &Options<'_>) -> Result<()> {
-        let keys_: Vec<&str> = fit_params_arrays.iter().map(|(k, _)| *k).collect();
-        let arrays_: Vec<Option<ArrayRef<'_>>> = fit_params_arrays.iter().map(|(_, a)| Some(*a)).collect();
+    pub fn fit(&self, x_train: ArrayRef<'_>, y_train: ArrayRef<'_>, fit_params_arrays: &[(&str, ArrayRef<'_>)], options: &Options<'_>) -> Result<()> {
+        let mut keys_: Vec<&str> = Vec::new();
+        let mut arrays_: Vec<Option<ArrayRef<'_>>> = Vec::new();
+        keys_.push("X_train");
+        arrays_.push(Some(x_train));
+        keys_.push("y_train");
+        arrays_.push(Some(y_train));
+        for (k, a) in fit_params_arrays.iter() {
+            if keys_.contains(k) { continue; }
+            keys_.push(*k);
+            arrays_.push(Some(*a));
+        }
         self.inner.call_admit(M_SPLITCONFORMALREGRESSOR__FIT.get()?, &arrays_, Some(&keys_), &["self"], Some(options))?;
         Ok(())
     }
@@ -1376,9 +1385,18 @@ impl SplitConformalRegressor {
     /// `conformalize` of the Python class: a typed core admission (its values checked by the core, in Python's
     /// order and words; every keyword through [`Options::keyword`], a list of tensors as
     /// [`Value::Tensors`]).
-    pub fn conformalize(&self, x_conformalize: &[(&str, ArrayRef<'_>)], y_conformalize: &[(&str, ArrayRef<'_>)], predict_params_arrays: &[(&str, ArrayRef<'_>)], options: &Options<'_>) -> Result<()> {
-        let keys_: Vec<&str> = predict_params_arrays.iter().map(|(k, _)| *k).collect();
-        let arrays_: Vec<Option<ArrayRef<'_>>> = predict_params_arrays.iter().map(|(_, a)| Some(*a)).collect();
+    pub fn conformalize(&self, x_conformalize: ArrayRef<'_>, y_conformalize: ArrayRef<'_>, predict_params_arrays: &[(&str, ArrayRef<'_>)], options: &Options<'_>) -> Result<()> {
+        let mut keys_: Vec<&str> = Vec::new();
+        let mut arrays_: Vec<Option<ArrayRef<'_>>> = Vec::new();
+        keys_.push("X_conformalize");
+        arrays_.push(Some(x_conformalize));
+        keys_.push("y_conformalize");
+        arrays_.push(Some(y_conformalize));
+        for (k, a) in predict_params_arrays.iter() {
+            if keys_.contains(k) { continue; }
+            keys_.push(*k);
+            arrays_.push(Some(*a));
+        }
         self.inner.call_admit(M_SPLITCONFORMALREGRESSOR__CONFORMALIZE.get()?, &arrays_, Some(&keys_), &["self"], Some(options))?;
         Ok(())
     }
@@ -1441,9 +1459,18 @@ impl SplitConformalClassifier {
     /// `fit` of the Python class: a typed core admission (its values checked by the core, in Python's
     /// order and words; every keyword through [`Options::keyword`], a list of tensors as
     /// [`Value::Tensors`]).
-    pub fn fit(&self, x_train: &[(&str, ArrayRef<'_>)], y_train: &[(&str, ArrayRef<'_>)], fit_params_arrays: &[(&str, ArrayRef<'_>)], options: &Options<'_>) -> Result<()> {
-        let keys_: Vec<&str> = fit_params_arrays.iter().map(|(k, _)| *k).collect();
-        let arrays_: Vec<Option<ArrayRef<'_>>> = fit_params_arrays.iter().map(|(_, a)| Some(*a)).collect();
+    pub fn fit(&self, x_train: ArrayRef<'_>, y_train: ArrayRef<'_>, fit_params_arrays: &[(&str, ArrayRef<'_>)], options: &Options<'_>) -> Result<()> {
+        let mut keys_: Vec<&str> = Vec::new();
+        let mut arrays_: Vec<Option<ArrayRef<'_>>> = Vec::new();
+        keys_.push("X_train");
+        arrays_.push(Some(x_train));
+        keys_.push("y_train");
+        arrays_.push(Some(y_train));
+        for (k, a) in fit_params_arrays.iter() {
+            if keys_.contains(k) { continue; }
+            keys_.push(*k);
+            arrays_.push(Some(*a));
+        }
         self.inner.call_admit(M_SPLITCONFORMALCLASSIFIER__FIT.get()?, &arrays_, Some(&keys_), &["self"], Some(options))?;
         Ok(())
     }
@@ -1451,9 +1478,18 @@ impl SplitConformalClassifier {
     /// `conformalize` of the Python class: a typed core admission (its values checked by the core, in Python's
     /// order and words; every keyword through [`Options::keyword`], a list of tensors as
     /// [`Value::Tensors`]).
-    pub fn conformalize(&self, x_conformalize: &[(&str, ArrayRef<'_>)], y_conformalize: &[(&str, ArrayRef<'_>)], predict_params_arrays: &[(&str, ArrayRef<'_>)], options: &Options<'_>) -> Result<()> {
-        let keys_: Vec<&str> = predict_params_arrays.iter().map(|(k, _)| *k).collect();
-        let arrays_: Vec<Option<ArrayRef<'_>>> = predict_params_arrays.iter().map(|(_, a)| Some(*a)).collect();
+    pub fn conformalize(&self, x_conformalize: ArrayRef<'_>, y_conformalize: ArrayRef<'_>, predict_params_arrays: &[(&str, ArrayRef<'_>)], options: &Options<'_>) -> Result<()> {
+        let mut keys_: Vec<&str> = Vec::new();
+        let mut arrays_: Vec<Option<ArrayRef<'_>>> = Vec::new();
+        keys_.push("X_conformalize");
+        arrays_.push(Some(x_conformalize));
+        keys_.push("y_conformalize");
+        arrays_.push(Some(y_conformalize));
+        for (k, a) in predict_params_arrays.iter() {
+            if keys_.contains(k) { continue; }
+            keys_.push(*k);
+            arrays_.push(Some(*a));
+        }
         self.inner.call_admit(M_SPLITCONFORMALCLASSIFIER__CONFORMALIZE.get()?, &arrays_, Some(&keys_), &["self"], Some(options))?;
         Ok(())
     }
@@ -1517,9 +1553,18 @@ impl CrossConformalRegressor {
     /// `fit_conformalize` of the Python class: a typed core admission (its values checked by the core, in Python's
     /// order and words; every keyword through [`Options::keyword`], a list of tensors as
     /// [`Value::Tensors`]).
-    pub fn fit_conformalize(&self, x: &[(&str, ArrayRef<'_>)], y: &[(&str, ArrayRef<'_>)], params_arrays: &[(&str, ArrayRef<'_>)], options: &Options<'_>) -> Result<()> {
-        let keys_: Vec<&str> = params_arrays.iter().map(|(k, _)| *k).collect();
-        let arrays_: Vec<Option<ArrayRef<'_>>> = params_arrays.iter().map(|(_, a)| Some(*a)).collect();
+    pub fn fit_conformalize(&self, x: ArrayRef<'_>, y: ArrayRef<'_>, params_arrays: &[(&str, ArrayRef<'_>)], options: &Options<'_>) -> Result<()> {
+        let mut keys_: Vec<&str> = Vec::new();
+        let mut arrays_: Vec<Option<ArrayRef<'_>>> = Vec::new();
+        keys_.push("X");
+        arrays_.push(Some(x));
+        keys_.push("y");
+        arrays_.push(Some(y));
+        for (k, a) in params_arrays.iter() {
+            if keys_.contains(k) { continue; }
+            keys_.push(*k);
+            arrays_.push(Some(*a));
+        }
         self.inner.call_admit(M_CROSSCONFORMALREGRESSOR__FIT_CONFORMALIZE.get()?, &arrays_, Some(&keys_), &["self"], Some(options))?;
         Ok(())
     }
@@ -1577,9 +1622,18 @@ impl ConformalizedQuantileRegressor {
     /// `fit` of the Python class: a typed core admission (its values checked by the core, in Python's
     /// order and words; every keyword through [`Options::keyword`], a list of tensors as
     /// [`Value::Tensors`]).
-    pub fn fit(&self, x_train: &[(&str, ArrayRef<'_>)], y_train: &[(&str, ArrayRef<'_>)], fit_params_arrays: &[(&str, ArrayRef<'_>)], options: &Options<'_>) -> Result<()> {
-        let keys_: Vec<&str> = fit_params_arrays.iter().map(|(k, _)| *k).collect();
-        let arrays_: Vec<Option<ArrayRef<'_>>> = fit_params_arrays.iter().map(|(_, a)| Some(*a)).collect();
+    pub fn fit(&self, x_train: ArrayRef<'_>, y_train: ArrayRef<'_>, fit_params_arrays: &[(&str, ArrayRef<'_>)], options: &Options<'_>) -> Result<()> {
+        let mut keys_: Vec<&str> = Vec::new();
+        let mut arrays_: Vec<Option<ArrayRef<'_>>> = Vec::new();
+        keys_.push("X_train");
+        arrays_.push(Some(x_train));
+        keys_.push("y_train");
+        arrays_.push(Some(y_train));
+        for (k, a) in fit_params_arrays.iter() {
+            if keys_.contains(k) { continue; }
+            keys_.push(*k);
+            arrays_.push(Some(*a));
+        }
         self.inner.call_admit(M_CONFORMALIZEDQUANTILEREGRESSOR__FIT.get()?, &arrays_, Some(&keys_), &["self"], Some(options))?;
         Ok(())
     }
@@ -1587,9 +1641,18 @@ impl ConformalizedQuantileRegressor {
     /// `conformalize` of the Python class: a typed core admission (its values checked by the core, in Python's
     /// order and words; every keyword through [`Options::keyword`], a list of tensors as
     /// [`Value::Tensors`]).
-    pub fn conformalize(&self, x_conformalize: &[(&str, ArrayRef<'_>)], y_conformalize: &[(&str, ArrayRef<'_>)], predict_params_arrays: &[(&str, ArrayRef<'_>)], options: &Options<'_>) -> Result<()> {
-        let keys_: Vec<&str> = predict_params_arrays.iter().map(|(k, _)| *k).collect();
-        let arrays_: Vec<Option<ArrayRef<'_>>> = predict_params_arrays.iter().map(|(_, a)| Some(*a)).collect();
+    pub fn conformalize(&self, x_conformalize: ArrayRef<'_>, y_conformalize: ArrayRef<'_>, predict_params_arrays: &[(&str, ArrayRef<'_>)], options: &Options<'_>) -> Result<()> {
+        let mut keys_: Vec<&str> = Vec::new();
+        let mut arrays_: Vec<Option<ArrayRef<'_>>> = Vec::new();
+        keys_.push("X_conformalize");
+        arrays_.push(Some(x_conformalize));
+        keys_.push("y_conformalize");
+        arrays_.push(Some(y_conformalize));
+        for (k, a) in predict_params_arrays.iter() {
+            if keys_.contains(k) { continue; }
+            keys_.push(*k);
+            arrays_.push(Some(*a));
+        }
         self.inner.call_admit(M_CONFORMALIZEDQUANTILEREGRESSOR__CONFORMALIZE.get()?, &arrays_, Some(&keys_), &["self"], Some(options))?;
         Ok(())
     }
@@ -13176,9 +13239,21 @@ impl MoEBlock {
     /// `set_weights` of the Python class: a typed core admission (its values checked by the core, in Python's
     /// order and words; every keyword through [`Options::keyword`], a list of tensors as
     /// [`Value::Tensors`]).
-    pub fn set_weights(&self, router: &[(&str, ArrayRef<'_>)], gate_up_proj: &[(&str, ArrayRef<'_>)], down_proj: &[(&str, ArrayRef<'_>)], options: &Options<'_>) -> Result<()> {
-        let keys_: Vec<&str> = down_proj.iter().map(|(k, _)| *k).collect();
-        let arrays_: Vec<Option<ArrayRef<'_>>> = down_proj.iter().map(|(_, a)| Some(*a)).collect();
+    pub fn set_weights(&self, router: Option<ArrayRef<'_>>, gate_up_proj: Option<ArrayRef<'_>>, down_proj: Option<ArrayRef<'_>>, options: &Options<'_>) -> Result<()> {
+        let mut keys_: Vec<&str> = Vec::new();
+        let mut arrays_: Vec<Option<ArrayRef<'_>>> = Vec::new();
+        if let Some(a) = router {
+            keys_.push("router");
+            arrays_.push(Some(a));
+        }
+        if let Some(a) = gate_up_proj {
+            keys_.push("gate_up_proj");
+            arrays_.push(Some(a));
+        }
+        if let Some(a) = down_proj {
+            keys_.push("down_proj");
+            arrays_.push(Some(a));
+        }
         self.inner.call_admit(M_MOEBLOCK__SET_WEIGHTS.get()?, &arrays_, Some(&keys_), &["self"], Some(options))?;
         Ok(())
     }

@@ -757,8 +757,8 @@ def archive_load_classes(mut load: ArchiveLoad, member: NativeArchiveDecoded) ra
 
 #: lane roundtrip-rest (2026-12-09; moved here by lane audit-roundtrip so that every loader reaches the one check): the
 #: member a model file of a classifier FITTED ON CLASS CODES holds beside its class table (`<i8` [1]). Such a state has
-#: no `classes_` (core/member_schema_run.mojo SCHEMA_ATTR_LABELS: "fitted on class codes, so its labels are the
-#: adapter's own") and predicts codes, but its class table holds the codes 0 .. k-1 as int64 (`archive_classes_member`;
+#: no labels (its `classes_` is the codes 0 .. k-1 read from its fitted shape: core/member_schema_run.mojo
+#: SCHEMA_ATTR_LABELS, fix-round2) and predicts codes, but its class table holds the codes 0 .. k-1 as int64 (`archive_classes_member`;
 #: the k-NN file's `classes`), which a load restores as numeric LABELS: the loaded state answered `classes_` and decoded
 #: its predicts, so a codes fit did not round-trip (the core verify's model file check, "(differs: +classes_)"). The
 #: mark tells the load to keep the state on codes. "Fitted on codes" is the STATE's own record (its labels are empty:

@@ -80,6 +80,20 @@ A value `{key, ref: "$k"}` is `MOJOLEARN_VALUE_ESTIMATOR` with the state's handl
 `expect`: a list; each states `of` (an output name; `""` the call's one output: a RESULT's one public field, or
 `value` when it kept none) and at least one check. A check fails the case with its lane, name, call index and op.
 
+Names of nested outputs (one rule; audit fix-round2, 2026-12-10). `of` and the field of `$k.field` are the RESULT field
+names the core answers (core/member_result.mojo THE LIST-OF-ARRAYS RESULT FORM), dotted when the answer nests:
+
+- A METHOD's or function's answer names each output by its output name. An output that is a list of arrays (a
+  multi-output classifier's `predict_proba`, one (n, k_j) array per output) is the items `"<output>.<j>"` (0-based),
+  `"@nesting"` declaring `<output>` a LIST: write `"of": "predict_proba.0"`, `"same_as": "$q.predict_proba.1"`, never
+  `"0"`. A keyed answer is `"<output>.<key>"`.
+- A read of ONE VALUE (an `attribute`, a `result`: e.g. MultiOutputClassifier's `classes_`) answers that value at the
+  RESULT's root, so a list value's items are `"<j>"`: write `{"result": "classes_", "expect": [{"of": "0", ...}]}`.
+- Runners: the C and Mojo runners read the RESULT's flat field names as written. A runner that holds the adapter's
+  nested language value walks the dotted name: the first part names the output (for an answer of one value, its own
+  name; a first part that is an item number starts inside the value), each further part indexes a list / tuple /
+  cell (0-based) or keys a mapping / struct, never an element of a numeric array.
+
 | check | passes when |
 |---|---|
 | `values` with `tolerance` (absolute) and `rtol` | same count; each `\|got - want\| <= tolerance + rtol * \|want\|`; both 0 (the default): the same float64 bits; NaN matches NaN; `"inf"` / `"-inf"` / `"nan"` words for what JSON cannot hold |

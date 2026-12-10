@@ -1350,6 +1350,9 @@ class _MemberCase:
             return _Field(next(iter(data.values())))
         if name in fields:
             return _Field(fields[name])
+        walked = _walk_dotted(fields, name) if getattr(fields, "path", None) is None else _NOT_FOUND
+        if walked is not _NOT_FOUND:
+            return _Field(walked)
         if list(fields) == [""] and name != "value":
             # a method whose slot names no output (its Python answer is the one value): the one output by any name
             return _Field(fields[""])
@@ -1936,6 +1939,36 @@ class _MemberCase:
             except _Broken as why:
                 self.fail(str(why))
         return True
+
+
+_NOT_FOUND = object()
+
+
+def _walk_dotted(fields, name):
+    """mc_read's DOTTED NAME (docs/plans/CONFORMANCE_MEMBER_CASES.md section 5, "Names of nested outputs"): the core
+    names a method's list output's items "<output>.<j>" (core/member_result.mojo THE LIST-OF-ARRAYS RESULT FORM) and a
+    RESULT read of one value (an attribute, `result`) its items "<j>" from the root; the adapter answers the nested
+    value. The first part names an output (a call answering one value: its own name, or the path starts inside it when
+    the first part is an item number); each further part indexes a list / tuple (0-based) or keys a mapping. Answers
+    _NOT_FOUND when the path does not resolve (the caller then reports the output missing)."""
+    parts = name.split(".")
+    if parts[0] in fields:
+        value, rest = fields[parts[0]], parts[1:]
+    elif len(fields) == 1:
+        value = next(iter(fields.values()))
+        rest = parts if parts[0].isdigit() else parts[1:]
+    else:
+        return _NOT_FOUND
+    if not rest:
+        return _NOT_FOUND
+    for p in rest:  # small-loop(a dotted name's few parts)
+        if isinstance(value, dict) and p in value:
+            value = value[p]
+        elif isinstance(value, (list, tuple)) and p.isdigit() and int(p) < len(value):
+            value = value[int(p)]
+        else:
+            return _NOT_FOUND
+    return value
 
 
 class _Fields(dict):
