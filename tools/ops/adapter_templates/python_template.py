@@ -2963,7 +2963,7 @@ def function_lines(f, def_name=None):
                        if folded[n][0] in pairs else "_item(%s, %d)" % folded[n])) if n in folded else (n, expr)
                   for n, expr in arrays]
         # a folded value: its item when the tuple holds it, else its default object (nothing sent)
-        values = [(n, "_item_or(%s, %d, %s)" % (folded[n][0], folded[n][1], dflt), dflt) if n in folded
+        values = [(n, "_item(%s, %d, %s)" % (folded[n][0], folded[n][1], dflt), dflt) if n in folded
                   else (n, expr, dflt) for n, expr, dflt in values]
     kw_to = f.get("python_kwargs_to") if isinstance(f.get("python_kwargs_to"), dict) else None
     kw_pre = []
@@ -3218,7 +3218,7 @@ def functions_py(plans):
            "# placed in its Python module by python_capi/mojolearn_capi/__init__.py (FUNCTIONS).", REGEN, "#"]
     out += plan.header_lines(left, "#")
     out += ['"""The public functions of mojolearn (generated from the Mojolearn core\'s function schema)."""', "",
-            "from ._runtime import _REQUIRED, _Function, _function_call, _record_class, _item, _item_or  # noqa: F401",
+            "from ._runtime import _REQUIRED, _Function, _function_call, _record_class, _item  # noqa: F401",
             "from ._runtime import _pair_item  # noqa: F401",
             "from ._runtime import _digest_tree  # noqa: F401",
             # lane parity-wiring (python_kwargs_to): a nested estimator made from Python's **kwds by its class name

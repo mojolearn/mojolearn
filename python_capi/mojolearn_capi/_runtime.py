@@ -6794,9 +6794,7 @@ def _result_field(result, name):
     r = rank.value
     ext = tuple(shape[j] for j in range(r)) if r else (1,)
     out, addr = _empty(code, ext)
-    n = _ITEM[code]
-    for e in ext:
-        n *= e
+    n = _ITEM[code] * math.prod(ext)
     if n:
         # a dtype kept as stored is copied with dst_dtype -1 (no conversion asked); float64 for the others
         ask = -1 if code == dtype.value else code
@@ -6863,14 +6861,17 @@ def _result_value(result, read=None):
     return _nest_flat(_result_fields(result, (form, count, nested)))
 
 
-def _result_fields(result, read=None):
+def _result_fields(result, read=None, under=None):
     """{name: value} of a RESULT's public fields in its order, with the core's three nesting fields ("@nesting",
     "@nesting_forms", "@nesting_counts", read by name) when the RESULT is nested (mojolearn_result_form), for
     `_nest_flat`. Lane adapters-thin: no name filter (the core lists public fields only). `read`: the (form, count,
     nested) already asked; else asked here, and its count stands for mojolearn_result_count (thin-core audit: the
-    form call replaces the count call, no extra core call)."""
+    form call replaces the count call, no extra core call). `under`: only that output's fields ("<under>" and
+    "<under>.<...>": `_nested_output`; lane py-thin, its own copy of this reader merged here)."""
     _form, count, nested = read if read is not None else _result_form(result)
-    fields = {n: _result_field(result, n) for n in _result_names(result, count)}
+    head = None if under is None else under + "."
+    fields = {n: _result_field(result, n) for n in _result_names(result, count)
+              if head is None or n == under or n.startswith(head)}
     if nested:
         for n in ("@nesting", "@nesting_forms", "@nesting_counts"):
             fields[n] = _result_field(result, n)
@@ -6941,13 +6942,7 @@ def _nested_output(result, name):
     """THE ONE NESTED READER for one output of a function's RESULT (lane thin6-core, item 1): its field "<name>" or its
     fields "<name>.<...>" with the core's "@nesting" words, as `_nest_flat` lays them out (a tuple / list leaf its
     Python numbers, a mapping a dict). Only this output's fields are read. Layout only."""
-    count = _result_form(result)
-    head = name + "."
-    fields = {n: _result_field(result, n) for n in _result_names(result, count[1]) if n == name or n.startswith(head)}
-    if count[2]:
-        for n in ("@nesting", "@nesting_forms", "@nesting_counts"):
-            fields[n] = _result_field(result, n)
-    made = _nest_flat(fields)
+    made = _nest_flat(_result_fields(result, None, name))
     return made.get(name) if isinstance(made, dict) else made
 
 
@@ -6972,13 +6967,15 @@ def _list_fields(result, prefix):
 SparseOutput = collections.namedtuple("SparseOutput", ("data", "indices", "indptr", "shape"))
 
 
-def _item(value, k):
+def _item(value, k, default=None):
     """Item k of a Python pair / tuple argument whose items are C arrays (lane wire-gen2: weight_bounds=(0, 1),
-    eval_set=(X_eval, y_eval)); None when the argument or that item is not given. Selection, never computing."""
+    eval_set=(X_eval, y_eval)) or C values (parity-classic W8: optimize.minimize's args); `default` (None, or the
+    value's default object: then nothing is sent) when the argument or that item is not given. Selection, never
+    computing. (lane py-thin: `_item_or` merged into this.)"""
     if value is None:
-        return None
+        return default
     items = tuple(value)
-    return items[k] if k < len(items) else None
+    return items[k] if k < len(items) else default
 
 
 def _pair_item(value, k, name, where):
@@ -7025,15 +7022,6 @@ def _state_dict_in(state, arrays):
                         % type(state).__name__)
     rest = {k: v for k, v in state.items() if k not in arrays}
     return tuple(state.get(a) for a in arrays), rest
-
-
-def _item_or(value, k, default):
-    """Item k of a Python tuple argument whose items are C values (parity-classic W8: optimize.minimize's args), or
-    the value's default object when the tuple does not hold it (then nothing is sent). Selection, never computing."""
-    if value is None:
-        return default
-    items = tuple(value)
-    return items[k] if k < len(items) else default
 
 
 def _sparse_fields(result, name):
