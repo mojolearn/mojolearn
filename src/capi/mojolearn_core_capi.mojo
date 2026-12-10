@@ -1437,6 +1437,8 @@ def _member_call_locked(family: Int, state: Int, op: Int, x: Int, rows: Int, col
         call.x = _x_view(x, rows, cols, x_dtype & ~CAPI_ARRAY_INOUT)  # cast by the core's door when not f32 row-major
         call.x.steps = steps
         call.y = _y_view(y, y_rows, y_cols, y_dtype)
+        if call.y.supplied() and _y_unread(entry[].record, op, query - 1 if query > 0 else -1):
+            call.y = MemberMatrix()  # lane core9 (thin8-g2 FOR core9 2): as the named call (capi-root2 J1)
         # SCORE's sample_weight, float32 or float64 as the caller holds it (cast once by the core's door)
         call.weights = _w_view(weights, weights_len, weights_dtype)
         var strided = _StridedHeld()
@@ -4566,9 +4568,17 @@ def _positions_from_base(e: SchemaEstimator, mut named: _Named, base: Int) raise
                 positions = True
         if not positions:
             continue
-        if named.values[i].lent_data != 0:
-            raise Error("ValueError: mojolearn core: " + named.keys[i] + " holds positions in index base "
-                + String(base) + " and is LENT: positions are copied, never lent")
+        if named.values[i].lent_data != 0 or named.values[i].lent_dtype == MEMBER_F32:
+            # lane core9 (thin8-g2 FOR core9 3): a 1-based language lends every construction ARRAY; positions are
+            # shifted, so the elements are copied once into the value's own words (as `_c_named_into` ignores LENT for a
+            # BASE1 value) and the view (or a float32 view's back reference) dropped. Once per construction / set_params
+            # given a base, the elements of a position param only
+            var owned = lent_owned(named.values[i])
+            owned.lent_data = 0
+            owned.lent_dtype = -1
+            owned.lent_count = 0
+            owned.integer = 0
+            named.values[i] = owned^
         if named.values[i].kind == SCHEMA_VALUE_INT and named.values[i].integer != -1:
             named.values[i].integer -= Int64(base)
             named.values[i].number -= Float64(base)
@@ -5224,6 +5234,11 @@ def _estimator_set_params_locked(state: Int, n: Int, keys: Int, kinds: Int, numb
         # kinds' NEW runs whatever its mask said before)
         lock = ProcessLockHold(entry[].process_lock,
                                0 if entry[].family == MEMBER_FAMILY_ENSEMBLE else entry[].record.mask)
+        if entry[].index_base != 0 and entry[].record.named():
+            # lane core9 (thin8-g2 FOR core9 1): a 1-based state's set_params takes its position params in that base,
+            # as its construction did ("__index_base__"): no adapter marks a position param MOJOLEARN_VALUE_BASE1.
+            # One compare per set_params; the scan only for a 1-based state
+            _positions_from_base(schema_estimator_ref(entry[].record.index)[], given, entry[].index_base)
         # decision (r): THE BODY IS THE CORE'S (core/member_host_params.mojo `member_host_set_params`, lane W2-CORE:
         # the specification / lent refusals, the other libraries' names, scikit-learn's Invalid parameter and the
         # nested `a__b` words, the merge, the remake (a META by its admission), the fit carried, the old member state
