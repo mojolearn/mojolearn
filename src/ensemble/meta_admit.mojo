@@ -359,6 +359,34 @@ def meta_nested_of_state(entry: MemberStatePtr, served_fit_words: Int = 0) raise
     else:
         foreign = native_resolve_word(plan.member.entry.call) != native_resolve_word(entry[].plan.member.entry.call)
     if foreign:
+        # THE NESTED META OF THE OTHER LIBRARY (lane core11, wave 6 item 5; AGENTS.md part 4 "No release without CPU and
+        # GPU working": the old package served it, 216b2387dc bindings/trees_meta_device_door.mojo: a member made with
+        # device='cpu', a nested meta-estimator with its own members there, ran on the CPU image). Still refused here;
+        # the data flow that serves it with EXISTING entries of the other library only, so no plan store entry crosses
+        # libraries and each library frees only what it made:
+        #   1. construction (here, `entry` a META of library L = entry[].library): H' = L's mojolearn_estimator_clone(
+        #      entry's handle) through core/column_forward.mojo `column_forward_entry(_FW_CLONE = 34, ...)`: a new
+        #      unfitted META state of L whose plan store entry L deep-copied in ITS store (member_state_clone). The
+        #      nested plan takes H''s plan.member / plan.route / plan.params (L's ensemble_member_v2, L's route, the six
+        #      words naming L's entry), as the foreign LEAF case above takes a leaf's; no `_own_meta_clone` (that copies
+        #      into THIS store); MetaNested keeps H' (core/meta_words.mojo: a `foreign_states` list).
+        #   2. nested fits / calls: unchanged, through plan.member (L's compiled member, which reads its own store by the
+        #      six words), as every foreign leaf already runs. A nested state made per fit is made and freed by L's
+        #      member (its FREE never frees the plan entry: H' owns it).
+        #   3. release: the outer META's free gives each H' back to L: L's mojolearn_member_free(ENSEMBLE, H') through
+        #      `column_forward_entry(_FW_FREE = 2, ...)`, after `meta_admit_release`.
+        #   4. clone of the outer META (`meta_plan_clone`): each foreign nested plan is cloned by L (step 1 again), never
+        #      by `_plan_clone_one` here.
+        # WHAT IS MISSING (no new C entry is needed; FW_CLONE and FW_FREE exist): THIS library's plan store must know a
+        # nested META plan whose member is another library's. ensemble/ensemble_member.mojo `_plan_nested_meta` (read by
+        # `meta_plan_clone` and the release walk) selects nested METAs by family ENSEMBLE alone, so it would copy or free
+        # L's entry number in THIS store; it must skip a plan whose `member.entry.call` is not this image's
+        # ensemble_member_v2 (the compare `native_resolve_word` makes for leaves above), keep the H' handles of the entry
+        # (MetaPlan gains `foreign_states`, store version bumped), free them through the forward in
+        # `meta_plan_release` and clone them through it in `meta_plan_clone`. That file is a family store under lane
+        # lock-audit this wave, so the change is written as its exact design (core11-RESULT.md item 5), not made blind.
+        # The proof is a box run (RUN OWED there): a Pipeline of the GPU library holding a Pipeline made with
+        # device='cpu', fit + predict equal to the CPU-only run.
         raise Error("ValueError: mojolearn core C API: the nested " + entry[].record.name + " was made by another "
             + "core library; a meta-estimator takes nested meta-estimators made by its own library ("
             + member_route_column_name() + ")")
