@@ -3828,11 +3828,12 @@ impl Estimator {
         let dtypes: Vec<i64> = options.arrays.iter().map(|(_, v)| v.dtype).collect();
         let extents: Vec<[i64; 2]> = options.arrays.iter().map(|(_, v)| [v.rows, v.cols]).collect();
         // (lane forms-c: a Table, eval_set's X, is rank 2 rows x cols whatever its width, its dtype word
-        // MOJOLEARN_X_TABLE: capi/mojolearn_core.h "A TABLE X")
+        // MOJOLEARN_X_TABLE: capi/mojolearn_core.h "A TABLE X"; lane last-g1: a matrix, one column included, is rank 2
+        // as the caller's View states it (`matrix`), never guessed from its width: an n x 1 matrix went as a vector)
         let ranks: Vec<i64> = options
             .arrays
             .iter()
-            .map(|(_, v)| if v.cols > 1 || v.dtype == sys::MOJOLEARN_X_TABLE { 2 } else { 1 })
+            .map(|(_, v)| if v.matrix || v.cols > 1 || v.dtype == sys::MOJOLEARN_X_TABLE { 2 } else { 1 })
             .collect();
         let shapes: Vec<*const i64> = extents.iter().map(|e| e.as_ptr()).collect();
         let n = ptrs.len() as i64;
@@ -4383,9 +4384,16 @@ impl Estimator {
     /// (Deleted: the caller's flatten of the sets into one y and their counts X.)
     #[allow(dead_code)] // a target of the GENERATED wrappers
     pub(crate) fn call_label_sets(&mut self, info: MethodInfo, y: &[ArrayRef<'_>], options: Option<&Options<'_>>) -> Result<Outputs> {
+        // (lane last-g1, after core11 R3 / R6: each sample's word as every block passes it, ArrayRef::word_for: a BOOL
+        // sample DESCRIBED, which the core's label-set admission takes; it went with its bare BOOL word. `descs`
+        // reserved for every sample, so no descriptor moves; alive past the call)
+        let mut descs: Vec<sys::mojolearn_strided> = Vec::with_capacity(y.len());
         let parts: Vec<(*const c_void, i64, i64)> = y
             .iter()
-            .map(|a| (a.data, a.shape[..(a.rank.clamp(0, 8) as usize)].iter().product::<i64>(), a.dtype))
+            .map(|a| {
+                let (data, dtype) = a.word_for(&mut descs);
+                (data, a.shape[..(a.rank.clamp(0, 8) as usize)].iter().product::<i64>(), dtype)
+            })
             .collect();
         if info.op != sys::MOJOLEARN_OP_FIT {
             return self.call_ragged(info.op, info.flags(), c"y", &parts, options);
@@ -4595,10 +4603,15 @@ impl Estimator {
         };
         let ref_keys = refs.iter().map(|(k, _)| c_string(k, "an array's name")).collect::<Result<Vec<CString>>>()?;
         let ref_key_ptrs: Vec<*const c_char> = ref_keys.iter().map(|k| k.as_ptr()).collect();
-        let ref_ptrs: Vec<*const c_void> = refs.iter().map(|(_, a)| a.data).collect();
+        // (lane last-g1: each array's word as every other block passes it, ArrayRef::word_for: a BOOL array DESCRIBED;
+        // it went with its bare BOOL word here, the one block that did not describe it. `descs` reserved for every
+        // array, so no descriptor moves; alive past the call)
+        let mut descs: Vec<sys::mojolearn_strided> = Vec::with_capacity(refs.len());
+        let words: Vec<(*const c_void, i64)> = refs.iter().map(|(_, a)| a.word_for(&mut descs)).collect();
+        let ref_ptrs: Vec<*const c_void> = words.iter().map(|w| w.0).collect();
         let ref_ranks: Vec<i64> = refs.iter().map(|(_, a)| a.rank).collect();
         let ref_shapes: Vec<*const i64> = refs.iter().map(|(_, a)| a.shape.as_ptr()).collect();
-        let ref_dtypes: Vec<i64> = refs.iter().map(|(_, a)| a.dtype).collect();
+        let ref_dtypes: Vec<i64> = words.iter().map(|w| w.1).collect();
         let n_refs = ref_ptrs.len() as i64; // (a handful of arrays: exact)
         let mut result = 0i64;
         let rc = self.locked(&packed.nested, || {

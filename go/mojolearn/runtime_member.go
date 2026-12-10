@@ -58,8 +58,9 @@ func blockOf(opts []CallOption, pin *runtime.Pinner) (arrayBlock, error) {
 				ext = []C.int64_t{C.int64_t(v.rows), C.int64_t(v.cols)}
 				// (lane forms-c: a *Table, eval_set's X, is rank 2 rows x cols whatever its width, its dtype word
 				// MOJOLEARN_X_TABLE: capi/mojolearn_core.h "A TABLE X"; a rank-3 or higher array is a Tensor, whose
-				// extents are its own)
-				if v.cols <= 1 && v.dtype != C.MOJOLEARN_X_TABLE {
+				// extents are its own; lane last-g1: a Matrix, one column included, is rank 2 as the caller's Array
+				// states it (`matrix`), never guessed from its width: an n x 1 Matrix went as a vector)
+				if v.cols <= 1 && !v.matrix && v.dtype != C.MOJOLEARN_X_TABLE {
 					ext = ext[:1]
 				}
 			}
