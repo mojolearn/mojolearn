@@ -234,8 +234,8 @@ def mojo_f32_literal(x):
 # ---- estimator lanes
 
 
-# ---- lane verify-compact (2026-12-10): THE PAIR FORM. A named value is ONE line, a call of a pair helper of the table's
-# preamble (`_helper_lines`) that appends the key to the owner's key list and the value to its value list, in that
+# ---- lane verify-compact (2026-12-10): THE PAIR FORM. A named value is ONE line, a call of a pair helper (defined once
+# in core/verify_types.mojo, imported by each table's `PAIR_HELPER_IMPORT` line) that appends the key to the owner's key list and the value to its value list, in that
 # order, exactly as the two `.append(` lines it replaces did: `_ki` an INT from its integer, `_kf` a FLOAT from its
 # float64, `_kb` a BOOL, `_kt` a TEXT from its String, `_kn` a NONE, `_kv` any other SchemaValue expression, and `_kc`
 # a key with an Int word (ref_keys / ref_calls, fill_keys / fill_values, saved_keys / saved_makes). Every key and text
@@ -244,7 +244,7 @@ def mojo_f32_literal(x):
 # a product call path. Proof: tools/tests/test_gen_verify_table_compact.py expands every helper call back to the two
 # old lines, independently of this generator.
 
-#: the SchemaValue each typed pair helper builds from its argument `%s` (the helper bodies of `_helper_lines` say the
+#: the SchemaValue each typed pair helper builds from its argument `%s` (the helper bodies in core/verify_types.mojo say the
 #: same; "b" takes "True" / "False" and builds 1.0 / 0.0; "v" is the value expression itself). A grid candidate (a value
 #: without a key) is written with this expression in one `.values.append(` line, as before.
 PAIR_VALUES = {"i": 'SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(%s), String(""))',
@@ -2085,40 +2085,13 @@ def _helper_lines():
            "    t.texts = texts.copy()",
            "    t.integer = Int64(len(numbers))",
            "    t.number = Float64(len(numbers))",
-           "    return t^", "", ""] + PAIR_HELPER_LINES
+           "    return t^", "", ""]
 
 
-#: lane verify-compact (2026-12-10): THE PAIR HELPERS (`pair_line`, `word_pair_line`): each appends its key, then its
-#: value, as the two `.append(` lines they replace did; the value built exactly as `PAIR_VALUES` writes it. Plain calls
-#: (not inlined): a lane is built once per verify run; the call keeps each lane builder's code small to compile.
-#: tools/tests/test_gen_verify_table_compact.py holds these bodies as its own text and checks them against the table.
-PAIR_HELPER_LINES = [
-    "def _kv(mut keys: List[String], mut values: List[SchemaValue], var key: String, var value: SchemaValue):",
-    '    """A named value: `key` appended to `keys`, `value` to `values` (one line of a lane)."""',
-    "    keys.append(key^)",
-    "    values.append(value^)", "", "",
-    "def _ki(mut keys: List[String], mut values: List[SchemaValue], var key: String, integer: Int):",
-    "    keys.append(key^)",
-    '    values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(integer), String("")))', "", "",
-    "def _kf(mut keys: List[String], mut values: List[SchemaValue], var key: String, number: Float64):",
-    "    keys.append(key^)",
-    '    values.append(SchemaValue(SCHEMA_VALUE_FLOAT, number, String("")))', "", "",
-    "def _kb(mut keys: List[String], mut values: List[SchemaValue], var key: String, flag: Bool):",
-    "    keys.append(key^)",
-    "    if flag:",
-    '        values.append(SchemaValue(SCHEMA_VALUE_BOOL, 1.0, String("")))',
-    "    else:",
-    '        values.append(SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String("")))', "", "",
-    "def _kt(mut keys: List[String], mut values: List[SchemaValue], var key: String, var text: String):",
-    "    keys.append(key^)",
-    "    values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, text^))", "", "",
-    "def _kn(mut keys: List[String], mut values: List[SchemaValue], var key: String):",
-    "    keys.append(key^)",
-    '    values.append(SchemaValue(SCHEMA_VALUE_NONE, 0.0, String("")))', "", "",
-    "def _kc(mut keys: List[String], mut words: List[Int], var key: String, word: Int):",
-    '    """A text key and its Int word (a value read from an earlier call, a fill word, a saved make)."""',
-    "    keys.append(key^)",
-    "    words.append(word)", "", ""]
+#: lane verify-compact (2026-12-10): THE PAIR HELPERS (`pair_line`, `word_pair_line`) are defined ONCE, in
+#: core/verify_types.mojo (audit verify-compact: the lane first emitted their 40 lines into each of the 19 unit tables;
+#: a table with few lanes then grew). Each table imports them by this one line of its preamble.
+PAIR_HELPER_IMPORT = "from core.verify_types import _kv, _ki, _kf, _kb, _kt, _kn, _kc"
 
 
 #: lane trees-multi2: the TREE node kinds of core/member_param_tree.mojo a "tree" case value uses
@@ -2196,6 +2169,7 @@ def unit_table_text(unit, lanes):
         "    VerifyLane, VerifyArray, VerifyFixture, verify_hex_bytes, VERIFY_KIND_ESTIMATOR, VERIFY_KIND_FUNCTION,",
         "    VerifyRef, VerifyMake, VerifyGrid, VerifyCall,",
         ")",
+        PAIR_HELPER_IMPORT,
         "# lane integ2 (lm1b W-V1): a BYTES value from its hex texts",
         "from core.schema_bytes_value import schema_bytes_value_hex",
         "from core.split_verify import verify_ask_at",

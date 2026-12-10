@@ -3,7 +3,9 @@
 (capi/mojolearn_core.h MOJOLEARN_VERIFY_*, checked by tools/ops/check_capi_header.py) and the records of the generated
 table core/verify_table.mojo (tools/ops/gen_verify_table.py), read by core/core_verify.mojo. No state, no Python.
 """
-from core.member_schema_types import SchemaValue
+from core.member_schema_types import (
+    SchemaValue, SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NONE,
+)
 
 #: `mojolearn_verify_run`'s lane word for every lane
 comptime VERIFY_ALL = -1
@@ -623,6 +625,52 @@ struct VerifyFixture(Movable):
             self.cols = self.cols * steps
             self.rows = b
             self.steps = steps
+
+
+# ---- THE PAIR HELPERS of the generated unit tables (lane verify-compact, 2026-12-10; defined ONCE here, audit
+# verify-compact: the lane first emitted them into each of the 19 tables). tools/ops/gen_verify_table.py `pair_line` /
+# `word_pair_line` write one call per named value instead of a key line and a value line: each helper appends its key,
+# then its value, exactly as those two `.append(` lines did, the value built by the same SchemaValue constructor from the
+# same literal. Plain calls (not inlined): verify only, a lane is built when the verify asks for it, never on a product
+# path. tools/tests/test_gen_verify_table_compact.py holds this text as its own copy and expands each call by it.
+def _kv(mut keys: List[String], mut values: List[SchemaValue], var key: String, var value: SchemaValue):
+    """A named value: `key` appended to `keys`, `value` to `values` (one line of a lane)."""
+    keys.append(key^)
+    values.append(value^)
+
+
+def _ki(mut keys: List[String], mut values: List[SchemaValue], var key: String, integer: Int):
+    keys.append(key^)
+    values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(integer), String("")))
+
+
+def _kf(mut keys: List[String], mut values: List[SchemaValue], var key: String, number: Float64):
+    keys.append(key^)
+    values.append(SchemaValue(SCHEMA_VALUE_FLOAT, number, String("")))
+
+
+def _kb(mut keys: List[String], mut values: List[SchemaValue], var key: String, flag: Bool):
+    keys.append(key^)
+    if flag:
+        values.append(SchemaValue(SCHEMA_VALUE_BOOL, 1.0, String("")))
+    else:
+        values.append(SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String("")))
+
+
+def _kt(mut keys: List[String], mut values: List[SchemaValue], var key: String, var text: String):
+    keys.append(key^)
+    values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, text^))
+
+
+def _kn(mut keys: List[String], mut values: List[SchemaValue], var key: String):
+    keys.append(key^)
+    values.append(SchemaValue(SCHEMA_VALUE_NONE, 0.0, String("")))
+
+
+def _kc(mut keys: List[String], mut words: List[Int], var key: String, word: Int):
+    """A text key and its Int word (a value read from an earlier call, a fill word, a saved make)."""
+    keys.append(key^)
+    words.append(word)
 
 
 @always_inline
