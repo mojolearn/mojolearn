@@ -2156,7 +2156,11 @@ int64_t mojolearn_function_output_dtypes(int64_t function, int64_t n_arrays, con
  * adapter reads mojolearn_result_notice from any nonzero *result. A RESULT asked (result not NULL) carries the form
  * field "@present" (uint8, one byte per visible output in mojolearn_function_output's order, 1 exists / 0 absent for
  * these values; read by name, never enumerated) when any visible output is absent; a scalar absent keeps its place in
- * `values` as NaN. A call whose outputs all exist has no such field. */
+ * `values` as NaN. A call whose outputs all exist has no such field.
+ * Lane core-audit3: a dst is described by ITS OWN rank and extents (a language's out= buffer as the caller holds it):
+ * one of another element count than the output is refused in the core's words ("<fn>() out= for '<output>' holds m
+ * elements; this output has n"), and a row-major one of the same count in another shape takes the output's
+ * row-major words, so no adapter checks an out= count of its own. */
 int64_t mojolearn_function_call(int64_t function, int64_t n, const char *const *keys, const int64_t *kinds,
                                 const double *numbers, const int64_t *integers, const char *const *texts,
                                 const double *const *tuples, const int64_t *const *handles, int64_t n_arrays,

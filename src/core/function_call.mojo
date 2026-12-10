@@ -1967,16 +1967,30 @@ def _check_dsts(plan: FunctionPlan, dims: List[Int], dsts: List[FunctionView], w
                     + "shape of " + lay.arrays[o.tail_of].name + "'s axes past the second (rank " + String(tail[0])
                     + "); the dst is rank " + String(dsts[k].rank) + " (mojolearn_function_outputs gives its extents)")
             shape = (dsts[k].rows, dsts[k].cols)  # (checked above: the extents are the tail's)
+        # lane core-audit3 (del-g1 FOR core 2; was the C++ / Rust / Go function out= element-count checks): an out=
+        # buffer the caller describes by ITS OWN rank and extents is refused here, in the core's words, when it holds
+        # another element count than the output; a row-major buffer of the same count in another shape (a flat (n,) for
+        # an (a, b) output) takes the same row-major words, as those adapters' count-only check took it. One product
+        # and one compare per given dst, once per call
+        var out_count = shape[0] * (shape[1] if shape[1] > 0 else 1)
+        var flat = dsts[k].data != 0 and (dsts[k].dtype & FUNCTION_LAYOUT_COLUMN_MAJOR) == 0
+        var same_shape = dsts[k].rows == shape[0] and dsts[k].cols == shape[1]
         if o.rank > 2:
             # lane RECONCILE (ABI 9 ranks): a rank > 2 output's dst gives the same rank and every extent, row-major
             var same = dsts[k].rank == o.rank and (dsts[k].dtype & FUNCTION_LAYOUT_COLUMN_MAJOR) == 0
             for axis in range(o.rank if same else 0):  # small-loop(the output's axes: at most 8)
                 same = same and dsts[k].extent(axis) == function_output_extent(plan, plan.visible[k], dims, axis)
-            if not same:
-                raise Error("ValueError: mojolearn core C API: " + lay.name + "() output '" + o.name + "' has rank "
-                    + String(o.rank) + " (mojolearn_function_outputs gives its extents); the dst is rank "
-                    + String(dsts[k].rank) + ", row-major with the same extents")
-        if dsts[k].rows != shape[0] or dsts[k].cols != shape[1] or dsts[k].data == 0:
+            same_shape = same_shape and same
+        if not same_shape and flat and dsts[k].count() == out_count:
+            same_shape = True  # (the same count, row-major: the output's words in order)
+        if not same_shape and dsts[k].data != 0 and dsts[k].count() != out_count:
+            raise Error("ValueError: mojolearn core C API: " + lay.name + "() out= for '" + o.name + "' holds "
+                + String(dsts[k].count()) + " elements; this output has " + String(out_count))
+        if o.rank > 2 and not same_shape:
+            raise Error("ValueError: mojolearn core C API: " + lay.name + "() output '" + o.name + "' has rank "
+                + String(o.rank) + " (mojolearn_function_outputs gives its extents); the dst is rank "
+                + String(dsts[k].rank) + ", row-major with the same extents")
+        if not same_shape or dsts[k].data == 0:
             raise Error("ValueError: mojolearn core C API: " + lay.name + "() output '" + o.name + "' is "
                 + String(shape[0]) + " x " + String(shape[1]) + " (cols 0: a vector), the dst is "
                 + String(dsts[k].rows) + " x " + String(dsts[k].cols))
