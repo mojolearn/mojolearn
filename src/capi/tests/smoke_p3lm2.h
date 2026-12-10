@@ -175,13 +175,16 @@ static void lm2b_none_refused(const char *est, int64_t shape) {
                         : "TypeError: parameters must be a float array");
 }
 
-/* the text RESULT field `name` into buf (NUL-ended); its byte count, -1 when refused */
+/* the text RESULT field `name` into buf (NUL-ended); its byte count, -1 when refused. lane fix-hand: the core answers a
+   "utf8" / "json" output as ONE TEXT value (lane thin2-core row 32): *cols its byte count, read as stored (dtype -1);
+   read as U8 it was refused ("is TEXT ... not 4"), so both checks below saw an empty text */
 static int64_t lm2b_text(int64_t result, const char *name, char *buf, int64_t cap) {
     int64_t rows = -1, cols = -1, dtype = -1;
     if (mojolearn_result_get(result, name, NULL, 0, -1, &rows, &cols, &dtype) != 0) return -1;
-    int64_t count = rows * (cols > 0 ? cols : 1);
-    if (count < 0 || count >= cap) return -1;
-    if (mojolearn_result_get(result, name, buf, count, MOJOLEARN_DTYPE_U8, &rows, &cols, &dtype) != 0) return -1;
+    CHECK(dtype == MOJOLEARN_DTYPE_TEXT, "RESULT field %s has dtype %lld (expected TEXT)", name, (long long)dtype);
+    int64_t count = cols > 0 ? cols : 0;
+    if (count >= cap) return -1;
+    if (mojolearn_result_get(result, name, buf, count, -1, &rows, &cols, &dtype) != 0) return -1;
     buf[count] = '\0';
     return count;
 }
