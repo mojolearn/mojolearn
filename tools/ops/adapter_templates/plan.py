@@ -1581,8 +1581,9 @@ def estimator_left_reason(ep, rules=OFFER_RULES, method_reason=None):
     return "fit %s" % why if why else None
 
 
-#: the operations whose call passes a y (capi/mojolearn_core.h: SCORE's y; ABI 10 TRANSFORM's y, a label transformer's
-#: or a splitter's)
+#: (lane core9: STALE as a rule, kept only while julia_template.py:1317 reads it; its lane drops the read.) The C
+#: library takes a call's y for every operation and ignores a y the method reads none of (capi `_y_unread`, plain and
+#: named calls alike), so plan.py no longer limits which calls send y
 Y_CALL_OPS = ("SCORE", "TRANSFORM")
 #: the dtypes of a rows output a buffer runtime writes
 BUFFER_ROW_DTYPES = ("F32", "F64", "I32", "I64", "labels", None)
@@ -1631,8 +1632,8 @@ def buffer_method_reason(mp, rules):
     if y is not None and y["class_codes"] and not y["labels"]:
         # the core takes a classifier's NUMERIC labels and encodes them (MOJOLEARN_CLASSES_LABELS)
         return "its y is class codes the core does not take as labels here: encoding labels is the core's"
-    if (mp["op"] not in ("FIT", "PARTIAL_FIT") + Y_CALL_OPS and y is not None and not y["optional"]):
-        return "takes y outside fit, score and transform: the C library reads a call's y for SCORE and TRANSFORM only"
+    # (lane core9: the "takes y outside fit, score and transform" refusal is deleted: every call passes its y, the
+    # core reads it where the method does, capi `_y_unread`)
     if form == "self" and mp["op"] not in ("FIT", "PARTIAL_FIT"):
         return "returns the model from an operation that is not a fit: the runtime has no such call"
     if form == "scalar" and mp["op"] != "SCORE" and mp["route"] == "core":
@@ -1659,7 +1660,7 @@ def call_args(mp):
     fit = mp["op"] in ("FIT", "PARTIAL_FIT")
     return {"x": has_x, "x_optional": bool(has_x and names.get("X", {}).get("optional")), "y": has_y,
             "weight": mp["takes_weight"] and (fit or mp["op"] == "SCORE"),
-            "send_y": has_y and (fit or mp["op"] in Y_CALL_OPS), "fit": fit}
+            "send_y": has_y, "fit": fit}  # lane core9: y sent whenever the method states one (capi `_y_unread`)
 
 
 def offered_plans(estimators, rules=OFFER_RULES):
