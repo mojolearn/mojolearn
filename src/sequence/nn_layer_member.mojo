@@ -37,7 +37,6 @@ FAMILY+2 weight_grad; FAMILY+3 bias_grad (None before a backward; Python's None 
 THE STORE: `MojolearnNnLayerMemberStoreV3` (fixed chunks; the lock covers mint, free and lookup only). SECOND BINARY:
 compiled into the C library only. SERIAL BY NATURE: the store's bookkeeping; the normalization is the entry's kernel.
 """
-from std.sys.info import size_of
 from std.memory import unsafe_memcpy
 from core.member_abi import (
     MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_NONE,
@@ -47,7 +46,7 @@ from core.member_abi import (
 )
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
-from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
+from core.member_store import MemberStore
 from sequence.neural_model_ops import SEQ_LAYER_NORM  # the leaf (split-stack-nn)
 from sequence.xseq_neural_run import XseqNeuralEntry, xseq_neural_run_call
 from autograd.sequential_admit import SEQ_SPEC_CONV3D, SEQ_SPEC_AFNO2D, SEQ_SPEC_WORDS
@@ -87,8 +86,7 @@ comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
 
 
 struct NnLayerSlot(Copyable, Movable, Defaultable):
-    var generation: Int
-    var live: Bool
+    # the store's words (generation, live) are the cell's (core/member_store.mojo, lane store-rollout 2026-12-10)
     var kind: Int
     # LayerNorm
     var shape: List[Int]
@@ -130,8 +128,6 @@ struct NnLayerSlot(Copyable, Movable, Defaultable):
     var wb_gb_id: Int
 
     def __init__(out self):
-        self.generation = 0
-        self.live = False
         self.kind = -1
         self.shape = List[Int]()
         self.d = 0
@@ -164,76 +160,20 @@ struct NnLayerSlot(Copyable, Movable, Defaultable):
         self.wb_gb_id = 0
 
 
-struct NnLayerStore(Defaultable, Movable):
-    var synchronization: List[Int64]
-    var chunks: List[List[NnLayerSlot]]
-    var free: List[Int]
-    var count: Int
-
-    def __init__(out self):
-        self.synchronization = List[Int64](length=2, fill=0)
-        self.chunks = List[List[NnLayerSlot]]()
-        self.free = List[Int]()
-        self.count = 0
-
-
+# THE STORE (lane store-rollout, 2026-12-10): core/member_store.mojo, the process this file carried as NnLayerStore /
+# _slot_address / _lookup and the store half of _mint (same lock, same handle words, same refusals; FREE's state is
+# freed after the unlock). V4 / 4: the store became MemberStoreTable[NnLayerSlot] (generation / live moved from the
+# slot to the store's cell); name and version moved together.
 # V2 / 2 (care-neural, 2026-12-08): the slot grew (the resident weight and bias words); V3 / 3 (lane leftovers-a):
 # the kept gradient scratch ids
-comptime _STORE = SharedSlot[NnLayerStore, "MojolearnNnLayerMemberStoreV3", 3]
+comptime _STORE = MemberStore[NnLayerSlot, "MojolearnNnLayerMemberStoreV4", 4, "layer", _CHUNK, _INDEX_SPAN]
 comptime _SlotP = MutPointer[NnLayerSlot, MutUntrackedOrigin]
 comptime _CallP = MutPointer[MemberCall, MutUntrackedOrigin]
 
 
-def _slot_address(index: Int) raises -> Int:
-    var store = _STORE.get_or_create_ptr()
-    return Int(store[].chunks[index // _CHUNK].unsafe_ptr()) + (index % _CHUNK) * size_of[NnLayerSlot]()
-
-
 def _mint(var slot_value: NnLayerSlot) raises -> Int:
-    var store = _STORE.get_or_create_ptr()
-    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
-    shared_slot_lock(lock)
-    try:
-        var index = -1
-        if len(store[].free) > 0:
-            index = store[].free.pop()
-        else:
-            if store[].count >= _INDEX_SPAN - 1:
-                raise Error("RuntimeError: mojolearn: too many live layer member states")
-            if store[].count == len(store[].chunks) * _CHUNK:
-                store[].chunks.append(List[NnLayerSlot](length=_CHUNK, fill=NnLayerSlot()))
-            index = store[].count
-            store[].count += 1
-        var slot = _SlotP(unsafe_from_address=_slot_address(index))
-        var generation = slot[].generation + 1
-        slot[] = slot_value^
-        slot[].generation = generation
-        slot[].live = True
-        return generation * _INDEX_SPAN + index + 1
-    finally:
-        shared_slot_unlock(lock)
-
-
-def _lookup(handle: Int, release: Bool) raises -> Int:
-    var store = _STORE.get_or_create_ptr()
-    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
-    shared_slot_lock(lock)
-    try:
-        var index = handle % _INDEX_SPAN - 1
-        if handle <= 0 or index < 0 or index >= store[].count:
-            raise Error("NotFittedError: this member state was released or never created")
-        var address = _slot_address(index)
-        var slot = _SlotP(unsafe_from_address=address)
-        if not slot[].live or slot[].generation != handle // _INDEX_SPAN:
-            raise Error("NotFittedError: this member state was released or never created")
-        if release:
-            var generation = slot[].generation
-            slot[] = NnLayerSlot()
-            slot[].generation = generation
-            store[].free.append(index)
-        return address
-    finally:
-        shared_slot_unlock(lock)
+    """A new handle holding the state the caller built (outside the store's lock)."""
+    return _STORE.mint(slot_value^)
 
 
 # ---------------------------------------------------------------------------------------------------------------
@@ -834,7 +774,7 @@ def _nn_layer_member(operation: Int, address: Int) raises -> Int:
     var call = _CallP(unsafe_from_address=address)
     if operation == MEMBER_OP_CAPABILITIES:
         if call[].state != 0:
-            var probe = _SlotP(unsafe_from_address=_lookup(call[].state, False))
+            var probe = _SlotP(unsafe_from_address=_STORE.lookup(call[].state))
             if probe[].kind != NN_LAYER_KIND_LAYER_NORM:
                 return 0  # a specification is read only through its handle
         return MEMBER_CAN_TRANSFORM | MEMBER_CAN_PREDICT | MEMBER_CAN_EXPORT | MEMBER_CAN_STEPS
@@ -854,11 +794,11 @@ def _nn_layer_member(operation: Int, address: Int) raises -> Int:
             call[].state = _mint(nn_layer_norm_new(w, call[].param_count))
             return 0
         raise Error("member ABI: unknown layer member kind " + String(kind))
-    var slot = _SlotP(unsafe_from_address=_lookup(call[].state, False))
+    var slot = _SlotP(unsafe_from_address=_STORE.lookup(call[].state))
     if operation == MEMBER_OP_FREE:
         _ln_tensor_drop(slot)  # lane parity-nn2: a device forward's kept statistics, freed in their session
         _ln_params_release(slot)  # care-neural: the resident weight and bias, freed in their session
-        _ = _lookup(call[].state, True)
+        _ = _STORE.release(call[].state)  # the state's lists are freed here, after the store's unlock
         call[].state = 0
         return 0
     if slot[].kind != NN_LAYER_KIND_LAYER_NORM:
