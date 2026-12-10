@@ -39,56 +39,66 @@ from adapter_templates import plan
 
 LANG = "mojo"
 
-#: THE COMPACT GENERATED FORM (docs/plans/WAITING_ON_2026-12-09.md section 1c, eighth item; lane thin6-g3): OFF. When
-#: True, the methods every generated estimator struct repeats (clone, digest, training_digest, runtime_numeric_mode,
-#: runtime_vendor; load and save where the model file serves the class) are written ONCE as default methods of two traits
-#: (`COMPACT_TRAITS`: MojolearnModel, MojolearnModelFile) and each struct adopts one and writes only its accessor
-#: `core_member` (and, for a model-file class, `class_name`). Same public names and signatures. The orchestrator turns
-#: it on only after src/mojo_api/tests/trait_default_trial.mojo compiles and prints its two lines in the compile round
-#: (no trait of this repository had a method with a body before). Estimate with it on, against the generated file at
-#: cfb0d8e278 (57,253 lines, 406 structs, 72 with a model file): -20 lines per struct (five methods of four lines),
-#: -9 per model-file struct (load 5, save 4), +3 per struct (core_member), +4 per model-file struct (class_name), +62
-#: once (the traits): 57,253 - 8,120 - 648 + 1,218 + 288 + 62 = about 50,050 lines.
-COMPACT_COMMON = False
+#: THE COMPACT GENERATED FORM (docs/plans/WAITING_ON_2026-12-09.md section 1c, eighth item; lanes thin6-g3 and
+#: mojo-compact; the one form since 2026-12-10, its switch COMPACT_COMMON and the repeated-methods form deleted): the
+#: methods every generated estimator struct repeated (clone, digest, training_digest, runtime_numeric_mode,
+#: runtime_vendor; load and save where the model file serves the class) are written ONCE as default methods of two
+#: traits (`COMPACT_TRAITS`: MojolearnModel, MojolearnModelFile). Each struct adopts one and writes only its required
+#: methods: `core_words` (and, for a model-file class, the static `class_name`). Same public names and signatures; a
+#: trait default is called as a struct's own method, on the struct, through a generic `[T: MojolearnModel]` and, for
+#: the static `load`, as `T.load(bytes)`.
+#: THE REQUIRED METHOD ANSWERS A VALUE: `core_words(self) -> MemberWords` (mojo_api/member.mojo: the Member's family,
+#: handle and class bytes' address and length, a borrow valid for the call). The first design's `core_member(ref self)
+#: -> ref [self] Member` is refused by the toolchain ("cannot return reference with incompatible origin",
+#: ~/mojolearn-evidence/briefs-20261210/trait-trial-original.log); src/mojo_api/tests/trait_default_trial.mojo
+#: exercises every form written here. No default releases or replaces the state (MemberWords' docstring).
+#: Two structs write a default over (the override the trial exercises), each by a fact of its plan: a struct whose
+#: construction lends float32 buffers (`lends_f32`) writes `clone` as `self.member.clone()` (the pins are the Member's,
+#: not in the words: the LENT rule), and a model-file struct with a core member named `load` (Sequential's constructor)
+#: writes `load(bytes)` itself beside that overload (STRUCT_OVERLOADS).
+#: Expected size against the generated file at 561dbb7cb4 (56,771 lines, 406 estimator structs, 73 with a model file,
+#: 12 lending): -20 per struct (five methods of four lines), -9 per model-file struct (load 5, save 4), +3 per struct
+#: (core_words), +4 per model-file struct (class_name), +4 per lending struct (clone), +5 for Sequential's load, +70
+#: once (the traits): 56,771 - 8,120 - 657 + 1,218 + 292 + 48 + 5 + 70 = about 49,630 lines.
 
-#: The traits COMPACT_COMMON writes once (after the imports): the bodies are the ones each struct wrote, over its
-#: Member through the required accessor.
+#: The traits written once (after the imports): the bodies are the ones each struct wrote, over its Member's words.
 COMPACT_TRAITS = [
     "",
     "",
     "trait MojolearnModel:",
-    '    """What every generated estimator struct answers through its Member (written once: COMPACT_COMMON)."""',
+    '    """What every generated estimator struct answers through its Member, written once (each struct answers '
+    '`core_words`: its Member\'s state words, mojo_api/member.mojo MemberWords, a borrow for the call)."""',
     "",
     "    def __init__(out self, *, var wrapped: Member):",
     "        ...",
     "",
-    "    def core_member(ref self) -> ref [self] Member:",
+    "    def core_words(self) -> MemberWords:",
     "        ...",
     "",
     "    def clone(self) raises -> Self:",
     '        """scikit-learn\'s clone: a new unfitted model of this class with the same parameters."""',
-    "        return Self(wrapped=self.core_member().clone())",
+    "        return Self(wrapped=self.core_words().clone())",
     "",
     "    def digest(self) raises -> String:",
     '        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same '
     'digest on every column."""',
-    "        return self.core_member().digest()",
+    "        return self.core_words().digest()",
     "",
     "    def training_digest(self) raises -> String:",
     '        """The training digest (64 lowercase hex digits over the training records)."""',
-    "        return self.core_member().training_digest()",
+    "        return self.core_words().training_digest()",
     "",
     "    def runtime_numeric_mode(self) -> String:",
     '        """Python\'s numeric_mode_used(): "identical" or "fast"."""',
-    "        return member_used_mode_name(self.core_member().used()[2])",
+    "        return member_used_mode_name(self.core_words().used()[2])",
     "",
     "    def runtime_vendor(self) raises -> String:",
     '        """Python\'s vendor_used(): "cpu", "metal", "cuda" or "hip"."""',
-    "        return member_used_vendor_name(self.core_member().used()[1])",
+    "        return member_used_vendor_name(self.core_words().used()[1])",
     "",
     "",
     "trait MojolearnModelFile(MojolearnModel):",
-    '    """A generated estimator whose class the model file serves: `load` and `save` (written once)."""',
+    '    """A generated estimator whose class the model file serves: `load` and `save`, written once."""',
     "",
     "    @staticmethod",
     "    def class_name() -> String:",
@@ -102,8 +112,13 @@ COMPACT_TRAITS = [
     "",
     "    def save(self) raises -> List[UInt8]:",
     '        """The model file\'s bytes (the Python package\'s format); `load` reads them back."""',
-    "        return self.core_member().save()",
+    "        return self.core_words().save()",
 ]
+
+#: The trait methods a struct writes over when a core member of the same name is an overload beside it (the core's
+#: static constructor `load(keys, values)` of a model-file class): the struct writes the default's body itself, so the
+#: overload set is the struct's own (the override form the trial exercises), never a default beside a struct overload.
+STRUCT_OVERLOADS = ("load",)
 # repository-relative (gen_adapters.py writes the repository / key): the Mojo adapter tree is under src/ since 2026-12-09
 OUT = "src/mojo_api/estimators_generated.mojo"
 # (lane adapters-thin Layer 3: REPO is gone with case_path_value; the runner reads a case's file at run time)
@@ -1584,18 +1599,18 @@ class NameClash(Exception):
 #: THE HELPERS EVERY GENERATED STRUCT HAS (lane matlab-mojo): the field `member` and the methods of no argument but
 #: self that the template writes beside the core's members (a core member of one of these names would be a second
 #: definition of one signature: CausalLM's numeric_mode_used / vendor_used and DistributedIVFIndex's `devices` were,
-#: before the helpers were renamed runtime_numeric_mode / runtime_vendor / kernel_devices / kernel_modes). The static
-#: `load(bytes)` and `with_arrays(...)` take arguments of their own: a core constructor of that name (Sequential.load)
-#: is an overload of other argument types, not a second definition.
-STRUCT_HELPERS = frozenset({"member", "core_member", "class_name", "clone", "classes_text", "digest", "training_digest",
+#: before the helpers were renamed runtime_numeric_mode / runtime_vendor / kernel_devices / kernel_modes). The trait
+#: methods of COMPACT_TRAITS are helpers of every struct alike (`core_words`, `class_name` the required ones; a core
+#: member of a trait method's name would meet the trait's signature in the struct). The static `load(bytes)` and
+#: `with_arrays(...)` take arguments of their own: a core constructor of that name (Sequential.load) is an overload of
+#: other argument types, not a second definition (`load`: STRUCT_OVERLOADS, the struct writes the trait's load over).
+STRUCT_HELPERS = frozenset({"member", "core_words", "class_name", "clone", "classes_text", "digest", "training_digest",
                             "runtime_numeric_mode", "runtime_vendor", "save", "kernel_devices", "kernel_modes"})
 
 
-def struct_names_check(e, ctors):
-    """Raise NameClash when a core member of estimator plan `e` (its offered, named, iterated and admit methods, its
-    offered attributes, its named constructors `ctors` [(entry, method)]) has the Mojo name of a STRUCT_HELPERS helper,
-    or the Mojo name of ANOTHER core member of the struct (method vs method: Python's one name `forward` for two core
-    methods; method vs attribute accessor), naming both sides. Once per struct at generation."""
+def own_members(e, ctors):
+    """[(Mojo name, core name, kind)] of the core members struct plan `e` writes (its offered, named, iterated and admit
+    methods, its offered attributes, its named constructors `ctors` [(entry, method)])."""
     own = [(method_ident(m), m["name"], "method") for m in e["offered_methods"]]
     own += [(method_ident(m), m["name"], "method") for m in e.get("named_methods", [])]
     # (a hidden admit method, the core's construction step, is written "_" + its name: admit_method_text)
@@ -1604,8 +1619,17 @@ def struct_names_check(e, ctors):
     own += [(method_ident(m), m["name"], "method") for m, _, _, _ in e.get("iterated_methods", [])]
     own += [(mojo_name(a["name"], "attribute"), a["name"], "attribute") for a in e["offered_attributes"]]
     own += [(mojo_name(method, "method"), method, "constructor") for _, method in ctors]
-    # (`save` is written only where the model file serves the class: Program.save, SCVI.save keep their core name)
-    helpers = STRUCT_HELPERS if e["model_file"] is not False else STRUCT_HELPERS - {"save"}
+    return own
+
+
+def struct_names_check(e, ctors):
+    """Raise NameClash when a core member of estimator plan `e` (own_members) has the Mojo name of a STRUCT_HELPERS
+    helper, or the Mojo name of ANOTHER core member of the struct (method vs method: Python's one name `forward` for two
+    core methods; method vs attribute accessor), naming both sides. Once per struct at generation."""
+    own = own_members(e, ctors)
+    # (`save` and `class_name` are written only where the model file serves the class, MojolearnModelFile: Program.save,
+    # SCVI.save keep their core name)
+    helpers = STRUCT_HELPERS if e["model_file"] is not False else STRUCT_HELPERS - {"save", "class_name"}
     by_name = {}
     for emitted, core, kind in own:
         if emitted in helpers:
@@ -1993,18 +2017,30 @@ def render(manifest, conformance, function_conformance=None):
         sname = mojo_name(e["name"], "estimator")
         struct_names_check(e, constructors.get(e["name"], []))
         struct_doc = e["doc"].rstrip(".") + ("" if sname == e["name"] else ". " + names.renamed_doc(e["name"]))
-        # (COMPACT_COMMON: the struct adopts the trait that writes its common methods once)
-        adopts = (("MojolearnModelFile, " if e["model_file"] is not False else "MojolearnModel, ")
-                  if COMPACT_COMMON else "")
-        out += ["", "", "struct %s(%sMovable):" % (sname, adopts),
+        # (the compact form, COMPACT_TRAITS: the struct adopts the trait that writes its common methods once and
+        # answers its required methods)
+        model_file = e["model_file"] is not False
+        out += ["", "", "struct %s(%s, Movable):" % (sname, "MojolearnModelFile" if model_file else "MojolearnModel"),
                 '    """%s"""' % struct_doc,
                 "", "    var member: Member", ""]
         out += init_text(e)
-        if COMPACT_COMMON:
-            out += ["", "    def core_member(ref self) -> ref [self] Member:", "        return self.member"]
-            if e["model_file"] is not False:
-                out += ["", "    @staticmethod", "    def class_name() -> String:",
-                        "        return String(%s)" % json.dumps(e["name"])]
+        out += ["", "    def core_words(self) -> MemberWords:", "        return self.member.words()"]
+        if model_file:
+            out += ["", "    @staticmethod", "    def class_name() -> String:",
+                    "        return String(%s)" % json.dumps(e["name"])]
+        if lends_f32(e):
+            # (the trait's clone over: the lent buffers' pins are the Member's, not in its words; the LENT rule)
+            out += ["", "    def clone(self) raises -> Self:",
+                    '        """scikit-learn\'s clone: a new unfitted %s of the same parameters, sharing the lent '
+                    'buffers."""' % e["name"],
+                    "        return Self(wrapped=self.member.clone())"]
+        if model_file and any(emitted in STRUCT_OVERLOADS for emitted, _, _ in own_members(
+                e, constructors.get(e["name"], []))):
+            # (the trait's load over, beside the core member of that name: STRUCT_OVERLOADS)
+            out += ["", "    @staticmethod", "    def load(bytes: List[UInt8]) raises -> Self:",
+                    '        """A fitted %s from a model file\'s bytes (`save`, or the Python package\'s save); a file '
+                    'of another class is refused in the core\'s words."""' % e["name"],
+                    "        return Self(wrapped=Member.load_as(bytes, Self.class_name()))"]
         for ce, method in constructors.get(e["name"], []):
             cname = mojo_name(method, "method")
             out += core_name_docs([
@@ -2104,24 +2140,10 @@ def render(manifest, conformance, function_conformance=None):
             out += attribute_lines(a)
         # ABI 11 (decision (m)): a model file of THIS class (its class checked by the core's record), the clone as this
         # struct; save and load only where the model file serves the class (manifest "model_file", true when absent)
-        # (COMPACT_COMMON: load / save / clone / the digests / the words come from the adopted trait, written once)
-        if e["model_file"] is not False and COMPACT_COMMON:
-            pass
-        elif e["model_file"] is not False:
-            fmt = (" (format %s)" % e["model_format"]) if e.get("model_format") else ""
-            out += ["", "    @staticmethod", "    def load(bytes: List[UInt8]) raises -> Self:",
-                    '        """A fitted %s from a model file\'s bytes%s (`save`, or the Python package\'s save); a file '
-                    'of another class is refused in the core\'s words."""' % (e["name"], fmt),
-                    # (lane thin6-g3, decided item 1: the class is checked by the core, `Member.load_as` ->
-                    # core/member_meta_archive.mojo `meta_model_load_as`, the C library's mojolearn_model_load_as; was
-                    # this wrapper's own compare of the class name and its own refusal text)
-                    "        return Self(wrapped=Member.load_as(bytes, String(%s)))" % json.dumps(e["name"])]
-        else:
+        # (the compact form: load / save / clone / the digests / the words come from the adopted trait, written once;
+        # the class of a model file is checked by the core, `Member.load_as`: lane thin6-g3, decided item 1)
+        if not model_file:
             left.append((e["name"], None, "save / load: the model file does not serve this class"))
-        if not COMPACT_COMMON:
-            out += ["", "    def clone(self) raises -> Self:",
-                    '        """scikit-learn\'s clone: a new unfitted %s of the same parameters."""' % e["name"],
-                    "        return Self(wrapped=self.member.clone())"]
         if any(i["name"] == "y" and i.get("labels") for m in e["offered_methods"] for i in m["inputs"]):
             # TEXT labels (lane A2-R): the classes_ of a fit on text labels, in the core's order (Python's sort of str:
             # by code point). adapters3 (rows 5, 7): read from the core's classes_ when asked (its TEXT bytes split at
@@ -2129,29 +2151,10 @@ def render(manifest, conformance, function_conformance=None):
             out += ["", "    def classes_text(self) raises -> List[String]:",
                     '        """classes_ of a fit on TEXT labels: the labels sorted by code point, as Python sorts str."""',
                     '        return text_values(self.member.attribute("classes_"))']
-        # ABI 7 (lane CAPI-DEVICES): the identity digest, and the columns and modes the family has kernels for
-        out += [] if COMPACT_COMMON else ["", "    def digest(self) raises -> String:",
-                '        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the '
-                'same digest on every column."""',
-                "        return self.member.digest()",
-                # ABI 10 (lane A3-R): the training digest, what the state runs on, the model file's bytes
-                "", "    def training_digest(self) raises -> String:",
-                '        """The training digest (64 lowercase hex digits over the training records)."""',
-                "        return self.member.training_digest()",
-                # (audit-a3-r: the core's ONE word tables, core/member_used.mojo over core/device_route.mojo, not a
-                # second copy here: audit P3-F9 removed the last one)
-                # (lane matlab-mojo, the names rule as Rust / Go: was numeric_mode_used / vendor_used, CausalLM's and
-                # ParallelCausalLM's own core methods, which then had two definitions of one signature in their struct)
-                "", "    def runtime_numeric_mode(self) -> String:",
-                '        """Python\'s numeric_mode_used(): "identical" or "fast"."""',
-                "        return member_used_mode_name(self.member.used()[2])",
-                "", "    def runtime_vendor(self) raises -> String:",
-                '        """Python\'s vendor_used(): "cpu", "metal", "cuda" or "hip"."""',
-                "        return member_used_vendor_name(self.member.used()[1])"]
-        if e["model_file"] is not False and not COMPACT_COMMON:
-            out += ["", "    def save(self) raises -> List[UInt8]:",
-                    '        """The model file\'s bytes (the Python package\'s format); `load` reads them back."""',
-                    "        return self.member.save()"]
+        # ABI 7 (lane CAPI-DEVICES): the identity digest (the trait's, ABI 10 the training digest, what the state runs on
+        # through the core's ONE word tables core/member_used.mojo, the model file's bytes: COMPACT_TRAITS), and the
+        # columns and modes the family has kernels for (lane matlab-mojo, the names rule as Rust / Go: runtime_numeric_mode
+        # / runtime_vendor were numeric_mode_used / vendor_used, CausalLM's and ParallelCausalLM's own core methods)
         # (lane matlab-mojo, the names rule as Rust: was devices / modes, the name of DistributedIVFIndex's and
         # ParallelByteLanguageModelTrainer's own `devices` attribute, whose accessor then met this static method)
         out += ["", "    @staticmethod", "    def kernel_devices() -> List[String]:",
@@ -2187,7 +2190,7 @@ def render(manifest, conformance, function_conformance=None):
              "from core.member_used import member_used_mode_name, member_used_vendor_name",
              "from core.member_labels import MEMBER_CLASSES_LABELS, MEMBER_CLASSES_GIVEN",
              "from mojo_api.member import (",
-             "    Member, Value, f32_matrix, i32_matrix, labels_matrix, weights_matrix, out_matrix, apply_float32,",
+             "    Member, MemberWords, Value, f32_matrix, i32_matrix, labels_matrix, weights_matrix, out_matrix, apply_float32,",
              "    text_values,",
              "    apply_int32, apply_float64, query_float32, query_float64, query_int32,",
              # lane thin3-g3: THE LIST FORM IN PLACE (a <method>_outputs companion)
@@ -2208,8 +2211,7 @@ def render(manifest, conformance, function_conformance=None):
              "",
              "#: The schema these structs were generated from (mojolearn_core_schema_hash of the core built with them).",
              "comptime MOJO_API_SCHEMA_HASH = %d" % plans["words"]["schema_hash"]]
-    if COMPACT_COMMON:
-        head += COMPACT_TRAITS  # (written once; each struct adopts one)
+    head += COMPACT_TRAITS  # (written once; each struct adopts one)
     if plans["words"]["package_version"]:
         head += ["", "#: The Mojolearn version these structs were generated with (the manifest's package_version).",
                  "comptime MOJO_API_PACKAGE_VERSION = %s" % json.dumps(plans["words"]["package_version"])]
