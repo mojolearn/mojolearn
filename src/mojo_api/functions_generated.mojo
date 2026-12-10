@@ -807,10 +807,18 @@ comptime FN_LAYER_NORM_FORWARD = "layer_norm_forward"
 comptime FN_LAYER_NORM_BACKWARD = "layer_norm_backward"
 #: The quadratic program minimize 1/2 x'Px + q'x subject to l <= Ax <= u by OSQP's ADMM (osqp's settings and defaults).
 comptime FN_OPTIMIZE_SOLVE_QP = "optimize.solve_qp"
+#: optimize.solve_qp's digest_ is the digest text of x, y, status_val, obj_val, written by the core: FunctionOutputs.text("digest_").
+#: optimize.solve_qp's training_digest_ is the digest text of iter, pri_res, dua_res, rho_estimate, written by the core: FunctionOutputs.text("training_digest_").
+#: optimize.solve_qp's info_digest_ is the digest text of status_val, obj_val, written by the core: FunctionOutputs.text("info_digest_").
+#: optimize.solve_qp's info_training_digest_ is the digest text of iter, pri_res, dua_res, rho_estimate, written by the core: FunctionOutputs.text("info_training_digest_").
 #: The linear program minimize c @ x subject to A_ub x <= b_ub, A_eq x == b_eq and the bounds (scipy's linprog; the revised simplex method with Bland's rule, or PDLP).
 comptime FN_OPTIMIZE_LINPROG = "optimize.linprog"
+#: optimize.linprog's digest_ is the digest text of x, fun, slack, con, status, success, ineqlin_marginals, eqlin_marginals, written by the core: FunctionOutputs.text("digest_").
+#: optimize.linprog's training_digest_ is the digest text of nit, message, written by the core: FunctionOutputs.text("training_digest_").
 #: Minimize a built-in objective or a user objective (a saved mojolearn.ops program) from x0 by L-BFGS-B, Nelder-Mead or SLSQP (scipy's minimize).
 comptime FN_OPTIMIZE_MINIMIZE = "optimize.minimize"
+#: optimize.minimize's digest_ is the digest text of x, fun, status, success, jac, written by the core: FunctionOutputs.text("digest_").
+#: optimize.minimize's training_digest_ is the digest text of nit, nfev, message, written by the core: FunctionOutputs.text("training_digest_").
 #: Fit a LogisticRegression with its gradient columns spread across GPUs; the estimator state is fitted in place, equal to a one-GPU fit.
 comptime FN_PARALLEL_CLASSICAL_FIT_LOGISTIC = "parallel_classical.fit_logistic"
 #: Fit an ExponentialSmoothing model over its series (ts_num of them), groups of series_per_shard series per device; the state is fitted in place, equal to a one-GPU fit. Through the C library one device fits every series (several devices are refused in words); the CPU library fits them over the host's cores.
@@ -973,7 +981,7 @@ comptime FN_RESAMPLE_MONTE_CARLO_INTEGRATE = "resample.monte_carlo_integrate"
 comptime FN_RESAMPLE_RESAMPLE_INDICES = "resample.resample_indices"
 #: Resample an array along its first axis (sklearn.utils.resample's parameters; one array a call: the same random_state gives every array the same rows).
 comptime FN_RESAMPLE_RESAMPLE = "resample.resample"
-#: resample.resample's resampled is Python's list of arrays: FunctionOutputs.list("resampled").
+#: resample.resample's resampled: one array given answers that array itself (FunctionOutputs.get("resampled")); several, Python's list of arrays: FunctionOutputs.list("resampled").
 #: The numeric mode of this core library ('identical' or 'fast'), as JSON text. A C library is one column and one mode, so this is also the mode every estimator of it runs in.
 comptime FN_NUMERIC_MODE = "numeric_mode"
 #: The GPU programming interface this core library was compiled for ('metal', 'cuda', 'hip', or 'cpu' for the CPU column), as JSON text.
