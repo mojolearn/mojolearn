@@ -202,6 +202,17 @@ def type_ident(name, where):
     return s
 
 
+def rust_type(core, where):
+    """An estimator's struct name (lane left-rust, 2026-12-10): the Python class name as it is (type_ident); a core
+    name that is not a Rust type name (the core's make_scorer, the private _IterableCV) is its CamelCase (MakeScorer,
+    IterableCV), as Go's type_name and C++'s n_IterableCV serve them, its doc giving the core name. TemplateError when
+    even that is no type name."""
+    try:
+        return type_ident(core, where)
+    except TemplateError:
+        return camel(core, where)
+
+
 def camel(name, where):
     """A function's call builder: the CamelCase of its name after the one name rule's plain step (r2_score -> R2Score;
     a class-scoped LanguageModelTrainer.parameter_registry -> LanguageModelTrainerParameterRegistry)."""
@@ -998,11 +1009,11 @@ def rust_offered(plans):
             continue
         # lane FIX-TEMPLATES: an estimator the naming rule cannot name is LEFT with its reason, never a raise
         try:
-            type_ident(e["name"], "estimator %s" % e["name"])
+            rs_name = rust_type(e["name"], "estimator %s" % e["name"])  # (lane left-rust: make_scorer is MakeScorer)
         except TemplateError as why:
             left.append((e["name"], None, "Rust: %s" % why))
             continue
-        if e["name"] in RUNTIME_NAMES or (e["name"] + "Builder") in RUNTIME_NAMES:
+        if rs_name in RUNTIME_NAMES or (rs_name + "Builder") in RUNTIME_NAMES:
             left.append((e["name"], None, "Rust: it takes a name the runtime exports at the crate root"))
             continue
         methods = []
@@ -1194,7 +1205,8 @@ def identifiers(plans):
 
 #: lane wire-gen: the estimator structs this file declares (estimators_text fills it before rendering), so an admit
 #: method's state output is returned as its class's struct when there is one
-OFFERED_TYPES = set()
+#: (lane left-rust: core name -> its struct name, rust_type)
+OFFERED_TYPES = {}
 
 
 def admit_rs(e, m, cell, names):
@@ -1296,8 +1308,8 @@ def admit_rs(e, m, cell, names):
     elif len(outs) == 1 and kinds[0] == "state":
         cls = outs[0].get("kind_name") or ""
         if cls in OFFERED_TYPES:
-            lines += ["    pub fn %s(%s) -> Result<%s> {" % (name, sig, cls)] + body + [
-                "        Ok(%s { inner: %s?.take_state(0)? })" % (cls, call)]
+            lines += ["    pub fn %s(%s) -> Result<%s> {" % (name, sig, OFFERED_TYPES[cls])] + body + [
+                "        Ok(%s { inner: %s?.take_state(0)? })" % (OFFERED_TYPES[cls], call)]
         else:
             lines += ["    pub fn %s(%s) -> Result<Estimator> {" % (name, sig)] + body + [
                 "        %s?.take_state(0)" % call]
@@ -1796,11 +1808,14 @@ def attribute_rs(e, a, typed, names):
 
 
 def estimator_rs(e):
-    name = e["name"]
+    # (lane left-rust: `name` the struct's (rust_type: make_scorer -> MakeScorer), `core` the class's name the core and
+    # Python know it by: every C literal, the members' Python name, the docs' Python class)
+    core = e["name"]
+    name = rust_type(core, "estimator %s" % core)
     builder = name + "Builder"
     prefix = "M_%s__" % name.upper()
     held_types = bool(e["held"])
-    struct_doc = doc(str(e["doc"]))
+    struct_doc = doc(str(e["doc"])) + renamed_doc(core, name.lower(), "", core.lower())
     if e.get("python_def"):
         struct_doc += ["///", "/// Python makes it with `%s(...)`; here its builder." % e["python_def"]]
     # lane thin4-g1 (D4, docs-once): THE TABLE X said once for the type (was one line on every method taking X)
@@ -1811,7 +1826,7 @@ def estimator_rs(e):
                        % ", ".join("`%s`" % t for t in table)]
     setters = Names("%sBuilder" % name, BUILDER_RESERVED)
     none_only = [p["name"] for p in e["params"] if value_type(p) is None]
-    builder_doc = ["/// The builder of [`%s`]: one setter per parameter of the Python class `%s`." % (name, name)]
+    builder_doc = ["/// The builder of [`%s`]: one setter per parameter of the Python class `%s`." % (name, core)]
     if none_only:
         builder_doc += ["///", "/// Parameters whose only value is their default (None) have no setter: %s." % ", ".join(
             "`%s`" % n for n in none_only)]
@@ -1841,7 +1856,7 @@ def estimator_rs(e):
         # before, the same public API and rustdoc
         out += ["crate::runtime::estimator_type! {"] + ["    " + x for x in struct_doc] + ["    %s," % name]
         out += ["    " + x for x in builder_doc]
-        out += ["    %s, %s, %s" % (builder, c_lit(name), "plain" if plain_build else "custom"), "}", ""]
+        out += ["    %s, %s, %s" % (builder, c_lit(core), "plain" if plain_build else "custom"), "}", ""]
     out += ["impl %s {" % builder]
     # LAYER 2 (lane thin-g1, adapters-dedup-PLAN.md: Rust macros from one table): the setters are ONE
     # `crate::runtime::setters!` table, a row per parameter (its doc, `ident(Type) c"name" => |value| <its Value>;`),
@@ -1896,7 +1911,7 @@ def estimator_rs(e):
                     p["name"], dm["name"]),
                 "    /// the same construction call; the core checks both, in Python's words.",
                 "    pub fn build_named(self, %s: &[(&str, ArrayRef<'_>)]) -> Result<%s> {" % (arg, name),
-                "        let inner = Estimator::make_block_static(%s, self.params, %s, None)?;" % (c_lit(name), arg),
+                "        let inner = Estimator::make_block_static(%s, self.params, %s, None)?;" % (c_lit(core), arg),
                 "        Ok(%s { inner })" % name,
                 "    }",
                 ""]
@@ -1914,7 +1929,7 @@ def estimator_rs(e):
                 # ABI 14 (lane adapters2; core-state row 28): the kept arrays are the construction's array block, in
                 # ONE call (Estimator::make_block_static); no bind call after it
                 "        let block_: Vec<(&str, ArrayRef<'_>)> = %s.iter().map(|a| (\"\", *a)).collect();" % arg,
-                "        let inner = Estimator::make_block_static(%s, self.params, &block_, None)?;" % c_lit(name),
+                "        let inner = Estimator::make_block_static(%s, self.params, &block_, None)?;" % c_lit(core),
                 "        Ok(%s { inner, held: %s.to_vec() })" % (name, arg),
                 "    }",
                 "}",
@@ -1930,7 +1945,7 @@ def estimator_rs(e):
                 "    pub fn build(self, %s: &[(&str, ArrayRef<'_>)]) -> Result<%s> {" % (rust_ident(na, name), name),
                 # ABI 14 (lane adapters2; core-state row 28): the named arrays are the construction's block, ONE call
                 "        let inner = Estimator::make_block_static(%s, self.params, %s, None)?;" % (
-                    c_lit(name), rust_ident(na, name)),
+                    c_lit(core), rust_ident(na, name)),
                 "        Ok(%s { inner })" % name,
                 "    }",
                 "}",
@@ -1946,14 +1961,14 @@ def estimator_rs(e):
             # lane wire-gen (p1c W-7): the constructing fit takes the data as its array block (BatchFeed's batches)
             arg, ty = rust_ident(e["construct_input"], name), "ArrayRef<'_>"
             make = "        let inner = Estimator::make_block_static(%s, self.params, &[(%s, %s)], None)?;" % (
-                c_lit(name), rust_str(data_fit["arrays"][0]["name"]), arg)
+                c_lit(core), rust_str(data_fit["arrays"][0]["name"]), arg)
             sig = "    pub fn build(self, %s: %s) -> Result<%s> {" % (arg, ty, name)
         else:
             make = "        let inner = Estimator::make_block_static(%s, self.params, &[], Some(data.into()))?;" % (
-                c_lit(name))
+                c_lit(core))
             sig = "    pub fn build<'a>(self, data: impl Into<View<'a>>) -> Result<%s> {" % name
         out += ["    /// Makes the estimator and fits it on its data (Python's `%s(%s, ...)`: the constructor takes the" % (
-                    name, e["construct_input"]),
+                    core, e["construct_input"]),
                 "    /// data and fits); the constructor checks run first, in Python's words. The values given are lent to",
                 "    /// the core (no copy) and kept by the estimator.",
                 sig,
@@ -1973,11 +1988,11 @@ def estimator_rs(e):
         cells[m["name"]] = cell
         if kind == "names":
             continue
-        out.append("static %s: MethodCell = MethodCell::new(%s, %s);" % (cell, c_lit(name), c_lit(m["name"])))
+        out.append("static %s: MethodCell = MethodCell::new(%s, %s);" % (cell, c_lit(core), c_lit(m["name"])))
     if cells:
         out.append("")
     names = Names(name, struct_reserved(e))
-    STRUCT_NAMES[name] = names.used  # (the named constructors' impl, estimators_text, avoids every one of them)
+    STRUCT_NAMES[core] = names.used  # (the named constructors' impl, estimators_text, avoids every one of them)
     out += ["impl %s {" % name]
     body = []
     if held_types:
@@ -2021,7 +2036,7 @@ def estimator_rs(e):
                 "    }",
                 ""]
     out += ["    crate::runtime::estimator_members!(%s, [%s], [%s]);" % (
-                rust_str(name), ", ".join(rust_str(d) for d in e["devices"]),
+                rust_str(core), ", ".join(rust_str(d) for d in e["devices"]),
                 ", ".join(rust_str(x) for x in e["modes"]))]
     if e["model_file"] is not None:
         # W2-GEN T-CR (ABI 11, the manifest's "model_file" / "model_format"): the core's model file of this class
@@ -2032,7 +2047,7 @@ def estimator_rs(e):
                 "    #[doc = \"The format tag of its model file (None: no model file).\"] pub const MODEL_FORMAT: "
                 "Option<&'static str> = %s;" % ("Some(%s)" % rust_str(fmt) if isinstance(fmt, str) and fmt else "None")]
     if e["model_file"] is not False:
-        out += ["    crate::runtime::model_file_members!(%s, %s);" % (rust_str(name), c_lit(name))]
+        out += ["    crate::runtime::model_file_members!(%s, %s);" % (rust_str(core), c_lit(core))]
     out += ["}", ""]
     if held_types:
         out += ["impl From<&%s> for Value {" % name,
@@ -2114,10 +2129,13 @@ def estimators_text(plans):
     OFFERED_TYPES.clear()
     STRUCT_NAMES.clear()
     # (lane adapt2: a type that borrows held arrays, plan "held", is not made from a bare state: Estimator there)
-    OFFERED_TYPES.update(e["name"] for e in estimators if not e["held"])
+    OFFERED_TYPES.update((e["name"], rust_type(e["name"], e["name"])) for e in estimators
+                         if not e["held"] and not e["constructs"])
+    structs = {}  # (lane left-rust: core name -> its struct's, rust_type)
     for e in estimators:
         # lane W2-GEN T-CR: a name collision or a form Rust cannot express LEAVES the estimator with its reason
-        taken = [n for n in (e["name"], e["name"] + "Builder") if n in seen]
+        rs_name = OFFERED_TYPES.get(e["name"]) or rust_type(e["name"], e["name"])
+        taken = [n for n in (rs_name, rs_name + "Builder") if n in seen]
         if taken:
             out += ["// LEFT: %s: the Rust name %s is taken" % (e["name"], taken[0]), ""]
             continue
@@ -2126,9 +2144,10 @@ def estimators_text(plans):
         except (TemplateError, KeyError, TypeError, ValueError) as why:
             out += ["// LEFT: %s: %s" % (e["name"], " ".join(str(why).split())), ""]
             continue
-        seen.update((e["name"], e["name"] + "Builder"))
-        record("crate", "type %s" % e["name"], e["name"], e["name"])
-        record("crate", "type %sBuilder" % e["name"], e["name"], e["name"] + "Builder")
+        seen.update((rs_name, rs_name + "Builder"))
+        structs[e["name"]] = rs_name
+        record("crate", "type %s" % e["name"], e["name"], rs_name)
+        record("crate", "type %sBuilder" % e["name"], e["name"], rs_name + "Builder")
         out += lines
         emitted.append(e)
     # lane wire-gen (C56): "<Class>.<method>" is `<Class>::<method>(params)`: the state made by the ENTRY's name (its
@@ -2136,16 +2155,16 @@ def estimators_text(plans):
     by_class = {}
     for e in constructors:
         cls, method = e["constructs"]
-        if cls not in seen:
+        if cls not in structs:
             out += ["// LEFT: %s: its class %s has no Rust struct in this file" % (e["name"], cls), ""]
             continue
         by_class.setdefault(cls, []).append((e, method))
     for cls, items in by_class.items():
-        out.append("impl %s {" % cls)
+        out.append("impl %s {" % structs[cls])
         # (lane left-rust: the class's own names, its model file's members only where its struct has them
         # (struct_reserved), and every member its struct took: a name defined twice across the type's impls is a Rust
         # error; a taken one takes the naming rule's step 2: Sequential.load beside the model file's load is `load_`)
-        names = Names("%s (constructors)" % cls, STRUCT_NAMES.get(cls, STRUCT_RESERVED))
+        names = Names("%s (constructors)" % structs[cls], STRUCT_NAMES.get(cls, STRUCT_RESERVED))
         for e, method in items:
             wanted = rust_ident(method, e["name"])
             try:
@@ -2157,8 +2176,8 @@ def estimators_text(plans):
                 cls, method, str(e.get("doc", "")).rstrip(".") + ".",
                 ", ".join("`%s`" % p["name"] for p in e["params"]) or "none"), "    ")
             out += fallback_doc("%s.%s" % (cls, method), wanted, ident)
-            out += ["    pub fn %s(params: Params) -> Result<%s> {" % (ident, cls),
-                    "        Ok(%s { inner: Estimator::make_static(%s, params)? })" % (cls, c_lit(e["name"])),
+            out += ["    pub fn %s(params: Params) -> Result<%s> {" % (ident, structs[cls]),
+                    "        Ok(%s { inner: Estimator::make_static(%s, params)? })" % (structs[cls], c_lit(e["name"])),
                     "    }", ""]
         out += ["}", ""]
     out += registry_rs(emitted)
@@ -2200,7 +2219,7 @@ def registry_rs(emitted):
             fns += ["",
                     "    fn %s(params: &[(&str, Value)], x: MatrixView<'_, f64>, y: MatrixView<'_, f64>) "
                     "-> Result<(Vec<(usize, usize)>, bool)> {" % fn,
-                    "        let mut builder = super::%s::builder();" % e["name"],
+                    "        let mut builder = super::%s::builder();" % OFFERED_TYPES.get(e["name"], e["name"]),
                     "        for (key, value) in params {",
                     "            builder = builder.set(key, value.clone());",
                     "        }",
