@@ -141,7 +141,7 @@ from core.admitted_rows_gather import admitted_gather_rows_f32, ARG_OUT_OF_RANGE
 from cluster.kmeans_fold_transport import kmeans_fold_store_ref
 from core.arena_cache_run import arena_scope_store_put, arena_cache_put, arena_cache_free
 from core.shared_slot import shared_slot_unlock, shared_slot_wait_lock
-from core.member_store import MemberStore
+from core.member_store import MemberStore, MEMBER_STORE_GONE
 # The resident mint's lock order (lane AUDIT-P3-M-NBR, `_resident_handle`): the device-work lock before `mint_lock`.
 from core.device_work_lock import DeviceWorkHold, device_work_at
 # RadiusNeighborsRegressor's predict notice (lane AUDIT-P3-M-NBR; MEMBER_NOTICE_RADIUS_NAN is the SHARED NEED of
@@ -747,7 +747,11 @@ def _index_stamp_of(previous: Int, points: Int, rows: Int, features: Int) raises
     var address = 0
     try:
         address = _STORE.lookup(previous)
-    except:
+    except problem:
+        # only the store's refusal (released, not this store's) answers False; any other error propagates (audit
+        # store-rollout: was a bare except)
+        if String(problem) != MEMBER_STORE_GONE:
+            raise problem^
         return False
     var slot = _SlotPtr(unsafe_from_address=address)
     return (slot[].door_route and not slot[].fp and slot[].index_scanned and slot[].points_addr == points
