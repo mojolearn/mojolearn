@@ -126,9 +126,6 @@ from ensemble.ensemble_member import meta_plan_lend  # lane nested-meta P3 a3: t
 # lane meta-cross (wave 6): THE NESTED META OF THE OTHER LIBRARY
 from ensemble.ensemble_member import meta_plan_adopt_foreign
 from core.column_forward import column_forward_owned, column_forward_clone, column_forward_free
-from core.device_route import DEVICE_INSTALL, device_code
-from core.meta_device_rule import meta_member_device
-from core.member_schema_types import SCHEMA_VALUE_TEXT
 from core.member_abi import MEMBER_LENT_NONE, MEMBER_LENT_EVAL_X, MEMBER_LENT_Y  # lane nested-meta P3 a3
 from core.member_abi import MEMBER_CW_FORM_OPTION, MEMBER_CW_FORM_GIVEN, MEMBER_CW_FORM_TAIL  # lane nested-meta P3 b
 from core.member_families import MEMBER_FAMILY_XLINEAR  # lane nested-meta P3 b: x_linear's MEMBER_CW_GIVEN table
@@ -470,28 +467,8 @@ def _meta_nested_foreign(entry: MemberStatePtr, handle: Int) raises -> MetaNeste
         raise error^
 
 
-def meta_nested_device_check(outer: String, device: String, handle: Int) raises:
-    """THE MEMBER DEVICE RULE of the old package (216b2387dc bindings/trees_meta_device_door.mojo
-    `meta_members_device`; core/meta_device_rule.mojo, its shared words) for one nested estimator handle of a META
-    construction that NAMES a device (`device`, its text; "" for None: nothing is read): a nested state constructed
-    with another explicit device is refused before anything is made, in the shared words; one that names none, or the
-    same, passes. Lane meta-cross: the C root's construction calls it for every nested handle when the META names a
-    device (FOR core-audit3 in meta-cross-RESULT.md), so a GPU Pipeline given device='gpu' and a nested estimator made
-    with device='cpu' stays refused as the old package refused it. Once per nested handle of such a construction;
-    a handle that is no live state is left to the reader's own refusal."""
-    if device.byte_length() == 0 or handle <= 0:
-        return
-    var own = DEVICE_INSTALL
-    var child = String("")
-    try:
-        var entry = member_state_find(handle)
-        child = entry[].record.name.copy()
-        for k in range(len(entry[].record.keys)):  # small-loop(the nested estimator's named values)
-            if entry[].record.keys[k] == "device" and entry[].record.values[k].kind == SCHEMA_VALUE_TEXT:
-                own = device_code(entry[].record.values[k].text)
-    except:
-        return  # no live state: the reader refuses it in its own words
-    _ = meta_member_device(device_code(device), own, outer, String(""), child)
+# (lane final-core: `meta_nested_device_check` moved unchanged to core/meta_nested_device.mojo, so the C root, which
+# imports no family module, calls it from its construction and set_params)
 
 
 #: THE NESTED META OF THE OTHER LIBRARY in `MetaNested.owned` (lane meta-cross): a plan store entry this library

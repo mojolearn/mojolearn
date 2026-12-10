@@ -59,11 +59,10 @@ from core.member_route_rule import (
     MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_DEVICE, MEMBER_ROUTE_VENDOR, MEMBER_ROUTE_MODE, member_route_column_name,
 )
 from core.member_schema_table import SCHEMA_HASH
-# lane meta-cross (wave 6): the C interface's version (pure constants) and the process-wide last-refusal slot, read by
-# `column_forward_clone` / `column_forward_free` below (a nested META of the other library, ensemble/meta_admit.mojo);
-# capi_error imports only core/shared_slot.mojo, so no cycle
-from capi.capi_abi import CAPI_ABI_VERSION, CAPI_OK
-from capi.capi_error import capi_error_get, capi_error_set
+# lane meta-cross (wave 6): the process-wide last-refusal slot, read by `column_forward_clone` / `column_forward_free`
+# below (a nested META of the other library, ensemble/meta_admit.mojo). Lane final-core: core imports nothing from the
+# C layer: the slot moved to core/last_error.mojo, and the C interface's version is COLUMN_FORWARD_ABI_VERSION below
+from core.last_error import last_error_get, last_error_store
 
 #: The library word (core/member_state_table.mojo MEMBER_STATE_LIBRARY) of the CPU column's library: device CPU,
 #: vendor CPU, identical (the host column is identical only).
@@ -396,17 +395,25 @@ def column_forward_named_cpu(n: Int, keys: Int, kinds: Int, texts: Int) -> Bool:
     scan of the call's few keys; False in the CPU library and for positional values (keys NULL)."""
     comptime if MEMBER_ROUTE_COLUMN_HOST:
         return False
+    return column_forward_named_device(n, keys, kinds, texts) == "cpu"
+
+
+def column_forward_named_device(n: Int, keys: Int, kinds: Int, texts: Int) -> String:
+    """The TEXT value a call's named values give under the key "device" ("" when absent, not TEXT, or keys NULL): the
+    one reader of it from the caller's words (`column_forward_named_cpu`; lane final-core: the C root's META
+    construction and set_params read it for the old package's member device rule,
+    core/meta_nested_device.mojo `meta_nested_device_check`). A scan of the call's few keys, once per such call."""
     if n <= 0 or keys == 0 or kinds == 0 or texts == 0:
-        return False
+        return String("")
     var key_words = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=keys)
     var kind_words = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=kinds)
     var text_words = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=texts)
-    for i in range(n):  # small-loop(the call's named values, refusal path only)
-        if Int(kind_words[i]) != 3 or key_words[i] == 0 or text_words[i] == 0:  # 3: MOJOLEARN_VALUE_TEXT
+    for i in range(n):  # small-loop(the call's named values)
+        if (Int(kind_words[i]) & 63) != 3 or key_words[i] == 0 or text_words[i] == 0:  # 3: MOJOLEARN_VALUE_TEXT
             continue
-        if _c_text(key_words[i]) == "device" and _c_text(text_words[i]) == "cpu":
-            return True
-    return False
+        if _c_text(key_words[i]) == "device":
+            return _c_text(text_words[i])
+    return String("")
 
 
 # ---- THE NESTED META OF THE OTHER LIBRARY (lane meta-cross, wave 6; AGENTS.md part 4 "No release without CPU and GPU
@@ -417,17 +424,24 @@ def column_forward_named_cpu(n: Int, keys: Int, kinds: Int, texts: Int) -> Bool:
 # made. The entry numbers are the C root's own (capi/mojolearn_core_capi.mojo `_FW_FREE` = 2, `_FW_CLONE` = 34): one
 # number, one name, so the address cache is shared with the C root's forwards. What crosses: handles and int64 words.
 
-#: The C root's forwarded entry numbers of mojolearn_member_free and mojolearn_estimator_clone (`_FW_FREE`, `_FW_CLONE`).
+#: The C root's forwarded entry numbers of mojolearn_member_free and mojolearn_estimator_clone (`_FW_FREE`, `_FW_CLONE`
+#: are these names: capi/mojolearn_core_capi.mojo, lane final-core).
 comptime COLUMN_FORWARD_FREE_ENTRY = 2
 comptime COLUMN_FORWARD_CLONE_ENTRY = 34
+#: The C interface's version the forwarded clone / free open the other library with (lane final-core: core imports
+#: nothing from capi/). It mirrors capi/capi_abi.mojo CAPI_ABI_VERSION; the C root asserts the two equal at compile
+#: time (`_fwd`), so an ABI bump that misses this line fails the build in words.
+comptime COLUMN_FORWARD_ABI_VERSION = 15
+#: A C entry's success answer (capi/capi_abi.mojo CAPI_OK; asserted beside the version).
+comptime COLUMN_FORWARD_OK = 0
 
 
 def _last_refusal() -> String:
-    """The calling thread's last refusal (the one process-wide slot every library writes, capi/capi_error.mojo), as
+    """The calling thread's last refusal (the one process-wide slot every library writes, core/last_error.mojo), as
     the forwarded call left it. Refusal path only."""
-    var length = capi_error_get(0, 0)
+    var length = last_error_get(0, 0)
     var bytes = List[UInt8](length=length + 1, fill=UInt8(0))
-    _ = capi_error_get(Int(bytes.unsafe_ptr()), len(bytes))
+    _ = last_error_get(Int(bytes.unsafe_ptr()), len(bytes))
     var text = _c_text(Int(bytes.unsafe_ptr()))
     _ = len(bytes)  # read through its address above
     return text^
@@ -443,13 +457,13 @@ def column_forward_clone(library: Int, state: Int) raises -> Int:
     if not column_forward_owned(library):
         raise Error("RuntimeError: mojolearn core: state " + String(state) + " was made by a library this "
             + member_route_column_name() + " library does not forward to (library word " + String(library) + ")")
-    var address = column_forward_entry(COLUMN_FORWARD_CLONE_ENTRY, "mojolearn_estimator_clone", CAPI_ABI_VERSION,
-                                       column_forward_target(library))
+    var address = column_forward_entry(COLUMN_FORWARD_CLONE_ENTRY, "mojolearn_estimator_clone",
+                                       COLUMN_FORWARD_ABI_VERSION, column_forward_target(library))
     var words = List[Int64](length=2, fill=Int64(0))  # *family, *clone
     var rc = column_call3(address, state, Int(words.unsafe_ptr()), Int(words.unsafe_ptr()) + 8)
     var made = Int(words[1])
     _ = len(words)  # written through its address above
-    if rc != CAPI_OK:
+    if rc != COLUMN_FORWARD_OK:
         raise Error(_last_refusal())
     return made
 
@@ -462,13 +476,13 @@ def column_forward_free(library: Int, family: Int, state: Int):
         return
     var kept = _last_refusal()
     try:
-        var address = column_forward_entry(COLUMN_FORWARD_FREE_ENTRY, "mojolearn_member_free", CAPI_ABI_VERSION,
-                                           column_forward_target(library))
+        var address = column_forward_entry(COLUMN_FORWARD_FREE_ENTRY, "mojolearn_member_free",
+                                           COLUMN_FORWARD_ABI_VERSION, column_forward_target(library))
         _ = column_call2(address, family, state)
     except:
         pass
     if kept.byte_length() > 0:
-        capi_error_set(kept^)
+        last_error_store(kept^)  # (already classed when it was first stored)
 
 
 # ---- the calls through a forwarded entry's address, one per arity of the C entries forwarded (every word an int64)

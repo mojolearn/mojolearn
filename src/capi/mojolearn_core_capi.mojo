@@ -170,6 +170,8 @@ from core.column_forward import (
     column_forward_target,
     column_forward_identical_available,
     column_forward_owned, column_forward_entry, column_forward_available, column_forward_named_cpu,
+    column_forward_named_device,
+    COLUMN_FORWARD_FREE_ENTRY, COLUMN_FORWARD_CLONE_ENTRY, COLUMN_FORWARD_ABI_VERSION, COLUMN_FORWARD_OK,
     column_call2, column_call3, column_call4, column_call5, column_call6, column_call7, column_call8, column_call9,
     column_call10, column_call11, column_call13, column_call20, column_call21, column_call23, column_call27,
     column_call36,
@@ -241,7 +243,9 @@ from core.member_schema_types import SchemaParam  # lane core11: a method's keyw
 from core.member_state_ops import member_state_outputs, member_state_hold_callers
 from core.member_fit_arrays import member_fit_arrays, FitArraysHeld
 from core.member_csr_input import MEMBER_LAYOUT_SPARSE
-from capi.capi_error import capi_error_set, capi_error_get
+from capi.capi_error import capi_error_set
+from core.last_error import last_error_get  # lane final-core: the slot moved to core (core/column_forward.mojo reads it)
+from core.meta_nested_device import meta_nested_device_check  # lane final-core: the old member device rule
 # interface version 14 (lane wire5-core; docs/plans/WIRE_MOVE_CONTRACT.md): the move lanes' core entries
 from capi.capi_abi import CAPI_VALUE_TREE, CAPI_VALUE_STRIDED, CAPI_VALUE_BASE1
 #: thin-core audit: the kind word of the deleted MOJOLEARN_VALUE_FOLD_PAIRS, kept only to refuse it in words
@@ -379,7 +383,7 @@ def _entry(family: Int, handle: Int) raises -> MemberStatePtr:
 #     are freed through their own plans), verify (each library verifies its own column).
 comptime _FW_NEW = 0
 comptime _FW_ROUTE_CHECK = 1
-comptime _FW_FREE = 2
+comptime _FW_FREE = COLUMN_FORWARD_FREE_ENTRY  # (lane final-core: one number per name, shared with the core's forwards)
 comptime _FW_CAPABILITIES = 3
 comptime _FW_DIGEST = 4
 comptime _FW_TRAINING_DIGEST = 5
@@ -411,7 +415,7 @@ comptime _FW_ATTRIBUTE_SHAPE = 30
 comptime _FW_ATTRIBUTE_SHAPE_N = 31
 comptime _FW_INDEX_BASE = 32
 comptime _FW_RESULT = 33
-comptime _FW_CLONE = 34
+comptime _FW_CLONE = COLUMN_FORWARD_CLONE_ENTRY  # (lane final-core: as _FW_FREE)
 comptime _FW_CLASS = 35
 comptime _FW_SET_PARAMS = 36
 comptime _FW_PARAM_NAMES = 37
@@ -432,6 +436,11 @@ def _fwd(which: Int, name: StaticString, library: Int = COLUMN_FORWARD_CPU_LIBRA
     GPU library, this column's identical one; COLUMN_FORWARD_IDENTICAL_LIBRARY for a call asked for `identical`),
     the CPU column's for every other call. Resolved once per process, then one load; refused in words when the
     library is not beside this one."""
+    # lane final-core: core/column_forward.mojo opens the other library with its own copy of the version (core imports
+    # nothing from capi/); the two are one number
+    comptime assert COLUMN_FORWARD_ABI_VERSION == CAPI_ABI_VERSION, (
+        "core/column_forward.mojo COLUMN_FORWARD_ABI_VERSION must equal capi/capi_abi.mojo CAPI_ABI_VERSION")
+    comptime assert COLUMN_FORWARD_OK == CAPI_OK, "core/column_forward.mojo COLUMN_FORWARD_OK must equal CAPI_OK"
     return column_forward_entry(which, name, CAPI_ABI_VERSION, column_forward_target(library))
 
 
@@ -1022,7 +1031,7 @@ def mojolearn_core_citation(buf: Int, cap: Int, length: Int) abi("C") -> Int:
 
 @export
 def mojolearn_core_last_error(buf: Int, cap: Int) abi("C") -> Int:
-    return capi_error_get(buf, cap)
+    return last_error_get(buf, cap)
 
 
 @export
@@ -4514,8 +4523,8 @@ def _remade_in(library: Int, handle: Int, mut temps: List[Int], mut temp_familie
                           device, 0, Int(words.unsafe_ptr()), Int(words.unsafe_ptr()) + 8)
     _ = len(blob)  # read by the call above
     if rc != CAPI_OK:
-        var refusal = List[UInt8](length=capi_error_get(0, 0) + 1, fill=UInt8(0))
-        _ = capi_error_get(Int(refusal.unsafe_ptr()), len(refusal))
+        var refusal = List[UInt8](length=last_error_get(0, 0) + 1, fill=UInt8(0))
+        _ = last_error_get(Int(refusal.unsafe_ptr()), len(refusal))
         var words_kept = _c_text(Int(refusal.unsafe_ptr()))
         _ = len(refusal)
         raise Error(words_kept)
@@ -4575,9 +4584,9 @@ def _free_temps(library: Int, temps: List[Int], temp_families: List[Int], rc: In
     thread's last error. Never raises; one free per restored nested estimator."""
     if len(temps) == 0:
         return
-    var refusal = List[UInt8](length=capi_error_get(0, 0) + 1, fill=UInt8(0))
+    var refusal = List[UInt8](length=last_error_get(0, 0) + 1, fill=UInt8(0))
     if rc != CAPI_OK:
-        _ = capi_error_get(Int(refusal.unsafe_ptr()), len(refusal))
+        _ = last_error_get(Int(refusal.unsafe_ptr()), len(refusal))
     for k in range(len(temps)):  # small-loop(the restored nested estimators of one construction)
         try:
             _ = column_call2(_fwd(_FW_FREE, "mojolearn_member_free", library), temp_families[k], temps[k])
@@ -4631,9 +4640,24 @@ def _new_named(name: Int, n: Int, keys: Int, kinds: Int, numbers: Int, integers:
         # nested estimators are all the CPU column's is still forwarded whole (below), as before. One family compare for
         # every other construction; the scan of the nested handles only for a META construction in a GPU library
         var foreign_ok = False
-        if not MEMBER_ROUTE_COLUMN_HOST and takes_handles and e.family == MEMBER_FAMILY_ENSEMBLE:
-            if not column_forward_named_cpu(n, keys, kinds, texts):
-                foreign_ok = _nested_column(n, kinds, integers, handles) == _NESTED_BOTH
+        if takes_handles and e.family == MEMBER_FAMILY_ENSEMBLE:
+            # lane final-core (meta-cross FOR core-audit3 1): THE OLD PACKAGE'S MEMBER DEVICE RULE. A META naming a
+            # device given a nested estimator made with ANOTHER explicit device is refused before anything is made, in
+            # core/meta_device_rule.mojo's shared words (core/meta_nested_device.mojo `meta_nested_device_check`); without
+            # it the foreign_ok route below served a GPU Pipeline(device='gpu') holding a device='cpu' estimator. One
+            # scan of the keys per META construction; a lookup per nested handle only when the META names a device
+            var device = column_forward_named_device(n, keys, kinds, texts)
+            if device.byte_length() > 0:
+                var held = List[Int]()
+                _ = _named_states(n, kinds, integers, handles, held)
+                try:
+                    for h in range(len(held)):  # small-loop(the construction's nested estimator handles)
+                        meta_nested_device_check(String(e.name), device, held[h])
+                except error:
+                    return _arguments_as_raised(String(error))
+            comptime if not MEMBER_ROUTE_COLUMN_HOST:
+                if device != "cpu":
+                    foreign_ok = _nested_column(n, kinds, integers, handles) == _NESTED_BOTH
         var given = _c_named(n, keys, kinds, numbers, integers, texts, tuples, handles, takes_handles,
                              List[String](), what, lends=True,  # a construction: MOJOLEARN_VALUE_LENT arrays are views
                              f32_lends=e.family == MEMBER_FAMILY_NN_BLOCK,
@@ -5730,6 +5754,32 @@ def _estimator_set_params_locked(state: Int, n: Int, keys: Int, kinds: Int, numb
                 _call_locks(pre, state, n, kinds, integers, handles, lock)
     except:
         pass  # a stale handle: refused below in the entry's words (nothing taken)
+    # lane final-core (meta-cross FOR core-audit3 1): THE OLD PACKAGE'S MEMBER DEVICE RULE, as the construction applies
+    # it (`_new_named`): this library's META state, whose device is the one this call names or else its own explicit
+    # one, given a nested estimator made with ANOTHER explicit device is refused in core/meta_device_rule.mojo's words
+    # before anything changes. After the locks above (the named records are read under them). One family compare for
+    # every other state; the key scan and a lookup per named handle only for a META set_params
+    var meta_device = String("")
+    var meta_name = String("")
+    try:
+        var me = member_state_find(state)
+        if me[].family == MEMBER_FAMILY_ENSEMBLE and not column_forward_owned(me[].library):
+            meta_name = me[].record.name.copy()
+            meta_device = column_forward_named_device(n, keys, kinds, texts)
+            if meta_device.byte_length() == 0:
+                for k in range(len(me[].record.keys)):  # small-loop(the META's own named values)
+                    if me[].record.keys[k] == "device" and me[].record.values[k].kind == SCHEMA_VALUE_TEXT:
+                        meta_device = me[].record.values[k].text.copy()
+    except:
+        pass  # a stale handle: refused below in the entry's words
+    if meta_device.byte_length() > 0:
+        var held = List[Int]()
+        _ = _named_states(n, kinds, integers, handles, held)
+        try:
+            for h in range(len(held)):  # small-loop(the call's nested estimator handles)
+                meta_nested_device_check(meta_name, meta_device, held[h])
+        except error:
+            return _arguments_as_raised(String(error))
     var given = _c_named(n, keys, kinds, numbers, integers, texts, tuples, handles, True, List[String](),
                          "mojolearn_estimator_set_params", lends=True,  # a construction: LENT arrays are views
                          foreign_ok=foreign_ok, base_state=state)  # lane core12: folds in the state's base
@@ -5846,8 +5896,8 @@ def _set_params_moved(state: Int, library: Int, n: Int, keys: Int, kinds: Int, n
         rc = column_call9(_fwd(_FW_SET_PARAMS, "mojolearn_estimator_set_params", library), made, n, keys, kinds,
                           numbers, integers, texts, tuples, handles)
         if rc != CAPI_OK:
-            var refusal = List[UInt8](length=capi_error_get(0, 0) + 1, fill=UInt8(0))
-            _ = capi_error_get(Int(refusal.unsafe_ptr()), len(refusal))  # kept across the free below
+            var refusal = List[UInt8](length=last_error_get(0, 0) + 1, fill=UInt8(0))
+            _ = last_error_get(Int(refusal.unsafe_ptr()), len(refusal))  # kept across the free below
             var words_kept = _c_text(Int(refusal.unsafe_ptr()))
             _ = len(refusal)
             _ = column_call2(_fwd(_FW_FREE, "mojolearn_member_free", library), made_family, made)

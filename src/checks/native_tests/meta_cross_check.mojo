@@ -45,7 +45,8 @@ from ensemble.ensemble_member import (
     META_VOTE_CLASSIFIER, meta_plan_mint, meta_plan_clone, meta_plan_release, meta_plan_adopt_foreign, meta_plan_foreign,
     _plan_nested_meta, _PLANS, _PlanSlotPtr, _plan_live_address, _mint, _lookup, _slot_address, _SlotPtr, _INDEX_SPAN,
 )
-from ensemble.meta_admit import meta_admit_plan, meta_admit_release, meta_nested_release, meta_nested_device_check
+from ensemble.meta_admit import meta_admit_plan, meta_admit_release, meta_nested_release
+from core.meta_nested_device import meta_nested_device_check  # (lane final-core: moved from ensemble/meta_admit.mojo)
 
 #: A handle no live state has (the other library's clone in a real run): freeing it is skipped, cloning it refused.
 comptime _NOT_LIVE = 777
