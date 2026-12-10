@@ -17968,7 +17968,9 @@ struct CausalLM(Movable):
             values.append(named_int(index.value()))
         var flags_ = List[Bool]()
         flags_.append(False)
-        return self.member.call_admit_states(MEMBER_OP_PREDICT, 16, keys, values, arrays_, flags_, 1, words_, states_)
+        var state_names_ = List[String]()
+        state_names_.append(String("block"))
+        return self.member.call_admit_states(MEMBER_OP_PREDICT, 16, keys, values, arrays_, flags_, state_names_, words_, states_)
 
     def kind(self) raises -> String:
         """'transformer', 'mamba1' or 'mamba2' (UTF-8 text)."""
@@ -18350,7 +18352,9 @@ struct ParallelCausalLM(Movable):
             values.append(named_int(index.value()))
         var flags_ = List[Bool]()
         flags_.append(False)
-        return self.member.call_admit_states(MEMBER_OP_PREDICT, 16, keys, values, arrays_, flags_, 1, words_, states_)
+        var state_names_ = List[String]()
+        state_names_.append(String("block"))
+        return self.member.call_admit_states(MEMBER_OP_PREDICT, 16, keys, values, arrays_, flags_, state_names_, words_, states_)
 
     def kind(self) raises -> String:
         """'transformer', 'mamba1' or 'mamba2' (UTF-8 text)."""
@@ -36056,7 +36060,11 @@ struct Session(Movable):
         flags_.append(False)
         flags_.append(False)
         flags_.append(True)
-        return self.member.call_admit_states(MEMBER_OP_PREDICT, 18, keys, values, arrays_, flags_, 3, words_, states_)
+        var state_names_ = List[String]()
+        state_names_.append(String("body"))
+        state_names_.append(String("condition"))
+        state_names_.append(String("otherwise"))
+        return self.member.call_admit_states(MEMBER_OP_PREDICT, 18, keys, values, arrays_, flags_, state_names_, words_, states_)
 
     def load_training(mut self, mut words_: List[Int64], mut states_: List[Int], *, path: Optional[String] = None) raises -> NamedOutputs:
         """`load_training` (the Python method load_training): a typed core admission. Outputs: program (state), optimizer (int), parameters (tensors); output k's word (a tensor id, an int) is words_[k]; the new states (Program) are states_[2j] (their handles, 0 when not made) and states_[2j + 1] (their member families), each adopted with self.member.adopt_made(states_[2j], class)."""
@@ -36070,7 +36078,9 @@ struct Session(Movable):
         flags_.append(False)
         flags_.append(True)
         flags_.append(False)
-        return self.member.call_admit_states(MEMBER_OP_PREDICT, 1270, keys, values, arrays_, flags_, 1, words_, states_)
+        var state_names_ = List[String]()
+        state_names_.append(String("program"))
+        return self.member.call_admit_states(MEMBER_OP_PREDICT, 1270, keys, values, arrays_, flags_, state_names_, words_, states_)
 
     def load_program(mut self, *, path: Optional[String] = None) raises -> Member:
         """`load_program` (the Python method load_program): a typed core admission answering a NEW Program as a Member this caller owns (`Program(wrapped=...)` makes the struct of it; keep this object alive while it is used)."""
