@@ -147,7 +147,6 @@ are parallel inside. The member's own row work (dtype casts, the
 break_ties argmax, the accuracy count) runs in row tasks across the cores.
 """
 from std.memory import unsafe_memcpy
-from std.sys.info import size_of
 from std.atomic import Atomic, Ordering
 from core.admitted_cast_elements import admitted_cast_elements
 from core.hotpath_impl import HP_F32, HP_F64, HP_I32, HP_I64
@@ -183,7 +182,7 @@ from core.member_class_weight import MEMBER_CW_HEAD, MEMBER_CW_NONE, member_cw_m
 from core.entry_table import EntryRef, entry_ref_unresolved
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
-from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
+from core.member_store import MemberStore
 from svm.svc_native_api import SvcDrivers
 from svm.svr_native_api import SvrFitPlan, SvrFitRequest, SvrQueryRequest, SvrNativeDriver
 from svm.operation_metadata import SvcOperationSettings
@@ -264,8 +263,7 @@ def _round_f32(value: Float64) -> Float64:
 
 
 struct KernelSvmMemberSlot(Copyable, Movable, Defaultable):
-    var generation: Int
-    var live: Bool
+    # the store's words (generation, live) are the cell's (core/member_store.mojo, lane store-rollout 2026-12-10)
     var params: List[Float64]
     var fitted: Bool
     var classes: Int
@@ -314,8 +312,6 @@ struct KernelSvmMemberSlot(Copyable, Movable, Defaultable):
     var fp_sv: List[Float32]
 
     def __init__(out self):
-        self.generation = 0
-        self.live = False
         self.params = List[Float64]()
         self.fitted = False
         self.classes = 0
@@ -368,91 +364,32 @@ struct KernelSvmMemberSlot(Copyable, Movable, Defaultable):
         self.fp_sv = List[Float32]()
 
 
-struct KernelSvmMemberStore(Defaultable, Movable):
-    var synchronization: List[Int64]
-    var chunks: List[List[KernelSvmMemberSlot]]
-    var free: List[Int]
-    var count: Int
-
-    def __init__(out self):
-        # Side-effect-free even when the process slot's initializers race.
-        self.synchronization = List[Int64](length=2, fill=0)
-        self.chunks = List[List[KernelSvmMemberSlot]]()
-        self.free = List[Int]()
-        self.count = 0
-
-
+# THE STORE (lane store-rollout, 2026-12-10): core/member_store.mojo, the process this file carried as
+# KernelSvmMemberStore / _slot_address / _lookup and the store half of _mint (same lock, same handle words, same
+# refusals; FREE's state comes back from `release`, its lease closed and lists freed after the unlock,
+# `_release_slot`). V5: the store became MemberStoreTable[KernelSvmMemberSlot] (generation / live moved from the slot
+# to the store's cell); name and version moved together.
 # V3 (lane typed-core-L2 wave 5b): KernelSvmMemberSlot gained the fp_* words. The slots live in a List, so
 # size_of[Store] does not move: the name and version are bumped together (core/shared_slot.mojo THE RULE).
 # V4 (lane M-SVM, pass 3): the slot gained fp_kernel, fp_owned and fp_sv; name and version bumped together again.
-comptime _STORE = SharedSlot[KernelSvmMemberStore, "MojolearnKernelSvmMemberStoreV4", 4]
-
-
-def _slot_address(index: Int) raises -> Int:
-    # Under the store's lock. A chunk's buffer is allocated once and never
-    # grows, so the address stays valid after the lock is released.
-    var store = _STORE.get_or_create_ptr()
-    return Int(store[].chunks[index // _CHUNK].unsafe_ptr()) + (index % _CHUNK) * size_of[KernelSvmMemberSlot]()
+comptime _STORE = MemberStore[KernelSvmMemberSlot, "MojolearnKernelSvmMemberStoreV5", 5, "kernel SVM", _CHUNK, _INDEX_SPAN]
 
 
 def _mint(var params: List[Float64], fp_kernel: Int) raises -> Int:
-    var store = _STORE.get_or_create_ptr()
-    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
-    shared_slot_lock(lock)
-    try:
-        var index = -1
-        if len(store[].free) > 0:
-            index = store[].free.pop()
-        else:
-            if store[].count >= _INDEX_SPAN - 1:
-                raise Error("RuntimeError: mojolearn: too many live kernel SVM member states")
-            if store[].count == len(store[].chunks) * _CHUNK:
-                store[].chunks.append(List[KernelSvmMemberSlot](length=_CHUNK, fill=KernelSvmMemberSlot()))
-            index = store[].count
-            store[].count += 1
-        var slot = MutPointer[KernelSvmMemberSlot, MutUntrackedOrigin](unsafe_from_address=_slot_address(index))
-        slot[].generation += 1
-        slot[].live = True
-        slot[].params = params^
-        slot[].clear()
-        slot[].fp_kernel = fp_kernel
-        return slot[].generation * _INDEX_SPAN + index + 1
-    finally:
-        shared_slot_unlock(lock)
+    """A new state holding the parameter words and the fingerprint kernel word (built here, outside the store's lock;
+    a default state is clear, with no lease)."""
+    var state = KernelSvmMemberSlot()
+    state.params = params^
+    state.fp_kernel = fp_kernel
+    return _STORE.mint(state^)
 
 
-def _lookup(handle: Int, release: Bool) raises -> Int:
-    """The slot address of a live handle. A released handle, a handle of
-    another store or a made-up integer is refused: never a stale read. A
-    release closes the state's device lease after the lock is dropped."""
-    var store = _STORE.get_or_create_ptr()
-    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
-    var address = 0
-    var lease = 0
-    var entry = entry_ref_unresolved()
-    shared_slot_lock(lock)
-    try:
-        var index = handle % _INDEX_SPAN - 1
-        if handle <= 0 or index < 0 or index >= store[].count:
-            raise Error("NotFittedError: this member state was released or never created")
-        address = _slot_address(index)
-        var slot = MutPointer[KernelSvmMemberSlot, MutUntrackedOrigin](unsafe_from_address=address)
-        if not slot[].live or slot[].generation != handle // _INDEX_SPAN:
-            raise Error("NotFittedError: this member state was released or never created")
-        if release:
-            lease = slot[].lease
-            entry = slot[].lease_entry
-            slot[].lease = 0
-            slot[].live = False
-            slot[].clear()
-            slot[].fp_kernel = -1
-            slot[].params = List[Float64]()
-            store[].free.append(index)
-    finally:
-        shared_slot_unlock(lock)
-    if lease != 0:
-        _close_lease(entry, lease)
-    return address
+def _release_slot(handle: Int) raises:
+    """FREE: the state comes back from the store (`release`) and its device lease is closed after the store's unlock,
+    with its lists (as the old `_lookup(handle, True)` closed it after its unlock)."""
+    var gone = _STORE.release(handle)
+    if gone.lease != 0:
+        _close_lease(gone.lease_entry, gone.lease)
 
 
 def _close_lease(entry: EntryRef, lease: Int):
@@ -1800,7 +1737,7 @@ def _kernel_svm_member(operation: Int, address: Int) raises -> Int:
             and call[].state != 0 and (operation == MEMBER_OP_FIT or operation == MEMBER_OP_PREDICT
             or operation == MEMBER_OP_DECISION or operation == MEMBER_OP_PREDICT_PROBA
             or operation == MEMBER_OP_SCORE)):
-        _fold_op(_Slot(unsafe_from_address=_lookup(call[].state, False)), call, operation, address)
+        _fold_op(_Slot(unsafe_from_address=_STORE.lookup(call[].state)), call, operation, address)
         return 0
     return _kernel_svm_member_whole(operation, address)
 
@@ -1808,7 +1745,7 @@ def _kernel_svm_member(operation: Int, address: Int) raises -> Int:
 def _precomputed_state(state: Int) -> Bool:
     """Whether the live state's kernel is 'precomputed' (False on a bad word)."""
     try:
-        var held = _Slot(unsafe_from_address=_lookup(state, False))
+        var held = _Slot(unsafe_from_address=_STORE.lookup(state))
         return Int(held[].params[1]) == SVC_KERNEL_PRECOMPUTED
     except:
         return False
@@ -1981,7 +1918,7 @@ def _kernel_svm_member_whole(operation: Int, address: Int) raises -> Int:
                     return common
                 return common | svc if named[12] != 0.0 else (common | svc) & ~MEMBER_CAN_PREDICT_PROBA
             return common | svc | MEMBER_CAN_COEF
-        var slot = _Slot(unsafe_from_address=_lookup(call[].state, False))
+        var slot = _Slot(unsafe_from_address=_STORE.lookup(call[].state))
         if Int(slot[].params[1]) == _KERNEL_LINEAR:
             common |= MEMBER_CAN_COEF
         if not _svc(slot):
@@ -2017,7 +1954,7 @@ def _kernel_svm_member_whole(operation: Int, address: Int) raises -> Int:
         call[].state = _mint(words^, fp_kernel)
         return 0
     if operation == MEMBER_OP_FREE:
-        _ = _lookup(call[].state, True)
+        _release_slot(call[].state)  # the device lease and the state's lists are freed after the store's unlock
         call[].state = 0
         return 0
     if operation == MEMBER_OP_OUTPUTS:
@@ -2028,7 +1965,7 @@ def _kernel_svm_member_whole(operation: Int, address: Int) raises -> Int:
         var ovo: Bool
         var probable: Bool
         if call[].state != 0:
-            var held = _Slot(unsafe_from_address=_lookup(call[].state, False))
+            var held = _Slot(unsafe_from_address=_STORE.lookup(call[].state))
             svc_kind = _svc(held)
             k = held[].classes if held[].fitted else call[].classes
             ovo = held[].params[13] != 0.0
@@ -2047,7 +1984,7 @@ def _kernel_svm_member_whole(operation: Int, address: Int) raises -> Int:
         call[].out_dtype = _dtype_of(svc_kind, k, ovo, call[].flags)
         call[].classes = k if svc_kind else 0
         return 0
-    var slot = _Slot(unsafe_from_address=_lookup(call[].state, False))
+    var slot = _Slot(unsafe_from_address=_STORE.lookup(call[].state))
     if operation == MEMBER_OP_FIT:
         _fit(slot, call)
     elif operation == MEMBER_OP_PREDICT or ((operation == MEMBER_OP_DECISION
