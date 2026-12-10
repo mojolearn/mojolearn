@@ -168,6 +168,35 @@ def text_labels(y: List[String]) raises -> List[UInt8]:
     return packed^
 
 
+def text_labels(y: List[Optional[String]]) raises -> List[UInt8]:
+    """`text_labels` of labels some of which are MISSING (Python's None; lane thin9-g3, core9 MOJOLEARN_TEXT_NA): a
+    missing label packed as the one byte 255 and its NUL (capi/mojolearn_core.h MOJOLEARN_TEXT_NA), which the core
+    refuses or admits in scikit-learn's words; every other label as `text_labels` packs it. One copy, as there."""
+    var total = 0
+    for i in range(len(y)):  # the labels' lengths (the one pass that sizes the buffer)
+        total += (y[i].value().byte_length() if y[i] else 1) + 1
+    var packed = List[UInt8](length=total, fill=0)  # the NULs are the fill
+    var base = Int(packed.unsafe_ptr())
+    var at = 0
+    for i in range(len(y)):  # the one copy of each label's bytes
+        if not y[i]:
+            packed[at] = 255  # MOJOLEARN_TEXT_NA
+            at += 2
+            continue
+        var view = y[i].value().as_bytes()
+        var n = len(view)
+        for j in range(n):  # the NUL check the core cannot make, over the bytes this loop copies anyway
+            if view[j] == 0:
+                raise mojo_api_error("y[" + String(i) + "] holds a NUL byte: a text label is passed up to its NUL, "
+                    + "so it cannot hold one")
+        if n > 0:
+            unsafe_memcpy(dest=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=base + at),
+                          src=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=Int(view.unsafe_ptr())),
+                          count=n)
+        at += n + 1
+    return packed^
+
+
 def text_matrix(packed: List[UInt8], rows: Int) -> MemberMatrix:
     """A `text_labels` buffer of `rows` values as y's view (rows x 1, MEMBER_LABELS_TEXT)."""
     return MemberMatrix(Int(packed.unsafe_ptr()) if len(packed) > 0 else 0, rows, 1, MEMBER_LABELS_TEXT)

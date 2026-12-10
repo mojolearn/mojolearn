@@ -89,6 +89,20 @@ def ofStrings (xs : Array String) : Except String NDArray := do
     b := b.push 0
   return ⟨.bytes b, #[xs.size], .text⟩
 
+/-- Class labels some of which are MISSING (`none`, Python's None; lane thin9-g3, capi/mojolearn_core.h
+MOJOLEARN_TEXT_NA): `ofStrings`' form with a missing label as the one byte 255 and its NUL, which the core refuses or
+admits in scikit-learn's words. -/
+def ofLabels (xs : Array (Option String)) : Except String NDArray := do
+  let mut b := ByteArray.empty
+  for x in xs do
+    match x with
+    | some s =>
+      if s.any (· == '\x00') then throw s!"NDArray.ofLabels: the value {repr s} holds a NUL character"
+      b := b ++ s.toUTF8
+    | Option.none => b := b.push 255
+    b := b.push 0
+  return ⟨.bytes b, #[xs.size], .text⟩
+
 /-- Bytes as a u8 vector (a byte-level model's text: `NDArray.ofUTF8 "hello"`; no copy of the bytes). -/
 def ofUTF8 (s : String) : NDArray := ofBytes s.toUTF8 .u8 #[s.utf8ByteSize]
 
