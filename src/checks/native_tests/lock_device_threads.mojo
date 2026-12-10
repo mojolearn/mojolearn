@@ -27,6 +27,7 @@ from core.member_schema_types import SchemaValue, SCHEMA_VALUE_INT, SCHEMA_VALUE
 from core.member_state_ops import member_state_new_named, member_state_free, member_state_fit
 from core.member_state_table import member_state_find
 from core.model_sha256 import model_sha256_hex
+from core.device_work_lock import device_work_plan_bind, device_work_plan_unbind
 
 comptime LOCK_DEVICE_ROWS = 40
 comptime LOCK_DEVICE_FEATURES = 3
@@ -58,6 +59,11 @@ struct LockDeviceCase(Copyable, Movable):
     #: > 0: a forecaster (MEMBER_CAN_FORECAST): FIT reads the series in y (LOCK_DEVICE_ROWS observations x 1 series,
     #: no X), the ask gives no X and its dst is `horizon` rows (the forecast's steps) x dst_cols series
     var horizon: Int
+    #: > 1 (lane pin-rest, THE ROOT-0 CASE): unit u binds plan root u % lock_roots in the device-work table
+    #: (core/device_work_lock.mojo `device_work_plan_bind`, the lock's view of a multi-GPU driver's thread; no
+    #: device plan, so every context stays where it is). Only for a family whose contexts are fixed at device 0:
+    #: its units then hold device 0's record whatever root they bound, or race on device 0's context.
+    var lock_roots: Int
 
     def __init__(out self, var name: String, operation: Int, dst_cols: Int, dst_dtype: Int, y_kind: Int):
         self.name = name^
@@ -70,6 +76,7 @@ struct LockDeviceCase(Copyable, Movable):
         self.features = LOCK_DEVICE_FEATURES
         self.fit = True
         self.horizon = 0
+        self.lock_roots = 1
 
     def int_param(mut self, var key: String, value: Int):
         self.keys.append(key^)
@@ -179,6 +186,21 @@ def _run_once(case: LockDeviceCase, seed: Int) raises -> _Answer:
     return _Answer(dst32^, digest^)
 
 
+def _run_bound(case: LockDeviceCase, unit: Int) raises -> _Answer:
+    """`_run_once` for unit `unit` (seed unit % 2), with plan root unit % lock_roots bound in the device-work table
+    for its length when the case asks for it (THE ROOT-0 CASE, field note)."""
+    if case.lock_roots <= 1:
+        return _run_once(case, unit % 2)
+    device_work_plan_bind(unit % case.lock_roots)
+    try:
+        var answer = _run_once(case, unit % 2)
+        device_work_plan_unbind()
+        return answer^
+    except error:
+        device_work_plan_unbind()
+        raise error^
+
+
 def _same(a: List[Float32], b: List[Float32]) -> Bool:
     if len(a) != len(b):
         return False
@@ -217,7 +239,7 @@ def lock_device_family_case(case: LockDeviceCase) raises:
     var bad_at = Int(bad.unsafe_ptr())
 
     def body(unit: Int) raises {imm refs, imm case_at, imm bad_at}:
-        var mine = _run_once(UnsafePointer[LockDeviceCase, MutAnyOrigin](unsafe_from_address=case_at)[], unit % 2)
+        var mine = _run_bound(UnsafePointer[LockDeviceCase, MutAnyOrigin](unsafe_from_address=case_at)[], unit)
         ref want = UnsafePointer[List[_Answer], MutAnyOrigin](unsafe_from_address=refs)[][unit % 2]
         if not _same(mine.words, want.words) or mine.digest != want.digest:
             _ = Atomic[Int64].fetch_add(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=bad_at), Int64(1))
