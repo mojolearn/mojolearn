@@ -751,7 +751,7 @@ _NO_IN = _In(None, 0, 0, DTYPE_F32, None, False, 0)
 def _dense_in(obj, accept, ndims, arg):
     """An array by its DENSE POINTER (an accepted dtype, native order, C or Fortran order, a rank of `ndims`), or None.
     Only for the two readers that take no strided descriptor: a dst the core writes in place (`_dst_in`) and a sparse
-    matrix's parts (`_sparse_part`). (lane last-py, core11 R2 / R3: a method's array block, its label sets and a
+    matrix's parts (`_sparse_in`). (lane last-py, core11 R2 / R3: a method's array block, its label sets and a
     "given" X are strided descriptors now; the core admits each.)"""
     ai = getattr(obj, "__array_interface__", None)
     if ai is not None:
