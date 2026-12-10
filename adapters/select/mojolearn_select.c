@@ -28,7 +28,11 @@
  *   the core at run time (Python, Julia, MATLAB, Lean):
  *     int64_t mojolearn_select_library(const char *libdir, const char *explicit_name, char *out, int64_t cap)
  *       0: `out` holds the library name (mojolearn_core or mojolearn_core_<target>_<mode>);
- *       1: `out` holds the error text (the rule above, the installed libraries, what was probed)
+ *       1: `out` holds the error text (the rule above, the installed libraries, what was probed; or the host check:
+ *          a Linux x86-64 CPU without x86-64-v3 is refused before anything is chosen)
+ *       2: `out` holds the ROCm two-runtime refusal (an AMD library chosen while another HIP / HSA copy is loaded)
+ *   Before it answers an AMD library it also loads the HIP / HSA runtimes by the bare names the Mojo runtime uses
+ *   (the single-runtime step, below), so every adapter that opens the core at run time gets both steps from here.
  *   a program (built with -DMOJOLEARN_SELECT_MAIN) for the adapters that link the core when they are built (R
  *   configure, Rust build.rs, Go's environment script, C++'s CMake):
  *     mojolearn_select <libdir> [explicit name]   prints the name and exits 0, or prints the error and exits 1
@@ -43,6 +47,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <strings.h> /* strcasecmp (the ROCm switch's words) */
 
 #define SEL_MAX 32
 #define SEL_TEXT 128
@@ -278,20 +283,182 @@ static int64_t sel_choose(const char *libdir, const char *explicit_name, char *o
  * library to open before it opens the runtime and the core (Python, Julia, MATLAB, Lean), so this is the one place
  * that keeps the old order: when the answer is an AMD library and the caller has not set the variable, set it here.
  * The core's handshake (core/process_setup.mojo) only checks it afterwards and says so when it was missing. */
-static void sel_process_setup(const char *libdir, const char *name) {
+static int sel_process_setup(const char *libdir, const char *name) {
     sel_column cols[SEL_MAX];
     char err[256];
     int n = sel_read(libdir, cols, err, sizeof err);
     for (int i = 0; i < n; i++)
         if (!strcmp(cols[i].library, name) && !strcmp(cols[i].vendor, "hip")) {
             setenv("MODULAR_DEVICE_CONTEXT_MEMORY_MANAGER_SIZE", "1073741824", 0); /* 1 << 30; the caller's wins */
-            return;
+            return 1;
         }
+    return 0;
 }
 
+/* THE HOST CHECK (lane core10, 2026-12-09; core-audit mechanism 1; was python_capi _runtime.py `_host_check`, the old
+ * package's bindings/mojolearn/_host_guard.py). The Linux x86-64 libraries are built for x86-64-v3: a CPU without
+ * those features would stop the process with an illegal instruction (no error text, no traceback) at the first call,
+ * so the selection is refused first, in words, for every adapter. Reads the first `flags` line of /proc/cpuinfo only;
+ * an unreadable /proc/cpuinfo is not a refusal (containers may hide it). Once per selection. Returns 0 (the host can
+ * run the libraries) or 1 (`out` holds the refusal). */
+static int sel_host_check(char *out, size_t cap) {
+#if defined(__linux__) && (defined(__x86_64__) || defined(__amd64__))
+    /* x86-64-v3 as /proc/cpuinfo names it (`abm` carries LZCNT, `pni` is SSE3, `bmi1` is BMI) */
+    static const char *const v3[] = {"avx", "avx2", "bmi1", "bmi2", "f16c", "fma", "abm", "movbe", "xsave", "popcnt",
+                                      "sse4_1", "sse4_2", "ssse3", "pni", "cx16"};
+    FILE *f = fopen("/proc/cpuinfo", "r");
+    if (!f) return 0;
+    char line[16384];
+    int found = 0;
+    while (fgets(line, sizeof line, f))
+        if (!strncmp(line, "flags", 5)) { found = 1; break; }
+    fclose(f);
+    if (!found) return 0;
+    char *colon = strchr(line, ':');
+    const char *flags = colon ? colon + 1 : line;
+    char missing[512];
+    missing[0] = 0;
+    for (size_t k = 0; k < sizeof v3 / sizeof v3[0]; k++) {
+        size_t len = strlen(v3[k]);
+        int have = 0;
+        for (const char *p = flags; (p = strstr(p, v3[k])) != NULL; p += len) {
+            /* a whole word: space (or the colon's tail) before, space / newline / end after */
+            int start_ok = (p == flags) || p[-1] == ' ' || p[-1] == '\t';
+            char after = p[len];
+            if (start_ok && (after == ' ' || after == '\t' || after == '\n' || after == 0)) { have = 1; break; }
+        }
+        if (!have) {
+            size_t used = strlen(missing);
+            snprintf(missing + used, sizeof missing - used, "%s%s", used ? ", " : "", v3[k]);
+        }
+    }
+    if (!missing[0]) return 0;
+    snprintf(out, cap, "Mojolearn's Linux files are built for x86-64-v3 CPUs (AVX2, FMA, BMI2, F16C, MOVBE); this CPU "
+             "lacks %s. Running them would stop the process with an illegal instruction, so the import is refused.",
+             missing);
+    return 1;
+#else
+    (void)out;
+    (void)cap;
+    return 0;
+#endif
+}
+
+/* THE ROCm SINGLE-RUNTIME STEP (lane core10, 2026-12-09; core-audit mechanism 1; was python_capi _runtime.py
+ * `_rocm_single_runtime` / `_rocm_loaded_copies` / `_rocm_locate`, the old package's _rocm_runtime.py). The Mojo
+ * runtime opens HIP and HSA by bare name at the first device use; two copies of either cannot share a process ("Failed
+ * to initialize HSA runtime", or an abort in hip.cpp at the next fat binary registration). For an AMD library on
+ * Linux, before the caller opens the runtime and the core: nothing loaded yet -> load, by the same bare names, the
+ * copies the runtime would load (a later torch import then reuses them); already loaded (torch imported first) -> ask
+ * the loader with RTLD_NOLOAD whether the bare name reaches that object; if not, refuse in words naming the loaded
+ * path and the two setups that work. MOJOLEARN_ROCM_SINGLE_RUNTIME=0 skips it (diagnosis only). Once per selection
+ * of an AMD library. Returns 0, or 2 (`out` holds the refusal: the adapters raise their RocmRuntimeConflict). */
+#if defined(__linux__)
+/* the first real path of a mapped file whose base name is <stem>.so, <stem>.so.* or <stem>-* (hashed wheel copies) */
+static int sel_rocm_mapped(const char *stem, char *path_out, size_t cap) {
+    FILE *f = fopen("/proc/self/maps", "r");
+    if (!f) return 0;
+    char line[4352];
+    size_t sl = strlen(stem);
+    int found = 0;
+    while (!found && fgets(line, sizeof line, f)) {
+        char *p = strchr(line, '/');
+        if (!p) continue;
+        char *nl = strchr(p, '\n');
+        if (nl) *nl = 0;
+        const char *base = strrchr(p, '/') + 1;
+        if (strncmp(base, stem, sl)) continue;
+        if (!strncmp(base + sl, ".so", 3) || base[sl] == '-') {
+            char real[4096];
+            snprintf(path_out, cap, "%s", realpath(p, real) ? real : p);
+            found = 1;
+        }
+    }
+    fclose(f);
+    return found;
+}
+
+/* the file a bare-name dlopen of `name` would most likely open (LD_LIBRARY_PATH, then the default directories);
+ * "nothing found" when none. Opens nothing. */
+static void sel_rocm_locate(const char *name, char *dst, size_t cap) {
+    char dirs[8192];
+    const char *ld = getenv("LD_LIBRARY_PATH");
+    snprintf(dirs, sizeof dirs, "%s%s/lib64:/usr/lib64:/lib:/usr/lib:/lib/x86_64-linux-gnu:/usr/lib/x86_64-linux-gnu"
+             ":/opt/rocm/lib", ld ? ld : "", (ld && ld[0]) ? ":" : "");
+    for (char *d = strtok(dirs, ":"); d; d = strtok(NULL, ":")) {
+        char p[4352], real[4096];
+        snprintf(p, sizeof p, "%s/%s", d, name);
+        FILE *g = fopen(p, "rb");
+        if (!g) continue;
+        fclose(g);
+        snprintf(dst, cap, "%s", realpath(p, real) ? real : p);
+        return;
+    }
+    snprintf(dst, cap, "nothing found");
+}
+#endif
+
+static int sel_rocm_single_runtime(char *out, size_t cap) {
+#if defined(__linux__)
+    const char *sw = getenv("MOJOLEARN_ROCM_SINGLE_RUNTIME");
+    if (sw && (!strcmp(sw, "0") || !strcasecmp(sw, "false") || !strcasecmp(sw, "no") || !strcasecmp(sw, "off")))
+        return 0;
+    /* the bare names the Mojo / MAX runtime passes to dlopen, in dependency order (HIP needs HSA) */
+    static const char *const names[] = {"libhsa-runtime64.so", "libamdhip64.so"};
+    static const char *const stems[] = {"libhsa-runtime64", "libamdhip64"};
+    char lines[2][1200];
+    char first_dir[4096];
+    int conflicts = 0;
+    first_dir[0] = 0;
+    for (int k = 0; k < 2; k++) {
+        char have[4096];
+        if (!sel_rocm_mapped(stems[k], have, sizeof have)) {
+            (void)dlopen(names[k], RTLD_NOW | RTLD_LOCAL); /* a missing file: the runtime's own error at first use */
+            continue;
+        }
+        void *h = dlopen(names[k], RTLD_LAZY | RTLD_NOLOAD);
+        if (h) { dlclose(h); continue; } /* NOLOAD took a reference: give it back; the object stays mapped */
+        char would[4096];
+        sel_rocm_locate(names[k], would, sizeof would);
+        snprintf(lines[conflicts], sizeof lines[0], "  %s: loaded %s; the Mojo runtime would open %s", names[k], have,
+                 would);
+        if (!first_dir[0]) {
+            snprintf(first_dir, sizeof first_dir, "%s", have);
+            char *slash = strrchr(first_dir, '/');
+            if (slash) *slash = 0;
+        }
+        conflicts++;
+    }
+    if (!conflicts) return 0;
+    snprintf(out, cap, "mojolearn: this process already has a ROCm runtime loaded (usually by `import torch`) that the "
+             "Mojo runtime would not reuse; its first GPU call would load a second copy, and two HIP or HSA runtimes "
+             "cannot share a process.\n%s%s%s\nEither of these works:\n  1. import mojolearn before torch, so torch "
+             "reuses the runtime mojolearn loads; or\n  2. start the process with LD_LIBRARY_PATH=%s:$LD_LIBRARY_PATH so "
+             "both use the copy already loaded.\nMOJOLEARN_ROCM_SINGLE_RUNTIME=0 skips this check (the second copy then "
+             "fails at the first fit).", lines[0], conflicts > 1 ? "\n" : "", conflicts > 1 ? lines[1] : "", first_dir);
+    return 2;
+#else
+    (void)out;
+    (void)cap;
+    return 0;
+#endif
+}
+
+/* rc 0: `out` the library name; 1: `out` the refusal (no library, an unknown word, a host that cannot run the
+ * libraries); 2: `out` the ROCm two-runtime refusal (Python raises RocmRuntimeConflict, a LibraryError). */
 int64_t mojolearn_select_library(const char *libdir, const char *explicit_name, char *out, int64_t cap) {
+    if (!out || cap <= 0) return 1;
+    out[0] = 0;
+    if (sel_host_check(out, (size_t)cap)) return 1;
     int64_t rc = sel_choose(libdir, explicit_name, out, cap);
-    if (rc == 0) sel_process_setup(libdir, out);
+    if (rc == 0 && sel_process_setup(libdir, out)) {
+        char refusal[4096];
+        refusal[0] = 0;
+        if (sel_rocm_single_runtime(refusal, sizeof refusal)) {
+            snprintf(out, (size_t)cap, "%s", refusal);
+            return 2;
+        }
+    }
     return rc;
 }
 
