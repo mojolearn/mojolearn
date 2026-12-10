@@ -22217,7 +22217,7 @@
   },
   {
    "name": "py168_gpr_normalize_y_must_be_a_bool",
-   "fixture": "test_parity_gaussian_process.py:81-84 (archive) test_non_bool_normalize_y_is_refused_by_name: GaussianProcessRegressor(normalize_y='yes') refused TypeError 'normalize_y must be a bool' (the Python class deferred it to fit; the core admits values at the make: core/schema/gp.json normalize_y kind_texts) (checks-a missing-python 168)",
+   "fixture": "test_parity_gaussian_process.py:81-84 (archive) test_non_bool_normalize_y_is_refused_by_name: GaussianProcessRegressor(normalize_y='yes') refused TypeError 'normalize_y must be a bool' at its fit on X [[0], [1]], y [0, 1] (lane fix-convc: core/schema/gp.json checks normalize_y at stage 'fit', as the old class did; the case had expected the make refused) (checks-a missing-python 168)",
    "estimator": "GaussianProcessRegressor",
    "construct": [
     {
@@ -22226,16 +22226,23 @@
      "value": "yes"
     }
    ],
-   "refusal": {
-    "contains": [
-     "TypeError",
-     "normalize_y must be a bool"
-    ]
-   }
+   "calls": [
+    {
+     "method": "fit",
+     "arrays": [{"key": "X", "dtype": "F32", "shape": [2, 1], "data": [0.0, 1.0]},
+                {"key": "y", "dtype": "F32", "shape": [2], "data": [0.0, 1.0]}],
+     "refusal": {
+      "contains": [
+       "TypeError",
+       "normalize_y must be a bool"
+      ]
+     }
+    }
+   ]
   },
   {
    "name": "py208_agglo_prediction_data_must_be_an_exact_bool",
-   "fixture": "test_parity_agglo.py:30-38, 123-127 (archive) test_agglo_prediction_data_must_be_an_exact_bool: AgglomerativeClustering(n_clusters=2, linkage='single', metric='euclidean', prediction_data=1) refused TypeError 'prediction_data must be a bool' (the Python class deferred it to fit; the core admits values at the make: core/schema/hierarchy.json prediction_data kind_texts, so nothing exists to be fitted) (checks-a missing-python 208)",
+   "fixture": "test_parity_agglo.py:30-38, 123-127 (archive) test_agglo_prediction_data_must_be_an_exact_bool: AgglomerativeClustering(n_clusters=2, linkage='single', metric='euclidean', prediction_data=1) refused TypeError 'prediction_data must be a bool' at its fit on the old _x() rows, then labels_ refused (not fitted) (lane fix-convc: core/schema/hierarchy.json checks prediction_data at stage 'fit_xy', as the old class did; the case had expected the make refused) (checks-a missing-python 208)",
    "estimator": "AgglomerativeClustering",
    "construct": [
     {
@@ -22259,12 +22266,25 @@
      "value": 1
     }
    ],
-   "refusal": {
-    "contains": [
-     "TypeError",
-     "prediction_data must be a bool"
-    ]
-   }
+   "calls": [
+    {
+     "method": "fit",
+     "arrays": [{"key": "X", "dtype": "F32", "shape": [8, 2],
+                 "data": [0, 0, 0.1, 0, 0, 0.1, 0.1, 0.1, 4, 4, 4.1, 4, 4, 4.1, 4.1, 4.1]}],
+     "refusal": {
+      "contains": [
+       "TypeError",
+       "prediction_data must be a bool"
+      ]
+     }
+    },
+    {
+     "attribute": "labels_",
+     "refusal": {
+      "any": true
+     }
+    }
+   ]
   },
   {
    "name": "py220_lof_novelty_false_methods_refused_before_the_query",
