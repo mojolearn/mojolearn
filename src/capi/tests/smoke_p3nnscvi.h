@@ -9,7 +9,7 @@
  *
  *   sparse X          the counts as a CSR descriptor fit to the dense fit's digest (scvi_model.mojo ScviCounts: the
  *                     same rows give the same dense words)
- *   save / load       SCVI.save then SCVI.load: the loaded model's latent representation equals the saved one's
+ *   (save / load: SCVI.save then SCVI.load is member case conv_b.p3nnscvi_save_load_case; lane conv-b, 2026-12-09)
  *
  * (Two fits of one setting, another random_state, fit_transform = latent, get_elbo / get_reconstruction_error, the
  * refusals (a float n_hidden, a query before fit, indices given) and SCVI.load of a missing directory are member cases
