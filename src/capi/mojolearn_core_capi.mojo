@@ -259,6 +259,7 @@ from capi.capi_abi import CAPI_VALUE_UNTYPED
 from core.member_param_tree import tree_fold_words
 from core.member_param_tree import TREE_BYTES  # lane thin3-core: a BYTES leaf with its length, hexed by the core
 from core.member_param_tree import TREE_DICT  # lane core9: a DICT get_param answered as a TREE
+from core.member_param_tree import TREE_LIST, TREE_TUPLE, TREE_RECORD  # lane fix-py: container nodes (UNTYPED test)
 from core.member_untyped import UNTYPED_MARK
 from core.array_contiguous import array_contiguous  # thin-core audit: a C-order copy of a described array
 from core.member_schema_types import SCHEMA_INTEGERS_BOOLS
@@ -4237,7 +4238,13 @@ def _c_named_into(n: Int, keys: Int, kinds: Int, numbers: Int, integers: Int, te
             for k in range(t_n):  # small-loop(the nodes of one caller's nested value, once per call)
                 node_doubles.append(d_src[k])
                 var node_kind = Int(node_words[2 * k]) & 255
-                if (Int(node_words[2 * k]) & CAPI_VALUE_UNTYPED) != 0:
+                # lane fix-py (round5 Python: "node 2 / 11 of the TREE carries MOJOLEARN_VALUE_UNTYPED on a kind other
+                # than FLOAT" for a param grid, folds, a state dict): a CONTAINER node's word is its kind | (its child
+                # count << 8), so a count with bit 2 set (4 .. 7, 12 .. 15, ...) has the UNTYPED bit (1024 = 4 << 8)
+                # set. The mark is a LEAF's (a leaf has no children: count 0); a container's word is never tested
+                var container = (node_kind == TREE_LIST or node_kind == TREE_TUPLE or node_kind == TREE_DICT
+                    or node_kind == TREE_RECORD)
+                if not container and (Int(node_words[2 * k]) & CAPI_VALUE_UNTYPED) != 0:
                     # lane core8 (thin6-g2 FOR 4, open decision 3): a FLOAT leaf of a language with no int literal (R,
                     # MATLAB) marked MOJOLEARN_VALUE_UNTYPED: the mark goes into the node's second word (unread for a
                     # FLOAT) and the leaf is read by the nested parameter's value type where it meets it
