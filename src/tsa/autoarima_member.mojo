@@ -62,7 +62,7 @@ from core.member_abi import (
 )
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
-from core.member_store import MemberStore
+from core.member_store import MemberStore, MEMBER_STORE_GONE
 from tsa.auto_arima_search import (
     AutoArimaSearch, AUTOARIMA_ORDER_WIDTH, AUTOARIMA_SEARCH_MAXITER, AUTOARIMA_FIT_MAXITER,
     autoarima_arima_member, autoarima_default_options, autoarima_options, autoarima_search_run, autoarima_fit_run,
@@ -180,8 +180,10 @@ def _free(handle: Int, call: _CallP) raises:
     slot[].handles = List[Int]()
     try:
         _ = _STORE.release(handle)
-    except:
-        pass
+    except problem:
+        # only the store's own refusal is skipped (audit store-rollout: was a bare except that hid every error)
+        if String(problem) != MEMBER_STORE_GONE:
+            raise problem^
 
 
 # ---------------------------------------------------------------- readings

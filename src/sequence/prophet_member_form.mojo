@@ -90,7 +90,7 @@ from core.member_abi import (
 )
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
-from core.member_store import MemberStore
+from core.member_store import MemberStore, MEMBER_STORE_GONE
 from core.host_finite_scan import host_all_finite_f32
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
@@ -232,8 +232,10 @@ def _free(handle: Int) raises:
     _ = _STORE.lookup(handle)
     try:
         _ = _STORE.release(handle)
-    except:
-        pass
+    except problem:
+        # only the store's own refusal is skipped (audit store-rollout: was a bare except that hid every error)
+        if String(problem) != MEMBER_STORE_GONE:
+            raise problem^
 
 
 # ---------------------------------------------------------------- shared readings

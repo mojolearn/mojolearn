@@ -99,7 +99,7 @@ from core.member_abi import (
 from core.sparse_result import dense_f32_result  # fix-csmoke audit: forecast(y, h)'s held output (a leaf module)
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
-from core.member_store import MemberStore
+from core.member_store import MemberStore, MEMBER_STORE_GONE
 from core.host_finite_scan import host_all_finite_f32
 from core.entry_table import entry_ref_call
 from core.xseq_entry_table import XS_VAR_FIT, XS_VAR_FORECAST, XS_STL
@@ -270,10 +270,12 @@ def _free(handle: Int, call: _CallP) raises:
     _release_resident(slot, call)
     try:
         _ = _STORE.release(handle)  # the state's lists are freed here, after the store's unlock
-    except:
-        # the lookup above found it live: a refusal here is a concurrent FREE that took it first, which the old
-        # body skipped silently (its `if live and generation` test) -- the same here
-        pass
+    except problem:
+        # the lookup above found it live: the store's refusal here is a concurrent FREE that took it first, which the
+        # old body skipped silently (its `if live and generation` test) -- the same here; any other error propagates
+        # (audit store-rollout: was a bare except that hid every error)
+        if String(problem) != MEMBER_STORE_GONE:
+            raise problem^
 
 
 # ---------------------------------------------------------------- shared readings
