@@ -1160,10 +1160,10 @@
                                                      {"key": "y", "dtype": "F64", "rows": 8, "cols": 2, "data": [10, 3, 10, 3, 10, 3, 10, 3, 20, -2, 20, -2, 20, -2, 20, -2]}],
         "expect": [{"values": [1.0]}]},
        {"method": "predict_proba", "on": "$moc", "as": "$proba", "arrays": [{"key": "X", "dtype": "F32", "rows": 8, "cols": 3, "data": [0.0, 1.0, 2.0, 0.5, 1.5, 2.5, 1.0, 0.0, 1.0, 0.25, 2.0, 0.5, 10.0, 11.0, 12.0, 10.5, 11.5, 12.5, 11.0, 10.0, 11.0, 10.25, 12.0, 10.5]}],
-        "expect": [{"of": "0", "shape": [8, 2]}, {"of": "1", "shape": [8, 2]}]},
+        "expect": [{"of": "predict_proba.0", "shape": [8, 2]}, {"of": "predict_proba.1", "shape": [8, 2]}]},
        {"method": "predict_proba", "on": "$moc", "arrays": [{"key": "X", "dtype": "F32", "rows": 8, "cols": 3, "data": [0.0, 1.0, 2.0, 0.5, 1.5, 2.5, 1.0, 0.0, 1.0, 0.25, 2.0, 0.5, 10.0, 11.0, 12.0, 10.5, 11.5, 12.5, 11.0, 10.0, 11.0, 10.25, 12.0, 10.5]}],
-        "expect": [{"of": "0", "col": 0, "same_as": "$proba.0", "ref_col": 1, "ref_scale": -1, "ref_shift": 1, "tolerance": 1e-9},
-                   {"of": "1", "col": 0, "same_as": "$proba.1", "ref_col": 1, "ref_scale": -1, "ref_shift": 1, "tolerance": 1e-9}]},
+        "expect": [{"of": "predict_proba.0", "col": 0, "same_as": "$proba.predict_proba.0", "ref_col": 1, "ref_scale": -1, "ref_shift": 1, "tolerance": 1e-9},
+                   {"of": "predict_proba.1", "col": 0, "same_as": "$proba.predict_proba.1", "ref_col": 1, "ref_scale": -1, "ref_shift": 1, "tolerance": 1e-9}]},
        {"result": "classes_", "on": "$moc", "expect": [{"of": "0", "values": [10, 20]}, {"of": "1", "values": [-2, 3]}]}
      ]},
     {"name": "p3xcl_partial",

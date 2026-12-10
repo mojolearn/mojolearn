@@ -1253,6 +1253,28 @@ if strcmp(s.kind, 'answer') || strcmp(s.kind, 'fields')
         f = mc_field(v);
         return;
     end
+    % a dotted name (CONFORMANCE_MEMBER_CASES.md section 5, "Names of nested outputs"): "<output>.<j>" walks the
+    % output's nested items; for an answer of one value, "<j>..." walks from its root (a RESULT read of a list)
+    parts = strsplit(name, '.');
+    k = find(strcmp(s.names, parts{1}), 1);
+    if numel(parts) > 1 && ~isempty(k) && k <= numel(s.values)
+        [w, ok] = mc_walk(s.values{k}, parts(2:end));
+        if ok
+            f = mc_field(w);
+            return;
+        end
+    elseif numel(s.values) == 1 && (numel(parts) > 1 || mc_is_index(parts{1}))
+        if mc_is_index(parts{1})
+            rest = parts;
+        else
+            rest = parts(2:end);
+        end
+        [w, ok] = mc_walk(s.values{1}, rest);
+        if ok
+            f = mc_field(w);
+            return;
+        end
+    end
     if numel(s.values) == 1 && strcmp(s.kind, 'answer') && ~quiet
         f = mc_field(s.values{1});
         return;
@@ -1261,6 +1283,29 @@ end
 if ~quiet
     mc_fail(c, 'the call holds no output %s', name);
 end
+end
+
+function tf = mc_is_index(p)
+tf = ~isempty(p) && all(p >= '0' & p <= '9');
+end
+
+function [v, ok] = mc_walk(v, parts)
+% a nested answer's item at `parts`: each part keys a struct / containers.Map or indexes a cell array (0-based; never an
+% element of a numeric array)
+ok = false;
+for j = 1:numel(parts)  % small-loop(a dotted name's few parts)
+    p = parts{j};
+    if iscell(v) && mc_is_index(p) && str2double(p) < numel(v)
+        v = v{str2double(p) + 1};
+    elseif isstruct(v) && isscalar(v) && isvarname(p) && isfield(v, p)
+        v = v.(p);
+    elseif isa(v, 'containers.Map') && isKey(v, p)
+        v = v(p);
+    else
+        return;
+    end
+end
+ok = true;
 end
 
 function f = mc_read_ref(c, ref)
