@@ -71,11 +71,10 @@ and, for KMeans and a few pass 2 families, one metadata call of a compiled entry
 from core.device_route import DeviceRoute
 from core.entry_table import EntryRef, entry_ref_word
 from core.member_abi import MemberPlan, MemberRef
-from core.device_work_lock import device_work_at, device_work_at_root0
-from core.member_families import member_family_root0_context  # lane final-core (lock-fix2 2(b))
+from core.member_work_address import member_work_address  # lane fix-locks: the work address (was device_work_at here)
 from core.member_families import (
     MEMBER_FAMILY_SCALER, MEMBER_FAMILY_KMEANS, MEMBER_FAMILY_LINEAR, MEMBER_FAMILY_FOREST, MEMBER_FAMILY_COUNT,
-    MEMBER_FAMILY_CROSS_VENDOR, MEMBER_FAMILY_NN_LAYER, member_family_name,
+    MEMBER_FAMILY_NN_LAYER, member_family_name,
 )
 from core.member_route_rule import (
     MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_DEVICE, MEMBER_ROUTE_VENDOR, MEMBER_ROUTE_MODE,
@@ -372,20 +371,15 @@ def member_route(family: Int, kind: Int, device: Int, mode: Int, vendor: Int) ra
 
     THE DEVICE-WORK LOCK (lane device-lock, core/device_work_lock.mojo): a GPU route's member ref gets the
     device-work table's address here, once per state, so every `member_call` of the state (fit, predict, export,
-    free, a META's nested members) holds the device's lock with no lookup; a CPU route gets 0 (nothing taken). This
-    path runs no Python, so no GIL can be changed by a holder."""
+    free, a META's nested members) holds the device's lock with no lookup; a CPU route gets 0 (nothing taken), except a
+    family whose CPU-column code uses a shared CPU context (lane fix-locks). This path runs no Python, so no GIL can be
+    changed by a holder."""
     var plan = _member_route_rows(family, kind, device, mode, vendor)
-    # lane final-core (lock-fix2 2(b)): a family whose context is device 0's takes device 0's lock (ROOT-0)
-    if member_family_root0_context(family):
-        plan.member.work = device_work_at_root0(plan.route.vendor)
-    else:
-        plan.member.work = device_work_at(plan.route.vendor)
-    if family == MEMBER_FAMILY_CROSS_VENDOR:
-        # lane P1c (W-2): a Coordinator's run waits on the network for its whole length; holding the device-work lock
-        # for it would stop every other GPU call of the process (and deadlock a worker of the same process). Its device
-        # work takes the lock itself (core/parallel_base_entry_device.mojo `parallel_base_device_v1`). One compare,
-        # once per state
-        plan.member.work = 0
+    # lane fix-locks (2026-12-10): the address is core/member_work_address.mojo's one body (the split front's resolver
+    # runs the same): ROOT-0 for a family on device 0's context (lane final-core, lock-fix2 2(b)), 0 for a Coordinator
+    # (lane P1c: its run waits on the network; its device work takes the lock itself), and on the CPU column the table
+    # for a family that runs device sources on a shared CPU context (it took nothing there: unguarded across threads)
+    plan.member.work = member_work_address(family, plan.route.vendor)
     return plan^
 
 

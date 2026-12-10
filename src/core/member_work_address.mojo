@@ -1,0 +1,35 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
+"""THE WORK ADDRESS OF A MEMBER (lane fix-locks, 2026-12-10): the device-work lock address a state's member calls hold
+(core/member_abi.mojo `member_call`: `DeviceWorkHold(member.work)`), decided ONCE per state at its route by both
+resolvers (core/member_route_resolve.mojo and the split front's capi/split/front/core/member_route_resolve.mojo, which
+had each kept its own copy of the four lines this module now holds: one body).
+
+  * a Coordinator (MEMBER_FAMILY_CROSS_VENDOR): 0 (lane P1c: its run waits on the network; its device work takes the
+    lock itself, core/parallel_base_entry_device.mojo);
+  * a GPU column: device 0's record for a family whose context is fixed at device 0 (DEVICE_WORK_ROOT0,
+    core/member_families.mojo `member_family_root0_context`), else the calling thread's device record;
+  * THE CPU COLUMN (new): the table (device 0's record) for a family whose CPU-column code runs device sources on a
+    shared process-lifetime CPU context (core/member_families.mojo `member_family_host_context`,
+    core/device_work_lock.mojo `device_work_at_host`); 0 for every other family (host kernels, no context: nothing
+    taken, as before).
+
+Lock order: core/process_lock.mojo LOCK ORDER (level 3). Cost: one compare and at most one named-slot lookup, once per
+state; nothing per call is added beyond what the GPU column's same member already pays."""
+from core.device_work_lock import device_work_at, device_work_at_root0, device_work_at_host
+from core.member_families import MEMBER_FAMILY_CROSS_VENDOR, member_family_root0_context, member_family_host_context
+from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
+
+
+def member_work_address(family: Int, vendor: Int) raises -> Int:
+    """The work address of a `family` member on this library's column (`vendor`: the route's vendor word). Once per
+    state, at its route (module note)."""
+    if family == MEMBER_FAMILY_CROSS_VENDOR:
+        return 0
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        if member_family_host_context(family):
+            return device_work_at_host()
+        return 0
+    if member_family_root0_context(family):
+        return device_work_at_root0(vendor)
+    return device_work_at(vendor)
