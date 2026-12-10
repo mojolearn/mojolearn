@@ -24,40 +24,41 @@ in every language (no adapter +1); "no position" is -1 from the core everywhere;
 the four R single-cell helpers are deleted; generated wrappers emit parameter data once (Go table; Rust / C++ typed
 setters, docs once; Python and MATLAB public form unchanged); `device='cpu'` on a GPU library is served by the core.
 
-WAVE 6, STATE AT 00:45 ON 2026-12-10 (integration head d323baf627 + this note, pushed; generators and checks pass,
-check_layering a=0 b=138, tool tests 1,402 pass; NOTHING COMPILED). Briefs `<lane>.md`, results `<lane>-RESULT.md` in
+WAVE 6, STATE AT 03:30 ON 2026-12-10 (integration head 890e00e27a + this note, pushed; generators and checks pass,
+check_layering a=0 b=138, tool tests 1,407 pass; NOTHING COMPILED). Briefs `<lane>.md`, results `<lane>-RESULT.md` in
 `~/mojolearn-evidence/briefs-20261209/`; merge with `ops/merge_lane.sh <lane>...` there (no lane name: regenerate,
 check and test only); `ops/list_case_errors.py <out>` lists every case the generator rejects.
 
-MERGED since bdcbf79818: everything listed at 22:20 plus core10, api-fix, mlb-fix, py-thin, core-audit2, the case
-form version 2 stack (cases2, conv-a, conv-b, conv-c, mrun2-g1/g2/g3/py, cases-fix), core11, thin9-g1/g2/g3,
-last-py, last-g1, last-g2, last-g3.
-Numbers now: 1,218 member cases in src/capi/tests/conformance.cases read by all nine runners; C smoke headers 22,624
-lines in 77 files (37,522 in 87 at the start); 1,177 native check files; `_runtime.py` 6,977 lines (about 6,700 of
-them Python-protocol glue: py-thin-RESULT.md's table); generated estimators Rust 27,674, Go 35,244, C++ 18,233,
-Python 36,058 lines. Per-state locks for Generator, Sequential, sequence and the CNN pools; 58 families behind
-registry locks; five neural families stay on the process lock, each for a kept handle (core11-RESULT.md item 6).
+MERGED since the 00:45 note: core12, del-py / del-g1 / del-g2 / del-g3, lock-audit (three lanes), core-audit3, del2,
+meta-cross, lock-fix2, final-core, final-adapt; the parity fixtures (three generators run, packed); README /
+CHANGELOG / SUPPORT_MATRIX / docs-site counts (435 estimators, 562 functions).
+What that added: every array list refuses a None item in the core; the closed-model words, the out= check and the
+class count on a fit are the core's; a nested meta-estimator made by the other library is built through that
+library's own clone entry (Pipeline / ensemble served; search, and the outer's clone / save, in lane meta-rest);
+races found and fixed by the lock audit (the RBF and neighbors device stages shared across device contexts, the
+CausalLM generation counter, the GEMM host pool, the lowbit workspace, a scratch buffer, the device buffer pool
+matched by size only); device-0-pinned families take device 0's lock for member calls; dead code with unlocked
+shared lists deleted. `_runtime.py` 6,9xx lines; 1,218 member cases; C smoke 22,624 lines in 77 headers.
+The 5-hour account limit was hit a second time (about 01:20); lanes resumed with SendMessage. The first run of lane
+lock-audit hung at its first step for 3.5 hours (no commit, message undelivered): the orchestrator stopped it and
+relaunched it in the same worktree, split in three by family.
 
-RUNNING (2):
+RUNNING (3):
 
 | Lane | Work |
 |---|---|
-| lock-audit | audit-and-fix of lane lock-device: for each of the 58 converted families, prove all shared host state is behind a lock or per-state; the registries and leases; the two-thread checks |
-| core12 | the core mechanisms the last adapter pass listed (last-py N1-N4, last-g1 (a)-(c), last-g2's 8, last-g3's 6, core11's R1), a default refusal for a None list item, the closed-model default words; writes "ADAPTER DELETIONS" |
+| meta-rest | a search over a base holding a nested meta from the other library; the outer's clone and fitted save / load (a core-to-ensemble seam, archive version bump) |
+| pin-rest | the remainder of device-0 pinning: 13 published entries and eight more families; every fixed-device context in the tree checked against the lock taken for it |
+| src-out | everything under `src/` that no product build, check, tool or workflow reaches: benchmark / experiment / probe programs moved to `bench/` or `tools/`; dead product code listed, not deleted |
 
 QUEUE BEFORE THE COMPILE:
-1. After lock-audit: lane meta-cross: the nested meta-estimator made on the other device (refused at
-   src/ensemble/meta_admit.mojo; the old package ran it: must be served before any release, AGENTS.md part 4). The
-   route through existing entries (clone and free in the other library) is written as comments there; the plan store
-   in src/ensemble/ensemble_member.mojo must learn to skip a foreign nested plan (core11-RESULT.md item 5).
-2. After core12: one lane per language group applying its "ADAPTER DELETIONS"; an audit-and-fix lane for core11 + core12.
-3. ON A QUIET TREE: more out of `src/` (what a product build never compiles); the 138 rule-b layering edges.
-4. Orchestrator: `gen_parity_fsum.py --write`, `gen_parity_linear.py --write`, `gen_parity_catboost_bias.py --write`
-   and the fixture pack; README / SUPPORT_MATRIX / CHANGELOG / docs-site counts.
-5. THEN the one compile round (section 3). In it also: the Mojo trait-default trial
+1. After those three: the 138 rule-b layering edges (wide: import edits across product modules; alone on the tree).
+2. A last regenerate / check / test, the plan file and handoff brought current.
+3. THEN the one compile round (section 3). In it also: the Mojo trait-default trial
    (`src/mojo_api/tests/trait_default_trial.mojo`, template switch COMPACT_COMMON off); the two-thread lock checks
-   (`lock_device_*`, `core10_lock_check`); `tools/ops/wheel_verify_smoke.sh`; the RUN OWED lists of conv-a / conv-b /
-   conv-c / cases-fix (values printed once by a program); a GPU Pipeline holding a device='cpu' Pipeline; then the
+   (`lock_device_*`, `core10_lock_check`, `lock_device_block_busy_check`); `tools/ops/wheel_verify_smoke.sh`; the RUN
+   OWED lists of conv-a / conv-b / conv-c / cases-fix (values printed once by a program) and of meta-cross /
+   meta-rest / final-core / lock-fix2 / pin-rest (two libraries in one directory; a two-GPU box); then the
    copyright-line commit and the decision on committing generated output.
 
 AFTER THE FIRST BUILD (each with its exact design; two lanes declined to write these unseen): core10-RESULT.md K1-K5
