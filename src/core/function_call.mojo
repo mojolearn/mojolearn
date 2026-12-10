@@ -120,6 +120,7 @@ from core.result_store import (
 # this one (the importers of core/function_call.mojo are the route rows, function_route, the function table, core_verify
 # and the C / Mojo API roots)
 from core.admission_array import admission_array, ADMIT_LAYOUT_STRIDED, ADMIT_RANK_1_OR_2, ADMIT_ACCEPT_GIVEN
+from core.sparse_strided_parts import sparse_parts_described, sparse_strided_parts  # lane core12 (last-py N2)
 # lane old-python-core r2 F8: a table (MOJOLEARN_X_TABLE) is a member's X only; a function's array is refused in words
 from core.admission_table import table_block_refusal, TABLE_X
 from core.member_param_tree import member_param_json_texts, tree_digest_structure, SCHEMA_VALUE_TREE
@@ -2339,7 +2340,9 @@ def _function_call_arrays(plan: FunctionPlan, keys: List[String], values: List[S
             if i < len(array_keys):
                 which = array_keys[i].copy()
             raise Error(table_block_refusal(which, plan.params.name.copy()))
-        if (arrays[i].dtype & ADMIT_LAYOUT_STRIDED) != 0 and arrays[i].data != 0:
+        if ((arrays[i].dtype & ADMIT_LAYOUT_STRIDED) != 0 and arrays[i].data != 0) or (
+                (arrays[i].dtype & _FUNCTION_LAYOUT_SPARSE) != 0 and sparse_parts_described(arrays[i].data)):
+            # (lane core12, last-py N2: a sparse array whose parts are described goes through `_strided_views` too)
             var held = List[List[UInt64]]()
             var shapes = List[List[Int64]]()
             var resolved = _strided_views(plan, array_keys, arrays, held, shapes)
@@ -2360,6 +2363,12 @@ def _strided_views(plan: FunctionPlan, array_keys: List[String], arrays: List[Fu
     `shapes`. Once per call that gives a descriptor."""
     var out = arrays.copy()
     for i in range(len(arrays)):  # small-loop(the call's arrays)
+        if (arrays[i].dtype & _FUNCTION_LAYOUT_SPARSE) != 0 and sparse_parts_described(arrays[i].data):
+            # lane core12 (last-py N2): a sparse array whose parts are strided descriptors: the plain descriptor (and
+            # any converted part) kept in `held`, the view's address replaced (core/sparse_strided_parts.mojo)
+            out[i].data = sparse_strided_parts(arrays[i].data, array_keys[i] if i < len(array_keys) else String(""),
+                                               held)
+            continue
         if (arrays[i].dtype & ADMIT_LAYOUT_STRIDED) == 0 or arrays[i].data == 0:
             continue
         var key = array_keys[i] if i < len(array_keys) else String("")

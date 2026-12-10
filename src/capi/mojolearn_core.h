@@ -632,6 +632,12 @@ typedef struct mojolearn_sparse {
  * contract, as before. */
 #define MOJOLEARN_SPARSE_COUNTED 8
 #define MOJOLEARN_SPARSE_WORDS 12
+/* Lane core12: or-ed into a mojolearn_sparse's flags (a member call's X, a function's sparse array): `data`, `indices`
+ * and `pointers` are each the address of a RANK-1 mojolearn_strided descriptor (their dtype words unread; data NULL
+ * stays a pattern matrix). The core admits each once (by pointer when a dense vector of a dtype it reads, else
+ * converted: data into the core's reals, indices and pointers into int64) and counts them from their extents (as
+ * MOJOLEARN_SPARSE_COUNTED), so no adapter refuses or copies a part of another dtype or layout. Twelve words. */
+#define MOJOLEARN_SPARSE_STRIDED_PARTS 16
 /* ABI 14 (lane core-admission, core/admission_array.mojo): A STRIDED ARRAY. Any array an adapter holds (any rank
  * 0 .. 8, any byte strides, either byte order, any element type below) is ONE borrowed descriptor passed where the
  * dense pointer goes, with MOJOLEARN_LAYOUT_STRIDED or-ed into its dtype word (x_dtype, y_dtype, weights_dtype, an

@@ -309,6 +309,7 @@ from core.verify_commands_entry import verify_commands_fn_entry_v1
 from core.seam_verify_evidence import seam_multi_gpu_evidence, seam_multi_gpu_evidence_role
 from capi.capi_abi import CAPI_CALL_NOTICES, CAPI_NOTICED
 from capi.capi_abi import CAPI_CALL_CHECK_DST  # lane core12 (last-g1 (c))
+from core.sparse_strided_parts import sparse_parts_described, sparse_strided_parts  # lane core12 (last-py N2)
 from core.member_schema_run import schema_feature_names_read, SCHEMA_FEATURE_NAMES_ATTRIBUTE
 from core.model_sha256 import model_sha256_read, MODEL_SHA256_ATTRIBUTE  # audit deleted-api-audit P2
 # lane core-labels-out (rows 4-9, 24): the presented forms
@@ -627,9 +628,13 @@ struct _StridedHeld(Movable):
     # 32 / 64, float16 -> int64 / float64 for the encoder), kept by a successful fit as the record's y_dtype so
     # classes_ and predict answer in it (`_keep_label_source`); -1 for every other y
     var y_source: Int
+    # lane core12 (last-py N2): a sparse X whose parts are described (MOJOLEARN_SPARSE_STRIDED_PARTS): the plain
+    # descriptor and any converted part (core/sparse_strided_parts.mojo); empty for every other X
+    var sparse: List[List[UInt64]]
 
     def __init__(out self):
         self.x = List[UInt64]()
+        self.sparse = List[List[UInt64]]()
         self.y = List[UInt64]()
         self.weights = List[UInt64]()
         self.weights_fill = List[Float32]()
@@ -806,7 +811,11 @@ def _strided_in(mut call: MemberCall, mask: Int, family: Int, mut held: _Strided
     `table_admit` into `held.x` (the dense float32 X, the keyed columns' keys and info rows, one block), `call.x` the
     dense X and `call.x_text` / `x_text_info` the keys, which only the Gbdt member reads (`family`): any other family
     is refused in words when the table holds a column that is not numbers. One more bit test for every other call."""
-    if (call.x.dtype & TABLE_X) != 0 and call.x.data != 0:
+    if (call.x.dtype & MEMBER_LAYOUT_SPARSE) != 0 and sparse_parts_described(call.x.data):
+        # lane core12 (last-py N2): a sparse X whose parts are strided descriptors, admitted once into the plain
+        # descriptor every sparse reader takes (core/sparse_strided_parts.mojo); one AND for every other call
+        call.x.data = sparse_strided_parts(call.x.data, "X", held.sparse)
+    elif (call.x.dtype & TABLE_X) != 0 and call.x.data != 0:
         table_call_in(call, family, held.x)  # lane forms-c: the one body the Mojo API's Member calls too
     elif (call.x.dtype & ADMIT_LAYOUT_STRIDED) != 0 and call.x.data != 0:
         var given = (mask & MEMBER_X_AS_GIVEN) != 0
@@ -1389,6 +1398,7 @@ def _member_fit_locked(family: Int, state: Int, x: Int, rows: Int, cols: Int, x_
             noticed = True
         _ = len(strided.x)  # read through call's views during the fit
         _ = len(strided.y)
+        _ = len(strided.sparse)  # lane core12: a sparse X's described parts, read through call.x during the call
         _ = len(strided.weights)
         _ = len(strided.weights_fill)  # lane doors-meta D6: a 0-d sample_weight's filled rows (AGENTS.md part 6)
         return CAPI_NOTICED if noticed else CAPI_OK
@@ -1506,6 +1516,7 @@ def _member_call_locked(family: Int, state: Int, op: Int, x: Int, rows: Int, col
         _ = len(ids_held)  # lane core10: the cast ids, read through call.x during the call
         _ = len(strided.x)  # read through call's views during the call
         _ = len(strided.y)
+        _ = len(strided.sparse)  # lane core12: a sparse X's described parts, read through call.x during the call
         _ = len(strided.weights)
         _ = len(strided.weights_fill)  # lane doors-meta D6: a 0-d sample_weight's filled rows (AGENTS.md part 6)
         # lane old-python-core r2 F9: a complex t's ComplexWarning (ProphetForecaster.predict; two compares otherwise)
@@ -2405,6 +2416,7 @@ def _call_named_body(family: Int, state: Int, var op: Int, x: Int, rows: Int, co
             _keep_label_source(entry, strided)
             _ = len(strided.x)
             _ = len(strided.y)
+            _ = len(strided.sparse)  # lane core12: a sparse X's described parts, read through call.x during the call
             # lane core-audit2: named again on this return path too (AGENTS.md part 6: a buffer is freed at its last
             # named use ON THE PATH; the empty ragged X of a step and cast ids were freed before the member read them)
             _ = len(ids_held)
@@ -2442,6 +2454,7 @@ def _call_named_body(family: Int, state: Int, var op: Int, x: Int, rows: Int, co
             _feature_names_after_fit(entry, feature_names, names_mode)
             _ = len(strided.x)  # read through call's views during the fit
             _ = len(strided.y)
+            _ = len(strided.sparse)  # lane core12: a sparse X's described parts, read through call.x during the call
             _ = len(fit_views)  # read through call's views during the fit
             _ = len(fit_held.eval_x)
             _ = len(fit_held.eval_table)  # lane old-python-core r2 F8: an eval_set X given as a table
@@ -2483,6 +2496,7 @@ def _call_named_body(family: Int, state: Int, var op: Int, x: Int, rows: Int, co
             _feature_names_after_fit(entry, feature_names, names_mode)
             _ = len(strided.x)
             _ = len(strided.y)
+            _ = len(strided.sparse)  # lane core12: a sparse X's described parts, read through call.x during the call
             _ = len(block.ptrs)
             _ = len(block.held)
             _ = len(block.admitted)  # lane core11: described block entries' copies
@@ -2574,6 +2588,7 @@ def _call_named_body(family: Int, state: Int, var op: Int, x: Int, rows: Int, co
         _ = len(label_y_held)
         _ = len(strided.x)  # interface version 14: the strided copies and the reordered X, read through call's views
         _ = len(strided.y)
+        _ = len(strided.sparse)  # lane core12: a sparse X's described parts, read through call.x during the call
         _ = len(strided.weights)
         _ = len(strided.weights_fill)  # lane doors-meta D6: a 0-d sample_weight's filled rows (AGENTS.md part 6)
         _ = len(names_held)
