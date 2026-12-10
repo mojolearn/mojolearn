@@ -78,6 +78,7 @@ from core.seam_meta import (
 from core.meta_words import (
     MetaNested, META_BLOCK_NESTED, META_EXPORT_RELEASE, META_ITERIMP, meta_admit_search_serves,
 )
+from core.member_held_block import MEMBER_BLOCK_HELD  # audit iterimp-save: a conformal class's carried held states
 from core.member_host_door import (
     MemberNamed, member_host_new_named, member_host_new_admitted, member_host_nested_fit, member_host_names,
     member_host_set_params_refusal,
@@ -812,6 +813,14 @@ def _set_plain(mut plan: MemberPlan, mut state: Int, mut record: MemberSchemaRec
             release.flags = META_EXPORT_RELEASE
             release.classes = -1
             _ = member_call(plan.member, MEMBER_OP_EXPORT, release)
+        elif plan.family == MEMBER_FAMILY_CONFORMAL:
+            # audit iterimp-save: a conformal class's held estimator_ / estimators_ (its walk's MEMBER_BLOCK_HELD,
+            # taken OWNED by the new state's import) are the new state's now: the old one lets go of them, else its
+            # FREE below freed the states the new one predicts with (conformal/conformal_member.mojo `_export`)
+            var release = MemberCall(plan.route, state)
+            release.block = MEMBER_BLOCK_HELD
+            release.flags = META_EXPORT_RELEASE
+            _ = member_call(plan.member, MEMBER_OP_EXPORT, release)
     # the old member state goes (its META plan store entry with it), the new one takes the owner's place: the caller's
     # handle and its holders stay
     var old = MemberCall(plan.route, state)
@@ -1013,7 +1022,17 @@ def _carry_release(from_plan: MemberPlan, from_state: Int, to_plan: MemberPlan, 
     it, so its FREE frees only what it made itself (before, a carry refused after that import freed the old state's
     nested states under it). A META releases them one index at a time up to the old state's count, an IterativeImputer
     all at once (-1); an index the new state does not hold is refused by its member and skipped. Never raises; on the
-    refusal path only, once per refused carry; nothing for any other family."""
+    refusal path only, once per refused carry; nothing for any other family. Audit iterimp-save: a conformal class's
+    held estimators (MEMBER_BLOCK_HELD, taken owned by the new state's import) likewise, all at once."""
+    if to_plan.family == MEMBER_FAMILY_CONFORMAL:
+        try:
+            var release = MemberCall(to_plan.route, to_state)
+            release.block = MEMBER_BLOCK_HELD
+            release.flags = META_EXPORT_RELEASE
+            _ = member_call(to_plan.member, MEMBER_OP_EXPORT, release)
+        except:
+            pass  # nothing taken
+        return
     if to_plan.family != MEMBER_FAMILY_ENSEMBLE:
         return
     if to_plan.kind == META_ITERIMP:
