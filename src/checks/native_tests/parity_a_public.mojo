@@ -520,6 +520,22 @@ def admit_core(mut m: Member, operation: Int, query: Int, keys: List[String], va
                mut made: List[Int]) raises -> NamedOutputs:
     """`admit_flags` that also answers the NEW states the call made, as `Member._admit` does: `made[2 k]` the k-th
     state's member handle (0: none), `made[2 k + 1]` its kind (adopt with `Member.adopt_made`)."""
+    return admit_impl(m, operation, query, keys, values, args, List[String](), word_flags, words, made)
+
+
+def admit_named(mut m: Member, operation: Int, query: Int, keys: List[String], values: List[SchemaValue],
+                args: List[NdArg], array_keys: List[String], word_flags: List[Bool],
+                mut words: List[Int64]) raises -> NamedOutputs:
+    """`admit_flags` with the caller's NAMES for its array block (C54 "named": an imported program's inputs by name),
+    passed as call.array_keys (NUL-ended, as `Member._admit`)."""
+    var made = List[Int]()
+    return admit_impl(m, operation, query, keys, values, args, array_keys, word_flags, words, made)
+
+
+def admit_impl(mut m: Member, operation: Int, query: Int, keys: List[String], values: List[SchemaValue],
+               args: List[NdArg], array_keys: List[String], word_flags: List[Bool], mut words: List[Int64],
+               mut made: List[Int]) raises -> NamedOutputs:
+    """The one body of `admit_flags` / `admit_core` / `admit_named`."""
     var word_outputs = len(word_flags)
     var call = MemberCall(m.entry[].plan.route, m.entry[].state)
     call.flags = 0
@@ -566,9 +582,23 @@ def admit_core(mut m: Member, operation: Int, query: Int, keys: List[String], va
         call.dst_ranks = Int(dst_ranks.unsafe_ptr())
         call.dst_shapes = Int(dst_shapes.unsafe_ptr())
         call.dst_dtypes = Int(dst_dtypes.unsafe_ptr())
+    var key_bytes = List[UInt8]()
+    var key_offsets = List[Int](capacity=len(array_keys))
+    for k in range(len(array_keys)):  # small-loop(the caller's array names)
+        key_offsets.append(len(key_bytes))
+        var raw = array_keys[k].as_bytes()
+        for b in range(len(raw)):  # small-loop(a name's bytes)
+            key_bytes.append(raw[b])
+        key_bytes.append(0)
+    var key_ptrs = List[Int](capacity=len(array_keys))
+    for k in range(len(array_keys)):  # small-loop(the addresses, after `key_bytes` is full)
+        key_ptrs.append(Int(key_bytes.unsafe_ptr()) + key_offsets[k])
+    if len(array_keys) > 0:
+        call.array_keys = Int(key_ptrs.unsafe_ptr())
     var kept = List[ResultArray]()
     member_host_call(m.entry[].plan, m.entry[].record, operation, call, keys, values, MemberMatrix(), kept)
     # (read through their addresses during the call: named again, AGENTS.md part 6)
+    _ = len(key_bytes) + len(key_offsets) + len(key_ptrs)
     _ = len(ptrs) + len(ranks) + len(dtypes) + len(extents) + len(starts) + len(shapes)
     _ = len(dsts) + len(dst_ranks) + len(dst_dtypes) + len(dst_shapes) + len(words) + len(args)
     made = [call.out_state, call.out_state_kind]
