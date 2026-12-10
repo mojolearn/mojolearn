@@ -10,8 +10,9 @@ and estimators_generated.mojo `run_split_conformance`, both deleted with their t
      `list_float64`; its one-array form refused by the core; a fit of one output one part)
   D  every estimator record's DEVICE case on this column (lane mojo-over-c): device='cpu' on a GPU build SERVED (the
      entries forward it), device='gpu' on the CPU build refused at construction in the core's words
-  M  every MEMBER CASE (lane mrun-g3): the C interpreter capi/tests/member_cases_run.h's fixed interpreter through the
-     public `Member` (`replay_member`, its section below)
+  M  every MEMBER CASE (lane mrun-g3; VERSION 2, lane mrun2-g3): the C interpreter capi/tests/member_cases_run.h's
+     fixed interpreter through the public `Member` (`replay_member`, its section below), every version-2 word included
+     (a case naming a word this runner does not implement fails naming it)
   E, V, F  otherwise not replayed by Mojo (SKIP_KINDS below: the Mojo smoke checks its estimators by hand; the verify
      lanes are the core verify's; F is the estimator cases' fixtures)
   any other kind: an error naming it (a kind added to the case file later is never skipped silently)
@@ -22,9 +23,9 @@ pre-order (n, t, f, i<int>, d<repr>, s<text>, a<n>, o<n> with k<key> before each
 Serial by nature: one test process over a small file (the cases are independent; a host splits them by process).
 """
 from std.os import getenv
-from std.math import inf, nan
-from core.member_schema_types import SchemaValue
-from core.member_abi import MemberMatrix, MEMBER_F64, MEMBER_OP_PREDICT_PROBA
+from std.math import inf, nan, exp, log, sqrt
+from core.member_schema_types import SchemaValue, SCHEMA_VALUE_DICT, SCHEMA_VALUE_ESTIMATOR_LIST
+from core.member_abi import MemberMatrix, MEMBER_F64, MEMBER_OP_PREDICT_PROBA, MEMBER_ESTIMATOR
 from core.member_abi import (
     MEMBER_F32, MEMBER_I32, MEMBER_I64, MEMBER_U8, MEMBER_BF16, MEMBER_U32, MEMBER_I8, MEMBER_C64, MEMBER_C128,
     MEMBER_F16, MEMBER_BOOL, MEMBER_I16, MEMBER_U16, MEMBER_U64, MEMBER_OP_FIT, MEMBER_OP_PARTIAL_FIT, member_dtype_bytes,
@@ -41,13 +42,21 @@ from capi.mojolearn_core_capi import mojolearn_core_column  # lane mojo-over-c: 
 from capi.mojolearn_core_capi import (
     mojolearn_estimator_method, mojolearn_estimator_method_output, mojolearn_result_get, mojolearn_result_shape,
 )
+# (lane mrun2-g3, version 2: the entries the C runner calls for a public function, a framework make and get_param's
+# five words, called as the C runner calls them)
+from capi.mojolearn_core_capi import (
+    mojolearn_function_call, mojolearn_function_describe, mojolearn_function_output, mojolearn_estimator_new_framework,
+    mojolearn_estimator_get_param, mojolearn_core_abi_version,
+)
 from mojo_api.capi_pack import (
     c_text, text_of, capi_check, capi_error, result_size, result_text_bytes, CAPI_DTYPE_NONE_WORD,
 )
+from mojo_api.capi_pack import c_named, CArrays, result_names, result_free
 from mojo_api.member import (
     Member, f32_matrix, labels_matrix, apply_float64, list_float32, list_float64, named_int, named_float, named_bool,
     named_text, named_none, named_numbers, named_texts, named_integers, named_array, NamedOutputs, text_values,
 )
+from mojo_api.member import named_tensors
 from mojo_api.functions import FunctionArray, FunctionOutputs, function_id, function_call
 
 #: the default case file, from the repository root the smoke runs in
@@ -469,6 +478,26 @@ def _expect(r: CaseRecord, outs: FunctionOutputs, x: Int, what: String) raises:
     var name = r.text(r.get(x, "name"))
     var dtype = r.text(r.get(x, "dtype"))
     var text = r.get(x, "text")
+    var contains = r.get(x, "contains")
+    if text < 0 and (r.tag(contains) == ord("s") or r.tag(contains) == ord("a")):
+        # lane mrun2-g3 (cases2's function-case `contains`, function_smoke.c): a TEXT output holding each phrase (its
+        # values read as lines). A "nan" value below matches any NaN (`_same`), as function_smoke.c.
+        var got_texts = outs.text(name)
+        var joined = String("")
+        for k in range(len(got_texts)):  # small-loop(the output's texts)
+            if k > 0:
+                joined += "\n"
+            joined += got_texts[k]
+        var phrases = List[String]()
+        if r.tag(contains) == ord("s"):
+            phrases.append(r.text(contains))
+        else:
+            for k in range(r.size(contains)):  # small-loop(the phrases)
+                phrases.append(r.text(r.at(contains, k)))
+        for k in range(len(phrases)):  # small-loop(the phrases)
+            if joined.find(phrases[k]) < 0:
+                raise Error("function conformance: " + what + " " + name + ": the text lacks \"" + phrases[k] + "\"")
+        return
     if r.tag(text) != ord("n") and text >= 0 or dtype == "TEXT":
         var want = List[String]()
         if r.tag(text) == ord("s"):
@@ -757,6 +786,15 @@ def replay_device(r: CaseRecord, cpu_column: Bool) raises -> Int:
 # (Lane mojo-audit, after mojo-over-c: a method's words come from the C entries mojolearn_estimator_method / _output, as
 # the C runner reads them, and a RESULT's fields are read by name through mojolearn_result_get / _shape: NamedOutputs
 # holds a RESULT handle now, no `fields` list.)
+# VERSION 2 (lane mrun2-g3; docs/plans/CONFORMANCE_MEMBER_CASES.md section 8; the C reference's function named beside
+# each piece): the words check (mc_word_known), a public function (mc_function: the C entries, every array in the block
+# at its rank), a handle attribute's RESULT (Member.attribute_result), the training digest, get_param's five words (the
+# C entry, as mc_call), a framework make (mojolearn_estimator_new_framework, the state adopted by Member), state outputs
+# taken as states (mc_take_states), values and construct values of states (ref, refs), dicts, arrays and earlier
+# outputs (from), arrays as IEEE words (bits), a fill rule (mc_fill_bytes) or a reshape, an expectation's view
+# (mc_view_of: at / row / col, apply) and the other side of a relation (mc_other_side), or_served, contains_all, hex
+# files. An output's `positions` mark (core8) asks a 1-based language to shift its expected values; Mojo's index base
+# is 0, so it shifts nothing here.
 
 comptime MC_OK = 0
 comptime MC_REFUSED = 1
@@ -795,12 +833,16 @@ struct MOut(Copyable, Movable):
     var value: Float64
     var method: Bool
     var bytes: List[UInt8]
+    # version 2 (mc_function): the function's visible scalar outputs, the first `n_scalar` fields (the RESULT's fields
+    # follow them): "" reads the one scalar when the RESULT holds no field
+    var n_scalar: Int
 
     def __init__(out self):
         self.fields = List[MField]()
         self.value = nan[DType.float64]()
         self.method = False
         self.bytes = List[UInt8]()
+        self.n_scalar = 0
 
 
 struct MOutcome(Movable):
@@ -989,7 +1031,7 @@ def _mc_element(data: List[UInt8], dtype: Int, i: Int) -> Float64:
         return p.bitcast[Int32]()[i].cast[DType.float64]()
     if dtype == MEMBER_U32:
         return p.bitcast[UInt32]()[i].cast[DType.float64]()
-    if dtype == MEMBER_I64:
+    if dtype == MEMBER_I64 or dtype == MEMBER_ESTIMATOR:  # (version 2: a state handle field, int64 words)
         return p.bitcast[Int64]()[i].cast[DType.float64]()
     if dtype == MEMBER_U64:
         return p.bitcast[UInt64]()[i].cast[DType.float64]()
@@ -1030,6 +1072,165 @@ def _mc_close(got: Float64, want: Float64, tol: Float64, rtol: Float64, absolute
     if w == inf[DType.float64]() or w == -inf[DType.float64]():
         return g == w
     return abs(g - w) <= tol + rtol * abs(w)
+
+
+# ---- version 2 (lane mrun2-g3): stored words, hexadecimal words, fill rules
+
+
+def _mc_elem_bytes(dtype: Int) -> Int:
+    """mc_element_bytes: one stored element's bytes (a state handle field: its int64 word; member_dtype_bytes answers
+    0 for it)."""
+    if dtype == MEMBER_ESTIMATOR:
+        return 8
+    return member_dtype_bytes(dtype)
+
+
+def _mc_part_bytes(dtype: Int) -> Int:
+    """The bytes of one stored PART: a complex dtype's re or im, any other dtype's element."""
+    if dtype == MEMBER_C64:
+        return 4
+    if dtype == MEMBER_C128:
+        return 8
+    return _mc_elem_bytes(dtype)
+
+
+def _mc_word(f: MField, i: Int) -> Int64:
+    """mc_word: element `i` of a field as an exact int64 (a handle, a family, a tensor id: never through a float64 when
+    stored as int64)."""
+    if (f.dtype == MEMBER_I64 or f.dtype == MEMBER_ESTIMATOR) and i >= 0 and (i + 1) * 8 <= len(f.raw):
+        return f.raw.unsafe_ptr().bitcast[Int64]()[i]
+    if i >= 0 and i < len(f.values):
+        return Int64(Int(f.values[i]))
+    return Int64(0)
+
+
+def _mc_hex_ok(word: String, digits: Int) -> Bool:
+    """A `bits` word of exactly `digits` hexadecimal digits (mc_bits_bytes' check)."""
+    var b = word.as_bytes()
+    if len(b) != digits or digits == 0:
+        return False
+    for k in range(len(b)):  # small-loop(one word's digits)
+        var ch = Int(b[k])
+        var good = (ch >= ord("0") and ch <= ord("9")) or (ch >= ord("a") and ch <= ord("f")) or (
+            ch >= ord("A") and ch <= ord("F"))
+        if not good:
+            return False
+    return True
+
+
+def _mc_hex_u64(word: String) -> UInt64:
+    """A checked `bits` word's value, most significant digit first."""
+    var b = word.as_bytes()
+    var u = UInt64(0)
+    for k in range(len(b)):  # small-loop(one word's digits)
+        u = (u << UInt64(4)) | UInt64(_hex(Int(b[k])))
+    return u
+
+
+def _mc_hex_bytes(text: String) -> List[UInt8]:
+    """Version 2 `hex` (mc_files): a case file's bytes, two hexadecimal digits a byte."""
+    var b = text.as_bytes()
+    var out = List[UInt8](capacity=len(b) // 2)
+    for k in range(len(b) // 2):  # small-loop(one file's bytes)
+        out.append(UInt8(_hex(Int(b[2 * k])) * 16 + _hex(Int(b[2 * k + 1]))))
+    return out^
+
+
+def _mc_bits_bytes(r: CaseRecord, node: Int, size: Int, n: Int, key: String) raises -> List[UInt8]:
+    """Version 2 `bits` (mc_bits_bytes): n words of 2 x size digits, each into its part's bytes in the host's (little-
+    endian) order, the order the library reads."""
+    if r.size(node) != n or size < 1 or size > 8:
+        raise Error("array " + key + ": its bits hold " + String(r.size(node)) + " words of " + String(size)
+            + " bytes, its shape needs " + String(n))
+    var buf = List[UInt8](length=max(n * size, 1), fill=0)
+    for i in range(n):  # small-loop(the array's words)
+        var word = r.text(r.at(node, i))
+        if not _mc_hex_ok(word, 2 * size):
+            raise Error("array " + key + ": its bits word " + word + " is not " + String(2 * size) + " hexadecimal digits")
+        var u = _mc_hex_u64(word)
+        for b in range(size):  # small-loop(one word's bytes)
+            buf[i * size + b] = ((u >> UInt64(8 * b)) & UInt64(255)).cast[DType.uint8]()
+    return buf^
+
+
+def _mc_store(mut buf: List[UInt8], dtype: Int, i: Int, d: Float64, w: Int):
+    """mc_store: element (a complex dtype's part) `i` of `dtype` from `d` (a float dtype) or `w` (an integer dtype; BF16
+    its bits)."""
+    var p = buf.unsafe_ptr()
+    if dtype == MEMBER_F32 or dtype == MEMBER_C64:
+        p.bitcast[Float32]()[i] = Float32(d)
+    elif dtype == MEMBER_F64 or dtype == MEMBER_C128:
+        p.bitcast[Float64]()[i] = d
+    elif dtype == MEMBER_I32:
+        p.bitcast[Int32]()[i] = Int32(w)
+    elif dtype == MEMBER_U32:
+        p.bitcast[UInt32]()[i] = UInt32(w)
+    elif dtype == MEMBER_I64:
+        p.bitcast[Int64]()[i] = Int64(w)
+    elif dtype == MEMBER_BF16:
+        p.bitcast[UInt16]()[i] = UInt16(w)
+    elif dtype == MEMBER_I8:
+        p.bitcast[Int8]()[i] = Int8(w)
+    else:
+        p[i] = UInt8(w)  # U8, BOOL
+
+
+def _mc_fill(r: CaseRecord, fill: Int, dtype: Int, n: Int, key: String) raises -> List[UInt8]:
+    """Version 2 `fill` (mc_fill_bytes; docs/plans/CONFORMANCE_MEMBER_CASES.md 8.2): n elements of `dtype` generated by
+    the record's rule. Every operation is its own statement (rounded on its own: no fused multiply-add), so every
+    language makes the same words."""
+    var rule = r.text(r.get(fill, "rule"))
+    var real = dtype == MEMBER_F32 or dtype == MEMBER_F64
+    var start = r.number(r.get(fill, "start"))
+    var step = r.number(r.get(fill, "step"))
+    var stop = r.number(r.get(fill, "stop"))
+    var lo = r.number(r.get(fill, "lo"))
+    var hi = r.number(r.get(fill, "hi"))
+    var values = r.get(fill, "values")
+    var count = r.size(values)
+    var times = _mc_int(r, r.get(fill, "times"))
+    var x = _mc_int(r, r.get(fill, "seed"))
+    var size = _mc_part_bytes(dtype)
+    if size < 1:
+        raise Error("array " + key + ": a fill of a dtype this runner does not know")
+    var buf = List[UInt8](length=max(n * size, 1), fill=0)
+    var d = Float64(0.0)
+    if rule == "linspace" and n > 1:
+        var span = stop - start
+        d = span / Float64(n - 1)
+    for i in range(n):  # the array's generated elements (at most 1,048,576 a case), once
+        var v = Float64(0.0)
+        var w = 0
+        var exact = False
+        if rule == "arange":
+            var p = Float64(i) * step
+            v = start + p
+        elif rule == "linspace":
+            var p = Float64(i) * d
+            v = stop if (i == n - 1 and n > 1) else start + p
+        elif rule == "lcg":
+            x = (48271 * x) % 2147483647  # exact in an Int (and in a float64: below 2**47)
+            if real:
+                var u = Float64(x) / 2147483647.0
+                var span = hi - lo
+                var p = span * u
+                v = lo + p
+            else:
+                var ilo = Int(lo)
+                var ihi = Int(hi)
+                w = ilo + x % (ihi - ilo + 1)
+                v = Float64(w)
+                exact = True
+        elif rule == "tile" and count > 0:
+            v = r.number(r.at(values, i % count))
+        elif rule == "repeat" and count > 0 and times > 0:
+            v = r.number(r.at(values, (i // times) % count))
+        else:
+            raise Error("array " + key + ": a fill rule this runner does not know (" + rule + ")")
+        if not exact:
+            w = Int(v)
+        _mc_store(buf, dtype, i, v, w)
+    return buf^
 
 
 def _mc_scalar(var name: String, value: Float64) -> MField:
@@ -1081,7 +1282,7 @@ def _mc_result_field(result: Int, name: String) raises -> MField:
             m.texts = text_values(m.raw)
         _ = len(key)
         return m^
-    var nb = count * member_dtype_bytes(m.dtype)
+    var nb = count * _mc_elem_bytes(m.dtype)  # (version 2: a state handle field's int64 words too)
     if nb > 0:
         m.raw = List[UInt8](length=nb, fill=0)
         capi_check(mojolearn_result_get(result, Int(key.unsafe_ptr()), Int(m.raw.unsafe_ptr()), nb, -1, 0, 0, 0))
@@ -1107,9 +1308,15 @@ def _mc_out_read(o: MOut, of_name: String) raises -> MField:
     none; "value" the field so named, else the call's value)."""
     if o.method:
         if of_name.byte_length() == 0:
+            # (version 2, mc_read_quiet: a function's one scalar output when its RESULT holds no field; else the
+            # RESULT's one field)
+            if o.n_scalar == 1 and len(o.fields) == 1:
+                return o.fields[0].copy()
+            if o.n_scalar > 0 and len(o.fields) - o.n_scalar == 1:
+                return o.fields[o.n_scalar].copy()
             if len(o.fields) == 0:
                 return _mc_scalar(String("value"), o.value)
-            if len(o.fields) != 1:
+            if len(o.fields) != 1 or o.n_scalar > 0:
                 raise Error("the call answers " + String(len(o.fields)) + " outputs: the expectation names one (of)")
             return o.fields[0].copy()
         for k in range(len(o.fields)):  # small-loop(the answer's fields)
@@ -1135,15 +1342,98 @@ def _mc_read_ref(c: MCase, path: String) raises -> MField:
     return _mc_out_read(c.outs[c.slot_at[k]], field)
 
 
+def _mc_refs(c: MCase, r: CaseRecord, refs: Int, names: Int, what: String) raises -> SchemaValue:
+    """Version 2 `refs` (mc_ref_handles, mc_joined): an ESTIMATOR_LIST of the states the refs name ("drop" /
+    "passthrough": MOJOLEARN_HANDLE_DROP -1 / _PASSTHROUGH -2) and its names (none: a plain list)."""
+    var handles = List[Int64]()
+    for k in range(r.size(refs)):  # small-loop(the list's members)
+        var ref_name = r.text(r.at(refs, k))
+        if ref_name == "drop":
+            handles.append(Int64(-1))
+        elif ref_name == "passthrough":
+            handles.append(Int64(-2))
+        else:
+            var s = _mc_state(c, ref_name)
+            if s < 0:
+                raise Error(what + ": refs: " + ref_name + " is no state of this case")
+            handles.append(Int64(c.states[s].handle))
+    var listed = List[String]()
+    for k in range(r.size(names)):  # small-loop(the list's names)
+        listed.append(r.text(r.at(names, k)))
+    return SchemaValue(SCHEMA_VALUE_ESTIMATOR_LIST, handles^, listed^)
+
+
+def _mc_dict(r: CaseRecord, e: Int) -> SchemaValue:
+    """Version 2 `dict` (mc_value_dict): MOJOLEARN_VALUE_DICT as capi/mojolearn_core.h lays it out (mojo_api/capi_pack
+    CNamed.add): text keys and the values (a text value's number "nan", its text after the record separator when any
+    value is a text); numeric keys: the keys then the values."""
+    var keys = r.get(e, "dict_keys")
+    var numbers = r.get(e, "dict_numbers")
+    var texts = r.get(e, "dict_texts")
+    var n = r.size(keys)
+    var both = List[Float64]()
+    var numeric = r.flag(r.get(e, "numeric_keys"), False)
+    if numeric:
+        for k in range(n):  # small-loop(the dict's keys)
+            both.append(_number_word(r.text(r.at(keys, k))))
+    for k in range(r.size(numbers)):  # small-loop(the dict's values)
+        both.append(r.number(r.at(numbers, k)))
+    if numeric:
+        return SchemaValue(SCHEMA_VALUE_DICT, both^, 0, List[String]())
+    var names = List[String]()
+    for k in range(n):  # small-loop(the dict's keys)
+        names.append(r.text(r.at(keys, k)))
+    var value = SchemaValue(SCHEMA_VALUE_DICT, both^, 0, names^)
+    var any_text = False
+    for k in range(r.size(texts)):  # small-loop(the dict's values)
+        if r.text(r.at(texts, k)).byte_length() > 0:
+            any_text = True
+    if any_text:
+        for k in range(r.size(texts)):  # small-loop(the dict's values)
+            value.texts.append(r.text(r.at(texts, k)))
+    return value^
+
+
 def _mc_values(c: MCase, r: CaseRecord, node: Int, mut keys: List[String], mut values: List[SchemaValue]) raises:
-    """mc_values: a call's values (normalized: key, kind, number, integer, text, tuple, texts, integers, ref) by name; a
-    ref is the state made earlier (its estimator value)."""
+    """mc_values (mc_values_h): a call's values (normalized: key, kind, number, integer, text, tuple, texts, integers,
+    ref) by name; a ref is the state made earlier (its estimator value). Version 2: kind "estimators" (refs), "dict",
+    "array" (array_value: MOJOLEARN_VALUE_ARRAY, cols 0 a vector), and `from` (an earlier output read as a value: int /
+    float its first element, integers its elements as exact int64, tensors the ids as the Mojo API's tensor list,
+    `named_tensors`)."""
     for i in range(r.size(node)):  # small-loop(the call's values)
         var v = r.at(node, i)
         var key = r.text(r.get(v, "key"))
         var kind = r.text(r.get(v, "kind"))
         keys.append(key.copy())
-        if kind == "int":
+        var source = r.text(r.get(v, "from"))
+        if source.byte_length() > 0:
+            var f = _mc_read_ref(c, source)
+            var words = List[Int64]()
+            for k in range(len(f.values)):  # small-loop(the output's elements, once per value)
+                words.append(_mc_word(f, k))
+            if (kind == "int" or kind == "float") and len(f.values) < 1:
+                raise Error("value " + key + ": " + source + " holds no element")
+            if kind == "int":
+                values.append(named_int(Int(words[0])))
+            elif kind == "float":
+                values.append(named_float(f.values[0]))
+            elif kind == "integers":
+                values.append(named_integers(words, 0))
+            elif kind == "tensors":
+                values.append(named_tensors(words))
+            else:
+                raise Error("value " + key + ": a from value of kind " + kind + " this runner does not know")
+        elif kind == "estimators":
+            values.append(_mc_refs(c, r, r.get(v, "refs"), r.get(v, "names"), "value " + key))
+        elif kind == "dict":
+            values.append(_mc_dict(r, v))
+        elif kind == "array":
+            var t = r.get(v, "tuple")
+            var items = List[Float64]()
+            for k in range(r.size(t)):  # small-loop(the value's elements)
+                items.append(r.number(r.at(t, k)))
+            values.append(named_array(items, _mc_int(r, r.get(v, "cols"))))
+        elif kind == "int":
             values.append(named_int(_mc_int(r, r.get(v, "integer"))))
         elif kind == "float":
             values.append(named_float(r.number(r.get(v, "number"))))
@@ -1182,7 +1472,10 @@ def _mc_values(c: MCase, r: CaseRecord, node: Int, mut keys: List[String], mut v
 
 
 def _mc_construct(c: MCase, r: CaseRecord, node: Int, mut keys: List[String], mut values: List[SchemaValue]) raises:
-    """cr_construct_values: construct values in the E records' form ({param, kind, value, cols})."""
+    """cr_construct_values (mc_construct): construct values in the E records' form ({param, kind, value, cols}); version
+    2: kinds estimator (ref), estimators (refs, names), dict, integers / texts, and a 1-D array (vector, cols 0). A
+    construction with a state value goes through mojolearn_estimator_new_with_handles (the Member constructor's entry,
+    as the C runner's mc_make)."""
     for i in range(r.size(node)):  # small-loop(the construct values)
         var e = r.at(node, i)
         var kind = r.text(r.get(e, "kind"))
@@ -1205,11 +1498,37 @@ def _mc_construct(c: MCase, r: CaseRecord, node: Int, mut keys: List[String], mu
             values.append(named_numbers(items))
         elif kind == "array":
             var flat = List[Float64]()
-            for k in range(r.size(v)):  # small-loop(the value's rows)
+            var cols = _mc_int(r, r.get(e, "cols"))
+            for k in range(r.size(v)):  # small-loop(the value's rows; version 2 `vector`: its numbers, cols 0)
                 var row = r.at(v, k)
-                for j in range(r.size(row)):  # small-loop(one row's numbers)
-                    flat.append(r.number(r.at(row, j)))
-            values.append(named_array(flat, _mc_int(r, r.get(e, "cols"))))
+                if cols == 0:
+                    flat.append(r.number(row))
+                else:
+                    for j in range(r.size(row)):  # small-loop(one row's numbers)
+                        flat.append(r.number(r.at(row, j)))
+            values.append(named_array(flat, cols))
+        elif kind == "dict":
+            values.append(_mc_dict(r, e))  # version 2 `dict`
+        elif kind == "integers":
+            # version 2 `construct_lists`: MOJOLEARN_VALUE_INTEGERS / _TEXTS as the call values lay them out
+            var items = List[Int64]()
+            for k in range(r.size(v)):  # small-loop(the value's integers)
+                items.append(Int64(_mc_int(r, r.at(v, k))))
+            values.append(named_integers(items, 0))
+        elif kind == "texts":
+            var items = List[String]()
+            for k in range(r.size(v)):  # small-loop(the value's texts)
+                items.append(_mc_text(c.dir, r.text(r.at(v, k))))
+            values.append(named_texts(items))
+        elif kind == "estimator":
+            # version 2 `ref`: the state's own handle (the entry resolves it, as the C make's new_with_handles)
+            var name = r.text(r.get(e, "ref"))
+            var s = _mc_state(c, name)
+            if s < 0:
+                raise Error("construct " + r.text(r.get(e, "param")) + ": " + name + " is no state of this case")
+            values.append(c.states[s].estimator_value())
+        elif kind == "estimators":
+            values.append(_mc_refs(c, r, r.get(e, "refs"), r.get(e, "names"), "construct " + r.text(r.get(e, "param"))))
         else:
             raise Error("a construct value of kind " + kind + " this runner does not know")
 
@@ -1283,14 +1602,29 @@ def _mc_buffer(mut c: MCase, r: CaseRecord, a: Int) raises -> MBuf:
     var buf = List[UInt8]()
     if source.byte_length() > 0:
         var f = _mc_read_ref(c, source)
+        var count = 0
         if f.is_text:
             dtype = RESULT_DTYPE_TEXT
             shape = List[Int](length=1, fill=len(f.texts))
             buf = f.raw.copy()
+            count = len(f.texts)
         else:
             dtype = f.dtype
             shape = f.shape.copy()
             buf = f.raw.copy()
+            count = len(buf) // max(_mc_elem_bytes(dtype), 1)
+        # version 2 `reshape`: the same elements under another shape
+        var reshape = r.get(a, "shape")
+        if r.size(reshape) > 0:
+            var extents = List[Int]()
+            var want = 1
+            for k in range(r.size(reshape)):  # small-loop(the reshape's extents)
+                extents.append(_mc_int(r, r.at(reshape, k)))
+                want *= extents[k]
+            if want != count:
+                raise Error("array " + key + ": " + source + " holds " + String(count) + " elements, the reshape asks "
+                    + String(want))
+            shape = extents^
     else:
         var word = r.text(r.get(a, "dtype"))
         dtype = _mc_dtype_code(word)
@@ -1299,7 +1633,18 @@ def _mc_buffer(mut c: MCase, r: CaseRecord, a: Int) raises -> MBuf:
         var sh = r.get(a, "shape")
         for k in range(r.size(sh)):  # small-loop(the array's extents)
             shape.append(_mc_int(r, r.at(sh, k)))
-        if dtype == RESULT_DTYPE_TEXT:
+        var bits = r.get(a, "bits")
+        var fill = r.get(a, "fill")
+        if bits >= 0 or fill >= 0:
+            # version 2: the elements as IEEE / integer words (mc_bits_bytes) or generated by a fill rule (mc_fill_bytes)
+            var n = 2 if (dtype == MEMBER_C64 or dtype == MEMBER_C128) else 1
+            for k in range(len(shape)):  # small-loop(the array's extents)
+                n *= shape[k]
+            if bits >= 0:
+                buf = _mc_bits_bytes(r, bits, _mc_part_bytes(dtype), n, key)
+            else:
+                buf = _mc_fill(r, fill, dtype, n, key)
+        elif dtype == RESULT_DTYPE_TEXT:
             buf = _mc_texts_bytes(r, r.get(a, "data"))
         else:
             buf = _mc_bytes(r, r.get(a, "data"), dtype)
@@ -1465,6 +1810,357 @@ def _mc_method(mut c: MCase, r: CaseRecord, call: Int, k: Int, name: String) rai
     return o^
 
 
+def _mc_function(mut c: MCase, r: CaseRecord, call: Int, path: String) raises -> MOutcome:
+    """Version 2 `function` (mc_function): the public function at `path` (mojolearn_function_find: an unknown one the
+    core's refusal), then mojolearn_function_call with every array in the block at its rank (each kept to the case's
+    end), no dst, a RESULT asked; the answer is each visible SCALAR output as a field of its name (from the values
+    buffer, in the order of the scalar outputs: mojolearn_function_describe / _output), then every RESULT field. The
+    RESULT is freed once its fields are copied."""
+    var keys = List[String]()
+    var values = List[SchemaValue]()
+    var datas = List[Int]()
+    var shapes = List[List[Int]]()
+    var dtypes = List[Int]()
+    var array_keys = List[String]()
+    try:
+        _mc_values(c, r, r.get(call, "values"), keys, values)
+        var arrays = r.get(call, "arrays")
+        for j in range(r.size(arrays)):  # small-loop(the call's arrays: every one to the block)
+            var a = r.at(arrays, j)
+            var b = _mc_buffer(c, r, a)
+            datas.append(b.data)
+            shapes.append(b.shape.copy())
+            dtypes.append(b.dtype)
+            array_keys.append(r.text(r.get(a, "key")))
+    except err:
+        return _mc_broken(c, String(err))
+    var o = MOutcome(MC_OK)
+    o.has_out = True
+    o.answer.method = True
+    try:
+        var fid = function_id(path)
+        var cn = c_named(keys, values)
+        var block = CArrays(datas=datas, shapes=shapes, dtypes=dtypes, array_keys=array_keys)
+        var scalars = List[Float64](length=64, fill=0.0)
+        var result = Array[Int64, 1](fill=Int64(0))
+        capi_check(mojolearn_function_call(
+            fid, cn.n, cn.keys_at(), cn.kinds_at(), cn.numbers_at(), cn.integers_at(), cn.texts_at(), cn.tuples_at(),
+            cn.handles_at(), block.n, block.keys_at(), block.ptrs_at(), block.ranks_at(), block.shapes_at(),
+            block.dtypes_at(), 0, 0, 0, 0, 0, Int(scalars.unsafe_ptr()), 64, Int(result.unsafe_ptr())))
+        # (named again after the call: the entry read them through their addresses, AGENTS.md part 6)
+        _ = len(values)
+        _ = cn.n
+        _ = block.n
+        _ = len(c.keep)
+        var handle = Int(result[0])
+        try:
+            var counts = Array[Int64, 3](fill=Int64(0))  # n_params, n_arrays, n_outputs
+            var at = Int(counts.unsafe_ptr())
+            if mojolearn_function_describe(fid, at, at + 8, at + 16, 0, 0, 0) == 0:
+                var s = 0
+                for k in range(Int(counts[2])):  # small-loop(the function's visible outputs)
+                    var words = Array[Int64, 2](fill=Int64(-1))  # length, kind
+                    var w = Int(words.unsafe_ptr())
+                    if mojolearn_function_output(fid, k, 0, 0, w, w + 8, 0, 0) == 0 and Int(words[1]) == 0 and s < 64:
+                        var m = Int(words[0])
+                        var buf = List[UInt8](length=m + 1, fill=0)
+                        capi_check(mojolearn_function_output(fid, k, Int(buf.unsafe_ptr()), m + 1, w, w + 8, 0, 0))
+                        o.answer.fields.append(_mc_scalar(text_of(buf, m), scalars[s]))
+                        s += 1
+            o.answer.n_scalar = len(o.answer.fields)
+            if handle != 0:
+                var names = result_names(handle)
+                for j in range(len(names)):  # small-loop(the RESULT's public fields)
+                    o.answer.fields.append(_mc_result_field(handle, names[j]))
+        finally:
+            result_free(handle)
+        _ = len(scalars)
+    except err:
+        return _mc_error(c, String(err))
+    return o^
+
+
+def _mc_get_param(handle: Int, name: String, mut answer: MOut) raises:
+    """Version 2 `get_param` (mc_call's get_param): get_params()[key] by the C entry mojolearn_estimator_get_param
+    (length first, then the text), its five words as fields: kind, number, integer, handle (numbers) and text."""
+    var key = c_text(name)
+    var words = Array[Int64, 4](fill=Int64(0))  # kind, integer, text length, handle
+    var number = Array[Float64, 1](fill=0.0)
+    var at = Int(words.unsafe_ptr())
+    capi_check(mojolearn_estimator_get_param(handle, Int(key.unsafe_ptr()), at, Int(number.unsafe_ptr()), at + 8, 0, 0,
+                                             at + 16, at + 24))
+    var text = String("")
+    var length = Int(words[2])
+    if length > 0:
+        var buf = List[UInt8](length=length + 1, fill=0)
+        capi_check(mojolearn_estimator_get_param(handle, Int(key.unsafe_ptr()), at, Int(number.unsafe_ptr()), at + 8,
+                                                 Int(buf.unsafe_ptr()), length + 1, at + 16, at + 24))
+        text = text_of(buf, Int(words[2]))
+    _ = len(key)
+    answer.fields.append(_mc_scalar(String("kind"), Float64(Int(words[0]))))
+    answer.fields.append(_mc_scalar(String("number"), number[0]))
+    answer.fields.append(_mc_scalar(String("integer"), Float64(Int(words[1]))))
+    answer.fields.append(_mc_scalar(String("handle"), Float64(Int(words[3]))))
+    answer.fields.append(_mc_text_field(String("text"), text))
+
+
+def _mc_framework(r: CaseRecord, fw: Int, keys: List[String], values: List[SchemaValue]) raises -> Member:
+    """Version 2 `framework` (mc_make): a state from another framework's model description
+    (mojolearn_estimator_new_framework: framework, model, mode, the construct values), owned by a Member (its class the
+    core's answer, mojolearn_estimator_class)."""
+    _ = mojolearn_core_abi_version()  # the C handshake (as Member's constructors)
+    var cn = c_named(keys, values)
+    var framework = c_text(r.text(r.get(fw, "framework")))
+    var model = c_text(r.text(r.get(fw, "model")))
+    var mode = c_text(r.text(r.get(fw, "mode")))
+    var out = Array[Int64, 2](fill=Int64(0))
+    var at = Int(out.unsafe_ptr())
+    capi_check(mojolearn_estimator_new_framework(
+        Int(framework.unsafe_ptr()), Int(model.unsafe_ptr()), Int(mode.unsafe_ptr()), cn.n, cn.keys_at(), cn.kinds_at(),
+        cn.numbers_at(), cn.integers_at(), cn.texts_at(), cn.tuples_at(), cn.handles_at(), at, at + 8))
+    _ = len(framework)
+    _ = len(model)
+    _ = len(mode)
+    _ = len(values)  # read through `cn`'s addresses during the call (AGENTS.md part 6)
+    _ = cn.n
+    return Member(family=Int(out[0]), minted=Int(out[1]))
+
+
+def _mc_take_states(mut c: MCase, r: CaseRecord, o: MOut, node: Int):
+    """Version 2 `states` (mc_take_states): each {of, at, as} of a served call's answer taken as a state of the case,
+    owned by a Member (freed at the case's end). A RESULT with a "family" field: handle = of[at], family = family[at];
+    an ESTIMATOR-dtype field without one: handle = of[at]; else of's int64 pairs: family = of[2 at], handle =
+    of[2 at + 1]; the words read exact (mc_word)."""
+    for j in range(r.size(node)):  # small-loop(the states taken)
+        var e = r.at(node, j)
+        var of_name = r.text(r.get(e, "of"))
+        var item = _mc_int(r, r.get(e, "at"))
+        var as_name = r.text(r.get(e, "as"))
+        var family = -1
+        var state = 0
+        var why = String("")
+        try:
+            var f = _mc_out_read(o, of_name)
+            var has_family = False
+            var fam = MField(String(""))
+            try:
+                fam = _mc_out_read(o, String("family"))
+                has_family = True
+            except:
+                has_family = False
+            if has_family and item < len(f.values) and item < len(fam.values):
+                state = Int(_mc_word(f, item))
+                family = Int(_mc_word(fam, item))
+            elif not has_family and f.dtype == MEMBER_ESTIMATOR and item < len(f.values):
+                state = Int(_mc_word(f, item))  # a function's ESTIMATOR output: the handle alone
+            elif not has_family and 2 * item + 1 < len(f.values):
+                family = Int(_mc_word(f, 2 * item))
+                state = Int(_mc_word(f, 2 * item + 1))
+        except err:
+            why = String(err)
+        if why.byte_length() > 0:
+            _mc_fail(c, "states: " + why)
+        elif state == 0:
+            _mc_fail(c, "states: " + of_name + " holds no state at " + String(item))
+        else:
+            var made = Member(family=family, minted=state)
+            c.states.append(made^)
+            _mc_name(c, as_name, 1, len(c.states) - 1)
+
+
+struct MView(Movable):
+    """Version 2: one side of an expectation as a view (mc_view): the selected elements, each one's flat index in the
+    stored output (`bits` reads its stored words), and its rows x cols."""
+
+    var v: List[Float64]
+    var idx: List[Int]
+    var rows: Int
+    var cols: Int
+
+    def __init__(out self):
+        self.v = List[Float64]()
+        self.idx = List[Int]()
+        self.rows = 0
+        self.cols = 1
+
+
+def _mc_apply(mut w: MView, apply: String):
+    """Version 2 `apply` (mc_view_of's transformations): exp log sqrt neg abs (each element), sort_rows (each row
+    ascending), transpose, the reductions sum mean count count_nonzero (one element) and sum_rows argmax_rows (one a
+    row; argmax the first maximum). "" leaves the view as it is."""
+    if apply.byte_length() == 0:
+        return
+    var n = len(w.v)
+    if apply == "exp" or apply == "log" or apply == "sqrt" or apply == "neg" or apply == "abs":
+        for i in range(n):  # small-loop(the view's elements)
+            var a = w.v[i]
+            if apply == "exp":
+                w.v[i] = exp(a)
+            elif apply == "log":
+                w.v[i] = log(a)
+            elif apply == "sqrt":
+                w.v[i] = sqrt(a)
+            elif apply == "neg":
+                w.v[i] = -a
+            else:
+                w.v[i] = abs(a)
+        return
+    if apply == "sort_rows":
+        for i in range(w.rows):  # small-loop(the view's rows)
+            var base = i * w.cols
+            for j in range(1, w.cols):  # an insertion sort of one row (a few elements; no comparator closure)
+                var held = w.v[base + j]
+                var k = j - 1
+                while k >= 0 and w.v[base + k] > held:
+                    w.v[base + k + 1] = w.v[base + k]
+                    k -= 1
+                w.v[base + k + 1] = held
+        return
+    if apply == "transpose":
+        var t = List[Float64](length=max(n, 1), fill=0.0)
+        for i in range(w.rows):  # small-loop(the view's rows)
+            for j in range(w.cols):  # small-loop(one row's elements)
+                t[j * w.rows + i] = w.v[i * w.cols + j]
+        if n == 0:
+            t = List[Float64]()
+        w.v = t^
+        var rows = w.rows
+        w.rows = w.cols
+        w.cols = rows
+        return
+    # the reductions: one element (sum, mean, count, count_nonzero) or one a row (sum_rows, argmax_rows)
+    var per_row = apply == "sum_rows" or apply == "argmax_rows"
+    var m = w.rows if per_row else 1
+    var span = w.cols if per_row else n
+    var out_v = List[Float64](capacity=m)
+    for i in range(m):  # small-loop(the reduced rows)
+        var acc = Float64(0.0)
+        var best = 0
+        for j in range(span):  # small-loop(one row's elements)
+            var p = w.v[i * span + j]
+            if apply == "argmax_rows":
+                if p > w.v[i * span + best]:
+                    best = j
+            elif apply == "count_nonzero":
+                acc += 1.0 if p != 0.0 else 0.0
+            else:
+                acc += p
+        if apply == "argmax_rows":
+            out_v.append(Float64(best))
+        elif apply == "count":
+            out_v.append(Float64(span))
+        elif apply == "mean":
+            out_v.append(acc / Float64(span) if span > 0 else nan[DType.float64]())
+        else:
+            out_v.append(acc)
+    w.v = out_v^
+    w.rows = m
+    w.cols = 1
+
+
+def _mc_view_of(r: CaseRecord, f: MField, x: Int, prefix: String, what: String) raises -> MView:
+    """Version 2 (mc_view_of): field `f` under the expectation's `<prefix>at / row / col / apply` (prefix "" its own
+    output, "ref_" the other side): rows x cols are a rank-2 output's extents, else the first axis and the rest (rank 0
+    / 1: cols 1); `at` flat indices (negative from the end), `row` the r-th slab, `col` element c of every row, both one
+    element. An index outside the output raises naming it."""
+    var w = MView()
+    var n = len(f.values)
+    w.rows = f.shape[0] if (len(f.shape) >= 1 and f.shape[0] > 0) else n
+    w.cols = n // w.rows if w.rows > 0 else 1
+    if w.cols < 1:
+        w.cols = 1
+    w.v = f.values.copy()
+    for i in range(n):  # small-loop(the output's elements, once per expectation)
+        w.idx.append(i)
+    var at_node = r.get(x, prefix + "at")
+    var row_node = r.get(x, prefix + "row")
+    var col_node = r.get(x, prefix + "col")
+    if at_node >= 0 or row_node >= 0 or col_node >= 0:
+        var rr = _mc_int(r, row_node) if row_node >= 0 else 0
+        var cc = _mc_int(r, col_node) if col_node >= 0 else 0
+        if rr < 0:
+            rr += w.rows
+        if cc < 0:
+            cc += w.cols
+        if (row_node >= 0 and (rr < 0 or rr >= w.rows)) or (col_node >= 0 and (cc < 0 or cc >= w.cols)):
+            raise Error(what + ": " + prefix + "row / " + prefix + "col outside its " + String(w.rows) + " x "
+                + String(w.cols))
+        var m = w.rows
+        if at_node >= 0:
+            m = r.size(at_node)
+        elif row_node >= 0 and col_node >= 0:
+            m = 1
+        elif row_node >= 0:
+            m = w.cols
+        var v = List[Float64](capacity=m)
+        var idx = List[Int](capacity=m)
+        for i in range(m):  # small-loop(the selected elements)
+            var flat = i * w.cols + cc
+            if at_node >= 0:
+                flat = _mc_int(r, r.at(at_node, i))
+                if flat < 0:
+                    flat += n
+            elif row_node >= 0 and col_node >= 0:
+                flat = rr * w.cols + cc
+            elif row_node >= 0:
+                flat = rr * w.cols + i
+            if flat < 0 or flat >= n:
+                raise Error(what + ": element " + String(flat) + " is outside its " + String(n))
+            v.append(w.v[flat])
+            idx.append(flat)
+        w.v = v^
+        w.idx = idx^
+        w.rows = m
+        w.cols = 1
+    _mc_apply(w, r.text(r.get(x, prefix + "apply")))
+    return w^
+
+
+def _mc_other_side(c: MCase, r: CaseRecord, x: Int, path: String, what: String) raises -> MView:
+    """Version 2 (mc_other_side): the other side of a relation: the output `path` names, its ref_* view, then
+    ref_scale a and ref_shift b (each element a * g + b, two rounded operations), then ref_plus / ref_minus another
+    output element by element (one element broadcast)."""
+    var g = _mc_read_ref(c, path)
+    var w = _mc_view_of(r, g, x, String("ref_"), what)
+    var e = r.get(x, "ref_scale")
+    if e >= 0:
+        var a = r.number(e)
+        for i in range(len(w.v)):  # small-loop(the side's elements)
+            w.v[i] = a * w.v[i]
+    e = r.get(x, "ref_shift")
+    if e >= 0:
+        var b = r.number(e)
+        for i in range(len(w.v)):  # small-loop(the side's elements)
+            w.v[i] = w.v[i] + b
+    for minus in range(2):  # ref_plus, then ref_minus
+        e = r.get(x, String("ref_minus") if minus == 1 else String("ref_plus"))
+        if e < 0:
+            continue
+        var h = _mc_read_ref(c, r.text(e))
+        if len(h.values) != len(w.v) and len(h.values) != 1:
+            raise Error(what + ": " + r.text(e) + " holds " + String(len(h.values)) + " elements, the other side "
+                + String(len(w.v)))
+        for i in range(len(w.v)):  # small-loop(the side's elements)
+            var d = h.values[0 if len(h.values) == 1 else i]
+            w.v[i] = w.v[i] - d if minus == 1 else w.v[i] + d
+    return w^
+
+
+def _mc_word_known(word: String) -> Bool:
+    """mc_word_known: the version-2 words this runner implements (tools/ops/conformance_cases.py V2_WORDS: every one)."""
+    var known: List[String] = [
+        "ref", "refs", "dict", "array_value", "vector", "construct_lists", "from", "bits", "fill", "reshape",
+        "function", "result", "states", "training_digest", "get_param", "framework", "ctor", "make_only", "at", "row",
+        "col", "apply", "nan", "absent", "count", "partition", "distinct", "not_in", "less_than", "at_most",
+        "ratio_to", "shape_any", "ref_at", "ref_row", "ref_col", "ref_apply", "ref_scale", "ref_shift", "ref_plus",
+        "ref_minus", "case_dir_expect", "or_served", "contains_all", "hex",
+    ]
+    for k in range(len(known)):  # small-loop(the known words)
+        if known[k] == word:
+            return True
+    return False
+
+
 def _mc_refusal_here(mut c: MCase, r: CaseRecord, node: Int) -> Int:
     """mc_refusal_here: the first refusal whose column matches this library's, -1 none."""
     for k in range(r.size(node)):  # small-loop(the refusals: one per column)
@@ -1492,6 +2188,10 @@ def _mc_check_refusal(mut c: MCase, r: CaseRecord, o: MOutcome, e: Int):
         good = o.text.byte_length() > 0 and o.text.find(want) < 0
     elif how == "any":
         good = o.text.byte_length() > 0
+    var also = r.get(e, "also")
+    for k in range(r.size(also)):  # small-loop(version 2 `contains_all`: the list's other phrases are in the words too)
+        if good and o.text.find(r.text(r.at(also, k))) < 0:
+            good = False
     if not good:
         _mc_fail(c, "refused with\n  got:  " + o.text + "\n  want (" + how + "): " + want)
 
@@ -1505,6 +2205,16 @@ def _mc_expect(mut c: MCase, r: CaseRecord, o: MOut, x: Int) raises:
     var tol = r.number(r.get(x, "tolerance"))
     var rtol = r.number(r.get(x, "rtol"))
     var absolute = r.flag(r.get(x, "abs"), False)
+    if r.get(x, "absent") >= 0:
+        # version 2 `absent`: the call answers no output of that name (mc_read_quiet)
+        var answered = True
+        try:
+            _ = _mc_out_read(o, of_name)
+        except:
+            answered = False
+        if answered:
+            _mc_fail(c, what + ": answered, expected absent")
+        return
     var f = MField(String(""))
     try:
         f = _mc_out_read(o, of_name)
@@ -1520,7 +2230,8 @@ def _mc_expect(mut c: MCase, r: CaseRecord, o: MOut, x: Int) raises:
     if r.tag(node) == ord("a"):
         var same = len(f.shape) == r.size(node)
         for k in range(min(len(f.shape), r.size(node))):  # small-loop(the extents)
-            if f.shape[k] != _mc_int(r, r.at(node, k)):
+            var want = _mc_int(r, r.at(node, k))
+            if want >= 0 and f.shape[k] != want:  # (version 2 `shape_any`: -1 any extent)
                 same = False
         if not same:
             var got = String("[")
@@ -1529,7 +2240,7 @@ def _mc_expect(mut c: MCase, r: CaseRecord, o: MOut, x: Int) raises:
             _mc_fail(c, what + ": shape " + got + "] differs from the expected shape")
     node = r.get(x, "text")
     if r.tag(node) == ord("s"):
-        var want = r.text(node)
+        var want = _mc_text(c.dir, r.text(node))  # (version 2 `case_dir_expect`)
         if len(f.texts) == 0 or f.texts[0] != want:
             var got = f.texts[0].copy() if len(f.texts) > 0 else String("(no text)")
             _mc_fail(c, what + ": text\n  got:  " + got + "\n  want: " + want)
@@ -1546,22 +2257,46 @@ def _mc_expect(mut c: MCase, r: CaseRecord, o: MOut, x: Int) raises:
                 joined += "\n"
             joined += f.texts[k]
         for k in range(r.size(node)):  # small-loop(the phrases)
-            var phrase = r.text(r.at(node, k))
+            var phrase = _mc_text(c.dir, r.text(r.at(node, k)))  # (version 2 `case_dir_expect`)
             var has = len(f.texts) > 0 and joined.find(phrase) >= 0
             if has == (neg == 1):
                 var verb = String("holds") if neg == 1 else String("lacks")
                 _mc_fail(c, what + ": the text " + verb + " \"" + phrase + "\"")
+    # every check below reads the expectation's view (version 2: at / row / col, then apply; mc_view_of)
+    var w = MView()
+    try:
+        w = _mc_view_of(r, f, x, String(""), what)
+    except err:
+        _mc_fail(c, String(err))
+        return
+    var n = len(w.v)
     node = r.get(x, "values")
     if r.tag(node) == ord("a"):
-        var n = r.size(node)
-        if len(f.values) != n:
-            _mc_fail(c, what + ": " + String(len(f.values)) + " elements, expected " + String(n))
-        for i in range(min(n, len(f.values))):  # small-loop(the expected values)
+        var count = r.size(node)
+        if n != count:
+            _mc_fail(c, what + ": " + String(n) + " elements, expected " + String(count))
+        for i in range(min(n, count)):  # small-loop(the expected values)
             var want = r.number(r.at(node, i))
-            if not _mc_close(f.values[i], want, tol, rtol, absolute):
-                _mc_fail(c, what + "[" + String(i) + "] = " + String(f.values[i]) + ", expected " + String(want)
+            if not _mc_close(w.v[i], want, tol, rtol, absolute):
+                _mc_fail(c, what + "[" + String(i) + "] = " + String(w.v[i]) + ", expected " + String(want)
                     + " (tolerance " + String(tol) + ", rtol " + String(rtol)
                     + (String(", sign-free") if absolute else String("")) + ")")
+    node = r.get(x, "bits")
+    if r.tag(node) == ord("a"):
+        # version 2 `bits`: the selected elements' stored words (a complex output: its parts)
+        var size = _mc_part_bytes(f.dtype)
+        if n != r.size(node):
+            _mc_fail(c, what + ": " + String(n) + " elements, expected " + String(r.size(node)) + " words")
+        for i in range(min(n, r.size(node))):  # small-loop(the expected words)
+            var word = r.text(r.at(node, i))
+            var good = size >= 1 and size <= 8 and _mc_hex_ok(word, 2 * size) and (w.idx[i] + 1) * size <= len(f.raw)
+            if good:
+                var u = _mc_hex_u64(word)
+                for b in range(size):  # small-loop(one word's bytes)
+                    if f.raw[w.idx[i] * size + b] != ((u >> UInt64(8 * b)) & UInt64(255)).cast[DType.uint8]():
+                        good = False
+            if not good:
+                _mc_fail(c, what + "[" + String(i) + "]: stored word differs from " + word)
     for differ in range(2):  # same_as, then differs_from
         var key = String("same_as")
         if differ == 1:
@@ -1570,71 +2305,155 @@ def _mc_expect(mut c: MCase, r: CaseRecord, o: MOut, x: Int) raises:
         if r.tag(node) != ord("s"):
             continue
         var path = r.text(node)
-        var g = MField(String(""))
-        try:
-            g = _mc_read_ref(c, path)
-        except err:
-            _mc_fail(c, String(err))
-            continue
-        var same = len(g.values) == len(f.values) and g.is_text == f.is_text
-        if same and f.is_text:
-            same = len(g.texts) == len(f.texts)
+        if f.is_text and r.get(x, "ref_apply") < 0 and r.get(x, "at") < 0:
+            # a TEXT output against another: value for value
+            var g = MField(String(""))
+            try:
+                g = _mc_read_ref(c, path)
+            except err:
+                _mc_fail(c, String(err))
+                continue
+            var same = g.is_text and len(g.texts) == len(f.texts)
             for k in range(min(len(g.texts), len(f.texts))):  # small-loop(the texts)
                 if g.texts[k] != f.texts[k]:
                     same = False
-        elif same:
-            var t = Float64(0.0) if differ == 1 else tol
-            var rt = Float64(0.0) if differ == 1 else rtol
-            for k in range(len(f.values)):  # small-loop(the elements)
-                if same and not _mc_close(f.values[k], g.values[k], t, rt, absolute):
-                    same = False
+            if same == (differ == 1):
+                var verb = String("is the same as") if differ == 1 else String("differs from")
+                _mc_fail(c, what + " " + verb + " " + path)
+            continue
+        var other = MView()
+        try:
+            other = _mc_other_side(c, r, x, path, what)
+        except err:
+            _mc_fail(c, String(err))
+            continue
+        var m = len(other.v)
+        var same = m == n or m == 1 or n == 1
+        var t = Float64(0.0) if differ == 1 else tol
+        var rt = Float64(0.0) if differ == 1 else rtol
+        for i in range(max(n, m)):  # small-loop(the elements; a one-element side broadcast)
+            if same and not _mc_close(w.v[0 if n == 1 else i], other.v[0 if m == 1 else i], t, rt, absolute):
+                same = False
         if same == (differ == 1):
             var verb = String("is the same as") if differ == 1 else String("differs from")
             _mc_fail(c, what + " " + verb + " " + path)
+    for which in range(3):  # version 2 relations: less_than (<), at_most (<= + tolerance), ratio_to (got / other = ratio)
+        var rel = String("less_than")
+        if which == 1:
+            rel = String("at_most")
+        elif which == 2:
+            rel = String("ratio_to")
+        node = r.get(x, rel)
+        if r.tag(node) != ord("s"):
+            continue
+        var path = r.text(node)
+        var other = MView()
+        try:
+            other = _mc_other_side(c, r, x, path, what)
+        except err:
+            _mc_fail(c, String(err))
+            continue
+        var m = len(other.v)
+        if m != n and m != 1 and n != 1:
+            _mc_fail(c, what + ": " + String(n) + " elements against " + path + "'s " + String(m))
+            continue
+        var ratio = r.number(r.get(x, "ratio"))
+        for i in range(max(n, m)):  # small-loop(the elements)
+            var a = w.v[0 if n == 1 else i]
+            var b = other.v[0 if m == 1 else i]
+            var good: Bool
+            if which == 0:
+                good = a < b
+            elif which == 1:
+                good = a <= b + tol
+            else:
+                good = abs(a / b - ratio) <= tol + rtol * abs(ratio)
+            if not good:
+                _mc_fail(c, what + "[" + String(i) + "] = " + String(a) + " is not " + rel + " " + path + " ("
+                    + String(b) + ")")
+                break
     if r.tag(r.get(x, "finite")) == ord("t"):
-        for i in range(len(f.values)):  # small-loop(the elements)
-            var v = f.values[i]
+        for i in range(n):  # small-loop(the elements)
+            var v = w.v[i]
             if v != v or v == inf[DType.float64]() or v == -inf[DType.float64]():
                 _mc_fail(c, what + "[" + String(i) + "] = " + String(v) + " is not finite")
                 break
+    if r.tag(r.get(x, "nan")) == ord("t"):
+        # version 2 `nan`: every selected element is NaN
+        for i in range(n):  # small-loop(the elements)
+            if w.v[i] == w.v[i]:
+                _mc_fail(c, what + "[" + String(i) + "] = " + String(w.v[i]) + " is not NaN")
+                break
+    node = r.get(x, "count")
+    if node >= 0 and n != _mc_int(r, node):
+        # version 2 `count`: the selected element count
+        _mc_fail(c, what + ": " + String(n) + " elements, expected " + String(_mc_int(r, node)))
+    if r.tag(r.get(x, "distinct")) == ord("t"):
+        # version 2 `distinct`: no two selected elements are equal
+        var dup = -1
+        for i in range(n):  # small-loop(the elements)
+            for j in range(i + 1, n):  # small-loop(the later elements)
+                if dup < 0 and w.v[i] == w.v[j]:
+                    dup = i
+        if dup >= 0:
+            _mc_fail(c, what + "[" + String(dup) + "] = " + String(w.v[dup]) + ": not distinct")
+    node = r.get(x, "partition")
+    if r.tag(node) == ord("a"):
+        # version 2 `partition`: the same grouping as the labels (equal here iff equal there: labels up to renaming)
+        if n != r.size(node):
+            _mc_fail(c, what + ": " + String(n) + " elements, the partition " + String(r.size(node)))
+        else:
+            var labels = List[Float64](capacity=n)
+            for i in range(n):  # small-loop(the labels)
+                labels.append(r.number(r.at(node, i)))
+            var bad = -1
+            for a in range(n):  # small-loop(the elements)
+                for b in range(a + 1, n):  # small-loop(the later elements)
+                    if bad < 0 and (w.v[a] == w.v[b]) != (labels[a] == labels[b]):
+                        bad = a
+            if bad >= 0:
+                _mc_fail(c, what + ": element " + String(bad) + " is grouped otherwise than the partition")
     node = r.get(x, "range")
     if r.tag(node) == ord("a"):
         var lo = r.number(r.at(node, 0))
         var hi = r.number(r.at(node, 1))
-        for i in range(len(f.values)):  # small-loop(the elements)
-            if not (f.values[i] >= lo and f.values[i] <= hi):
-                _mc_fail(c, what + "[" + String(i) + "] = " + String(f.values[i]) + " is outside [" + String(lo) + ", "
+        for i in range(n):  # small-loop(the elements)
+            if not (w.v[i] >= lo and w.v[i] <= hi):
+                _mc_fail(c, what + "[" + String(i) + "] = " + String(w.v[i]) + " is outside [" + String(lo) + ", "
                     + String(hi) + "]")
                 break
     node = r.get(x, "rows_sum")
     if node >= 0 and r.tag(node) != ord("n"):
         var want = r.number(node)
-        var rows = f.shape[0] if len(f.shape) == 2 else 1
-        var cols = len(f.values) // rows if rows > 0 and len(f.values) > 0 else 0
+        var rows = f.shape[0] if (len(f.shape) == 2 and n == len(f.values)) else 1
+        var cols = n // rows if rows > 0 and n > 0 else 0
         for i in range(rows):  # small-loop(the rows)
             var total = Float64(0.0)
             for j in range(cols):  # small-loop(one row's elements)
-                total += f.values[i * cols + j]
+                total += w.v[i * cols + j]
             if not (abs(total - want) <= tol + rtol * abs(want)):
                 _mc_fail(c, what + " row " + String(i) + " sums to " + String(total) + ", expected " + String(want)
                     + " (tolerance " + String(tol) + ", rtol " + String(rtol) + ")")
     node = r.get(x, "monotone")
     if r.tag(node) == ord("s"):
         var up = r.text(node) == "up"
-        for i in range(1, len(f.values)):  # small-loop(the elements)
-            var bad = f.values[i] < f.values[i - 1] if up else f.values[i] > f.values[i - 1]
+        for i in range(1, n):  # small-loop(the elements)
+            var bad = w.v[i] < w.v[i - 1] if up else w.v[i] > w.v[i - 1]
             if bad:
                 _mc_fail(c, what + " is not monotone " + r.text(node) + " at " + String(i))
                 break
-    node = r.get(x, "in_set")
-    if r.tag(node) == ord("a"):
-        for i in range(len(f.values)):  # small-loop(the elements)
+    for negate in range(2):  # in_set: every element is one of these; not_in (version 2): none is
+        node = r.get(x, String("not_in") if negate == 1 else String("in_set"))
+        if r.tag(node) != ord("a"):
+            continue
+        for i in range(n):  # small-loop(the elements)
             var found = False
             for k in range(r.size(node)):  # small-loop(the set)
-                if not found and _mc_close(f.values[i], r.number(r.at(node, k)), tol, rtol, absolute):
+                if not found and _mc_close(w.v[i], r.number(r.at(node, k)), tol, rtol, absolute):
                     found = True
-            if not found:
-                _mc_fail(c, what + "[" + String(i) + "] = " + String(f.values[i]) + " is in none of the expected values")
+            if found == (negate == 1):
+                var verdict = String("one of") if negate == 1 else String("in none of")
+                _mc_fail(c, what + "[" + String(i) + "] = " + String(w.v[i]) + " is " + verdict + " the expected values")
                 break
 
 
@@ -1646,12 +2465,35 @@ def _mc_call(mut c: MCase, r: CaseRecord, call: Int) raises:
     var as_name = r.text(r.get(call, "as"))
     c.op = op.copy()
     var k = _mc_state(c, on_name)
-    if op != "make" and op != "load" and k < 0:
+    if op != "make" and op != "load" and op != "function" and k < 0:
         _mc_fail(c, "on " + on_name + ": no such state (refused, or never made)")
         return
     var o = MOutcome(MC_OK)
     if op == "method":
         o = _mc_method(c, r, call, k, name)
+    elif op == "function":
+        o = _mc_function(c, r, call, name)  # version 2
+    elif op == "result":
+        # version 2: the RESULT of a handle-valued attribute (mojolearn_estimator_result, Member.attribute_result)
+        try:
+            var answered = c.states[k].attribute_result(name)
+            o.has_out = True
+            _mc_take(o.answer, answered)
+        except err:
+            o = _mc_error(c, String(err))
+    elif op == "training_digest":
+        try:
+            var d = c.states[k].training_digest()  # version 2 (mojolearn_member_training_digest)
+            o.has_out = True
+            o.answer.fields.append(_mc_text_field(String("digest"), d))
+        except err:
+            o = _mc_error(c, String(err))
+    elif op == "get_param":
+        try:
+            _mc_get_param(c.states[k].handle, name, o.answer)  # version 2
+            o.has_out = True
+        except err:
+            o = _mc_error(c, String(err))
     elif op == "attribute":
         try:
             # mc_attribute_field: the attribute AS STORED (its dtype word, lane mojo-fix: Member.attribute_stored), its
@@ -1711,9 +2553,16 @@ def _mc_call(mut c: MCase, r: CaseRecord, call: Int) raises:
         except err:
             _mc_fail(c, String(err))
             return
+        var fw = r.get(call, "framework")
         try:
-            var made = Member(name, keys^, values^)
-            c.states.append(made^)
+            if r.tag(fw) == ord("o"):
+                # version 2 `framework` (mojolearn_estimator_new_framework; the class is the core's answer)
+                var made = _mc_framework(r, fw, keys, values)
+                c.states.append(made^)
+            else:
+                # (version 2 `ctor`: a named constructor's class is the core's answer, Member reads it)
+                var made = Member(name, keys.copy(), values.copy())
+                c.states.append(made^)
             o.state = len(c.states) - 1
         except err:
             o = _mc_error(c, String(err))
@@ -1742,6 +2591,8 @@ def _mc_call(mut c: MCase, r: CaseRecord, call: Int) raises:
     if o.status == MC_BROKEN:
         return
     var refusal = _mc_refusal_here(c, r, r.get(call, "refusal"))
+    if refusal >= 0 and o.status == MC_OK and r.flag(r.get(refusal, "or_served"), False):
+        refusal = -1  # version 2 `or_served`: served, so its expectations are checked (mc_or_served)
     if refusal >= 0:
         _mc_check_refusal(c, r, o, refusal)
     elif o.status == MC_REFUSED:
@@ -1750,6 +2601,9 @@ def _mc_call(mut c: MCase, r: CaseRecord, call: Int) raises:
         var expects = r.get(call, "expect")
         for j in range(r.size(expects)):  # small-loop(the call's expectations)
             _mc_expect(c, r, o.answer, r.at(expects, j))
+        var taken = r.get(call, "states")
+        if r.tag(taken) == ord("a"):
+            _mc_take_states(c, r, o.answer, taken)  # version 2 (mc_take_states)
     if o.status == MC_OK:
         if o.state >= 0:
             _mc_name(c, as_name, 1, o.state)
@@ -1781,6 +2635,8 @@ def _mc_make_self(mut c: MCase, r: CaseRecord) raises -> Bool:
     if o.status == MC_BROKEN:
         return False
     var refusal = _mc_refusal_here(c, r, r.get(0, "refusal"))
+    if refusal >= 0 and o.status == MC_OK and r.flag(r.get(refusal, "or_served"), False):
+        refusal = -1  # version 2 `or_served`: made, so the case's calls run
     if refusal >= 0:
         _mc_check_refusal(c, r, o, refusal)
         return False
@@ -1803,12 +2659,27 @@ def replay_member(r: CaseRecord) raises -> Int:
     if here == 0:
         print("SKIP member case " + c.lane + "." + c.name + ": another column")
         return 0
+    # version 2 (mc_word_known): every word the case uses must be one this runner implements (a partly updated runner
+    # never passes a case by ignoring a key)
+    var words = r.get(0, "words")
+    for k in range(r.size(words)):  # small-loop(the case's version-2 words)
+        var word = r.text(r.at(words, k))
+        if not _mc_word_known(word):
+            _mc_fail(c, "a word this runner does not implement: " + word)
+            return -1
     try:
         var files = r.get(0, "files")
         for k in range(r.size(files)):  # small-loop(the case's files)
             var entry = r.at(files, k)
-            with open(c.dir + "/" + r.text(r.get(entry, "name")), "w") as fh:
-                fh.write(r.text(r.get(entry, "text")))
+            var hex_node = r.get(entry, "hex")
+            if hex_node >= 0:
+                var bytes = _mc_hex_bytes(r.text(hex_node))  # version 2 `hex`: the file's bytes
+                with open(c.dir + "/" + r.text(r.get(entry, "name")), "w") as fh:
+                    fh.write_bytes(Span(bytes))
+                _ = len(bytes)
+            else:
+                with open(c.dir + "/" + r.text(r.get(entry, "name")), "w") as fh:
+                    fh.write(r.text(r.get(entry, "text")))
     except err:
         _mc_fail(c, "the case's files could not be written: " + String(err))
     if c.fails == 0:

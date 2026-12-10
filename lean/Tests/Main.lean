@@ -621,10 +621,21 @@ def testSplit (s : J) : IO Unit := do
 No per-case code: each record is read by this one fixed interpreter (docs/plans/CONFORMANCE_MEMBER_CASES.md). Every
 expectation word the C implements is implemented with its meaning; what Lean cannot read is reported SKIPPED with the
 case's name (never passed silently):
-  - `dtype` of a rank-0 answer: the adapter answers a rank-0 output as a Lean number (Value.int / .float), its stored
-    dtype is not kept (the check is skipped, the case's other checks run);
-  - a fit whose record states a positive `classes` word: the Lean fit passes its own word (MOJOLEARN_CLASSES_GIVEN)
-    and takes no classes argument (the rest of the case is skipped).
+  - `dtype` (and `bits`) of a rank-0 answer: the adapter answers a rank-0 output as a Lean number (Value.int /
+    .float), its stored dtype and words are not kept (the check is skipped, the case's other checks run);
+  - `framework` (a make through mojolearn_estimator_new_framework): the Lean adapter has no entry for it (the rest of
+    the case is skipped; FOR the Lean adapter lane in mrun2-g3-RESULT.md).
+(Lane mrun2-g3: a fit's positive `classes` word is passed as the C `classes` word, `Estimator.call (classes := n)`;
+the former skip of it is gone, thin8-g3 closed the adapter gap.)
+VERSION 2 (lane mrun2-g3; the form's section 8, the C reference's version-2 functions named beside each piece below):
+a case lists the version-2 words it uses (`words`) and this runner FAILS a case naming a word it does not implement
+(mc_word_known); calls may be a public function (mc_function), a handle attribute's RESULT, the training digest, a
+get_param, a framework make; the answer's state outputs are taken as states (mc_take_states); values and construct
+values name states (ref, refs), dicts, arrays and earlier outputs (from); arrays come as IEEE words (bits), a fill rule
+(mc_fill_bytes) or a reshape; an expectation selects (at / row / col), transforms (apply) and relates to another
+output's view (mc_view_of, mc_other_side); a refusal may let the call be served (or_served) and name several phrases
+(contains_all); a case file may be bytes (hex). An output's `positions` mark (core8) asks a 1-based language to shift
+its expected values (values, in_set, not_in, partition); Lean's index base is 0, so the mark shifts nothing here.
 A failure prints `FAIL member case <lane>.<name> call <k> (<op>): ...`; the case counts failed. Serial by nature within a
 case (its calls are one walk of one state); the cases themselves are sharded like every other record (`--shard`). -/
 
@@ -720,13 +731,116 @@ def mcElement (b : ByteArray) (dt : DType) (i : Nat) : Float :=
   | .bf16 => (Float32.ofBits ((mcReadLE b (2 * i) 2) <<< 16).toUInt32).toFloat
   | .text => 0.0 / 0.0
 
+/-- mc_element_bytes for one stored PART: a complex dtype's part (its re or im), any other dtype's element. -/
+def mcPartBytes (dt : DType) : Nat :=
+  match dt with
+  | .c64 => 4
+  | .c128 => 8
+  | d => d.size
+
+/-- mc_hex_digit -/
+def mcHexDigit? (ch : Char) : Option Nat :=
+  if ch.isDigit then some (ch.toNat - '0'.toNat)
+  else if 'a' ≤ ch && ch ≤ 'f' then some (ch.toNat - 'a'.toNat + 10)
+  else if 'A' ≤ ch && ch ≤ 'F' then some (ch.toNat - 'A'.toNat + 10)
+  else Option.none
+
+/-- One version-2 `bits` word (mc_bits_bytes): `digits` hexadecimal digits, most significant first, as its value; none
+for a word of another length or a character that is no digit. -/
+def mcHexWord? (w : String) (digits : Nat) : Option Nat :=
+  if w.length != digits || digits == 0 then Option.none
+  else w.toList.foldlM (fun acc ch => (mcHexDigit? ch).map fun d => acc * 16 + d) 0
+
+/-- Version 2 `hex` (mc_files): a case file's bytes from its hexadecimal digits, two a byte. -/
+def mcHexBytes (s : String) : ByteArray := Id.run do
+  let cs := s.toList.toArray
+  let mut b := ByteArray.empty
+  for k in [0:cs.size / 2] do
+    b := b.push (hexVal cs[2 * k]! * 16 + hexVal cs[2 * k + 1]!).toUInt8
+  return b
+
+/-- mc_store: one element (a complex dtype's part) of `dt` from `d` (a float dtype) or `w` (an integer dtype; BF16 its
+bits), little-endian. -/
+def mcStore (dt : DType) (d : Float) (w : Int) : ByteArray :=
+  match dt with
+  | .f32 | .c64 => mcLE (Int.ofNat d.toFloat32.toBits.toNat) 4
+  | .f64 | .c128 => mcLE (Int.ofNat d.toBits.toNat) 8
+  | .i32 | .u32 => mcLE w 4
+  | .i64 => mcLE w 8
+  | .bf16 => mcLE w 2
+  | _ => mcLE w 1
+
+/-- Version 2 `bits` (mc_bits_bytes): each word into its part's little-endian bytes (the host order the library reads);
+an error naming the array for a word of the wrong length or a character that is no hexadecimal digit. -/
+def mcBitsBytes (key : String) (words : Array J) (part : Nat) : Except String ByteArray := do
+  let mut b := ByteArray.empty
+  for w in words do
+    let some u := mcHexWord? w.text (2 * part)
+      | throw s!"array {key}: its bits word {w.text} is not {2 * part} hexadecimal digits"
+    b := b ++ mcLE (Int.ofNat u) part
+  return b
+
+/-- Version 2 `fill` (mc_fill_bytes; docs/plans/CONFORMANCE_MEMBER_CASES.md 8.2): `n` elements of `dt` generated by
+the record's rule. Every operation is its own `let` (rounded on its own: no fused multiply-add), so every language
+makes the same words. -/
+def mcFillBytes (key : String) (fill : J) (dt : DType) (n : Nat) : Except String ByteArray := do
+  let rule := (fill.get "rule").text
+  let num (k : String) : Float := ((fill.get k).number?).getD 0.0
+  let start := num "start"
+  let step := num "step"
+  let stop := num "stop"
+  let lo := num "lo"
+  let hi := num "hi"
+  let vals := (fill.get "values").items.filterMap J.number?
+  let times := (fill.get "times").nat
+  let real := dt == .f32 || dt == .f64
+  let span0 := stop - start
+  let d := if rule == "linspace" && n > 1 then span0 / Float.ofNat (n - 1) else 0.0
+  let mut x : Nat := (fill.get "seed").nat
+  let mut b := ByteArray.empty
+  for i in [0:n] do
+    let mut v : Float := 0.0
+    let mut w : Int := 0
+    let mut exact := false
+    if rule == "arange" then
+      let p := Float.ofNat i * step
+      v := start + p
+    else if rule == "linspace" then
+      let p := Float.ofNat i * d
+      v := if i == n - 1 && n > 1 then stop else start + p
+    else if rule == "lcg" then
+      x := (48271 * x) % 2147483647
+      if real then
+        let u := Float.ofNat x / 2147483647.0
+        let span := hi - lo
+        let p := span * u
+        v := lo + p
+      else
+        let ilo := lo.toInt64.toInt
+        let ihi := hi.toInt64.toInt
+        w := ilo + Int.ofNat x % (ihi - ilo + 1)
+        v := Float.ofInt w
+        exact := true
+    else if rule == "tile" && vals.size > 0 then
+      v := vals[i % vals.size]!
+    else if rule == "repeat" && vals.size > 0 && times > 0 then
+      v := vals[(i / times) % vals.size]!
+    else
+      throw s!"array {key}: a fill rule this runner does not know ({rule})"
+    unless exact do w := v.toInt64.toInt
+    b := b ++ mcStore dt v w
+  return b
+
 /-- One output read as data (mc_field): its dtype word ("" a rank-0 number answer: the adapter keeps no stored dtype for
-it; "NONE" none), extents, elements as Float (a complex dtype's parts), and its texts (a TEXT output). -/
+it; "NONE" none), extents, elements as Float (a complex dtype's parts), its texts (a TEXT output), and (version 2) its
+stored bytes and the bytes of one stored part (0: not kept, a rank-0 number answer), which `bits` reads. -/
 structure MField where
   dtype : String := ""
   shape : Array Nat := #[]
   values : Array Float := #[]
   texts : Option (Array String) := Option.none
+  raw : ByteArray := ByteArray.empty
+  part : Nat := 0
   deriving Inhabited
 
 /-- mc_result_field / mc_attribute_field / mc_element: an answer Value as an MField. -/
@@ -738,8 +852,11 @@ def mcField (v : Value) : Except String MField :=
   | .bool b => .ok { values := #[if b then 1.0 else 0.0] }
   | .text s => .ok { dtype := "TEXT", texts := some #[s] }
   | .texts ts => .ok { dtype := "TEXT", shape := #[ts.size], texts := some ts }
-  | .numbers f => .ok { dtype := "F64", shape := #[f.size], values := f.data }
-  | .integers xs => .ok { dtype := "I64", shape := #[xs.size], values := xs.map fun x => Float.ofInt x.toInt }
+  | .numbers f => .ok { dtype := "F64", shape := #[f.size], values := f.data,
+                        raw := f.data.foldl (fun b x => b ++ mcLE (Int.ofNat x.toBits.toNat) 8) ByteArray.empty,
+                        part := 8 }
+  | .integers xs => .ok { dtype := "I64", shape := #[xs.size], values := xs.map fun x => Float.ofInt x.toInt,
+                          raw := xs.foldl (fun b x => b ++ mcLE x.toInt 8) ByteArray.empty, part := 8 }
   | .array a =>
     if a.isSparse then .error "a sparse answer (a member case reads dense outputs)"
     else if a.dtype == DType.text then .ok { dtype := "TEXT", shape := a.shape, texts := a.strings? }
@@ -747,7 +864,10 @@ def mcField (v : Value) : Except String MField :=
       let b := a.bytes
       let parts := if a.dtype == DType.c64 || a.dtype == DType.c128 then 2 else 1
       .ok { dtype := a.dtype.name, shape := a.shape,
-            values := (Array.range (a.size * parts)).map (mcElement b a.dtype) }
+            values := (Array.range (a.size * parts)).map (mcElement b a.dtype), raw := b,
+            part := mcPartBytes a.dtype }
+  -- (version 2: a state output the adapter adopted, read as its handle, as C reads an ESTIMATOR field's words)
+  | .estimator e => .ok { values := #[Float.ofInt (Runtime.stateHandle e).toInt] }
   | other => .error s!"an answer this runner reads no elements of: {other}"
 
 /-- mc_close: NaN matches NaN; tolerance = rtol = 0: the same float64 bits; an infinite want exactly; else
@@ -870,8 +990,61 @@ def mcReadRef (c : MCase) (ref : String) : IO (Except String Value) := do
   | Option.none => return .error s!"{ref}: no earlier result {head} (refused, or never made)"
   | some s => return (mcRead s field).mapError fun why => s!"{ref}: {why}"
 
-/-- mc_values: a call's values (normalized: key, kind, number, integer, text, tuple, texts, integers, ref) as keywords;
-a ref is the state made earlier. -/
+/-- The state named `name` (a `$k` the case made), none when it names no state. -/
+def mcState (c : MCase) (name : String) : IO (Option Estimator) := do
+  match ← mcSlot c name with
+  | some (.state e) => return some e
+  | _ => return Option.none
+
+/-- mc_word: an answer's elements as exact int64 words (a handle, a family, a tensor id: never through a float when the
+answer holds integers). -/
+def mcWords (v : Value) : Array Int64 :=
+  match v with
+  | .int i => #[i]
+  | .float f => #[f.toInt64]
+  | .bool b => #[if b then 1 else 0]
+  | .integers xs => xs
+  | .numbers f => f.data.map Float.toInt64
+  | .array a =>
+    if a.dtype == DType.f32 || a.dtype == DType.f64 then (Array.range a.size).map fun i => (a.getFloat i.toUSize).toInt64
+    else (Array.range a.size).map fun i => a.getInt i.toUSize
+  | .estimator e => #[Runtime.stateHandle e]
+  | _ => #[]
+
+/-- Version 2 `refs` (mc_ref_handles, mc_joined): an estimator list's members ("drop" / "passthrough": scikit-learn's
+words, the adapter's `Nested.drop` / `.passthrough`, MOJOLEARN_HANDLE_DROP / _PASSTHROUGH) and its names ([]: a plain
+list), as the adapter's one estimator-list value. -/
+def mcRefs (c : MCase) (what : String) (refs names : J) : IO (Except String Value) := do
+  let mut items : Array Nested := #[]
+  for r in refs.items do
+    match r.text with
+    | "drop" => items := items.push .drop
+    | "passthrough" => items := items.push .passthrough
+    | ref =>
+      match ← mcState c ref with
+      | some e => items := items.push (.model e)
+      | Option.none => return .error s!"{what}: refs: {ref} is no state of this case"
+  return .ok (.estimators (names.items.map J.text) items)
+
+/-- Version 2 `dict` (mc_value_dict): a dict value as the adapter's map (the C file lays it out as MOJOLEARN_VALUE_DICT:
+text keys joined, a text value after the record separator; numeric keys as numbers). A dict_texts item that is not
+empty is a text value, every other value its number. -/
+def mcDict (v : J) : Value :=
+  let keys := (v.get "dict_keys").items.map J.text
+  let nums := (v.get "dict_numbers").items.map fun j => (j.number?).getD (0.0 / 0.0)
+  let texts := (v.get "dict_texts").items.map J.text
+  let numeric := (v.get "numeric_keys").isTrue
+  .map ((Array.range keys.size).map fun i =>
+    let k : Value := if numeric then .float ((numberWord keys[i]!).getD 0.0) else .text keys[i]!
+    let t := texts[i]?.getD ""
+    let x : Value := if t.isEmpty then .float (nums[i]?.getD (0.0 / 0.0)) else .text t
+    (k, x))
+
+/-- mc_values (mc_values_h): a call's values (normalized: key, kind, number, integer, text, tuple, texts, integers, ref)
+as keywords; a ref is the state made earlier. Version 2: kind "estimators" (refs), "dict", "array" (array_value:
+MOJOLEARN_VALUE_ARRAY, `cols` 0 a vector), and `from` (an earlier output read as a value: int / float its first
+element, integers its elements as exact int64, tensors the ids; the adapter sends a tensor list as the core's INTEGERS
+form, which the core decodes as it decodes TENSORS: mojo_api/member.mojo `named_tensors`). -/
 def mcValues (c : MCase) (list : J) : IO (Except String Kwargs) := do
   let mut out : Kwargs := #[]
   for v in list.items do
@@ -880,6 +1053,29 @@ def mcValues (c : MCase) (list : J) : IO (Except String Kwargs) := do
     let num := ((v.get "number").number?).getD 0.0
     let int := mcInt (v.get "integer")
     let ref := (v.get "ref").text
+    if let .str src := v.get "from" then
+      match ← mcReadRef c src with
+      | .error why => return .error s!"value {key}: {why}"
+      | .ok got =>
+        let words := mcWords got
+        let firsts := match mcField got with
+          | .ok f => f.values
+          | .error _ => #[]
+        match kind with
+        | "int" =>
+          let some w := words[0]? | return .error s!"value {key}: {src} holds no element"
+          out := out.push (key, .int w)
+        | "float" =>
+          let some f := firsts[0]? | return .error s!"value {key}: {src} holds no element"
+          out := out.push (key, .float f)
+        | "integers" | "tensors" => out := out.push (key, .integers words)
+        | k => return .error s!"value {key}: a from value of kind {k} this runner does not know"
+      continue
+    if kind == "estimators" then
+      match ← mcRefs c s!"value {key}" (v.get "refs") (v.get "names") with
+      | .ok x => out := out.push (key, x)
+      | .error why => return .error why
+      continue
     let slot ← if kind == "estimator" then mcSlot c ref else pure Option.none
     let val : Except String Value := match kind, slot with
       | "int", _ => .ok (.int (Int64.ofInt int))
@@ -892,32 +1088,59 @@ def mcValues (c : MCase) (list : J) : IO (Except String Kwargs) := do
       | "texts", _ => .ok (.texts ((v.get "texts").items.map fun x => mcText c.dir x.text))
       | "estimator", some (.state e) => .ok (.estimator e)
       | "estimator", _ => .error s!"value {key}: {ref} is no state of this case"
+      | "dict", _ => .ok (mcDict v)
+      | "array", _ =>
+        let xs := (v.get "tuple").items.filterMap J.number?
+        let cols := (v.get "cols").nat
+        if cols == 0 then .ok (.array (NDArray.vector xs))
+        else .ok (.array (NDArray.ofFloatArray ⟨xs⟩ #[xs.size / cols, cols]))
       | k, _ => .error s!"a value of kind {k} this runner does not know"
     match val with
     | .ok x => out := out.push (key, x)
     | .error why => return .error why
   return .ok out
 
-/-- cr_construct_values: construct values in the E records' form ({param, kind, value, cols}). -/
-def mcConstruct (dir : String) (list : J) : Except String Kwargs :=
-  list.items.foldlM (init := #[]) fun acc c => do
-    let v := c.get "value"
-    let x : Value ← match (c.get "kind").text with
+/-- cr_construct_values (mc_construct): construct values in the E records' form ({param, kind, value, cols}). Version 2:
+kind "estimator" (ref: the state's own object, the C make's new_with_handles), "estimators" (refs, names), "dict",
+"integers" / "texts" (construct_lists) and a 1-D "array" (vector: cols 0, `value` the flat list). -/
+def mcConstruct (c : MCase) (list : J) : IO (Except String Kwargs) := do
+  let mut out : Kwargs := #[]
+  for e in list.items do
+    let param := (e.get "param").text
+    let v := e.get "value"
+    let x : Value ← match (e.get "kind").text with
       | "int" => pure (.int (Int64.ofInt (mcInt v)))
       | "float" =>
         match v.number? with
         | some f => pure (.float f)
-        | Option.none => throw s!"construct value {(c.get "param").text} is no number"
+        | Option.none => return .error s!"construct value {param} is no number"
       | "bool" => pure (.bool v.isTrue)
-      | "str" => pure (.text (mcText dir v.text))
+      | "str" => pure (.text (mcText c.dir v.text))
       | "None" => pure .none
       | "numbers" => pure (.numbers ⟨v.items.filterMap J.number?⟩)
       | "array" =>
-        let rows := v.items
-        let flat := rows.foldl (fun a r => a ++ r.items.filterMap J.number?) #[]
-        pure (.array (NDArray.ofFloatArray ⟨flat⟩ #[rows.size, (c.get "cols").nat]))
-      | k => throw s!"a construct value of kind {k} this runner does not know"
-    return acc.push ((c.get "param").text, x)
+        let cols := (e.get "cols").nat
+        if cols == 0 then
+          pure (.array (NDArray.vector (v.items.filterMap J.number?)))
+        else
+          let rows := v.items
+          let flat := rows.foldl (fun a r => a ++ r.items.filterMap J.number?) #[]
+          pure (.array (NDArray.ofFloatArray ⟨flat⟩ #[rows.size, cols]))
+      | "dict" => pure (mcDict e)
+      | "integers" => pure (.integers (v.items.map fun i => Int64.ofInt (mcInt i)))
+      | "texts" => pure (.texts (v.items.map fun t => mcText c.dir t.text))
+      | "estimator" =>
+        let ref := (e.get "ref").text
+        match ← mcState c ref with
+        | some m => pure (.estimator m)
+        | Option.none => return .error s!"construct {param}: {ref} is no state of this case"
+      | "estimators" =>
+        match ← mcRefs c s!"construct {param}" (e.get "refs") (e.get "names") with
+        | .ok x => pure x
+        | .error why => return .error why
+      | k => return .error s!"a construct value of kind {k} this runner does not know"
+    out := out.push (param, x)
+  return .ok out
 
 /-- mc_arrays: one literal input array (normalized: key, dtype, shape, data) in its dtype (BF16 data are bits; C64 /
 C128 data are (re, im) parts; TEXT the texts). -/
@@ -954,44 +1177,117 @@ def mcTry (c : MCase) (act : IO (Option MSlot)) : IO MOutcome := do
   | .ok s => return .ok s
   | .error e => mcError c (toString e)
 
+/-- mc_arrays: one input array of a call. A literal one (`mcArray`); version 2 `bits` (mc_bits_bytes: its parts' words)
+and `fill` (mc_fill_bytes) in its dtype and shape; a ref "$k.field" is that output in its own dtype and shape, and with
+a `shape` (version 2 `reshape`) the same elements under that shape. -/
+def mcArrayOf (c : MCase) (a : J) : IO (Except String NDArray) := do
+  let key := (a.get "key").text
+  let ref := (a.get "ref").text
+  let shape := (a.get "shape").items.map J.nat
+  if !ref.isEmpty then
+    let refRead ← mcReadRef c ref
+    let got : Except String NDArray := match refRead with
+      | .ok (.array nd) => .ok nd
+      | .ok (.numbers f) => .ok (NDArray.ofFloatArray f)
+      | .ok (.integers xs) => .ok (NDArray.ofBytes (xs.foldl (fun b i => b ++ mcLE i.toInt 8) ByteArray.empty) .i64
+                                    #[xs.size])
+      | .ok (.texts ts) => NDArray.ofStrings ts
+      | .ok (.float f) => .ok (NDArray.ofFloatArray ⟨#[f]⟩ #[])
+      | .ok (.int i) => .ok (NDArray.ofBytes (mcLE i.toInt 8) .i64 #[])
+      | .ok other => .error s!"array {key}: {ref} is no array ({other})"
+      | .error why => .error why
+    match got with
+    | .error why => return .error why
+    | .ok nd =>
+      if shape.isEmpty then return .ok nd
+      let count := shape.foldl (· * ·) 1
+      if count != nd.size then
+        return .error s!"array {key}: {ref} holds {nd.size} elements, the reshape asks {count}"
+      return .ok { nd with shape := shape }
+  let bits := a.get "bits"
+  let fill := a.get "fill"
+  if bits.isNull && fill.isNull then return mcArray a
+  let word := (a.get "dtype").text
+  let some dt := mcDType? word | return .error s!"array {key}: a dtype this runner does not know ({word})"
+  let parts := if dt == DType.c64 || dt == DType.c128 then 2 else 1
+  let n := shape.foldl (· * ·) 1 * parts
+  let bytes := if bits.isNull then mcFillBytes key fill dt n else mcBitsBytes key bits.items (mcPartBytes dt)
+  return bytes.map fun b => NDArray.ofBytes b dt shape
+
 /-- mc_method: X / y / sample_weight to the call's descriptors, the method's declared arrays to its block (every input
 array kept to the case's end); a call with block arrays answers every output (`Estimator.callArrays`), any other is
-`Estimator.call`. -/
+`Estimator.call` with the record's `classes` word (lane mrun2-g3, thin8-g3's `classes` argument: a positive word is
+the C form's count of class codes; 0 and the default CLASSES_LABELS -1 mean `y` as given, the core encodes it). -/
 def mcMethod (c : MCase) (e : Estimator) (name : String) (call : J) : IO MOutcome := do
   let some kw ← mcOrFail c (← mcValues c (call.get "values")) | return .broken
   let classes := mcInt (call.get "classes")
-  if classes > 0 then
-    mcSkip c s!"{name}: the fit's classes word {classes}: the Lean fit passes its own word and takes no classes argument (the rest of the case is skipped)"
-    c.stop.set true
-    return .broken
   let mut x : Option NDArray := Option.none
   let mut y : Option NDArray := Option.none
   let mut w : Option NDArray := Option.none
   let mut block : Array (String × NDArray) := #[]
   for a in (call.get "arrays").items do
     let key := (a.get "key").text
-    let ref := (a.get "ref").text
-    let made : Except String NDArray ← if ref.isEmpty then pure (mcArray a) else do
-      match ← mcReadRef c ref with
-      | .ok (.array nd) => pure (.ok nd)
-      | .ok (.numbers f) => pure (.ok (NDArray.ofFloatArray f))
-      | .ok other => pure (.error s!"array {key}: {ref} is no array ({other})")
-      | .error why => pure (.error why)
-    let some nd ← mcOrFail c made | return .broken
+    let some nd ← mcOrFail c (← mcArrayOf c a) | return .broken
     c.keep.modify (·.push nd)
     match (a.get "to").text with
     | "x" => x := some nd
     | "y" => y := some nd
     | "weights" => w := some nd
     | _ => block := block.push (key, nd)
-  let act : IO Value := if block.isEmpty then e.call name x y w kw else e.callArrays name x y w kw block
+  let act : IO Value := if block.isEmpty then e.call name x y w kw (classes := if classes > 0 then classes.toNat else 0)
+    else e.callArrays name x y w kw block
   mcTry c (do return some (.answer (← act)))
 
-/-- mc_call's forms: method, attribute, digest, save, load, make, clone, set_params. -/
+/-- Version 2 `function` (mc_function): a public function by its path, every array to the call's block (ranked as
+given, each kept to the case's end), its values; `Runtime.function` answers its visible outputs (one output itself,
+several a `Value.fields`; an output absent for these values is `Value.none`). An unknown function is the core's
+refusal. -/
+def mcFunction (c : MCase) (path : String) (call : J) : IO MOutcome := do
+  let some kw ← mcOrFail c (← mcValues c (call.get "values")) | return .broken
+  let mut arrays : Array (String × Option NDArray) := #[]
+  for a in (call.get "arrays").items do
+    let some nd ← mcOrFail c (← mcArrayOf c a) | return .broken
+    c.keep.modify (·.push nd)
+    arrays := arrays.push ((a.get "key").text, some nd)
+  mcTry c (do return some (.answer (← Runtime.function Runtime.noSlot path arrays kw)))
+
+/-- Version 2 `get_param` (the C get_param's five fields): get_params()[key] as the adapter answers it, read back into
+the C entry's words: kind (MOJOLEARN_VALUE_*), number, integer, handle and text. -/
+def mcParamWords (v : Value) : Nat × Float × Int × Int × String :=
+  match v with
+    | .none => (4, 0.0, 0, 0, "")
+    | .int i => (0, Float.ofInt i.toInt, i.toInt, 0, "")
+    | .float f => (1, f, 0, 0, "")
+    | .bool b => (2, if b then 1.0 else 0.0, if b then 1 else 0, 0, "")
+    | .text s => (3, 0.0, 0, 0, s)
+    | .texts ts => (12, 0.0, ts.size, 0, "\x1f".intercalate ts.toList)
+    | .numbers f => (5, 0.0, f.size, 0, "")
+    | .integers xs => (11, 0.0, xs.size, 0, "")
+    | .array a => (6, (if a.shape.size == 2 then Float.ofNat a.shape[1]! else 0.0), a.size, 0, "")
+    | .map kv => (7, 0.0, kv.size, 0, "")
+    | .estimator e => (8, 0.0, (Runtime.stateHandle e).toInt, (Runtime.stateHandle e).toInt, "")
+    | .estimators names items => (9, 0.0, items.size, 0, "\x1f".intercalate names.toList)
+    | .tree _ => (16, 0.0, 0, 0, "")
+    | .bytes xs => (15, 0.0, xs.size, 0, "")
+    | _ => (4, 0.0, 0, 0, "")
+
+def mcParamFields (v : Value) : Array (String × Value) :=
+  let (kind, number, integer, handle, text) := mcParamWords v
+  #[("kind", .float (Float.ofNat kind)), ("number", .float number), ("integer", .float (Float.ofInt integer)),
+    ("handle", .float (Float.ofInt handle)), ("text", .text text)]
+
+/-- mc_call's forms: method, attribute, digest, save, load, make, clone, set_params; version 2: function, result,
+training_digest, get_param, a framework make (skipped: no Lean entry) and a named constructor's make (ctor: the class
+is the core's answer, which `Estimator.make` keeps). -/
 def mcOp (c : MCase) (op name : String) (call : J) (onState : Option Estimator) (onSlot : Option MSlot) :
     IO MOutcome := do
   match op, onState with
   | "method", some e => mcMethod c e name call
+  | "function", _ => mcFunction c name call
+  | "result", some e => mcTry c (do return some (.answer (← e.attr name (result := true))))
+  | "training_digest", some e =>
+    mcTry c (do return some (.named #[("digest", .text (← e.trainingDigest))] ByteArray.empty))
+  | "get_param", some e => mcTry c (do return some (.named (mcParamFields (← e.getParam name)) ByteArray.empty))
   | "attribute", some e => mcTry c (do return some (.named #[(name, ← e.attr name)] ByteArray.empty))
   | "digest", some e => mcTry c (do return some (.named #[("digest", .text (← e.digest))] ByteArray.empty))
   | "save", some e =>
@@ -1010,7 +1306,12 @@ def mcOp (c : MCase) (op name : String) (call : J) (onState : Option Estimator) 
       mcFail c "load: no saved bytes (the save refused, or never made)"
       return .broken
   | "make", _ =>
-    match mcConstruct c.dir (call.get "construct") with
+    if !(call.get "framework").isNull then
+      -- version 2 `framework` (mc_make: mojolearn_estimator_new_framework): the Lean adapter has no entry for it
+      mcSkip c "framework: a make through mojolearn_estimator_new_framework, which the Lean adapter has no entry for (the rest of the case is skipped)"
+      c.stop.set true
+      return .broken
+    match ← mcConstruct c (call.get "construct") with
     | .error why =>
       mcFail c why
       return .broken
@@ -1051,10 +1352,138 @@ def mcCheckRefusal (c : MCase) (o : MOutcome) (r : J) : IO Unit := do
       | "not_contains" => !got.isEmpty && !(mcHas got want)
       | "any" => !got.isEmpty
       | _ => false
+    -- version 2 `contains_all`: the list's other phrases ("also") are in the words too
+    let good := good && (r.get "also").items.all fun p => mcHas got p.text
     unless good do mcFail c s!"refused with\n  got:  {got}\n  want ({m}): {want}"
   | _ => mcFail c s!"was not refused (expected {m} \"{want}\")"
 
-/-- mc_expect: one expectation of a call's answer. -/
+/-- Version 2 `or_served` (mc_or_served): the refusal that applies, unless it lets the call be served and the call was
+served (then its expectations are checked and its states taken). -/
+def mcRefusalAfter (o : MOutcome) (r : Option J) : Option J :=
+  match o, r with
+  | .ok _, some x => if (x.get "or_served").isTrue then Option.none else some x
+  | _, _ => r
+
+/-- Version 2: one side of an expectation as a view (mc_view): the selected elements, each one's flat index in the stored
+output (`bits` reads its stored words), and its rows x cols. -/
+structure MView where
+  v : Array Float := #[]
+  idx : Array Nat := #[]
+  rows : Nat := 0
+  cols : Nat := 1
+  deriving Inhabited
+
+/-- Version 2 `apply` (mc_view_of's transformations, docs/plans/CONFORMANCE_MEMBER_CASES.md 8.4): exp log sqrt neg abs
+(each element), sort_rows (each row ascending), transpose, and the reductions sum mean count count_nonzero (one
+element) and sum_rows argmax_rows (one a row; argmax the first maximum). "" leaves the view as it is. -/
+def mcApply (w : MView) (apply : String) : MView := Id.run do
+  if apply.isEmpty then return w
+  if apply == "exp" then return { w with v := w.v.map Float.exp }
+  if apply == "log" then return { w with v := w.v.map Float.log }
+  if apply == "sqrt" then return { w with v := w.v.map Float.sqrt }
+  if apply == "neg" then return { w with v := w.v.map fun a => -a }
+  if apply == "abs" then return { w with v := w.v.map Float.abs }
+  if apply == "sort_rows" then
+    let mut out : Array Float := #[]
+    for i in [0:w.rows] do
+      out := out ++ (w.v.extract (i * w.cols) ((i + 1) * w.cols)).qsort (fun a b => decide (a < b))
+    return { w with v := out }
+  if apply == "transpose" then
+    let mut out : Array Float := Array.replicate w.v.size 0.0
+    for i in [0:w.rows] do
+      for j in [0:w.cols] do
+        out := out.set! (j * w.rows + i) w.v[i * w.cols + j]!
+    return { w with v := out, rows := w.cols, cols := w.rows }
+  let perRow := apply == "sum_rows" || apply == "argmax_rows"
+  let m := if perRow then w.rows else 1
+  let span := if perRow then w.cols else w.v.size
+  let mut out : Array Float := #[]
+  for i in [0:m] do
+    let mut acc := 0.0
+    let mut best := 0
+    for j in [0:span] do
+      let p := w.v[i * span + j]!
+      if apply == "argmax_rows" then
+        best := if p > w.v[i * span + best]! then j else best
+      else if apply == "count_nonzero" then
+        acc := acc + (if p != 0.0 then 1.0 else 0.0)
+      else
+        acc := acc + p
+    let one : Float := if apply == "argmax_rows" then Float.ofNat best
+      else if apply == "count" then Float.ofNat span
+      else if apply == "mean" then (if span > 0 then acc / Float.ofNat span else 0.0 / 0.0)
+      else acc
+    out := out.push one
+  return { w with v := out, rows := m, cols := 1 }
+
+/-- Version 2 `at` / `row` / `col` then `apply` of one side (mc_view_of; `pre` "" the expectation's own output, "ref_"
+the other side of a relation): rows x cols are a rank-2 output's extents, else the first axis and the rest (rank 0 /
+1: cols 1); `at` flat indices (negative from the end), `row` the r-th slab, `col` element c of every row, both one
+element. An index outside the output is an error naming it. -/
+def mcViewOf (f : MField) (x : J) (pre what : String) : Except String MView := do
+  let n := f.values.size
+  let rows0 := if decide (f.shape.size ≥ 1) && decide (f.shape[0]! > 0) then f.shape[0]! else n
+  let cols0 := max 1 (if rows0 > 0 then n / rows0 else 1)
+  let mut w : MView := { v := f.values, idx := Array.range n, rows := rows0, cols := cols0 }
+  -- (`atJ`, not `at`: a Lean keyword token)
+  let atJ := x.get (pre ++ "at")
+  let row := x.get (pre ++ "row")
+  let col := x.get (pre ++ "col")
+  if !atJ.isNull || !row.isNull || !col.isNull then
+    let rows : Int := Int.ofNat w.rows
+    let cols : Int := Int.ofNat w.cols
+    let r0 := mcInt row
+    let c0 := mcInt col
+    let rr : Int := if r0 < 0 then r0 + rows else r0
+    let cc : Int := if c0 < 0 then c0 + cols else c0
+    if (!row.isNull && (decide (rr < 0) || decide (rr ≥ rows))) || (!col.isNull && (decide (cc < 0) || decide (cc ≥ cols))) then
+      throw s!"{what}: {pre}row / {pre}col outside its {w.rows} x {w.cols}"
+    let m : Nat := if !atJ.isNull then atJ.items.size else if !row.isNull && !col.isNull then 1
+      else if !row.isNull then w.cols else w.rows
+    let mut v : Array Float := #[]
+    let mut idx : Array Nat := #[]
+    for i in [0:m] do
+      let a := mcInt (atJ.items[i]?.getD .null)
+      let flat : Int :=
+        if !atJ.isNull then (if a < 0 then a + Int.ofNat n else a)
+        else if !row.isNull && !col.isNull then rr * cols + cc
+        else if !row.isNull then rr * cols + Int.ofNat i
+        else Int.ofNat i * cols + cc
+      if decide (flat < 0) || decide (flat ≥ Int.ofNat n) then
+        throw s!"{what}: element {flat} is outside its {n}"
+      v := v.push w.v[flat.toNat]!
+      idx := idx.push flat.toNat
+    w := { v := v, idx := idx, rows := m, cols := 1 }
+  return mcApply w (x.get (pre ++ "apply")).text
+
+/-- Version 2 (mc_other_side): the other side of a relation: the output `ref` names, its `ref_*` view, then `ref_scale`
+a and `ref_shift` b (each element a * g + b, two rounded operations), then `ref_plus` / `ref_minus` another output
+element by element (one element broadcast). -/
+def mcOtherSide (c : MCase) (x : J) (ref what : String) : IO (Except String MView) := do
+  let got ← mcReadRef c ref
+  let side : Except String MView := got >>= fun gv => mcField gv >>= fun g => mcViewOf g x "ref_" what
+  let mut w ← match side with
+    | .ok w0 => pure w0
+    | .error why => return .error why
+  if let some a := (x.get "ref_scale").number? then w := { w with v := w.v.map fun g => a * g }
+  if let some b := (x.get "ref_shift").number? then w := { w with v := w.v.map fun g => g + b }
+  for minus in [false, true] do
+    let .str other := x.get (if minus then "ref_minus" else "ref_plus") | continue
+    let hv ← mcReadRef c other
+    let h ← match hv >>= mcField with
+      | .ok h => pure h
+      | .error why => return .error s!"{other}: {why}"
+    if h.values.size != w.v.size && h.values.size != 1 then
+      return .error s!"{what}: {other} holds {h.values.size} elements, the other side {w.v.size}"
+    let cur := w.v
+    w := { w with v := (Array.range cur.size).map fun i =>
+      let d := h.values[if h.values.size == 1 then 0 else i]!
+      if minus then cur[i]! - d else cur[i]! + d }
+  return .ok w
+
+/-- mc_expect: one expectation of a call's answer. Version 2: `absent` first (the call answers no such output: Lean
+answers an absent output as none), then the checks of the output as stored (dtype, shape with -1 any extent, text and
+contains with {case_dir} replaced), then every other check on the expectation's view (selection, apply). -/
 def mcExpect (c : MCase) (s : MSlot) (x : J) : IO Unit := do
   unless (← mcColumnHere c (x.get "column").text) do return
   let outName := (x.get "of").text
@@ -1062,16 +1491,27 @@ def mcExpect (c : MCase) (s : MSlot) (x : J) : IO Unit := do
   let tol := ((x.get "tolerance").number?).getD 0.0
   let rtol := ((x.get "rtol").number?).getD 0.0
   let absolute := (x.get "abs").isTrue
+  if (x.get "absent").isTrue then
+    match mcRead s outName with
+    | .ok .none => pure ()
+    | .ok _ => mcFail c s!"{what}: answered, expected absent"
+    | .error _ => pure ()
+    return
   let some v ← mcOrFail c (mcRead s outName) | return
   let some f ← mcOrFail c ((mcField v).mapError fun why => s!"{what}: {why}") | return
   if let .str want := x.get "dtype" then
     if f.dtype.isEmpty then
       mcSkip c s!"{what}: dtype {want}: the Lean adapter answers a rank-0 output as a number, its stored dtype is not kept"
     else if f.dtype != want then mcFail c s!"{what}: dtype {f.dtype}, expected {want}"
-  if !(x.get "shape").isNull then
-    let want := (x.get "shape").items.map J.nat
-    if f.shape != want then mcFail c s!"{what}: shape {f.shape} differs from the expected shape {want}"
-  if let .str want := x.get "text" then
+  if let .arr ws := x.get "shape" then
+    -- (version 2 `shape_any`: an expected extent -1 matches any extent)
+    let same := f.shape.size == ws.size && (Array.range ws.size).all fun k =>
+      let want := mcInt ws[k]!
+      decide (want < 0) || Int.ofNat f.shape[k]! == want
+    unless same do
+      mcFail c s!"{what}: shape {f.shape} differs from the expected shape {ws.map mcInt}"
+  if let .str want0 := x.get "text" then
+    let want := mcText c.dir want0
     let got := f.texts.bind (·[0]?)
     if got != some want then mcFail c s!"{what}: text\n  got:  {got.getD "(no text)"}\n  want: {want}"
   for neg in [false, true] do
@@ -1079,65 +1519,176 @@ def mcExpect (c : MCase) (s : MSlot) (x : J) : IO Unit := do
     if words.isNull then continue
     let t := f.texts.map fun ts => "\n".intercalate ts.toList
     for p in words.items do
+      let phrase := mcText c.dir p.text  -- (version 2 `case_dir_expect`: {case_dir} replaced)
       let has := match t with
-        | some t => mcHas t p.text
+        | some t => mcHas t phrase
         | Option.none => false
       if has == neg then
-        mcFail c s!"{what}: the text {if neg then "holds" else "lacks"} \"{p.text}\": {((t.getD "(no text)").toList.take 600).asString}"
+        mcFail c s!"{what}: the text {if neg then "holds" else "lacks"} \"{phrase}\": {((t.getD "(no text)").toList.take 600).asString}"
+  -- every check below reads the expectation's view (version 2: at / row / col, then apply)
+  let some w ← mcOrFail c (mcViewOf f x "" what) | return
+  let vs := w.v
+  let n := vs.size
   if let .arr ws := x.get "values" then
-    if f.values.size != ws.size then mcFail c s!"{what}: {f.values.size} elements, expected {ws.size}"
-    for i in [0:min f.values.size ws.size] do
+    if n != ws.size then mcFail c s!"{what}: {n} elements, expected {ws.size}"
+    for i in [0:min n ws.size] do
       let want := (ws[i]!.number?).getD (0.0 / 0.0)
-      let got := f.values[i]!
+      let got := vs[i]!
       unless mcClose got want tol rtol absolute do
         mcFail c s!"{what}[{i}] = {got}, expected {want} (tolerance {tol}, rtol {rtol}{if absolute then ", sign-free" else ""})"
+  if let .arr ws := x.get "bits" then
+    -- version 2 `bits`: the selected elements' stored words (a complex output: its parts)
+    if f.part == 0 then
+      mcSkip c s!"{what}: bits: the Lean adapter answers a rank-0 output as a number, its stored words are not kept"
+    else
+      if n != ws.size then mcFail c s!"{what}: {n} elements, expected {ws.size} words"
+      for i in [0:min n ws.size] do
+        let word := ws[i]!.text
+        let at0 := w.idx[i]! * f.part
+        let good := match mcHexWord? word (2 * f.part) with
+          | some u => decide (at0 + f.part ≤ f.raw.size) && mcReadLE f.raw at0 f.part == u
+          | Option.none => false
+        unless good do mcFail c s!"{what}[{i}]: stored word differs from {word}"
   for differ in [false, true] do
     let .str r := x.get (if differ then "differs_from" else "same_as") | continue
-    match ← mcReadRef c r with
+    if f.texts.isSome && (x.get "ref_apply").isNull && (x.get "at").isNull then
+      -- a TEXT output against another: value for value
+      match ← mcReadRef c r with
+      | .error why => mcFail c why
+      | .ok gv =>
+        match mcField gv with
+        | .error why => mcFail c s!"{r}: {why}"
+        | .ok g =>
+          let same := g.texts.isSome && g.texts == f.texts
+          if same == differ then mcFail c s!"{what} {if differ then "is the same as" else "differs from"} {r}"
+      continue
+    match ← mcOtherSide c x r what with
     | .error why => mcFail c why
-    | .ok gv =>
-      match mcField gv with
-      | .error why => mcFail c s!"{r}: {why}"
-      | .ok g =>
-        let mut same := g.values.size == f.values.size && g.texts.isSome == f.texts.isSome
+    | .ok o =>
+      let m := max n o.v.size
+      let mut same := o.v.size == n || o.v.size == 1 || n == 1
+      for i in [0:m] do
         if same then
-          match f.texts, g.texts with
-          | some a, some b => same := a == b
-          | _, _ =>
-            for i in [0:f.values.size] do
-              if same then
-                same := mcClose f.values[i]! g.values[i]! (if differ then 0.0 else tol) (if differ then 0.0 else rtol)
-                  absolute
-        if same == differ then mcFail c s!"{what} {if differ then "is the same as" else "differs from"} {r}"
+          same := mcClose vs[if n == 1 then 0 else i]! o.v[if o.v.size == 1 then 0 else i]!
+            (if differ then 0.0 else tol) (if differ then 0.0 else rtol) absolute
+      if same == differ then mcFail c s!"{what} {if differ then "is the same as" else "differs from"} {r}"
+  for which in [0, 1, 2] do
+    -- version 2 relations: less_than (<), at_most (<= + tolerance), ratio_to (got / other = ratio)
+    let rel := if which == 0 then "less_than" else if which == 1 then "at_most" else "ratio_to"
+    let .str r := x.get rel | continue
+    match ← mcOtherSide c x r what with
+    | .error why => mcFail c why
+    | .ok o =>
+      if o.v.size != n && o.v.size != 1 && n != 1 then
+        mcFail c s!"{what}: {n} elements against {r}'s {o.v.size}"
+      else
+        let ratio := ((x.get "ratio").number?).getD 0.0
+        let m := max n o.v.size
+        let bad := (Array.range m).find? fun i =>
+          let a := vs[if n == 1 then 0 else i]!
+          let b := o.v[if o.v.size == 1 then 0 else i]!
+          !(if which == 0 then decide (a < b) else if which == 1 then decide (a ≤ b + tol)
+            else decide ((a / b - ratio).abs ≤ tol + rtol * ratio.abs))
+        if let some i := bad then
+          mcFail c s!"{what}[{i}] = {vs[if n == 1 then 0 else i]!} is not {rel} {r} ({o.v[if o.v.size == 1 then 0 else i]!})"
   if !(x.get "finite").isNull then
-    match f.values.findIdx? (fun v => v.isNaN || v.isInf) with
-    | some i => mcFail c s!"{what}[{i}] = {f.values[i]!} is not finite"
+    match vs.findIdx? (fun v => v.isNaN || v.isInf) with
+    | some i => mcFail c s!"{what}[{i}] = {vs[i]!} is not finite"
     | Option.none => pure ()
+  if (x.get "nan").isTrue then
+    -- version 2 `nan`: every selected element is NaN
+    match vs.findIdx? (fun v => !v.isNaN) with
+    | some i => mcFail c s!"{what}[{i}] = {vs[i]!} is not NaN"
+    | Option.none => pure ()
+  if !(x.get "count").isNull then
+    -- version 2 `count`: the selected element count
+    let want := mcInt (x.get "count")
+    if Int.ofNat n != want then mcFail c s!"{what}: {n} elements, expected {want}"
+  if (x.get "distinct").isTrue then
+    -- version 2 `distinct`: no two selected elements are equal
+    let dup := (Array.range n).find? fun i => (Array.range n).any fun j => decide (j > i) && vs[i]! == vs[j]!
+    if let some i := dup then mcFail c s!"{what}[{i}] = {vs[i]!}: not distinct"
+  if let .arr ls := x.get "partition" then
+    -- version 2 `partition`: the same grouping as the labels (equal here iff equal there: labels up to renaming)
+    if n != ls.size then mcFail c s!"{what}: {n} elements, the partition {ls.size}"
+    else
+      let labels := ls.map fun l => (l.number?).getD (0.0 / 0.0)
+      let bad := (Array.range n).find? fun a => (Array.range n).any fun b =>
+        decide (b > a) && ((vs[a]! == vs[b]!) != (labels[a]! == labels[b]!))
+      if let some a := bad then mcFail c s!"{what}: element {a} is grouped otherwise than the partition"
   if let .arr lohi := x.get "range" then
     let lo := ((lohi[0]?.bind J.number?)).getD (0.0 / 0.0)
     let hi := ((lohi[1]?.bind J.number?)).getD (0.0 / 0.0)
-    match f.values.findIdx? (fun v => !(decide (v ≥ lo) && decide (v ≤ hi))) with
-    | some i => mcFail c s!"{what}[{i}] = {f.values[i]!} is outside [{lo}, {hi}]"
+    match vs.findIdx? (fun v => !(decide (v ≥ lo) && decide (v ≤ hi))) with
+    | some i => mcFail c s!"{what}[{i}] = {vs[i]!} is outside [{lo}, {hi}]"
     | Option.none => pure ()
   if let some want := (x.get "rows_sum").number? then
-    let rows := if f.shape.size == 2 then f.shape[0]! else 1
-    let cols := if rows > 0 && f.values.size > 0 then f.values.size / rows else 0
+    let rows := if f.shape.size == 2 && n == f.values.size then f.shape[0]! else 1
+    let cols := if rows > 0 && n > 0 then n / rows else 0
     for i in [0:rows] do
       let mut sum := 0.0
       for j in [0:cols] do
-        sum := sum + f.values[i * cols + j]!
+        sum := sum + vs[i * cols + j]!
       unless decide ((sum - want).abs ≤ tol + rtol * want.abs) do
         mcFail c s!"{what} row {i} sums to {sum}, expected {want} (tolerance {tol}, rtol {rtol})"
   if let .str dir := x.get "monotone" then
     let up := dir == "up"
-    let bad := (Array.range f.values.size).find? fun i =>
-      i > 0 && (if up then decide (f.values[i]! < f.values[i - 1]!) else decide (f.values[i]! > f.values[i - 1]!))
+    let bad := (Array.range n).find? fun i =>
+      i > 0 && (if up then decide (vs[i]! < vs[i - 1]!) else decide (vs[i]! > vs[i - 1]!))
     if let some i := bad then mcFail c s!"{what} is not monotone {dir} at {i}"
-  if let .arr setItems := x.get "in_set" then
+  for negate in [false, true] do
+    -- in_set: every element is one of these; not_in (version 2): none is
+    let .arr setItems := x.get (if negate then "not_in" else "in_set") | continue
     let wants := setItems.filterMap J.number?
-    match f.values.findIdx? (fun v => !(wants.any fun w => mcClose v w tol rtol absolute)) with
-    | some i => mcFail c s!"{what}[{i}] = {f.values[i]!} is in none of the expected values"
+    match vs.findIdx? (fun v => (wants.any fun w => mcClose v w tol rtol absolute) == negate) with
+    | some i =>
+      mcFail c s!"{what}[{i}] = {vs[i]!} is {if negate then "one of" else "in none of"} the expected values"
     | Option.none => pure ()
+
+/-- The value of output `name` an answer holds BY THAT NAME (no "" and no one-output reading: the `family` field of
+mc_take_states), none when it holds no such field. -/
+def mcNamedOnly (s : MSlot) (name : String) : Option Value :=
+  match s with
+  | .answer (.fields fs) => mcLookup (.fields fs) name
+  | .named fs _ => (fs.find? (·.1 == name)).map (·.2)
+  | _ => Option.none
+
+/-- A state output the adapter already adopted: output `v` itself (index 0) or item `i` of a list of them. -/
+def mcAdopted (v : Value) (i : Nat) : Option Estimator :=
+  match v with
+  | .estimator e => if i == 0 then some e else Option.none
+  | .list xs =>
+    match xs[i]? with
+    | some (.estimator e) => some e
+    | _ => Option.none
+  | _ => Option.none
+
+/-- Version 2 `states` (mc_take_states): each {of, at, as} of a served call's answer taken as a state of the case. A
+state output the adapter answers adopted (an ESTIMATOR field: `Value.estimator`, or a list of them) is item `at`; else
+the handles are adopted here (`Runtime.adopt`, freed with the Lean object): a RESULT with a "family" field: handle =
+of[at], family = family[at]; else of's int64 pairs: family = of[2 at], handle = of[2 at + 1]. -/
+def mcTakeStates (c : MCase) (s : MSlot) (list : J) : IO Unit := do
+  for e in list.items do
+    let outName := (e.get "of").text
+    let i := (e.get "at").nat
+    let asName := (e.get "as").text
+    let some v ← mcOrFail c ((mcRead s outName).mapError fun why => s!"states: {why}") | continue
+    if let some m := mcAdopted v i then
+      mcPut c asName (.state m)
+      continue
+    let hw := mcWords v
+    let pair : Int64 × Int64 := match mcNamedOnly s "family" with
+      | some fv => ((mcWords fv)[i]?.getD (-1), hw[i]?.getD 0)
+      | Option.none => (hw[2 * i]?.getD (-1), hw[2 * i + 1]?.getD 0)
+    let fam := pair.1
+    let h := pair.2
+    if h == 0 then
+      mcFail c s!"states: {outName} holds no state at {i}"
+      continue
+    match ← (Runtime.adopt fam h).toBaseIO with
+    | .ok (.estimator m) => mcPut c asName (.state m)
+    | .ok other => mcFail c s!"states: {outName}[{i}] adopted as {other}, not a state"
+    | .error err => mcFail c s!"states: {err}"
 
 /-- mc_call: one call of the case; its answer kept under `as` (a state it made: the case's, refused or not). -/
 def mcCall (c : MCase) (call : J) : IO Unit := do
@@ -1150,20 +1701,22 @@ def mcCall (c : MCase) (call : J) : IO Unit := do
   let onState : Option Estimator := match onSlot with
     | some (.state e) => some e
     | _ => Option.none
-  if op != "make" && op != "load" && onState.isNone then
+  if op != "make" && op != "load" && op != "function" && onState.isNone then
     mcFail c s!"on {onName}: no such state (refused, or never made)"
     return
   let outcome ← mcOp c op name call onState onSlot
   if let .broken := outcome then return
-  let refusal ← mcRefusalHere c (call.get "refusal")
+  let refusal := mcRefusalAfter outcome (← mcRefusalHere c (call.get "refusal"))
   match refusal with
   | some r => mcCheckRefusal c outcome r
   | Option.none =>
     match outcome with
     | .refused why => mcFail c s!"{if name.isEmpty then op else name} refused: {why}"
     | .ok slot =>
+      let answer := slot.getD (.answer .none)
       for x in (call.get "expect").items do
-        mcExpect c (slot.getD (.answer .none)) x
+        mcExpect c answer x
+      if !(call.get "states").isNull then mcTakeStates c answer (call.get "states")  -- version 2
     | .broken => pure ()
   if let .ok (some s) := outcome then
     match s with
@@ -1173,13 +1726,13 @@ def mcCall (c : MCase) (call : J) : IO Unit := do
 /-- The case's $self (mc_run_case's make): true when its calls run. -/
 def mcMakeSelf (c : MCase) (r : J) : IO Bool := do
   let .str cls := r.get "estimator" | return true
-  let made ← match mcConstruct c.dir (r.get "construct") with
+  let made ← match ← mcConstruct c (r.get "construct") with
     | .error why => do
       mcFail c why
       pure MOutcome.broken
     | .ok kw => mcTry c (do return some (MSlot.state (← Estimator.make cls kw)))
   if let .broken := made then return false
-  match ← mcRefusalHere c (r.get "refusal") with
+  match mcRefusalAfter made (← mcRefusalHere c (r.get "refusal")) with
   | some ref =>
     mcCheckRefusal c made ref
     return false
@@ -1195,6 +1748,15 @@ def mcMakeSelf (c : MCase) (r : J) : IO Bool := do
       mcFail c s!"{cls}: no state"
       return false
 
+/-- mc_word_known: the version-2 words this runner implements (tools/ops/conformance_cases.py V2_WORDS, every one;
+`framework` is reached and reported SKIPPED with its reason, never passed). -/
+def mcWordsKnown : Array String :=
+  #["ref", "refs", "dict", "array_value", "vector", "construct_lists", "from", "bits", "fill", "reshape",
+    "function", "result", "states", "training_digest", "get_param", "framework", "ctor", "make_only", "at", "row",
+    "col", "apply", "nan", "absent", "count", "partition", "distinct", "not_in", "less_than", "at_most",
+    "ratio_to", "shape_any", "ref_at", "ref_row", "ref_col", "ref_apply", "ref_scale", "ref_shift", "ref_plus",
+    "ref_minus", "case_dir_expect", "or_served", "contains_all", "hex"]
+
 /-- mc_run_case: one M record, counted passed / failed / skipped (another column, or a word Lean cannot run). -/
 def mcRunCase (t : IO.Ref Tally) (column : Array String) (r : J) : IO Unit := do
   let lane := (r.get "lane").text
@@ -1208,6 +1770,12 @@ def mcRunCase (t : IO.Ref Tally) (column : Array String) (r : J) : IO Unit := do
     skip t label "another column"
     return
   | some true => pure ()
+  -- version 2 (mc_word_known): every word the case uses must be one this runner implements (a partly updated runner
+  -- never passes a case by ignoring a key)
+  let unknown := ((r.get "words").items.map J.text).filter fun w => !mcWordsKnown.contains w
+  if let some w := unknown[0]? then
+    runOne t label (throw (IO.userError s!"{label}: a word this runner does not implement: {w}"))
+    return
   let c : MCase := { lane, name, column, dir := ← mcCaseDir, slots := ← IO.mkRef #[], keep := ← IO.mkRef #[],
                      fails := ← IO.mkRef #[], skips := ← IO.mkRef #[], stop := ← IO.mkRef false,
                      call := ← IO.mkRef (-1), op := ← IO.mkRef "make" }
@@ -1215,7 +1783,11 @@ def mcRunCase (t : IO.Ref Tally) (column : Array String) (r : J) : IO Unit := do
     let files := (r.get "files").items
     if !files.isEmpty then IO.FS.createDirAll (System.FilePath.mk c.dir)
     for f in files do
-      IO.FS.writeFile (System.FilePath.mk s!"{c.dir}/{(f.get "name").text}") (f.get "text").text
+      let path := System.FilePath.mk s!"{c.dir}/{(f.get "name").text}"
+      if let .str hex := f.get "hex" then
+        IO.FS.writeBinFile path (mcHexBytes hex)  -- version 2 `hex`: the file's bytes
+      else
+        IO.FS.writeFile path (f.get "text").text
   catch e => mcFail c s!"the case's files could not be written: {e}"
   try
     if (← c.fails.get).isEmpty then
