@@ -392,6 +392,11 @@ def _cholesky_member(operation: Int, address: Int) raises -> Int:
             call[].out_cols = call[].x.cols
             call[].classes = 0
             return 0
+        if call[].flags == MEMBER_OP_PREDICT and call[].x.rows >= 1:
+            # lane owed-core (fix-conv-ab-AUDIT doubt 1): a B of rows and NO column (n x 0) is refused in `_solve`'s
+            # words (the door's :551-552), which the solve would give; it answered "a Cholesky member has no
+            # operation 8" because the sizing ran first. One compare more for a refused sizing only
+            raise Error("ValueError: mojolearn Cholesky: B must have at least one column")
         member_unsupported(_EST, operation)
     var slot = _SlotPtr(unsafe_from_address=_lookup(call[].state, False))
     if operation == MEMBER_OP_FIT:
