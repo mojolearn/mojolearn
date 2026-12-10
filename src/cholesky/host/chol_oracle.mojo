@@ -567,3 +567,28 @@ def chol_host_solve(
     chol_host_trsm_lower(factor.l, x, n, nrhs)
     chol_host_trsm_upper(factor.l, x, n, nrhs)
     return x^
+
+
+def chol_host_factor_run(
+    a: List[Float32],
+    n: Int,
+    jitter: Float32,
+    lp: MutPointer[Float32, MutUntrackedOrigin],
+    sp: MutPointer[Float64, MutUntrackedOrigin],
+) raises -> Int:
+    """The GIL-free half of `cholesky_factor_binding`: `chol_host_potrf`, the factor written to `lp` and
+    info, nb, logdet, jitter (the GPU binding's order) to `sp`; returns info. The one body of
+    gaussian_process/host/gp_host_fit_entries.mojo `_cholesky_factor_run` and x_decomp/linalg_host_impl.mojo
+    `cholesky_factor_host_run`, byte-identical until lane dedup-core (2026-12-10); both import it under those
+    names. Once per factor call."""
+    var f = chol_host_potrf(a, n, jitter)
+    for i in range(n * n):
+        lp.unsafe_store(i, f.l[i])
+    # info, nb, logdet, jitter -- the GPU binding's order.
+    sp.unsafe_store(0, Float64(f.info))
+    sp.unsafe_store(1, Float64(f.nb))
+    sp.unsafe_store(2, Float64(f.logdet))
+    sp.unsafe_store(3, Float64(f.jitter))
+    var info = f.info
+    _ = f^
+    return info

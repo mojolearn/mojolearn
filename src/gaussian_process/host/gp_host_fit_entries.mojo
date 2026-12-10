@@ -24,6 +24,7 @@ from gaussian_process.gp_optim_items import (
     gp_opt_theta_map,
 )
 from cholesky.host.chol_oracle import chol_host_potrf
+from cholesky.host.chol_oracle import chol_host_factor_run as _cholesky_factor_run  # lane dedup-core: the one body
 from gaussian_process.unnorm import GP_UNNORM_COV, GP_UNNORM_MEAN, gp_unnorm_cell
 from gaussian_process.host.gpr_oracle import GPHostKernelSpec, gpr_host_fit
 from gaussian_process.host.sample_y_oracle import gpr_host_predict_cov, gpr_host_sample_y
@@ -184,25 +185,8 @@ def _gpr_host_optimize(
     return best
 
 
-def _cholesky_factor_run(
-    a: List[Float32],
-    n: Int,
-    jitter: Float32,
-    lp: MutPointer[Float32, MutUntrackedOrigin],
-    sp: MutPointer[Float64, MutUntrackedOrigin],
-) raises -> Int:
-    """The GIL-free half of `cholesky_factor_binding`."""
-    var f = chol_host_potrf(a, n, jitter)
-    for i in range(n * n):
-        lp.unsafe_store(i, f.l[i])
-    # info, nb, logdet, jitter -- the GPU binding's order.
-    sp.unsafe_store(0, Float64(f.info))
-    sp.unsafe_store(1, Float64(f.nb))
-    sp.unsafe_store(2, Float64(f.logdet))
-    sp.unsafe_store(3, Float64(f.jitter))
-    var info = f.info
-    _ = f^
-    return info
+# _cholesky_factor_run: deleted by lane dedup-core (2026-12-10); the one body is cholesky/host/chol_oracle.mojo
+# `chol_host_factor_run`, imported above under this name.
 
 
 def _gpr_sample_y_run(
