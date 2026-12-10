@@ -1827,13 +1827,14 @@ def _call_named_body(family: Int, state: Int, var op: Int, x: Int, rows: Int, co
     if (op != MEMBER_OP_PREDICT and op != MEMBER_OP_PREDICT_PROBA and op != MEMBER_OP_DECISION
             and op != MEMBER_OP_SCORE and op != MEMBER_OP_TRANSFORM and op != MEMBER_OP_INVERSE_TRANSFORM
             and op != MEMBER_OP_PREDICT_STD and op != MEMBER_OP_SCORE_SAMPLES and op != MEMBER_OP_FIT
-            and op != SCHEMA_OP_NAMES):
+            and op != SCHEMA_OP_NAMES and op != MEMBER_OP_PARTIAL_FIT):
         # lane SFIX-CORE (sfix-misc 1): NAMES (get_feature_names_out, decision (a)) is answered by the core's door
         # (core/member_host_door.mojo `member_host_call`); this check refused it, so no adapter reached it
         return _arguments("mojolearn_member_call_named: operation " + String(op)
             + " is not PREDICT, PREDICT_PROBA, DECISION, SCORE, TRANSFORM, INVERSE_TRANSFORM, PREDICT_STD,"
             + " SCORE_SAMPLES, FIT (FIT only for a fit method whose outputs are a RESULT; any other fit, with its"
-            + " keywords, is mojolearn_member_fit) or NAMES (64: get_feature_names_out, its names in a RESULT)")
+            + " keywords, is mojolearn_member_fit), PARTIAL_FIT (a step with keywords, ESTIMATOR values through"
+            + " handles) or NAMES (64: get_feature_names_out, its names in a RESULT)")
     if op == MEMBER_OP_FIT and result == 0 and n_arrays == 0 and not (n_dst > 0 and (flags & CAPI_QUERY_MASK) > 0) and not (
             n_keywords > 0 and (flags & CAPI_QUERY_MASK) == 0):
         # (lane capi-root2, thin6-g3 T4: a plain fit with KEYWORDS, ESTIMATOR values among them through `handles`, is
@@ -1879,6 +1880,11 @@ def _call_named_body(family: Int, state: Int, var op: Int, x: Int, rows: Int, co
     if flags < 0 or steps > CAPI_X_STEPS_MAX:
         return _arguments("mojolearn_member_call_named: flags is a method's query + 1 (0 none, at most "
             + String(CAPI_QUERY_MASK) + ") plus MOJOLEARN_X_STEPS(t) for X of rank 3, got " + String(flags))
+    if op == MEMBER_OP_PARTIAL_FIT and (query != 0 or n_dst != 0 or n_arrays != 0):
+        # lane core8 (mojo-audit FOR capi-root2 1): a PARTIAL_FIT here is the plain step with its keywords (ESTIMATOR
+        # / TREE / BYTES values through handles), as mojolearn_member_fit's step; one compare for every other call
+        return _arguments("mojolearn_member_call_named: a PARTIAL_FIT through this call is one step with keywords: "
+            + "flags carry no query, no dst and no array block")
     try:
         var entry = _entry(family, state)
         if column_forward_owned(entry[].library):
@@ -1976,7 +1982,7 @@ def _call_named_body(family: Int, state: Int, var op: Int, x: Int, rows: Int, co
         # lane wire6 (the per-call notice channel): a non-fit call's two feature-name warnings (two length tests for a
         # call and a state without names)
         var noticed = False
-        if op != MEMBER_OP_FIT:
+        if op != MEMBER_OP_FIT and op != MEMBER_OP_PARTIAL_FIT:
             noticed = _call_notices(entry, x != 0, feature_names, names_mode, op, method_query, notices_word)
         if forms:
             ref fmm = schema_estimator_ref(entry[].record.index)[].methods[fm]
@@ -2005,7 +2011,7 @@ def _call_named_body(family: Int, state: Int, var op: Int, x: Int, rows: Int, co
         var x_form = _x_vector(entry, op, method_query, x, x_dtype & ~CAPI_ARRAY_INOUT)
         _strided_in(call, entry[].record.mask, family, strided, x_form)
         var names_held = List[UInt64]()
-        if len(feature_names) > 0 and op != MEMBER_OP_FIT:
+        if len(feature_names) > 0 and op != MEMBER_OP_FIT and op != MEMBER_OP_PARTIAL_FIT:
             _feature_names_x(entry, call, feature_names, op, method_query, names_held)  # row 32: X by name
         if forms:
             ref fma = schema_estimator_ref(entry[].record.index)[].methods[fm]
@@ -2078,6 +2084,29 @@ def _call_named_body(family: Int, state: Int, var op: Int, x: Int, rows: Int, co
             call.dst_ranks = dst_ranks
             call.dst_shapes = dst_shapes
             call.dst_dtypes = dst_dtypes
+        if op == MEMBER_OP_PARTIAL_FIT:
+            # lane core8 (mojo-audit FOR capi-root2 1): ONE PARTIAL STEP with its keywords (handle-valued ones
+            # included), the step mojolearn_member_fit takes with MOJOLEARN_OP_PARTIAL_FIT (`member_state_fit`, no
+            # feature names kept after a step); y as held, routed by the core. A step of a fitted state warns about
+            # its feature names first, as that call does
+            if call.y.given():
+                call.classes = MEMBER_CLASSES_GIVEN
+            if entry[].record.fitted:
+                noticed = _call_notices(entry, call.x.given(), feature_names, names_mode, MEMBER_OP_PARTIAL_FIT, -1,
+                                        notices_word)
+            var x_made_p = len(exog_held) > 0 or len(x_cols_held) > 0
+            member_state_fit(entry, call, MEMBER_OP_PARTIAL_FIT,
+                             call.x.rows if x_made_p else _x_rows(call, x_dtype, rows),
+                             call.x.cols if x_made_p else _x_cols(call, x_dtype, cols), named.keys, named.values)
+            _ = len(exog_held)  # read by the member through call.x / call.y during the step
+            _ = len(x_cols_held)
+            _ = len(y_cols_held)
+            _keep_label_source(entry, strided)
+            _ = len(strided.x)
+            _ = len(strided.y)
+            if notices_word != 0 and len(entry[].record.call_notice_texts) > 0:
+                noticed = True
+            return CAPI_NOTICED if noticed else CAPI_OK
         if op == MEMBER_OP_FIT and query == 0 and (n_arrays > 0 or n_keywords > 0) and not entry[].record.returns_result(
                 MEMBER_OP_FIT, 0):
             # a plain FIT given arrays: a C54 block (BatchFeed's batches) is in `call` above; any other block is the
