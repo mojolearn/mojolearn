@@ -1983,6 +1983,8 @@ def _peer_knock(port: Int):
 
 #: the loopback peer's thread entry (pthread_create's start routine: one pointer-sized argument, one answer)
 comptime _PeerThreadMain = def(Int) thin abi("C") -> Int
+#: the loopback peer's thread stack (lane fix-locks audit): 8 MiB, the Linux main-thread default, on every target
+comptime _PEER_STACK_BYTES = 8 * 1024 * 1024
 
 
 struct _PeerJob(Movable):
@@ -2063,7 +2065,21 @@ def _run_with_peer(lane: VerifyLane, c: Int, handle: Int, held: List[Int], mut o
     var start: _PeerThreadMain = _peer_thread_main
     var code = UnsafePointer(to=start).bitcast[Int]()[]
     _ = start
-    if external_call["pthread_create", c_int](Int(tid.unsafe_ptr()), 0, code, peer_at) != 0:
+    # lane fix-locks audit: the peer's thread gets an explicit stack (_PEER_STACK_BYTES). A thread started with no
+    # attributes gets the platform default, which on macOS is 512 KiB for a secondary thread: the peer makes a Worker
+    # and trains, so the Apple column's verify must not depend on that default. The attribute object is opaque
+    # (56 bytes on Linux x86_64, 64 on Linux arm64 and macOS): 128 bytes of words hold it on every target; it is
+    # destroyed after the create (pthread_create copies what it needs).
+    var attr = List[Int64](length=16, fill=Int64(0))
+    var attr_at = Int(attr.unsafe_ptr())
+    if external_call["pthread_attr_init", c_int](attr_at) != 0:
+        raise Error("RuntimeError: " + _WORDS + lane.name + " call " + String(c)
+            + ": the peer's thread could not be started (pthread_attr_init)")
+    _ = external_call["pthread_attr_setstacksize", c_int](attr_at, _PEER_STACK_BYTES)
+    var made_thread = external_call["pthread_create", c_int](Int(tid.unsafe_ptr()), attr_at, code, peer_at)
+    _ = external_call["pthread_attr_destroy", c_int](attr_at)
+    _ = len(attr)  # the attribute words are read by pthread_create
+    if made_thread != 0:
         raise Error("RuntimeError: " + _WORDS + lane.name + " call " + String(c)
             + ": the peer's thread could not be started (pthread_create)")
     var said = MutPointer[String, MutUntrackedOrigin](unsafe_from_address=words_at)
