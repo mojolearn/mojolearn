@@ -229,8 +229,8 @@ def admission_item_bytes(code: Int) -> Int:
         return 8
     if code == ADMIT_DTYPE_U64 or code == ADMIT_DTYPE_DATETIME or code == ADMIT_DTYPE_DATETIME_F64:
         return 8
-    if code == MEMBER_F32 or code == MEMBER_I32 or code == MEMBER_U32:
-        return 4
+    if code == MEMBER_F32 or code == MEMBER_I32 or code == MEMBER_U32 or code == MEMBER_BOOL32:
+        return 4  # (lane core12: R's 4-byte logical, BOOL32, an element type of a described y)
     if code == ADMIT_DTYPE_F16 or code == MEMBER_BF16 or code == ADMIT_DTYPE_I16 or code == ADMIT_DTYPE_U16:
         return 2
     if code == MEMBER_U8 or code == MEMBER_I8 or code == ADMIT_DTYPE_BOOL:
@@ -248,6 +248,10 @@ def _kind(code: Int) -> Int:
     if code == MEMBER_BF16:
         return CAST_KIND_BFLOAT
     if code == MEMBER_I32 or code == MEMBER_I64 or code == MEMBER_I8 or code == ADMIT_DTYPE_I16:
+        return CAST_KIND_SIGNED
+    if code == MEMBER_BOOL32:
+        # lane core12 (last-g2 FOR core 6): R's 4-byte logical read as the int32 it is stored as (taken as given by a y
+        # that takes it; converted, its NA INT32_MIN stays a value the labels / targets path refuses, never true)
         return CAST_KIND_SIGNED
     if code == MEMBER_U8 or code == MEMBER_U32 or code == ADMIT_DTYPE_U16 or code == ADMIT_DTYPE_U64:
         return CAST_KIND_UNSIGNED
@@ -317,8 +321,7 @@ def admission_dtype_name(code: Int, unit: Int = ADMIT_UNIT_NS, count: Int = 1) -
     if code == ADMIT_DTYPE_BOOL:
         return "bool"
     if code == MEMBER_BOOL32:
-        # lane thin5-core (D2 e): R's 4-byte logical labels travel as a DENSE y (core/member_convert.mojo); a strided
-        # descriptor of them is refused by `admission_array` ("not an element type"), named in words
+        # lane thin5-core (D2 e): R's 4-byte logical labels (lane core12: a described y takes them too)
         return "bool32 (4-byte logical)"
     if code == ADMIT_DTYPE_I16:
         return "int16"

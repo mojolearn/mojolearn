@@ -261,6 +261,7 @@ from core.array_contiguous import array_contiguous_bytes
 from core.member_schema_types import SCHEMA_ARRAY_FROM_F32, SCHEMA_ARRAY_FROM_F16  # lane leftovers-b
 from core.member_abi import MEMBER_X_AS_GIVEN, MEMBER_Y_AS_GIVEN, MEMBER_DATETIME_NS, MEMBER_I32, MEMBER_U8
 from core.member_abi import MEMBER_X_FP_WORDS  # lane doors-data D5
+from core.member_abi import MEMBER_BOOL32  # lane core12: a described y of R's 4-byte logicals
 from core.member_abi import MEMBER_STATE_LOCKED  # lane core10 (item 5): two-state calls off the process lock
 from capi.capi_abi import CAPI_ARRAY_INOUT  # audit doors-data F: a writable X of a call (copy=False's write-back)
 from core.member_labels import MEMBER_CLASSES_GIVEN
@@ -856,8 +857,11 @@ def _strided_in(mut call: MemberCall, mask: Int, family: Int, mut held: _Strided
         call.x.steps = steps
     if (call.y.dtype & ADMIT_LAYOUT_STRIDED) != 0 and call.y.data != 0:
         var given = (mask & MEMBER_Y_AS_GIVEN) != 0
-        var a = admission_array(call.y.data, ADMIT_ACCEPT_GIVEN if given else ADMIT_ACCEPT_CORE_REALS,
-                                ADMIT_RANK_1_OR_2, "y", True, False, held.y)
+        # lane core12 (last-g2 FOR core 6): a y taken as given also takes R's 4-byte LOGICAL (MOJOLEARN_DTYPE_BOOL32)
+        # as it is (by pointer when dense, laid out once otherwise): the label dtype the dense y path keeps, so no
+        # adapter keeps a dense LGLSXP branch beside the described y
+        var a = admission_array(call.y.data, (ADMIT_ACCEPT_GIVEN | (1 << MEMBER_BOOL32)) if given
+                                else ADMIT_ACCEPT_CORE_REALS, ADMIT_RANK_1_OR_2, "y", True, False, held.y)
         if a.copied:  # lane doors-data D1: one Bool for a y read by pointer (audit doors-data A: the load moved in)
             var source = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=call.y.data)[1])  # word 1: dtype
             if source != (a.dtype & 255) and member_present_keeps_label_dtype(source):
