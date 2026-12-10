@@ -129,7 +129,9 @@ session loads one library; `mojolearn.Model.column()` says which (device, vendor
 The gateway uses the C Matrix API only and builds with `mkoctfile --mex` (GNU Octave 7 or later: classdef, `jsondecode`
 for the identity runner). Differences from MATLAB: Octave has no `string`, `categorical` or `datetime` types (use char
 and cell arrays), cannot save classdef objects to MAT files, and has no `name=value` call syntax (use
-`'name', value`). Text is UTF-8 in both.
+`'name', value`). Text is UTF-8 in both. Octave has no `MException` class to extend, so a refusal that carries named
+values (an import refusal's `source`) is not a `mojolearn.Error` there: its message keeps them as `@<name>: <value>`
+lines after the library's words, with the same identifier.
 
 ## Tests
 

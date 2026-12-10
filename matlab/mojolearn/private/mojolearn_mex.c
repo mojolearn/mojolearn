@@ -292,6 +292,14 @@ static void ml_raise_core_freeing(const char *what, int64_t rc, int64_t result) 
     }
     char id[80];
     ml_error_id(text, id, sizeof id);
+#ifdef ML_OCTAVE
+    /* lane matlab-mojo: GNU Octave has no MException class to extend (Octave 11.3 lists `MException` among its
+     * unimplemented functions), so +mojolearn/Error.m is MATLAB's alone and is never made here: under Octave a refusal
+     * keeps its field lines ("\n@<name>: <value>", core/refusal_fields.mojo) in its message, the values not lost, and
+     * is raised with the same identifier. (Was: the call to mojolearn.Error failed under Octave and the message was
+     * raised cut, the values dropped.) */
+    mexErrMsgIdAndTxt(id, "%s", text);
+#endif
     mxArray *fields = ml_refusal_fields(text);
     if (fields != NULL) {
         mxArray *in[3] = {mxCreateString(id), ml_str(text, strlen(text)), fields};
