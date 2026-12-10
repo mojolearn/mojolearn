@@ -1142,8 +1142,18 @@ def collect_slots(root: str, scans: list[FileScan], by_name: dict[str, list[Cons
             version = int_of(vexpr, site_scan) if vexpr else int_of(version_expr, scan)
             layout = struct_layout(base, structs) + "||" + struct_layout(arg_base, structs)
             digest = hashlib.sha256(layout.encode()).hexdigest()[:16]
-            out.append({"path": rel(root, path), "line": line, "type": f"{base}[{arg_base}]", "names": names,
-                        "version": version, "hash": digest, "known": base in structs and arg_base in structs})
+            row = {"path": rel(root, path), "line": line, "type": f"{base}[{arg_base}]", "names": names,
+                   "version": version, "hash": digest, "known": base in structs and arg_base in structs}
+            # (audit of lane dedup-core) a site whose name or version is not read (a keyword argument, a constant
+            # the scan cannot resolve) or whose state is not one of our structs would pass THE RULE silently (an
+            # empty name set and a None version never "fail to move"): it is a problem, never a silent row
+            unread = [w for w, bad in (("name", not names), ("version", version is None),
+                                       (f"state struct {arg_base}", arg_base not in structs)) if bad]
+            if unread:
+                row["problem"] = (f"SLOT {rel(root, path)}: {oname}[{', '.join(args)}]: the {', '.join(unread)} "
+                                  f"of this per-site store cannot be read (pass the state, the name and the version "
+                                  f"positionally, as literals or constants of the site's file)")
+            out.append(row)
         return out
 
     slots = []
@@ -1199,6 +1209,7 @@ def check_slots(root: str, slots: list[dict], problems: list[str], record: bool)
         if key in seen_keys:
             continue  # one struct declared in several slots of one file: one row (the names are joined)
         seen_keys.add(key)
+        problems.extend(s["problem"] for s in slots if (s["path"], s["type"]) == key and s.get("problem"))
         names = sorted({n for s in slots if (s["path"], s["type"]) == key for n in s["names"]})
         versions = {s["version"] for s in slots if (s["path"], s["type"]) == key}
         version = versions.pop() if len(versions) == 1 else None
