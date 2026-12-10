@@ -5304,26 +5304,28 @@ class _Estimator:
                     declared = {s[0] for s in specs}
                     tree = None
                     for k, s in enumerate(specs):
-                        name, kind = s[0], s[1]
-                        if s[4]:
-                            fields[name] = _list_fields(result.value, "output")
-                        elif (len(s) > 5 and s[5]) or (len(s) > 6 and s[6] in _NAMES_FORMS):
+                        name, kind, per = s[0], s[1], s[4]
+                        if not per and ((len(s) > 5 and s[5]) or (len(s) > 6 and s[6] in _NAMES_FORMS)):
                             # lane wire-gen2 (nn-cnn W3): the member names the fields (a state_dict): every field
                             # the RESULT gives that is no other declared output and no notice, in the RESULT's order
                             # (lane adapt2, "names_dict": every field, its TEXT field `name` the order)
                             fields[name] = {n: v for n, v in _result_fields(result.value).items()
                                             if n not in declared or n == name}
-                        elif kind in ("data", "tensors", "state") and name in present:
+                        elif not per and kind in ("data", "tensors", "state") and name in present:
                             fields[name] = _result_field(result.value, name)
-                        elif kind == "data":
+                        elif per or kind == "data":
                             # glue (lane thin5-core, D3; was the template's `_contain` wrap): an output the core answers
                             # nested (a container: Session.shape's tuple, learning_rates' list), read by the one nested
-                            # reader, once, only when a declared field is not a plain one (no cost for any other call)
+                            # reader, once, only when a declared field is not a plain one (no cost for any other call).
+                            # core12 (last-py N1): a per-output list is the core's one LIST named after the output
+                            # ("<name>.<k>" in "@nesting", core/member_result.mojo), read here too
                             if tree is None:
                                 read = _result_form(result.value)
                                 tree = _nest_flat(_result_fields(result.value, read)) if read[2] else {}
                             if isinstance(tree, dict) and name in tree:
                                 fields[name] = tree[name]
+                            elif per:
+                                fields[name] = []  # no item: the RESULT has no "<name>" list (was `_list_fields`' [])
             finally:
                 if result.value:
                     _result_free(result.value)
@@ -6866,25 +6868,6 @@ def _nested_output(result, name):
     Python numbers, a mapping a dict). Only this output's fields are read. Layout only."""
     made = _nest_flat(_result_fields(result, None, name))
     return made.get(name) if isinstance(made, dict) else made
-
-
-def _list_fields(result, prefix):
-    """A METHOD's list output (`_named`'s variadic output spec): its fields "<prefix><i>" in index order, as a list; a
-    named list's per-item fields ("<prefix><item name>") as a dict {name: value} in the RESULT's order. (lane last-py:
-    a function's list outputs are the core's nested answer now, `_nested_output`; this reader stays for the method form
-    only, core10 K-designs: the member RESULT declares no "@nesting" for it yet.)"""
-    indexed, named = [], {}
-    for name in _result_names(result):
-        if not name.startswith(prefix):
-            continue
-        rest = name[len(prefix):]
-        if rest.isdigit():
-            indexed.append((int(rest), name))
-        else:
-            named[rest] = _result_field(result, name)
-    if named and not indexed:
-        return named
-    return [_result_field(result, name) for _i, name in sorted(indexed)]
 
 
 #: a sparse output's parts (CSR), field NAME.<part>
