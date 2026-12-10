@@ -1728,7 +1728,18 @@ if any(cls == '.')
     state = struct('kind', 'state', 'model', mojolearn.Model.make(core, {a}), 'cls', core);
     return;
 end
-state = struct('kind', 'state', 'model', mojolearn.Model.make(cls, args), 'cls', cls);
+m = mojolearn.Model.make(cls, args);
+core = mojolearn.internal.mojolearn_mex('class', m.Handle);
+if ~strcmp(core, cls)
+    % lane fix-convc-audit (the C runner's rule, src/capi/tests/member_cases_run.h `mc_make`): the state is of the
+    % class the core answers (a named constructor's state is the class it constructs: LanguageModel(config) is a
+    % Sequential, whose methods a later call names): made again by the entry's name and adopted as that class
+    delete(m);
+    a = mojolearn.Model.construct_named(cls, args);
+    state = struct('kind', 'state', 'model', mojolearn.Model.make(core, {a}), 'cls', core);
+    return;
+end
+state = struct('kind', 'state', 'model', m, 'cls', cls);
 end
 
 function [v, err] = mc_try(fn)
@@ -1873,6 +1884,25 @@ end
 if isKey(x, 'shape') && ~mc_same_shape(f.shape, nums(x('shape')))
     mc_fail(c, '%s: shape %s differs from the expected shape %s', what, mat2str(f.shape), mat2str(nums(x('shape'))));
 end
+if f.has_texts && (isKey(x, 'at') || isKey(x, 'count'))
+    % lane fix-convc-audit (the C runner's TEXT rules, src/capi/tests/member_cases_run.h): a TEXT output's values are
+    % its texts, never a numeric view, which a TEXT field does not have: `count` counts them, `at` selects them (from 0)
+    % for `text` (WaveletPacket.get_level's paths, woe_binning's dtype)
+    if isKey(x, 'count') && numel(f.texts) ~= x('count')
+        mc_fail(c, '%s: %d elements, expected %d', what, numel(f.texts), x('count'));
+    end
+    if isKey(x, 'at')
+        ats = nums(x('at'));
+        for k = ats(:).'
+            if k < 0 || k >= numel(f.texts)
+                mc_fail(c, '%s: value %d is outside its text', what, k);
+            elseif isKey(x, 'text') && ~strcmp(f.texts{k + 1}, mc_text(x('text')))
+                mc_fail(c, '%s[%d]: text got: %s | want: %s', what, k, f.texts{k + 1}, mc_text(x('text')));
+            end
+        end
+        return;
+    end
+end
 if isKey(x, 'text') && (~f.has_texts || isempty(f.texts) || ~strcmp(f.texts{1}, mc_text(x('text'))))
     % (version 2 `case_dir_expect`: {case_dir} replaced in the expected text and phrases)
     got = '(no text)';
@@ -2003,7 +2033,7 @@ if isequal(g(x, 'nan', false), true)
         mc_fail(c, '%s[%d] = %.17g is not NaN', what, i - 1, v(i));
     end
 end
-if isKey(x, 'count') && n ~= x('count')
+if ~f.has_texts && isKey(x, 'count') && n ~= x('count')
     mc_fail(c, '%s: %d elements, expected %d', what, n, x('count'));
 end
 if isequal(g(x, 'distinct', false), true)
