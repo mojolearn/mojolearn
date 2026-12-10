@@ -3636,11 +3636,17 @@ def _nested_of(handle: Int64, foreign_ok: Bool = False) -> SchemaNested:
     estimators are of BOTH libraries: `_new_named`) also answers a live state of ANOTHER library in this process (the
     CPU column's, or this column's identical one: its own member entry, `member_host_nested` through that state's plan,
     so that library's code reads that library's state); the META then runs each such leaf through its own library
-    (ensemble/meta_admit.mojo `meta_nested_of_state`). One lookup per nested handle of such a construction only."""
+    (ensemble/meta_admit.mojo `meta_nested_of_state`). One lookup per nested handle of such a construction only.
+    Lane meta-cross (wave 6): a nested META of that library too (was left to `member_state_nested_of`, which answers
+    another library's state as no live estimator): described the same way, through its own plan (that library's
+    member reads that library's state: the fitted-shape probe), and cloned BY that library at the admission
+    (`meta_nested_of_state` -> `_meta_nested_foreign`). Only a library this one forwards to (`column_forward_owned`:
+    the CPU column's, or in a fast library this column's identical one); any other answers as before."""
     if foreign_ok and handle > 0:
         try:
             var entry = member_state_find(Int(handle))
-            if entry[].library != MEMBER_STATE_LIBRARY and entry[].family != MEMBER_FAMILY_ENSEMBLE:
+            if entry[].library != MEMBER_STATE_LIBRARY and (entry[].family != MEMBER_FAMILY_ENSEMBLE
+                                                            or column_forward_owned(entry[].library)):
                 return member_host_nested(entry[].plan, entry[].state, entry[].record, Int(handle))
         except:
             pass
