@@ -13,8 +13,7 @@ device='cpu' asked of a GPU binary is served by the CPU library beside it, and e
 forwarded by the state's library word, inside the entry). The values become the C words in ONE packer
 (mojo_api/capi_pack.mojo); a refused entry raises the core's text whole (`capi_check`). This file imports the core's
 TYPES and CONSTANTS (MemberMatrix, SchemaValue, the dtype and operation words) and calls no core member or function
-code: the one exception is the state table's liveness read of `_parked_sweep` (`member_state_find_held`; module note
-of `_ParkedPins`), which no C entry answers.
+code (the parked-pin sweep's liveness read is the C entry mojolearn_member_held: module note of `_ParkedPins`).
 
   construction  mojolearn_estimator_new_with_handles (by name), mojolearn_member_new (a family's NEW words),
                 mojolearn_estimator_new_with_block (a construction with its array block: Member.with_block),
@@ -72,7 +71,6 @@ from core.member_notice_text import member_notice_category_name  # lane thin3-g3
 # lane forms-b (ABI 15, PW-4): the NN blocks' in-place float32 state lent from a buffer this adapter pins (`lend_f32`):
 # the LENT value's form (a value maker, no state)
 from core.member_lent import lent_view_f32
-from core.member_state_table import member_state_find_held  # `_parked_sweep`: the one state-table read (module note)
 from core.shared_slot import SharedSlot
 from capi.capi_abi import CAPI_SIZE_FIT_OUTPUT
 from capi.mojolearn_core_capi import (
@@ -85,7 +83,7 @@ from capi.mojolearn_core_capi import (
     mojolearn_estimator_attribute_item, mojolearn_estimator_attribute_shape_n, mojolearn_estimator_attribute_form,
     mojolearn_estimator_result, mojolearn_estimator_clone, mojolearn_estimator_class, mojolearn_estimator_model_format,
     mojolearn_estimator_set_params, mojolearn_estimator_get_param, mojolearn_estimator_get_param_items,
-    mojolearn_estimator_get_param_times, mojolearn_estimator_notice, mojolearn_result_get,
+    mojolearn_estimator_get_param_times, mojolearn_estimator_notice, mojolearn_result_get, mojolearn_member_held,
 )
 from mojo_api.capi_pack import (
     CNamed, CArrays, c_named, c_text, text_of, split_units, capi_check, result_has, result_size, result_rank,
@@ -942,7 +940,8 @@ struct _ParkedPins(Defaultable, Movable):
     mojolearn_member_free only marks it free-pending and the LAST HOLDER's free frees it. Until then the state still
     reads the buffers lent to it (the header's LENT rule: "until the state is freed"), so its `Member`'s pins are
     parked here under its handle and dropped once the state table no longer holds the handle live or free-pending
-    (`member_state_find_held` refuses it: the one state-table read of this adapter, no C entry answers it)."""
+    (the C entry mojolearn_member_held answers 0: lane mojo-fix, over core/member_state_table.mojo
+    `member_state_find_held`)."""
 
     var handles: List[Int]
     var pins: List[List[ArcPointer[List[Float32]]]]
@@ -958,7 +957,7 @@ comptime _PARKED = SharedSlot[_ParkedPins, "MojolearnMojoApiParkedPinsV1", 1]
 def _parked_sweep(var handle: Int, var pins: List[ArcPointer[List[Float32]]]):
     """Park `pins` under `handle` (none when `pins` is empty) and drop the parked pins of every handle whose free has
     run since (this one's too, when its free was not deferred). Once per `Member` destruction: one slot fetch and one
-    length test when nothing is parked; a parked handle pays one `member_state_find_held`. Never raises (a destructor's
+    length test when nothing is parked; a parked handle pays one mojolearn_member_held. Never raises (a destructor's
     helper): a failure keeps the pins parked, never drops them early."""
     try:
         var parked = _PARKED.get_or_create_ptr()
@@ -967,11 +966,11 @@ def _parked_sweep(var handle: Int, var pins: List[ArcPointer[List[Float32]]]):
             parked[].pins.append(pins^)
         var k = 0
         while k < len(parked[].handles):  # small-loop(the parked states: those still held by another state, a few)
-            var gone = False
-            try:
-                _ = member_state_find_held(parked[].handles[k])
-            except:
-                gone = True  # released by its last holder's free: its lent buffers are free to go
+            # released by its last holder's free (answered 0): its lent buffers are free to go; a refused question
+            # (nonzero status) keeps them parked
+            var held = Array[Int64, 1](fill=Int64(1))
+            var status = mojolearn_member_held(parked[].handles[k], Int(held.unsafe_ptr()))
+            var gone = status == 0 and held[0] == 0
             if gone:
                 _ = parked[].handles.pop(k)
                 _ = parked[].pins.pop(k)  # the ArcPointers dropped here (a clone sharing them keeps its own)
