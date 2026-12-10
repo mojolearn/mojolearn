@@ -121,5 +121,10 @@
    "note": "RandomForestRegressor(n_estimators 4, max_depth 3, random_state 0) fitted on the shared fixture; the fitted state saved by the C library's save body into the scratch directory (a saved call value), HostForest.from_file of that file (a MAKE call), the loaded forest's predict on the fixture digested (a load that misreads a split, a threshold or a leaf changes it). The tamper moves the fixture's first word.",
    "estimator": "RandomForestRegressor", "construct": {"n_estimators": 4, "max_depth": 3, "random_state": 0}, "fixture": "shared",
    "calls": [{"make": "HostForest.from_file", "values": [{"key": "path", "saved": "lane"}], "as": "$host"},
+             {"on": "$host", "method": "predict", "digest": true, "arrays": [{"key": "X", "from": "x"}]}]},
+  {"lane": "identity.cover2.host-gbdt.from-file", "old_case": "lane verify-cover2: HostGBDT and HostGBDT.from_file (were smoke-only)", "profile": "identity",
+   "note": "GradientBoosting(n_estimators 8, its conformance case's) fitted on the shared fixture; the fitted state saved by the C library's save body into the scratch directory (a saved call value), HostGBDT.from_file of that file (a MAKE call: the saved model's text parsed, its meta, bias and category map checked), the HostGBDT's predict on the fixture digested (a parse that misreads a split, a leaf or the bias changes it). HostGBDT is CPU inference, as LanguageModelInference's lanes are. The tamper moves the fixture's first word.",
+   "estimator": "GradientBoosting", "construct": {"n_estimators": 8}, "fixture": "shared",
+   "calls": [{"make": "HostGBDT.from_file", "values": [{"key": "path", "saved": "lane"}], "as": "$host"},
              {"on": "$host", "method": "predict", "digest": true, "arrays": [{"key": "X", "from": "x"}]}]}
  ]}
