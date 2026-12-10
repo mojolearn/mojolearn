@@ -113,9 +113,9 @@ println!("{} {}", labels.rows(), km.digest()?);
 ```go
 km, err := mojolearn.NewKMeans(mojolearn.KMeansNClusters(2), mojolearn.KMeansRandomState(7))
 if err != nil { log.Fatal(err) }
-defer km.Close()
+defer km.Release()
 if err := km.Fit(x); err != nil { log.Fatal(err) }
-digest, _ := km.Digest()
+digest, _ := km.FittedDigest()
 ```
 
 **Julia**

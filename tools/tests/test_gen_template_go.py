@@ -510,19 +510,41 @@ def test_a_nested_constant_is_an_any_tree():
     assert go_template.const_value({"value": [float("nan"), "a"]}) is None
 
 
-def test_a_taken_name_takes_the_core_name_then_the_suffix():
-    # lane left-rust (the naming rule's step 2, step2_name): a method whose Go name is taken in its type is served
-    # beside it: Python's `forward` of forward_tensor by its core name; a class's own close beside the embedded
-    # *Model's Close by the suffix; an accessor beside a method of its name by "Attr"
+def test_two_core_names_are_told_apart_and_a_core_name_keeps_its_name():
+    # lane left-rust, audit left-rust (the names rule above go_template.MODEL_HELPERS): Python's `forward` of
+    # forward_tensor is its core name, in either manifest order; an accessor beside a method of its name takes "Attr";
+    # a class's own close, save, vendor_used, numeric_mode_used and estimators_ / digest_ keep the core's name (the
+    # runtime's are Release, ToSavedState, RuntimeVendor, RuntimeNumericMode, AttributeModels, FittedDigest)
     fwd = method("forward", "PREDICT", "rows")
     tensor = method("forward_tensor", "PREDICT", "rows", python_name="forward")
-    close = method("close", "PREDICT", "rows")
+    own = [method(n, "PREDICT", "rows") for n in ("close", "save", "vendor_used", "numeric_mode_used")]
     ate = {"name": "forward_", "dtype": "F64", "rank": 0, "shape": "[]", "doc": "A number."}
-    text = render(manifest([estimator(methods=[method(), fwd, tensor, close], attributes=[ate])]))[ESTIMATORS]
-    assert "meets" not in text
-    assert "func (e *T) Forward(" in text and "func (e *T) ForwardTensor(" in text
-    assert "func (e *T) CloseMethod(" in text and "Close is taken in this type" in text
-    assert "ForwardAttr()" in text
+    digest = {"name": "digest_", "dtype": "F64", "rank": 0, "shape": "[]", "doc": "A number."}
+    for methods in ([method(), fwd, tensor] + own, [method(), tensor, fwd] + own):
+        text = render(manifest([estimator(methods=methods, attributes=[ate, digest])]))[ESTIMATORS]
+        assert "meets" not in text and "// LEFT" not in text
+        assert "func (e *T) Forward(" in text and "func (e *T) ForwardTensor(" in text
+        for go in ("Close", "Save", "VendorUsed", "NumericModeUsed"):
+            assert "func (e *T) %s(" % go in text, go
+        assert "ForwardAttr()" in text and "func (e *T) Digest()" in text
+        assert "// NAMES: a generated method or accessor keeps the core's name" in text
+
+
+def test_a_core_name_meeting_a_runtime_member_fails_generation():
+    # audit left-rust (rule 2): never a silent rename, never a LEFT line: generation fails, naming both sides
+    import pytest
+    for e in (estimator(methods=[method(), method("release", "PREDICT", "rows")]),
+              estimator(attributes=[{"name": "fitted_digest_", "dtype": "F64", "rank": 0, "shape": "[]",
+                                     "doc": "A number."}])):
+        with pytest.raises(go_template.NameClash, match="the runtime's own member"):
+            render(manifest([e]))
+
+
+def test_an_attribute_named_model_takes_the_suffix():
+    # audit left-rust (rule 4): the embedded field Model is Go's word, not the runtime's to rename
+    model = {"name": "model_", "dtype": "F64", "rank": 0, "shape": "[]", "doc": "A number."}
+    text = render(manifest([estimator(attributes=[model])]))[ESTIMATORS]
+    assert "ModelAttr()" in text and "// LEFT" not in text
 
 
 def test_python_def_of_the_types_own_name_is_its_new():

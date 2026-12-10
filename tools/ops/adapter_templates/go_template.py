@@ -144,18 +144,42 @@ RUNTIME_NAMES = {
     # refusal's problems, a framework's model, a dict with text values
     "answerBytes", "readWarnings", "describe", "tensorStrided", "Problem", "NewFramework", "MixedDict",
 }
-# The methods every estimator type has from the embedded *Model (and Clone, which each type declares), and the
-# embedded field itself: a generated method or accessor of the same name would hide or clash with it.
-MODEL_MEMBERS = {"Model", "Close", "Digest", "TrainingDigest", "NumericModeUsed", "VendorUsed", "Warnings",
-                 "Attribute", "AttributeShape", "AttributeDType", "Estimators", "WithEstimatorName", "Param", "SetParams", "Save",
-                 "MarshalBinary", "WriteFile", "Clone", "EstimatorName", "base", "bind",
+# THE NAMES RULE OF A GENERATED TYPE (orchestrator's decision, audit left-rust, 2026-12-10; doc.go states it to users):
+# 1. a generated method or accessor keeps the CORE's name (Pascal of its Python name);
+# 2. the runtime's own members (MODEL_HELPERS: the embedded *Model's methods, runtime.go, and Clone, which each type
+#    declares) are named so that no core name meets them; a core name that does FAILS generation (NameClash, both
+#    sides named): rename the runtime's member, never the core's;
+# 3. two core names of one type that give one Go name are told apart by the core name (Conv2d's forward_tensor,
+#    Python's second forward, is ForwardTensor), else the later one takes the suffix Method or Attr (step2_name);
+# 4. the words Go itself fixes (GO_WORDS: the embedded field Model, named after its type; MarshalBinary of
+#    encoding.BinaryMarshaler, which the *Model implements) take the suffix as in 3. (A generated String or Error
+#    returns (value, error), so it implements neither fmt.Stringer nor error: no word of Go's is met.)
+# (Renamed in runtime.go by this rule: Close -> Release, Save -> ToSavedState, VendorUsed -> RuntimeVendor,
+# NumericModeUsed -> RuntimeNumericMode, Estimators -> AttributeModels, Digest -> FittedDigest.)
+MODEL_HELPERS = {"Release", "FittedDigest", "TrainingDigest", "RuntimeNumericMode", "RuntimeVendor", "Warnings",
+                 "Attribute", "AttributeShape", "AttributeDType", "AttributeModels", "WithEstimatorName", "Param",
+                 "SetParams", "ToSavedState", "WriteFile", "Clone", "EstimatorName", "base", "bind",
                  "TypedEstimators", "CloneEstimator",
                  # lane thin9-g1: the attribute setter over mojolearn_estimator_set_attribute
                  "SetAttribute",
-                 # audit left-rust: the *Model's other exported methods (runtime.go), so a generated method never
-                 # shadows them: the naming rule's step 2 makes `<Name>Method` names (a class's call met by Call would
-                 # be CallMethod, the runtime's generic call); OptionalItems is the runtime's reader of optional items
+                 # audit left-rust: the *Model's other exported methods (runtime.go): its generic call and its reader
+                 # of optional items
                  "CallMethod", "OptionalItems"}
+GO_WORDS = {"Model", "MarshalBinary"}
+# the names rule in the user's words, in the generated estimators file's header
+HEADER_NAMING = [
+    "// NAMES: a generated method or accessor keeps the core's name (Pascal of Python's). The model's own methods",
+    "// (Release, ToSavedState, FittedDigest, RuntimeVendor, RuntimeNumericMode, AttributeModels, ...) are named so",
+    "// that no core name meets them. Two core names of one type that give one Go name are told apart by the core",
+    "// name (Conv2d's forward_tensor, Python's second forward, is ForwardTensor), else the later one takes the suffix",
+    "// Method or Attr, as does an attribute named model or model_ (the embedded field Model): ModelAttr."]
+# every name a type holds before its generated members (the identifier listing reads it)
+MODEL_MEMBERS = MODEL_HELPERS | GO_WORDS
+
+
+class NameClash(RuntimeError):
+    """Rule 2 of the names rule above MODEL_HELPERS: a core name meets a runtime member's name. Generation FAILS,
+    naming both sides; never a silent rename, never a LEFT line (not a ValueError, so no caller turns it into one)."""
 # The language's protocol of Python's container methods (manifest "protocol", W1C-GEN section 3 (5)): Go's
 # idiomatic names (a Len method, as sort.Interface; Items for the whole sequence; At for an index, as Matrix.At;
 # Call for __call__, as Go names a function value's call).
@@ -352,19 +376,28 @@ def go_method_name(m):
     return PROTOCOL_NAMES.get(m.get("protocol")) or go_name(pascal(m["public"]), "method")
 
 
-#: lane left-rust (the naming rule's step 2, as rust_template's Names.take `core`): the suffix a method or accessor
-#: takes when its Go name and its core name's Pascal are both taken in its type
+#: lane left-rust (rule 3 of the names rule above MODEL_HELPERS, as rust_template's Names.take `core`): the suffix a
+#: method or accessor takes when its Go name and its core name's Pascal are both taken in its type
 STEP2_SUFFIX = {"method": "Method", "attribute": "Attr"}
 
 
+def helper_clash(t, core, go, kind):
+    """Rule 2 of the names rule above MODEL_HELPERS (audit left-rust): a core name whose Go name is one of the
+    runtime's own members fails generation, naming both sides."""
+    if go in MODEL_HELPERS:
+        raise NameClash("go_template: %s %s.%s gives the Go name %s, which is the runtime's own member %s (the "
+                        "embedded *Model's, go/mojolearn/runtime.go): rename the runtime's member, the core keeps its "
+                        "name (go_template MODEL_HELPERS)" % (kind, t, core, go, go))
+
+
 def step2_name(core, go, taken, kind):
-    """THE NAMING RULE'S STEP 2 (lane left-rust, 2026-12-10): a method or accessor whose Go name `go` is taken in its
-    type (by the embedded *Model's Close / Save / VendorUsed, or by another method: Conv2d's forward_tensor is Python's
-    `forward`, beside Forward) takes the Pascal of its CORE name when that is free (ForwardTensor), else `go` with the
-    kind's suffix (CloseMethod, AteAttr), so the type's member keeps its name and the class's own is served beside it;
-    None when both are taken."""
+    """RULE 3 / 4 OF THE NAMES RULE (lane left-rust; audit left-rust): a method or accessor whose Go name `go` another
+    core name of its type took (Conv2d's forward_tensor is Python's `forward`, beside Forward; DRLearner's ate_ beside
+    its method Ate), or a word of Go's (GO_WORDS: an attribute model_ beside the embedded field Model), takes the Pascal
+    of its CORE name when that is free (ForwardTensor), else `go` with the kind's suffix (AteAttr, ModelAttr); None
+    when both are taken. (A runtime member's name never reaches here: helper_clash fails generation first.)"""
     for alt in (go_name(pascal(core), kind), go + STEP2_SUFFIX[kind]):
-        if alt and alt not in taken:
+        if alt and alt not in taken and alt not in MODEL_HELPERS:
             return alt
     return None
 
@@ -552,7 +585,8 @@ def go_offered(plans):
         else:
             estimators.append(dict(e))
     for e in estimators:
-        taken = {n: "the embedded *Model" for n in MODEL_MEMBERS}
+        # (audit left-rust: rule 2, a runtime member's name, fails generation in helper_clash; rule 4, Go's words)
+        taken = {n: "Go's own word %s (the embedded *Model)" % n for n in GO_WORDS}
         keep = []
         if e["constructs"]:
             # lane wire-gen (C56): a named constructor is New<Class><Method> (constructor_go), no type of its own
@@ -572,9 +606,11 @@ def go_offered(plans):
                 # `public_taken` of lane left-cpp)
                 m = dict(m, go_name=go_name(pascal(m["name"]), "method"))
                 go = m["go_name"]
+            if why is None and not m["hidden"]:
+                helper_clash(e["name"], m["name"], go, "method")
             if why is None and go in taken:
-                # lane left-rust: the naming rule's step 2 (step2_name) serves it beside the name it meets (an
-                # unexported adapter call keeps the refusal: no exported form of it is written)
+                # lane left-rust: rule 3 / 4 (step2_name) serves it beside the core name it meets (an unexported
+                # adapter call keeps the refusal: no exported form of it is written)
                 alt = None if m["hidden"] else step2_name(m["name"], go, taken, "method")
                 if alt is None:
                     why = "Go name %s meets %s" % (go, taken[go])
@@ -591,8 +627,11 @@ def go_offered(plans):
         for a in e["attributes"]:
             go = accessor_name(a)
             why = attribute_reason(a)
+            if why is None:
+                helper_clash(e["name"], a["name"], go, "attribute")
             if why is None and go in taken:
-                # lane left-rust: the naming rule's step 2 (step2_name): DRLearner's ate_ beside its method Ate is AteAttr
+                # lane left-rust: rule 3 / 4 (step2_name): DRLearner's ate_ beside its method Ate is AteAttr; an
+                # attribute model_ beside the embedded field Model is ModelAttr
                 alt = step2_name(a["name"], go, taken, "attribute")
                 if alt is None:
                     why = "no accessor: its Go name %s meets %s; read it with Attribute" % (go, taken[go])
@@ -967,7 +1006,7 @@ def method_forms_doc(m):
     out = ""
     if m.get("go_taken"):
         # lane left-rust (the naming rule's step 2, go_offered)
-        out += " Its Go name: %s is taken in this type (the naming rule's step 2)." % m["go_taken"]
+        out += " Its Go name: %s is another member's of this type (the package's names rule)." % m["go_taken"]
     if m.get("x_table"):
         # lane forms-c (plan.TABLE_FORM, method key x_table): the X of rows may be THE TABLE X (runtime_table.go: a
         # *Table is an Array, MOJOLEARN_X_TABLE), its columns lent for the call
@@ -1284,7 +1323,7 @@ def admit_method_go(names, t, m, var, made, call_options):
     doc = "// %s runs the Python method %s (a typed core admission: the values in Python's order, checked by the core)" % (
         go, m["public"])
     if m.get("go_taken"):
-        doc += " (its Go name: %s is taken in this type, the naming rule's step 2)" % m["go_taken"]
+        doc += " (its Go name: %s is another member's of this type, the package's names rule)" % m["go_taken"]
     if call_options:
         doc += ". Its keyword options: %s" % ", ".join(call_options)
     lines = []
@@ -1968,6 +2007,9 @@ def estimators_go(plans, names):
     words = plans["words"]
     out = header("capi/mojolearn_api.json", "The estimators of the Go adapter and the data its runtime "
                  "(runtime.go) reads.", left)
+    # (audit left-rust: the names rule above MODEL_HELPERS, stated in the generated file's header comment, before the
+    # blank line, the package clause and the blank line that end it)
+    out[-3:-3] = ["//"] + HEADER_NAMING
     out += ["// The C API version and the estimator schema the wrappers were made from: the runtime refuses a library",
             "// built from others.",
             "const abiVersion = %d" % words["abi_version"], "",

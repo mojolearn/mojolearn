@@ -17,17 +17,21 @@
 //	if err != nil {
 //		log.Fatal(err)
 //	}
-//	defer km.Close()
+//	defer km.Release()
 //	if err := km.Fit(x); err != nil {
 //		log.Fatal(err)
 //	}
 //	labels, err := km.Predict(x)  // a *Matrix[int32]: the cluster of each row
 //	centers, err := km.ClusterCenters()
-//	digest, err := km.Digest()    // 64 hex digits identifying the fitted model
+//	digest, err := km.FittedDigest() // 64 hex digits identifying the fitted model
 //
 // A method of the Python class is a method of the same name in Go (fit_predict is FitPredict); a fitted
 // attribute is a method too (cluster_centers_ is ClusterCenters), and Attribute reads any of them by its Python
-// name. A method's keyword arguments are given with Arg(name, v), listed in the method's table
+// name. A generated method keeps the core's name: the model's own methods (Release, ToSavedState, FittedDigest,
+// RuntimeVendor, RuntimeNumericMode, AttributeModels, ...) are named so that no Python name meets them. Two Python
+// names of one class that give one Go name are told apart by the core name (Conv2d's forward_tensor, Python's second
+// forward, is ForwardTensor), else the later one takes the suffix Method or Attr (DRLearner's ate_ beside its method
+// Ate is AteAttr), as does an attribute named model or model_ (Go's embedded Model field: ModelAttr). A method's keyword arguments are given with Arg(name, v), listed in the method's table
 // (<Name><Method>Keywords: RandomForestClassifierFitKeywords), and SampleWeight gives a fit one weight per row. Any
 // parameter or keyword can also be given as a Value with With or Keyword.
 //
@@ -48,7 +52,7 @@
 //
 // # Saving a model
 //
-// Save exports a fitted model as plain data (a SavedState: its fitted blocks, the options it was made with and its
+// ToSavedState exports a fitted model as plain data (a SavedState: its fitted blocks, the options it was made with and its
 // class labels), and Restore<Estimator> (RestoreKMeans, ...) makes it again; the restored model predicts, scores and
 // digests as the saved one did. MarshalBinary and WriteFile give the model file the Python package's save writes,
 // and Load<Estimator> and Load<Estimator>File read one (a file the Python package saved too; a file of another
@@ -73,10 +77,10 @@
 // Python package raises ("ValueError: ..."), and its Kind is the class word at its start ("ValueError"). A refusal
 // never panics.
 //
-// # Models, Close and goroutines
+// # Models, Release and goroutines
 //
-// Close frees a model; it may be called twice, and every later call on the model returns an *Error. A model that
-// is no longer reachable is freed by the garbage collector too, but calling Close is the way to free it at a known
+// Release frees a model; it may be called twice, and every later call on the model returns an *Error. A model that
+// is no longer reachable is freed by the garbage collector too, but calling Release is the way to free it at a known
 // time. A model may be shared between goroutines: its calls run one at a time. Different models run at the same
 // time when their estimator allows it, and one call at a time in the process otherwise; models are made and closed
 // at any time on any goroutine.

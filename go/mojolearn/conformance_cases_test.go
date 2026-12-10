@@ -1047,12 +1047,12 @@ func TestSplitOutputs(t *testing.T) {
 			}
 			m, err := newModel(est, opts)
 			if base != nil {
-				_ = base.Close()
+				_ = base.Release()
 			}
 			if err != nil {
 				t.Skipf("%s: %v", est, err)
 			}
-			defer m.Close()
+			defer m.Release()
 			if _, err := m.fit(info.fit, x, y, nil); err != nil {
 				t.Fatalf("fit on %d outputs: %v", k, err)
 			}
@@ -1078,7 +1078,7 @@ func TestSplitOutputs(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			defer one.Close()
+			defer one.Release()
 			first := make([]float64, rows)
 			for i := range first {
 				first[i] = yAll[i*k]

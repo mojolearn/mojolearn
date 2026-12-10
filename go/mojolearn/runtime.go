@@ -2214,8 +2214,15 @@ func wrapState(name string, cname *C.char, family, state int64) *Model {
 	return m
 }
 
-// Close frees the core's state. It is safe to call twice; every later call on the model returns an *Error.
-func (m *Model) Close() error {
+// Release frees the core's state. It is safe to call twice; every later call on the model returns an *Error.
+//
+// NAMES (orchestrator's decision, audit left-rust, 2026-12-10): a generated method or accessor keeps the CORE's name,
+// so the *Model's own helpers are named so that no core name meets them: Release (was Close: Session's close met it),
+// ToSavedState (was Save: SCVI's, Program's save), RuntimeVendor and RuntimeNumericMode (were VendorUsed and
+// NumericModeUsed: CausalLM's own), AttributeModels (was Estimators: the estimators_ attribute), FittedDigest (was
+// Digest: CausalLM's digest_). The Go template fails generation, naming both sides, if a core name ever meets one
+// (go_template.MODEL_MEMBERS).
+func (m *Model) Release() error {
 	if m == nil {
 		return nil
 	}
@@ -3486,7 +3493,7 @@ func (m *Model) SetAttribute(name string, a Array) error {
 // rows 8, 9: mojolearn_estimator_attribute_form: kind, rank, extents, dtype; classes_ of a fit on numeric labels in the
 // labels' dtype), copied once into the Go value of that form (the caller holds m.mu): None nil; texts Labels; bools
 // *BoolMatrix; a scalar 1 x 1, a vector 1 x n, a matrix rows x cols Matrix; rank 3 a Tensor. A list attribute is read item
-// by item (Items, OptionalItems), a state-valued one with Estimators. (Deleted: the rank and dtype taken from what is
+// by item (Items, OptionalItems), a state-valued one with AttributeModels. (Deleted: the rank and dtype taken from what is
 // stored.)
 func (m *Model) attribute(name string) (Array, error) {
 	cn := keyCString(name) // an attribute name: interned (lane adapters-cost; was a malloc and a free per read)
@@ -3504,7 +3511,7 @@ func (m *Model) attribute(name string) (Array, error) {
 		return nil, nil
 	case C.MOJOLEARN_PRESENT_LIST, C.MOJOLEARN_PRESENT_OPTIONAL, C.MOJOLEARN_PRESENT_STATE, C.MOJOLEARN_PRESENT_STATES:
 		return nil, newError("TypeError", fmt.Sprintf("mojolearn: %s is a list or a fitted estimator: read it with "+
-			"OptionalItems or Estimators", name))
+			"OptionalItems or AttributeModels", name))
 	}
 	var rows, cols, sdt C.int64_t
 	err = m.do("attribute", func() C.int64_t {
@@ -3838,9 +3845,9 @@ func attributeVector[T Number](m *Model, name string) ([]T, error) {
 	return a.Data, nil
 }
 
-// Digest returns the identity digest of the fitted model: 64 lowercase hex digits over its fitted state. In
+// FittedDigest returns the identity digest of the fitted model: 64 lowercase hex digits over its fitted state. In
 // identical mode the same fit gives the same digest on the CPU and on every GPU.
-func (m *Model) Digest() (string, error) {
+func (m *Model) FittedDigest() (string, error) {
 	return m.digestOf("member_digest", func(family, state C.int64_t, buf *C.char, length *C.int64_t) C.int64_t {
 		return C.mojolearn_member_digest(family, state, buf, digestCap, length)
 	})
@@ -3883,9 +3890,9 @@ func (m *Model) digestOf(what string, read digestRead) (string, error) {
 	return string(buf[:length]), nil
 }
 
-// NumericModeUsed returns the numeric mode the model runs in, "identical" or "fast" (Python's numeric_mode_used();
+// RuntimeNumericMode returns the numeric mode the model runs in, "identical" or "fast" (Python's numeric_mode_used();
 // mojolearn_member_used, ABI 10). It needs no fit.
-func (m *Model) NumericModeUsed() (string, error) {
+func (m *Model) RuntimeNumericMode() (string, error) {
 	_, mode, err := m.used()
 	if err != nil {
 		return "", err
@@ -3896,9 +3903,9 @@ func (m *Model) NumericModeUsed() (string, error) {
 	return "fast", nil
 }
 
-// VendorUsed returns the vendor the model runs on, "cpu", "metal", "cuda" or "hip" (Python's vendor_used();
+// RuntimeVendor returns the vendor the model runs on, "cpu", "metal", "cuda" or "hip" (Python's vendor_used();
 // mojolearn_member_used, ABI 10). It needs no fit.
-func (m *Model) VendorUsed() (string, error) {
+func (m *Model) RuntimeVendor() (string, error) {
 	vendor, _, err := m.used()
 	if err != nil {
 		return "", err
@@ -4079,7 +4086,7 @@ func loadModelOn(estimator string, data []byte, device C.int64_t) (*Model, error
 	// are none); wrapState read them already when the mask said so
 	if len(m.warnings) == 0 {
 		if err := m.readNotices(state); err != nil {
-			_ = m.Close()
+			_ = m.Release()
 			return nil, err
 		}
 	}
@@ -4201,11 +4208,11 @@ func attributeTensor[T Number](m *Model, name string) (*Tensor[T], error) {
 	return &Tensor[T]{Extents: shape, Data: flat.Data}, nil
 }
 
-// Estimators returns a handle-valued fitted attribute (a fitted kernel_, estimators_, best_estimator_; ABI 10
-// decision (d), mojolearn_estimator_result) as NEW models the caller owns and closes: one for a single estimator,
+// AttributeModels returns a handle-valued fitted attribute (a fitted kernel_, estimators_, best_estimator_; ABI 10
+// decision (d), mojolearn_estimator_result) as NEW models the caller owns and releases: one for a single estimator,
 // one per item for a list. Each is named by ITS class (ABI 11, mojolearn_estimator_class), so its attributes are
 // read by name as any model's; TypedEstimators gives them as their generated types.
-func (m *Model) Estimators(name string) ([]*Model, error) {
+func (m *Model) AttributeModels(name string) ([]*Model, error) {
 	if m == nil {
 		return nil, nilModel()
 	}
@@ -4257,7 +4264,7 @@ func (m *Model) Estimators(name string) ([]*Model, error) {
 		if out[i], err = wrapClass(C.int64_t(f.Data[i]), C.int64_t(h.Data[i])); err != nil {
 			// the wrapped ones are closed and the rest freed: none leaks (wrapClass freed its own)
 			for _, w := range out[:i] {
-				_ = w.Close()
+				_ = w.Release()
 			}
 			for j := i + 1; j < len(h.Data); j++ {
 				fam, st := C.int64_t(f.Data[j]), C.int64_t(h.Data[j])
@@ -4275,7 +4282,7 @@ func (m *Model) Estimators(name string) ([]*Model, error) {
 // TypedEstimators is Estimators with each model as the generated type of its class (*KMeans, ...; a class this
 // package has no type for: the *Model): type-switch on them, as Python returns instances of their classes.
 func (m *Model) TypedEstimators(name string) ([]Estimator, error) {
-	models, err := m.Estimators(name)
+	models, err := m.AttributeModels(name)
 	if err != nil {
 		return nil, err
 	}
@@ -4287,7 +4294,7 @@ func (m *Model) TypedEstimators(name string) ([]Estimator, error) {
 }
 
 // WithEstimatorName renames the class of a model, so its attributes are read under that name; it returns the
-// model. ABI 11 names every state's class itself (Estimators, Load, Clone), so this is never needed for them.
+// model. ABI 11 names every state's class itself (AttributeModels, Load, Clone), so this is never needed for them.
 func (m *Model) WithEstimatorName(name string) *Model {
 	if m == nil {
 		return nil
@@ -4667,7 +4674,7 @@ func (m *Model) paramOnce(key string, capacity int) (kind int64, number float64,
 	return kind, number, integer, text, length, err
 }
 
-// SavedState is a model's state (Model.Save): the core's ONE state blob (ABI 14, core-state row 15:
+// SavedState is a model's state (Model.ToSavedState): the core's ONE state blob (ABI 14, core-state row 15:
 // mojolearn_state_save; fitted or not, every language's saved-state form) as plain bytes, with the options the model
 // was made with as Go values (Options, kept for the model's own record of them). The generated Restore<Estimator>
 // functions make the model again from it (mojolearn_state_load: another class or another library build is refused
@@ -4683,9 +4690,9 @@ type SavedState struct {
 	Options []Option
 }
 
-// Save is the model's state blob (mojolearn_state_save, the two-call protocol): plain data that outlives the model.
-// Restore it with the generated Restore<Estimator>. (Deleted: the export walk, the labels read.)
-func (m *Model) Save() (*SavedState, error) {
+// ToSavedState is the model's state blob (mojolearn_state_save, the two-call protocol): plain data that outlives the
+// model. Restore it with the generated Restore<Estimator>. (Deleted: the export walk, the labels read.)
+func (m *Model) ToSavedState() (*SavedState, error) {
 	if m == nil {
 		return nil, nilModel()
 	}

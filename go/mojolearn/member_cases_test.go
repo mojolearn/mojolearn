@@ -1692,7 +1692,7 @@ func (c *mcCase) getParam(model *Model, key string) (*mcSlot, error) {
 // result is version 2's handle attribute read (Model.Estimators: its models, owned by the case): field `name` their
 // state handles, "family" their families
 func (c *mcCase) result(model *Model, name string) (*mcSlot, error) {
-	models, err := model.Estimators(name)
+	models, err := model.AttributeModels(name)
 	if err != nil {
 		return nil, err
 	}
@@ -1828,7 +1828,7 @@ func (c *mcCase) runCall(call caseNode) {
 	case "digest", "training_digest":
 		var d string
 		if op == "digest" {
-			d, err = model.Digest()
+			d, err = model.FittedDigest()
 		} else {
 			d, err = model.TrainingDigest()
 		}
@@ -1959,7 +1959,7 @@ func runMemberCase(t *testing.T, r caseNode, col LibraryColumn) {
 		slots: map[string]*mcSlot{}}
 	defer func() {
 		for k := len(c.models) - 1; k >= 0; k-- {
-			_ = c.models[k].Close()
+			_ = c.models[k].Release()
 		}
 		runtime.KeepAlive(c.keep) // every input array referenced to the case's end (BORROWED INPUTS)
 	}()

@@ -301,7 +301,7 @@ def go_text(spec, estimators):
         # Go literal of the parameter's type)
         fields = ", ".join("ml.Set(%s, %s)" % (lit(p["name"]), go_some(estimators[est], p)) for p in c["params"])
         L.append("\tm, err := ml.New%s(%s)" % (est, fields))
-        L += ["\tif err != nil {", "\t\treturn err", "\t}", "\tdefer m.Close()"]
+        L += ["\tif err != nil {", "\t\treturn err", "\t}", "\tdefer m.Release()"]  # (audit left-rust: the *Model's Close is Release)
         fit_args = "in.x(%s)" % lit(f["X"]) + (", in.y(%s)" % lit(f["y"]) if f.get("y") else "")
         if f.get("output") is None:
             L.append("\tif err := m.%s(%s); err != nil {" % (go_template.pascal(f["method"]), fit_args))

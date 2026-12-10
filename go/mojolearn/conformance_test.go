@@ -294,7 +294,7 @@ func mustModel(t *testing.T, name string, opts []Option) *Model {
 		t.Fatalf("%s: %v", name, err)
 	}
 	t.Cleanup(func() {
-		if err := m.Close(); err != nil {
+		if err := m.Release(); err != nil {
 			t.Errorf("%s: Close: %v", name, err)
 		}
 	})
@@ -434,7 +434,7 @@ func refusedAtStage(t *testing.T, c conformanceCase, info *estimatorInfo, fx con
 	if stage == "construct" {
 		m, err := newModel(estimator, opts)
 		if err == nil {
-			_ = m.Close()
+			_ = m.Release()
 		}
 		expectRefusal(t, err, text)
 		return
@@ -480,7 +480,7 @@ func TestConformanceRefusedByName(t *testing.T) {
 		}
 		m, err := newModel(s.name, nil)
 		if err == nil {
-			_ = m.Close()
+			_ = m.Release()
 			t.Errorf("%s (%s): constructed, want a refusal", s.name, s.reason)
 			continue
 		}
@@ -677,7 +677,7 @@ func TestConformanceColumnDigestDeviceMode(t *testing.T) {
 				if err != nil {
 					t.Fatalf("fit: %v", err)
 				}
-				da, err := a.Digest()
+				da, err := a.FittedDigest()
 				if col.NumericMode == "fast" {
 					// a fast library's model has no digest, in digest_'s words
 					expectRefusal(t, err, "digest_ exists in identical mode only")
@@ -689,7 +689,7 @@ func TestConformanceColumnDigestDeviceMode(t *testing.T) {
 					if err != nil {
 						t.Fatalf("fit: %v", err)
 					}
-					db, err := b.Digest()
+					db, err := b.FittedDigest()
 					if err != nil {
 						t.Fatalf("Digest: %v", err)
 					}
@@ -730,7 +730,7 @@ func TestConformanceColumnDigestDeviceMode(t *testing.T) {
 							expectRefusal(t, err, text)
 							return
 						}
-						_ = m.Close()
+						_ = m.Release()
 					}
 					refusedAtStage(t, c, info, fx, bad, c.device.stage, text)
 				})
