@@ -128,6 +128,22 @@ STRUCT_RESERVED = {"builder", "digest", "warnings", "as_estimator", "as_estimato
                    "clone", "clone_unfitted", "attribute_shape", "result",
                    # W2-GEN T-CR (ABI 11): the model-file words of each struct
                    "MODEL_FORMAT", "HAS_MODEL_FILE"}
+#: the model file's members (runtime.rs `model_file_members!`): a struct has them only when the core's model file serves
+#: its class (manifest "model_file" not false), so only such a struct reserves them (lane left-rust: SCVI's and
+#: Program's own `save`, CausalLM's `load` constructor were refused for names their structs do not have)
+MODEL_FILE_MEMBERS = {"save", "save_to", "load", "load_from"}
+
+
+def struct_reserved(e):
+    """The names one estimator's struct holds before its manifest members (STRUCT_RESERVED; the model file's members
+    only where model_file_members! is written, estimator_rs)."""
+    return STRUCT_RESERVED - MODEL_FILE_MEMBERS if e.get("model_file") is False else set(STRUCT_RESERVED)
+
+
+#: every emitted struct's names (estimator_rs fills it): a named constructor (`impl <Class>` of estimators_text) takes
+#: a name none of its class's members has, since two inherent impls of one type may not define one name twice
+STRUCT_NAMES = {}
+
 #: Python's protocol methods (the manifest's "protocol") in Rust's idiom: __len__ -> len (and is_empty, which clippy
 #: asks beside a len), __iter__ -> items, __getitem__ -> get, __call__ -> call (W2-GEN T-CR)
 PROTOCOL = {"len": "len", "iter": "items", "getitem": "get", "call": "call",
@@ -1092,19 +1108,39 @@ class Names:
         self.where = where
         self.used = set(reserved)
 
-    def take(self, name, what, python=None):
+    def take(self, name, what, python=None, core=None):
         """`python`: the Python name `name` was made from by lower-casing it. NAMING RULE (the orchestrator's kpss_test
         rule, made one rule for every Rust scope by lane FIX-TEMPLATES): two Python names that differ only in letter
-        case give one Rust name; the one with capitals takes the suffix `_upper` (d, d_upper). Any other collision is
-        refused in words (the caller leaves the item out with a LEFT line where it can)."""
+        case give one Rust name; the one with capitals takes the suffix `_upper` (d, d_upper).
+        `core`: the core name of a method, accessor or constructor. NAMING RULE, step 2 (lane left-rust, 2026-12-10):
+        such a name that is taken (by a member every struct has: close, save_state, vendor_used, devices, the model
+        file's load; or by another method: Conv2d's forward_tensor is Python's `forward`, beside `forward`) takes its
+        CORE name when that differs (forward_tensor), else the rename suffix `_` (names.RENAME_SUFFIX, as a keyword's:
+        close_), so the struct's own member keeps its name and the class's method is served beside it
+        (`fallback_doc` gives its doc line). Any other collision is refused in words (the caller leaves the item out
+        with a LEFT line where it can)."""
         if name in self.used and python is not None and python != python.lower():
             name += "_upper"
+        if name in self.used and core is not None:
+            for alt in (rust_ident(core, self.where), name + "_"):
+                if alt not in self.used:
+                    name = alt
+                    break
         if name in self.used:
             raise TemplateError("%s: %s gives the Rust name %s, which is taken (the naming rule refuses a collision)"
                                 % (self.where, what, name))
         self.used.add(name)
         record(self.where, what, python, name)
         return name
+
+
+def fallback_doc(public, wanted, name, pad="    "):
+    """The doc lines of a definition the naming rule's step 2 named (Names.take with `core`): `wanted` (the Rust name
+    of Python's `public`) was taken, so it is `name`. [] when it kept its name."""
+    if name == wanted:
+        return []
+    return ["%s///" % pad, "%s/// Python's `%s`: the Rust name `%s` is taken in this type (the naming rule's step 2), so "
+            "this is `%s`." % (pad, public, wanted, name)]
 
 
 # ---- the identifiers this template emits (lane adapter-names; tools/ops/check_adapter_names.py) ----------------------
@@ -1168,10 +1204,14 @@ def admit_rs(e, m, cell, names):
     method has one output, else [`AdmitResult`]."""
     public = m["public"]
     where = "%s.%s" % (e["name"], m["name"])
+    # (lane left-rust: a taken name takes the naming rule's step 2, Names.take `core`: HFConfig's __getitem__ beside
+    # its own `get` is `getitem`; Session's close beside the struct's close is `close_`)
     if m.get("protocol") in PROTOCOL:
-        name = names.take(PROTOCOL[m["protocol"]], "method %s" % m["name"])
+        wanted = PROTOCOL[m["protocol"]]
+        name = names.take(wanted, "method %s" % m["name"], core=m["name"])
     else:
-        name = names.take(rust_ident(public, where), "method %s" % public, public)
+        wanted = rust_ident(public, where)
+        name = names.take(wanted, "method %s" % public, public, core=m["name"])
     args, build, keys = [], [], "None"
     fixed = []
     variadic = None
@@ -1218,7 +1258,7 @@ def admit_rs(e, m, cell, names):
             order.append(("one", "Some(%s)" % arg))
     lines = ["    /// `%s` of the Python class: a typed core admission (its values checked by the core, in Python's" % public,
              "    /// order and words; every keyword through [`Options::keyword`], a list of tensors as",
-             "    /// [`Value::Tensors`])."]
+             "    /// [`Value::Tensors`])."] + fallback_doc(public, wanted, name)
     if variadic and variadic[0] == "named":
         body = ["        let keys_: Vec<&str> = %s.iter().map(|(k, _)| *k).collect();" % variadic[1],
                 "        let arrays_: Vec<Option<ArrayRef<'_>>> = %s.iter().map(|(_, a)| Some(*a)).collect();" % variadic[1]]
@@ -1341,17 +1381,35 @@ def method_rs(e, m, kind, detail, cell, names):
     return (method_forms_doc(m) + lines) if lines else lines
 
 
-def rust_split_offered(m, kind, detail, x_opt):
+def rust_split_offered(m, kind, detail):
     """Lane adapter-split-key: True when a rows method's per-output form `<method>_outputs(x)` is written (plan
-    split_by_attribute on a rows method of a required X answering numbers of a fixed element type); the conformance's
-    split cases call only such a method."""
-    return bool(plan.list_form(m) and kind == "rows" and detail != "labels" and not x_opt
+    split_by_attribute on a rows method of an X answering numbers of a fixed element type); the conformance's split
+    cases call only such a method. (lane left-rust: an optional X too, RadiusNeighborsClassifier.predict_proba(X=None):
+    its companion takes `Option<View>`, as its one-array form; the refusal of it is deleted)"""
+    return bool(plan.list_form(m) and kind == "rows" and detail != "labels"
                 and any(i["name"] == "X" for i in m.get("inputs") or []) and not m.get("output_dtype_from_block"))
 
 
+def x_optional(m):
+    """True when the method's X is optional (Python's X=None: the training data)."""
+    return any(i["name"] == "X" and i.get("optional") for i in m.get("inputs") or [])
+
+
 def method_rs_lines(e, m, kind, detail, cell, names):
+    """The method's forms; a method the naming rule's step 2 renamed (Names.take `core`) carries `fallback_doc`'s line
+    in the doc of its first form (lane left-rust)."""
     if kind == "admit":
         return admit_rs(e, m, cell, names)
+    renamed = []
+    lines = _method_rs_lines(e, m, kind, detail, cell, names, renamed)
+    if renamed:
+        first = next((i for i, x in enumerate(lines) if x.startswith("    pub fn ")), None)
+        if first is not None:
+            lines = lines[:first] + renamed + lines[first:]
+    return lines
+
+
+def _method_rs_lines(e, m, kind, detail, cell, names, renamed):
     ins = {i["name"]: i for i in m["inputs"]}
     has_x = "X" in ins
     x_opt = has_x and ins["X"].get("optional")
@@ -1368,11 +1426,15 @@ def method_rs_lines(e, m, kind, detail, cell, names):
     where = "%s.%s" % (e["name"], m["name"])
     protocol = m.get("protocol")
     public = m["public"]
+    # (lane left-rust: a taken name takes the naming rule's step 2, Names.take `core`, its doc saying so)
     if protocol in PROTOCOL:
-        name = names.take(PROTOCOL[protocol], "method %s (protocol %s)" % (m["name"], protocol))
+        wanted = PROTOCOL[protocol]
+        name = names.take(wanted, "method %s (protocol %s)" % (m["name"], protocol), core=m["name"])
     else:
         # W2-GEN T-CR: its public name (offer.public_name: MCMC's fit is Python's `run`)
-        name = names.take(rust_ident(public, where), "method %s" % public, public)
+        wanted = rust_ident(public, where)
+        name = names.take(wanted, "method %s" % public, public, core=m["name"])
+    renamed[:] = fallback_doc(public, wanted, name)
     if kind == "names":
         # ABI 11: get_feature_names_out (op MOJOLEARN_OP_NAMES: the core answers it; input_features texts or None)
         return ["    /// `%s(input_features)` of the Python class: the output feature names (the core answers them)." % public,
@@ -1425,9 +1487,13 @@ def method_rs_lines(e, m, kind, detail, cell, names):
     if positional is None:
         raise TemplateError("%s: the manifest method has no `positional` order (rerun python3 "
                             "tools/ops/gen_member_schema.py)" % where)
-    if (has_x and "X" not in positional) or (has_y and "y" not in positional):
+    if has_y and "y" not in positional:
         raise TemplateError("%s: positional %r does not name every argument the Rust method takes (%s)"
                             % (where, positional, ", ".join(n for n in ("X", "y") if n in ins)))
+    if has_x and "X" not in positional:
+        # lane left-rust: an X Python takes by keyword only (econml's fit(Y, T, *, X=None): DRLearner, S/T/XLearner)
+        # is the argument after the positional ones, as Go's form takes it (go_positional); y first then
+        positional = list(positional) + ["X"]
     args = []
     x_expr = "View::none()"  # a method without X: x NULL (header "A method without X ... takes x NULL")
     y_expr = "None"
@@ -1458,7 +1524,7 @@ def method_rs_lines(e, m, kind, detail, cell, names):
     sb = plan.list_form(m)
     split = None
     if sb:
-        if not rust_split_offered(m, kind, detail, x_opt):
+        if not rust_split_offered(m, kind, detail):
             raise TemplateError("%s answers a list of outputs (list_form) but has no Rust companion form" % where)
         split = names.take(name + "_outputs", "method %s" % m["name"])
     if protocol == "len":
@@ -1569,11 +1635,13 @@ def method_rs_lines(e, m, kind, detail, cell, names):
     if sb:
         # lane adapters-thin (THE LIST FORM, K2): the companion makes the RESULT call; the core cuts the answer into one
         # field per output (or the one field of a one-output fit), each read once as a Matrix (Estimator::call_list)
+        x_ty, x_in = (("Option<View<'a>>", "x.unwrap_or_else(View::none)") if x_opt else
+                      ("impl Into<View<'a>>", "x.into()"))
         out += [head,
                 "    ///",
                 "    /// %s" % plan.split_doc(sb, None, "parts"),
-                "    pub fn %s<'a>(&self, x: impl Into<View<'a>>) -> Result<Vec<Matrix<%s>>> {" % (split, detail),
-                "        self.inner.call_list(%s.get()?, x.into(), None)" % cell,
+                "    pub fn %s<'a>(&self, x: %s) -> Result<Vec<Matrix<%s>>> {" % (split, x_ty, detail),
+                "        self.inner.call_list(%s.get()?, %s, None)" % (cell, x_in),
                 "    }", ""]
     if (m.get("sparse") or {}).get("output") in ("same", "csr") and kind in ("rows", "result"):
         # lane wire-gen2 (C60 "output" "same" / "csr", contract A3.6): a sparse X answered in CSR form (its structure
@@ -1664,7 +1732,10 @@ def object_structs(e):
 
 def attribute_rs(e, a, typed, names):
     ret, call = typed
-    ident = names.take(rust_ident(a["name"], "%s.%s" % (e["name"], a["name"])), "attribute %s" % a["name"], a["name"])
+    # (lane left-rust: a taken name takes the naming rule's step 2, Names.take `core`: DistributedIVFIndex's `devices`
+    # beside the struct's devices() is `devices_`; renamed_doc below gives its core name)
+    ident = names.take(rust_ident(a["name"], "%s.%s" % (e["name"], a["name"])), "attribute %s" % a["name"], a["name"],
+                       core=a["name"])
     served = a.get("as") or a.get("dtype")
     text = doc("%s (`%s`, %s)." % (str(a.get("doc", "")).rstrip("."), a.get("shape"), served), "    ")
     text += renamed_doc(a["name"], ident, "    ")  # lane adapter-names: a renamed accessor gives its core name
@@ -1815,7 +1886,6 @@ def estimator_rs(e):
                 ""]
     # W2-GEN T-CR: "construct_input": "data" (WaveletPacket(data, ...)): the builder's build takes the data and fits
     data_fit = None
-    construct_with = None
     held = [({"name": h["param"]}, {"name": h["method"]}) for h in e["held"]]
     for p, dm in [({"name": d["param"]}, {"name": d["method"]}) for d in e["dict_delivered"]]:
         # lane adapt2 (lm2b GEN 3): the value's dict form (named arrays); lane adapters-thin (row 35): sent as given, the
@@ -1850,11 +1920,9 @@ def estimator_rs(e):
                 "}",
                 ""]
     elif e.get("construct_with"):
-        # nn3 (construct_with): made by name, then the named method takes the named_arrays param as its array block
-        construct_with = next((m for m, k, _ in e["rust_methods"] if m["name"] == e["construct_with"]), None)
-        if construct_with is None:
-            raise TemplateError("%s is made with %s(...) (construct_with), which Rust does not offer" % (
-                name, e["construct_with"]))
+        # nn3 (construct_with): made by name, the named_arrays param the construction's array block, which the core
+        # hands to the named method in the same call. (lane left-rust: no Rust form of that method is needed, the build
+        # never calls it: the refusal "which Rust does not offer" LEFT Mamba1/2/3Block and TransformerBlock; deleted)
         na = next((p["name"] for p in e["params"] if p.get("reading") == "named_arrays"), "arrays")
         out += ["    /// Makes the estimator, then hands it `%s` (Python's dict of arrays by name) through" % na,
                 "    /// `%s`; the core checks both, in Python's words (a refusal of the second frees the state)." % (
@@ -1908,7 +1976,8 @@ def estimator_rs(e):
         out.append("static %s: MethodCell = MethodCell::new(%s, %s);" % (cell, c_lit(name), c_lit(m["name"])))
     if cells:
         out.append("")
-    names = Names(name, STRUCT_RESERVED)
+    names = Names(name, struct_reserved(e))
+    STRUCT_NAMES[name] = names.used  # (the named constructors' impl, estimators_text, avoids every one of them)
     out += ["impl %s {" % name]
     body = []
     if held_types:
@@ -2043,6 +2112,7 @@ def estimators_text(plans):
     constructors = [e for e in estimators if e["constructs"]]
     estimators = [e for e in estimators if not e["constructs"]]
     OFFERED_TYPES.clear()
+    STRUCT_NAMES.clear()
     # (lane adapt2: a type that borrows held arrays, plan "held", is not made from a bare state: Estimator there)
     OFFERED_TYPES.update(e["name"] for e in estimators if not e["held"])
     for e in estimators:
@@ -2072,16 +2142,21 @@ def estimators_text(plans):
         by_class.setdefault(cls, []).append((e, method))
     for cls, items in by_class.items():
         out.append("impl %s {" % cls)
-        names = Names("%s (constructors)" % cls, STRUCT_RESERVED)
+        # (lane left-rust: the class's own names, its model file's members only where its struct has them
+        # (struct_reserved), and every member its struct took: a name defined twice across the type's impls is a Rust
+        # error; a taken one takes the naming rule's step 2: Sequential.load beside the model file's load is `load_`)
+        names = Names("%s (constructors)" % cls, STRUCT_NAMES.get(cls, STRUCT_RESERVED))
         for e, method in items:
+            wanted = rust_ident(method, e["name"])
             try:
-                ident = names.take(rust_ident(method, e["name"]), "constructor %s" % e["name"])
+                ident = names.take(wanted, "constructor %s" % e["name"], core=method)
             except TemplateError as why:
                 out += ["    // LEFT: %s: %s" % (e["name"], " ".join(str(why).split())), ""]
                 continue
             out += doc("Python's `%s.%s(...)`: %s Its parameters (by their Python names, the core checks them): %s." % (
                 cls, method, str(e.get("doc", "")).rstrip(".") + ".",
                 ", ".join("`%s`" % p["name"] for p in e["params"]) or "none"), "    ")
+            out += fallback_doc("%s.%s" % (cls, method), wanted, ident)
             out += ["    pub fn %s(params: Params) -> Result<%s> {" % (ident, cls),
                     "        Ok(%s { inner: Estimator::make_static(%s, params)? })" % (cls, c_lit(e["name"])),
                     "    }", ""]
@@ -2114,10 +2189,11 @@ def registry_rs(emitted):
         if fit_y is None or fit_y.get("optional"):
             continue
         for m, kind, detail in e["rust_methods"]:
-            ins = {i["name"]: i for i in m["inputs"]}
-            if not rust_split_offered(m, kind, detail, "X" in ins and ins["X"].get("optional")):
+            if not rust_split_offered(m, kind, detail):
                 continue
             one = rust_ident(m["public"], "method %s" % m["public"])
+            # (lane left-rust: an optional X's forms take Option<View>)
+            xa = "Some(x.into())" if x_optional(m) else "x"
             fn = "split_%d" % len(fns)
             splits.append("        SplitCall { estimator: %s, method: %s, call: %s }," % (
                 rust_str(e["name"]), rust_str(m["name"]), fn))
@@ -2130,8 +2206,8 @@ def registry_rs(emitted):
                     "        }",
                     "        let mut m = builder.build()?;",
                     "        m.fit(x, y)?;",
-                    "        let parts = m.%s_outputs(x)?;" % one,
-                    "        let refused = m.%s(x).is_err();" % one,
+                    "        let parts = m.%s_outputs(%s)?;" % (one, xa),
+                    "        let refused = m.%s(%s).is_err();" % (one, xa),
                     "        Ok((parts.iter().map(|p| (p.rows(), p.cols())).collect(), refused))",
                     "    }"]
     # (lane thin3-g1: behind the crate's `conformance` feature, which only the conformance test target requires, so a

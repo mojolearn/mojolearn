@@ -410,3 +410,54 @@ def test_label_sets_read_from_the_plan():
     text = text_of(estimator([fit(inputs=xy, **ragged), ft]))
     assert "fit_transform(y: &[ArrayRef<'_>]) -> Outputs = call_label_sets(" in text
     assert text.count("call_label_sets(") == 1 and text.count("fit_label_sets(") == 1
+
+
+def test_a_taken_name_takes_the_core_name_then_the_suffix():
+    # lane left-rust (the naming rule's step 2): a method whose Rust name is taken in its struct is served beside it,
+    # never LEFT: Python's `forward` of forward_tensor beside `forward` by its core name; a class's own `close` beside
+    # the struct's close (estimator_members!) by the rename suffix
+    tensor = method("forward_tensor", python_name="forward")
+    text = text_of(estimator([fit(), method("forward"), tensor, method("close")]))
+    assert "// LEFT" not in text
+    assert " ro forward['a](" in text and " ro forward_tensor['a](" in text and " ro close_['a](" in text
+    assert "Python's `close`: the Rust name `close` is taken in this type" in text
+
+
+def test_model_file_words_are_taken_only_where_the_model_file_is():
+    # lane left-rust: save / save_to / load / load_from are the struct's only with model_file_members!; a class the
+    # model file does not serve keeps its own `save` (SCVI's, Program's)
+    assert " ro save['a](" in text_of(estimator([fit(), method("save")], model_file=False))
+    text = text_of(estimator([fit(), method("save")]))
+    assert " ro save_['a](" in text and "model_file_members!" in text
+
+
+def test_keyword_only_x_follows_the_positional_arguments():
+    # lane left-rust: econml's fit(Y, T, *, X=None) (DRLearner): y, then X, T by name (was LEFT: "does not name every
+    # argument the Rust method takes")
+    m = fit(inputs=[{"name": "X", "shape": "[n,d]", "optional": True}, {"name": "y", "shape": "[n]"}],
+            positional=["y", "T"], python_positional=["y", "T"],
+            params=[{"name": "T", "value": "array|list", "default": None, "doc": "T.", "required": True}])
+    text = text_of(estimator([m]))
+    assert "// LEFT" not in text
+    assert "(y: impl Into<Target<'a>>, x: Option<View<'a>>)" in text
+
+
+def test_list_form_companion_of_an_optional_x():
+    # lane left-rust: predict_proba(X=None) (RadiusNeighborsClassifier) has its companion, X an Option as in its
+    # one-array form (was LEFT: "has no Rust companion form")
+    m = method("predict_proba", op="PREDICT_PROBA", split_by_attribute="n_classes_per_output_",
+               inputs=[{"name": "X", "shape": "[n,d]", "optional": True}])
+    text = text_of(estimator([fit(), m]))
+    assert "// LEFT" not in text
+    assert " ro predict_proba_outputs['a](x: Option<View<'a>>) -> Vec<Matrix<f32>> = call_list(" in text
+    assert "x.unwrap_or_else(View::none)" in text
+
+
+def test_construct_with_needs_no_rust_form_of_its_method():
+    # lane left-rust: a construct_with type (Mamba1Block, TransformerBlock) is built in ONE call with its named arrays;
+    # the delivering method (load_state_dict) need not have a Rust form (was LEFT: "which Rust does not offer")
+    e = estimator([fit()], params=[{"name": "weights", "value": "dict", "reading": "named_arrays", "doc": "W."}],
+                  construct_with="load_state_dict")
+    text = text_of(e)
+    assert "// LEFT" not in text
+    assert "pub fn build(self, weights: &[(&str, ArrayRef<'_>)]) -> Result<Toy> {" in text
