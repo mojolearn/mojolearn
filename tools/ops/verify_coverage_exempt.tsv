@@ -11,8 +11,6 @@
 # An exemption for a name a lane now executes fails the check (stale): remove the line when a lane covers it.
 SmallByteLanguageModelTrainer.from_checkpoint_bytes	covered-by:identity.cover2.byte-lm.from-checkpoint	The JSON checkpoint's bytes through the same parse and restore (training/byte_lm_member.mojo byte_json_checkpoint_read, _trainer_from_data) as from_checkpoint without the file read; a lane cannot state a checkpoint's bytes as a value, since the library writes them at run time.
 TensorInfo	helper	A record of one tensor's dtype, shape and byte range read from a weight file's header (Checkpoint.info / SafetensorsFile.info): no arithmetic; the Checkpoint.read and SafetensorsFile.read lanes read the same header to find the bytes they digest.
-PermutationMethod	helper	A test configuration (n_resamples, batch, random_state) with no method of its own, read only through the stats functions' method= keyword.
-MonteCarloMethod	helper	A test configuration (n_resamples, batch, rvs) with no method of its own, read only through the stats functions' method= keyword.
 check	verification-tool	Runs one method on this library and the CPU column's library and compares the answers: the verify's own cross-column comparison.
 check_verdict	verification-tool	The verdict of check(): a byte comparison of two libraries' outputs, no arithmetic a device could change.
 recipe	verification-tool	Describes how a model is made, as a recipe verify_recipe fits on every device: a description, no computation.
