@@ -327,7 +327,6 @@ from x_prep.meta_iterimp_run import (
     MetaIterImpFitBox, MetaIterImpApplyBox, MetaIterImpOut, META_ITERIMP_BOX, meta_iterimp_fit, meta_iterimp_transform,
 )
 from core.meta_iterimp_words import IterImpHeldStep  # audit layer-ens: moved from x_prep/iterimp_run.mojo (rule b)
-from x_prep.iterimp_native_runner import iterimp_words_free
 from xtrees.trees_meta_vote_run import (
     VoteMember, VoteRows, vote_codes_run, vote_soft_run, vote_regress_run, vote_transform_run, stack_place_run,
     member_f32_block,
@@ -1649,13 +1648,12 @@ struct EnsembleMemberSlot(Copyable, Movable, Defaultable):
     # member state, its feature, neighbours, classes and code type: audit lane AIMP, the states stay their
     # step estimators' or the caller's, who frees them after the state's TRANSFORM; `_drop_states` only
     # forgets them), whether the fit
-    # was a supplied estimator's (`ii_member`), the GIL bits its steps' kinds allow (`ii_gil`, answered by
-    # CAPABILITIES), and the run words a result state keeps for a caller's view (`ii_words`, libc words freed by
-    # `_drop_states`).
+    # was a supplied estimator's (`ii_member`) and the GIL bits its steps' kinds allow (`ii_gil`, answered by
+    # CAPABILITIES). (Lane seams, 2026-12-10: `ii_words`, the run words a result state kept, is deleted with its only
+    # writer `meta_iterimp_keep_result`, which had no caller; the store's name and version moved to V11 / 11.)
     var ii_steps: List[IterImpHeldStep]
     var ii_member: Bool
     var ii_gil: Int
-    var ii_words: List[Int]
     # Lane meta-cross (wave 6): the word of the library whose code minted this state (core/member_state_table.mojo
     # MEMBER_STATE_LIBRARY). The store is one process-wide slot shared by name, and a META of one library runs a nested
     # META of the other through THAT library's member (ensemble/meta_admit.mojo THE NESTED META OF THE OTHER LIBRARY):
@@ -1773,7 +1771,6 @@ struct EnsembleMemberSlot(Copyable, Movable, Defaultable):
         self.ii_steps = List[IterImpHeldStep]()
         self.ii_member = False
         self.ii_gil = 0
-        self.ii_words = List[Int]()
 
 
 struct EnsembleMemberStore(Defaultable, Movable):
@@ -1801,7 +1798,7 @@ struct EnsembleMemberStore(Defaultable, Movable):
 # V6 (lane lack-a2): EnsembleMemberSlot gained `rfe_mask`, `rfe_indices` (RFE get_support).
 # V7 (rt4r2-walk): EnsembleMemberSlot gained `vote_form` (META_BLOCK_VOTE_FORM).
 # V10 (lane meta-cross, wave 6): EnsembleMemberSlot gained `library` (the minting library's word, checked by `_lookup`).
-comptime _STORE = SharedSlot[EnsembleMemberStore, "MojolearnEnsembleMemberStoreV10", 10]  # V9: the MemberPlan change of lane nested-meta (2026-12-09); V8: audit doors-meta G
+comptime _STORE = SharedSlot[EnsembleMemberStore, "MojolearnEnsembleMemberStoreV11", 11]  # V11: EnsembleMemberSlot.ii_words deleted (lane seams, 2026-12-10); V9: the MemberPlan change of lane nested-meta (2026-12-09); V8: audit doors-meta G
 comptime _SlotPtr = MutPointer[EnsembleMemberSlot, MutUntrackedOrigin]
 
 
@@ -1967,12 +1964,9 @@ def _drop_states(slot: _SlotPtr):
     slot[].feature_iota = List[Int32]()
     slot[].stack_words = List[Int32]()
     # Lane ENS2, THE ITERATIVEIMPUTER KIND: its borrowed step states (forgotten, never freed here: audit lane
-    # AIMP) and its kept run words (freed).
+    # AIMP). (Lane seams: the kept run words and their free loop are deleted with `ii_words`.)
     slot[].ii_steps = List[IterImpHeldStep]()
     slot[].ii_member = False
-    for w in range(len(slot[].ii_words)):  # driver-loop: over the kept run words (an arena and a store)
-        iterimp_words_free(slot[].ii_words[w])
-    slot[].ii_words = List[Int]()
     # lane w3-fix-c (2026-11-23): `rfe_hops` is NEW's (the plan entry's dotted-getter path, as `rfe_run` and
     # `refusal`), not fitted state: FIT's `_drop_states` emptied it before `_fit_rfe` read it, so the rounds'
     # forwarded export read the base plan's NEW words (META_RFE_CLASSIFIER 14) as its first hop. The release
