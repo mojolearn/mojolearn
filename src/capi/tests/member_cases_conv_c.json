@@ -14171,7 +14171,7 @@
       },
       {
        "key": "y",
-       "dtype": "F32",
+       "dtype": "I64",
        "shape": [
         1,
         1
@@ -21551,7 +21551,13 @@
        }
       ]
      },
-     "as": "$e",
+     "as": "$e"
+    },
+    {
+     "method": "fit",
+     "on": "$e",
+     "arrays": [{"key": "X", "dtype": "F32", "shape": [40, 4], "fill": {"rule": "lcg", "seed": 3, "lo": 0, "hi": 1}},
+                {"key": "y", "dtype": "I32", "shape": [40], "fill": {"rule": "lcg", "seed": 9, "lo": 0, "hi": 1}}],
      "refusal": {
       "contains": "inference_engine must be 'auto', 'sequential' or 'parallel_groves'"
      }
@@ -21758,7 +21764,13 @@
        }
       ]
      },
-     "as": "$e",
+     "as": "$e"
+    },
+    {
+     "method": "fit",
+     "on": "$e",
+     "arrays": [{"key": "X", "dtype": "F32", "shape": [40, 4], "fill": {"rule": "lcg", "seed": 3, "lo": 0, "hi": 1}},
+                {"key": "y", "dtype": "F32", "shape": [40], "fill": {"rule": "lcg", "seed": 9, "lo": 0, "hi": 3}}],
      "refusal": {
       "contains": "inference_engine must be 'auto', 'sequential' or 'parallel_groves'"
      }
@@ -21941,7 +21953,13 @@
        }
       ]
      },
-     "as": "$j",
+     "as": "$j"
+    },
+    {
+     "method": "fit",
+     "on": "$j",
+     "arrays": [{"key": "X", "dtype": "F32", "shape": [40, 4], "fill": {"rule": "lcg", "seed": 3, "lo": 0, "hi": 1}},
+                {"key": "y", "dtype": "I32", "shape": [40], "fill": {"rule": "lcg", "seed": 9, "lo": 0, "hi": 1}}],
      "refusal": {
       "contains": [
        "NotImplementedError",
@@ -21965,7 +21983,13 @@
        }
       ]
      },
-     "as": "$e",
+     "as": "$e"
+    },
+    {
+     "method": "fit",
+     "on": "$e",
+     "arrays": [{"key": "X", "dtype": "F32", "shape": [40, 4], "fill": {"rule": "lcg", "seed": 3, "lo": 0, "hi": 1}},
+                {"key": "y", "dtype": "I32", "shape": [40], "fill": {"rule": "lcg", "seed": 9, "lo": 0, "hi": 1}}],
      "refusal": {
       "contains": "inference_engine must be 'auto', 'sequential' or 'parallel_groves'"
      }
@@ -22148,7 +22172,13 @@
        }
       ]
      },
-     "as": "$j",
+     "as": "$j"
+    },
+    {
+     "method": "fit",
+     "on": "$j",
+     "arrays": [{"key": "X", "dtype": "F32", "shape": [40, 4], "fill": {"rule": "lcg", "seed": 3, "lo": 0, "hi": 1}},
+                {"key": "y", "dtype": "F32", "shape": [40], "fill": {"rule": "lcg", "seed": 9, "lo": 0, "hi": 3}}],
      "refusal": {
       "contains": [
        "NotImplementedError",
@@ -22172,7 +22202,13 @@
        }
       ]
      },
-     "as": "$e",
+     "as": "$e"
+    },
+    {
+     "method": "fit",
+     "on": "$e",
+     "arrays": [{"key": "X", "dtype": "F32", "shape": [40, 4], "fill": {"rule": "lcg", "seed": 3, "lo": 0, "hi": 1}},
+                {"key": "y", "dtype": "F32", "shape": [40], "fill": {"rule": "lcg", "seed": 9, "lo": 0, "hi": 3}}],
      "refusal": {
       "contains": "inference_engine must be 'auto', 'sequential' or 'parallel_groves'"
      }
@@ -42165,7 +42201,13 @@
        }
       ]
      },
-     "as": "$f",
+     "as": "$f"
+    },
+    {
+     "method": "fit",
+     "on": "$f",
+     "arrays": [{"key": "X", "dtype": "F32", "shape": [40, 4], "fill": {"rule": "lcg", "seed": 3, "lo": 0, "hi": 1}},
+                {"key": "y", "dtype": "I32", "shape": [40], "fill": {"rule": "lcg", "seed": 9, "lo": 0, "hi": 1}}],
      "refusal": {
       "contains": "inference_engine"
      }
@@ -42350,7 +42392,13 @@
        }
       ]
      },
-     "as": "$f",
+     "as": "$f"
+    },
+    {
+     "method": "fit",
+     "on": "$f",
+     "arrays": [{"key": "X", "dtype": "F32", "shape": [40, 4], "fill": {"rule": "lcg", "seed": 3, "lo": 0, "hi": 1}},
+                {"key": "y", "dtype": "F32", "shape": [40], "fill": {"rule": "lcg", "seed": 9, "lo": 0, "hi": 3}}],
      "refusal": {
       "contains": "inference_engine"
      }
@@ -42535,7 +42583,13 @@
        }
       ]
      },
-     "as": "$f",
+     "as": "$f"
+    },
+    {
+     "method": "fit",
+     "on": "$f",
+     "arrays": [{"key": "X", "dtype": "F32", "shape": [40, 4], "fill": {"rule": "lcg", "seed": 3, "lo": 0, "hi": 1}},
+                {"key": "y", "dtype": "I32", "shape": [40], "fill": {"rule": "lcg", "seed": 9, "lo": 0, "hi": 1}}],
      "refusal": {
       "contains": "inference_engine"
      }
@@ -42720,7 +42774,13 @@
        }
       ]
      },
-     "as": "$f",
+     "as": "$f"
+    },
+    {
+     "method": "fit",
+     "on": "$f",
+     "arrays": [{"key": "X", "dtype": "F32", "shape": [40, 4], "fill": {"rule": "lcg", "seed": 3, "lo": 0, "hi": 1}},
+                {"key": "y", "dtype": "F32", "shape": [40], "fill": {"rule": "lcg", "seed": 9, "lo": 0, "hi": 3}}],
      "refusal": {
       "contains": "inference_engine"
      }
