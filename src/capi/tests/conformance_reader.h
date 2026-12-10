@@ -139,7 +139,10 @@ static int64_t cr_value(cr_record *r, char **at, char *end, const char *key, con
     r->nodes[me].key = key ? cr_unescape(key, strlen(key)) : NULL;
     r->nodes[me].kind = tok[0];
     switch (tok[0]) {
-    case 'i': r->nodes[me].integer = strtoll(tok + 1, NULL, 10); r->nodes[me].number = (double)r->nodes[me].integer; break;
+    /* an int of any size (the format's ints are Python's): `number` is its nearest double read from the digits (equal
+       to (double)integer within int64), so an int beyond int64 (a scale of 2^121) compares whole as a number; strtoll
+       saturates `integer` there, which only int64 readers (counts, ids) take */
+    case 'i': r->nodes[me].integer = strtoll(tok + 1, NULL, 10); r->nodes[me].number = strtod(tok + 1, NULL); break;
     case 'd': r->nodes[me].number = strtod(tok + 1, NULL); break;
     case 's': r->nodes[me].text = cr_unescape(tok + 1, len - 1); r->nodes[me].count = (int64_t)strlen(r->nodes[me].text); break;
     case 'a': case 'o': {
