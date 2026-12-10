@@ -20392,10 +20392,10 @@ _set_docs(NonlinearMixedEffects, (('fit', (48, 49, 1, 50, 51, 4687, 4688, 4689, 
 
 # ---- Mamba1Block
 
-_M_Mamba1Block_forward = _Method('Mamba1Block', 'forward', 0, rank3=True)
+_M_Mamba1Block_forward = _Method('Mamba1Block', 'forward', 0)
 _D_M_Mamba1Block_forward = (None, None)
 _K_M_Mamba1Block_forward = ((b'state', ''), (b'lengths', 'list|tuple|None'))
-_M_Mamba1Block_step = _Method('Mamba1Block', 'step', 0, rank3=True)
+_M_Mamba1Block_step = _Method('Mamba1Block', 'step', 0)
 _D_M_Mamba1Block_step = (_REQUIRED,)
 _K_M_Mamba1Block_step = ((b'state', ''),)
 _M_Mamba1Block_backward = _Method('Mamba1Block', 'backward', 0, outputs=('x', 'norm.weight', 'in_proj.weight', 'conv1d.weight', 'conv1d.bias', 'x_proj.weight', 'dt_proj.weight', 'dt_proj.bias', 'A_log', 'D', 'out_proj.weight'))
@@ -20478,10 +20478,10 @@ _set_docs(Mamba1Block, (('forward', (3520, 1, 50, 51, 1917, 3522, 4741, 4742, 47
 
 # ---- Mamba2Block
 
-_M_Mamba2Block_forward = _Method('Mamba2Block', 'forward', 0, rank3=True)
+_M_Mamba2Block_forward = _Method('Mamba2Block', 'forward', 0)
 _D_M_Mamba2Block_forward = (None, None)
 _K_M_Mamba2Block_forward = ((b'state', ''), (b'lengths', 'list|tuple|None'))
-_M_Mamba2Block_step = _Method('Mamba2Block', 'step', 0, rank3=True)
+_M_Mamba2Block_step = _Method('Mamba2Block', 'step', 0)
 _D_M_Mamba2Block_step = (_REQUIRED,)
 _K_M_Mamba2Block_step = ((b'state', ''),)
 _M_Mamba2Block_backward = _Method('Mamba2Block', 'backward', 0, outputs=('x', 'block_norm.weight', 'in_proj.weight', 'conv1d.weight', 'conv1d.bias', 'dt_bias', 'A_log', 'D', 'norm.weight', 'out_proj.weight'))
@@ -20563,10 +20563,10 @@ _set_docs(Mamba2Block, (('forward', (3520, 1, 50, 51, 1917, 3522, 4774, 4742, 47
 
 # ---- Mamba3Block
 
-_M_Mamba3Block_forward = _Method('Mamba3Block', 'forward', 0, rank3=True)
+_M_Mamba3Block_forward = _Method('Mamba3Block', 'forward', 0)
 _D_M_Mamba3Block_forward = (None, None)
 _K_M_Mamba3Block_forward = ((b'state', ''), (b'lengths', 'list|tuple|None'))
-_M_Mamba3Block_step = _Method('Mamba3Block', 'step', 0, rank3=True)
+_M_Mamba3Block_step = _Method('Mamba3Block', 'step', 0)
 _D_M_Mamba3Block_step = (_REQUIRED,)
 _K_M_Mamba3Block_step = ((b'state', ''),)
 _M_Mamba3Block_backward = _Method('Mamba3Block', 'backward', 0, outputs=('x', 'block_norm.weight', 'in_proj.weight', 'dt_bias', 'B_norm.weight', 'C_norm.weight', 'B_bias', 'C_bias', 'D', 'out_proj.weight'))
@@ -20655,10 +20655,10 @@ _set_docs(Mamba3Block, (('forward', (3520, 1, 50, 51, 1917, 3522, 4794, 4742, 47
 
 # ---- TransformerBlock
 
-_M_TransformerBlock_forward = _Method('TransformerBlock', 'forward', 0, rank3=True)
+_M_TransformerBlock_forward = _Method('TransformerBlock', 'forward', 0)
 _D_M_TransformerBlock_forward = (None, None)
 _K_M_TransformerBlock_forward = ((b'state', ''), (b'lengths', 'list|tuple|None'))
-_M_TransformerBlock_step = _Method('TransformerBlock', 'step', 0, rank3=True)
+_M_TransformerBlock_step = _Method('TransformerBlock', 'step', 0)
 _D_M_TransformerBlock_step = (_REQUIRED,)
 _K_M_TransformerBlock_step = ((b'state', ''),)
 _M_TransformerBlock_backward = _Method('TransformerBlock', 'backward', 0, outputs=('x', 'input_layernorm.weight', 'post_attention_layernorm.weight', 'q_proj.weight', 'k_proj.weight', 'v_proj.weight', 'o_proj.weight', 'gate_proj.weight', 'up_proj.weight', 'down_proj.weight'))
@@ -20741,8 +20741,8 @@ _set_docs(TransformerBlock, (('forward', (3520, 1, 50, 51, 1917, 3522, 4851, 474
 
 # ---- Mamba1DecodeSession
 
-_M_Mamba1DecodeSession_step = _Method('Mamba1DecodeSession', 'step', 0, rank3=True)
-_M_Mamba1DecodeSession_decode = _Method('Mamba1DecodeSession', 'decode', 0, rank3=True)
+_M_Mamba1DecodeSession_step = _Method('Mamba1DecodeSession', 'step', 0)
+_M_Mamba1DecodeSession_decode = _Method('Mamba1DecodeSession', 'decode', 0)
 _M_Mamba1DecodeSession_sync_state = _Method('Mamba1DecodeSession', 'sync_state', 0)
 _M_Mamba1DecodeSession_load_state = _Method('Mamba1DecodeSession', 'load_state', 0)
 _M_Mamba1DecodeSession_close = _Method('Mamba1DecodeSession', 'close', 0)
@@ -20789,8 +20789,8 @@ _set_docs(Mamba1DecodeSession, (('step', (3524, 1, 50, 51, 1917, 1, 56, 57, 4744
 
 # ---- Mamba2DecodeSession
 
-_M_Mamba2DecodeSession_step = _Method('Mamba2DecodeSession', 'step', 0, rank3=True)
-_M_Mamba2DecodeSession_decode = _Method('Mamba2DecodeSession', 'decode', 0, rank3=True)
+_M_Mamba2DecodeSession_step = _Method('Mamba2DecodeSession', 'step', 0)
+_M_Mamba2DecodeSession_decode = _Method('Mamba2DecodeSession', 'decode', 0)
 _M_Mamba2DecodeSession_sync_state = _Method('Mamba2DecodeSession', 'sync_state', 0)
 _M_Mamba2DecodeSession_load_state = _Method('Mamba2DecodeSession', 'load_state', 0)
 _M_Mamba2DecodeSession_close = _Method('Mamba2DecodeSession', 'close', 0)
@@ -20837,8 +20837,8 @@ _set_docs(Mamba2DecodeSession, (('step', (3524, 1, 50, 51, 1917, 1, 56, 57, 4744
 
 # ---- Mamba3DecodeSession
 
-_M_Mamba3DecodeSession_step = _Method('Mamba3DecodeSession', 'step', 0, rank3=True)
-_M_Mamba3DecodeSession_decode = _Method('Mamba3DecodeSession', 'decode', 0, rank3=True)
+_M_Mamba3DecodeSession_step = _Method('Mamba3DecodeSession', 'step', 0)
+_M_Mamba3DecodeSession_decode = _Method('Mamba3DecodeSession', 'decode', 0)
 _M_Mamba3DecodeSession_sync_state = _Method('Mamba3DecodeSession', 'sync_state', 0)
 _M_Mamba3DecodeSession_load_state = _Method('Mamba3DecodeSession', 'load_state', 0)
 _M_Mamba3DecodeSession_close = _Method('Mamba3DecodeSession', 'close', 0)
@@ -20885,9 +20885,9 @@ _set_docs(Mamba3DecodeSession, (('step', (3524, 1, 50, 51, 1917, 1, 56, 57, 4744
 
 # ---- TransformerDecodeSession
 
-_M_TransformerDecodeSession_step = _Method('TransformerDecodeSession', 'step', 0, rank3=True)
-_M_TransformerDecodeSession_decode = _Method('TransformerDecodeSession', 'decode', 0, rank3=True)
-_M_TransformerDecodeSession_forward = _Method('TransformerDecodeSession', 'forward', 0, rank3=True)
+_M_TransformerDecodeSession_step = _Method('TransformerDecodeSession', 'step', 0)
+_M_TransformerDecodeSession_decode = _Method('TransformerDecodeSession', 'decode', 0)
+_M_TransformerDecodeSession_forward = _Method('TransformerDecodeSession', 'forward', 0)
 _M_TransformerDecodeSession_sync_state = _Method('TransformerDecodeSession', 'sync_state', 0)
 _M_TransformerDecodeSession_load_state = _Method('TransformerDecodeSession', 'load_state', 0)
 _M_TransformerDecodeSession_close = _Method('TransformerDecodeSession', 'close', 0)
