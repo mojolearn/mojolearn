@@ -376,8 +376,11 @@ def member_call_ids_x(estimator: String, mut call: MemberCall, mut held: List[In
                                                    and source != MEMBER_I32):
         return
     var rows = call.x.rows
-    var cols = max(call.x.cols, 1)
-    var n = rows * cols
+    var cols = call.x.cols
+    # (lane core-audit2: was `cols = max(call.x.cols, 1)`, so an X of rows x 0 read `rows` elements from a buffer of
+    # none; an empty X now casts nothing and answers its rows x 0 shape in int64)
+    var n = rows * cols if rows > 0 and cols > 0 else 0
+    var steps = call.x.steps  # (kept: the int64 view below is the same X)
     var column_major = (dtype & _COLUMN_MAJOR) != 0 and rows > 1 and call.x.cols > 1
     held = List[Int64](length=max(n, 1), fill=Int64(0))
     var units = max(1, (n + _IDS_CHUNK - 1) // _IDS_CHUNK)
@@ -415,7 +418,8 @@ def member_call_ids_x(estimator: String, mut call: MemberCall, mut held: List[In
             raise Error("ValueError: " + estimator + ": X, element " + String(bad[u]) + ", is " + what
                 + "; ids are whole numbers")
     _ = len(bad)
-    call.x = MemberMatrix(dst, rows, call.x.cols, MEMBER_I64)
+    call.x = MemberMatrix(dst, rows, cols, MEMBER_I64)
+    call.x.steps = steps
 
 
 def member_call_ragged_empty(item_dtype: Int, mut call: MemberCall, mut held_x: List[UInt8], mut held_y: List[Int64]):

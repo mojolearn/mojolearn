@@ -2340,6 +2340,12 @@ def _call_named_body(family: Int, state: Int, var op: Int, x: Int, rows: Int, co
             _keep_label_source(entry, strided)
             _ = len(strided.x)
             _ = len(strided.y)
+            # lane core-audit2: named again on this return path too (AGENTS.md part 6: a buffer is freed at its last
+            # named use ON THE PATH; the empty ragged X of a step and cast ids were freed before the member read them)
+            _ = len(ids_held)
+            _ = len(ragged_x_held)
+            _ = len(ragged_y_held)
+            _ = len(block.held)
             if notices_word != 0 and len(entry[].record.call_notice_texts) > 0:
                 noticed = True
             return CAPI_NOTICED if noticed else CAPI_OK
@@ -2377,8 +2383,12 @@ def _call_named_body(family: Int, state: Int, var op: Int, x: Int, rows: Int, co
             _ = len(fit_held.eval_y)
             _ = len(fit_held.pairs_weight)
             _ = len(block.ptrs)
+            _ = len(block.held)
             _ = len(label_x_held)  # lane core8: the label sets' counts and labels, read through call.x / call.y
             _ = len(label_y_held)
+            _ = len(ids_held)  # lane core-audit2: named on this return path too (AGENTS.md part 6)
+            _ = len(ragged_x_held)
+            _ = len(ragged_y_held)
             return CAPI_OK
         if op == MEMBER_OP_FIT and query > 0 and n_dst > 0 and not admit and not entry[].record.returns_result(
                 MEMBER_OP_FIT, query):
@@ -2406,8 +2416,12 @@ def _call_named_body(family: Int, state: Int, var op: Int, x: Int, rows: Int, co
             _ = len(strided.x)
             _ = len(strided.y)
             _ = len(block.ptrs)
+            _ = len(block.held)
             _ = len(label_x_held)  # lane core8 (as above)
             _ = len(label_y_held)
+            _ = len(ids_held)  # lane core-audit2: named on this return path too (AGENTS.md part 6)
+            _ = len(ragged_x_held)
+            _ = len(ragged_y_held)
             return CAPI_OK
         if op == MEMBER_OP_FIT:
             # ABI 10 (audit-p3-m-trees SHARED NEED 2): a FIT method whose outputs are a RESULT (RandomTreesEmbedding's
@@ -6950,7 +6964,9 @@ def mojolearn_estimator_set_attribute(estimator: Int, state: Int, attribute: Int
         var which = _attribute_index(e, attribute)
         var entry = _entry(e.family, state)
         if column_forward_owned(entry[].library):  # a CPU state's (one compare), as every attribute entry
-            return column_call7(_fwd(_FW_SET_ATTRIBUTE, "mojolearn_estimator_set_attribute"), estimator, state,
+            # (lane core-audit2: forwarded to the state's OWN library, as every state entry: an identical-library
+            # state of a fast GPU library went to the CPU column's library)
+            return column_call7(_fwd(_FW_SET_ATTRIBUTE, "mojolearn_estimator_set_attribute", entry[].library), estimator, state,
                                 attribute, src, rows, cols, dtype)
         with ProcessLockScope(entry[].process_lock, entry[].record.mask, entry[].state_lock):
             if (dtype & ADMIT_LAYOUT_STRIDED) != 0:
@@ -7006,7 +7022,8 @@ def mojolearn_estimator_attribute_item_shaped(estimator: Int, state: Int, attrib
         var which = _attribute_index(e, attribute)
         var entry = _entry(e.family, state)
         if column_forward_owned(entry[].library):  # a CPU state's (one compare), as attribute_item
-            return _thin7_column_call12(_fwd(_FW_ATTRIBUTE_ITEM_SHAPED, "mojolearn_estimator_attribute_item_shaped"),
+            return _thin7_column_call12(_fwd(_FW_ATTRIBUTE_ITEM_SHAPED, "mojolearn_estimator_attribute_item_shaped",
+                                             entry[].library),  # (lane core-audit2: the state's own library)
                                  estimator, state, attribute, item, dst, dst_bytes, dst_dtype, rows, cols, dtype, rank,
                                  extents)
         with ProcessLockScope(entry[].process_lock, entry[].record.mask, entry[].state_lock):
@@ -7045,7 +7062,7 @@ def mojolearn_estimator_get_param_shape(state: Int, key: Int, rank: Int, extents
     try:
         var entry = _entry_here(state, "mojolearn_estimator_get_param_shape")
         if column_forward_owned(entry[].library):  # a CPU state's (one compare), as get_param
-            return column_call5(_fwd(_FW_GET_PARAM_SHAPE, "mojolearn_estimator_get_param_shape"), state, key, rank,
+            return column_call5(_fwd(_FW_GET_PARAM_SHAPE, "mojolearn_estimator_get_param_shape", entry[].library), state, key, rank,
                                 extents, container)
         with ProcessLockScope(entry[].process_lock, entry[].record.mask, entry[].state_lock):
             var value = _param_value(entry, key)
@@ -7084,7 +7101,6 @@ def mojolearn_estimator_get_param_shape(state: Int, key: Int, rank: Int, extents
 comptime _FW_GET_PARAM_TREE = 60
 
 
-@export
 def _dict_as_tree(value: SchemaValue) -> SchemaValue:
     """Lane core9 (thin8-g3 FOR core9 2): a DICT value (text keys, or numeric keys as the first n numbers; each value a
     number or, where the DICT carries value texts, a TEXT) in the TREE node form mojolearn_estimator_get_param_tree
