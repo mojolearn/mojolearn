@@ -52,7 +52,7 @@ from max.gpu.memory import AddressSpace
 from max.gpu.sync import barrier
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from core.neural_context import neural_ctx
-from core.process_device_ctx import process_device_ctx
+from core.driver_device_ctx import driver_process_ctx
 # One process-lifetime DeviceContext per binding and tier (core/neural_context.mojo).
 comptime _NEURAL_CTX = "MojolearnNeuralTransformerContextIdenticalV3" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL else "MojolearnNeuralTransformerContextFastV3"
 from checks.vendor import COMPILED_VENDOR
@@ -397,8 +397,10 @@ struct _TransformerSessionEnv(Defaultable, Movable):
 comptime _TRANSFORMER_SESSION_ENV = SharedSlot[_TransformerSessionEnv, "MojolearnTransformerSessionEnvV3"]
 
 
-#: lane P1c2: the slot of the layer-owner contexts (one process-lifetime context per physical device, shared by every
-#: ParallelCausalLM of the process: core/process_device_ctx.mojo)
+#: lane P1c2: the slot of the layer-owner contexts (one process-lifetime context per physical device and per device of
+#: the opening thread's device-work record, shared by every ParallelCausalLM whose sessions open under that record:
+#: core/driver_device_ctx.mojo `driver_process_ctx`, lane driver-ctx; before, one per device for every caller, so two
+#: models driven under records 0 and 1 used one layer-owner context at once)
 comptime _LAYER_OWNER_CTX = (
     "MojolearnParallelCausalLayerContextIdenticalV1" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
     else "MojolearnParallelCausalLayerContextFastV1")
@@ -409,7 +411,7 @@ def transformer_session_ctx(device: Int) raises -> DeviceContext:
     P1c2, ParallelCausalLM's layer owners), else the process's device as before (`neural_ctx`). Same kernels, same
     launches: no bit moves."""
     if device >= 0:
-        return process_device_ctx[_LAYER_OWNER_CTX](device)
+        return driver_process_ctx[_LAYER_OWNER_CTX](device)
     return neural_ctx[_NEURAL_CTX]()
 
 
