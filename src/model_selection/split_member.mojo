@@ -124,7 +124,7 @@ from model_selection.msel_split_spec_run import (
     MSEL_SPEC_SHUFFLE, MSEL_SPEC_GROUP_SHUFFLE, MSEL_SPEC_STRATIFIED_SHUFFLE, MSEL_SPEC_REPEATED_KFOLD,
     MSEL_SPEC_REPEATED_STRATIFIED_KFOLD, MSEL_GIVEN_F64, MSEL_GIVEN_I32, MSEL_GIVEN_I64,
 )
-from x_prep.stats_tests_run import StResample
+from core.msel_split_words import StResample  # audit layer-ens: moved from x_prep/stats_tests_run.mojo (rule b)
 # lane parity-large-c (G18): the precomputed folds (`_IterableCV`, kind MSEL_SPEC_LISTED) and their one reader
 from model_selection.msel_split_spec_run import MSEL_SPEC_LISTED, msel_listed_sides_of_words
 from core.seam_words import seam_word  # lane split-seams-b: `split_member_answer`

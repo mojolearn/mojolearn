@@ -4,7 +4,7 @@
   "note": "C forms (signal/fn_entry.mojo's module note): a window is ONE value whose kind decides, as type(window) decides in the door: TEXT a name ('hann'); a TEXT LIST (MOJOLEARN_VALUE_TEXTS) Python's (name, *params) tuple, each parameter as its text (['kaiser', '8.6'], ['dpss', '3'], ['exponential', 'None', '3.0']); a number Kaiser's beta; a number list or an array the window's values; None. Complex results are complex dtypes: stft's Zxx and csd's Pxy complex64, the zpk roots complex128; istft takes complex64 (complex128 cast once). wavedec's list is the RESULT fields coeffs_0 .. coeffs_<level> (Python's list order); waverec takes the list as the ARRAY LIST 'coeffs' (the key once per array, in order), so wavedec's fields round-trip. A design's forms are separate fields (b, a / z, p, k / sos). The signal is cast once to float32, the coefficients to float64, as the door admits them.",
   "functions": [
     {
-      "name": "lfilter", "python": "bindings/mojolearn/_signal_api.py",
+      "name": "lfilter",
       "doc": "Filter data along one axis with an IIR or FIR filter (scipy.signal.lfilter).",
       "signature": ["b", "a", "x", "axis", "zi", "*", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -27,7 +27,7 @@
       "conformance": {"refusal": {"param": "axis", "kind": "bool", "value": true, "text": "TypeError: mojolearn.signal.lfilter: axis must be an integer, not bool"}}
     },
     {
-      "name": "sosfilt", "python": "bindings/mojolearn/_signal_api.py",
+      "name": "sosfilt",
       "doc": "Filter data along one axis with cascaded second-order sections (scipy.signal.sosfilt).",
       "signature": ["sos", "x", "axis", "zi", "*", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -49,7 +49,7 @@
       "conformance": {"refusal": {"param": "axis", "kind": "float", "value": 0.5, "text": "TypeError: mojolearn.signal.sosfilt: axis must be an integer, got 0.5"}}
     },
     {
-      "name": "filtfilt", "python": "bindings/mojolearn/_signal_api.py",
+      "name": "filtfilt",
       "doc": "Apply a filter forward and backward, zero phase (scipy.signal.filtfilt, method 'pad').",
       "signature": ["b", "a", "x", "axis", "padtype", "padlen", "method", "irlen", "*", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -74,7 +74,7 @@
       "conformance": {"refusal": {"param": "method", "kind": "str", "value": "fast", "text": "ValueError: method must be 'pad' or 'gust'."}, "verify": {"note": "lane coverage (2026-12-08): the core verify's lane, a two-tap average filtered forward and backward (method 'pad', padlen 3 max(len(a), len(b)) = 6 < 8 samples)", "arrays": [{"key": "b", "dtype": "F64", "rows": 2, "cols": 0, "data": [0.5, 0.5]}, {"key": "a", "dtype": "F64", "rows": 1, "cols": 0, "data": [1]}, {"key": "x", "dtype": "F32", "rows": 8, "cols": 0, "data": [1, 3, 2, 5, 4, 7, 6, 8]}]}}
     },
     {
-      "name": "sosfiltfilt", "python": "bindings/mojolearn/_signal_api.py",
+      "name": "sosfiltfilt",
       "doc": "Apply second-order sections forward and backward, zero phase (scipy.signal.sosfiltfilt).",
       "signature": ["sos", "x", "axis", "padtype", "padlen", "*", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -96,7 +96,7 @@
       "conformance": {"refusal": {"param": "padtype", "kind": "str", "value": "wrap", "text": "ValueError: Unknown value 'wrap' given to padtype. padtype must be 'even', 'odd', 'constant', or None."}, "verify": {"note": "lane coverage (2026-12-08): the core verify's lane, one smoothing section [0.5, 0.5, 0, 1, 0, 0] forward and backward (scipy's padlen 3 x 2 = 6 < 8 samples)", "arrays": [{"key": "sos", "dtype": "F64", "rows": 1, "cols": 6, "data": [0.5, 0.5, 0, 1, 0, 0]}, {"key": "x", "dtype": "F32", "rows": 8, "cols": 0, "data": [1, 3, 2, 5, 4, 7, 6, 8]}]}}
     },
     {
-      "name": "upfirdn", "python": "bindings/mojolearn/_signal_api.py",
+      "name": "upfirdn",
       "doc": "Upsample, FIR filter and downsample (scipy.signal.upfirdn).",
       "signature": ["h", "x", "up", "down", "axis", "mode", "cval", "*", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -120,7 +120,7 @@
       "conformance": {"refusal": {"param": "mode", "kind": "str", "value": "wrap", "text": "ValueError: mojolearn.signal.upfirdn: only the 'constant' extension (zeros) is available, got 'wrap'"}}
     },
     {
-      "name": "resample_poly", "python": "bindings/mojolearn/_signal_api.py",
+      "name": "resample_poly",
       "doc": "Resample by the rational factor up / down with a polyphase FIR filter (scipy.signal.resample_poly).",
       "signature": ["x", "up", "down", "axis", "window", "padtype", "cval", "*", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -146,7 +146,7 @@
       "conformance": {"refusal": {"param": "up", "kind": "float", "value": 1.5, "text": "TypeError: mojolearn.signal.resample_poly: up must be an integer, got 1.5"}}
     },
     {
-      "name": "get_window", "python": "bindings/mojolearn/_signal_api.py",
+      "name": "get_window",
       "doc": "A window of a given length and type, float64 (scipy.signal.get_window).",
       "signature": ["window", "Nx", "fftbins", "*", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -167,7 +167,7 @@
       "conformance": {"refusal": {"param": "Nx", "kind": "str", "value": "8", "text": "TypeError: mojolearn.signal.get_window: Nx must be an integer, got '8'"}}
     },
     {
-      "name": "firwin", "python": "bindings/mojolearn/_signal_api.py",
+      "name": "firwin",
       "doc": "Design an FIR filter by the window method, float64 (scipy.signal.firwin).",
       "signature": ["numtaps", "cutoff", "*", "width", "window", "pass_zero", "scale", "fs", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -192,7 +192,7 @@
       "conformance": {"refusal": {"param": "pass_zero", "kind": "str", "value": "notch", "text": "ValueError: pass_zero must be True, False, \"bandpass\", \"lowpass\", \"highpass\", or \"bandstop\", got notch"}}
     },
     {
-      "name": "butter", "python": "bindings/mojolearn/_signal_api.py",
+      "name": "butter",
       "doc": "Butterworth digital or analog filter design (scipy.signal.butter): b, a | z, p, k | sos.",
       "signature": ["N", "Wn", "btype", "analog", "output", "fs", "*", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -220,7 +220,7 @@
       "conformance": {"refusal": {"param": "output", "kind": "str", "value": "tf", "text": "ValueError: 'tf' is not a valid output form."}}
     },
     {
-      "name": "cheby1", "python": "bindings/mojolearn/_signal_api.py",
+      "name": "cheby1",
       "doc": "Chebyshev type I digital or analog filter design (scipy.signal.cheby1).",
       "signature": ["N", "rp", "Wn", "btype", "analog", "output", "fs", "*", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -249,7 +249,7 @@
       "conformance": {"refusal": {"param": "btype", "kind": "str", "value": "notch", "text": "ValueError: 'notch' is an invalid bandtype for filter."}, "verify": {"note": "lane coverage (2026-12-08): the core verify's lane, a second-order digital low-pass, 1 dB ripple, cutoff 0.5 (output 'ba')", "values": [{"key": "N", "kind": "int", "integer": 2}, {"key": "rp", "kind": "float", "number": 1.0}, {"key": "Wn", "kind": "float", "number": 0.5}]}}
     },
     {
-      "name": "cheby2", "python": "bindings/mojolearn/_signal_api.py",
+      "name": "cheby2",
       "doc": "Chebyshev type II digital or analog filter design (scipy.signal.cheby2).",
       "signature": ["N", "rs", "Wn", "btype", "analog", "output", "fs", "*", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -278,7 +278,7 @@
       "conformance": {"refusal": {"param": "N", "kind": "bool", "value": true, "text": "TypeError: mojolearn.signal.cheby2: N must be an integer, not bool"}, "verify": {"note": "lane coverage (2026-12-08): the core verify's lane, a second-order digital low-pass, 20 dB stop band, edge 0.5 (output 'ba')", "values": [{"key": "N", "kind": "int", "integer": 2}, {"key": "rs", "kind": "float", "number": 20.0}, {"key": "Wn", "kind": "float", "number": 0.5}]}}
     },
     {
-      "name": "lfilter_zi", "python": "bindings/mojolearn/_signal_api.py",
+      "name": "lfilter_zi",
       "doc": "The initial states of lfilter for the steady state of a unit step, float64 (scipy.signal.lfilter_zi).",
       "signature": ["b", "a", "*", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -297,7 +297,7 @@
       "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
     },
     {
-      "name": "sosfilt_zi", "python": "bindings/mojolearn/_signal_api.py",
+      "name": "sosfilt_zi",
       "doc": "The initial states of sosfilt for the steady state of a unit step, float64 (scipy.signal.sosfilt_zi).",
       "signature": ["sos", "*", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -315,7 +315,7 @@
       "conformance": {"refusal": {"param": "device", "kind": "int", "value": 1, "text": "ValueError: device must be 'gpu', 'cpu' or None, got 1"}}
     },
     {
-      "name": "welch", "python": "bindings/mojolearn/_signal_api.py",
+      "name": "welch",
       "doc": "Power spectral density by Welch's method (scipy.signal.welch): f, Pxx.",
       "signature": ["x", "fs", "window", "nperseg", "noverlap", "nfft", "detrend", "return_onesided", "scaling", "axis", "average", "*", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -346,7 +346,7 @@
       "conformance": {"refusal": {"param": "scaling", "kind": "str", "value": "power", "text": "ValueError: Unknown scaling: 'power'"}, "verify": {"note": "lane coverage (2026-12-08): the core verify's lane, 16 samples in Hann segments of 8 (noverlap 4: three segments, mean average, density scaling)", "values": [{"key": "nperseg", "kind": "int", "integer": 8}], "arrays": [{"key": "x", "dtype": "F32", "rows": 16, "cols": 0, "data": [1, 3, 2, 5, 4, 7, 6, 8, 2, 0, 1, -1, 3, 2, 4, 1]}]}}
     },
     {
-      "name": "periodogram", "python": "bindings/mojolearn/_signal_api.py",
+      "name": "periodogram",
       "doc": "Power spectral density by a periodogram (scipy.signal.periodogram): f, Pxx.",
       "signature": ["x", "fs", "window", "nfft", "detrend", "return_onesided", "scaling", "axis", "*", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -374,7 +374,7 @@
       "conformance": {"refusal": {"param": "detrend", "kind": "str", "value": "quadratic", "text": "ValueError: Trend type must be 'linear' or 'constant'."}}
     },
     {
-      "name": "stft", "python": "bindings/mojolearn/_signal_api.py",
+      "name": "stft",
       "doc": "Short-time Fourier transform (scipy.signal.stft): f, t, Zxx (complex64).",
       "signature": ["x", "fs", "window", "nperseg", "noverlap", "nfft", "detrend", "return_onesided", "boundary", "padded", "axis", "scaling", "*", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -407,7 +407,7 @@
       "conformance": {"refusal": {"param": "boundary", "kind": "str", "value": "wrap", "text": "ValueError: Unknown boundary option 'wrap', must be one of: ['even', 'odd', 'constant', 'zeros', None]"}}
     },
     {
-      "name": "istft", "python": "bindings/mojolearn/_signal_api.py",
+      "name": "istft",
       "doc": "Inverse short-time Fourier transform (scipy.signal.istft): t, x; Zxx complex64 (complex128 cast once).",
       "signature": ["Zxx", "fs", "window", "nperseg", "noverlap", "nfft", "input_onesided", "boundary", "time_axis", "freq_axis", "scaling", "*", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -438,7 +438,7 @@
       "conformance": {"refusal": {"param": "scaling", "kind": "str", "value": "density", "text": "ValueError: Parameter scaling='density' not in ['spectrum', 'psd']!"}, "verify": {"note": "lane coverage (2026-12-08): the core verify's lane, a one-sided complex STFT of 3 frequencies x 3 segments (nperseg 2 (3 - 1) = 4, Hann, noverlap 2: NOLA holds) inverted, boundary trimmed", "arrays": [{"key": "Zxx", "dtype": "C64", "rows": 3, "cols": 3, "data": [1, 0, 0.5, -0.5, 2, 0, 0.25, 0.5, -1, 0.5, 0, 1, 0.5, 0, -0.5, 0, 1, 0]}]}}
     },
     {
-      "name": "spectrogram", "python": "bindings/mojolearn/_signal_api.py",
+      "name": "spectrogram",
       "doc": "A spectrogram by consecutive Fourier transforms (scipy.signal.spectrogram, mode 'psd'): f, t, Sxx.",
       "signature": ["x", "fs", "window", "nperseg", "noverlap", "nfft", "detrend", "return_onesided", "scaling", "axis", "mode", "*", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -470,7 +470,7 @@
       "conformance": {"refusal": {"param": "mode", "kind": "str", "value": "power", "text": "ValueError: unknown value for mode power, must be one of ['psd', 'complex', 'magnitude', 'angle', 'phase']"}, "verify": {"note": "lane coverage (2026-12-08): the core verify's lane, 16 samples in Tukey(0.25) segments of 8 (noverlap 1: two segments, mode 'psd')", "values": [{"key": "nperseg", "kind": "int", "integer": 8}], "arrays": [{"key": "x", "dtype": "F32", "rows": 16, "cols": 0, "data": [1, 3, 2, 5, 4, 7, 6, 8, 2, 0, 1, -1, 3, 2, 4, 1]}]}}
     },
     {
-      "name": "csd", "python": "bindings/mojolearn/_signal_api.py",
+      "name": "csd",
       "doc": "Cross power spectral density by Welch's method (scipy.signal.csd): f, Pxy (complex64).",
       "signature": ["x", "y", "fs", "window", "nperseg", "noverlap", "nfft", "detrend", "return_onesided", "scaling", "axis", "average", "*", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -502,7 +502,7 @@
       "conformance": {"refusal": {"param": "average", "kind": "str", "value": "mode", "text": "ValueError: average must be \"median\" or \"mean\", got mode"}}
     },
     {
-      "name": "dwt", "python": "bindings/mojolearn/_signal_api.py",
+      "name": "dwt",
       "doc": "Single-level discrete wavelet transform (pywt.dwt): cA, cD.",
       "signature": ["data", "wavelet", "mode", "axis", "*", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -525,7 +525,7 @@
       "conformance": {"refusal": {"param": "mode", "kind": "str", "value": "wrap", "text": "ValueError: Unknown mode name 'wrap'."}}
     },
     {
-      "name": "idwt", "python": "bindings/mojolearn/_signal_api.py",
+      "name": "idwt",
       "doc": "Single-level inverse discrete wavelet transform (pywt.idwt).",
       "signature": ["cA", "cD", "wavelet", "mode", "axis", "*", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -548,7 +548,7 @@
       "conformance": {"refusal": {"param": "wavelet", "kind": "int", "value": 4, "text": "TypeError: mojolearn.signal.idwt: wavelet must be a wavelet name (str), got 4"}}
     },
     {
-      "name": "wavedec", "python": "bindings/mojolearn/_signal_api.py",
+      "name": "wavedec",
       "doc": "Multilevel discrete wavelet decomposition (pywt.wavedec): the list [cA_n, cD_n, ..., cD_1].",
       "signature": ["data", "wavelet", "mode", "level", "axis", "*", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -571,7 +571,7 @@
       "conformance": {"refusal": {"param": "level", "kind": "float", "value": 2.0, "text": "TypeError: mojolearn.signal.wavedec: level must be an integer, got 2.0"}}
     },
     {
-      "name": "waverec", "python": "bindings/mojolearn/_signal_api.py",
+      "name": "waverec",
       "doc": "Multilevel discrete wavelet reconstruction (pywt.waverec) from the block wavedec returns.",
       "signature": ["coeffs", "wavelet", "mode", "axis", "*", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -593,7 +593,7 @@
       "conformance": {"refusal": {"param": "mode", "kind": "str", "value": "wrap", "text": "ValueError: Unknown mode name 'wrap'."}}
     },
     {
-      "name": "cwt", "python": "bindings/mojolearn/_signal_api.py",
+      "name": "cwt",
       "doc": "Continuous wavelet transform (pywt.cwt, method 'conv'): coefs, frequencies.",
       "signature": ["data", "scales", "wavelet", "sampling_period", "method", "axis", "*", "precision", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -620,7 +620,7 @@
       "conformance": {"refusal": {"param": "method", "kind": "str", "value": "fft", "text": "ValueError: mojolearn.signal.cwt: method='fft' is not available; use method='conv'"}, "verify": {"note": "lane coverage (2026-12-08): the core verify's lane, the Morlet transform of 8 samples at scales 1 and 2 (method 'conv')", "values": [{"key": "scales", "kind": "numbers", "tuple": [1.0, 2.0]}, {"key": "wavelet", "kind": "str", "text": "morl"}], "arrays": [{"key": "data", "dtype": "F32", "rows": 8, "cols": 0, "data": [1, 3, 2, 5, 4, 7, 6, 8]}]}}
     },
     {
-      "name": "cusum", "python": "bindings/mojolearn/_signal_api.py",
+      "name": "cusum",
       "doc": "Two-sided tabular CUSUM (Page's cumulative sums) along one axis: s_pos, s_neg.",
       "signature": ["x", "target", "k", "axis", "*", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -642,7 +642,7 @@
       "conformance": {"refusal": {"param": "target", "kind": "None", "value": null, "text": "TypeError: mojolearn.signal.cusum: target must be a real number, got None"}}
     },
     {
-      "name": "online_changepoint_detection", "python": "bindings/mojolearn/_signal_api.py",
+      "name": "online_changepoint_detection",
       "doc": "Bayesian online change-point detection (Adams and MacKay 2007) with a constant hazard and a normal-gamma model: R, maxes.",
       "signature": ["data", "lam", "alpha", "beta", "kappa", "mu", "*", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],

@@ -77,7 +77,7 @@ void ownership() {
     {
         mojolearn::KMeans km;
         handle = km.handle();
-        family = km.family();
+        family = km.member_family();
         CHECK(km.valid() && handle != 0);
         CHECK(!freed(family, handle));
     }
@@ -101,8 +101,8 @@ void ownership() {
     CHECK(freed(family, hc));
 
     // reset twice, then the destructor: one free only; freeing handle 0 is nothing
-    c.reset();
-    c.reset();
+    c.release();
+    c.release();
     CHECK(!c.valid());
     CHECK(freed(family, ha));
     CHECK(mojolearn_member_free(family, 0) == 0);
@@ -110,8 +110,8 @@ void ownership() {
     // the generic estimator keeps its own name through moves
     mojolearn::Estimator e("StandardScaler");
     mojolearn::Estimator f(std::move(e));
-    CHECK(std::string(f.estimator()) == "StandardScaler");
-    CHECK(std::string(e.estimator()).empty() || std::string(e.estimator()) == "StandardScaler");
+    CHECK(std::string(f.estimator_name()) == "StandardScaler");
+    CHECK(std::string(e.estimator_name()).empty() || std::string(e.estimator_name()) == "StandardScaler");
 }
 
 /// KMeans' refusal case from the one case file ($MOJOLEARN_CASES, else src/capi/tests/conformance.cases): its param,
@@ -420,7 +420,7 @@ void text_labels() {
 
     // SAVE / RESTORE (ABI 14, core-state row 15): the core's ONE state blob for every class; restore reads its TEXT
     // classes_ once (adopt), so the restored model predicts the same texts
-    const mojolearn::SavedModel saved = rf.save();
+    const mojolearn::SavedModel saved = rf.save_blob();
     CHECK(!saved.blob.empty() && saved.estimator == "RandomForestClassifier");
     mojolearn::Estimator back("RandomForestClassifier", forest);
     back.restore(saved);
@@ -445,7 +445,7 @@ void text_labels() {
     mojolearn::Estimator sgd("SGDClassifier", sgd_params);
     sgd.fit(x, labels);
     const std::vector<std::string> sgd_before = sgd.call_text("predict", x);
-    const mojolearn::SavedModel blocks = sgd.save();
+    const mojolearn::SavedModel blocks = sgd.save_blob();
     CHECK(!blocks.blob.empty());
     mojolearn::Estimator sgd_back("SGDClassifier", sgd_params);
     sgd_back.restore(blocks);
@@ -458,7 +458,7 @@ void text_labels() {
     mojolearn::Estimator rn("RandomForestClassifier", forest);
     rn.fit(x, tens);
     const Matrix<double> numbers_before = rn.call<double>("predict", x);
-    const mojolearn::SavedModel saved_numbers = rn.save();
+    const mojolearn::SavedModel saved_numbers = rn.save_blob();
     CHECK(!saved_numbers.blob.empty());
     mojolearn::Estimator rn_back("RandomForestClassifier", forest);
     rn_back.restore(saved_numbers);
@@ -566,8 +566,8 @@ void digests_and_column() {
     b.fit(x);
     const mojolearn::Column col = mojolearn::column();
     // the column a model runs on is the library's (mojolearn_member_used): Python's numeric_mode_used / vendor_used
-    CHECK(a.numeric_mode_used() == col.numeric_mode);
-    CHECK(a.vendor_used() == col.vendor);
+    CHECK(a.runtime_numeric_mode() == col.numeric_mode);
+    CHECK(a.runtime_vendor() == col.vendor);
     if (col.numeric_mode == "identical") {
         // the training digest: a function of the fit, and not the fitted digest (other records, another class tag)
         const std::string t = a.training_digest();
@@ -611,7 +611,7 @@ void params_and_clone() {
     km.fit(x);
     mojolearn::Estimator twin = km.clone();
     CHECK(twin.valid() && twin.handle() != km.handle());
-    CHECK(std::string(twin.estimator()) == "KMeans");
+    CHECK(std::string(twin.estimator_name()) == "KMeans");
     CHECK(twin.get_param("n_clusters").integer() == 2);
     expect_any_error(__LINE__, [&] { (void)twin.attribute<double>("cluster_centers_"); }, "a clone is unfitted");
     mojolearn::KMeans typed = km.clone<mojolearn::KMeans>();
@@ -620,8 +620,8 @@ void params_and_clone() {
     check::expect_error(__LINE__, [&] { (void)km.clone<mojolearn::LogisticRegression>(); },
                         "TypeError: mojolearn: a KMeans state is not a LogisticRegression model",
                         "a clone as another class");
-    const std::int64_t family = twin.family(), handle = twin.handle();
-    twin.reset();
+    const std::int64_t family = twin.member_family(), handle = twin.handle();
+    twin.release();
     CHECK(freed(family, handle));
 }
 
@@ -645,7 +645,7 @@ void model_files() {
     CHECK(got.size() == expected.size() &&
           std::memcmp(got.data(), expected.data(), static_cast<std::size_t>(got.size()) * sizeof(std::int32_t)) == 0);
     const std::string path = "mojolearn_cpp_runtime_model.bin";
-    km.save(path);
+    km.save_model(path);
     mojolearn::Estimator named = mojolearn::load(path, "KMeans");
     CHECK(named.call<std::int32_t>("predict", x).size() == kRows);
     (void)std::remove(path.c_str());
@@ -656,7 +656,7 @@ void model_files() {
     expect_any_error(__LINE__, [&] { (void)mojolearn::load_bytes(bytes, "LogisticRegression"); },
                      "a KMeans file loaded as a named LogisticRegression");
     mojolearn::Estimator any = mojolearn::load_bytes(bytes);
-    CHECK(std::string(any.estimator()) == "KMeans");
+    CHECK(std::string(any.estimator_name()) == "KMeans");
     CHECK(any.call<std::int32_t>("predict", x).size() == kRows);
     // bytes that are no model file: the core's reader refuses them
     const std::vector<unsigned char> junk = {1, 2, 3, 4};

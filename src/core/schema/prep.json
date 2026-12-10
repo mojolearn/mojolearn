@@ -8,7 +8,6 @@
       "name": "RobustScaler", "sklearn_tags": {"input_tags.allow_nan": true},
       "kind": 0,
       "role": "transformer",
-      "python": "bindings/mojolearn/_prep_robust.py",
       "doc": "Scale features by the median and the interquantile range.",
       "signature": ["*", "with_centering", "with_scaling", "quantile_range", "copy", "unit_variance", "numeric_mode", "device"],
       "words": 9,
@@ -35,7 +34,7 @@
           "length_text": "RobustScaler quantile_range must contain two values",
           "element_range": {"min": 0.0, "max": 100.0, "nondecreasing": true, "nan_refused": true, "text": "mojolearn: invalid quantile range {repr}", "text_no_repr": "mojolearn: invalid quantile range"},
           "str_as_sequence": {"element": "float", "length": 2, "length_text": "RobustScaler quantile_range must contain two values", "element_text": "ValueError: could not convert string to float: {char_repr}", "then": "value"},
-          "note": "FILE FIX str_as_sequence range_text -> element_range.text_no_repr; source: bindings/robust_native_unpack.mojo:138-146 `_quantiles`: a str is a sequence of its characters, len != 2 -> length_text, else float() of each character (`_number` :61; '19' is (1.0, 9.0) and accepted); a range refusal of a str (or of any value but an exact tuple / list of float, int, bool, str or bytes elements) has no repr: `robust_range_refuse` :169-181",
+          "note": "FILE FIX str_as_sequence range_text -> element_range.text_no_repr; source: old door robust_native_unpack `_quantiles`: a str is a sequence of its characters, len != 2 -> length_text, else float() of each character (`_number` :61; '19' is (1.0, 9.0) and accepted); a range refusal of a str (or of any value but an exact tuple / list of float, int, bool, str or bytes elements) has no repr: `robust_range_refuse` :169-181",
           "pack": {"words": 3},
           "stage": "fit_xy", "value": "tuple",
           "doc": "``(q_min, q_max)`` percentiles, with ``0 <= q_min <= q_max <= 100``; otherwise fit raises ``ValueError``."
@@ -67,10 +66,10 @@
         }
       ],
       "methods": [
-        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:batch[n,c]?"], "output": "self", "note": "lane old-python-core r2 F10: y is ignored, as scikit-learn ignores it, but checked as the old door checked it (bindings/x_prep_native_inputs_door.mojo `_target`): taken as given (any dtype, TEXT labels of a pipeline included), a float y with NaN or infinity and a y whose length is not X's rows refused in its words (x_prep/prep_admit.mojo `_scaler_target`)"},
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:batch[n,c]?"], "output": "self", "note": "lane old-python-core r2 F10: y is ignored, as scikit-learn ignores it, but checked as the old door checked it (old door x_prep_native_inputs_door `_target`): taken as given (any dtype, TEXT labels of a pipeline included), a float y with NaN or infinity and a y whose length is not X's rows refused in its words (x_prep/prep_admit.mojo `_scaler_target`)"},
         {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,d]"},
         {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]", "y:batch[n,c]?"], "output": "F32[n,d]"},
-        {"name": "get_feature_names_out", "op": "NAMES", "inputs": [], "names": {"kind": "one_to_one", "attribute": "n_features_in_"}, "note": "lane lack-b: scikit-learn's OneToOneFeatureMixin (bindings/mojolearn/_feature_names.py ONE_TO_ONE, bindings/feature_names_pack.mojo :630-632): the input names, core/member_names_rules.mojo", "params": [{"name": "input_features", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "list|None", "doc": "Input feature names: returned as given (their number must be n_features_in_); None gives x0, x1, ..."}]}
+        {"name": "get_feature_names_out", "op": "NAMES", "inputs": [], "names": {"kind": "one_to_one", "attribute": "n_features_in_"}, "note": "lane lack-b: scikit-learn's OneToOneFeatureMixin (old mojolearn._feature_names ONE_TO_ONE, old door feature_names_pack :630-632): the input names, core/member_names_rules.mojo", "params": [{"name": "input_features", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "list|None", "doc": "Input feature names: returned as given (their number must be n_features_in_); None gives x0, x1, ..."}]}
       ],
       "attributes": [
         {"name": "numeric_mode_", "mode_text": true, "shape": "scalar", "dtype": "text", "doc": "The numeric mode used by the fit.", "note": "lane lack-b: the state's route mode as text (SCHEMA_ATTR_MODE_TEXT), the old class's numeric_mode_"},
@@ -83,7 +82,6 @@
       "name": "MaxAbsScaler", "sklearn_tags": {"input_tags.allow_nan": true},
       "kind": 1,
       "role": "transformer",
-      "python": "bindings/mojolearn/_prep_maxabs.py",
       "doc": "Scale each feature by its maximum absolute value.",
       "signature": ["*", "copy", "numeric_mode", "device"],
       "words": 3,
@@ -112,10 +110,10 @@
         }
       ],
       "methods": [
-        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:batch[n,c]?"], "output": "self", "note": "lane old-python-core r2 F10: y is ignored but checked as the old door checked it (RobustScaler's note; bindings/prep_maxabs_public_door.mojo:200 called the same `_target`)"},
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:batch[n,c]?"], "output": "self", "note": "lane old-python-core r2 F10: y is ignored but checked as the old door checked it (RobustScaler's note; old door prep_maxabs_public_door called the same `_target`)"},
         {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,d]"},
         {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]", "y:batch[n,c]?"], "output": "F32[n,d]"},
-        {"name": "get_feature_names_out", "op": "NAMES", "inputs": [], "names": {"kind": "one_to_one", "attribute": "n_features_in_"}, "note": "lane lack-b: scikit-learn's OneToOneFeatureMixin (bindings/mojolearn/_feature_names.py ONE_TO_ONE, bindings/feature_names_pack.mojo :630-632): the input names, core/member_names_rules.mojo", "params": [{"name": "input_features", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "list|None", "doc": "Input feature names: returned as given (their number must be n_features_in_); None gives x0, x1, ..."}]}
+        {"name": "get_feature_names_out", "op": "NAMES", "inputs": [], "names": {"kind": "one_to_one", "attribute": "n_features_in_"}, "note": "lane lack-b: scikit-learn's OneToOneFeatureMixin (old mojolearn._feature_names ONE_TO_ONE, old door feature_names_pack :630-632): the input names, core/member_names_rules.mojo", "params": [{"name": "input_features", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "list|None", "doc": "Input feature names: returned as given (their number must be n_features_in_); None gives x0, x1, ..."}]}
       ],
       "attributes": [
         {"name": "numeric_mode_", "mode_text": true, "shape": "scalar", "dtype": "text", "doc": "The numeric mode used by the fit.", "note": "lane lack-b: the state's route mode as text (SCHEMA_ATTR_MODE_TEXT), the old class's numeric_mode_"},
@@ -129,7 +127,6 @@
       "name": "Binarizer",
       "kind": 2,
       "role": "transformer",
-      "python": "bindings/mojolearn/_prep_stateless.py",
       "doc": "Set feature values to 0 or 1 by a threshold.",
       "signature": ["*", "threshold", "copy", "device"],
       "words": 2,
@@ -160,7 +157,7 @@
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]"], "output": "self"},
         {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,d]", "python_positional": ["copy"], "params": [{"name": "copy","type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "bool|None", "doc": "Accepted for scikit-learn compatibility; transform always returns a new array."}]},
         {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,d]"},
-        {"name": "get_feature_names_out", "op": "NAMES", "inputs": [], "names": {"kind": "one_to_one", "attribute": "n_features_in_"}, "note": "lane lack-b: scikit-learn's OneToOneFeatureMixin (bindings/mojolearn/_feature_names.py ONE_TO_ONE, bindings/feature_names_pack.mojo :630-632): the input names, core/member_names_rules.mojo", "params": [{"name": "input_features", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "list|None", "doc": "Input feature names: returned as given (their number must be n_features_in_); None gives x0, x1, ..."}]}
+        {"name": "get_feature_names_out", "op": "NAMES", "inputs": [], "names": {"kind": "one_to_one", "attribute": "n_features_in_"}, "note": "lane lack-b: scikit-learn's OneToOneFeatureMixin (old mojolearn._feature_names ONE_TO_ONE, old door feature_names_pack :630-632): the input names, core/member_names_rules.mojo", "params": [{"name": "input_features", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "list|None", "doc": "Input feature names: returned as given (their number must be n_features_in_); None gives x0, x1, ..."}]}
       ],
       "attributes": [
         {"name": "numeric_mode_", "mode_text": true, "shape": "scalar", "dtype": "text", "doc": "The numeric mode used by the fit.", "note": "lane lack-b: the state's route mode as text (SCHEMA_ATTR_MODE_TEXT), the old class's numeric_mode_"},
@@ -171,7 +168,6 @@
       "name": "Normalizer",
       "kind": 3,
       "role": "transformer",
-      "python": "bindings/mojolearn/_prep_stateless.py",
       "doc": "Scale each row to unit norm.",
       "signature": ["norm", "*", "copy", "device"],
       "words": 2,
@@ -203,7 +199,7 @@
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]"], "output": "self"},
         {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,d]", "python_positional": ["copy"], "params": [{"name": "copy","type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "bool|None", "doc": "Accepted for scikit-learn compatibility; transform always returns a new array."}]},
         {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,d]"},
-        {"name": "get_feature_names_out", "op": "NAMES", "inputs": [], "names": {"kind": "one_to_one", "attribute": "n_features_in_"}, "note": "lane lack-b: scikit-learn's OneToOneFeatureMixin (bindings/mojolearn/_feature_names.py ONE_TO_ONE, bindings/feature_names_pack.mojo :630-632): the input names, core/member_names_rules.mojo", "params": [{"name": "input_features", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "list|None", "doc": "Input feature names: returned as given (their number must be n_features_in_); None gives x0, x1, ..."}]}
+        {"name": "get_feature_names_out", "op": "NAMES", "inputs": [], "names": {"kind": "one_to_one", "attribute": "n_features_in_"}, "note": "lane lack-b: scikit-learn's OneToOneFeatureMixin (old mojolearn._feature_names ONE_TO_ONE, old door feature_names_pack :630-632): the input names, core/member_names_rules.mojo", "params": [{"name": "input_features", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "list|None", "doc": "Input feature names: returned as given (their number must be n_features_in_); None gives x0, x1, ..."}]}
       ],
       "attributes": [
         {"name": "numeric_mode_", "mode_text": true, "shape": "scalar", "dtype": "text", "doc": "The numeric mode used by the fit.", "note": "lane lack-b: the state's route mode as text (SCHEMA_ATTR_MODE_TEXT), the old class's numeric_mode_"},
@@ -214,7 +210,6 @@
       "name": "PolynomialFeatures",
       "kind": 4,
       "role": "transformer",
-      "python": "bindings/mojolearn/_prep_stateless.py",
       "doc": "Generate polynomial and interaction features.",
       "signature": ["degree", "*", "interaction_only", "include_bias", "order", "device"],
       "words": 5,
@@ -245,7 +240,7 @@
           "element_range": {"min": 0, "nondecreasing": true, "text": "mojolearn: invalid degree {repr}"},
           "kind_texts": ["", "TypeError: 'float' object is not iterable", "", "", "TypeError: 'NoneType' object is not iterable", ""],
           "str_as_sequence": {"element": "int", "length": 2, "length_text": "mojolearn: invalid degree {repr}", "element_text": "ValueError: invalid literal for int() with base 10: {char_repr}", "then": "value"},
-          "note": "FILE FIX int_or_pair (pair_text): an int >= 0 (a bool is int-like) is (0, value) in words 1, 2; a pair (min_degree, max_degree) is packed by the param's words pack, its elements int()'d, lo <= hi (element_range nondecreasing; a pair of another length: the door's 'mojolearn: invalid degree {repr}', pass 2 adds the length check to the union); a str is its characters (str_as_sequence). source: bindings/prep_stateless_words_unpack.mojo:30-45 `_degrees`: a str is not int-like, so tuple(str) is its characters; len != 2 -> 'invalid degree' with the str's repr; else int() of the first, then the second character (the first failing one's repr); two digits are a pair ('13' is (1, 3), accepted; '31' refused by lo > hi with the str's repr). A pair's elements go through int() (a float element truncates: (1.5, 3) is (1, 3)), a bool degree is int-like (True is degree 1)",
+          "note": "FILE FIX int_or_pair (pair_text): an int >= 0 (a bool is int-like) is (0, value) in words 1, 2; a pair (min_degree, max_degree) is packed by the param's words pack, its elements int()'d, lo <= hi (element_range nondecreasing; a pair of another length: the door's 'mojolearn: invalid degree {repr}', pass 2 adds the length check to the union); a str is its characters (str_as_sequence). source: old door prep_stateless_words_unpack `_degrees`: a str is not int-like, so tuple(str) is its characters; len != 2 -> 'invalid degree' with the str's repr; else int() of the first, then the second character (the first failing one's repr); two digits are a pair ('13' is (1, 3), accepted; '31' refused by lo > hi with the str's repr). A pair's elements go through int() (a float element truncates: (1.5, 3) is (1, 3)), a bool degree is int-like (True is degree 1)",
           "stage": "fit_xy", "value": "int|tuple",
           "doc": "Largest degree, or ``(min_degree, max_degree)``."
         },
@@ -266,20 +261,19 @@
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]"], "output": "self"},
         {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,p]"},
         {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,p]"},
-        {"name": "get_feature_names_out", "op": "NAMES", "inputs": [], "names": {"kind": "polynomial", "attribute": "powers_"}, "note": "lane lack-b2: PolynomialFeatures' rule (bindings/feature_names_pack.mojo `_polynomial`): each term's `x0 x1` / `x0^2` factors, '1' for the bias, over powers_ (the member's PREP_BLOCK_DERIVED); core/member_names_rules.mojo NAMES_KIND_POLYNOMIAL", "params": [{"name": "input_features", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "list|None", "doc": "Input feature names (their number must be n_features_in_); None gives x0, x1, ..."}]}
+        {"name": "get_feature_names_out", "op": "NAMES", "inputs": [], "names": {"kind": "polynomial", "attribute": "powers_"}, "note": "lane lack-b2: PolynomialFeatures' rule (old door feature_names_pack `_polynomial`): each term's `x0 x1` / `x0^2` factors, '1' for the bias, over powers_ (the member's PREP_BLOCK_DERIVED); core/member_names_rules.mojo NAMES_KIND_POLYNOMIAL", "params": [{"name": "input_features", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "list|None", "doc": "Input feature names (their number must be n_features_in_); None gives x0, x1, ..."}]}
       ],
       "attributes": [
         {"name": "numeric_mode_", "mode_text": true, "shape": "scalar", "dtype": "text", "doc": "The numeric mode used by the fit.", "note": "lane lack-b: the state's route mode as text (SCHEMA_ATTR_MODE_TEXT), the old class's numeric_mode_"},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of columns seen in fit."},
         {"name": "n_output_features_", "block": "SCALARS", "at": 1, "shape": "scalar", "dtype": "F64", "doc": "Number of output columns."},
-        {"name": "powers_", "block": "FAMILY+15", "shape": "[p,d]", "dtype": "I64", "note": "lane lack-b2: x_prep/prep_member.mojo PREP_BLOCK_DERIVED (int64, built once per fit / import from the term table, as bindings/member_prep_boundary_door.mojo `_pack_stateless_fitted` built it at every fit)", "doc": "Exponent of each input column in each output column."}
+        {"name": "powers_", "block": "FAMILY+15", "shape": "[p,d]", "dtype": "I64", "note": "lane lack-b2: x_prep/prep_member.mojo PREP_BLOCK_DERIVED (int64, built once per fit / import from the term table, as old door member_prep_boundary_door `_pack_stateless_fitted` built it at every fit)", "doc": "Exponent of each input column in each output column."}
       ]
     },
     {
       "name": "QuantileTransformer", "sklearn_tags": {"input_tags.allow_nan": true},
       "kind": 5,
       "role": "transformer",
-      "python": "bindings/mojolearn/_prep_stateless.py",
       "doc": "Map each feature to a uniform or normal distribution through its quantiles.",
       "signature": ["*", "n_quantiles", "output_distribution", "ignore_implicit_zeros", "subsample", "random_state", "copy", "device"],
       "words": 8,
@@ -311,7 +305,7 @@
         {
           "name": "random_state", "type": "number", "truncate": true, "default": null, "none": 0, "pack": {"split32": 4},
           "read_when": {"param": "subsample", "below_rows": true},
-          "note": "FILE FIX only_when: the fit subsamples (rows > subsample): the door reads random_state only then (bindings/member_prep_route_unpack.mojo:516).",
+          "note": "FILE FIX only_when: the fit subsamples (rows > subsample): the door reads random_state only then (old door member_prep_route_unpack).",
           "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", ""],
           "stage": "fit_xy", "value": "int|None",
           "doc": "Seed for the subsample."
@@ -341,7 +335,7 @@
         {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,d]"},
         {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,d]"},
         {"name": "inverse_transform", "op": "INVERSE_TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,d]"},
-        {"name": "get_feature_names_out", "op": "NAMES", "inputs": [], "names": {"kind": "one_to_one", "attribute": "n_features_in_"}, "note": "lane lack-b: scikit-learn's OneToOneFeatureMixin (bindings/mojolearn/_feature_names.py ONE_TO_ONE, bindings/feature_names_pack.mojo :630-632): the input names, core/member_names_rules.mojo", "params": [{"name": "input_features", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "list|None", "doc": "Input feature names: returned as given (their number must be n_features_in_); None gives x0, x1, ..."}]}
+        {"name": "get_feature_names_out", "op": "NAMES", "inputs": [], "names": {"kind": "one_to_one", "attribute": "n_features_in_"}, "note": "lane lack-b: scikit-learn's OneToOneFeatureMixin (old mojolearn._feature_names ONE_TO_ONE, old door feature_names_pack :630-632): the input names, core/member_names_rules.mojo", "params": [{"name": "input_features", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "list|None", "doc": "Input feature names: returned as given (their number must be n_features_in_); None gives x0, x1, ..."}]}
       ],
       "attributes": [
         {"name": "numeric_mode_", "mode_text": true, "shape": "scalar", "dtype": "text", "doc": "The numeric mode used by the fit.", "note": "lane lack-b: the state's route mode as text (SCHEMA_ATTR_MODE_TEXT), the old class's numeric_mode_"},
@@ -356,7 +350,6 @@
       "name": "PowerTransformer", "sklearn_tags": {"input_tags.allow_nan": true},
       "kind": 6,
       "role": "transformer",
-      "python": "bindings/mojolearn/_prep_stateless.py",
       "doc": "Apply a power transform per feature to make the data more Gaussian.",
       "signature": ["method", "*", "standardize", "copy", "device"],
       "words": 8,
@@ -397,7 +390,7 @@
         {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,d]"},
         {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,d]"},
         {"name": "inverse_transform", "op": "INVERSE_TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,d]"},
-        {"name": "get_feature_names_out", "op": "NAMES", "inputs": [], "names": {"kind": "one_to_one", "attribute": "n_features_in_"}, "note": "lane lack-b: scikit-learn's OneToOneFeatureMixin (bindings/mojolearn/_feature_names.py ONE_TO_ONE, bindings/feature_names_pack.mojo :630-632): the input names, core/member_names_rules.mojo", "params": [{"name": "input_features", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "list|None", "doc": "Input feature names: returned as given (their number must be n_features_in_); None gives x0, x1, ..."}]}
+        {"name": "get_feature_names_out", "op": "NAMES", "inputs": [], "names": {"kind": "one_to_one", "attribute": "n_features_in_"}, "note": "lane lack-b: scikit-learn's OneToOneFeatureMixin (old mojolearn._feature_names ONE_TO_ONE, old door feature_names_pack :630-632): the input names, core/member_names_rules.mojo", "params": [{"name": "input_features", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "list|None", "doc": "Input feature names: returned as given (their number must be n_features_in_); None gives x0, x1, ..."}]}
       ],
       "attributes": [
         {"name": "numeric_mode_", "mode_text": true, "shape": "scalar", "dtype": "text", "doc": "The numeric mode used by the fit.", "note": "lane lack-b: the state's route mode as text (SCHEMA_ATTR_MODE_TEXT), the old class's numeric_mode_"},
@@ -413,7 +406,6 @@
       "name": "SimpleImputer", "sklearn_tags": {"input_tags.allow_nan": true},
       "kind": 7,
       "role": "transformer",
-      "python": "bindings/mojolearn/_prep_encode.py",
       "doc": "Replace missing values with a per-column statistic.",
       "signature": ["*", "missing_values", "strategy", "fill_value", "copy", "add_indicator", "keep_empty_features", "device"],
       "words": 10,
@@ -475,7 +467,7 @@
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]"], "output": "self"},
         {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,k]"},
         {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,k]"},
-        {"name": "get_feature_names_out", "op": "NAMES", "inputs": [], "names": {"kind": "keep_indicator", "attribute": "statistics_"}, "note": "lane lack-b2: SimpleImputer's rule (bindings/feature_names_pack.mojo `_keep_indicator`): the kept columns' names (`_keep`, the member's EXTRA block), then missingindicator_<name> of each indicator column (`_indicator`, its ANCHOR block); core/member_names_rules.mojo NAMES_KIND_KEEP_INDICATOR (the attribute is unread by this kind)", "params": [{"name": "input_features", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "list|None", "doc": "Input feature names (their number must be n_features_in_); None gives x0, x1, ..."}]}
+        {"name": "get_feature_names_out", "op": "NAMES", "inputs": [], "names": {"kind": "keep_indicator", "attribute": "statistics_"}, "note": "lane lack-b2: SimpleImputer's rule (old door feature_names_pack `_keep_indicator`): the kept columns' names (`_keep`, the member's EXTRA block), then missingindicator_<name> of each indicator column (`_indicator`, its ANCHOR block); core/member_names_rules.mojo NAMES_KIND_KEEP_INDICATOR (the attribute is unread by this kind)", "params": [{"name": "input_features", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "list|None", "doc": "Input feature names (their number must be n_features_in_); None gives x0, x1, ..."}]}
       ],
       "attributes": [
         {"name": "numeric_mode_", "mode_text": true, "shape": "scalar", "dtype": "text", "doc": "The numeric mode used by the fit.", "note": "lane lack-b: the state's route mode as text (SCHEMA_ATTR_MODE_TEXT), the old class's numeric_mode_"},
@@ -490,7 +482,6 @@
       "name": "KBinsDiscretizer",
       "kind": 8,
       "role": "transformer",
-      "python": "bindings/mojolearn/_prep_encode.py",
       "doc": "Bin continuous features into intervals.",
       "signature": ["n_bins", "*", "encode", "strategy", "quantile_method", "dtype", "subsample", "random_state", "device"],
       "words": 11,
@@ -516,7 +507,7 @@
           "name": "quantile_method", "type": "enum", "default": "averaged_inverted_cdf",
           "read_when": {"param": "strategy", "in": ["quantile"]},
           "pack": {"word": 2},
-          "note": "FILE FIX composite + only_when {strategy is quantile}: listed BEFORE strategy: it packs its code into word 2 (read only under strategy='quantile'; unread, its default), and strategy's 'uniform' / 'kmeans' forms overwrite word 2 with their own code while 'quantile' writes nothing (bindings/prep_encode_words_unpack.mojo:155 `_kbins_strategy`). An invalid strategy leaves this unread, so the door's refusal order holds.",
+          "note": "FILE FIX composite + only_when {strategy is quantile}: listed BEFORE strategy: it packs its code into word 2 (read only under strategy='quantile'; unread, its default), and strategy's 'uniform' / 'kmeans' forms overwrite word 2 with their own code while 'quantile' writes nothing (old door prep_encode_words_unpack `_kbins_strategy`). An invalid strategy leaves this unread, so the door's refusal order holds.",
           "spellings": {"averaged_inverted_cdf": 1, "linear": 2, "inverted_cdf": 4, "closest_observation": 5, "interpolated_inverted_cdf": 6, "hazen": 7, "weibull": 8, "median_unbiased": 9, "normal_unbiased": 10},
           "enum_text": "mojolearn: invalid quantile_method {repr}",
           "kind_texts": ["mojolearn: invalid quantile_method {repr}", "mojolearn: invalid quantile_method {repr}", "mojolearn: invalid quantile_method {repr}", "", "mojolearn: invalid quantile_method {repr}"],
@@ -559,7 +550,7 @@
           ],
           "kind_texts": ["", "TypeError: 'float' object is not iterable", "", "", "TypeError: 'NoneType' object is not iterable", ""],
           "str_as_sequence": {"element": "int", "element_text": "ValueError: invalid literal for int() with base 10: {char_repr}", "then": "value"},
-          "note": "lane parity-main G06: per-column n_bins SERVED (was refused on the C path with 'n_bins given per column is not supported yet'; origin/main bindings/prep_encode_native_door.mojo:677-693 took an int-like value for every column or list(n_bins) with int() of each item). An int (a bool is int-like) goes to word 9 with word 8 left 0 (fixed); a list / array is count_tail 8: its count at word 8 and its values after the 11 header words, which x_prep/prep_member.mojo `_fit_kbins` reads as the per-column n_bins (Int() of each word, the door's int()) and MEMBER_OP_NEW counts (PREP_KBINS_HEADER + words[8]). A str is list(str) (bindings/member_prep_route_unpack.mojo:799-806): int() of each character, the first non-digit refused with ITS repr; '55' is [5, 5]. An empty list leaves word 9 at 0, so the member refuses it with the door's 'n_bins must be >= 2 per feature', as the door did for an empty list.",
+          "note": "lane parity-main G06: per-column n_bins SERVED (was refused on the C path with 'n_bins given per column is not supported yet'; origin/main old door prep_encode_native_door took an int-like value for every column or list(n_bins) with int() of each item). An int (a bool is int-like) goes to word 9 with word 8 left 0 (fixed); a list / array is count_tail 8: its count at word 8 and its values after the 11 header words, which x_prep/prep_member.mojo `_fit_kbins` reads as the per-column n_bins (Int() of each word, the door's int()) and MEMBER_OP_NEW counts (PREP_KBINS_HEADER + words[8]). A str is list(str) (old door member_prep_route_unpack): int() of each character, the first non-digit refused with ITS repr; '55' is [5, 5]. An empty list leaves word 9 at 0, so the member refuses it with the door's 'n_bins must be >= 2 per feature', as the door did for an empty list.",
           "stage": "fit_xy", "value": "int|array",
           "doc": "Number of bins, one value for all columns or one per column; each must be ``>= 2``."
         },
@@ -575,12 +566,12 @@
         {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,k]"},
         {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]", "sample_weight:F32[n]?"], "output": "F32[n,k]"},
         {"name": "inverse_transform", "op": "INVERSE_TRANSFORM", "inputs": ["X:F32[n,k]"], "output": "F32[n,d]"},
-        {"name": "get_feature_names_out", "op": "NAMES", "inputs": [], "names": {"kind": "kbins", "attribute": "n_bins_"}, "note": "lane lack-b2: KBinsDiscretizer's rule (bindings/feature_names_pack.mojo `_kbins`): encode='ordinal' the input names, else <name>_<j>.0 for j below n_bins_[i] (the member's PREP_BLOCK_DERIVED); core/member_names_rules.mojo NAMES_KIND_KBINS", "params": [{"name": "input_features", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "list|None", "doc": "Input feature names (their number must be n_features_in_); None gives x0, x1, ..."}]}
+        {"name": "get_feature_names_out", "op": "NAMES", "inputs": [], "names": {"kind": "kbins", "attribute": "n_bins_"}, "note": "lane lack-b2: KBinsDiscretizer's rule (old door feature_names_pack `_kbins`): encode='ordinal' the input names, else <name>_<j>.0 for j below n_bins_[i] (the member's PREP_BLOCK_DERIVED); core/member_names_rules.mojo NAMES_KIND_KBINS", "params": [{"name": "input_features", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "list|None", "doc": "Input feature names (their number must be n_features_in_); None gives x0, x1, ..."}]}
       ],
       "attributes": [
         {"name": "numeric_mode_", "mode_text": true, "shape": "scalar", "dtype": "text", "doc": "The numeric mode used by the fit.", "note": "lane lack-b: the state's route mode as text (SCHEMA_ATTR_MODE_TEXT), the old class's numeric_mode_"},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of columns seen in fit."},
-        {"name": "n_bins_", "block": "FAMILY+15", "shape": "[d]", "dtype": "I64", "note": "lane lack-b2: x_prep/prep_member.mojo PREP_BLOCK_DERIVED (each column's edge count less one, int64, once per fit / import; bindings/member_prep_boundary_door.mojo `_pack_kbins`)", "doc": "Number of bins of each column (fewer than requested for a constant column)."},
+        {"name": "n_bins_", "block": "FAMILY+15", "shape": "[d]", "dtype": "I64", "note": "lane lack-b2: x_prep/prep_member.mojo PREP_BLOCK_DERIVED (each column's edge count less one, int64, once per fit / import; old door member_prep_boundary_door `_pack_kbins`)", "doc": "Number of bins of each column (fewer than requested for a constant column)."},
         {"name": "bin_edges_", "block": "FAMILY+16", "list": {"count_at": 0, "step": 2}, "shape": "[e]", "dtype": "F32", "note": "lane lack-b2: item j is the member's list block PREP_TARGET_LIST_BLOCK + 2 j, a view of row j's n_bins_[j] + 1 edges (x_prep/prep_member.mojo `_list_view`; the count is SCALARS[0], n_features_in_)", "doc": "Edges of each column's bins: one array per column."}
       ]
     },
@@ -588,7 +579,6 @@
       "name": "SplineTransformer",
       "kind": 9,
       "role": "transformer",
-      "python": "bindings/mojolearn/_prep_encode.py",
       "doc": "Generate B-spline basis features for each feature.",
       "signature": ["n_knots", "degree", "*", "knots", "extrapolation", "include_bias", "order", "handle_missing", "sparse_output", "device"],
       "words": 14,
@@ -671,20 +661,19 @@
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "sample_weight:F32[n]?"], "output": "self"},
         {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,p]"},
         {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]", "sample_weight:F32[n]?"], "output": "F32[n,p]"},
-        {"name": "get_feature_names_out", "op": "NAMES", "inputs": [], "names": {"kind": "spline", "attribute": "n_features_out_"}, "note": "lane lack-b: SplineTransformer's rule (bindings/mojolearn/_prep_encode.py:714 names_rule(SPLINE), bindings/feature_names_pack.mojo `_spline`): <feature>_sp_<j>, core/member_names_rules.mojo", "params": [{"name": "input_features", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "list|None", "doc": "Input feature names (their number must be n_features_in_); None gives x0, x1, ..."}]}
+        {"name": "get_feature_names_out", "op": "NAMES", "inputs": [], "names": {"kind": "spline", "attribute": "n_features_out_"}, "note": "lane lack-b: SplineTransformer's rule (old mojolearn._prep_encode names_rule(SPLINE), old door feature_names_pack `_spline`): <feature>_sp_<j>, core/member_names_rules.mojo", "params": [{"name": "input_features", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "list|None", "doc": "Input feature names (their number must be n_features_in_); None gives x0, x1, ..."}]}
       ],
       "attributes": [
         {"name": "numeric_mode_", "mode_text": true, "shape": "scalar", "dtype": "text", "doc": "The numeric mode used by the fit.", "note": "lane lack-b: the state's route mode as text (SCHEMA_ATTR_MODE_TEXT), the old class's numeric_mode_"},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of columns seen in fit."},
         {"name": "n_features_out_", "block": "SCALARS", "at": 3, "shape": "scalar", "dtype": "F64", "doc": "Number of output columns."},
-        {"name": "bsplines_", "block": "FAMILY+16", "list": {"count_at": 0, "step": 2}, "shape": "[w]", "dtype": "F32", "note": "lane lack-b2: the old class's bsplines_ (a list of each column's full knot vector, bindings/member_prep_boundary_door.mojo `_pack_spline`; scikit-learn's BSpline objects are a SciPy type no adapter builds): item j is the member's list block PREP_TARGET_LIST_BLOCK + 2 j, a view of row j of the knot block (x_prep/prep_member.mojo `_list_view`); the count is SCALARS[0]", "doc": "Per feature, the full knot vector of its splines (scikit-learn stores ``BSpline`` objects here)."}
+        {"name": "bsplines_", "block": "FAMILY+16", "list": {"count_at": 0, "step": 2}, "shape": "[w]", "dtype": "F32", "note": "lane lack-b2: the old class's bsplines_ (a list of each column's full knot vector, old door member_prep_boundary_door `_pack_spline`; scikit-learn's BSpline objects are a SciPy type no adapter builds): item j is the member's list block PREP_TARGET_LIST_BLOCK + 2 j, a view of row j of the knot block (x_prep/prep_member.mojo `_list_view`); the count is SCALARS[0]", "doc": "Per feature, the full knot vector of its splines (scikit-learn stores ``BSpline`` objects here)."}
       ]
     },
     {
       "name": "OrdinalEncoder", "sklearn_tags": {"input_tags.allow_nan": true, "input_tags.categorical": true},
       "kind": 10,
       "role": "transformer",
-      "python": "bindings/mojolearn/_prep_encode.py",
       "doc": "Encode numeric categorical features as integer codes.",
       "signature": ["*", "categories", "dtype", "handle_unknown", "unknown_value", "encoded_missing_value", "min_frequency", "max_categories", "device"],
       "words": 15,
@@ -759,7 +748,7 @@
           "name": "categories", "type": "hook", "hook": "x_prep/prep_schema_hooks.mojo prep_categories_hook", "default": "auto", "pack": {"word": 13},
           "json_text": true,
           "kind_texts": ["", "", "", "", "", "", "", ""],
-          "note": "lane parity-main G06: one list per column SERVED again (origin/main _prep_encode.py:125, bindings/prep_encode_native_door.mojo:1201-1224 `_given_categories`): the hook packs c lists `[k, values]` at word 13 and after the words, which x_prep/prep_member.mojo reads (`_enc_sections`, `_given_lists`) and checks at FIT in the door's words. json_text: a nested list travels as one TREE value made JSON text by the core (core/member_param_tree.mojo).",
+          "note": "lane parity-main G06: one list per column SERVED again (origin/main _prep_encode.py:125, old door prep_encode_native_door `_given_categories`): the hook packs c lists `[k, values]` at word 13 and after the words, which x_prep/prep_member.mojo reads (`_enc_sections`, `_given_lists`) and checks at FIT in the door's words. json_text: a nested list travels as one TREE value made JSON text by the core (core/member_param_tree.mojo).",
           "stage": "fit_xy", "value": "str|array|list",
           "doc": "``'auto'`` takes the categories from the training data; a list gives each column's categories (sorted, numeric)."
         },
@@ -775,7 +764,7 @@
         {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,d]"},
         {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,d]"},
         {"name": "inverse_transform", "op": "INVERSE_TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,d]"},
-        {"name": "get_feature_names_out", "op": "NAMES", "inputs": [], "names": {"kind": "one_to_one", "attribute": "n_features_in_"}, "note": "lane lack-b: scikit-learn's OneToOneFeatureMixin (bindings/mojolearn/_feature_names.py ONE_TO_ONE, bindings/feature_names_pack.mojo :630-632): the input names, core/member_names_rules.mojo", "params": [{"name": "input_features", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "list|None", "doc": "Input feature names: returned as given (their number must be n_features_in_); None gives x0, x1, ..."}]}
+        {"name": "get_feature_names_out", "op": "NAMES", "inputs": [], "names": {"kind": "one_to_one", "attribute": "n_features_in_"}, "note": "lane lack-b: scikit-learn's OneToOneFeatureMixin (old mojolearn._feature_names ONE_TO_ONE, old door feature_names_pack :630-632): the input names, core/member_names_rules.mojo", "params": [{"name": "input_features", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "list|None", "doc": "Input feature names: returned as given (their number must be n_features_in_); None gives x0, x1, ..."}]}
       ],
       "attributes": [
         {"name": "numeric_mode_", "mode_text": true, "shape": "scalar", "dtype": "text", "doc": "The numeric mode used by the fit.", "note": "lane lack-b: the state's route mode as text (SCHEMA_ATTR_MODE_TEXT), the old class's numeric_mode_"},
@@ -789,7 +778,6 @@
       "name": "OneHotEncoder", "sklearn_tags": {"input_tags.allow_nan": true, "input_tags.categorical": true},
       "kind": 11,
       "role": "transformer",
-      "python": "bindings/mojolearn/_prep_encode.py",
       "doc": "Encode numeric categorical features as one-hot columns.",
       "signature": ["*", "categories", "drop", "sparse_output", "dtype", "handle_unknown", "min_frequency", "max_categories", "feature_name_combiner", "device"],
       "words": 12,
@@ -864,7 +852,7 @@
           "enum_text": "NotImplementedError: OneHotEncoder names only with feature_name_combiner='concat'",
           "kind_texts": ["NotImplementedError: OneHotEncoder names only with feature_name_combiner='concat'", "NotImplementedError: OneHotEncoder names only with feature_name_combiner='concat'", "NotImplementedError: OneHotEncoder names only with feature_name_combiner='concat'", "", "NotImplementedError: OneHotEncoder names only with feature_name_combiner='concat'"],
           "stage": "fit", "value": "str",
-          "note": "lane old-python-core r2 F11: origin/main bindings/feature_names_pack.mojo:386-388 `_onehot` refused any value but the str 'concat' (a callable included) with this text; the core names with 'concat' only (core/member_names_rules.mojo `_onehot_names`), so the value is refused at fit, as scikit-learn validates it there. No pack word: one spelling.",
+          "note": "lane old-python-core r2 F11: origin/main old door feature_names_pack `_onehot` refused any value but the str 'concat' (a callable included) with this text; the core names with 'concat' only (core/member_names_rules.mojo `_onehot_names`), so the value is refused at fit, as scikit-learn validates it there. No pack word: one spelling.",
           "doc": "How output feature names are formed; only 'concat' (`<feature>_<category>`)."
         }
       ],
@@ -873,13 +861,13 @@
         {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,k]"},
         {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,k]"},
         {"name": "inverse_transform", "op": "INVERSE_TRANSFORM", "inputs": ["X:F32[n,k]"], "output": "F32[n,d]"},
-        {"name": "get_feature_names_out", "op": "NAMES", "inputs": [], "names": {"kind": "onehot", "attribute": "categories_"}, "note": "lane lack-b2: OneHotEncoder's rule (bindings/feature_names_pack.mojo `_onehot`): <name>_<category> per kept category (NumPy's float32 str), infrequent_sklearn for a grouped column, less the dropped one; over the member's category list items, INFREQUENT and ANCHOR (`_drop_after`) blocks; core/member_names_rules.mojo NAMES_KIND_ONEHOT", "params": [{"name": "input_features", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "list|None", "doc": "Input feature names (their number must be n_features_in_); None gives x0, x1, ..."}]}
+        {"name": "get_feature_names_out", "op": "NAMES", "inputs": [], "names": {"kind": "onehot", "attribute": "categories_"}, "note": "lane lack-b2: OneHotEncoder's rule (old door feature_names_pack `_onehot`): <name>_<category> per kept category (NumPy's float32 str), infrequent_sklearn for a grouped column, less the dropped one; over the member's category list items, INFREQUENT and ANCHOR (`_drop_after`) blocks; core/member_names_rules.mojo NAMES_KIND_ONEHOT", "params": [{"name": "input_features", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "list|None", "doc": "Input feature names (their number must be n_features_in_); None gives x0, x1, ..."}]}
       ],
       "attributes": [
         {"name": "numeric_mode_", "mode_text": true, "shape": "scalar", "dtype": "text", "doc": "The numeric mode used by the fit.", "note": "lane lack-b: the state's route mode as text (SCHEMA_ATTR_MODE_TEXT), the old class's numeric_mode_"},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of columns seen in fit."},
         {"name": "categories_", "block": "FAMILY+16", "list": {"count_at": 0, "step": 2}, "shape": "[k]", "dtype": "F32", "note": "lane lack-b2: item j is the member's list block PREP_TARGET_LIST_BLOCK + 2 j, a view of the first sizes[j] words of row j of the category block (x_prep/prep_member.mojo `_list_view`, the Python PACK's `CatAuto.column(j)`); the count is SCALARS[0], n_features_in_", "doc": "Sorted categories of each column, float32, NaN last when present."},
-        {"name": "drop_idx_", "block": "FAMILY+15", "shape": "[d]", "dtype": "I64", "none_sentinel": -1,"note": "lane lack-b2: x_prep/prep_member.mojo PREP_BLOCK_DERIVED (int64, once per fit / import; bindings/prep_encode_cats_pack.mojo `encode_drop_fields`): -1 for a column with no dropped category (Python's None entry), empty (length 0) for drop=None (Python's None): the adapter gives its language's None / missing value for those, as WIRING says", "doc": "Index into ``categories_[j]`` of the dropped category of each column (None for no drop)."},
+        {"name": "drop_idx_", "block": "FAMILY+15", "shape": "[d]", "dtype": "I64", "none_sentinel": -1,"note": "lane lack-b2: x_prep/prep_member.mojo PREP_BLOCK_DERIVED (int64, once per fit / import; old door prep_encode_cats_pack `encode_drop_fields`): -1 for a column with no dropped category (Python's None entry), empty (length 0) for drop=None (Python's None): the adapter gives its language's None / missing value for those, as WIRING says", "doc": "Index into ``categories_[j]`` of the dropped category of each column (None for no drop)."},
         {"name": "infrequent_groups_", "block": "FAMILY+5", "shape": "[g]", "dtype": "F32", "note": "rt4r2-walk (2026-12-08): x_prep/prep_member.mojo PREP_BLOCK_GROUPS, the infrequent grouping transform reads (:4006); hashed by digest_", "doc": "The infrequent grouping of each column's categories, flat."},
         {"name": "infrequent_flags_", "block": "FAMILY+6", "shape": "[d]", "dtype": "F32", "note": "rt4r2-walk: PREP_BLOCK_INFREQUENT, read by transform", "doc": "Whether each column holds an infrequent category."}
       ]
@@ -888,7 +876,6 @@
       "name": "TargetEncoder", "sklearn_tags": {"input_tags.allow_nan": true, "input_tags.categorical": true, "target_tags.required": true},
       "kind": 12,
       "role": "transformer",
-      "python": "bindings/mojolearn/_prep_encode.py",
       "doc": "Encode numeric categorical features by the target mean of each category.",
       "signature": ["categories", "target_type", "smooth", "cv", "shuffle", "random_state", "device"],
       "words": 17,
@@ -958,7 +945,7 @@
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:F32[n]"], "output": "self", "note": "y_by_param moved to the estimator (spec 0.3: GEN moves a method-level one there; lane AUDIT-GEN). target_type 'auto' infers the form from y in Python (sklearn's type_of_target): no spelling-to-form entry; C41 reads it as float32 targets until pass 2 serves the estimator (it is c_pending)."},
         {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,k]"},
         {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]", "y:F32[n]"], "output": "F32[n,k]"},
-        {"name": "get_feature_names_out", "op": "NAMES", "inputs": [], "names": {"kind": "target", "attribute": "classes_"}, "note": "lane lack-b2: TargetEncoder's rule (bindings/feature_names_pack.mojo `_target`): the input names, or <name>_<class> per class (str of each label) for a multiclass target (target_type_, the member's GROUPS code); core/member_names_rules.mojo NAMES_KIND_TARGET", "params": [{"name": "input_features", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "list|None", "doc": "Input feature names (their number must be n_features_in_); None gives x0, x1, ..."}]}
+        {"name": "get_feature_names_out", "op": "NAMES", "inputs": [], "names": {"kind": "target", "attribute": "classes_"}, "note": "lane lack-b2: TargetEncoder's rule (old door feature_names_pack `_target`): the input names, or <name>_<class> per class (str of each label) for a multiclass target (target_type_, the member's GROUPS code); core/member_names_rules.mojo NAMES_KIND_TARGET", "params": [{"name": "input_features", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "list|None", "doc": "Input feature names (their number must be n_features_in_); None gives x0, x1, ..."}]}
       ],
       "attributes": [
         {"name": "numeric_mode_", "mode_text": true, "shape": "scalar", "dtype": "text", "doc": "The numeric mode used by the fit.", "note": "lane lack-b: the state's route mode as text (SCHEMA_ATTR_MODE_TEXT), the old class's numeric_mode_"},
@@ -975,7 +962,6 @@
       "sparse": {"rule": "kernel", "form": "block", "output": "same"},
       "kind": 13,
       "role": "transformer",
-      "python": "bindings/mojolearn/_prep_stateless.py",
       "doc": "Apply ``log(1 + x)`` to every value.",
       "signature": ["*", "base", "device"],
       "words": 5,
@@ -1003,7 +989,7 @@
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]"], "output": "self"},
         {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,d]"},
         {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,d]"},
-        {"name": "get_feature_names_out", "op": "NAMES", "inputs": [], "names": {"kind": "one_to_one", "attribute": "n_features_in_"}, "note": "lane lack-b: scikit-learn's OneToOneFeatureMixin (bindings/mojolearn/_feature_names.py ONE_TO_ONE, bindings/feature_names_pack.mojo :630-632): the input names, core/member_names_rules.mojo", "params": [{"name": "input_features", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "list|None", "doc": "Input feature names: returned as given (their number must be n_features_in_); None gives x0, x1, ..."}]}
+        {"name": "get_feature_names_out", "op": "NAMES", "inputs": [], "names": {"kind": "one_to_one", "attribute": "n_features_in_"}, "note": "lane lack-b: scikit-learn's OneToOneFeatureMixin (old mojolearn._feature_names ONE_TO_ONE, old door feature_names_pack :630-632): the input names, core/member_names_rules.mojo", "params": [{"name": "input_features", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "list|None", "doc": "Input feature names: returned as given (their number must be n_features_in_); None gives x0, x1, ..."}]}
       ],
       "attributes": [
         {"name": "numeric_mode_", "mode_text": true, "shape": "scalar", "dtype": "text", "doc": "The numeric mode used by the fit.", "note": "lane lack-b: the state's route mode as text (SCHEMA_ATTR_MODE_TEXT), the old class's numeric_mode_"},
@@ -1015,7 +1001,6 @@
       "sparse": {"rule": "kernel", "form": "block", "output": "same"},
       "kind": 13,
       "role": "transformer",
-      "python": "bindings/mojolearn/_prep_stateless.py",
       "doc": "Apply ``asinh(x / cofactor)`` to every value, the standard cytometry transform.",
       "signature": ["cofactor", "*", "device"],
       "words": 5,
@@ -1044,7 +1029,7 @@
         {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,d]"},
         {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,d]"},
         {"name": "inverse_transform", "op": "INVERSE_TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,d]"},
-        {"name": "get_feature_names_out", "op": "NAMES", "inputs": [], "names": {"kind": "one_to_one", "attribute": "n_features_in_"}, "note": "lane lack-b: scikit-learn's OneToOneFeatureMixin (bindings/mojolearn/_feature_names.py ONE_TO_ONE, bindings/feature_names_pack.mojo :630-632): the input names, core/member_names_rules.mojo", "params": [{"name": "input_features", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "list|None", "doc": "Input feature names: returned as given (their number must be n_features_in_); None gives x0, x1, ..."}]}
+        {"name": "get_feature_names_out", "op": "NAMES", "inputs": [], "names": {"kind": "one_to_one", "attribute": "n_features_in_"}, "note": "lane lack-b: scikit-learn's OneToOneFeatureMixin (old mojolearn._feature_names ONE_TO_ONE, old door feature_names_pack :630-632): the input names, core/member_names_rules.mojo", "params": [{"name": "input_features", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "list|None", "doc": "Input feature names: returned as given (their number must be n_features_in_); None gives x0, x1, ..."}]}
       ],
       "attributes": [
         {"name": "numeric_mode_", "mode_text": true, "shape": "scalar", "dtype": "text", "doc": "The numeric mode used by the fit.", "note": "lane lack-b: the state's route mode as text (SCHEMA_ATTR_MODE_TEXT), the old class's numeric_mode_"},
@@ -1056,7 +1041,6 @@
       "sparse": {"rule": "kernel", "form": "block", "output": "same"},
       "kind": 14,
       "role": "transformer",
-      "python": "bindings/mojolearn/_prep_stateless.py",
       "doc": "Scale each row so that its total equals ``target_sum``.",
       "signature": ["target_sum", "*", "columns", "exclude_highly_expressed", "max_fraction", "device"],
       "words": 8,
@@ -1072,7 +1056,7 @@
         },
         {
           "name": "target_sum", "type": "number", "default": null, "pack": {"word": 2}, "fresh_word": 1,
-          "note": "word 1 is the member's median switch (x_prep/prep_member.mojo:170, bindings/prep_sc_rowtotal_public_door.mojo:71): 1 when target_sum is None, 0 when given, so fresh_word (spec 0.8: word k = 1 when the value is None). Was none_flag_word 1 + none_flag_value 1 (the 3c2823e289 FILE FIX of none_flag_and_word), which by the spec writes 1 when the value is given too: every C fit took the median (smoke_fam2f.h:613 rows summed to 7, the counts' median total) (lane cfix-f).",
+          "note": "word 1 is the member's median switch (x_prep/prep_member.mojo:170, old door prep_sc_rowtotal_public_door): 1 when target_sum is None, 0 when given, so fresh_word (spec 0.8: word k = 1 when the value is None). Was none_flag_word 1 + none_flag_value 1 (the 3c2823e289 FILE FIX of none_flag_and_word), which by the spec writes 1 when the value is given too: every C fit took the median (smoke_fam2f.h:613 rows summed to 7, the counts' median total) (lane cfix-f).",
           "min": {"value": 0, "inclusive": false, "text": "ValueError: target_sum must be above zero or None, got {repr}"},
           "nan_refused": true,
           "kind_texts": ["", "", "TypeError: target_sum must be a real number, got {repr}", "TypeError: target_sum must be a real number, got {repr}", ""],
@@ -1099,7 +1083,7 @@
         {
           "name": "columns", "type": "hook", "hook": "x_prep/prep_schema_hooks.mojo rowtotal_columns_hook", "default": null, "pack": {"word": 5}, "bools_mask": true,
           "kind_texts": ["ValueError: columns must be a 1-D boolean mask or a 1-D list of column indices", "ValueError: columns must be a 1-D boolean mask or a 1-D list of column indices", "ValueError: columns must be a 1-D boolean mask or a 1-D list of column indices", "ValueError: columns must be a 1-D boolean mask or a 1-D list of column indices", "", "", "", "ValueError: columns must be a 1-D boolean mask or a 1-D list of column indices"],
-          "note": "lane wiring-rows (parity-main G06 W-G06-1): served again (origin/main bindings/prep_scprep_native_door.mojo:283-318 `_column_indices`): a boolean mask (an INTEGERS value given with MOJOLEARN_VALUE_BOOLS) -1 at word 5, integer indices their count k; the elements after the eight words; the mask's length and each index's range checked by the member at fit (x_prep/prep_member.mojo `_fit_sc_rowtotal`). A scalar, a str or a dict is no 1-D array (numpy's ndim 0).",
+          "note": "lane wiring-rows (parity-main G06 W-G06-1): served again (origin/main old door prep_scprep_native_door `_column_indices`): a boolean mask (an INTEGERS value given with MOJOLEARN_VALUE_BOOLS) -1 at word 5, integer indices their count k; the elements after the eight words; the mask's length and each index's range checked by the member at fit (x_prep/prep_member.mojo `_fit_sc_rowtotal`). A scalar, a str or a dict is no 1-D array (numpy's ndim 0).",
           "stage": "fit_xy", "value": "array|None", "positions": true,
           "doc": "The columns whose values make up each row's total, as column indices or a boolean mask of length ``n_features``."
         }
@@ -1108,7 +1092,7 @@
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]"], "output": "self"},
         {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,d]"},
         {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,d]"},
-        {"name": "get_feature_names_out", "op": "NAMES", "inputs": [], "names": {"kind": "one_to_one", "attribute": "n_features_in_"}, "note": "lane lack-b: scikit-learn's OneToOneFeatureMixin (bindings/mojolearn/_feature_names.py ONE_TO_ONE, bindings/feature_names_pack.mojo :630-632): the input names, core/member_names_rules.mojo", "params": [{"name": "input_features", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "list|None", "doc": "Input feature names: returned as given (their number must be n_features_in_); None gives x0, x1, ..."}]}
+        {"name": "get_feature_names_out", "op": "NAMES", "inputs": [], "names": {"kind": "one_to_one", "attribute": "n_features_in_"}, "note": "lane lack-b: scikit-learn's OneToOneFeatureMixin (old mojolearn._feature_names ONE_TO_ONE, old door feature_names_pack :630-632): the input names, core/member_names_rules.mojo", "params": [{"name": "input_features", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "list|None", "doc": "Input feature names: returned as given (their number must be n_features_in_); None gives x0, x1, ..."}]}
       ],
       "attributes": [
         {"name": "numeric_mode_", "mode_text": true, "shape": "scalar", "dtype": "text", "doc": "The numeric mode used by the fit.", "note": "lane lack-b: the state's route mode as text (SCHEMA_ATTR_MODE_TEXT), the old class's numeric_mode_"},
@@ -1122,7 +1106,6 @@
       "sparse": {"rule": "kernel", "form": "block", "output": "same"},
       "kind": 15,
       "role": "transformer",
-      "python": "bindings/mojolearn/_prep_stateless.py",
       "doc": "Standardize each column with its sample standard deviation and clip large values.",
       "signature": ["*", "zero_center", "max_value", "device"],
       "words": 5,
@@ -1155,7 +1138,7 @@
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]"], "output": "self"},
         {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,d]"},
         {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,d]"},
-        {"name": "get_feature_names_out", "op": "NAMES", "inputs": [], "names": {"kind": "one_to_one", "attribute": "n_features_in_"}, "note": "lane lack-b: scikit-learn's OneToOneFeatureMixin (bindings/mojolearn/_feature_names.py ONE_TO_ONE, bindings/feature_names_pack.mojo :630-632): the input names, core/member_names_rules.mojo", "params": [{"name": "input_features", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "list|None", "doc": "Input feature names: returned as given (their number must be n_features_in_); None gives x0, x1, ..."}]}
+        {"name": "get_feature_names_out", "op": "NAMES", "inputs": [], "names": {"kind": "one_to_one", "attribute": "n_features_in_"}, "note": "lane lack-b: scikit-learn's OneToOneFeatureMixin (old mojolearn._feature_names ONE_TO_ONE, old door feature_names_pack :630-632): the input names, core/member_names_rules.mojo", "params": [{"name": "input_features", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "list|None", "doc": "Input feature names: returned as given (their number must be n_features_in_); None gives x0, x1, ..."}]}
       ],
       "attributes": [
         {"name": "numeric_mode_", "mode_text": true, "shape": "scalar", "dtype": "text", "doc": "The numeric mode used by the fit.", "note": "lane lack-b: the state's route mode as text (SCHEMA_ATTR_MODE_TEXT), the old class's numeric_mode_"},
@@ -1172,7 +1155,6 @@
       "sparse": {"rule": "kernel", "form": "block"},
       "kind": 16,
       "role": "transformer",
-      "python": "bindings/mojolearn/_prep_stateless.py",
       "doc": "Remove the part of every column explained by covariates.",
       "signature": ["*", "device"],
       "words": 2,
@@ -1188,10 +1170,10 @@
         }
       ],
       "methods": [
-        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:F32[n,c]?"], "output": "self", "note": "y optional: Python's RegressOut.fit(X, y=None) (_CountTransformer.fit, bindings/mojolearn/_prep_stateless.py:653) and fit_transform(X, y=None, **fit_params) (:986), so the core's missing-y refusal never refuses a fit Python binds (lane AUDIT-W1B)"},
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:F32[n,c]?"], "output": "self", "note": "y optional: Python's RegressOut.fit(X, y=None) (_CountTransformer.fit, old mojolearn._prep_stateless) and fit_transform(X, y=None, **fit_params) (:986), so the core's missing-y refusal never refuses a fit Python binds (lane AUDIT-W1B)"},
         {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]", "y:F32[n,c]"], "output": "F32[n,d]"},
         {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]", "y:F32[n,c]?"], "output": "F32[n,d]"},
-        {"name": "get_feature_names_out", "op": "NAMES", "inputs": [], "names": {"kind": "one_to_one", "attribute": "n_features_in_"}, "note": "lane lack-b: scikit-learn's OneToOneFeatureMixin (bindings/mojolearn/_feature_names.py ONE_TO_ONE, bindings/feature_names_pack.mojo :630-632): the input names, core/member_names_rules.mojo", "params": [{"name": "input_features", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "list|None", "doc": "Input feature names: returned as given (their number must be n_features_in_); None gives x0, x1, ..."}]}
+        {"name": "get_feature_names_out", "op": "NAMES", "inputs": [], "names": {"kind": "one_to_one", "attribute": "n_features_in_"}, "note": "lane lack-b: scikit-learn's OneToOneFeatureMixin (old mojolearn._feature_names ONE_TO_ONE, old door feature_names_pack :630-632): the input names, core/member_names_rules.mojo", "params": [{"name": "input_features", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "list|None", "doc": "Input feature names: returned as given (their number must be n_features_in_); None gives x0, x1, ..."}]}
       ],
       "attributes": [
         {"name": "numeric_mode_", "mode_text": true, "shape": "scalar", "dtype": "text", "doc": "The numeric mode used by the fit.", "note": "lane lack-b: the state's route mode as text (SCHEMA_ATTR_MODE_TEXT), the old class's numeric_mode_"},
@@ -1208,14 +1190,13 @@
       "sparse": {"rule": "densify"},
       "kind": 17,
       "role": "transformer",
-      "python": "bindings/mojolearn/_prep_stateless.py",
       "doc": "Keep the most variable genes of a single-cell count matrix.",
       "signature": ["*", "flavor", "n_top_genes", "min_mean", "max_mean", "min_disp", "max_disp", "span", "n_bins", "device"],
       "words": 11,
       "fixed": {"0": 17.0, "9": 1.0, "10": 1.0},
       "route_words": {"10": "R3 work region: xprep_r3(\"work\")"},
       "classes_option": 0,
-      "note": "classes_option 0 (spec C42, respelling C33's data_words: a NEW word cannot be written after NEW, so the class count of a labelled fit travels as fit option word 0; the member's reading of it is pass 2's). Was: data_words (C33, READER): word 9 is the number of batches: len(classes) of y's labels, y re-encoded to the codes 0 .. K-1 (Python: bindings/prep_scprep_native_door.mojo:556-563 `classical_encode_labels`); 1 without y. REQUIRED, not a hint: the member sizes its batch blocks by word 9 and reads y's codes against it (x_prep/prep_member.mojo:4771-4783), so the fixed 1 with a y of several batches is wrong. The C path must encode y as a classifier's labels are (core/member_host_door.mojo:293-299 encodes labels for classifiers only today: a transformer's labels y is a reader need) and write call.classes here (lane afam1-f)",
+      "note": "classes_option 0 (spec C42, respelling C33's data_words: a NEW word cannot be written after NEW, so the class count of a labelled fit travels as fit option word 0; the member's reading of it is pass 2's). Was: data_words (C33, READER): word 9 is the number of batches: len(classes) of y's labels, y re-encoded to the codes 0 .. K-1 (Python: old door prep_scprep_native_door `classical_encode_labels`); 1 without y. REQUIRED, not a hint: the member sizes its batch blocks by word 9 and reads y's codes against it (x_prep/prep_member.mojo:4771-4783), so the fixed 1 with a y of several batches is wrong. The C path must encode y as a classifier's labels are (core/member_host_door.mojo:293-299 encodes labels for classifiers only today: a transformer's labels y is a reader need) and write call.classes here (lane afam1-f)",
       "params": [
         {
           "name": "device", "type": "device", "default": null,
@@ -1287,9 +1268,9 @@
       ],
       "methods": [
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:labels[n]?"], "output": "self", "sparse": {"rule": "kernel", "form": "block"}},
-        {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,k]", "sparse": {"rule": "kernel", "form": "block", "output": "csr"}, "note": "lane sparse2: a sparse X gives a CSR result of the k kept columns (Python's door: bindings/prep_sc_hvg_public_door.mojo sc_hvg_public_transform, X's sparse class), answered as the RESULT fields data / indices / indptr / shape (WIRE_WAVE1_CONTRACT.md A3.6; x_prep/prep_member.mojo _transform_sc_hvg)"},
+        {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,k]", "sparse": {"rule": "kernel", "form": "block", "output": "csr"}, "note": "lane sparse2: a sparse X gives a CSR result of the k kept columns (Python's door: old door prep_sc_hvg_public_door sc_hvg_public_transform, X's sparse class), answered as the RESULT fields data / indices / indptr / shape (WIRE_WAVE1_CONTRACT.md A3.6; x_prep/prep_member.mojo _transform_sc_hvg)"},
         {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]", "y:labels[n]?"], "output": "F32[n,k]", "sparse": {"rule": "kernel", "form": "block", "output": "csr"}, "note": "lane sparse2: fit then transform of a sparse X (the door's two calls), the CSR result as transform's (core/member_host_door.mojo member_host_fit_sparse_result)"},
-        {"name": "get_feature_names_out", "op": "NAMES", "inputs": [], "names": {"kind": "masked", "attribute": "highly_variable_"}, "note": "lane lack-b: scikit-learn's SelectorMixin rule over highly_variable_ (bindings/mojolearn/_prep_stateless.py:926 names_rule(MASKED, 'highly_variable_'), bindings/feature_names_pack.mojo `_masked`): the selected genes' input names, core/member_names_rules.mojo", "params": [{"name": "input_features", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "list|None", "doc": "Input feature names (their number must be n_features_in_); None gives x0, x1, ..."}]}
+        {"name": "get_feature_names_out", "op": "NAMES", "inputs": [], "names": {"kind": "masked", "attribute": "highly_variable_"}, "note": "lane lack-b: scikit-learn's SelectorMixin rule over highly_variable_ (old mojolearn._prep_stateless names_rule(MASKED, 'highly_variable_'), old door feature_names_pack `_masked`): the selected genes' input names, core/member_names_rules.mojo", "params": [{"name": "input_features", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "list|None", "doc": "Input feature names (their number must be n_features_in_); None gives x0, x1, ..."}]}
       ],
       "attributes": [
         {"name": "numeric_mode_", "mode_text": true, "shape": "scalar", "dtype": "text", "doc": "The numeric mode used by the fit.", "note": "lane lack-b: the state's route mode as text (SCHEMA_ATTR_MODE_TEXT), the old class's numeric_mode_"},
@@ -1309,7 +1290,6 @@
       "name": "LabelEncoder", "sklearn_tags": {"input_tags.one_d_array": true, "input_tags.two_d_array": false, "target_tags.one_d_labels": true},
       "kind": 18,
       "role": "transformer",
-      "python": "bindings/mojolearn/_prep_encode.py",
       "doc": "Encode target labels as integers ``0`` to ``n_classes - 1``.",
       "signature": ["*", "device"],
       "words": 5,
@@ -1340,7 +1320,6 @@
       "name": "LabelBinarizer", "sklearn_tags": {"input_tags.one_d_array": true, "input_tags.two_d_array": false, "target_tags.one_d_labels": true},
       "kind": 18,
       "role": "transformer",
-      "python": "bindings/mojolearn/_prep_encode.py",
       "doc": "Binarize labels in a one-vs-all fashion.",
       "signature": ["*", "neg_label", "pos_label", "sparse_output", "device"],
       "words": 5,
@@ -1394,7 +1373,6 @@
       "name": "MultiLabelBinarizer", "sklearn_tags": {"input_tags.two_d_array": false, "target_tags.two_d_labels": true},
       "kind": 18,
       "role": "transformer",
-      "python": "bindings/mojolearn/_prep_encode.py",
       "doc": "Convert sets of labels to a binary indicator matrix.",
       "signature": ["*", "classes", "sparse_output", "device"],
       "words": 5,
@@ -1428,7 +1406,7 @@
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,1]", "y:labels[m]"], "output": "self", "python_ragged": {"y": {"counts": "X", "values": "y"}}, "note": "lane lack-b2: Python's argument is y alone, an iterable of label collections (one per sample); the C form is its ragged layout: X each row's label count, y every row's labels one after the other (WIRING: python_ragged, the adapter lays the language's nested sequence out as those two arrays: no arithmetic, no label encoding)"},
         {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,1]", "y:labels[m]"], "output": "I32[n,k]", "python_ragged": {"y": {"counts": "X", "values": "y"}}, "note": "lane lack-b2: Python's argument is y alone, an iterable of label collections (one per sample); the C form is its ragged layout: X each row's label count, y every row's labels one after the other (WIRING: python_ragged, the adapter lays the language's nested sequence out as those two arrays: no arithmetic, no label encoding)"},
         {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,1]", "y:labels[m]"], "output": "I32[n,k]", "python_ragged": {"y": {"counts": "X", "values": "y"}}, "note": "lane lack-b2: Python's argument is y alone, an iterable of label collections (one per sample); the C form is its ragged layout: X each row's label count, y every row's labels one after the other (WIRING: python_ragged, the adapter lays the language's nested sequence out as those two arrays: no arithmetic, no label encoding)"},
-        {"name": "inverse_transform", "op": "INVERSE_TRANSFORM", "inputs": ["X:F32[n,k]"], "input_names": {"X": "yt"}, "python_ragged_output": {"values": "labels", "counts": "counts"}, "note": "lane lack-b2: Python's list of label tuples (bindings/prep_labels_native_door.mojo `_mlb_inverse`) as its ragged form: the set classes of every row, row after row (class codes: the adapter maps them through classes_), and each row's count (x_prep/prep_member.mojo `_inverse_mlb_c`, blocks PREP_BLOCK_MLB_LABELS / _COUNTS); WIRING python_ragged_output: the adapter splits labels by counts into its language's list of tuples", "outputs": [{"name": "labels", "kind": "data", "dtype": "I32", "role": "class_codes", "shape": "[m]", "block": "FAMILY+20", "doc": "The set classes of every row, row after row."}, {"name": "counts", "kind": "data", "dtype": "I64", "shape": "[n]", "block": "FAMILY+21", "doc": "How many classes each row holds."}]}
+        {"name": "inverse_transform", "op": "INVERSE_TRANSFORM", "inputs": ["X:F32[n,k]"], "input_names": {"X": "yt"}, "python_ragged_output": {"values": "labels", "counts": "counts"}, "note": "lane lack-b2: Python's list of label tuples (old door prep_labels_native_door `_mlb_inverse`) as its ragged form: the set classes of every row, row after row (class codes: the adapter maps them through classes_), and each row's count (x_prep/prep_member.mojo `_inverse_mlb_c`, blocks PREP_BLOCK_MLB_LABELS / _COUNTS); WIRING python_ragged_output: the adapter splits labels by counts into its language's list of tuples", "outputs": [{"name": "labels", "kind": "data", "dtype": "I32", "role": "class_codes", "shape": "[m]", "block": "FAMILY+20", "doc": "The set classes of every row, row after row."}, {"name": "counts", "kind": "data", "dtype": "I64", "shape": "[n]", "block": "FAMILY+21", "doc": "How many classes each row holds."}]}
       ],
       "attributes": [
         {"name": "numeric_mode_", "mode_text": true, "shape": "scalar", "dtype": "text", "doc": "The numeric mode used by the fit.", "note": "lane lack-b: the state's route mode as text (SCHEMA_ATTR_MODE_TEXT), the old class's numeric_mode_"},
@@ -1440,7 +1418,6 @@
       "sparse": {"rule": "kernel", "form": "block"},
       "kind": 19,
       "role": "transformer",
-      "python": "bindings/mojolearn/_prep_stateless.py",
       "doc": "Detect doublets (two cells captured as one) in a single-cell count matrix.",
       "signature": ["*", "sim_doublet_ratio", "n_neighbors", "expected_doublet_rate", "stdev_doublet_rate", "n_prin_comps", "gene_mask", "log_transform", "threshold", "random_state", "device"],
       "words": 11,

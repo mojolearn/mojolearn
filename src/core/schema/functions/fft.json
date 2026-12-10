@@ -4,7 +4,7 @@
   "note": "Every row needs the SHARED NEEDS of ~/mojolearn-evidence/briefs-20261206/audit-p3-f3b-RESULT.md (which supersede p3-f3b-RESULT.md's): SN1 (an array of any rank, shape \"[...]\"; its rank by rank_pack (F9's rank_slot) and its extents by extents_pack), SN2 (entry_result: the entry mints the RESULT; an output with \"entry\": true), SN3 (an optional inplace array: out), SN4 (MOJOLEARN_DTYPE_C64 / _C128: complex inputs, outputs and out as Python takes and returns them), SN5 (none_flag_word on a function param: n's None).",
   "functions": [
     {
-      "name": "fft", "python": "bindings/mojolearn/fft.py fft",
+      "name": "fft",
       "doc": "One-dimensional discrete Fourier transform (numpy.fft.fft): a cropped or zero-padded to n along axis, scaled by norm. The result is complex64 (float32 (re, im) pairs, a last axis of 2, with pairs=True).",
       "signature": ["a", "n", "axis", "norm", "out", "*", "device", "pairs"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -28,7 +28,7 @@
       "conformance": {"refusal": {"param": "norm", "kind": "str", "value": "bogus", "text": "ValueError: Invalid norm value bogus; should be \"backward\", \"ortho\" or \"forward\"."}}
     },
     {
-      "name": "ifft", "python": "bindings/mojolearn/fft.py ifft",
+      "name": "ifft",
       "doc": "One-dimensional inverse discrete Fourier transform (numpy.fft.ifft); the default norm scales by 1/n, so ifft(fft(a)) returns a to float32 rounding.",
       "signature": ["a", "n", "axis", "norm", "out", "*", "device", "pairs"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -51,7 +51,7 @@
       "conformance": {"refusal": {"param": "axis", "kind": "float", "value": "1.5", "text": "TypeError: mojolearn.fft: axis must be an integer, got 1.5"}}
     },
     {
-      "name": "rfft", "python": "bindings/mojolearn/fft.py rfft",
+      "name": "rfft",
       "doc": "Discrete Fourier transform of real input (numpy.fft.rfft): the n // 2 + 1 non-negative frequency terms along axis, complex.",
       "signature": ["a", "n", "axis", "norm", "out", "*", "device", "pairs"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -74,7 +74,7 @@
       "conformance": {"refusal": {"param": "n", "kind": "bool", "value": "true", "text": "TypeError: mojolearn.fft: n must be an integer, not bool"}}
     },
     {
-      "name": "irfft", "python": "bindings/mojolearn/fft.py irfft",
+      "name": "irfft",
       "doc": "Inverse of rfft (numpy.fft.irfft): the real result of length n along axis (default 2 (m - 1) for m input terms).",
       "signature": ["a", "n", "axis", "norm", "out", "*", "device", "pairs"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -97,7 +97,7 @@
       "conformance": {"refusal": {"param": "norm", "kind": "int", "value": "1", "text": "ValueError: Invalid norm value 1; should be \"backward\", \"ortho\" or \"forward\"."}}
     },
     {
-      "name": "hfft", "python": "bindings/mojolearn/fft.py hfft",
+      "name": "hfft",
       "doc": "Transform of a Hermitian-symmetric signal given by its first half (numpy.fft.hfft): irfft of conj(a) with the norm's direction swapped; real result.",
       "signature": ["a", "n", "axis", "norm", "out", "*", "device", "pairs"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -120,7 +120,7 @@
       "conformance": {"refusal": {"param": "pairs", "kind": "int", "value": "1", "text": "TypeError: mojolearn.fft: pairs must be True or False"}}
     },
     {
-      "name": "ihfft", "python": "bindings/mojolearn/fft.py ihfft",
+      "name": "ihfft",
       "doc": "Inverse of hfft (numpy.fft.ihfft): conj(rfft(a, n)) with the norm's direction swapped; the n // 2 + 1 complex terms.",
       "signature": ["a", "n", "axis", "norm", "out", "*", "device", "pairs"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -143,7 +143,7 @@
       "conformance": {"refusal": {"param": "n", "kind": "str", "value": "8", "text": "TypeError: mojolearn.fft: n must be an integer, got '8'"}}
     },
     {
-      "name": "fftn", "python": "bindings/mojolearn/fft.py fftn",
+      "name": "fftn",
       "doc": "N-dimensional discrete Fourier transform (numpy.fft.fftn): each of axes cropped or zero-padded to s; by default every axis.",
       "signature": ["a", "s", "axes", "norm", "out", "*", "device", "pairs"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -167,7 +167,7 @@
       "conformance": {"refusal": {"param": "s", "kind": "int", "value": "4", "text": "TypeError: mojolearn.fft: s must be a sequence of integers, got 4"}}
     },
     {
-      "name": "ifftn", "python": "bindings/mojolearn/fft.py ifftn",
+      "name": "ifftn",
       "doc": "N-dimensional inverse discrete Fourier transform (numpy.fft.ifftn); takes the parameters of fftn.",
       "signature": ["a", "s", "axes", "norm", "out", "*", "device", "pairs"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -191,7 +191,7 @@
       "conformance": {"refusal": {"param": "axes", "kind": "str", "value": "x", "text": "TypeError: mojolearn.fft: axes must be a sequence of integers, got 'x'"}}
     },
     {
-      "name": "rfftn", "python": "bindings/mojolearn/fft.py rfftn",
+      "name": "rfftn",
       "doc": "N-dimensional discrete Fourier transform of real input (numpy.fft.rfftn): the last of axes as rfft (s[-1] // 2 + 1 terms), the others as fft.",
       "signature": ["a", "s", "axes", "norm", "out", "*", "device", "pairs"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -215,7 +215,7 @@
       "conformance": {"refusal": {"param": "norm", "kind": "str", "value": "Ortho", "text": "ValueError: Invalid norm value Ortho; should be \"backward\", \"ortho\" or \"forward\"."}}
     },
     {
-      "name": "irfftn", "python": "bindings/mojolearn/fft.py irfftn",
+      "name": "irfftn",
       "doc": "Inverse of rfftn (numpy.fft.irfftn): s gives the real output's lengths along axes; by default the input's, except the last, 2 (m - 1).",
       "signature": ["a", "s", "axes", "norm", "out", "*", "device", "pairs"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -239,7 +239,7 @@
       "conformance": {"refusal": {"param": "norm", "kind": "int", "value": "2", "text": "ValueError: Invalid norm value 2; should be \"backward\", \"ortho\" or \"forward\"."}}
     },
     {
-      "name": "fft2", "python": "bindings/mojolearn/fft.py fft2",
+      "name": "fft2",
       "doc": "Two-dimensional discrete Fourier transform (numpy.fft.fft2): fftn over the last two axes by default.",
       "signature": ["a", "s", "axes", "norm", "out", "*", "device", "pairs"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -263,7 +263,7 @@
       "conformance": {"refusal": {"param": "axes", "kind": "float", "value": "1.0", "text": "TypeError: mojolearn.fft: axes must be a sequence of integers, got 1.0"}}
     },
     {
-      "name": "ifft2", "python": "bindings/mojolearn/fft.py ifft2",
+      "name": "ifft2",
       "doc": "Two-dimensional inverse discrete Fourier transform (numpy.fft.ifft2): ifftn over the last two axes by default.",
       "signature": ["a", "s", "axes", "norm", "out", "*", "device", "pairs"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -287,7 +287,7 @@
       "conformance": {"refusal": {"param": "pairs", "kind": "None", "value": "", "text": "TypeError: mojolearn.fft: pairs must be True or False"}}
     },
     {
-      "name": "rfft2", "python": "bindings/mojolearn/fft.py rfft2",
+      "name": "rfft2",
       "doc": "Two-dimensional discrete Fourier transform of real input (numpy.fft.rfft2): rfftn over the last two axes by default.",
       "signature": ["a", "s", "axes", "norm", "out", "*", "device", "pairs"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -311,7 +311,7 @@
       "conformance": {"refusal": {"param": "norm", "kind": "float", "value": "1.0", "text": "ValueError: Invalid norm value 1.0; should be \"backward\", \"ortho\" or \"forward\"."}}
     },
     {
-      "name": "irfft2", "python": "bindings/mojolearn/fft.py irfft2",
+      "name": "irfft2",
       "doc": "Inverse of rfft2 (numpy.fft.irfft2): irfftn over the last two axes by default.",
       "signature": ["a", "s", "axes", "norm", "out", "*", "device", "pairs"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -335,7 +335,7 @@
       "conformance": {"refusal": {"param": "s", "kind": "str", "value": "4", "text": "TypeError: mojolearn.fft: s must be a sequence of integers, got '4'"}}
     },
     {
-      "name": "fftfreq", "python": "bindings/mojolearn/fft.py fftfreq",
+      "name": "fftfreq",
       "doc": "Sample frequencies of fft (numpy.fft.fftfreq): [0, 1, ..., (n - 1) // 2, -(n // 2), ..., -1] / (d n), float32 of length n.",
       "signature": ["n", "d", "*", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -353,7 +353,7 @@
       "conformance": {"refusal": {"param": "n", "kind": "None", "value": "", "text": "TypeError: mojolearn.fft: n must be an integer, got None"}}
     },
     {
-      "name": "rfftfreq", "python": "bindings/mojolearn/fft.py rfftfreq",
+      "name": "rfftfreq",
       "doc": "Sample frequencies of rfft (numpy.fft.rfftfreq): [0, 1, ..., n // 2] / (d n), float32 of length n // 2 + 1.",
       "signature": ["n", "d", "*", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -371,7 +371,7 @@
       "conformance": {"refusal": {"param": "d", "kind": "str", "value": "x", "text": "ValueError: could not convert string to float: 'x'"}}
     },
     {
-      "name": "fftshift", "python": "bindings/mojolearn/fft.py fftshift",
+      "name": "fftshift",
       "doc": "Shift the zero-frequency term to the centre (numpy.fft.fftshift): each of axes rolled by len // 2; by default every axis.",
       "signature": ["x", "axes", "*", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -391,7 +391,7 @@
       "conformance": {"refusal": {"param": "axes", "kind": "str", "value": "x", "text": "TypeError: mojolearn.fft: axes must be an integer, got 'x'"}}
     },
     {
-      "name": "ifftshift", "python": "bindings/mojolearn/fft.py ifftshift",
+      "name": "ifftshift",
       "doc": "Inverse of fftshift (numpy.fft.ifftshift): each of axes rolled by len - len // 2.",
       "signature": ["x", "axes", "*", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],

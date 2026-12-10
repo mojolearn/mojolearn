@@ -33,51 +33,9 @@ from core.member_abi import (
 )
 from causal.common import F32P, F64P, CAUSAL_CHUNK, chunks_of, tasks_for, ptr32, ptr64, mul
 from causal.bodies import w64, proba_word
-
-#: The regressor kinds of `LinearSpec.kind` (the linear member's kind words).
-comptime REG_OLS = 0
-comptime REG_RIDGE = 1
-
-
-struct LogitSpec(Copyable, Movable):
-    """A LogisticRegression's fit arguments as the door read them (l2 = 1 / C, 0 for penalty=None; tol; max_iter;
-    fit_intercept) and its admitted member (`plan`; `parallel`: the member may run on host workers, MEMBER_GIL_FREE on the CPU route only;
-    `release`: its calls run with the GIL released, MEMBER_GIL_FREE or MEMBER_GIL_DOOR)."""
-    var l2: Float64
-    var tol: Float64
-    var max_iter: Int
-    var intercept: Bool
-    var plan: MemberPlan
-    var parallel: Bool
-    var release: Bool
-
-    def __init__(out self, l2: Float64, tol: Float64, max_iter: Int, intercept: Bool):
-        self.l2 = l2
-        self.tol = tol
-        self.max_iter = max_iter
-        self.intercept = intercept
-        self.plan = MemberPlan()
-        self.parallel = False
-        self.release = False
-
-
-struct LinearSpec(Copyable, Movable):
-    """A LinearRegression (kind REG_OLS) or Ridge (kind REG_RIDGE, `alpha`), its fit_intercept and its admitted
-    member."""
-    var kind: Int
-    var alpha: Float64
-    var intercept: Bool
-    var plan: MemberPlan
-    var parallel: Bool
-    var release: Bool
-
-    def __init__(out self, kind: Int, alpha: Float64, intercept: Bool):
-        self.kind = kind
-        self.alpha = alpha
-        self.intercept = intercept
-        self.plan = MemberPlan()
-        self.parallel = False
-        self.release = False
+# the nuisance models' fit arguments (LogitSpec, LinearSpec, REG_OLS / REG_RIDGE) moved unchanged to
+# causal/causal_words.mojo (lane layer-rest, 2026-12-10: a words leaf the meta admission reads)
+from causal.causal_words import LogitSpec, LinearSpec
 
 
 def _admitted(plan: MemberPlan, what: String) raises:

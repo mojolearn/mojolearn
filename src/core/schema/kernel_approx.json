@@ -9,7 +9,6 @@
       "sparse": {"rule": "densify"},
       "kind": 0,
       "role": "transformer",
-      "python": "bindings/mojolearn/kernel_methods.py",
       "doc": "Approximate a kernel map with the Nystroem method.",
       "signature": ["kernel", "gamma", "degree", "coef0", "n_components", "random_state", "*", "n_jobs", "numeric_mode", "device"],
       "added_at_import": ["numeric_mode", "device"],
@@ -87,7 +86,7 @@
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]"], "output": "self"},
         {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,q]"},
         {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,q]"},
-        {"name": "get_feature_names_out", "op": "NAMES", "inputs": [], "names": {"attribute": "components_", "axis": 0}, "note": "decision (a) (M-SVM SN5, wired by W1C-GEN): `nystroem<i>` for i below components_.shape[0] (bindings/mojolearn/kernel_methods.py:400, bindings/feature_names_pack.mojo NAMES_PREFIXED)", "params": [{"name": "input_features", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "list|None", "doc": "Accepted for scikit-learn compatibility: checked against the fitted features, never used."}]}
+        {"name": "get_feature_names_out", "op": "NAMES", "inputs": [], "names": {"attribute": "components_", "axis": 0}, "note": "decision (a) (M-SVM SN5, wired by W1C-GEN): `nystroem<i>` for i below components_.shape[0] (old mojolearn.kernel_methods, old door feature_names_pack NAMES_PREFIXED)", "params": [{"name": "input_features", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "list|None", "doc": "Accepted for scikit-learn compatibility: checked against the fitted features, never used."}]}
       ],
       "attributes": [
         {"name": "components_", "block": "FAMILY", "shape": "[q,d]", "dtype": "F32", "doc": "The basis rows."},
@@ -104,7 +103,6 @@
       "sparse": {"rule": "densify"},
       "kind": 1,
       "role": "transformer",
-      "python": "bindings/mojolearn/kernel_methods.py",
       "doc": "Approximate the RBF kernel with random Fourier features.",
       "signature": ["gamma", "n_components", "random_state", "*", "numeric_mode", "device"],
       "added_at_import": ["numeric_mode", "device"],
@@ -155,7 +153,7 @@
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]"], "output": "self"},
         {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,q]"},
         {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,q]"},
-        {"name": "get_feature_names_out", "op": "NAMES", "inputs": [], "names": {"attribute": "random_offset_", "axis": 0}, "note": "decision (a) (M-SVM SN5, wired by W1C-GEN): `rbfsampler<i>` for i below random_offset_.shape[0] (bindings/mojolearn/kernel_methods.py:563, bindings/feature_names_pack.mojo NAMES_PREFIXED)", "params": [{"name": "input_features", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "list|None", "doc": "Accepted for scikit-learn compatibility: checked against the fitted features, never used."}]}
+        {"name": "get_feature_names_out", "op": "NAMES", "inputs": [], "names": {"attribute": "random_offset_", "axis": 0}, "note": "decision (a) (M-SVM SN5, wired by W1C-GEN): `rbfsampler<i>` for i below random_offset_.shape[0] (old mojolearn.kernel_methods, old door feature_names_pack NAMES_PREFIXED)", "params": [{"name": "input_features", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "list|None", "doc": "Accepted for scikit-learn compatibility: checked against the fitted features, never used."}]}
       ],
       "attributes": [
         {"name": "random_weights_", "block": "FAMILY", "shape": "[d,q]", "dtype": "F32", "doc": "The random projection weights."},

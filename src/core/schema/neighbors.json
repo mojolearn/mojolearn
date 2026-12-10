@@ -9,7 +9,6 @@
       "sparse": {"rule": "densify"},
       "kind": 2,
       "role": "transformer",
-      "python": "bindings/mojolearn/neighbors.py",
       "doc": "Exact k-nearest-neighbor search.",
       "signature": ["n_neighbors", "query_tile", "*", "radius", "metric", "algorithm", "p", "leaf_size", "n_jobs", "device"],
       "words": 8,
@@ -120,7 +119,7 @@
           "pack": {"word": 7},
           "text_read": "float",
           "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"],
-          "note": "lane M-NBR: read by radius_neighbors / radius_neighbors_graph when their radius is None (bindings/radius_estimators_door.mojo `_csr`, `float()` at the query); its range is the query's check (parallel/parallel_neighbor_worker_run.mojo `neighbor_radius_admit`, made by the member at the query, as Python makes it), never a fit refusal.",
+          "note": "lane M-NBR: read by radius_neighbors / radius_neighbors_graph when their radius is None (old door radius_estimators_door `_csr`, `float()` at the query); its range is the query's check (parallel/parallel_neighbor_worker_run.mojo `neighbor_radius_admit`, made by the member at the query, as Python makes it), never a fit refusal.",
           "stage": "call",
           "call_methods": ["radius_neighbors", "radius_neighbors_graph"],
           "value": "float",
@@ -170,11 +169,11 @@
            {"name": "indices", "dtype": "I64", "shape": "[n,k]", "positions": true, "doc": "Row indices of the neighbors into the fitted data, nearest first."}
          ],
          "params": [
-           {"name": "n_neighbors", "type": "number", "default": null, "none": -1, "pack": {"option": 0}, "kind_texts": ["", "TypeError: n_neighbors must be an int", "", "TypeError: n_neighbors must be an int", ""], "min": {"value": 1, "inclusive": true, "text": "ValueError: n_neighbors must be in [1, reference rows]"}, "note": "bindings/parallel_neighbor_worker_door.mojo:182-188 (an int or a bool; None: the constructor's), :208 `neighbor_k_admit` (the upper bound, n_samples_fit_, is the member's check at the query)", "stage": "call", "value": "int|None", "doc": "Neighbors per query; None uses the constructor's `n_neighbors`. Must be between 1 and `n_samples_fit_`."},
+           {"name": "n_neighbors", "type": "number", "default": null, "none": -1, "pack": {"option": 0}, "kind_texts": ["", "TypeError: n_neighbors must be an int", "", "TypeError: n_neighbors must be an int", ""], "min": {"value": 1, "inclusive": true, "text": "ValueError: n_neighbors must be in [1, reference rows]"}, "note": "old door parallel_neighbor_worker_door (an int or a bool; None: the constructor's), :208 `neighbor_k_admit` (the upper bound, n_samples_fit_, is the member's check at the query)", "stage": "call", "value": "int|None", "doc": "Neighbors per query; None uses the constructor's `n_neighbors`. Must be between 1 and `n_samples_fit_`."},
            {"name": "return_distance", "type": "truthy", "default": true, "pack": {"option": 1}, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "bool", "doc": "Return the distances as well as the indices."}
          ]},
         {"name": "radius_neighbors", "op": "PREDICT", "query": 8, "inputs": ["X:F32[n,d]?"], "python_positional": ["radius", "return_distance", "sort_results"],
-         "note": "lane M-NBR: the member form's radius query (cluster/neighbors_member.mojo `_member_radius`): a RESULT (CSR: row i's neighbors are entries indptr[i] .. indptr[i+1]); X None (not given) queries the fitted rows, each row left out of its own neighbors (bindings/radius_estimators_door.mojo `_rn_neighbors`)",
+         "note": "lane M-NBR: the member form's radius query (cluster/neighbors_member.mojo `_member_radius`): a RESULT (CSR: row i's neighbors are entries indptr[i] .. indptr[i+1]); X None (not given) queries the fitted rows, each row left out of its own neighbors (old door radius_estimators_door `_rn_neighbors`)",
          "outputs": [
            {"name": "indptr", "kind": "data", "dtype": "I32", "block": "FAMILY+6", "doc": "Row starts: query i's neighbors are entries indptr[i] to indptr[i + 1] of indices and distances (n_queries + 1 values)."},
            {"name": "indices", "kind": "data", "dtype": "I64", "block": "FAMILY+7", "positions": true, "doc": "Row indices into the fitted data, row after row."},
@@ -186,7 +185,7 @@
            {"name": "sort_results", "type": "truthy", "default": false, "pack": {"option": 2}, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "bool", "doc": "Sort each row by increasing distance (ties by the lower index)."}
          ]},
         {"name": "radius_neighbors_graph", "op": "PREDICT", "query": 9, "inputs": ["X:F32[n,d]?"], "python_positional": ["radius", "mode", "sort_results"],
-         "note": "lane M-NBR: the member form's radius graph (cluster/neighbors_member.mojo `_member_radius`): a RESULT, the CSR arrays of Python's graph record (bindings/radius_estimators_door.mojo `_rn_graph`), shape (n_queries, n_samples_fit_)",
+         "note": "lane M-NBR: the member form's radius graph (cluster/neighbors_member.mojo `_member_radius`): a RESULT, the CSR arrays of Python's graph record (old door radius_estimators_door `_rn_graph`), shape (n_queries, n_samples_fit_)",
          "outputs": [
            {"name": "indptr", "kind": "data", "dtype": "I32", "block": "FAMILY+6", "doc": "Row starts of the CSR graph (n_queries + 1 values)."},
            {"name": "indices", "kind": "data", "dtype": "I32", "block": "FAMILY+7", "doc": "Column (fitted row) indices of the stored entries."},
@@ -212,7 +211,6 @@
       "kind": 0,
       "role": "classifier",
       "y_outputs": true,
-      "python": "bindings/mojolearn/neighbors.py",
       "doc": "Classifier that votes among the k nearest training points.",
       "signature": ["n_neighbors", "query_tile", "*", "weights", "metric", "algorithm", "p", "leaf_size", "n_jobs", "device"],
       "words": 8,
@@ -360,7 +358,7 @@
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:labels[n]"], "output": "self"},
         {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "I32[n]", "role": "class_codes"},
         {"name": "predict_proba", "op": "PREDICT_PROBA", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]", "split_by_attribute": "n_classes_per_output_", "note": "lane labels-2d / adapter-split-key (audit): a fit on rows x outputs labels answers every output's classes in turn, cut by every adapter into one (n, k_j) array per output, k_j the values of n_classes_per_output_; one output (n_classes_per_output_ is None): the (n, c) array"},
-        {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]", "y:labels[n]", "sample_weight:F32[n]?"], "output": "F64", "score": "accuracy", "note": "member_op_owed: cluster/neighbors_member.mojo publishes no MEMBER_OP_SCORE (:68-69): the member computes accuracy over its predict (bindings/mojolearn/neighbors.py:722, scikit-learn's ClassifierMixin.score) before the C path serves it"},
+        {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]", "y:labels[n]", "sample_weight:F32[n]?"], "output": "F64", "score": "accuracy", "note": "member_op_owed: cluster/neighbors_member.mojo publishes no MEMBER_OP_SCORE (:68-69): the member computes accuracy over its predict (old mojolearn.neighbors, scikit-learn's ClassifierMixin.score) before the C path serves it"},
         {"name": "kneighbors", "op": "PREDICT", "query": 1, "inputs": ["X:F32[n,d]"], "python_positional": ["n_neighbors", "return_distance"],
          "note": "lane M-NBR: the member form's kneighbors (cluster/neighbors_member.mojo `_member_kneighbors`, one search body with the door's: `_kneighbors_run`); k is the keyword's or the constructor's, so the output is sized by the caller (no size_as: [n,k] is n_neighbors wide)",
          "outputs": [
@@ -368,11 +366,11 @@
            {"name": "indices", "dtype": "I64", "shape": "[n,k]", "positions": true, "doc": "Row indices of the neighbors into the fitted data, nearest first."}
          ],
          "params": [
-           {"name": "n_neighbors", "type": "number", "default": null, "none": -1, "pack": {"option": 0}, "kind_texts": ["", "TypeError: n_neighbors must be an int", "", "TypeError: n_neighbors must be an int", ""], "min": {"value": 1, "inclusive": true, "text": "ValueError: n_neighbors must be in [1, reference rows]"}, "note": "bindings/parallel_neighbor_worker_door.mojo:182-188 (an int or a bool; None: the constructor's), :208 `neighbor_k_admit` (the upper bound, n_samples_fit_, is the member's check at the query)", "stage": "call", "value": "int|None", "doc": "Neighbors per query; None uses the constructor's `n_neighbors`. Must be between 1 and `n_samples_fit_`."},
+           {"name": "n_neighbors", "type": "number", "default": null, "none": -1, "pack": {"option": 0}, "kind_texts": ["", "TypeError: n_neighbors must be an int", "", "TypeError: n_neighbors must be an int", ""], "min": {"value": 1, "inclusive": true, "text": "ValueError: n_neighbors must be in [1, reference rows]"}, "note": "old door parallel_neighbor_worker_door (an int or a bool; None: the constructor's), :208 `neighbor_k_admit` (the upper bound, n_samples_fit_, is the member's check at the query)", "stage": "call", "value": "int|None", "doc": "Neighbors per query; None uses the constructor's `n_neighbors`. Must be between 1 and `n_samples_fit_`."},
            {"name": "return_distance", "type": "truthy", "default": true, "pack": {"option": 1}, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "bool", "doc": "Return the distances as well as the indices."}
          ]},
         {"name": "radius_neighbors", "op": "PREDICT", "query": 8, "inputs": ["X:F32[n,d]?"], "python_positional": ["radius", "return_distance", "sort_results"],
-         "note": "lane M-NBR: the member form's radius query (cluster/neighbors_member.mojo `_member_radius`): a RESULT (CSR: row i's neighbors are entries indptr[i] .. indptr[i+1]); X None (not given) queries the fitted rows, each row left out of its own neighbors (bindings/radius_estimators_door.mojo `_rn_neighbors`)",
+         "note": "lane M-NBR: the member form's radius query (cluster/neighbors_member.mojo `_member_radius`): a RESULT (CSR: row i's neighbors are entries indptr[i] .. indptr[i+1]); X None (not given) queries the fitted rows, each row left out of its own neighbors (old door radius_estimators_door `_rn_neighbors`)",
          "outputs": [
            {"name": "indptr", "kind": "data", "dtype": "I32", "block": "FAMILY+6", "doc": "Row starts: query i's neighbors are entries indptr[i] to indptr[i + 1] of indices and distances (n_queries + 1 values)."},
            {"name": "indices", "kind": "data", "dtype": "I64", "block": "FAMILY+7", "positions": true, "doc": "Row indices into the fitted data, row after row."},
@@ -384,7 +382,7 @@
            {"name": "sort_results", "type": "truthy", "default": false, "pack": {"option": 2}, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "bool", "doc": "Sort each row by increasing distance (ties by the lower index)."}
          ]},
         {"name": "radius_neighbors_graph", "op": "PREDICT", "query": 9, "inputs": ["X:F32[n,d]?"], "python_positional": ["radius", "mode", "sort_results"],
-         "note": "lane M-NBR: the member form's radius graph (cluster/neighbors_member.mojo `_member_radius`): a RESULT, the CSR arrays of Python's graph record (bindings/radius_estimators_door.mojo `_rn_graph`), shape (n_queries, n_samples_fit_)",
+         "note": "lane M-NBR: the member form's radius graph (cluster/neighbors_member.mojo `_member_radius`): a RESULT, the CSR arrays of Python's graph record (old door radius_estimators_door `_rn_graph`), shape (n_queries, n_samples_fit_)",
          "outputs": [
            {"name": "indptr", "kind": "data", "dtype": "I32", "block": "FAMILY+6", "doc": "Row starts of the CSR graph (n_queries + 1 values)."},
            {"name": "indices", "kind": "data", "dtype": "I32", "block": "FAMILY+7", "doc": "Column (fitted row) indices of the stored entries."},
@@ -404,7 +402,7 @@
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen at `fit`."},
         {"name": "used_query_tile_", "block": "FAMILY+4", "shape": "scalar", "dtype": "I64", "note": "lane M-NBR: the member's report of the last predict / predict_proba / kneighbors since the fit (cluster/neighbors_member.mojo NEIGHBORS_BLOCK_REPORT_TILE); refused in Python's words before any query", "doc": "Query batch size the last query ran with."},
         {"name": "n_candidate_distances_", "block": "FAMILY+5", "shape": "scalar", "dtype": "I64", "note": "lane M-NBR: set only by an algorithm='rbc' search, which this class refuses: always Python's AttributeError", "doc": "Set only by an ``algorithm='rbc'`` search (NearestNeighbors)."},
-        {"name": "outputs_2d_", "block": "FAMILY+22", "at": 0, "as": "BOOL", "shape": "scalar", "dtype": "F64", "note": "lane lack-b3: cluster/neighbors_member.mojo NEIGHBORS_BLOCK_OUTPUTS_2D, the fitted y's column count > 1: Python's value is `len(y.shape) == 2 and y.shape[1] != 1` (bindings/neighbors_knn_native_door.mojo:1232), False for a one-column y whatever its rank, so a C y of rows x columns decides it exactly", "doc": "Whether `y` was 2-D at `fit`."},
+        {"name": "outputs_2d_", "block": "FAMILY+22", "at": 0, "as": "BOOL", "shape": "scalar", "dtype": "F64", "note": "lane lack-b3: cluster/neighbors_member.mojo NEIGHBORS_BLOCK_OUTPUTS_2D, the fitted y's column count > 1: Python's value is `len(y.shape) == 2 and y.shape[1] != 1` (old door neighbors_knn_native_door), False for a one-column y whatever its rank, so a C y of rows x columns decides it exactly", "doc": "Whether `y` was 2-D at `fit`."},
         {"name": "n_classes_per_output_", "block": "FAMILY+24", "shape": "[o]", "dtype": "I64", "note": "audit adapter-split-key: cluster/neighbors_member.mojo NEIGHBORS_BLOCK_CLASSES_PER_OUTPUT, each output's class count (the differences of class_off: predict_proba's columns per output), int64 1 x outputs; Python's None (MEMBER_NONE) for a one-output fit. The count predict_proba's split_by_attribute cuts by, as MultiOutputClassifier's attribute of the same name", "doc": "The number of classes of each output column of a fit on a 2-D `y` (None for a 1-D `y`)."}
       ]
     },
@@ -413,7 +411,6 @@
       "sparse": {"rule": "densify"},
       "kind": 1,
       "role": "regressor",
-      "python": "bindings/mojolearn/neighbors.py",
       "doc": "Regressor that averages the targets of the k nearest training points.",
       "signature": ["n_neighbors", "query_tile", "*", "weights", "metric", "algorithm", "p", "leaf_size", "n_jobs", "device"],
       "words": 8,
@@ -560,7 +557,7 @@
       "methods": [
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:F32[n,t]"], "output": "self"},
         {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "F32[n,t]"},
-        {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]", "y:F32[n,t]", "sample_weight:F32[n]?"], "output": "F64", "score": "r2_weighted", "note": "member_op_owed: cluster/neighbors_member.mojo publishes no MEMBER_OP_SCORE (:68-69): the member computes R^2 over its predict (bindings/mojolearn/neighbors.py:924, scikit-learn's RegressorMixin.score) before the C path serves it"},
+        {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]", "y:F32[n,t]", "sample_weight:F32[n]?"], "output": "F64", "score": "r2_weighted", "note": "member_op_owed: cluster/neighbors_member.mojo publishes no MEMBER_OP_SCORE (:68-69): the member computes R^2 over its predict (old mojolearn.neighbors, scikit-learn's RegressorMixin.score) before the C path serves it"},
         {"name": "kneighbors", "op": "PREDICT", "query": 1, "inputs": ["X:F32[n,d]"], "python_positional": ["n_neighbors", "return_distance"],
          "note": "lane M-NBR: the member form's kneighbors (cluster/neighbors_member.mojo `_member_kneighbors`, one search body with the door's: `_kneighbors_run`); k is the keyword's or the constructor's, so the output is sized by the caller (no size_as: [n,k] is n_neighbors wide)",
          "outputs": [
@@ -568,11 +565,11 @@
            {"name": "indices", "dtype": "I64", "shape": "[n,k]", "positions": true, "doc": "Row indices of the neighbors into the fitted data, nearest first."}
          ],
          "params": [
-           {"name": "n_neighbors", "type": "number", "default": null, "none": -1, "pack": {"option": 0}, "kind_texts": ["", "TypeError: n_neighbors must be an int", "", "TypeError: n_neighbors must be an int", ""], "min": {"value": 1, "inclusive": true, "text": "ValueError: n_neighbors must be in [1, reference rows]"}, "note": "bindings/parallel_neighbor_worker_door.mojo:182-188 (an int or a bool; None: the constructor's), :208 `neighbor_k_admit` (the upper bound, n_samples_fit_, is the member's check at the query)", "stage": "call", "value": "int|None", "doc": "Neighbors per query; None uses the constructor's `n_neighbors`. Must be between 1 and `n_samples_fit_`."},
+           {"name": "n_neighbors", "type": "number", "default": null, "none": -1, "pack": {"option": 0}, "kind_texts": ["", "TypeError: n_neighbors must be an int", "", "TypeError: n_neighbors must be an int", ""], "min": {"value": 1, "inclusive": true, "text": "ValueError: n_neighbors must be in [1, reference rows]"}, "note": "old door parallel_neighbor_worker_door (an int or a bool; None: the constructor's), :208 `neighbor_k_admit` (the upper bound, n_samples_fit_, is the member's check at the query)", "stage": "call", "value": "int|None", "doc": "Neighbors per query; None uses the constructor's `n_neighbors`. Must be between 1 and `n_samples_fit_`."},
            {"name": "return_distance", "type": "truthy", "default": true, "pack": {"option": 1}, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "bool", "doc": "Return the distances as well as the indices."}
          ]},
         {"name": "radius_neighbors", "op": "PREDICT", "query": 8, "inputs": ["X:F32[n,d]?"], "python_positional": ["radius", "return_distance", "sort_results"],
-         "note": "lane M-NBR: the member form's radius query (cluster/neighbors_member.mojo `_member_radius`): a RESULT (CSR: row i's neighbors are entries indptr[i] .. indptr[i+1]); X None (not given) queries the fitted rows, each row left out of its own neighbors (bindings/radius_estimators_door.mojo `_rn_neighbors`)",
+         "note": "lane M-NBR: the member form's radius query (cluster/neighbors_member.mojo `_member_radius`): a RESULT (CSR: row i's neighbors are entries indptr[i] .. indptr[i+1]); X None (not given) queries the fitted rows, each row left out of its own neighbors (old door radius_estimators_door `_rn_neighbors`)",
          "outputs": [
            {"name": "indptr", "kind": "data", "dtype": "I32", "block": "FAMILY+6", "doc": "Row starts: query i's neighbors are entries indptr[i] to indptr[i + 1] of indices and distances (n_queries + 1 values)."},
            {"name": "indices", "kind": "data", "dtype": "I64", "block": "FAMILY+7", "positions": true, "doc": "Row indices into the fitted data, row after row."},
@@ -584,7 +581,7 @@
            {"name": "sort_results", "type": "truthy", "default": false, "pack": {"option": 2}, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "bool", "doc": "Sort each row by increasing distance (ties by the lower index)."}
          ]},
         {"name": "radius_neighbors_graph", "op": "PREDICT", "query": 9, "inputs": ["X:F32[n,d]?"], "python_positional": ["radius", "mode", "sort_results"],
-         "note": "lane M-NBR: the member form's radius graph (cluster/neighbors_member.mojo `_member_radius`): a RESULT, the CSR arrays of Python's graph record (bindings/radius_estimators_door.mojo `_rn_graph`), shape (n_queries, n_samples_fit_)",
+         "note": "lane M-NBR: the member form's radius graph (cluster/neighbors_member.mojo `_member_radius`): a RESULT, the CSR arrays of Python's graph record (old door radius_estimators_door `_rn_graph`), shape (n_queries, n_samples_fit_)",
          "outputs": [
            {"name": "indptr", "kind": "data", "dtype": "I32", "block": "FAMILY+6", "doc": "Row starts of the CSR graph (n_queries + 1 values)."},
            {"name": "indices", "kind": "data", "dtype": "I32", "block": "FAMILY+7", "doc": "Column (fitted row) indices of the stored entries."},
@@ -603,14 +600,13 @@
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen at `fit`."},
         {"name": "used_query_tile_", "block": "FAMILY+4", "shape": "scalar", "dtype": "I64", "note": "lane M-NBR: the member's report of the last predict / kneighbors since the fit (cluster/neighbors_member.mojo NEIGHBORS_BLOCK_REPORT_TILE); refused in Python's words before any query", "doc": "Query batch size the last query ran with."},
         {"name": "n_candidate_distances_", "block": "FAMILY+5", "shape": "scalar", "dtype": "I64", "note": "lane M-NBR: set only by an algorithm='rbc' search, which this class refuses: always Python's AttributeError", "doc": "Set only by an ``algorithm='rbc'`` search (NearestNeighbors)."},
-        {"name": "outputs_2d_", "block": "FAMILY+22", "at": 0, "as": "BOOL", "shape": "scalar", "dtype": "F64", "note": "lane lack-b3: cluster/neighbors_member.mojo NEIGHBORS_BLOCK_OUTPUTS_2D, the fitted y's column count > 1: Python's value is `len(y.shape) == 2 and y.shape[1] != 1` (bindings/neighbors_knn_native_door.mojo:1232), False for a one-column y whatever its rank, so a C y of rows x columns decides it exactly", "doc": "Whether `y` was 2-D at `fit`."}
+        {"name": "outputs_2d_", "block": "FAMILY+22", "at": 0, "as": "BOOL", "shape": "scalar", "dtype": "F64", "note": "lane lack-b3: cluster/neighbors_member.mojo NEIGHBORS_BLOCK_OUTPUTS_2D, the fitted y's column count > 1: Python's value is `len(y.shape) == 2 and y.shape[1] != 1` (old door neighbors_knn_native_door), False for a one-column y whatever its rank, so a C y of rows x columns decides it exactly", "doc": "Whether `y` was 2-D at `fit`."}
       ]
     },
     {
       "name": "RadiusNeighbors",
       "kind": 3,
       "role": "transformer",
-      "python": "bindings/mojolearn/neighbors.py",
       "doc": "Find every fitted point within a radius of each query.",
       "signature": ["radius", "*", "metric", "algorithm", "p", "device"],
       "words": 8,
@@ -732,7 +728,7 @@
       "methods": [
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]"], "output": "self"},
         {"name": "radius_neighbors", "op": "PREDICT", "query": 8, "inputs": ["X:F32[n,d]?"], "python_positional": ["radius", "return_distance", "sort_results"],
-         "note": "lane M-NBR: the member form's radius query (cluster/neighbors_member.mojo `_member_radius`, Python's `radius_query_csr` order: the radius, then sort_results against return_distance); a RESULT (CSR); X None (not given) queries the fitted rows and KEEPS each row's own entry (this class's DEVIATION 2375, bindings/mojolearn/neighbors.py:1151)",
+         "note": "lane M-NBR: the member form's radius query (cluster/neighbors_member.mojo `_member_radius`, Python's `radius_query_csr` order: the radius, then sort_results against return_distance); a RESULT (CSR); X None (not given) queries the fitted rows and KEEPS each row's own entry (this class's DEVIATION 2375, old mojolearn.neighbors)",
          "outputs": [
            {"name": "indptr", "kind": "data", "dtype": "I32", "block": "FAMILY+6", "doc": "Row starts: query i's neighbors are entries indptr[i] to indptr[i + 1] of indices and distances (n_queries + 1 values)."},
            {"name": "indices", "kind": "data", "dtype": "I64", "block": "FAMILY+7", "positions": true, "doc": "Row indices into the fitted data, row after row."},
@@ -755,7 +751,6 @@
       "kind": 4,
       "role": "classifier",
       "y_outputs": true,
-      "python": "bindings/mojolearn/neighbors.py",
       "doc": "Classifier that votes among the training points within a radius.",
       "signature": ["radius", "*", "weights", "algorithm", "leaf_size", "p", "metric", "outlier_label", "metric_params", "n_jobs", "device"],
       "words": 8,
@@ -893,7 +888,7 @@
           "default": null,
           "pack": {"word": 5},
           "forms": [{"accept": "none", "words": {"5": 0}}, {"accept": "spelling", "spellings": {"most_frequent": 1}, "words": {"5": "code"}}, {"accept": "number", "words": {"5": 2}}, {"accept": "text", "words": {"5": 2}}, {"accept": "array", "words": {"5": 2}}],
-          "note": "FILE FIX outlier_label (C15): None, 'most_frequent', a label (a number or a str), or one label per output. Lane M-NBR: None and 'most_frequent' pack NEW word [5] (0 / 1) for the member's vote (cluster/neighbors_member.mojo `_radius_tables`). Lane wire-core3 (lack-b3 W-OUTLIER): a GIVEN label packs [5] = 2 and the core matches it at fit_data to the fit's classes (cluster/member_outlier_label.mojo, bindings/radius_estimators_door.mojo `_outlier_tables`' rules and words), handing the member each output's (class column, code) as the fit's one-array block; a label that is not one of the fit's classes (lane doors-meta D4) is accepted as scikit-learn and the deleted door accept it: column -1 (its outlier rows' probabilities stay zero) and the code one past the classes, which the core decodes to the label (core/outlier_label_decode.mojo); only a fit on class codes, which has no labels to decode through, refuses it.",
+          "note": "FILE FIX outlier_label (C15): None, 'most_frequent', a label (a number or a str), or one label per output. Lane M-NBR: None and 'most_frequent' pack NEW word [5] (0 / 1) for the member's vote (cluster/neighbors_member.mojo `_radius_tables`). Lane wire-core3 (lack-b3 W-OUTLIER): a GIVEN label packs [5] = 2 and the core matches it at fit_data to the fit's classes (cluster/member_outlier_label.mojo, old door radius_estimators_door `_outlier_tables`' rules and words), handing the member each output's (class column, code) as the fit's one-array block; a label that is not one of the fit's classes (lane doors-meta D4) is accepted as scikit-learn and the deleted door accept it: column -1 (its outlier rows' probabilities stay zero) and the code one past the classes, which the core decodes to the label (core/outlier_label_decode.mojo); only a fit on class codes, which has no labels to decode through, refuses it.",
           "kind_texts": ["", "", "", "", ""],
           "stage": "fit_data",
           "value": "int|str|array|None",
@@ -922,9 +917,9 @@
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:labels[n]"], "output": "self"},
         {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]?"], "output": "I32[n]", "role": "class_codes", "note": "lane doors-meta P5: X None (not given) predicts the training rows, each row left out of its own neighbours, as the deleted door (e8b04101e1^ bindings/radius_estimators_door.mojo:483 `_rn_classify`, skip = source is None; scikit-learn RadiusNeighborsClassifier.predict(X=None)); sized by the fitted rows (cluster/neighbors_member.mojo OUTPUTS, core/member_host_door.mojo `member_host_outputs_sized`)"},
         {"name": "predict_proba", "op": "PREDICT_PROBA", "inputs": ["X:F32[n,d]?"], "output": "F32[n,c]", "split_by_attribute": "n_classes_per_output_", "note": "lane doors-meta P5: X None (not given) answers the training rows, each row left out of its own neighbours (the deleted door's `_rn_classify`, e8b04101e1^ bindings/radius_estimators_door.mojo:483). lane labels-2d / adapter-split-key (audit): a fit on rows x outputs labels answers every output's classes in turn, cut by every adapter into one (n, k_j) array per output, k_j the values of n_classes_per_output_; one output (n_classes_per_output_ is None): the (n, c) array"},
-        {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]", "y:labels[n]", "sample_weight:F32[n]?"], "output": "F64", "score": "accuracy", "note": "lane M-NBR: composed by the core over the member form's radius vote (cluster/neighbors_member.mojo `_member_radius_vote`; the member publishes no MEMBER_OP_SCORE): accuracy, bindings/mojolearn/neighbors.py:1458"},
+        {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]", "y:labels[n]", "sample_weight:F32[n]?"], "output": "F64", "score": "accuracy", "note": "lane M-NBR: composed by the core over the member form's radius vote (cluster/neighbors_member.mojo `_member_radius_vote`; the member publishes no MEMBER_OP_SCORE): accuracy, old mojolearn.neighbors"},
         {"name": "radius_neighbors", "op": "PREDICT", "query": 8, "inputs": ["X:F32[n,d]?"], "python_positional": ["radius", "return_distance", "sort_results"],
-         "note": "lane M-NBR: the member form's radius query (cluster/neighbors_member.mojo `_member_radius`): a RESULT (CSR); X None (not given) queries the training rows, each row left out of its own neighbors (bindings/radius_estimators_door.mojo `_rn_neighbors`)",
+         "note": "lane M-NBR: the member form's radius query (cluster/neighbors_member.mojo `_member_radius`): a RESULT (CSR); X None (not given) queries the training rows, each row left out of its own neighbors (old door radius_estimators_door `_rn_neighbors`)",
          "outputs": [
            {"name": "indptr", "kind": "data", "dtype": "I32", "block": "FAMILY+6", "doc": "Row starts: query i's neighbors are entries indptr[i] to indptr[i + 1] of indices and distances (n_queries + 1 values)."},
            {"name": "indices", "kind": "data", "dtype": "I64", "block": "FAMILY+7", "positions": true, "doc": "Training row indices, row after row."},
@@ -936,7 +931,7 @@
            {"name": "sort_results", "type": "truthy", "default": false, "pack": {"option": 2}, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "bool", "doc": "Sort each row by increasing distance (ties by the lower index)."}
          ]},
         {"name": "radius_neighbors_graph", "op": "PREDICT", "query": 9, "inputs": ["X:F32[n,d]?"], "python_positional": ["radius", "mode", "sort_results"],
-         "note": "lane M-NBR: the member form's radius graph (cluster/neighbors_member.mojo `_member_radius`): a RESULT, the CSR arrays of Python's graph record (bindings/radius_estimators_door.mojo `_rn_graph`), shape (n_queries, n_samples_fit_)",
+         "note": "lane M-NBR: the member form's radius graph (cluster/neighbors_member.mojo `_member_radius`): a RESULT, the CSR arrays of Python's graph record (old door radius_estimators_door `_rn_graph`), shape (n_queries, n_samples_fit_)",
          "outputs": [
            {"name": "indptr", "kind": "data", "dtype": "I32", "block": "FAMILY+6", "doc": "Row starts of the CSR graph (n_queries + 1 values)."},
            {"name": "indices", "kind": "data", "dtype": "I32", "block": "FAMILY+7", "doc": "Column (training row) indices of the stored entries."},
@@ -954,9 +949,9 @@
         {"name": "_fit_X", "block": "FAMILY", "shape": "[n,d]", "dtype": "F32", "note": "rt4r2-walk (2026-12-08): cluster/neighbors_member.mojo NEIGHBORS_BLOCK_POINTS, the fitted rows predict searches (:2163); a fingerprint fit answers its fingerprint words by name; hashed by digest_ (before: only the row count)", "doc": "The fitted rows (scikit-learn's private _fit_X)."},
         {"name": "_y", "block": "FAMILY+1", "shape": "[o,n]", "dtype": "F32", "dtype_from_block": true, "note": "rt4r2-walk (2026-12-08): NEIGHBORS_BLOCK_TARGETS, the fitted targets predict votes / averages over (:1653, :1659): float32 values of a regressor, int32 class codes of a classifier (the block's own dtype), one row per output; hashed by digest_", "doc": "The fitted targets, one row per output (class codes for a classifier)."},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen at `fit`."},
-        {"name": "effective_metric_", "block": "FAMILY+10", "shape": "scalar", "dtype": "text", "spelling_of": "metric", "text_codes": ["euclidean", "l2", "cityblock", "l1", "manhattan", "taxicab", "chebyshev", "linf", "minkowski"], "note": "lane AUDIT-P3-M-NBR: the member's text code (cluster/neighbors_member.mojo NEIGHBORS_BLOCK_EFFECTIVE_METRIC, `_effective_metric_code`): the metric's spelling, or 'manhattan' / 'euclidean' for minkowski / lp at p = 1 / 2, else 'minkowski' (bindings/radius_estimators_door.mojo `_effective_metric`). The spelling is shown in lower case (the schema folds the metric's case: 'L2' reads 'l2', where Python keeps 'L2').", "doc": "The metric the search uses."},
-        {"name": "effective_metric_params_", "block": "FAMILY+20", "container": "mapping", "item_keys": ["p"], "item_types_of": {"p": "p"}, "shape": "[k]", "dtype": "F64", "note": "lane lack-b3: cluster/neighbors_member.mojo NEIGHBORS_BLOCK_METRIC_PARAMS: Python's dict as its values in dict_keys order, one word per key present (1 x 1 [p] for minkowski / lp at any p but 1 and 2; 0 x 0 the empty dict: bindings/radius_estimators_door.mojo `_effective_metric`). WIRING (lane lack-b3 W-DICT): the attribute key dict_keys (manifest); a template answers dict(zip(dict_keys, values)) (Python keeps p as given; leftovers3: \"dict_types_of\" {\"p\": \"p\"} gives the value the type the instance's p parameter has, so an int p reads back as an int, a float p as a float)", "doc": "The metric's extra parameters."},
-        {"name": "outputs_2d_", "block": "FAMILY+22", "at": 0, "as": "BOOL", "shape": "scalar", "dtype": "F64", "note": "lane lack-b3: cluster/neighbors_member.mojo NEIGHBORS_BLOCK_OUTPUTS_2D, the fitted y's column count > 1: Python's value is `len(y.shape) == 2 and y.shape[1] != 1` (bindings/neighbors_knn_native_door.mojo:1232), False for a one-column y whatever its rank, so a C y of rows x columns decides it exactly", "doc": "Whether `y` was 2-D at `fit`."},
+        {"name": "effective_metric_", "block": "FAMILY+10", "shape": "scalar", "dtype": "text", "spelling_of": "metric", "text_codes": ["euclidean", "l2", "cityblock", "l1", "manhattan", "taxicab", "chebyshev", "linf", "minkowski"], "note": "lane AUDIT-P3-M-NBR: the member's text code (cluster/neighbors_member.mojo NEIGHBORS_BLOCK_EFFECTIVE_METRIC, `_effective_metric_code`): the metric's spelling, or 'manhattan' / 'euclidean' for minkowski / lp at p = 1 / 2, else 'minkowski' (old door radius_estimators_door `_effective_metric`). The spelling is shown in lower case (the schema folds the metric's case: 'L2' reads 'l2', where Python keeps 'L2').", "doc": "The metric the search uses."},
+        {"name": "effective_metric_params_", "block": "FAMILY+20", "container": "mapping", "item_keys": ["p"], "item_types_of": {"p": "p"}, "shape": "[k]", "dtype": "F64", "note": "lane lack-b3: cluster/neighbors_member.mojo NEIGHBORS_BLOCK_METRIC_PARAMS: Python's dict as its values in dict_keys order, one word per key present (1 x 1 [p] for minkowski / lp at any p but 1 and 2; 0 x 0 the empty dict: old door radius_estimators_door `_effective_metric`). WIRING (lane lack-b3 W-DICT): the attribute key dict_keys (manifest); a template answers dict(zip(dict_keys, values)) (Python keeps p as given; leftovers3: \"dict_types_of\" {\"p\": \"p\"} gives the value the type the instance's p parameter has, so an int p reads back as an int, a float p as a float)", "doc": "The metric's extra parameters."},
+        {"name": "outputs_2d_", "block": "FAMILY+22", "at": 0, "as": "BOOL", "shape": "scalar", "dtype": "F64", "note": "lane lack-b3: cluster/neighbors_member.mojo NEIGHBORS_BLOCK_OUTPUTS_2D, the fitted y's column count > 1: Python's value is `len(y.shape) == 2 and y.shape[1] != 1` (old door neighbors_knn_native_door), False for a one-column y whatever its rank, so a C y of rows x columns decides it exactly", "doc": "Whether `y` was 2-D at `fit`."},
         {"name": "n_classes_per_output_", "block": "FAMILY+24", "shape": "[o]", "dtype": "I64", "note": "audit adapter-split-key: cluster/neighbors_member.mojo NEIGHBORS_BLOCK_CLASSES_PER_OUTPUT, each output's class count (the differences of class_off: predict_proba's columns per output), int64 1 x outputs; Python's None (MEMBER_NONE) for a one-output fit. The count predict_proba's split_by_attribute cuts by, as MultiOutputClassifier's attribute of the same name", "doc": "The number of classes of each output column of a fit on a 2-D `y` (None for a 1-D `y`)."},
         {"name": "outlier_label_", "block": "FAMILY+21", "codes_as_labels": true, "shape": "[o]", "dtype": "labels", "note": "lane lack-b3: cluster/neighbors_member.mojo NEIGHBORS_BLOCK_OUTLIER_LABEL: each output's outlier class code ('most_frequent': `_radius_tables`, the class with the most training rows), shown as the label in y's own type through the record's classes, as classes_ (codes_as_labels); 0 x 0 when no outlier rule is set: Python's None (WIRING lane lack-b3 W-NONE: an empty codes_as_labels block reads as None). A given label is refused by the schema on the C path (outlier_label's own c_refuse), so every code is a training class", "doc": "The label given to a query with no neighbor, per output (None when no outlier rule is set)."}
       ]
@@ -965,7 +960,6 @@
       "name": "RadiusNeighborsRegressor",
       "kind": 5,
       "role": "regressor",
-      "python": "bindings/mojolearn/neighbors.py",
       "doc": "Regressor that averages the targets of the training points within a radius.",
       "signature": ["radius", "*", "weights", "algorithm", "leaf_size", "p", "metric", "metric_params", "n_jobs", "device"],
       "init_from": "_RadiusEstimatorBase",
@@ -1120,9 +1114,9 @@
       "methods": [
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:F32[n,t]"], "output": "self"},
         {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]?"], "output": "F32[n,t]", "note": "lane doors-meta P5: X None (not given) predicts the training rows, each row left out of its own neighbours, as the deleted door (e8b04101e1^ bindings/radius_estimators_door.mojo `_rn_regress`; scikit-learn RadiusNeighborsRegressor.predict(X=None)); sized by the fitted rows"},
-        {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]", "y:F32[n,t]", "sample_weight:F32[n]?"], "output": "F64", "score": "r2_weighted", "note": "lane M-NBR: composed by the core over the member form's radius average (cluster/neighbors_member.mojo `_member_radius_vote`; the member publishes no MEMBER_OP_SCORE): R^2, bindings/mojolearn/neighbors.py:1585"},
+        {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]", "y:F32[n,t]", "sample_weight:F32[n]?"], "output": "F64", "score": "r2_weighted", "note": "lane M-NBR: composed by the core over the member form's radius average (cluster/neighbors_member.mojo `_member_radius_vote`; the member publishes no MEMBER_OP_SCORE): R^2, old mojolearn.neighbors"},
         {"name": "radius_neighbors", "op": "PREDICT", "query": 8, "inputs": ["X:F32[n,d]?"], "python_positional": ["radius", "return_distance", "sort_results"],
-         "note": "lane M-NBR: the member form's radius query (cluster/neighbors_member.mojo `_member_radius`): a RESULT (CSR); X None (not given) queries the training rows, each row left out of its own neighbors (bindings/radius_estimators_door.mojo `_rn_neighbors`)",
+         "note": "lane M-NBR: the member form's radius query (cluster/neighbors_member.mojo `_member_radius`): a RESULT (CSR); X None (not given) queries the training rows, each row left out of its own neighbors (old door radius_estimators_door `_rn_neighbors`)",
          "outputs": [
            {"name": "indptr", "kind": "data", "dtype": "I32", "block": "FAMILY+6", "doc": "Row starts: query i's neighbors are entries indptr[i] to indptr[i + 1] of indices and distances (n_queries + 1 values)."},
            {"name": "indices", "kind": "data", "dtype": "I64", "block": "FAMILY+7", "positions": true, "doc": "Training row indices, row after row."},
@@ -1134,7 +1128,7 @@
            {"name": "sort_results", "type": "truthy", "default": false, "pack": {"option": 2}, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "bool", "doc": "Sort each row by increasing distance (ties by the lower index)."}
          ]},
         {"name": "radius_neighbors_graph", "op": "PREDICT", "query": 9, "inputs": ["X:F32[n,d]?"], "python_positional": ["radius", "mode", "sort_results"],
-         "note": "lane M-NBR: the member form's radius graph (cluster/neighbors_member.mojo `_member_radius`): a RESULT, the CSR arrays of Python's graph record (bindings/radius_estimators_door.mojo `_rn_graph`), shape (n_queries, n_samples_fit_)",
+         "note": "lane M-NBR: the member form's radius graph (cluster/neighbors_member.mojo `_member_radius`): a RESULT, the CSR arrays of Python's graph record (old door radius_estimators_door `_rn_graph`), shape (n_queries, n_samples_fit_)",
          "outputs": [
            {"name": "indptr", "kind": "data", "dtype": "I32", "block": "FAMILY+6", "doc": "Row starts of the CSR graph (n_queries + 1 values)."},
            {"name": "indices", "kind": "data", "dtype": "I32", "block": "FAMILY+7", "doc": "Column (training row) indices of the stored entries."},
@@ -1151,16 +1145,15 @@
         {"name": "_fit_X", "block": "FAMILY", "shape": "[n,d]", "dtype": "F32", "note": "rt4r2-walk (2026-12-08): cluster/neighbors_member.mojo NEIGHBORS_BLOCK_POINTS, the fitted rows predict searches (:2163); a fingerprint fit answers its fingerprint words by name; hashed by digest_ (before: only the row count)", "doc": "The fitted rows (scikit-learn's private _fit_X)."},
         {"name": "_y", "block": "FAMILY+1", "shape": "[o,n]", "dtype": "F32", "dtype_from_block": true, "note": "rt4r2-walk (2026-12-08): NEIGHBORS_BLOCK_TARGETS, the fitted targets predict votes / averages over (:1653, :1659): float32 values of a regressor, int32 class codes of a classifier (the block's own dtype), one row per output; hashed by digest_", "doc": "The fitted targets, one row per output (class codes for a classifier)."},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen at `fit`."},
-        {"name": "effective_metric_", "block": "FAMILY+10", "shape": "scalar", "dtype": "text", "spelling_of": "metric", "text_codes": ["euclidean", "l2", "cityblock", "l1", "manhattan", "taxicab", "chebyshev", "linf", "minkowski"], "note": "lane AUDIT-P3-M-NBR: the member's text code (cluster/neighbors_member.mojo NEIGHBORS_BLOCK_EFFECTIVE_METRIC, `_effective_metric_code`): the metric's spelling, or 'manhattan' / 'euclidean' for minkowski / lp at p = 1 / 2, else 'minkowski' (bindings/radius_estimators_door.mojo `_effective_metric`). The spelling is shown in lower case (the schema folds the metric's case: 'L2' reads 'l2', where Python keeps 'L2').", "doc": "The metric the search uses."},
-        {"name": "effective_metric_params_", "block": "FAMILY+20", "container": "mapping", "item_keys": ["p"], "item_types_of": {"p": "p"}, "shape": "[k]", "dtype": "F64", "note": "lane lack-b3: cluster/neighbors_member.mojo NEIGHBORS_BLOCK_METRIC_PARAMS: Python's dict as its values in dict_keys order, one word per key present (1 x 1 [p] for minkowski / lp at any p but 1 and 2; 0 x 0 the empty dict: bindings/radius_estimators_door.mojo `_effective_metric`). WIRING (lane lack-b3 W-DICT): the attribute key dict_keys (manifest); a template answers dict(zip(dict_keys, values)) (Python keeps p as given; leftovers3: \"dict_types_of\" {\"p\": \"p\"} gives the value the type the instance's p parameter has, so an int p reads back as an int, a float p as a float)", "doc": "The metric's extra parameters."},
-        {"name": "outputs_2d_", "block": "FAMILY+22", "at": 0, "as": "BOOL", "shape": "scalar", "dtype": "F64", "note": "lane lack-b3: cluster/neighbors_member.mojo NEIGHBORS_BLOCK_OUTPUTS_2D, the fitted y's column count > 1: Python's value is `len(y.shape) == 2 and y.shape[1] != 1` (bindings/neighbors_knn_native_door.mojo:1232), False for a one-column y whatever its rank, so a C y of rows x columns decides it exactly", "doc": "Whether `y` was 2-D at `fit`."}
+        {"name": "effective_metric_", "block": "FAMILY+10", "shape": "scalar", "dtype": "text", "spelling_of": "metric", "text_codes": ["euclidean", "l2", "cityblock", "l1", "manhattan", "taxicab", "chebyshev", "linf", "minkowski"], "note": "lane AUDIT-P3-M-NBR: the member's text code (cluster/neighbors_member.mojo NEIGHBORS_BLOCK_EFFECTIVE_METRIC, `_effective_metric_code`): the metric's spelling, or 'manhattan' / 'euclidean' for minkowski / lp at p = 1 / 2, else 'minkowski' (old door radius_estimators_door `_effective_metric`). The spelling is shown in lower case (the schema folds the metric's case: 'L2' reads 'l2', where Python keeps 'L2').", "doc": "The metric the search uses."},
+        {"name": "effective_metric_params_", "block": "FAMILY+20", "container": "mapping", "item_keys": ["p"], "item_types_of": {"p": "p"}, "shape": "[k]", "dtype": "F64", "note": "lane lack-b3: cluster/neighbors_member.mojo NEIGHBORS_BLOCK_METRIC_PARAMS: Python's dict as its values in dict_keys order, one word per key present (1 x 1 [p] for minkowski / lp at any p but 1 and 2; 0 x 0 the empty dict: old door radius_estimators_door `_effective_metric`). WIRING (lane lack-b3 W-DICT): the attribute key dict_keys (manifest); a template answers dict(zip(dict_keys, values)) (Python keeps p as given; leftovers3: \"dict_types_of\" {\"p\": \"p\"} gives the value the type the instance's p parameter has, so an int p reads back as an int, a float p as a float)", "doc": "The metric's extra parameters."},
+        {"name": "outputs_2d_", "block": "FAMILY+22", "at": 0, "as": "BOOL", "shape": "scalar", "dtype": "F64", "note": "lane lack-b3: cluster/neighbors_member.mojo NEIGHBORS_BLOCK_OUTPUTS_2D, the fitted y's column count > 1: Python's value is `len(y.shape) == 2 and y.shape[1] != 1` (old door neighbors_knn_native_door), False for a one-column y whatever its rank, so a C y of rows x columns decides it exactly", "doc": "Whether `y` was 2-D at `fit`."}
       ]
     },
     {
       "name": "IVFIndex",
       "kind": 6,
       "role": "transformer",
-      "python": "bindings/mojolearn/_ivf_impl.py",
       "doc": "Approximate nearest-neighbor index with inverted lists (IVF-Flat).",
       "signature": ["n_lists", "n_probes", "n_neighbors", "kmeans_n_iters", "metric", "random_state", "*", "device"],
       "devices": ["gpu"],
@@ -1300,7 +1293,7 @@
            {"name": "indices", "dtype": "I32", "shape": "[n,k]", "positions": true, "doc": "Original row ids of the neighbors (-1 in a padded slot)."}
          ],
          "arrays": [
-           {"name": "filter", "role": "input", "dtypes": ["U8"], "rank": [1, 8], "optional": true, "note": "parity-main G07: origin/main's search(queries, filter=None) (python/mojolearn/_ivf_impl.py:235); one byte per indexed row (a bool array's bytes); the member refuses another dtype, rank or length in origin/main's words and order (cluster/neighbors_member.mojo `_ivf_search_flags`, bindings/neighbor_query_native_door.mojo:291-329 `_ivf_filter`) and widens it once per filtered search into the search's int32 keep mask (cluster/ann_member_form.mojo `ivf_member_search`). Was refuse_unless_default (no C form), as ann.json's search before parity-main G05.", "doc": "One flag per indexed row; a row flagged False is never scored."}
+           {"name": "filter", "role": "input", "dtypes": ["U8"], "rank": [1, 8], "optional": true, "note": "parity-main G07: origin/main's search(queries, filter=None) (python/mojolearn/_ivf_impl.py:235); one byte per indexed row (a bool array's bytes); the member refuses another dtype, rank or length in origin/main's words and order (cluster/neighbors_member.mojo `_ivf_search_flags`, old door neighbor_query_native_door `_ivf_filter`) and widens it once per filtered search into the search's int32 keep mask (cluster/ann_member_form.mojo `ivf_member_search`). Was refuse_unless_default (no C form), as ann.json's search before parity-main G05.", "doc": "One flag per indexed row; a row flagged False is never scored."}
          ]},
         {"name": "extend", "op": "PARTIAL_FIT", "inputs": ["X:F32[n,d]"], "output": "self", "note": "lane M-NBR: the member form's extend (cluster/ann_member_form.mojo `ivf_member_extend`), the C library's partial fit of the index: each new row joins its nearest list, the centres do not move"}
       ],

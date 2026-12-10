@@ -107,7 +107,7 @@ from core.labels_native_host import LabelsHostKernels
 from core.labels_prepare import labels_prepare_targets
 from x_prep.code_counts import codes_first_small_group_of
 from x_prep.prep_encode_prog_run import EncProgram, enc_input
-from x_prep.x_prep_native_owner_run import xprep_r3
+from core.env_switches import xprep_r3  # audit layer-ens: moved from x_prep/x_prep_native_owner_run.mojo
 from x_prep.prep_select_run import mi_check_neighbors, mi_check_shape, mi_mask_of_indices, mi_columns
 from x_prep.prep_rankdata_run import rankdata_stages, RD_PROPAGATE, RD_OMIT, RD_RAISE
 from x_prep.prep_scprep_run import SpInput

@@ -10,7 +10,6 @@
       "kind": 0,
       "role": "classifier",
       "y_outputs": true,
-      "python": "bindings/mojolearn/randomforest.py",
       "added_at_import": ["numeric_mode"],
       "doc": "Random forest classifier with cuML's defaults.",
       "signature": [
@@ -124,7 +123,7 @@
           "enum_text": "ValueError: numeric_mode must be fast, identical or None",
           "stage": "fit_xy",
           "value": "str|None",
-          "note": "parity-main G17: origin/main's `_forest_estimator` appended numeric_mode=None keyword-only after inference_engine (python/mojolearn/_forest_protocol.py:33-34) and checked it first at fit (origin/main bindings/trees_public_forest_door.mojo:228 `_check_mode`, called first by `forest_refresh` :476); the C form had dropped it (audit-a3-python-RESULT.md:27 lists it as lacking). Same form as extra_trees.json's (mode_word 8).",
+          "note": "parity-main G17: origin/main's `_forest_estimator` appended numeric_mode=None keyword-only after inference_engine (python/mojolearn/_forest_protocol.py:33-34) and checked it first at fit (origin/main old door trees_public_forest_door `_check_mode`, called first by `forest_refresh` :476); the C form had dropped it (audit-a3-python-RESULT.md:27 lists it as lacking). Same form as extra_trees.json's (mode_word 8).",
           "doc": "Numeric mode for this estimator; None uses the package default."
         },
         {
@@ -674,11 +673,11 @@
           ],
           "output": "F64",
           "score": "member_or_accuracy",
-          "note": "lane lack-a: Python's score(X, y, sample_weight=None) (scikit-learn's ClassifierMixin.score, bindings/mojolearn/_forest_protocol.py): without sample_weight the member's own SCORE (ensemble/forest_member_run.mojo _score, its resident fold path), with it the core's PREDICT then weighted accuracy (core/member_host_door.mojo _score_composed): the member publishes no weighted score"
+          "note": "lane lack-a: Python's score(X, y, sample_weight=None) (scikit-learn's ClassifierMixin.score, old mojolearn._forest_protocol): without sample_weight the member's own SCORE (ensemble/forest_member_run.mojo _score, its resident fold path), with it the core's PREDICT then weighted accuracy (core/member_host_door.mojo _score_composed): the member publishes no weighted score"
         },
-        {"name": "apply", "op": "PREDICT", "query": 76, "inputs": ["X:F32[n,d]"], "output": "I32[n,t]", "positions": true,"note": "lane M-TREES: leaf ids, rows x trees: ensemble/forest_member_run.mojo FM_QUERY_APPLY (MEMBER_BLOCK_FAMILY + 12), the door's `forest_auxiliary` body (XT_FOREST_AUXILIARY over the x_trees glue entry the route names third: the Forest route row's third is a SHARED NEED of lane M-TREES for W1); bindings/mojolearn/_forest_protocol.py `apply`"},
-        {"name": "staged_predict", "op": "PREDICT", "query": 77, "staged_by": {"param": "n_estimators"}, "inputs": ["X:F32[n,d]"], "outputs": [{"name": "staged", "dtype": "F32", "shape": "[n,t*o]", "doc": "The mean of the first k trees' raw outputs for every k, rows x (trees x outputs): Python's (rows, trees, outputs) array in the same order."}], "note": "lane M-TREES: FM_QUERY_STAGED (MEMBER_BLOCK_FAMILY + 13); bindings/mojolearn/_forest_protocol.py `staged_predict`"},
-        {"name": "predict_with_leaves", "op": "PREDICT", "query": 78, "inputs": ["X:F32[n,d]"], "outputs": [{"name": "prediction", "dtype": "F32", "shape": "[n,o]", "doc": "Ordered raw mean scores (undecoded class votes)."}, {"name": "leaves", "dtype": "I32", "shape": "[n,t]", "positions": true, "doc": "Leaf ids, rows x trees."}], "note": "lane M-TREES: FM_QUERY_WITH_LEAVES (MEMBER_BLOCK_FAMILY + 14): the prediction into the call's dst, the leaf ids into the member's call.y (the second output); bindings/mojolearn/_forest_protocol.py `predict_with_leaves`"}
+        {"name": "apply", "op": "PREDICT", "query": 76, "inputs": ["X:F32[n,d]"], "output": "I32[n,t]", "positions": true,"note": "lane M-TREES: leaf ids, rows x trees: ensemble/forest_member_run.mojo FM_QUERY_APPLY (MEMBER_BLOCK_FAMILY + 12), the door's `forest_auxiliary` body (XT_FOREST_AUXILIARY over the x_trees glue entry the route names third: the Forest route row's third is a SHARED NEED of lane M-TREES for W1); old mojolearn._forest_protocol `apply`"},
+        {"name": "staged_predict", "op": "PREDICT", "query": 77, "staged_by": {"param": "n_estimators"}, "inputs": ["X:F32[n,d]"], "outputs": [{"name": "staged", "dtype": "F32", "shape": "[n,t*o]", "doc": "The mean of the first k trees' raw outputs for every k, rows x (trees x outputs): Python's (rows, trees, outputs) array in the same order."}], "note": "lane M-TREES: FM_QUERY_STAGED (MEMBER_BLOCK_FAMILY + 13); old mojolearn._forest_protocol `staged_predict`"},
+        {"name": "predict_with_leaves", "op": "PREDICT", "query": 78, "inputs": ["X:F32[n,d]"], "outputs": [{"name": "prediction", "dtype": "F32", "shape": "[n,o]", "doc": "Ordered raw mean scores (undecoded class votes)."}, {"name": "leaves", "dtype": "I32", "shape": "[n,t]", "positions": true, "doc": "Leaf ids, rows x trees."}], "note": "lane M-TREES: FM_QUERY_WITH_LEAVES (MEMBER_BLOCK_FAMILY + 14): the prediction into the call's dst, the leaf ids into the member's call.y (the second output); old mojolearn._forest_protocol `predict_with_leaves`"}
       ],
       "attributes": [
         {"name": "_offsets", "block": "FAMILY", "shape": "[t]", "dtype": "I32", "note": "lane rt4r2-trees: the forest's model array 0 (ensemble/forest_member_run.mojo `_export`, a view of the slot's words, no copy), the save's `offsets` and origin/main's `_offsets`; a fitted attribute so the core's digest (core/member_digest.mojo) hashes the trees, as origin/main's digest_ hashed the five arrays (python/mojolearn/_digest_fields.py `forest_steps`)", "doc": "Each tree's first node (trees + 1 values, int32)."},
@@ -686,7 +685,7 @@
         {"name": "_quesval", "block": "FAMILY+2", "shape": "[m]", "dtype": "F32", "note": "lane rt4r2-trees: model array 2, as _offsets", "doc": "Each node's split threshold (float32)."},
         {"name": "_left_child", "block": "FAMILY+3", "shape": "[m]", "dtype": "I32", "note": "lane rt4r2-trees: model array 3, as _offsets", "doc": "Each node's left child (int32; a leaf has none)."},
         {"name": "_leaves", "block": "FAMILY+4", "shape": "[m,o]", "dtype": "F32", "note": "lane rt4r2-trees: model array 4, as _offsets", "doc": "Each node's leaf values, nodes x outputs (float32)."},
-        {"name": "fit_loop_", "container": "tuple", "item_types": ["int", "float"], "block": "FAMILY+10", "shape": "[2]", "dtype": "F64", "note": "lane M-TREES: ensemble/forest_member_run.mojo FM_BLOCK_FIT_LOOP_MS (every C fit records its loop: the schema's fit flag), the Python door's tuple (bindings/forest_fit_loop_pack.mojo)", "doc": "The number of trees the last fit's loop built and the time in milliseconds the loop took."},
+        {"name": "fit_loop_", "container": "tuple", "item_types": ["int", "float"], "block": "FAMILY+10", "shape": "[2]", "dtype": "F64", "note": "lane M-TREES: ensemble/forest_member_run.mojo FM_BLOCK_FIT_LOOP_MS (every C fit records its loop: the schema's fit flag), the Python door's tuple (old door forest_fit_loop_pack)", "doc": "The number of trees the last fit's loop built and the time in milliseconds the loop took."},
         {"name": "inference_engine_", "block": "FAMILY+11", "shape": "scalar", "dtype": "text", "text_codes": ["sequential", "parallel_groves"], "note": "lane M-TREES: ensemble/forest_member_run.mojo FM_BLOCK_ENGINE (NEW word 9)", "doc": "The engine predict runs: 'sequential' or 'parallel_groves'."},
         {
           "name": "n_features_in_",
@@ -741,7 +740,6 @@
       "conformance_construct": {"n_estimators": 4},
       "kind": 1,
       "role": "regressor",
-      "python": "bindings/mojolearn/randomforest.py",
       "added_at_import": ["numeric_mode"],
       "doc": "Random forest regressor with cuML's defaults.",
       "signature": [
@@ -854,7 +852,7 @@
           "enum_text": "ValueError: numeric_mode must be fast, identical or None",
           "stage": "fit_xy",
           "value": "str|None",
-          "note": "parity-main G17: origin/main's `_forest_estimator` appended numeric_mode=None keyword-only after inference_engine (python/mojolearn/_forest_protocol.py:33-34) and checked it first at fit (origin/main bindings/trees_public_forest_door.mojo:228 `_check_mode`, called first by `forest_refresh` :476); the C form had dropped it (audit-a3-python-RESULT.md:27 lists it as lacking). Same form as extra_trees.json's (mode_word 8).",
+          "note": "parity-main G17: origin/main's `_forest_estimator` appended numeric_mode=None keyword-only after inference_engine (python/mojolearn/_forest_protocol.py:33-34) and checked it first at fit (origin/main old door trees_public_forest_door `_check_mode`, called first by `forest_refresh` :476); the C form had dropped it (audit-a3-python-RESULT.md:27 lists it as lacking). Same form as extra_trees.json's (mode_word 8).",
           "doc": "Numeric mode for this estimator; None uses the package default."
         },
         {
@@ -1372,11 +1370,11 @@
           ],
           "output": "F64",
           "score": "r2_weighted",
-          "note": "lane CFIX-2: Python's score (bindings/mojolearn/_forest_protocol.py ForestProtocol.score -> bindings/trees_public_score_door.mojo `trees_r2`: MR_R2 / MR_R2_WEIGHTED of the R^2 table, `_r2_value` / `_r2_weighted_value`), which core's r2_weighted runs for one target; the member publishes no regressor SCORE"
+          "note": "lane CFIX-2: Python's score (old mojolearn._forest_protocol ForestProtocol.score -> old door trees_public_score_door `trees_r2`: MR_R2 / MR_R2_WEIGHTED of the R^2 table, `_r2_value` / `_r2_weighted_value`), which core's r2_weighted runs for one target; the member publishes no regressor SCORE"
         },
-        {"name": "apply", "op": "PREDICT", "query": 76, "inputs": ["X:F32[n,d]"], "output": "I32[n,t]", "positions": true,"note": "lane M-TREES: leaf ids, rows x trees: ensemble/forest_member_run.mojo FM_QUERY_APPLY (MEMBER_BLOCK_FAMILY + 12), the door's `forest_auxiliary` body (XT_FOREST_AUXILIARY over the x_trees glue entry the route names third: the Forest route row's third is a SHARED NEED of lane M-TREES for W1); bindings/mojolearn/_forest_protocol.py `apply`"},
-        {"name": "staged_predict", "op": "PREDICT", "query": 77, "staged_by": {"param": "n_estimators"}, "inputs": ["X:F32[n,d]"], "outputs": [{"name": "staged", "dtype": "F32", "shape": "[n,t*o]", "doc": "The mean of the first k trees' raw outputs for every k, rows x (trees x outputs): Python's (rows, trees, outputs) array in the same order."}], "note": "lane M-TREES: FM_QUERY_STAGED (MEMBER_BLOCK_FAMILY + 13); bindings/mojolearn/_forest_protocol.py `staged_predict`"},
-        {"name": "predict_with_leaves", "op": "PREDICT", "query": 78, "inputs": ["X:F32[n,d]"], "outputs": [{"name": "prediction", "dtype": "F32", "shape": "[n,o]", "doc": "Ordered raw mean scores."}, {"name": "leaves", "dtype": "I32", "shape": "[n,t]", "positions": true, "doc": "Leaf ids, rows x trees."}], "note": "lane M-TREES: FM_QUERY_WITH_LEAVES (MEMBER_BLOCK_FAMILY + 14): the prediction into the call's dst, the leaf ids into the member's call.y (the second output); bindings/mojolearn/_forest_protocol.py `predict_with_leaves`"}
+        {"name": "apply", "op": "PREDICT", "query": 76, "inputs": ["X:F32[n,d]"], "output": "I32[n,t]", "positions": true,"note": "lane M-TREES: leaf ids, rows x trees: ensemble/forest_member_run.mojo FM_QUERY_APPLY (MEMBER_BLOCK_FAMILY + 12), the door's `forest_auxiliary` body (XT_FOREST_AUXILIARY over the x_trees glue entry the route names third: the Forest route row's third is a SHARED NEED of lane M-TREES for W1); old mojolearn._forest_protocol `apply`"},
+        {"name": "staged_predict", "op": "PREDICT", "query": 77, "staged_by": {"param": "n_estimators"}, "inputs": ["X:F32[n,d]"], "outputs": [{"name": "staged", "dtype": "F32", "shape": "[n,t*o]", "doc": "The mean of the first k trees' raw outputs for every k, rows x (trees x outputs): Python's (rows, trees, outputs) array in the same order."}], "note": "lane M-TREES: FM_QUERY_STAGED (MEMBER_BLOCK_FAMILY + 13); old mojolearn._forest_protocol `staged_predict`"},
+        {"name": "predict_with_leaves", "op": "PREDICT", "query": 78, "inputs": ["X:F32[n,d]"], "outputs": [{"name": "prediction", "dtype": "F32", "shape": "[n,o]", "doc": "Ordered raw mean scores."}, {"name": "leaves", "dtype": "I32", "shape": "[n,t]", "positions": true, "doc": "Leaf ids, rows x trees."}], "note": "lane M-TREES: FM_QUERY_WITH_LEAVES (MEMBER_BLOCK_FAMILY + 14): the prediction into the call's dst, the leaf ids into the member's call.y (the second output); old mojolearn._forest_protocol `predict_with_leaves`"}
       ],
       "attributes": [
         {"name": "_offsets", "block": "FAMILY", "shape": "[t]", "dtype": "I32", "note": "lane rt4r2-trees: the forest's model array 0 (ensemble/forest_member_run.mojo `_export`, a view of the slot's words, no copy), the save's `offsets` and origin/main's `_offsets`; a fitted attribute so the core's digest (core/member_digest.mojo) hashes the trees, as origin/main's digest_ hashed the five arrays (python/mojolearn/_digest_fields.py `forest_steps`)", "doc": "Each tree's first node (trees + 1 values, int32)."},
@@ -1384,7 +1382,7 @@
         {"name": "_quesval", "block": "FAMILY+2", "shape": "[m]", "dtype": "F32", "note": "lane rt4r2-trees: model array 2, as _offsets", "doc": "Each node's split threshold (float32)."},
         {"name": "_left_child", "block": "FAMILY+3", "shape": "[m]", "dtype": "I32", "note": "lane rt4r2-trees: model array 3, as _offsets", "doc": "Each node's left child (int32; a leaf has none)."},
         {"name": "_leaves", "block": "FAMILY+4", "shape": "[m,o]", "dtype": "F32", "note": "lane rt4r2-trees: model array 4, as _offsets", "doc": "Each node's leaf values, nodes x outputs (float32)."},
-        {"name": "fit_loop_", "container": "tuple", "item_types": ["int", "float"], "block": "FAMILY+10", "shape": "[2]", "dtype": "F64", "note": "lane M-TREES: ensemble/forest_member_run.mojo FM_BLOCK_FIT_LOOP_MS (every C fit records its loop: the schema's fit flag), the Python door's tuple (bindings/forest_fit_loop_pack.mojo)", "doc": "The number of trees the last fit's loop built and the time in milliseconds the loop took."},
+        {"name": "fit_loop_", "container": "tuple", "item_types": ["int", "float"], "block": "FAMILY+10", "shape": "[2]", "dtype": "F64", "note": "lane M-TREES: ensemble/forest_member_run.mojo FM_BLOCK_FIT_LOOP_MS (every C fit records its loop: the schema's fit flag), the Python door's tuple (old door forest_fit_loop_pack)", "doc": "The number of trees the last fit's loop built and the time in milliseconds the loop took."},
         {"name": "inference_engine_", "block": "FAMILY+11", "shape": "scalar", "dtype": "text", "text_codes": ["sequential", "parallel_groves"], "note": "lane M-TREES: ensemble/forest_member_run.mojo FM_BLOCK_ENGINE (NEW word 9)", "doc": "The engine predict runs: 'sequential' or 'parallel_groves'."},
         {
           "name": "n_features_in_",

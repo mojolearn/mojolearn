@@ -91,7 +91,7 @@ def value(name="p", **kw):
 def beta(**kw):
     """r2_score-like: two arrays over symbols n (int 0) and k (int 1), one float value, a scalar, an array output and
     a data output counted by a hidden one."""
-    f = {"name": "beta", "python": "metrics.beta", "doc": "B.", "signature": ["y_true", "y_pred", "*", "p"],
+    f = {"name": "beta", "doc": "B.", "signature": ["y_true", "y_pred", "*", "p"],
          "devices": ["cpu", "gpu"], "modes": ["identical"],
          "entry": {"table": "mojolearn.xfam.v1", "operation": 1, "host": "core/x_entry.mojo xfam_entry_v1",
                    "layout": "descriptor"},
@@ -194,7 +194,8 @@ RULE_ZERO = [
     ("missing fixture", {"fixture": "checks/oracle_fixtures/metrics/beta.oracle"}, "does not exist"),
     ("conformance refusal", {"conformance": {"refusal": {"param": "q", "kind": "str", "value": "x", "text": "t"}}},
      "refusal.param names a param"),
-    ("python form", {"python": "beta()"}, "python is the defining file"),
+    ("command form", {"command": "beta()"}, "command is the command line"),
+    ("retired python key", {"python": "metrics.beta"}, "unknown key 'python'"),
     ("fixed word kind", {"fixed": [{"word": 2, "value": 1}]}, "fixed word is {\"int\": k} / {\"float\": k}"),
     ("mode_word form", {"mode_word": {"int": 2}}, "mode_word is"),
 ]
@@ -256,7 +257,7 @@ def write_file(repo, name, module, functions):
 
 
 def test_several_files_one_module_and_a_path_twice(repo):
-    alpha = dict(good(), name="alpha", entry=dict(good()["entry"], operation=0), python="metrics.alpha")
+    alpha = dict(good(), name="alpha", entry=dict(good()["entry"], operation=0))  # (the schema's `python` key is retired: lane legacy-py)
     write_file(repo, "metrics_a.json", "metrics", [good()])
     write_file(repo, "metrics_b.json", "metrics", [alpha])
     del gen._PROBLEMS[:]
@@ -432,15 +433,14 @@ def test_lanes_cases_header(repo):
 
 
 def test_cli_check():
-    # lane old-python-core r3 G: a "python" naming the old package's file is provenance text (no def is read); a
-    # command line is checked against the shipped adapter's commands (the template's CLI_COMMANDS / CLI_SELECTORS)
+    # a function's "command" (lane legacy-py: was the retired "python" key's CLI form) is checked against the shipped
+    # adapter's commands (the template's CLI_COMMANDS / CLI_SELECTORS); a function without one has nothing to check
     f = good()
-    f["python"] = "bindings/mojolearn/m.py"
     assert fn.cli_problems([f]) == []
-    assert fn.cli_problems([dict(f, python="python -m mojolearn verify")]) == []
-    found = fn.cli_problems([dict(f, python="python -m mojolearn no-such-command")])
+    assert fn.cli_problems([dict(f, command="python -m mojolearn verify")]) == []
+    found = fn.cli_problems([dict(f, command="python -m mojolearn no-such-command")])
     assert any("no command 'no-such-command'" in x for x in found), found
-    found = fn.cli_problems([dict(f, python="python -m mojolearn verify --no-such-flag")])
+    found = fn.cli_problems([dict(f, command="python -m mojolearn verify --no-such-flag")])
     assert any("no flag '--no-such-flag'" in x for x in found), found
 
 
@@ -463,7 +463,7 @@ def wide(**kw):
     count. Every word apart: ints 0 b, 1 m, 2 n, 3 norm, 4 text length, 5 weights count, 6 / 7 capacities;
     addresses 0 x, 1 out_buf, 2 program, 3 weights, 4 spectrum, 5 full, 6 total."""
     ints = ["", "TypeError: i", "TypeError: i", "TypeError: no {repr}", "TypeError: no None"]
-    f = {"name": "gamma", "python": "fft.gamma", "doc": "G.",
+    f = {"name": "gamma", "doc": "G.",
          "signature": ["x", "out_buf", "*", "n", "norm", "program", "weights"],
          "devices": ["cpu"], "modes": ["identical"],
          "entry": {"table": "mojolearn.yfam.v1", "operation": 1, "host": "core/y_entry.mojo yfam_entry_v1",
@@ -1029,7 +1029,6 @@ def test_wave1_inplace_list_and_dotted_name(repo):
     ok, found = checked(g)
     assert ok and found == [], found
     assert fn.manifest_function(gen, g)["method_of"] == "Holder"
-    assert fn.PYTHON_FILE_RE.match("bindings/mojolearn/ops.py BatchSource.seal")
 
 
 def test_wave1_state_output(repo, monkeypatch):

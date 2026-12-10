@@ -8,7 +8,6 @@
       "name": "LinearRegression",
       "kind": 0,
       "role": "regressor",
-      "python": "bindings/mojolearn/linear_model.py",
       "doc": "Ordinary least squares linear regression.",
       "signature": [
         "*",
@@ -100,7 +99,7 @@
             "y:F32[n]"
           ],
           "output": "F64",
-          "note": "lane M-NB: bindings/mojolearn/linear_model.py:299 LinearRegression.score = _ClassicalLinear.score (:109): R^2, 1 - SS_res / SS_tot in float64, 0.0 for a constant y. The member's own SCORE (glm/linear_member.mojo `_score_whole`: the x_metrics program on the route's `fifth`, as the Python door fills it, bindings/member_linear_boundary_door.mojo:83 `linear_member_metrics`). The C route's fifth slot is lane M-NB's SHARED NEED (core/member_route_resolve.mojo); until it lands the member refuses in its words (needs the metrics entry)."
+          "note": "lane M-NB: old mojolearn.linear_model LinearRegression.score = _ClassicalLinear.score (:109): R^2, 1 - SS_res / SS_tot in float64, 0.0 for a constant y. The member's own SCORE (glm/linear_member.mojo `_score_whole`: the x_metrics program on the route's `fifth`, as the Python door fills it, old door member_linear_boundary_door `linear_member_metrics`). The C route's fifth slot is lane M-NB's SHARED NEED (core/member_route_resolve.mojo); until it lands the member refuses in its words (needs the metrics entry)."
         }
       ],
       "attributes": [
@@ -133,7 +132,6 @@
       "name": "Ridge",
       "kind": 1,
       "role": "regressor",
-      "python": "bindings/mojolearn/linear_model.py",
       "doc": "Linear least squares with l2 regularization.",
       "signature": [
         "alpha",
@@ -291,7 +289,7 @@
             "y:F32[n,t]"
           ],
           "output": "F64",
-          "note": "lane M-NB: bindings/mojolearn/linear_model.py:491 Ridge.score = _ClassicalLinear.score (:109): R^2, 1 - SS_res / SS_tot in float64, 0.0 for a constant y; a 2-D y the uniform average over the targets. The member's own SCORE (glm/linear_member.mojo `_score_whole`: the x_metrics program on the route's `fifth`, as the Python door fills it, bindings/member_linear_boundary_door.mojo:83 `linear_member_metrics`; the targets' average by `linear_r2_targets`). The C route's fifth slot is lane M-NB's SHARED NEED (core/member_route_resolve.mojo); until it lands the member refuses in its words (needs the metrics entry)."
+          "note": "lane M-NB: old mojolearn.linear_model Ridge.score = _ClassicalLinear.score (:109): R^2, 1 - SS_res / SS_tot in float64, 0.0 for a constant y; a 2-D y the uniform average over the targets. The member's own SCORE (glm/linear_member.mojo `_score_whole`: the x_metrics program on the route's `fifth`, as the Python door fills it, old door member_linear_boundary_door `linear_member_metrics`; the targets' average by `linear_r2_targets`). The C route's fifth slot is lane M-NB's SHARED NEED (core/member_route_resolve.mojo); until it lands the member refuses in its words (needs the metrics entry)."
         }
       ],
       "attributes": [

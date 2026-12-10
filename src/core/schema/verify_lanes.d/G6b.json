@@ -1572,7 +1572,7 @@
                {"method": "grad", "values": [{"key": "h", "ref": "$w1"}], "digest": true}]},
 
     {"lane": "identity.ops-public-tensor-math", "old_case": "session_public_math.py:ops-public-tensor-math (gradient_report)", "profile": "identity",
-     "note": "Session.gradient_report of x [[-1.5, 0], [0.5, 2]] after backward of sum(x * x): the per-tensor gradient statistics (one JSON record) digested. The tape_* parts are bindings/mojolearn/_verify_light.py cases (their own group); load_weights is not laned.",
+     "note": "Session.gradient_report of x [[-1.5, 0], [0.5, 2]] after backward of sum(x * x): the per-tensor gradient statistics (one JSON record) digested. The tape_* parts are old mojolearn._verify_light cases (their own group); load_weights is not laned.",
      "estimator": "Session", "construct": {"record": true}, "fit": false,
      "calls": [{"method": "tensor", "tamper": true, "arrays": [{"key": "x", "dtype": "F32", "shape": [2, 2], "data": [-1.5, 0.0, 0.5, 2.0]}], "values": [{"key": "requires_grad", "kind": "bool", "integer": 1}], "as": "$x"},
                {"method": "mul", "values": [{"key": "a", "ref": "$x"}, {"key": "b", "ref": "$x"}], "as": "$xx"},

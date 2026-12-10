@@ -10,6 +10,7 @@ thread each; staging is a handful of words per stage, and the operands go to the
 from std.memory import bitcast
 from x_prep.preprocessing_program import prep_program_stage
 from core.host_parallel import host_parallelize
+from core.msel_split_words import StResample  # audit layer-ens: moved there unchanged
 from core.tails64 import normal_p, student_p, ratio_p, student_ppf, inf64
 from x_prep.prep_encode_prog_run import EncProgram, enc_input
 from x_prep.stats_tests import (
@@ -412,14 +413,9 @@ def ttest_one_stage(mut prog: EncProgram, x: StOperand, y: StOperand, paired: Bo
 # ---------------------------------------------------------------- the resampling methods (lane stats-resample-1)
 
 
-@fieldwise_init
-struct StResample(Copyable, Movable):
-    """A resampling method's words, the door's UNPACK of `PermutationMethod` / `MonteCarloMethod`: `monte_carlo`;
-    `n_resamples` (-1: every arrangement, `PermutationMethod(n_resamples=inf)`); `seed` (rng / random_state, an
-    integer seed of the resample family's stream)."""
-    var monte_carlo: Bool
-    var n_resamples: Int
-    var seed: Int
+# `StResample` (a resampling method's words) lives in core/msel_split_words.mojo (audit layer-ens, 2026-12-10: moved
+# unchanged, so the SPLIT member, which reads PermutationMethod / MonteCarloMethod into it, does not import this run);
+# imported at the top of this file
 
 
 #: `resample_stage`'s tests

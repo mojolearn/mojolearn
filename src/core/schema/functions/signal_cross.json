@@ -6,7 +6,6 @@
     {
       "name": "csd_array_multitaper",
       "cost_allow": "max_iter is read only by adaptive weighting (adaptive=True); the lane runs the default adaptive=False, so no iteration runs",
-      "python": "signal.csd_array_multitaper",
       "doc": "The cross-spectral density of epochs by the multitaper method, as mne.time_frequency.csd_array_multitaper: every channel pair's cross-spectrum S_ij(f) = 2 / sum(lambda) sum_k lambda_k X_ik(f) conj(X_jk(f)) / sfreq, averaged over the epochs, with psd_array_multitaper's DPSS tapers (bandwidth in Hz; None: a half-bandwidth of 4; low_bias keeps the tapers with a concentration above 0.9). X is (epochs, channels, times) sampled at sfreq with its first sample at time t0; tmin and tmax crop the time window; the frequencies above 0 Hz between fmin and fmax are kept. Returns the CSD as its real and imaginary parts, each (frequencies, channels, channels), and the frequencies. Example: re, im, freqs = csd_array_multitaper(epochs, 250.0, fmin=8.0, fmax=30.0).",
       "signature": ["X", "sfreq", "t0", "fmin", "fmax", "tmin", "tmax", "ch_names", "n_fft", "bandwidth", "adaptive", "low_bias", "projs", "n_jobs", "*", "max_iter", "verbose"],
       "devices": ["cpu", "gpu"],
@@ -81,7 +80,6 @@
     },
     {
       "name": "coherence_multitaper",
-      "python": "signal.coherence_multitaper",
       "doc": "The coherence |S_ij(f)| / sqrt(S_ii(f) S_jj(f)) between every pair of channels from their multitaper cross-spectral density over the epochs (csd_array_multitaper's estimate; mne-connectivity's 'coh' in multitaper mode), between 0 and 1, 1 on the diagonal. Returns (frequencies, channels, channels) and the frequencies. Example: coh, freqs = coherence_multitaper(epochs, 250.0, fmin=8.0, fmax=13.0).",
       "signature": ["X", "sfreq", "t0", "fmin", "fmax", "tmin", "tmax", "bandwidth", "low_bias"],
       "devices": ["cpu", "gpu"],
@@ -135,7 +133,6 @@
     },
     {
       "name": "tfr_array_multitaper",
-      "python": "signal.tfr_array_multitaper",
       "doc": "The multitaper time-frequency representation of epochs, as mne.time_frequency.tfr_array_multitaper: each signal is convolved with tapered complex wavelets (n_cycles / f seconds long, floor(time_bandwidth - 1) DPSS tapers) at every frequency in freqs, keeping every decim-th time point. output 'complex' (the default; complex64) and 'phase' give (epochs, channels, tapers, frequencies, times), 'power' (epochs, channels, frequencies, times), 'avg_power' and 'itc' (inter-trial coherence) (channels, frequencies, times), 'avg_power_itc' the complex64 (channels, frequencies, times) power + 1j * itc. Mojolearn convolves directly on every column, so use_fft changes nothing but rounding (and, as MNE, whether a wavelet longer than the signal is refused). Example: power = tfr_array_multitaper(epochs, 250.0, freqs, n_cycles=freqs / 2.0, output='power').",
       "signature": ["data", "sfreq", "freqs", "n_cycles", "zero_mean", "time_bandwidth", "use_fft", "decim", "output", "n_jobs", "*", "verbose"],
       "devices": ["cpu", "gpu"],
@@ -202,7 +199,6 @@
     },
     {
       "name": "multitaper_jackknife",
-      "python": "signal.multitaper_jackknife",
       "doc": "Jackknife variance and confidence interval of the multitaper PSD: psd_array_multitaper's estimate, the variance of its log from the K leave-one-taper-out estimates (nitime's jackknifed_sdf_variance: (K - 1)^2 / (K (K - 0.5)) sum_i (log S_i - mean)^2) and the interval PSD exp(-+ t sqrt(var)), t Student's quantile at 1 - alpha / 2 with K - 1 degrees of freedom (Thomson and Chave). Needs at least two tapers. Returns psd, the variance, the lower and upper bounds (signals, frequencies) and the frequencies. Example: psd, var, lo, hi, freqs = multitaper_jackknife(x, 250.0, bandwidth=4.0).",
       "signature": ["x", "sfreq", "fmin", "fmax", "bandwidth", "low_bias", "normalization", "alpha"],
       "devices": ["cpu", "gpu"],
@@ -262,7 +258,6 @@
     },
     {
       "name": "covariances",
-      "python": "signal.covariances",
       "doc": "The covariance matrix of every epoch, as pyriemann.utils.covariance.covariances: estimator 'cov' (numpy's np.cov: centred, divisor T - 1; the default), 'scm' (X X' / T, not centred), 'lwf' and 'oas' (scikit-learn's Ledoit-Wolf and OAS shrinkage of the centred epoch) or 'corr' (np.corrcoef). Returns (epochs, channels, channels). Example: covs = covariances(epochs, estimator='lwf').",
       "signature": ["X", "estimator"],
       "devices": ["cpu", "gpu"],

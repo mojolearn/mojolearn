@@ -19,9 +19,8 @@ from kernel_methods.archive_unit_kernel import archive_save_unit_kernel, archive
 from gaussian_process.archive_unit_prob import archive_save_unit_prob, archive_load_unit_prob
 from xtrees.archive_unit_trees import archive_save_unit_trees, archive_load_unit_trees
 from cluster.archive_unit_cluster import archive_save_unit_cluster, archive_load_unit_cluster
-from tsa.archive_unit_series import (
-    archive_save_unit_arima, archive_load_unit_arima, archive_save_unit_series, archive_load_unit_series,
-)
+from tsa.archive_unit_arima import archive_save_unit_arima, archive_load_unit_arima
+from tsa.archive_unit_series import archive_save_unit_series, archive_load_unit_series
 from sequence.archive_unit_nnlayer import archive_save_unit_nnlayer, archive_load_unit_nnlayer
 
 # the body of each family: core/seam_family_map.mojo `seam_archive_body` (lane split-wiring, 2026-12-09: the map moved

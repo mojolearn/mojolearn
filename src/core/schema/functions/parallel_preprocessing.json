@@ -3,7 +3,7 @@
   "source": "lane P1b MULTI-GPU-REST (2026-12-07; docs/plans/C_LIBRARY_PASS3_SPEC.md 5.4, row P1b of section 7): the two functions of bindings/mojolearn/parallel_preprocessing.py __all__; the old door bindings/parallel_shard_native_door.mojo `_fit_scaler` :396, `_transform_scaler` :464, `_scaler_input` :364 and their typed rules parallel/parallel_shard_native_run.mojo (scaler_*). ONE typed entry: parallel/parallel_fn_entry.mojo (ops 14, 15), routed by parallel/function_rows_p1b.mojo. fit_scaler fits column blocks on the devices and joins their per-column statistics into the state; transform_scaler answers row blocks on the devices (every element is its own column's statistics over its own value). Both run on every column (the CPU library on host workers, as the old CPU-only pool).",
   "functions": [
     {
-      "name": "fit_scaler", "python": "bindings/mojolearn/parallel_preprocessing.py fit_scaler",
+      "name": "fit_scaler",
       "doc": "Fit a StandardScaler or MinMaxScaler with column blocks of columns_per_shard columns on separate devices; the fitted statistics equal a one-device fit.",
       "signature": ["estimator", "X", "*", "devices", "columns_per_shard", "sample_weight"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -26,7 +26,7 @@
       "conformance": {"verify_none": "Its lane is the first succeeding case of capi/tests/function_estimator_cases_p1b.json (a made, and where needed fitted, estimator state: core/core_verify.mojo _function_with_states), which the generator reads once WIRING W-VERIFY of lane p1b2 is in."}
     },
     {
-      "name": "transform_scaler", "python": "bindings/mojolearn/parallel_preprocessing.py transform_scaler",
+      "name": "transform_scaler",
       "doc": "Transform (or inverse-transform) with a fitted StandardScaler or MinMaxScaler, the work spread over the devices: the same values as estimator.transform(X).",
       "signature": ["estimator", "X", "*", "devices", "columns_per_shard", "inverse"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],

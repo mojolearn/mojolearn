@@ -1,10 +1,10 @@
 {
   "module": "astro",
   "source": "lane P3-F5 FN-SCI (2026-12-06), docs/plans/C_LIBRARY_PASS3_SPEC.md section 4 and row F5 of 7.1: the 28 public functions of mojolearn.astro (bindings/mojolearn/astro.py __all__; its four constants are core/schema/constants/constants.json's) through the generic C function call, on the typed entry astro/astro_fn_entry.mojo (the door bindings/astro_door.mojo's RUN: astro/astro_run.mojo's plan, header and refusals, called), which calls the column's table mojolearn.astro.v1 (the route row's companion, pkpd/function_rows_f5.mojo).",
-  "note": "THE C FORM (audit-p3-f5): every input is an array argument of ANY rank, as Python takes it (ABI 9 ranked arrays, shape [...] with rank_pack / extents_pack: audit-p3-f3b SN1): a Python int or float is a rank-0 array; an input of item width 1 has every element an item, of width w its last axis is w, a rotation matrix its last two axes are (3, 3); an input given with one item is broadcast (the door's rule, astro/astro_run.mojo astro_plan, called with the caller's shapes). The outputs are fields of the RESULT the entry mints (entry_result, audit-p3-f3b SN2) with Python's shapes: the item grid of the first full input plus the width (astro_out_shape: (4,) for one quaternion, (1,) for an all-scalar width-1 call, as the door returns), (bodies..., T, 3) for a trajectory (astro_trajectory_shape); a tuple of Python is its fields in order. The request: addresses 0-5 the inputs, 6 the column's astro table, 7 8 the lent texts; ints 0-5 the inputs' ranks, 6 + 8k input k's extents, 54 scalar_first, 55 inverse, 56 degrees / deg, 57 max_iter / newton_iterations / max_steps, 58 59 the texts' byte counts; floats 0-17 (word 60 + k). Kind refusals are the door's _as_real / _as_int / _as_flag / _as_str / _ell words (bindings/astro_door.mojo:113-145); range refusals are made by the entry with astro/astro_run.mojo's own functions.",
+  "note": "THE C FORM (audit-p3-f5): every input is an array argument of ANY rank, as Python takes it (ABI 9 ranked arrays, shape [...] with rank_pack / extents_pack: audit-p3-f3b SN1): a Python int or float is a rank-0 array; an input of item width 1 has every element an item, of width w its last axis is w, a rotation matrix its last two axes are (3, 3); an input given with one item is broadcast (the door's rule, astro/astro_run.mojo astro_plan, called with the caller's shapes). The outputs are fields of the RESULT the entry mints (entry_result, audit-p3-f3b SN2) with Python's shapes: the item grid of the first full input plus the width (astro_out_shape: (4,) for one quaternion, (1,) for an all-scalar width-1 call, as the door returns), (bodies..., T, 3) for a trajectory (astro_trajectory_shape); a tuple of Python is its fields in order. The request: addresses 0-5 the inputs, 6 the column's astro table, 7 8 the lent texts; ints 0-5 the inputs' ranks, 6 + 8k input k's extents, 54 scalar_first, 55 inverse, 56 degrees / deg, 57 max_iter / newton_iterations / max_steps, 58 59 the texts' byte counts; floats 0-17 (word 60 + k). Kind refusals are the door's _as_real / _as_int / _as_flag / _as_str / _ell words (old door astro_door); range refusals are made by the entry with astro/astro_run.mojo's own functions.",
   "functions": [
     {
-      "name": "quaternion_multiply", "python": "bindings/mojolearn/astro.py", "doc": "The Hamilton product p q of quaternions (SciPy's composition of rotations), not normalised.",
+      "name": "quaternion_multiply", "doc": "The Hamilton product p q of quaternions (SciPy's composition of rotations), not normalised.",
       "signature": ["p", "q", "*", "scalar_first", "numeric_mode", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.astro.functions.v1", "operation": 1, "host": "astro/astro_fn_entry.mojo astro_fn_entry_v1", "layout": "descriptor", "addresses": 9, "ints": 60, "floats": 18},
       "entry_result": true,
@@ -21,7 +21,7 @@
       "conformance": {"refusal": {"param": "scalar_first", "kind": "str", "value": "yes", "text": "TypeError: mojolearn.astro.quaternion_multiply: scalar_first must be True or False, got str"}}
     },
     {
-      "name": "quaternion_rotate", "python": "bindings/mojolearn/astro.py", "doc": "Rotate vectors by quaternions (SciPy Rotation.from_quat(q).apply(vectors, inverse)); each quaternion is normalised first.",
+      "name": "quaternion_rotate", "doc": "Rotate vectors by quaternions (SciPy Rotation.from_quat(q).apply(vectors, inverse)); each quaternion is normalised first.",
       "signature": ["q", "vectors", "*", "inverse", "scalar_first", "numeric_mode", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.astro.functions.v1", "operation": 2, "host": "astro/astro_fn_entry.mojo astro_fn_entry_v1", "layout": "descriptor", "addresses": 9, "ints": 60, "floats": 18},
       "entry_result": true,
@@ -39,7 +39,7 @@
       "conformance": {"refusal": {"param": "inverse", "kind": "None", "value": null, "text": "TypeError: mojolearn.astro.quaternion_rotate: inverse must be True or False, got NoneType"}}
     },
     {
-      "name": "quaternion_slerp", "python": "bindings/mojolearn/astro.py", "doc": "Spherical linear interpolation between rotations along the shorter arc.",
+      "name": "quaternion_slerp", "doc": "Spherical linear interpolation between rotations along the shorter arc.",
       "signature": ["q0", "q1", "t", "*", "scalar_first", "numeric_mode", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.astro.functions.v1", "operation": 3, "host": "astro/astro_fn_entry.mojo astro_fn_entry_v1", "layout": "descriptor", "addresses": 9, "ints": 60, "floats": 18},
       "entry_result": true,
@@ -56,7 +56,7 @@
       "outputs": [{"name": "rotation", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The interpolated quaternions, (items, 4)."}]
     },
     {
-      "name": "quaternion_to_matrix", "python": "bindings/mojolearn/astro.py", "doc": "Rotation matrices of quaternions (SciPy Rotation.from_quat(q).as_matrix()).",
+      "name": "quaternion_to_matrix", "doc": "Rotation matrices of quaternions (SciPy Rotation.from_quat(q).as_matrix()).",
       "signature": ["q", "*", "scalar_first", "numeric_mode", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.astro.functions.v1", "operation": 4, "host": "astro/astro_fn_entry.mojo astro_fn_entry_v1", "layout": "descriptor", "addresses": 9, "ints": 60, "floats": 18},
       "entry_result": true,
@@ -71,7 +71,7 @@
       "outputs": [{"name": "matrix", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The rotation matrices, (items, 3, 3), acting on column vectors."}]
     },
     {
-      "name": "matrix_to_quaternion", "python": "bindings/mojolearn/astro.py", "doc": "Unit quaternions of rotation matrices (SciPy Rotation.from_matrix(matrix).as_quat()).",
+      "name": "matrix_to_quaternion", "doc": "Unit quaternions of rotation matrices (SciPy Rotation.from_matrix(matrix).as_quat()).",
       "signature": ["matrix", "*", "scalar_first", "numeric_mode", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.astro.functions.v1", "operation": 5, "host": "astro/astro_fn_entry.mojo astro_fn_entry_v1", "layout": "descriptor", "addresses": 9, "ints": 60, "floats": 18},
       "entry_result": true,
@@ -87,7 +87,7 @@
       "conformance": {"refusal": {"param": "scalar_first", "kind": "str", "value": "no", "text": "TypeError: mojolearn.astro.matrix_to_quaternion: scalar_first must be True or False, got str"}}
     },
     {
-      "name": "quaternion_to_euler", "python": "bindings/mojolearn/astro.py", "doc": "Euler angles of rotations (SciPy Rotation.from_quat(q).as_euler(seq, degrees)).",
+      "name": "quaternion_to_euler", "doc": "Euler angles of rotations (SciPy Rotation.from_quat(q).as_euler(seq, degrees)).",
       "signature": ["q", "seq", "degrees", "*", "scalar_first", "numeric_mode", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.astro.functions.v1", "operation": 6, "host": "astro/astro_fn_entry.mojo astro_fn_entry_v1", "layout": "descriptor", "addresses": 9, "ints": 60, "floats": 18},
       "entry_result": true,
@@ -106,7 +106,7 @@
       "conformance": {"refusal": {"param": "seq", "kind": "int", "value": 3, "text": "TypeError: mojolearn.astro.quaternion_to_euler: seq must be a string, got int"}}
     },
     {
-      "name": "euler_to_quaternion", "python": "bindings/mojolearn/astro.py", "doc": "Quaternions of Euler-angle rotations (SciPy Rotation.from_euler(seq, angles, degrees).as_quat()).",
+      "name": "euler_to_quaternion", "doc": "Quaternions of Euler-angle rotations (SciPy Rotation.from_euler(seq, angles, degrees).as_quat()).",
       "signature": ["seq", "angles", "degrees", "*", "scalar_first", "numeric_mode", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.astro.functions.v1", "operation": 7, "host": "astro/astro_fn_entry.mojo astro_fn_entry_v1", "layout": "descriptor", "addresses": 9, "ints": 60, "floats": 18},
       "entry_result": true,
@@ -124,7 +124,7 @@
       "outputs": [{"name": "quaternion", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The quaternions, (items, 4)."}]
     },
     {
-      "name": "geodetic2ecef", "python": "bindings/mojolearn/astro.py", "doc": "Geodetic coordinates to Earth-centred Earth-fixed on WGS-84 (pymap3d geodetic2ecef).",
+      "name": "geodetic2ecef", "doc": "Geodetic coordinates to Earth-centred Earth-fixed on WGS-84 (pymap3d geodetic2ecef).",
       "signature": ["lat", "lon", "alt", "ell", "deg", "*", "numeric_mode", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.astro.functions.v1", "operation": 8, "host": "astro/astro_fn_entry.mojo astro_fn_entry_v1", "layout": "descriptor", "addresses": 9, "ints": 60, "floats": 18},
       "entry_result": true,
@@ -147,7 +147,7 @@
       "conformance": {"refusal": {"param": "ell", "kind": "str", "value": "GRS80", "text": "NotImplementedError: mojolearn.astro.geodetic2ecef: only the WGS-84 ellipsoid is supported; pass ell=None"}}
     },
     {
-      "name": "ecef2geodetic", "python": "bindings/mojolearn/astro.py", "doc": "Earth-centred Earth-fixed to geodetic coordinates on WGS-84 (pymap3d ecef2geodetic).",
+      "name": "ecef2geodetic", "doc": "Earth-centred Earth-fixed to geodetic coordinates on WGS-84 (pymap3d ecef2geodetic).",
       "signature": ["x", "y", "z", "ell", "deg", "*", "numeric_mode", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.astro.functions.v1", "operation": 9, "host": "astro/astro_fn_entry.mojo astro_fn_entry_v1", "layout": "descriptor", "addresses": 9, "ints": 60, "floats": 18},
       "entry_result": true,
@@ -169,7 +169,7 @@
       ]
     },
     {
-      "name": "ecef2enu", "python": "bindings/mojolearn/astro.py", "doc": "ECEF to local East-North-Up about a geodetic origin (pymap3d ecef2enu).",
+      "name": "ecef2enu", "doc": "ECEF to local East-North-Up about a geodetic origin (pymap3d ecef2enu).",
       "signature": ["x", "y", "z", "lat0", "lon0", "h0", "ell", "deg", "*", "numeric_mode", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.astro.functions.v1", "operation": 10, "host": "astro/astro_fn_entry.mojo astro_fn_entry_v1", "layout": "descriptor", "addresses": 9, "ints": 60, "floats": 18},
       "entry_result": true,
@@ -194,7 +194,7 @@
       ]
     },
     {
-      "name": "ecef2ned", "python": "bindings/mojolearn/astro.py", "doc": "ECEF to local North-East-Down about a geodetic origin (pymap3d ecef2ned).",
+      "name": "ecef2ned", "doc": "ECEF to local North-East-Down about a geodetic origin (pymap3d ecef2ned).",
       "signature": ["x", "y", "z", "lat0", "lon0", "h0", "ell", "deg", "*", "numeric_mode", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.astro.functions.v1", "operation": 11, "host": "astro/astro_fn_entry.mojo astro_fn_entry_v1", "layout": "descriptor", "addresses": 9, "ints": 60, "floats": 18},
       "entry_result": true,
@@ -219,7 +219,7 @@
       ]
     },
     {
-      "name": "geodetic2enu", "python": "bindings/mojolearn/astro.py", "doc": "Geodetic point to local East-North-Up about a geodetic origin (pymap3d geodetic2enu).",
+      "name": "geodetic2enu", "doc": "Geodetic point to local East-North-Up about a geodetic origin (pymap3d geodetic2enu).",
       "signature": ["lat", "lon", "h", "lat0", "lon0", "h0", "ell", "deg", "*", "numeric_mode", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.astro.functions.v1", "operation": 12, "host": "astro/astro_fn_entry.mojo astro_fn_entry_v1", "layout": "descriptor", "addresses": 9, "ints": 60, "floats": 18},
       "entry_result": true,
@@ -244,7 +244,7 @@
       ]
     },
     {
-      "name": "geodetic2ned", "python": "bindings/mojolearn/astro.py", "doc": "Geodetic point to local North-East-Down about a geodetic origin (pymap3d geodetic2ned).",
+      "name": "geodetic2ned", "doc": "Geodetic point to local North-East-Down about a geodetic origin (pymap3d geodetic2ned).",
       "signature": ["lat", "lon", "h", "lat0", "lon0", "h0", "ell", "deg", "*", "numeric_mode", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.astro.functions.v1", "operation": 13, "host": "astro/astro_fn_entry.mojo astro_fn_entry_v1", "layout": "descriptor", "addresses": 9, "ints": 60, "floats": 18},
       "entry_result": true,
@@ -269,7 +269,7 @@
       ]
     },
     {
-      "name": "enu2ecef", "python": "bindings/mojolearn/astro.py", "doc": "Local East-North-Up about a geodetic origin to ECEF (pymap3d enu2ecef).",
+      "name": "enu2ecef", "doc": "Local East-North-Up about a geodetic origin to ECEF (pymap3d enu2ecef).",
       "signature": ["e1", "n1", "u1", "lat0", "lon0", "h0", "ell", "deg", "*", "numeric_mode", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.astro.functions.v1", "operation": 14, "host": "astro/astro_fn_entry.mojo astro_fn_entry_v1", "layout": "descriptor", "addresses": 9, "ints": 60, "floats": 18},
       "entry_result": true,
@@ -294,7 +294,7 @@
       ]
     },
     {
-      "name": "ned2ecef", "python": "bindings/mojolearn/astro.py", "doc": "Local North-East-Down about a geodetic origin to ECEF (pymap3d ned2ecef).",
+      "name": "ned2ecef", "doc": "Local North-East-Down about a geodetic origin to ECEF (pymap3d ned2ecef).",
       "signature": ["n", "e", "d", "lat0", "lon0", "h0", "ell", "deg", "*", "numeric_mode", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.astro.functions.v1", "operation": 15, "host": "astro/astro_fn_entry.mojo astro_fn_entry_v1", "layout": "descriptor", "addresses": 9, "ints": 60, "floats": 18},
       "entry_result": true,
@@ -319,7 +319,7 @@
       ]
     },
     {
-      "name": "enu2geodetic", "python": "bindings/mojolearn/astro.py", "doc": "Local East-North-Up about a geodetic origin to geodetic coordinates (pymap3d enu2geodetic).",
+      "name": "enu2geodetic", "doc": "Local East-North-Up about a geodetic origin to geodetic coordinates (pymap3d enu2geodetic).",
       "signature": ["e", "n", "u", "lat0", "lon0", "h0", "ell", "deg", "*", "numeric_mode", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.astro.functions.v1", "operation": 16, "host": "astro/astro_fn_entry.mojo astro_fn_entry_v1", "layout": "descriptor", "addresses": 9, "ints": 60, "floats": 18},
       "entry_result": true,
@@ -344,7 +344,7 @@
       ]
     },
     {
-      "name": "ned2geodetic", "python": "bindings/mojolearn/astro.py", "doc": "Local North-East-Down about a geodetic origin to geodetic coordinates (pymap3d ned2geodetic).",
+      "name": "ned2geodetic", "doc": "Local North-East-Down about a geodetic origin to geodetic coordinates (pymap3d ned2geodetic).",
       "signature": ["n", "e", "d", "lat0", "lon0", "h0", "ell", "deg", "*", "numeric_mode", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.astro.functions.v1", "operation": 17, "host": "astro/astro_fn_entry.mojo astro_fn_entry_v1", "layout": "descriptor", "addresses": 9, "ints": 60, "floats": 18},
       "entry_result": true,
@@ -369,7 +369,7 @@
       ]
     },
     {
-      "name": "eci_to_ecef", "python": "bindings/mojolearn/astro.py", "doc": "Inertial to Earth-fixed coordinates by the Earth rotation angle: r_ecef = R3(era) r_eci.",
+      "name": "eci_to_ecef", "doc": "Inertial to Earth-fixed coordinates by the Earth rotation angle: r_ecef = R3(era) r_eci.",
       "signature": ["x", "y", "z", "era", "*", "numeric_mode", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.astro.functions.v1", "operation": 18, "host": "astro/astro_fn_entry.mojo astro_fn_entry_v1", "layout": "descriptor", "addresses": 9, "ints": 60, "floats": 18},
       "entry_result": true,
@@ -390,7 +390,7 @@
       ]
     },
     {
-      "name": "ecef_to_eci", "python": "bindings/mojolearn/astro.py", "doc": "Earth-fixed to inertial coordinates by the Earth rotation angle (the transpose of eci_to_ecef).",
+      "name": "ecef_to_eci", "doc": "Earth-fixed to inertial coordinates by the Earth rotation angle (the transpose of eci_to_ecef).",
       "signature": ["x", "y", "z", "era", "*", "numeric_mode", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.astro.functions.v1", "operation": 19, "host": "astro/astro_fn_entry.mojo astro_fn_entry_v1", "layout": "descriptor", "addresses": 9, "ints": 60, "floats": 18},
       "entry_result": true,
@@ -411,7 +411,7 @@
       ]
     },
     {
-      "name": "earth_rotation_angle", "python": "bindings/mojolearn/astro.py", "doc": "The IAU 2000 Earth rotation angle (rad) of a UT1 Julian date given as a day and a fraction.",
+      "name": "earth_rotation_angle", "doc": "The IAU 2000 Earth rotation angle (rad) of a UT1 Julian date given as a day and a fraction.",
       "signature": ["jd_day", "jd_fraction", "*", "numeric_mode", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.astro.functions.v1", "operation": 20, "host": "astro/astro_fn_entry.mojo astro_fn_entry_v1", "layout": "descriptor", "addresses": 9, "ints": 60, "floats": 18},
       "entry_result": true,
@@ -426,7 +426,7 @@
       "outputs": [{"name": "era", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The angle in [0, 2 pi) (rad)."}]
     },
     {
-      "name": "haversine_distance", "python": "bindings/mojolearn/astro.py", "doc": "The great-circle distance on a sphere of the given radius (the haversine formula).",
+      "name": "haversine_distance", "doc": "The great-circle distance on a sphere of the given radius (the haversine formula).",
       "signature": ["lat1", "lon1", "lat2", "lon2", "radius", "deg", "*", "numeric_mode", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.astro.functions.v1", "operation": 21, "host": "astro/astro_fn_entry.mojo astro_fn_entry_v1", "layout": "descriptor", "addresses": 9, "ints": 60, "floats": 18},
       "entry_result": true,
@@ -446,7 +446,7 @@
       "conformance": {"refusal": {"param": "radius", "kind": "bool", "value": true, "text": "TypeError: mojolearn.astro.haversine_distance: radius must be a real number, got bool"}}
     },
     {
-      "name": "vincenty_inverse", "python": "bindings/mojolearn/astro.py", "doc": "The geodesic distance and the forward azimuths between two points on WGS-84 (Vincenty's inverse method).",
+      "name": "vincenty_inverse", "doc": "The geodesic distance and the forward azimuths between two points on WGS-84 (Vincenty's inverse method).",
       "signature": ["lat1", "lon1", "lat2", "lon2", "deg", "tol", "max_iter", "*", "numeric_mode", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.astro.functions.v1", "operation": 22, "host": "astro/astro_fn_entry.mojo astro_fn_entry_v1", "layout": "descriptor", "addresses": 9, "ints": 60, "floats": 18},
       "entry_result": true,
@@ -471,7 +471,7 @@
       "conformance": {"refusal": {"param": "max_iter", "kind": "float", "value": 2.5, "text": "TypeError: mojolearn.astro.vincenty_inverse: max_iter must be an int, got float"}}
     },
     {
-      "name": "vincenty_direct", "python": "bindings/mojolearn/astro.py", "doc": "The end point and its forward azimuth of a geodesic on WGS-84 (Vincenty's direct method).",
+      "name": "vincenty_direct", "doc": "The end point and its forward azimuth of a geodesic on WGS-84 (Vincenty's direct method).",
       "signature": ["lat1", "lon1", "azimuth1", "distance", "deg", "tol", "max_iter", "*", "numeric_mode", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.astro.functions.v1", "operation": 23, "host": "astro/astro_fn_entry.mojo astro_fn_entry_v1", "layout": "descriptor", "addresses": 9, "ints": 60, "floats": 18},
       "entry_result": true,
@@ -495,7 +495,7 @@
       ]
     },
     {
-      "name": "kepler_to_state", "python": "bindings/mojolearn/astro.py", "doc": "Classical orbital elements to position and velocity (Vallado's COE2RV).",
+      "name": "kepler_to_state", "doc": "Classical orbital elements to position and velocity (Vallado's COE2RV).",
       "signature": ["a", "ecc", "inc", "raan", "argp", "nu", "mu", "deg", "*", "numeric_mode", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.astro.functions.v1", "operation": 24, "host": "astro/astro_fn_entry.mojo astro_fn_entry_v1", "layout": "descriptor", "addresses": 9, "ints": 60, "floats": 18},
       "entry_result": true,
@@ -519,7 +519,7 @@
       ]
     },
     {
-      "name": "state_to_kepler", "python": "bindings/mojolearn/astro.py", "doc": "Position and velocity to classical orbital elements (poliastro's rv2coe).",
+      "name": "state_to_kepler", "doc": "Position and velocity to classical orbital elements (poliastro's rv2coe).",
       "signature": ["r", "v", "mu", "deg", "*", "numeric_mode", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.astro.functions.v1", "operation": 25, "host": "astro/astro_fn_entry.mojo astro_fn_entry_v1", "layout": "descriptor", "addresses": 9, "ints": 60, "floats": 18},
       "entry_result": true,
@@ -543,7 +543,7 @@
       ]
     },
     {
-      "name": "kepler_propagate", "python": "bindings/mojolearn/astro.py", "doc": "Two-body propagation in closed form: Kepler's equation by Newton's method, the state at each time.",
+      "name": "kepler_propagate", "doc": "Two-body propagation in closed form: Kepler's equation by Newton's method, the state at each time.",
       "signature": ["r0", "v0", "t", "mu", "*", "newton_iterations", "numeric_mode", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.astro.functions.v1", "operation": 26, "host": "astro/astro_fn_entry.mojo astro_fn_entry_v1", "layout": "descriptor", "addresses": 9, "ints": 60, "floats": 18},
       "entry_result": true,
@@ -565,7 +565,7 @@
       "conformance": {"refusal": {"param": "newton_iterations", "kind": "str", "value": "12", "text": "TypeError: mojolearn.astro.kepler_propagate: newton_iterations must be an int, got str"}}
     },
     {
-      "name": "propagate_orbits", "python": "bindings/mojolearn/astro.py", "doc": "Propagate an ensemble of bodies under two-body gravity, J2 and drag (RK45 with solve_ivp's step control, RK4, leapfrog, Yoshida 4).",
+      "name": "propagate_orbits", "doc": "Propagate an ensemble of bodies under two-body gravity, J2 and drag (RK45 with solve_ivp's step control, RK4, leapfrog, Yoshida 4).",
       "signature": ["r0", "v0", "t_eval", "*", "method", "force_model", "t0", "dt", "rtol", "atol", "max_step", "first_step", "max_steps", "mu", "j2", "r_eq", "ballistic_coefficient", "rho0", "h0", "scale_height", "omega", "numeric_mode", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.astro.functions.v1", "operation": 27, "host": "astro/astro_fn_entry.mojo astro_fn_entry_v1", "layout": "descriptor", "addresses": 9, "ints": 60, "floats": 18},
       "entry_result": true,
@@ -603,7 +603,7 @@
       "conformance": {"refusal": {"param": "method", "kind": "int", "value": 4, "text": "TypeError: mojolearn.astro.propagate_orbits: method must be a string, got int"}, "verify": {"note": "lane coverage (2026-12-08): the core verify's lane, one circular low Earth orbit (two-body) stepped by RK4 at dt 10 s to t = 60 s (six fixed steps)", "values": [{"key": "method", "kind": "str", "text": "RK4"}, {"key": "dt", "kind": "float", "number": 10.0}], "arrays": [{"key": "r0", "dtype": "F64", "shape": [1, 3], "rows": 1, "cols": 3, "data": [7000000.0, 0.0, 0.0]}, {"key": "v0", "dtype": "F64", "shape": [1, 3], "rows": 1, "cols": 3, "data": [0.0, 7546.05329, 0.0]}, {"key": "t_eval", "dtype": "F64", "shape": [2], "rows": 2, "cols": 0, "data": [0.0, 60.0]}]}}
     },
     {
-      "name": "ballistic_trajectory", "python": "bindings/mojolearn/astro.py", "doc": "A projectile over a flat Earth: uniform gravity and drag in an exponential atmosphere, by the propagate_orbits methods.",
+      "name": "ballistic_trajectory", "doc": "A projectile over a flat Earth: uniform gravity and drag in an exponential atmosphere, by the propagate_orbits methods.",
       "signature": ["r0", "v0", "t_eval", "*", "method", "t0", "dt", "rtol", "atol", "max_step", "first_step", "max_steps", "g", "ballistic_coefficient", "rho0", "h0", "scale_height", "numeric_mode", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.astro.functions.v1", "operation": 28, "host": "astro/astro_fn_entry.mojo astro_fn_entry_v1", "layout": "descriptor", "addresses": 9, "ints": 60, "floats": 18},
       "entry_result": true,

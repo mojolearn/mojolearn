@@ -4,7 +4,7 @@
   "note": "THE C FORM. path is a TEXT; keys a TEXTS list (the keys joined by chr(31)) or None (every element). The RESULT holds `keys` and `kinds` (TEXT: each element read, in order, and its AnnData encoding-type) and one field per element value named by the element's key: an array or string array as KEY (numbers in their natural word, strings as TEXT), a sparse matrix as KEY.data / KEY.indices / KEY.indptr / KEY.shape, a categorical as KEY.codes / KEY.categories / KEY.ordered, a nullable array as KEY and KEY.mask, a dataframe as KEY.index and KEY.columns with each column its own element KEY/<column>, a dict as its members, each its own element KEY/<member>.",
   "functions": [
     {
-      "name": "read_h5ad", "python": "mojolearn.adapters.h5ad.read_h5ad",
+      "name": "read_h5ad",
       "doc": "Read an AnnData .h5ad file: X (dense, or the CSR / CSC sparse form), obs and var (their index and columns; categorical columns as codes and categories), obsm, varm, obsp, varp, layers, uns and raw, every element by its key in the file ('X', 'obs', 'obs/cell_type', 'obsm/X_pca', 'uns/neighbors/params'). Returns the keys read, the kind of each, and one array per value, named by its key.",
       "signature": ["path", "*", "keys"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"], "process_state": true,

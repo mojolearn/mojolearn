@@ -34,15 +34,14 @@ from causal.common import (
     F32P, F64P, U8P, WP, mul, fixed_sum, fixed_prefix, tasks_for, ptr32, ptr64, ptri, to_f32, nan_word,
     gather_f64, rows_where, canon_nan,
 )
-from causal.nuisance import LogitSpec, logit_fit, logit_proba
+from causal.causal_words import LogitSpec
+from causal.nuisance import logit_fit, logit_proba
 from causal.bodies import (
     w64, clip_word, crump_term, crump_inside, crump_trims, crump_alpha_word, trim_keep, arm_weight, smd_word,
 )
 from std.memory import bitcast
 
-comptime TRIM_NONE = 0
-comptime TRIM_BOUNDS = 1
-comptime TRIM_CRUMP = 2
+# TRIM_NONE / TRIM_BOUNDS / TRIM_CRUMP moved unchanged to causal/causal_words.mojo (lane layer-rest, 2026-12-10)
 
 
 struct PropensityFit(Movable):

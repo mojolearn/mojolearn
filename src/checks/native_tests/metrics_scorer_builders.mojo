@@ -78,7 +78,8 @@ from metrics.mcls_classify_run import (
 )
 from metrics.mcls_ranking_run import roc_auc_run, ROC_BINARY, ROC_OVR, ROC_OVR_WEIGHTED, ROC_OVO, ROC_OVO_WEIGHTED
 from metrics.metrics_exp_curve_run import average_precision_run, top_k_run
-from metrics.metrics_exp_rank_run import brier_run, BRIER_MARK_ZERO, BRIER_MARK_ONE
+from metrics.metrics_exp_rank_run import brier_run
+from metrics.mcls_common_run import BRIER_MARK_ZERO, BRIER_MARK_ONE  # audit layer-ens: moved from metrics_exp_rank_run
 from metrics.metrics_exp_common_run import cluster_mi_run
 from model_selection.msel_scorer_run import msel_scorer_row, msel_scorer_code, msel_scorer_value
 from core.member_notices import (

@@ -9,7 +9,6 @@
       "sparse": {"rule": "densify"},
       "kind": 0,
       "role": "classifier",
-      "python": "bindings/mojolearn/_svm_impl.py",
       "doc": "C-support vector classification.",
       "signature": ["*", "C", "kernel", "degree", "gamma", "coef0", "tol", "cache_size", "max_iter", "nochange_steps", "verbose", "output_type", "random_state", "class_weight", "decision_function_shape", "probability", "break_ties", "numeric_mode"],
       "words": 17,
@@ -49,7 +48,7 @@
              "min": {"value": 0.0, "inclusive": true, "text": "mojolearn SVC: gamma must be finite and >= 0 for the RBF kernel, got {repr_float} (DEVIATION 636; scikit-learn's own constraint is gamma >= 0)"},
              "words": {"4": 0, "5": "value"}}
           ],
-          "note": "FILE FIX number_or_spelling (kind_word 4, kind_codes value 0, value word 5): 'auto' / 'scale' write their code into words 4 and 5; a number (a bool as Python's float() of it, bindings/svc_kernel_params_unpack.mojo:101-107) writes 0 and itself.",
+          "note": "FILE FIX number_or_spelling (kind_word 4, kind_codes value 0, value word 5): 'auto' / 'scale' write their code into words 4 and 5; a number (a bool as Python's float() of it, old door svc_kernel_params_unpack) writes 0 and itself.",
           "kind_texts": ["", "", "", "", "TypeError: float() argument must be a string or a real number, not 'NoneType'"],
           "stage": "fit", "value": "str|float",
           "doc": "Kernel coefficient: 'auto' is 1 / n_features, 'scale' is 1 / (n_features * X.var()), or a non-negative float."
@@ -64,7 +63,7 @@
             {"if": {"all": [{"param": "kernel", "in": ["sigmoid"]}, {"param": "@self", "differs_from_default": true}]}, "text": "NotImplementedError: mojolearn SVC: degree={repr} is refused with kernel='sigmoid'; it is read only by kernel='poly'"}
           ],
           "unread_text": "NotImplementedError: mojolearn SVC: degree={repr} is refused with kernel={param_repr:kernel}; it is read only by kernel='poly'. Passing it with another kernel would be a parameter accepted and ignored",
-          "note": "FILE FIX refuse_when differs_from_default -> read_when + unread_text; the 'sigmoid' text stays a refuse_when entry (the kind phase: refuse_when before read_when / unread_text, spec C11), so a value read by neither kernel is refused in the door's words for its kernel (bindings/svc_kernel_params_unpack.mojo:109-125).",
+          "note": "FILE FIX refuse_when differs_from_default -> read_when + unread_text; the 'sigmoid' text stays a refuse_when entry (the kind phase: refuse_when before read_when / unread_text, spec C11), so a value read by neither kernel is refused in the door's words for its kernel (old door svc_kernel_params_unpack).",
           "kind_texts": ["", "TypeError: mojolearn SVC: degree={repr} must be an integer; the polynomial power is an ascending repeated product (DEVIATION 1663)", "TypeError: mojolearn SVC: degree={repr} must be an integer; the polynomial power is an ascending repeated product (DEVIATION 1663)", "TypeError: mojolearn SVC: degree={repr} must be an integer; the polynomial power is an ascending repeated product (DEVIATION 1663)", "TypeError: mojolearn SVC: degree={repr} must be an integer; the polynomial power is an ascending repeated product (DEVIATION 1663)"],
           "stage": "fit", "value": "int",
           "doc": "Degree of the 'poly' kernel, an integer in [0, 32]; with another kernel only the default 3 is accepted."
@@ -164,7 +163,7 @@
             {"accept": "dict"}
           ],
           "dict_keys": "labels",
-          "note": "FILE FIX class_weight (pack tail_from 17): words 17..19 are core/member_class_weight.mojo's three-word head (mode MEMBER_CW_NONE 0 / MEMBER_CW_BALANCED 1, K 0, absent 0), exactly bindings/member_kernel_svm_boundary_door.mojo `kernel_svm_member_words`' `member_cw_balanced_words` tail; a dict is the member's class-weight tail from word 17 (C5: the param's pack, its labels matched at fit_data). The member's NEW takes 17 words or 17 + MEMBER_CW_HEAD and more (svm/kernel_svm_member.mojo:1815): the mode word alone (18 words) was refused as 'member ABI: a kernel SVM member takes 17 parameters' for EVERY SVC on the C path (lane cfix-b; None now writes the NONE head, which member_cw_mode reads as no weighting, as Python's 17 words). The str text: bindings/member_class_weight_unpack.mojo:205-207.",
+          "note": "FILE FIX class_weight (pack tail_from 17): words 17..19 are core/member_class_weight.mojo's three-word head (mode MEMBER_CW_NONE 0 / MEMBER_CW_BALANCED 1, K 0, absent 0), exactly old door member_kernel_svm_boundary_door `kernel_svm_member_words`' `member_cw_balanced_words` tail; a dict is the member's class-weight tail from word 17 (C5: the param's pack, its labels matched at fit_data). The member's NEW takes 17 words or 17 + MEMBER_CW_HEAD and more (svm/kernel_svm_member.mojo:1815): the mode word alone (18 words) was refused as 'member ABI: a kernel SVM member takes 17 parameters' for EVERY SVC on the C path (lane cfix-b; None now writes the NONE head, which member_cw_mode reads as no weighting, as Python's 17 words). The str text: old door member_class_weight_unpack.",
           "kind_texts": ["mojolearn SVC: class_weight is a dict, 'balanced' or None, got {type}", "mojolearn SVC: class_weight is a dict, 'balanced' or None, got {type}", "mojolearn SVC: class_weight is a dict, 'balanced' or None, got {type}", "", ""],
           "stage": "fit", "value": "str|dict|None",
           "doc": "Per-class multipliers of C: a dict of label to weight, 'balanced', or None."
@@ -191,8 +190,8 @@
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:labels[n]", "sample_weight:F32[n]?"], "output": "self"},
         {"name": "decision_function", "op": "DECISION", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]"},
         {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "I32[n]", "role": "class_codes"},
-        {"name": "predict_proba", "op": "PREDICT_PROBA", "inputs": ["X:F32[n,d]"], "output": "F64[n,k]", "available_when": {"param": "probability", "truthy": true}, "available_text": "AttributeError: This 'SVC' has no attribute 'predict_proba'", "note": "available_when (lane audit-p3-m-svm): Python's @available_if(_check_proba) (bindings/mojolearn/_svm_impl.py:338-342, :647; bindings/mojolearn/_mode.py:340-349) refuses the method on the probability PARAMETER before anything of the call is read (not fitted, X); the C path refused it in the door's inner words after X's admission."},
-        {"name": "predict_log_proba", "op": "PREDICT_PROBA", "query": 4, "size_as": "predict_proba", "available_when": {"param": "probability", "truthy": true}, "available_text": "AttributeError: This 'SVC' has no attribute 'predict_log_proba'", "note": "available_when (lane audit-p3-m-svm): as predict_proba's (bindings/mojolearn/_svm_impl.py:675). lane M-SVM (pass 3): served. Query 4 is the member's KSVM_QUERY_LOG_PROBA (svm/kernel_svm_member.mojo `_predict`: PREDICT_PROBA with MEMBER_FAMILY_QUERY and block 4 runs the probability epilogue in its log mode, the same epilogue the public adapter's KSVM_Q_LOG word runs; decision_function_shape and break_ties from the NEW words, neither changes a probability). Sized as predict_proba (classes columns, float64); a float64 dst reaches the member through the door's size_as dtype rule (SHARED NEED of p3-m-svm-RESULT.md). Before: c_pending (lane cfix-b gave it query 4 so it did not shadow predict_proba).", "inputs": ["X:F32[n,d]"], "output": "F64[n,k]"},
+        {"name": "predict_proba", "op": "PREDICT_PROBA", "inputs": ["X:F32[n,d]"], "output": "F64[n,k]", "available_when": {"param": "probability", "truthy": true}, "available_text": "AttributeError: This 'SVC' has no attribute 'predict_proba'", "note": "available_when (lane audit-p3-m-svm): Python's @available_if(_check_proba) (old mojolearn._svm_impl, :647; old mojolearn._mode) refuses the method on the probability PARAMETER before anything of the call is read (not fitted, X); the C path refused it in the door's inner words after X's admission."},
+        {"name": "predict_log_proba", "op": "PREDICT_PROBA", "query": 4, "size_as": "predict_proba", "available_when": {"param": "probability", "truthy": true}, "available_text": "AttributeError: This 'SVC' has no attribute 'predict_log_proba'", "note": "available_when (lane audit-p3-m-svm): as predict_proba's (old mojolearn._svm_impl). lane M-SVM (pass 3): served. Query 4 is the member's KSVM_QUERY_LOG_PROBA (svm/kernel_svm_member.mojo `_predict`: PREDICT_PROBA with MEMBER_FAMILY_QUERY and block 4 runs the probability epilogue in its log mode, the same epilogue the public adapter's KSVM_Q_LOG word runs; decision_function_shape and break_ties from the NEW words, neither changes a probability). Sized as predict_proba (classes columns, float64); a float64 dst reaches the member through the door's size_as dtype rule (SHARED NEED of p3-m-svm-RESULT.md). Before: c_pending (lane cfix-b gave it query 4 so it did not shadow predict_proba).", "inputs": ["X:F32[n,d]"], "output": "F64[n,k]"},
         {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]", "y:labels[n]"], "output": "F64"}
       ],
       "attributes": [
@@ -215,7 +214,6 @@
       "sparse": {"rule": "densify"},
       "kind": 1,
       "role": "regressor",
-      "python": "bindings/mojolearn/_svm_impl.py",
       "doc": "Epsilon-support vector regression.",
       "signature": ["*", "kernel", "degree", "gamma", "coef0", "tol", "C", "epsilon", "cache_size", "verbose", "max_iter", "nochange_steps", "output_type", "numeric_mode"],
       "words": 17,

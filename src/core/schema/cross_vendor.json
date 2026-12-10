@@ -8,20 +8,19 @@
       "name": "BatchFeed",
       "kind": 0,
       "role": "spec",
-      "python": "bindings/mojolearn/cross_vendor.py",
       "doc": "Own int32 batches arranged as (steps, shards, batch, length + 1); calling the feed returns an owned batch for one absolute step and shard.",
       "signature": ["*", "start_step"],
       "words": 2,
       "fixed": {"0": 0},
       "construct_input": "batches",
-      "note": "Python's BatchFeed(batches, *, start_step=0) keeps the admitted int32 Array; the C form takes `batches` as fit's array block (rank 4, int32; a C caller's buffer is copied once, as the door keeps its Array) and the generated constructor calls fit itself, so no adapter user calls fit. The door's checks in its order (bindings/cross_vendor_native_door.mojo:803-817): rank 4 'BatchFeed requires int32[steps,logical_shards,batch,length+1]', each dimension in range ('batch feed dimension outside admitted range': steps >= 0, the others >= 1), start_step (cv_int then 0 .. 999999), the int32 dtype (bindings/parallel_byte_native_door.mojo:381).",
+      "note": "Python's BatchFeed(batches, *, start_step=0) keeps the admitted int32 Array; the C form takes `batches` as fit's array block (rank 4, int32; a C caller's buffer is copied once, as the door keeps its Array) and the generated constructor calls fit itself, so no adapter user calls fit. The door's checks in its order (old door cross_vendor_native_door): rank 4 'BatchFeed requires int32[steps,logical_shards,batch,length+1]', each dimension in range ('batch feed dimension outside admitted range': steps >= 0, the others >= 1), start_step (cv_int then 0 .. 999999), the int32 dtype (old door parallel_byte_native_door).",
       "conformance_verify": {"none": "Its data is a rank-4 int32 array given through fit's array block, which the core verify's fixtures (float32 matrices) cannot state; capi/tests/smoke_p1c.h checks its batches against the door's address rule."},
       "params": [
         {"name": "start_step", "type": "number", "default": 0, "pack": {"word": 1},
          "kind_texts": ["", "ValueError: start_step requires a native int; Python conversion hooks are not accepted", "ValueError: start_step requires a native int; Python conversion hooks are not accepted", "ValueError: start_step requires a native int; Python conversion hooks are not accepted", "ValueError: start_step requires a native int; Python conversion hooks are not accepted", "ValueError: start_step requires a native int; Python conversion hooks are not accepted", "ValueError: start_step requires a native int; Python conversion hooks are not accepted", "ValueError: start_step requires a native int; Python conversion hooks are not accepted"],
          "min": {"value": 0, "inclusive": true, "text": "ValueError: start_step outside admitted range"},
          "max": {"value": 999999, "inclusive": true, "text": "ValueError: start_step outside admitted range"},
-         "stage": "construct", "value": "int", "doc": "The absolute training step of the first table row.", "note": "bindings/cross_vendor_native_door.mojo:812-813: cv_int, then _parallel_int(.., 0, 999999, 'start_step', False)."}
+         "stage": "construct", "value": "int", "doc": "The absolute training step of the first table row.", "note": "old door cross_vendor_native_door: cv_int, then _parallel_int(.., 0, 999999, 'start_step', False)."}
       ],
       "methods": [
         {"name": "fit", "op": "FIT", "inputs": [], "output": "self",
@@ -39,7 +38,7 @@
          "outputs": [
            {"name": "batch", "kind": "data", "dtype": "I32", "block": "FAMILY", "doc": "The (batch, length + 1) int32 batch, an owned copy."}
          ],
-         "note": "bindings/cross_vendor_native_door.mojo:823-836; a step or shard outside the data is training/cross_vendor_native_run.mojo `cross_feed_address`'s 'BatchFeed step or shard falls outside its retained data' (ValueError)."}
+         "note": "old door cross_vendor_native_door; a step or shard outside the data is training/cross_vendor_native_run.mojo `cross_feed_address`'s 'BatchFeed step or shard falls outside its retained data' (ValueError)."}
       ],
       "attributes": []
     },
@@ -47,21 +46,20 @@
       "name": "LearningRateTable",
       "kind": 1,
       "role": "spec",
-      "python": "bindings/mojolearn/cross_vendor.py",
       "doc": "Own positive float32 learning rates indexed by absolute training step.",
       "signature": ["rates", "*", "start_step"],
       "words": 3,
       "fixed": {"0": 1},
       "conformance_construct": {"rates": [0.5, 0.25, 0.125]},
       "conformance_verify": {"construct": {"rates": [0.5, 0.25, 0.125], "start_step": 10}, "call": {"method": "call", "keywords": {"step": 11}, "input": "none"}},
-      "note": "The door's checks in its order (bindings/cross_vendor_native_door.mojo:843-855): rates a list / tuple / range ('rates requires list, tuple or range; Python iteration hooks are not accepted'), at least one ('LearningRateTable requires at least one rate'), each a finite number within float32 ('learning rate must be finite', 'learning rate must be finite float32') and positive after the float32 rounding ('learning rates must be positive'), then start_step; training/cross_vendor_member.mojo `_rates_new` runs the value checks in that order.",
+      "note": "The door's checks in its order (old door cross_vendor_native_door): rates a list / tuple / range ('rates requires list, tuple or range; Python iteration hooks are not accepted'), at least one ('LearningRateTable requires at least one rate'), each a finite number within float32 ('learning rate must be finite', 'learning rate must be finite float32') and positive after the float32 rounding ('learning rates must be positive'), then start_step; training/cross_vendor_member.mojo `_rates_new` runs the value checks in that order.",
       "params": [
         {"name": "rates", "type": "number_list", "default": null, "required": true, "pack": {"count_tail": 2},
          "kind_texts": ["ValueError: rates requires list, tuple or range; Python iteration hooks are not accepted", "ValueError: rates requires list, tuple or range; Python iteration hooks are not accepted", "ValueError: rates requires list, tuple or range; Python iteration hooks are not accepted", "ValueError: rates requires list, tuple or range; Python iteration hooks are not accepted", "ValueError: rates requires list, tuple or range; Python iteration hooks are not accepted", "", "", "ValueError: rates requires list, tuple or range; Python iteration hooks are not accepted"],
          "stage": "construct", "value": "list", "doc": "The positive learning rates of consecutive steps, kept as float32."},
         {"name": "start_step", "type": "number", "default": 0, "pack": {"word": 1},
          "kind_texts": ["", "ValueError: start_step requires a native int; Python conversion hooks are not accepted", "ValueError: start_step requires a native int; Python conversion hooks are not accepted", "ValueError: start_step requires a native int; Python conversion hooks are not accepted", "ValueError: start_step requires a native int; Python conversion hooks are not accepted", "ValueError: start_step requires a native int; Python conversion hooks are not accepted", "ValueError: start_step requires a native int; Python conversion hooks are not accepted", "ValueError: start_step requires a native int; Python conversion hooks are not accepted"],
-         "stage": "construct", "value": "int", "doc": "The absolute training step of the first rate.", "note": "bindings/cross_vendor_native_door.mojo:854-855; its range (0 .. 999999, 'start_step outside admitted range') is checked by the member after the rates, in the door's order."}
+         "stage": "construct", "value": "int", "doc": "The absolute training step of the first rate.", "note": "old door cross_vendor_native_door; its range (0 .. 999999, 'start_step outside admitted range') is checked by the member after the rates, in the door's order."}
       ],
       "methods": [
         {"name": "call", "python_name": "__call__", "op": "TRANSFORM", "query": 0, "inputs": [], "python_positional": ["step"],
@@ -73,7 +71,7 @@
          "outputs": [
            {"name": "rate", "kind": "data", "dtype": "F64", "block": "FAMILY+1", "doc": "The step's float32 rate (Python's float of it)."}
          ],
-         "note": "bindings/cross_vendor_native_door.mojo:859-865; a step outside the table is training/cross_vendor_native_run.mojo `cross_rate`'s 'LearningRateTable step falls outside its retained schedule' (ValueError)."}
+         "note": "old door cross_vendor_native_door; a step outside the table is training/cross_vendor_native_run.mojo `cross_rate`'s 'LearningRateTable step falls outside its retained schedule' (ValueError)."}
       ],
       "attributes": []
     },
@@ -81,18 +79,17 @@
       "name": "Coordinator",
       "kind": 2,
       "role": "spec",
-      "python": "bindings/mojolearn/cross_vendor.py",
       "doc": "Accepts `workers` connections, then drives `steps` lockstep steps; run() returns one row per step: the step number, every shard's loss, the agreed state hash and each worker's hash. Refuses, naming what differs, on a bad split, a different starting state or a disagreement after any step.",
       "signature": ["*", "port", "workers", "logical_shards", "steps", "host", "on_step", "timeout", "accept_timeout", "max_gradient_bytes", "chained", "log_path"],
       "words": 11,
       "fixed": {"0": 2},
       "conformance_construct": {"port": 0, "workers": 1, "logical_shards": 2, "steps": 1},
       "conformance_verify": {"none": "Its run waits for worker processes on the network, which the core verify (one process, no peers) cannot give; capi/tests/smoke_p1c.h checks its construction and refusals."},
-      "note": "The door's checks in its order (bindings/cross_vendor_native_door.mojo:536-555): on_step (a callback is refused), workers and logical_shards (cv_int, then 1 <= workers <= logical_shards), port and steps (cv_int, then port in [0, 65535] and steps >= 0), host (cv_text), timeout and accept_timeout (cv_float: a number, finite), max_gradient_bytes (cv_int; then both timeouts positive and the bound nonnegative), chained (cv_bool), log_path (cv_path: str, bytes or a Path in Python; a str here). The schema refuses each wrong kind in its words; training/cross_vendor_member.mojo `_coordinator_new` runs the value checks in the door's order. THE C FORM OF run: one call that listens, accepts every worker, admits the group and drives the steps, as Python's run(); its rows come back as a RESULT of parallel arrays (training/cross_vendor_member.mojo module note THE ROW DICTS). Python's readiness event `ready` and the read-only mirrors (port, n_workers, K, peers, ...) are attributes no adapter reads; bound_port is MEMBER_BLOCK_SCALARS word 0 (-1 before run).",
+      "note": "The door's checks in its order (old door cross_vendor_native_door): on_step (a callback is refused), workers and logical_shards (cv_int, then 1 <= workers <= logical_shards), port and steps (cv_int, then port in [0, 65535] and steps >= 0), host (cv_text), timeout and accept_timeout (cv_float: a number, finite), max_gradient_bytes (cv_int; then both timeouts positive and the bound nonnegative), chained (cv_bool), log_path (cv_path: str, bytes or a Path in Python; a str here). The schema refuses each wrong kind in its words; training/cross_vendor_member.mojo `_coordinator_new` runs the value checks in the door's order. THE C FORM OF run: one call that listens, accepts every worker, admits the group and drives the steps, as Python's run(); its rows come back as a RESULT of parallel arrays (training/cross_vendor_member.mojo module note THE ROW DICTS). Python's readiness event `ready` and the read-only mirrors (port, n_workers, K, peers, ...) are attributes no adapter reads; bound_port is MEMBER_BLOCK_SCALARS word 0 (-1 before run).",
       "params": [
         {"name": "on_step", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null,
          "refuse_text": "ValueError: cross_vendor: on_step callbacks are not accepted; use drain_events or log_path",
-         "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "None", "doc": "Not accepted (the core calls no language): read drain_events or log_path.", "note": "bindings/cross_vendor_native_door.mojo:536-537, the door's first check."},
+         "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "None", "doc": "Not accepted (the core calls no language): read drain_events or log_path.", "note": "old door cross_vendor_native_door, the door's first check."},
         {"name": "workers", "type": "number", "default": null, "required": true, "pack": {"word": 2},
          "kind_texts": ["", "ValueError: workers requires a native int; Python conversion hooks are not accepted", "ValueError: workers requires a native int; Python conversion hooks are not accepted", "ValueError: workers requires a native int; Python conversion hooks are not accepted", "ValueError: workers requires a native int; Python conversion hooks are not accepted", "ValueError: workers requires a native int; Python conversion hooks are not accepted", "ValueError: workers requires a native int; Python conversion hooks are not accepted", "ValueError: workers requires a native int; Python conversion hooks are not accepted"],
          "stage": "construct", "value": "int", "doc": "The number of worker connections to accept."},
@@ -138,7 +135,7 @@
            {"name": "timing_keys", "kind": "data", "dtype": "TEXT", "block": "FAMILY+10", "doc": "The names of the timing marks of a row."},
            {"name": "timing", "kind": "data", "dtype": "F64", "block": "FAMILY+11", "doc": "Each row's timing marks in seconds, rounded to 3 decimals (rows x marks)."}
          ],
-         "note": "bindings/cross_vendor_native_door.mojo:761-795 (accept, hello, drive), :694-750 (admit, steps, done), :667-691 (the row). A refusal of the group or of a step is 'CrossVendorMismatch: <reason>' after every worker is told (training/cross_vendor_native_run.mojo `cross_coordinator_refuse`); a hello without an integer completed step 'ValueError: cross_vendor: worker hello requires an integer completed step' (:713-714)."},
+         "note": "old door cross_vendor_native_door (accept, hello, drive), :694-750 (admit, steps, done), :667-691 (the row). A refusal of the group or of a step is 'CrossVendorMismatch: <reason>' after every worker is told (training/cross_vendor_native_run.mojo `cross_coordinator_refuse`); a hello without an integer completed step 'ValueError: cross_vendor: worker hello requires an integer completed step' (:713-714)."},
         {"name": "drain_events", "op": "TRANSFORM", "query": 1, "inputs": [],
          "outputs": [
            {"name": "step", "kind": "data", "dtype": "I64", "block": "FAMILY+12", "doc": "As run's, for the rows committed since the last drain."},
@@ -152,7 +149,7 @@
            {"name": "timing_keys", "kind": "data", "dtype": "TEXT", "block": "FAMILY+20", "doc": "As run's."},
            {"name": "timing", "kind": "data", "dtype": "F64", "block": "FAMILY+21", "doc": "As run's."}
          ],
-         "note": "Python's drain_events (bindings/cross_vendor_native_door.mojo:427-432): the committed rows since the last drain, and the list is emptied."}
+         "note": "Python's drain_events (old door cross_vendor_native_door): the committed rows since the last drain, and the list is emptied."}
       ],
       "attributes": [
         {"name": "bound_port", "block": "SCALARS", "at": 0, "shape": "scalar", "dtype": "F64", "as": "I64", "doc": "The port run listened on (-1 before run)."}
@@ -163,7 +160,6 @@
       "kind": 4,
       "role": "spec",
       "admit": "training/cross_vendor_member.mojo cross_vendor_member_v2",
-      "python": "bindings/mojolearn/parallel_training.py",
       "doc": "Byte LM training over several GPUs, or in less GPU memory than one model: every schedule runs the same identical model kernels and sums the logical shards' gradients in a fixed left fold, so the logical shard count and order, not the number of physical devices, decide the result. 'replica' (default) keeps a resident replica on every device; 'model_pool' gives each device decoder layers to own; 'offload' keeps one decoder layer resident at a time on one device. No GPU is opened until the first step or export.",
       "signature": ["state", "*", "devices", "logical_shards", "pool_optimizer", "schedule"],
       "words": 12,
@@ -174,7 +170,7 @@
         "refs": {"state": 1}, "construct": {"devices": [0], "logical_shards": 1, "pool_optimizer": false}, "fit": false, "gpu_only": true,
         "call": {"method": "state_dict", "input": "none"},
         "note": "lane P1c2: a light LanguageModelTrainer state (168 parameters) admitted into a replica on device 0 and exported back through the session (admission, OPEN, EXPORT, the state's canonical text); the cooperative session lives in the GPU byte-LM code, so the lane runs on a GPU column only (as parallel.json's lanes). The trainer make's parameters are lm_byte.json's SmallByteLanguageModelTrainer lane's list (the 8-value cycle 21 times); its make refs make 0 (VerifyMake.refs). Fault arm: core/sabotage/p1c2_trainer_lr_double.patch (driver checks/native_tests/cross_vendor_trainer_c_check.mojo)."},
-      "note": "lane P1c2 (training/cross_vendor_trainer_member.mojo, its module note: the door bindings/parallel_byte_native_door.mojo's RUN, the session of parallel/parallel_byte_native_run.mojo over training/byte_lm_door_run.mojo `byte_lm_schedule_v1`). THE C FORM OF `state` is a LanguageModelTrainer state of this library (lane LM2's family 71: Python's state is that trainer's state_dict(), read once at construction); of checkpoint() a file (the named constructor from_checkpoint reads it). The door's checks in its order (:732-791): schedule, logical_shards (1 .. 1024), devices (count against the schedule, each 0 .. 2**31 - 1, distinct), pool_optimizer, the state (AdamW without Nesterov, the eight scalars as float32, the step range, finite / nonnegative / binary arrays), the model-pool device count. Every method is an admit method (grammar C59) with RESULT outputs; `into=` is the method's dst block. On the CPU library the trainer constructs and refuses at its first session operation in the door's by-design words.",
+      "note": "lane P1c2 (training/cross_vendor_trainer_member.mojo, its module note: the door old door parallel_byte_native_door's RUN, the session of parallel/parallel_byte_native_run.mojo over training/byte_lm_door_run.mojo `byte_lm_schedule_v1`). THE C FORM OF `state` is a LanguageModelTrainer state of this library (lane LM2's family 71: Python's state is that trainer's state_dict(), read once at construction); of checkpoint() a file (the named constructor from_checkpoint reads it). The door's checks in its order (:732-791): schedule, logical_shards (1 .. 1024), devices (count against the schedule, each 0 .. 2**31 - 1, distinct), pool_optimizer, the state (AdamW without Nesterov, the eight scalars as float32, the step range, finite / nonnegative / binary arrays), the model-pool device count. Every method is an admit method (grammar C59) with RESULT outputs; `into=` is the method's dst block. On the CPU library the trainer constructs and refuses at its first session operation in the door's by-design words.",
       "params": [
         {"name": "state", "type": "estimator", "family": "LM_BYTE", "kinds": ["SmallByteLanguageModelTrainer"], "fitted": "borrow", "required": true, "default": null, "pack": {"state_words": 5},
          "kind_texts": ["ValueError: Byte-LM state must be a dict", "ValueError: Byte-LM state must be a dict", "ValueError: Byte-LM state must be a dict", "ValueError: Byte-LM state must be a dict", "ValueError: Byte-LM state must be a dict", "ValueError: Byte-LM state must be a dict", "ValueError: Byte-LM state must be a dict", "ValueError: Byte-LM state must be a dict", ""],
@@ -201,7 +197,7 @@
            {"name": "completed_steps", "kind": "data", "dtype": "I64", "doc": "The step now committed."},
            {"name": "logical_shards", "kind": "data", "dtype": "I64", "doc": "The shard count."},
            {"name": "reduction", "kind": "data", "dtype": "TEXT", "doc": "'ordered_sum'."}],
-         "note": "Python's list of microbatches is one rank-3 block in C (bindings/parallel_byte_native_door.mojo:947-968: count, shape, int32)."},
+         "note": "Python's list of microbatches is one rank-3 block in C (old door parallel_byte_native_door: count, shape, int32)."},
         {"name": "train_step_from", "op": "PREDICT", "query": 41, "admit": "training/cross_vendor_member.mojo cross_vendor_member_v2",
          "params": [
            {"name": "batches", "type": "estimator", "family": "LM_TOKENIZER", "kinds": ["TokenBatches"], "fitted": "borrow", "required": true, "default": null,
@@ -213,7 +209,7 @@
          "outputs": [
            {"name": "losses", "kind": "data", "dtype": "F64"}, {"name": "completed_steps", "kind": "data", "dtype": "I64"},
            {"name": "logical_shards", "kind": "data", "dtype": "I64"}, {"name": "reduction", "kind": "data", "dtype": "TEXT"}],
-         "note": "bindings/lm_corpus_public_native_door.mojo `_batch_parallel_step` :355-383: the shards gathered once into one staging buffer, then one step."},
+         "note": "old door lm_corpus_public_native_door `_batch_parallel_step` :355-383: the shards gathered once into one staging buffer, then one step."},
         {"name": "state_dict", "op": "PREDICT", "query": 42, "admit": "training/cross_vendor_member.mojo cross_vendor_member_v2",
          "params": [{"name": "rank", "type": "number", "default": 0, "keyword_only": true,
            "kind_texts": ["", "ValueError: rank must be an integer", "ValueError: rank must be an integer", "ValueError: rank must be an integer", "ValueError: rank must be an integer", "ValueError: rank must be an integer", "ValueError: rank must be an integer", "ValueError: rank must be an integer"],
@@ -293,7 +289,6 @@
       "constructs": "ParallelByteLanguageModelTrainer",
       "kind": 4,
       "role": "spec",
-      "python": "bindings/mojolearn/parallel_training.py",
       "doc": "Restore from a checkpoint file written by checkpoint() onto devices with schedule; any schedule replays any checkpoint.",
       "signature": ["checkpoint", "*", "devices", "pool_optimizer", "schedule"],
       "words": 12,
@@ -322,7 +317,6 @@
       "kind": 3,
       "role": "spec",
       "admit": "training/cross_vendor_member.mojo cross_vendor_member_v2",
-      "python": "bindings/mojolearn/cross_vendor.py",
       "doc": "One device's part of every step: connects to a Coordinator, computes its shards' gradients on its trainer and commits each agreed step; drain_events returns the committed metadata (losses and state hashes).",
       "signature": ["state", "*", "shards", "batches", "address", "name", "device", "trainer", "connect_timeout", "timeout", "chained", "lr_for_step", "on_commit", "log_path", "checkpoint_dir", "checkpoint_steps", "expected_commits", "retain_gradients", "hash_scheme"],
       "words": 34,
@@ -339,7 +333,7 @@
         ],
         "peer": {"estimator": "Worker", "method": "run", "refs": {"batches": 3, "trainer": 2}, "construct": {"shards": [0], "address": "127.0.0.1:{verify_port}", "hash_scheme": "sha256.v1", "name": "verify", "connect_timeout": 120.0, "timeout": 120.0}},
         "skip_fields": ["vendors", "timing_keys", "timing"]},
-      "note": "lane P1c2 (training/cross_vendor_trainer_member.mojo; the door bindings/cross_vendor_native_door.mojo `cross_vendor_worker_init` :987-1061, `cross_vendor_worker_run` :1231-1308, `cross_vendor_commit` :1095-1192). THE C FORMS: `state` a LanguageModelTrainer state of this library (used only when no trainer is given: a replica on `device`, one shard, no pooled optimizer, as the door builds it); `address` the text 'host:port' (Python's (host, port) pair; the last colon splits it); `expected_commits` the JSON text of Python's list of dicts; the BatchFeed, LearningRateTable and trainer are states of this family, HELD while the worker lives (C53 keep) and resolved once per run. on_commit is refused (the core calls no language): read drain_events or log_path. drain_events' None values are empty TEXT values and a missing number NaN.",
+      "note": "lane P1c2 (training/cross_vendor_trainer_member.mojo; the door old door cross_vendor_native_door `cross_vendor_worker_init` :987-1061, `cross_vendor_worker_run` :1231-1308, `cross_vendor_commit` :1095-1192). THE C FORMS: `state` a LanguageModelTrainer state of this library (used only when no trainer is given: a replica on `device`, one shard, no pooled optimizer, as the door builds it); `address` the text 'host:port' (Python's (host, port) pair; the last colon splits it); `expected_commits` the JSON text of Python's list of dicts; the BatchFeed, LearningRateTable and trainer are states of this family, HELD while the worker lives (C53 keep) and resolved once per run. on_commit is refused (the core calls no language): read drain_events or log_path. drain_events' None values are empty TEXT values and a missing number NaN.",
       "params": [
         {"name": "state", "type": "estimator", "family": "LM_BYTE", "kinds": ["SmallByteLanguageModelTrainer"], "fitted": "borrow", "default": null, "pack": {"state_words": 1},
          "kind_texts": ["ValueError: cross_vendor: state requires a native dict", "ValueError: cross_vendor: state requires a native dict", "ValueError: cross_vendor: state requires a native dict", "ValueError: cross_vendor: state requires a native dict", "", "ValueError: cross_vendor: state requires a native dict", "ValueError: cross_vendor: state requires a native dict", "ValueError: cross_vendor: state requires a native dict", ""],

@@ -9,7 +9,6 @@
       "sparse": {"rule": "densify"},
       "kind": 0,
       "role": "classifier",
-      "python": "bindings/mojolearn/_neighbors_nearest_centroid.py",
       "doc": "Classifier that assigns each row to the class of its nearest centroid.",
       "signature": ["metric", "*", "shrink_threshold", "priors", "device"],
       "words": 6,
@@ -37,7 +36,7 @@
             {"accept": "array", "words": {"2": 2}, "vector_text": "ValueError: mojolearn: priors must be 1-D, got {ndim}-D"}
           ],
           "kind_texts": ["", "", "", "", "", "", ""],
-          "note": "parity-main G15 (pass 2): an array of priors is served again, as origin/main's door (bindings/member_xneighbors_boundary_door.mojo:633-660): word 2 = NC_PRIORS_GIVEN 2 and the values as float64 words from word 6 (pack words 6: core/member_schema.mojo `_array_pack` SCHEMA_PACK_WORDS writes element k at word 6 + k, `_put_at` grows the words), which the member reads to the end of the NEW words (cluster/xneighbors_member.mojo:1037); the class-count check ('priors must have one entry per class') and the normalization are the member's at fit. Lane parity-large-c: a 2-D priors array is refused by the array form's vector_text in the door's words (core/member_schema.mojo `_union`, SchemaForm.vector_text; generator key: WIRING).",
+          "note": "parity-main G15 (pass 2): an array of priors is served again, as origin/main's door (old door member_xneighbors_boundary_door): word 2 = NC_PRIORS_GIVEN 2 and the values as float64 words from word 6 (pack words 6: core/member_schema.mojo `_array_pack` SCHEMA_PACK_WORDS writes element k at word 6 + k, `_put_at` grows the words), which the member reads to the end of the NEW words (cluster/xneighbors_member.mojo:1037); the class-count check ('priors must have one entry per class') and the normalization are the member's at fit. Lane parity-large-c: a 2-D priors array is refused by the array form's vector_text in the door's words (core/member_schema.mojo `_union`, SchemaForm.vector_text; generator key: WIRING).",
           "stage": "fit_data",
           "value": "str|array",
           "doc": "Class priors: 'uniform', 'empirical' or one value per class."
@@ -70,7 +69,7 @@
         {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "I32[n]", "role": "class_codes"},
         {"name": "decision_function", "op": "DECISION", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]"},
         {"name": "predict_proba", "op": "PREDICT_PROBA", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]"},
-        {"name": "predict_log_proba", "op": "PREDICT_PROBA", "query": 104, "inputs": ["X:F32[n,d]"], "output": "F32[n,c]", "size_as": "predict_proba", "note": "lane lack-b: the member's log-softmax of the decision (cluster/xneighbors_member.mojo NC_PROBA_LOG = MEMBER_BLOCK_FAMILY + 40 = 104: `_nc_proba` reads call.block == NC_PROBA_LOG; the door's family_xn_loc_nc_predict_log_proba, bindings/mojolearn/_neighbors_nearest_centroid.py:172); euclidean only, refused by the member's request in the door's words otherwise"},
+        {"name": "predict_log_proba", "op": "PREDICT_PROBA", "query": 104, "inputs": ["X:F32[n,d]"], "output": "F32[n,c]", "size_as": "predict_proba", "note": "lane lack-b: the member's log-softmax of the decision (cluster/xneighbors_member.mojo NC_PROBA_LOG = MEMBER_BLOCK_FAMILY + 40 = 104: `_nc_proba` reads call.block == NC_PROBA_LOG; the door's family_xn_loc_nc_predict_log_proba, old mojolearn._neighbors_nearest_centroid); euclidean only, refused by the member's request in the door's words otherwise"},
         {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]", "y:labels[n]", "sample_weight:F32[n]?"], "output": "F64", "score": "accuracy", "note": "member_op_owed: cluster/xneighbors_member.mojo publishes no MEMBER_OP_SCORE (:43, :200): the member computes accuracy over its predict (scikit-learn's ClassifierMixin.score, sample_weight optional) before the C path serves it"}
       ],
       "attributes": [
@@ -87,7 +86,6 @@
       "sparse": {"rule": "densify"},
       "kind": 1,
       "role": "outlier_detector",
-      "python": "bindings/mojolearn/_neighbors_local_outlier.py",
       "doc": "Unsupervised outlier detection by local density (LOF).",
       "signature": ["n_neighbors", "*", "algorithm", "leaf_size", "metric", "p", "metric_params", "contamination", "novelty", "n_jobs", "device"],
       "words": 7,
@@ -180,10 +178,10 @@
       ],
       "methods": [
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]"], "output": "self"},
-        {"name": "fit_predict", "op": "FIT", "fit_output": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "I64[n]", "available_when": {"param": "novelty", "truthy": false}, "available_text": "AttributeError: This 'LocalOutlierFactor' has no attribute 'fit_predict'", "note": "C_LIBRARY_PASS3_SPEC.md 2.2 (lane M-XNB): bindings/mojolearn/_neighbors_local_outlier.py:122 `@available_if(lambda self: not self.novelty)`; the refusal is bindings/mojolearn/_mode.py:349 `available_if.__get__`'s words."},
-        {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "I64[n]", "available_when": {"param": "novelty", "truthy": true}, "available_text": "AttributeError: This 'LocalOutlierFactor' has no attribute 'predict'", "note": "bindings/mojolearn/_neighbors_local_outlier.py:181 `@available_if(lambda self: self.novelty)` (lane M-XNB)."},
-        {"name": "decision_function", "op": "DECISION", "inputs": ["X:F32[n,d]"], "output": "F32[n]", "available_when": {"param": "novelty", "truthy": true}, "available_text": "AttributeError: This 'LocalOutlierFactor' has no attribute 'decision_function'", "note": "bindings/mojolearn/_neighbors_local_outlier.py:163 `@available_if(lambda self: self.novelty)` (lane M-XNB: the C path served it with novelty=False, which Python refuses)."},
-        {"name": "score_samples", "op": "SCORE_SAMPLES", "inputs": ["X:F32[n,d]"], "output": "F32[n]", "available_when": {"param": "novelty", "truthy": true}, "available_text": "AttributeError: This 'LocalOutlierFactor' has no attribute 'score_samples'", "note": "bindings/mojolearn/_neighbors_local_outlier.py:144 `@available_if(lambda self: self.novelty)` (lane M-XNB: as decision_function)."}
+        {"name": "fit_predict", "op": "FIT", "fit_output": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "I64[n]", "available_when": {"param": "novelty", "truthy": false}, "available_text": "AttributeError: This 'LocalOutlierFactor' has no attribute 'fit_predict'", "note": "C_LIBRARY_PASS3_SPEC.md 2.2 (lane M-XNB): old mojolearn._neighbors_local_outlier `@available_if(lambda self: not self.novelty)`; the refusal is old mojolearn._mode `available_if.__get__`'s words."},
+        {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "I64[n]", "available_when": {"param": "novelty", "truthy": true}, "available_text": "AttributeError: This 'LocalOutlierFactor' has no attribute 'predict'", "note": "old mojolearn._neighbors_local_outlier `@available_if(lambda self: self.novelty)` (lane M-XNB)."},
+        {"name": "decision_function", "op": "DECISION", "inputs": ["X:F32[n,d]"], "output": "F32[n]", "available_when": {"param": "novelty", "truthy": true}, "available_text": "AttributeError: This 'LocalOutlierFactor' has no attribute 'decision_function'", "note": "old mojolearn._neighbors_local_outlier `@available_if(lambda self: self.novelty)` (lane M-XNB: the C path served it with novelty=False, which Python refuses)."},
+        {"name": "score_samples", "op": "SCORE_SAMPLES", "inputs": ["X:F32[n,d]"], "output": "F32[n]", "available_when": {"param": "novelty", "truthy": true}, "available_text": "AttributeError: This 'LocalOutlierFactor' has no attribute 'score_samples'", "note": "old mojolearn._neighbors_local_outlier `@available_if(lambda self: self.novelty)` (lane M-XNB: as decision_function)."}
       ],
       "attributes": [
         {"name": "negative_outlier_factor_", "block": "FAMILY+3", "shape": "[n]", "dtype": "F32", "doc": "Opposite of the local outlier factor of each training row (higher is more normal)."},
@@ -201,7 +199,6 @@
       "sparse": {"rule": "densify"},
       "kind": 2,
       "role": "outlier_detector",
-      "python": "bindings/mojolearn/_svm_one_class.py",
       "doc": "Unsupervised outlier detection with a one-class support vector machine.",
       "signature": ["*", "kernel", "degree", "gamma", "coef0", "tol", "nu", "shrinking", "cache_size", "verbose", "max_iter", "numeric_mode"],
       "words": 14,
@@ -332,7 +329,6 @@
       "sparse": {"rule": "densify"},
       "kind": 3,
       "role": "transformer",
-      "python": "bindings/mojolearn/_decomp_kernel_pca.py",
       "doc": "Kernel principal component analysis.",
       "signature": ["n_components", "*", "kernel", "gamma", "degree", "coef0", "kernel_params", "alpha", "fit_inverse_transform", "eigen_solver", "tol", "max_iter", "iterated_power", "remove_zero_eig", "random_state", "copy_X", "n_jobs", "numeric_mode", "device"],
       "words": 11,
@@ -454,14 +450,14 @@
           "value": "str|None",
           "doc": "Numeric mode for this estimator."
         },
-        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "note": "lane gaps-core (2026-12-09): restored. The deleted KernelPCA took device= as a field of its compiled constructor (e8b04101e1^ bindings/mojolearn/_decomp_kernel_pca.py:90-93 `_mojolearn_device = True`, read once into the estimator's route by bindings/kpca_native_door.mojo); the C schema had dropped it.", "doc": "Where the model is fitted and runs: None uses this library's device, 'cpu' runs on the CPU and 'gpu' requires a GPU library."}
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "note": "lane gaps-core (2026-12-09): restored. The deleted KernelPCA took device= as a field of its compiled constructor (e8b04101e1^ bindings/mojolearn/_decomp_kernel_pca.py:90-93 `_mojolearn_device = True`, read once into the estimator's route by old door kpca_native_door); the C schema had dropped it.", "doc": "Where the model is fitted and runs: None uses this library's device, 'cpu' runs on the CPU and 'gpu' requires a GPU library."}
       ],
       "methods": [
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]"], "output": "self"},
         {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]",
-         "params": [{"name": "params", "type": "ignored", "default": null, "python_var_kwargs": true, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "dict|None", "doc": "Ignored (scikit-learn's KernelPCA.fit_transform(X, y=None, **params): a pipeline's fit parameters).", "note": "lane api-fix (api-parity2-a row 23; old bindings/mojolearn/_decomp_kernel_pca.py:159 at 216b2387dc, params 'Ignored')."}]},
+         "params": [{"name": "params", "type": "ignored", "default": null, "python_var_kwargs": true, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "dict|None", "doc": "Ignored (scikit-learn's KernelPCA.fit_transform(X, y=None, **params): a pipeline's fit parameters).", "note": "lane api-fix (api-parity2-a row 23; old old mojolearn._decomp_kernel_pca at 216b2387dc, params 'Ignored')."}]},
         {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]"},
-        {"name": "get_feature_names_out", "op": "NAMES", "inputs": [], "python_positional": ["input_features"],"names": {"attribute": "eigenvalues_", "axis": 0, "ignores_input": true}, "note": "lane lack-b: kernelpca<i> over eigenvalues_.shape[0] (bindings/neighbors_feature_names_pyapi_door.mojo `_kpca_names`), the core's PREFIXED rule (core/member_names.mojo)", "params": [{"name": "input_features", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "list|None", "doc": "Accepted for scikit-learn compatibility; not used."}]}
+        {"name": "get_feature_names_out", "op": "NAMES", "inputs": [], "python_positional": ["input_features"],"names": {"attribute": "eigenvalues_", "axis": 0, "ignores_input": true}, "note": "lane lack-b: kernelpca<i> over eigenvalues_.shape[0] (old door neighbors_feature_names_pyapi_door `_kpca_names`), the core's PREFIXED rule (core/member_names.mojo)", "params": [{"name": "input_features", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "list|None", "doc": "Accepted for scikit-learn compatibility; not used."}]}
       ],
       "attributes": [
         {"name": "eigenvalues_", "block": "FAMILY+1", "shape": "[c]", "dtype": "F32", "doc": "Eigenvalues of the centered kernel matrix, in decreasing order."},
@@ -477,7 +473,6 @@
       "sparse": {"rule": "densify"},
       "kind": 4,
       "role": "transformer",
-      "python": "bindings/mojolearn/_neighbors_count_sketch.py",
       "doc": "Polynomial kernel approximation by Tensor Sketch.",
       "signature": ["*", "gamma", "degree", "coef0", "n_components", "random_state", "device"],
       "words": 6,
@@ -494,7 +489,7 @@
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]"], "output": "self"},
         {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]"},
         {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]"},
-        {"name": "get_feature_names_out", "op": "NAMES", "inputs": [], "python_positional": ["input_features"],"names": {"attribute": "n_features_in_", "word": 4}, "note": "lane lack-b2: scikit-learn's ClassNamePrefixFeaturesOutMixin with _n_features_out = n_components (bindings/mojolearn/_neighbors_count_sketch.py): polynomialcountsketch<i> for i below n_components, NEW word 4 (core/member_names.mojo SchemaMethod.names_word)", "params": [{"name": "input_features", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "list|None", "doc": "Input feature names (their number must be n_features_in_); None gives x0, x1, ..."}]}
+        {"name": "get_feature_names_out", "op": "NAMES", "inputs": [], "python_positional": ["input_features"],"names": {"attribute": "n_features_in_", "word": 4}, "note": "lane lack-b2: scikit-learn's ClassNamePrefixFeaturesOutMixin with _n_features_out = n_components (old mojolearn._neighbors_count_sketch): polynomialcountsketch<i> for i below n_components, NEW word 4 (core/member_names.mojo SchemaMethod.names_word)", "params": [{"name": "input_features", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "list|None", "doc": "Input feature names (their number must be n_features_in_); None gives x0, x1, ..."}]}
       ],
       "attributes": [
         {"name": "indexHash_", "block": "FAMILY", "shape": "[g,h]", "dtype": "I32", "doc": "Hash indices of each degree, over the features and the constant column."},
@@ -508,13 +503,12 @@
       "kind": 5,
       "role": "transformer",
       "fixture": "counts",
-      "python": "bindings/mojolearn/_neighbors_chi2_samplers.py",
       "doc": "Approximate feature map for the additive chi2 kernel.",
       "signature": ["*", "sample_steps", "sample_interval", "numeric_mode", "device"],
       "words": 5,
       "fixed": {"0": 5.0},
       "params": [
-        {"name": "sample_interval", "type": "number", "default": null, "pack": {"word": 2}, "none_flag_word": 3, "when": [{"if": {"all": [{"param": "@self", "none": true}, {"param": "sample_steps", "codes": [1]}]}, "words": {"2": 0.8, "3": 1}}, {"if": {"all": [{"param": "@self", "none": true}, {"param": "sample_steps", "codes": [2]}]}, "words": {"2": 0.5, "3": 1}}, {"if": {"all": [{"param": "@self", "none": true}, {"param": "sample_steps", "codes": [3]}]}, "words": {"2": 0.4, "3": 1}}], "note": "FILE FIX given_word 3 + rule achi2_interval_unpack (bindings/neighbors_semi_native_door.mojo:223-237): word 2 is the interval and word 3 (the interval is valid) 1 when sample_interval is given; when it is None, scikit-learn's default for sample_steps 1, 2, 3 (0.8, 0.5, 0.4) with word 3 = 1; else word 2 0 and word 3 0, refused by the member at fit (neighbors/chi2_run.mojo:55). none_flag_word 3 writes 1 for a given interval and 0 for None; core/member_schema.mojo `_value_phase` writes it BEFORE the when gates (lane cfix-shared), so a None gate's word 3 = 1 wins (cfix-d had found the opposite order and written the given case as a fourth when entry; the None interval packed 0, not the door's default).","text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", ""], "stage": "fit_xy", "value": "float|None", "doc": "Sampling interval; None uses scikit-learn's default for `sample_steps`."},
+        {"name": "sample_interval", "type": "number", "default": null, "pack": {"word": 2}, "none_flag_word": 3, "when": [{"if": {"all": [{"param": "@self", "none": true}, {"param": "sample_steps", "codes": [1]}]}, "words": {"2": 0.8, "3": 1}}, {"if": {"all": [{"param": "@self", "none": true}, {"param": "sample_steps", "codes": [2]}]}, "words": {"2": 0.5, "3": 1}}, {"if": {"all": [{"param": "@self", "none": true}, {"param": "sample_steps", "codes": [3]}]}, "words": {"2": 0.4, "3": 1}}], "note": "FILE FIX given_word 3 + rule achi2_interval_unpack (old door neighbors_semi_native_door): word 2 is the interval and word 3 (the interval is valid) 1 when sample_interval is given; when it is None, scikit-learn's default for sample_steps 1, 2, 3 (0.8, 0.5, 0.4) with word 3 = 1; else word 2 0 and word 3 0, refused by the member at fit (neighbors/chi2_run.mojo:55). none_flag_word 3 writes 1 for a given interval and 0 for None; core/member_schema.mojo `_value_phase` writes it BEFORE the when gates (lane cfix-shared), so a None gate's word 3 = 1 wins (cfix-d had found the opposite order and written the given case as a fourth when entry; the None interval packed 0, not the door's default).","text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", ""], "stage": "fit_xy", "value": "float|None", "doc": "Sampling interval; None uses scikit-learn's default for `sample_steps`."},
         {"name": "sample_steps", "type": "number", "truncate": true, "default": 2, "pack": {"word": 1}, "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"], "stage": "fit_xy", "value": "int", "doc": "Number of sampling points."},
         {
           "name": "numeric_mode",
@@ -539,9 +533,9 @@
       ],
       "methods": [
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]"], "output": "self"},
-        {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]", "sparse": {"rule": "densify", "output": "csr"}, "note": "lane parity-large-c (G15): a sparse X answers a CSR (origin/main bindings/neighbors_semi_native_door.mojo:311-333, _neighbors_chi2_samplers.py:96-98): X densified, the map's nonzeros as the RESULT fields data / indices / indptr / shape (cluster/xneighbors_member.mojo `_ac_transform`, core/member_host_sparse.mojo DENSIFY + output csr)"},
+        {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]", "sparse": {"rule": "densify", "output": "csr"}, "note": "lane parity-large-c (G15): a sparse X answers a CSR (origin/main old door neighbors_semi_native_door, _neighbors_chi2_samplers.py:96-98): X densified, the map's nonzeros as the RESULT fields data / indices / indptr / shape (cluster/xneighbors_member.mojo `_ac_transform`, core/member_host_sparse.mojo DENSIFY + output csr)"},
         {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]", "sparse": {"rule": "densify", "output": "csr"}, "note": "lane parity-large-c (G15): as fit_transform's"},
-        {"name": "get_feature_names_out", "op": "NAMES", "inputs": [], "python_positional": ["input_features"],"names": {"kind": "additive_chi2", "attribute": "n_features_in_", "word": 1}, "note": "lane lack-b2: AdditiveChi2Sampler's rule (bindings/neighbors_feature_names_pyapi_door.mojo `_achi2_names`): additivechi2sampler_<name>_sqrt, then per step j from 1 the _cos<j> and _sin<j> names; sample_steps is NEW word 1; core/member_names_rules.mojo NAMES_KIND_ADDITIVE_CHI2", "params": [{"name": "input_features", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "list|None", "doc": "Input feature names (their number must be n_features_in_); None gives x0, x1, ..."}]}
+        {"name": "get_feature_names_out", "op": "NAMES", "inputs": [], "python_positional": ["input_features"],"names": {"kind": "additive_chi2", "attribute": "n_features_in_", "word": 1}, "note": "lane lack-b2: AdditiveChi2Sampler's rule (old door neighbors_feature_names_pyapi_door `_achi2_names`): additivechi2sampler_<name>_sqrt, then per step j from 1 the _cos<j> and _sin<j> names; sample_steps is NEW word 1; core/member_names_rules.mojo NAMES_KIND_ADDITIVE_CHI2", "params": [{"name": "input_features", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "list|None", "doc": "Input feature names (their number must be n_features_in_); None gives x0, x1, ..."}]}
       ],
       "attributes": [
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen at `fit`."}
@@ -552,7 +546,6 @@
       "sparse": {"rule": "densify"},
       "kind": 6,
       "role": "transformer",
-      "python": "bindings/mojolearn/_neighbors_chi2_samplers.py",
       "doc": "Approximate feature map for the skewed chi-squared kernel.",
       "signature": ["*", "skewedness", "n_components", "random_state", "numeric_mode", "device"],
       "words": 5,
@@ -586,7 +579,7 @@
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]"], "output": "self"},
         {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]"},
         {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]"},
-        {"name": "get_feature_names_out", "op": "NAMES", "inputs": [], "python_positional": ["input_features"],"names": {"attribute": "random_offset_", "axis": 0, "ignores_input": true}, "note": "lane lack-b: skewedchi2sampler<i> for i below n_components (bindings/neighbors_feature_names_pyapi_door.mojo :169-170); random_offset_ holds n_components values after a fit, the core's PREFIXED rule over its length (core/member_names.mojo)", "params": [{"name": "input_features", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "list|None", "doc": "Accepted for scikit-learn compatibility; not used."}]}
+        {"name": "get_feature_names_out", "op": "NAMES", "inputs": [], "python_positional": ["input_features"],"names": {"attribute": "random_offset_", "axis": 0, "ignores_input": true}, "note": "lane lack-b: skewedchi2sampler<i> for i below n_components (old door neighbors_feature_names_pyapi_door :169-170); random_offset_ holds n_components values after a fit, the core's PREFIXED rule over its length (core/member_names.mojo)", "params": [{"name": "input_features", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "list|None", "doc": "Accepted for scikit-learn compatibility; not used."}]}
       ],
       "attributes": [
         {"name": "random_weights_", "block": "FAMILY", "shape": "[d,c]", "dtype": "F32", "assignable": true, "doc": "Random projection weights."},
@@ -598,10 +591,9 @@
       "name": "LabelPropagation",
       "sparse": {"rule": "densify"},
       "fit_missing_y": "TypeError: _LabelPropagationBase.fit() missing 1 required positional argument: 'y'",
-      "note": "lane M-XNB (C_LIBRARY_PASS3_SPEC.md 2.1): the member's 14 NEW words (cluster/xneighbors_member.mojo, LabelPropagation / LabelSpreading) in its SCHEMA FORM: [11] = LP_ALPHA_GIVEN 4 | LP_UNLABELED_CODES 8 (the core's C43 codes, -1 an unlabeled row; NEW derives the clamp weight and alpha's float32 word), [13] -1 (not read in that form), [3] the 'rbf' kernel code 2 (bindings/mojolearn/_neighbors_common.py:38 _KERNELS) for kernel='rbf', [12] the image's dense-proba operation (cluster/member_route_rows_fam2d.mojo `fam2d_route_words`); [5] the raw-graph switch and [10] the unfused-kNN arm stay 0 (the image's `x_neighbors_classical_graph_normalization` returns 0, MOJOLEARN_XN_UNFUSED_KNN is off by default).",
+      "note": "lane M-XNB (C_LIBRARY_PASS3_SPEC.md 2.1): the member's 14 NEW words (cluster/xneighbors_member.mojo, LabelPropagation / LabelSpreading) in its SCHEMA FORM: [11] = LP_ALPHA_GIVEN 4 | LP_UNLABELED_CODES 8 (the core's C43 codes, -1 an unlabeled row; NEW derives the clamp weight and alpha's float32 word), [13] -1 (not read in that form), [3] the 'rbf' kernel code 2 (old mojolearn._neighbors_common _KERNELS) for kernel='rbf', [12] the image's dense-proba operation (cluster/member_route_rows_fam2d.mojo `fam2d_route_words`); [5] the raw-graph switch and [10] the unfused-kNN arm stay 0 (the image's `x_neighbors_classical_graph_normalization` returns 0, MOJOLEARN_XN_UNFUSED_KNN is off by default).",
       "kind": 7,
       "role": "classifier",
-      "python": "bindings/mojolearn/_neighbors_label_propagation.py",
       "doc": "Semi-supervised label propagation over a similarity graph.",
       "signature": ["kernel", "*", "gamma", "n_neighbors", "max_iter", "tol", "n_jobs", "numeric_mode", "device"],
       "words": 14,
@@ -659,17 +651,16 @@
         {"name": "label_distributions_", "block": "FAMILY+1", "shape": "[n,c]", "dtype": "F32", "doc": "Class distribution of each training row."},
         {"name": "transduction_", "block": "FAMILY+2", "codes_as_labels": true, "shape": "[n]", "dtype": "labels", "doc": "Label assigned to each training row."},
         {"name": "n_iter_", "block": "FAMILY+3", "at": 0, "as": "I64", "shape": "scalar", "dtype": "F64", "doc": "Number of iterations run."},
-        {"name": "fit_loop_", "container": "tuple", "item_types": ["int", "float"], "block": "FAMILY+4", "shape": "[2]", "dtype": "F64", "note": "lane M-XNB: the member's LP_BLOCK_LOOP (cluster/xneighbors_member.mojo, by name), the door's FitLoop pair (bindings/xneighbors_public_door.mojo `_lp_pack_views`: `fit_loop_` = (n_iter_, milliseconds)); absent after an import, refused in the member's words.", "doc": "The iterations run and the propagation loop's milliseconds."},
+        {"name": "fit_loop_", "container": "tuple", "item_types": ["int", "float"], "block": "FAMILY+4", "shape": "[2]", "dtype": "F64", "note": "lane M-XNB: the member's LP_BLOCK_LOOP (cluster/xneighbors_member.mojo, by name), the door's FitLoop pair (old door xneighbors_public_door `_lp_pack_views`: `fit_loop_` = (n_iter_, milliseconds)); absent after an import, refused in the member's words.", "doc": "The iterations run and the propagation loop's milliseconds."},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen at `fit`."}
       ]
     },
     {
       "name": "LabelSpreading",
       "sparse": {"rule": "densify"},
-      "note": "lane M-XNB: the member's 14 NEW words in its SCHEMA FORM, as LabelPropagation's (its note); [7] alpha as given (float64), from which NEW derives the clamp weight float32(1 - alpha) ([6], not packed) and alpha's float32 word, as the door derives them (bindings/xneighbors_public_door.mojo `_lp_public_fit`).",
+      "note": "lane M-XNB: the member's 14 NEW words in its SCHEMA FORM, as LabelPropagation's (its note); [7] alpha as given (float64), from which NEW derives the clamp weight float32(1 - alpha) ([6], not packed) and alpha's float32 word, as the door derives them (old door xneighbors_public_door `_lp_public_fit`).",
       "kind": 8,
       "role": "classifier",
-      "python": "bindings/mojolearn/_neighbors_label_propagation.py",
       "doc": "Semi-supervised label spreading over a normalized similarity graph.",
       "signature": ["kernel", "*", "gamma", "n_neighbors", "alpha", "max_iter", "tol", "n_jobs", "numeric_mode", "device"],
       "words": 14,
@@ -740,7 +731,7 @@
         {"name": "label_distributions_", "block": "FAMILY+1", "shape": "[n,c]", "dtype": "F32", "doc": "Class distribution of each training row."},
         {"name": "transduction_", "block": "FAMILY+2", "codes_as_labels": true, "shape": "[n]", "dtype": "labels", "doc": "Label assigned to each training row."},
         {"name": "n_iter_", "block": "FAMILY+3", "at": 0, "as": "I64", "shape": "scalar", "dtype": "F64", "doc": "Number of iterations run."},
-        {"name": "fit_loop_", "container": "tuple", "item_types": ["int", "float"], "block": "FAMILY+4", "shape": "[2]", "dtype": "F64", "note": "lane M-XNB: the member's LP_BLOCK_LOOP (cluster/xneighbors_member.mojo, by name), the door's FitLoop pair (bindings/xneighbors_public_door.mojo `_lp_pack_views`: `fit_loop_` = (n_iter_, milliseconds)); absent after an import, refused in the member's words.", "doc": "The iterations run and the propagation loop's milliseconds."},
+        {"name": "fit_loop_", "container": "tuple", "item_types": ["int", "float"], "block": "FAMILY+4", "shape": "[2]", "dtype": "F64", "note": "lane M-XNB: the member's LP_BLOCK_LOOP (cluster/xneighbors_member.mojo, by name), the door's FitLoop pair (old door xneighbors_public_door `_lp_pack_views`: `fit_loop_` = (n_iter_, milliseconds)); absent after an import, refused in the member's words.", "doc": "The iterations run and the propagation loop's milliseconds."},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen at `fit`."}
       ]
     },
@@ -749,7 +740,6 @@
       "sparse": {"rule": "densify"},
       "kind": 9,
       "role": "transformer",
-      "python": "bindings/mojolearn/_neighbors_knn_imputer.py",
       "doc": "Imputation of missing values from the nearest neighbors.",
       "signature": ["*", "missing_values", "n_neighbors", "weights", "metric", "copy", "add_indicator", "keep_empty_features", "device"],
       "words": 7,
@@ -816,7 +806,7 @@
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]"], "output": "self", "note": "x_nonfinite_ok: X's NaN is data (the admission row of family 12 kind 9 skips the finite scan)"},
         {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]"},
         {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]"},
-        {"name": "get_feature_names_out", "op": "NAMES", "inputs": [], "python_positional": ["input_features"],"names": {"kind": "knn_imputer", "attribute": "n_features_in_"}, "note": "lane lack-b2: KNNImputer's rule (bindings/neighbors_feature_names_pyapi_door.mojo `_imputer_names`): the columns `_valid` keeps (every one with keep_empty_features, NEW word 5), then missingindicator_<name> of each `_miss_cols` column with add_indicator (NEW word 6); `_valid` / `_miss_cols` are the member's blocks IM_BLOCK_VALID / IM_BLOCK_MISSING; core/member_names_rules.mojo NAMES_KIND_KNN_IMPUTER", "params": [{"name": "input_features", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "list|None", "doc": "Input feature names (their number must be n_features_in_); None gives x0, x1, ..."}]}
+        {"name": "get_feature_names_out", "op": "NAMES", "inputs": [], "python_positional": ["input_features"],"names": {"kind": "knn_imputer", "attribute": "n_features_in_"}, "note": "lane lack-b2: KNNImputer's rule (old door neighbors_feature_names_pyapi_door `_imputer_names`): the columns `_valid` keeps (every one with keep_empty_features, NEW word 5), then missingindicator_<name> of each `_miss_cols` column with add_indicator (NEW word 6); `_valid` / `_miss_cols` are the member's blocks IM_BLOCK_VALID / IM_BLOCK_MISSING; core/member_names_rules.mojo NAMES_KIND_KNN_IMPUTER", "params": [{"name": "input_features", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "list|None", "doc": "Input feature names (their number must be n_features_in_); None gives x0, x1, ..."}]}
       ],
       "attributes": [
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen at `fit`."},
@@ -829,15 +819,14 @@
       "name": "SVGP",
       "kind": 10,
       "role": "regressor",
-      "python": "bindings/mojolearn/_neighbors_svgp.py",
       "doc": "Sparse variational Gaussian process regression with inducing points.",
       "signature": ["n_inducing", "*", "inducing_points", "kernel_variance", "lengthscale", "noise_variance", "jitter", "numeric_mode", "device"],
       "words": 7,
       "fixed": {"0": 10.0, "6": 4.0},
-      "note": "lane AUDIT-P3-M-XNB: word [6] = SV_LENGTHSCALE_GIVEN 4 (cluster/xneighbors_member.mojo): word [2] is lengthscale as given and NEW derives gamma = 1 / (2 lengthscale^2) as the door's `_svgp_gamma` (bindings/neighbors_graph_native_door.mojo: `xn_svgp_gamma`); before it the C path ran gamma = lengthscale. A zero lengthscale is refused at fit and at a query: ZeroDivisionError: float division by zero.",
+      "note": "lane AUDIT-P3-M-XNB: word [6] = SV_LENGTHSCALE_GIVEN 4 (cluster/xneighbors_member.mojo): word [2] is lengthscale as given and NEW derives gamma = 1 / (2 lengthscale^2) as the door's `_svgp_gamma` (old door neighbors_graph_native_door: `xn_svgp_gamma`); before it the C path ran gamma = lengthscale. A zero lengthscale is refused at fit and at a query: ZeroDivisionError: float division by zero.",
       "aux_lent": true,
       "params": [
-        {"name": "inducing_points", "type": "array", "default": null, "pack": {"aux": 0}, "note": "lane M-XNB (C_LIBRARY_PASS3_SPEC.md 2.5): the state's float32 copy, lent at every fit in call.eval_x under MEMBER_SEEDS_LENT; cluster/xneighbors_member.mojo `_sv_fit` reads it (the empty refusal and the width check in the door's words and order). Python's admit_family(inducing_points, 2, ...) rank refusal of a 1-D array is the reader's (SHARED NEED in p3-m-xnb-RESULT.md: an ARRAY value with no columns). Lane AUDIT-P3-M-XNB: an EMPTY array has no aux words, so core/member_host_door.mojo `_aux_lend` lends nothing and the member picked rows from X (silent): refused here at its stage in the door's words (bindings/admitted_family_door.mojo:134-142 `admit_family_refuse_empty`, shape (0, d)), until audit-p3-m-xnb-RESULT.md SHARED NEED 2 moves it to empty_text after the rank check (applied by lane W1C-GEN: ndim_text then empty_text, the reader's `_value_phase` in Python's order).", "ndim_text": "mojolearn: inducing_points must be 2-D, got 1-D shape ({array_cols},). Reshape your data either using array.reshape(-1, 1) if your data has a single feature or array.reshape(1, -1) if it contains a single sample.", "empty_text": "mojolearn: inducing_points is empty, shape (0, {array_cols}): Found array with 0 sample(s) (shape=(0, {array_cols})) while a minimum of 1 is required.", "kind_texts": ["", "", "", "", ""], "stage": "fit_xy", "value": "array|None", "doc": "Inducing points; None takes min(n_inducing, n_samples) of the rows."},
+        {"name": "inducing_points", "type": "array", "default": null, "pack": {"aux": 0}, "note": "lane M-XNB (C_LIBRARY_PASS3_SPEC.md 2.5): the state's float32 copy, lent at every fit in call.eval_x under MEMBER_SEEDS_LENT; cluster/xneighbors_member.mojo `_sv_fit` reads it (the empty refusal and the width check in the door's words and order). Python's admit_family(inducing_points, 2, ...) rank refusal of a 1-D array is the reader's (SHARED NEED in p3-m-xnb-RESULT.md: an ARRAY value with no columns). Lane AUDIT-P3-M-XNB: an EMPTY array has no aux words, so core/member_host_door.mojo `_aux_lend` lends nothing and the member picked rows from X (silent): refused here at its stage in the door's words (old door admitted_family_door `admit_family_refuse_empty`, shape (0, d)), until audit-p3-m-xnb-RESULT.md SHARED NEED 2 moves it to empty_text after the rank check (applied by lane W1C-GEN: ndim_text then empty_text, the reader's `_value_phase` in Python's order).", "ndim_text": "mojolearn: inducing_points must be 2-D, got 1-D shape ({array_cols},). Reshape your data either using array.reshape(-1, 1) if your data has a single feature or array.reshape(1, -1) if it contains a single sample.", "empty_text": "mojolearn: inducing_points is empty, shape (0, {array_cols}): Found array with 0 sample(s) (shape=(0, {array_cols})) while a minimum of 1 is required.", "kind_texts": ["", "", "", "", ""], "stage": "fit_xy", "value": "array|None", "doc": "Inducing points; None takes min(n_inducing, n_samples) of the rows."},
         {"name": "n_inducing", "type": "number", "truncate": true, "default": 32, "pack": {"word": 1}, "read_when": {"param": "inducing_points", "none": true}, "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"], "stage": "fit_xy", "value": "int", "doc": "Number of inducing points when `inducing_points` is None."},
         {"name": "lengthscale", "type": "number", "default": 1.0, "pack": {"word": 2}, "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"], "stage": "fit_xy", "value": "float", "doc": "RBF kernel lengthscale."},
         {"name": "kernel_variance", "type": "number", "default": 1.0, "pack": {"word": 3}, "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"], "stage": "fit_xy", "value": "float", "doc": "RBF kernel variance."},
@@ -867,7 +856,7 @@
       "methods": [
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:F32[n]"], "output": "self"},
         {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "F32[n]"},
-        {"name": "predict_f", "op": "PREDICT", "query": 104, "inputs": ["X:F32[n,d]"], "outputs": [{"name": "mean", "dtype": "F32", "shape": "[n]", "doc": "The latent function's mean."}, {"name": "var", "dtype": "F32", "shape": "[n]", "doc": "The latent function's variance."}], "note": "lane M-XNB: SV_QUERY_LATENT (cluster/xneighbors_member.mojo, MEMBER_BLOCK_FAMILY + 40): the mean into dst, the variance into call.y (ABI 9 several outputs), the door's `_svgp_public_query` (bindings/xneighbors_public_door.mojo) request."},
+        {"name": "predict_f", "op": "PREDICT", "query": 104, "inputs": ["X:F32[n,d]"], "outputs": [{"name": "mean", "dtype": "F32", "shape": "[n]", "doc": "The latent function's mean."}, {"name": "var", "dtype": "F32", "shape": "[n]", "doc": "The latent function's variance."}], "note": "lane M-XNB: SV_QUERY_LATENT (cluster/xneighbors_member.mojo, MEMBER_BLOCK_FAMILY + 40): the mean into dst, the variance into call.y (ABI 9 several outputs), the door's `_svgp_public_query` (old door xneighbors_public_door) request."},
         {"name": "predict_y", "op": "PREDICT", "query": 105, "inputs": ["X:F32[n,d]"], "outputs": [{"name": "mean", "dtype": "F32", "shape": "[n]", "doc": "The observations' mean."}, {"name": "var", "dtype": "F32", "shape": "[n]", "doc": "The observations' variance: the latent variance plus noise_variance."}], "note": "lane M-XNB: SV_QUERY_NOISY (MEMBER_BLOCK_FAMILY + 41); with no call word the member reads the state's own noise_variance (NEW word 4), the value the door reads from the estimator."},
         {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]", "y:F32[n]", "sample_weight:F32[n]?"], "output": "F64", "score": "r2", "note": "member_op_owed: cluster/xneighbors_member.mojo publishes no MEMBER_OP_SCORE for SVGP (:200): the member computes R^2 over its predict mean (scikit-learn's RegressorMixin.score) before the C path serves it"}
       ],

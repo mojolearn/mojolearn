@@ -3,7 +3,7 @@
   "source": "lane P1b MULTI-GPU-REST (2026-12-07; docs/plans/C_LIBRARY_PASS3_SPEC.md 5.4, row P1b of section 7; spec 1.1 d: the multi-GPU cross_val_score, a different object from the top-level one): bindings/mojolearn/parallel_model_selection.py cross_val_score; the old door bindings/parallel_cv_native_door.mojo `msel_parallel_score` :430 and its typed rules bindings/parallel_cv_native_run.mojo (cv_devices_admit, cv_vendor_admit), moved into core. ONE typed entry: parallel/parallel_fn_entry.mojo (op 16), routed by parallel/function_rows_p1b.mojo. The folds are cross_val_score's fold source (model_selection/msel_fn_entry.mojo `_descriptor_folds`); each fold a fresh clone of the estimator on device f mod len(devices), one fold per device at a time (the old waves). The CPU library runs it on host workers (the old CPU-only install's route).",
   "functions": [
     {
-      "name": "cross_val_score", "python": "bindings/mojolearn/parallel_model_selection.py cross_val_score",
+      "name": "cross_val_score",
       "doc": "Cross-validated scores with the folds' fits spread over explicit devices: float64 scores in fold order, the same as cross_val_score on one device.",
       "signature": ["estimator", "X", "y", "*", "devices", "cv", "scoring", "groups", "error_score"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],

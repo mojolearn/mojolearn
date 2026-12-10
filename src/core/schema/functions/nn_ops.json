@@ -4,7 +4,6 @@
   "functions": [
     {
       "name": "gradcheck",
-      "python": "bindings/mojolearn/_gradcheck.py gradcheck",
       "doc": "Check a backward rule for Session.custom_op against its forward: the rule's vector-Jacobian product along random directions compared with the central finite difference of the forward (or elementwise with an expected rule). Returns whether every input agrees; with raise_exception, a disagreement raises GradcheckError naming each input that disagrees.",
       "signature": ["forward", "backward", "inputs", "*", "saved", "outputs", "expected", "eps", "atol", "rtol", "seed", "raise_exception", "numeric_mode", "device"],
       "devices": ["cpu", "gpu"],
@@ -67,7 +66,6 @@
     },
     {
       "name": "BatchSource.seal",
-      "python": "bindings/mojolearn/ops.py BatchSource.seal",
       "doc": "Write the content digests of a shard directory's index once, so a training position can be bound to these shards (Program.save_training(source=), Session.load_training(source=), BatchSource.load_state_dict).",
       "signature": ["path"],
       "devices": ["cpu", "gpu"],

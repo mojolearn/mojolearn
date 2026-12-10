@@ -73,7 +73,11 @@ MEMBER_CONFORMANCE = SRC / "capi" / "tests" / "conformance.json"
 # ---- RULE ZERO: the allow-lists (spec 4.3 with F0's call layout)
 
 FILE_KEYS = {"module", "functions", "source", "note"}
-FUNCTION_KEYS = {"name", "python", "doc", "signature", "devices", "modes", "entry", "arrays", "params", "outputs",
+FUNCTION_KEYS = {"name", "doc", "signature",
+                 # lane legacy-py (2026-12-10): the command line of a function whose public operation is a
+                 # `python -m mojolearn` command (COMMAND_RE, cli_problems); was the CLI form of the retired "python"
+                 # key, whose other forms (the old package's defining file, a public path) were provenance only
+                 "command", "devices", "modes", "entry", "arrays", "params", "outputs",
                  "takes_estimator", "fixture", "conformance", "c_pending", "note",
                  # lane fixtures-fast (2026-12-08): why the function's verify lane keeps an iteration count above
                  # tools/ops/verify_fixture_cost.py's budget (read by that tool only)
@@ -95,7 +99,7 @@ FUNCTION_KEYS = {"name", "python", "doc", "signature", "devices", "modes", "entr
                  # the keyword (SchemaEstimator.unknown_text of its params; core/function_call.mojo)
                  "unknown_text",
                  # lane wire-gen (wave 1, docs/plans/WIRE_WAVE1_CONTRACT.md G0 / G2): the Python class of the RESULT
-                 # (ONE object form, misc-b / misc-a / causal W8: {"name", "python", "doc", "fields", "parts", "note"});
+                 # (ONE object form, misc-b / misc-a / causal W8: {"name", "doc", "fields", "parts", "note"});
                  # the names Python requires that the C form defaults (lack-b W3; manifest only)
                  "result_class", "python_required",
                  # lane wire-gen2 (lack-b2 W7; manifest only): a Python argument that is a PAIR of two arrays of the C
@@ -142,7 +146,7 @@ FUNCTION_KEYS = {"name", "python", "doc", "signature", "devices", "modes", "entr
 FUNCTION_PYTHON_RESULTS = ("dict", "namespace")
 #: lane wire-gen: a "result_class" object's keys, and each of its "parts" (a nested object of named fields: osqp's
 #: results.info, misc-a W-OPT-1)
-RESULT_CLASS_KEYS = {"name", "python", "doc", "fields", "parts", "note",
+RESULT_CLASS_KEYS = {"name", "doc", "fields", "parts", "note",
                      # lane wiring-core (parity-main G08 W2; manifest only): {method: output}, a zero-argument method
                      # of the class answering that field (LogitInferenceResults.cov_params / conf_int)
                      "methods"}
@@ -169,7 +173,7 @@ ESTIMATOR_SAME_KEYS = {"method", "arrays", "keywords", "outputs"}
 #: library refuses the option it opens); "gpu_fast_cuda_hip" of a FAST NVIDIA / AMD library only (float64 on the
 #: device: Apple's fast library refuses it). capi/tests/function_smoke.c skips each, counted, elsewhere)
 CASE_COLUMNS = {"any": 0, "gpu": 1, "gpu_identical": 2, "gpu_fast": 3, "gpu_fast_cuda_hip": 4}
-FUNCTION_REQUIRED = ("name", "python", "doc", "signature", "devices", "modes", "entry", "arrays", "params", "outputs")
+FUNCTION_REQUIRED = ("name", "doc", "signature", "devices", "modes", "entry", "arrays", "params", "outputs")
 ENTRY_KEYS = {"table", "operation", "host", "device", "layout", "addresses", "ints", "floats", "words"}
 #: core/function_call.mojo FUNCTION_LAYOUT_*
 LAYOUTS = {"descriptor": 0, "words": 1}
@@ -402,18 +406,16 @@ BOUND_RE = re.compile(r"^(?:(\d+)|([a-z][a-z0-9_]*)(?: \* (\d+|[a-z][a-z0-9_]*))
 #: symbol (dim0 -1), its rows the count (bound_add; core/function_call.mojo `function_output_shape`: dim0 -1 answers
 #: bound_add rows)
 FIXED_SHAPE_RE = re.compile(r"^\[([1-9][0-9]*)\]$")
-#: (lane wire-gen, nn1: "<file> Class.method", a class's static or class method the module lays out as a function of the
-#: class's namespace: ops.BatchSource.seal)
-PYTHON_FILE_RE = re.compile(r"^(bindings/mojolearn/[A-Za-z0-9_/]+\.py)(?: ([A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)?))?$")
 #: a function's name: an identifier, or "Class.method" (lane wire-gen, nn1's BatchSource.seal)
 FUNCTION_NAME_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)?$")
-PUBLIC_PATH_RE = re.compile(r"^(mojolearn\.)?([a-z_][a-z0-9_]*\.)*[A-Za-z_][A-Za-z0-9_]*$")
+#: (lane legacy-py, 2026-12-10: PYTHON_FILE_RE and PUBLIC_PATH_RE, the provenance forms of the retired "python" key,
+#: are deleted with it)
 #: genfix3 (lane core-verify-commands, its doubt D2): THE COMMAND-LINE FORM of a function whose old public operation is a
 #: `python -m mojolearn` command, not a Python def ("python -m mojolearn verify --tamper-test", "python -m mojolearn
 #: conformance export"): its subcommand words and its flag. `cli_problems` checks that each subcommand and the flag
 #: are the shipped adapter's (`_cli_words`): a command that does not exist is a problem. The params' names are the C
-#: form's.
-PYTHON_CLI_RE = re.compile(r"^python -m mojolearn((?: [a-z][a-z0-9-]*)+)( --[a-z][a-z0-9-]*)?$")
+#: form's. (Lane legacy-py: the form is now the "command" key's.)
+COMMAND_RE = re.compile(r"^python -m mojolearn((?: [a-z][a-z0-9-]*)+)( --[a-z][a-z0-9-]*)?$")
 MODULE_RE = re.compile(r"^([a-z_][a-z0-9_]*(\.[a-z_][a-z0-9_]*)*)?$")
 # the lanes' conformance cases (F0 SHARED NEEDS "R2": capi/tests/function_smoke.c `mojolearn_function_case`)
 CASE_FILE_KEYS = {"cases", "source", "note"}
@@ -543,11 +545,8 @@ def check_function(gen, f):
     if not isinstance(f["name"], str) or not FUNCTION_NAME_RE.match(f["name"]):
         gen.problem(where, "name is the public name (an identifier, or \"Class.method\" for a class's static method)")
         return False
-    python = f["python"]
-    if not isinstance(python, str) or not (PYTHON_FILE_RE.match(python) or PUBLIC_PATH_RE.match(python)
-                                           or PYTHON_CLI_RE.match(python)):
-        gen.problem(where, "python is the defining file (\"bindings/mojolearn/<path>.py\" [def name]), the public path "
-                           "or the command line (\"python -m mojolearn <subcommand ...> [--flag]\")")
+    if "command" in f and (not isinstance(f["command"], str) or not COMMAND_RE.match(f["command"])):
+        gen.problem(where, "command is the command line (\"python -m mojolearn <subcommand ...> [--flag]\")")
     if not isinstance(f["doc"], str) or not f["doc"]:
         gen.problem(where, "a doc line is required")
     for key, allowed in (("devices", gen.DEVICE_BITS), ("modes", gen.MODE_BITS)):
@@ -1921,18 +1920,16 @@ def check_verify_form(gen, f, v, w):
 
 def check_result_class(gen, f, rc, w):
     """lane wire-gen (WIRE_WAVE1_CONTRACT.md G0: ONE form, misc-b's string spelling respelled): {"name": the Python class
-    of the RESULT (an identifier), "python": its defining file, "doc", "fields": the RESULT fields it carries (a list of
+    of the RESULT (an identifier), "doc", "fields": the RESULT fields it carries (a list of
     output names, or {attribute: output} when Python's names differ), "parts": [{"attribute", "class", "doc", "fields"}]
     (a nested object of named fields: osqp's results.info), "note"}. The function keeps every visible output in the
     RESULT (result_object or entry_result)."""
     if not isinstance(rc, dict) or not gen._keys(rc, RESULT_CLASS_KEYS, w):
         if not isinstance(rc, dict):
-            gen.problem(w, "result_class is {\"name\": <Python class>, \"python\", \"doc\", \"fields\", \"parts\"}")
+            gen.problem(w, "result_class is {\"name\": <Python class>, \"doc\", \"fields\", \"parts\"}")
         return
     if not isinstance(rc.get("name"), str) or not IDENT_RE.match(rc["name"]):
         gen.problem(w, "name is the Python class's name (an identifier)")
-    if "python" in rc and (not isinstance(rc["python"], str) or not PYTHON_FILE_RE.match(rc["python"])):
-        gen.problem(w, "python is the defining file (\"bindings/mojolearn/<path>.py\")")
     for key in ("doc", "note"):
         if key in rc and not isinstance(rc[key], str):
             gen.problem(w, "%s is text" % key)
@@ -2835,7 +2832,8 @@ def conformance_text(gen, functions, digest, cases=(), estimator_cases=()):
            "schema_hash": digest, "case_elements_max": CASE_ELEMENTS_MAX,
            "functions": [conformance_entry(gen, f, by_function.get(f["_path"], ()), by_estimator.get(f["_path"], ()))
                          for f in functions]}
-    return json.dumps(out, indent=2, ensure_ascii=False) + "\n"
+    # lane json-compact: compact, one function per line (gen_member_schema.record_lines_json; was indent=2)
+    return gen.record_lines_json(out)
 
 
 # ---- THE LANES' CASES (capi/tests/function_conformance_<lane>.json -> function_conformance.json -> conformance.cases)
@@ -3232,31 +3230,32 @@ def check_case_tail(gen, c, w):
 # ---- THE COMMAND LINE CANNOT DRIFT: a command-line function against the shipped adapter's commands
 # (lane old-python-core r3 G, 2026-12-08: the comparison of each function's signature and defaults with the old
 # package's Python def (bindings/mojolearn/*.py, read with ast) is gone with that package; the schema is the one
-# source of the signature, and a "python" naming a .py file is provenance text only)
+# source of the signature. Lane legacy-py, 2026-12-10: the provenance "python" key is retired; the command-line form
+# is the "command" key)
 
 
 def cli_problems(functions):
-    """Each function whose `python` is a command line ("python -m mojolearn <words> [--flag]"): its words and flag
-    are the shipped adapter's (`_cli_words`); one text per difference."""
+    """Each function with a `command` ("python -m mojolearn <words> [--flag]"): its words and flag are the shipped
+    adapter's (`_cli_words`); one text per difference."""
     problems = []
     commands = None  # genfix3: the shipped adapter's command words (`_cli_words`), read once when a CLI form needs them
     for f in functions:
-        cli = PYTHON_CLI_RE.match(f["python"])
+        cli = COMMAND_RE.match(f["command"]) if isinstance(f.get("command"), str) else None
         if cli:
             if commands is None:
                 commands = _cli_words()
             if commands is None:
-                problems.append("%s: python %r: no CLI_COMMANDS in %s to read the command from" % (
-                    f["_path"], f["python"], CLI_TEMPLATE.relative_to(REPO)))
+                problems.append("%s: command %r: no CLI_COMMANDS in %s to read the command from" % (
+                    f["_path"], f["command"], CLI_TEMPLATE.relative_to(REPO)))
                 continue
             parsers, flags = commands
             for word in cli.group(1).split():
                 if word not in parsers:
-                    problems.append("%s: python %r: no command %r in the shipped adapter's CLI_COMMANDS (%s)" % (
-                        f["_path"], f["python"], word, CLI_TEMPLATE.relative_to(REPO)))
+                    problems.append("%s: command %r: no command %r in the shipped adapter's CLI_COMMANDS (%s)" % (
+                        f["_path"], f["command"], word, CLI_TEMPLATE.relative_to(REPO)))
             if cli.group(2) and cli.group(2).strip() not in flags:
-                problems.append("%s: python %r: no flag %r in the shipped adapter's CLI_SELECTORS (%s)" % (
-                    f["_path"], f["python"], cli.group(2).strip(), CLI_TEMPLATE.relative_to(REPO)))
+                problems.append("%s: command %r: no flag %r in the shipped adapter's CLI_SELECTORS (%s)" % (
+                    f["_path"], f["command"], cli.group(2).strip(), CLI_TEMPLATE.relative_to(REPO)))
     return problems
 
 

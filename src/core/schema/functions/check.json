@@ -4,7 +4,7 @@
   "note": "The answer is ONE JSON text (Python's dict: format, ran, estimator, method, form, fitted_here, sides {gpu, cpu} each with side, wall_s, digest, outputs, activity, version, mode, column; verdict), U8 with the json marker, as the runtime functions. library is C-only: the other column's library by path (None: the CPU column's libmojolearn_core in $MOJOLEARN_LIB_DIR). fit_both is served (lane misc-b2: recipe/check_entry.mojo `_fit_both_twin`; it was refused in words in misc-b-RESULT.md).",
   "functions": [
     {
-      "name": "check", "python": "mojolearn.check",
+      "name": "check",
       "doc": "Run one method of a fitted estimator on the GPU and on the CPU and compare the two answers bit for bit. This library answers on its own column; the other column's library (library=, else the CPU column's library in MOJOLEARN_LIB_DIR) loads the same fitted model and answers the same call. Returns Python's check report as JSON text: ran False with a reason when nothing was compared (fast mode, no GPU, a model that cannot cross), else both sides' records and the verdict (MATCH, or MISMATCH with the first differing element).",
       "signature": ["estimator", "X", "*", "method", "fit", "fit_both", "max_rows", "library", "result_class"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"], "process_state": true,
@@ -40,7 +40,7 @@
       "note": "Python's check(estimator, X, *, method, fit, fit_both, max_rows) plus the C-only library. The estimator's handle is read by core/member_state_table.mojo member_state_find; the other library's calls are mojolearn_model_load, mojolearn_member_outputs, mojolearn_member_call, mojolearn_member_free (capi/mojolearn_core.h); with fit_both (lane misc-b2) mojolearn_model_load of the settings hand-over and mojolearn_member_fit."
     },
     {
-      "name": "recipe", "python": "mojolearn.recipe",
+      "name": "recipe",
       "doc": "Describe how a model is made, as a recipe that verify fits from scratch on every device and compares bit for bit: the estimator's class and parameters (random_state as the recipe's seed), the fit keywords, the data (a built-in generator, or X, y and X_test written beside path as an .npz named by its SHA-256) and what to compare (the fitted digest, the parameters, the predictions on stated rows, the score). Writes the recipe to path when given; returns it as JSON text.",
       "signature": ["model", "X", "y", "*", "data", "fit_params", "X_test", "method", "predict_on", "score", "digest", "parameters", "path"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"], "process_state": true,
@@ -80,10 +80,10 @@
       ],
       "texts": [{"param": "data", "address": 4, "length": {"int": 14}}, {"param": "fit_params", "address": 5, "length": {"int": 15}}, {"param": "method", "address": 6, "length": {"int": 16}}, {"param": "parameters", "address": 7, "length": {"int": 17}}, {"param": "path", "address": 8, "length": {"int": 18}}],
       "outputs": [{"name": "value", "kind": "data", "dtype": "U8", "text": "json", "shape": "[m]", "pack": {"address": 0}, "capacity": {"int": 0}, "bound": "65536", "count": "result", "doc": "The JSON text of the recipe."}],
-      "note": "Python's recipe (bindings/mojolearn/_verify_recipe.py:393), its estimator form; the Sequential form is the NN family's model (refused: the model must be a state of this library made by name). data, fit_params and parameters travel as JSON text (\"json_text\": WIRING of misc-b-RESULT.md: the adapter encodes its language's dict / list / bool once)."
+      "note": "Python's recipe (old mojolearn._verify_recipe), its estimator form; the Sequential form is the NN family's model (refused: the model must be a state of this library made by name). data, fit_params and parameters travel as JSON text (\"json_text\": WIRING of misc-b-RESULT.md: the adapter encodes its language's dict / list / bool once)."
     },
     {
-      "name": "verify_check_model", "python": "python -m mojolearn verify --check",
+      "name": "verify_check_model", "command": "python -m mojolearn verify --check",
       "doc": "Check a saved model file on this machine: its bytes are hashed (SHA-256) and, given sha256 (the digest the file had when it was saved, for example the saver's model_sha256()), a file whose bytes differ is reported TAMPERED and nothing runs. Otherwise the file is loaded as its class, the rows of inputs (an .npy file, or an .npz file: its array X, else its first) are answered by method on this library and on the other column's library, and the two answers are compared bit for bit, as check() compares them. Returns the report as JSON text: the model (path, class, file SHA-256, model_sha256), the integrity, the check, the verdict (MATCH, MISMATCH, TAMPERED or NOT COMPARED), the lines the command prints and its exit code.",
       "signature": ["path", "*", "inputs", "method", "estimator", "library", "sha256"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"], "process_state": true,

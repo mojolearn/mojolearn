@@ -9,7 +9,6 @@
       "kind": 0,
       "role": "classifier",
       "y_outputs": true,
-      "python": "bindings/mojolearn/_trees_decision_tree.py",
       "doc": "A single classification tree (CART).",
       "signature": [
         "*",
@@ -35,7 +34,7 @@
       "mode_word": {"word": 8, "identical": 0.0, "fast": 1.0},
       "finish": "core/seam_schema_finish.mojo seam_xtrees_tree_schema_finish",
       "fit_flag": "ensemble/forest_member_run.mojo FM_FIT_FLAGS_C_CLASSIFIER",
-      "note": "lane M-TREES: splitter='random' packs word 1 = 2 and the finish turns the RF-layout words into the inner one-tree ExtraTrees estimator's ET-layout words (xtrees/tree_schema.mojo), fitted and predicted on the ExtraTrees entry of the Tree route (route.second). The fit flags: FM_FLAG_FIT_LOOP (fit_loop_, as the door asks every fit) and FM_FLAG_ONE_CLASS: the Python door's random-splitter fit has no class-count check (its inner ExtraTrees fit, bindings/member_tree_boundary_door.mojo:324-331, `et_fit` checks none), honored by the member on the ET layout only, so a best-splitter tree still refuses fewer than 2 classes.",
+      "note": "lane M-TREES: splitter='random' packs word 1 = 2 and the finish turns the RF-layout words into the inner one-tree ExtraTrees estimator's ET-layout words (xtrees/tree_schema.mojo), fitted and predicted on the ExtraTrees entry of the Tree route (route.second). The fit flags: FM_FLAG_FIT_LOOP (fit_loop_, as the door asks every fit) and FM_FLAG_ONE_CLASS: the Python door's random-splitter fit has no class-count check (its inner ExtraTrees fit, old door member_tree_boundary_door, `et_fit` checks none), honored by the member on the ET layout only, so a best-splitter tree still refuses fewer than 2 classes.",
       "slots": {
         "head": 13,
         "count": 16,
@@ -158,7 +157,7 @@
           "pack": {
             "slot": 5
           },
-          "note": "lane M-TREES: read only with splitter='random' (the inner ExtraTrees estimator's max_leaf_nodes, bindings/trees_public_forest_door.mojo `forest_dt_random_inner` :1104 and `_et_config` :929 `_slot_int`), packed into RF slot 5 (-1 for None, the RF layout's fixed max_leaves, so an unread one packs the same -1); xtrees/tree_schema.mojo moves it to ET slot 19.",
+          "note": "lane M-TREES: read only with splitter='random' (the inner ExtraTrees estimator's max_leaf_nodes, old door trees_public_forest_door `forest_dt_random_inner` :1104 and `_et_config` :929 `_slot_int`), packed into RF slot 5 (-1 for None, the RF layout's fixed max_leaves, so an unread one packs the same -1); xtrees/tree_schema.mojo moves it to ET slot 19.",
           "unread_text":"NotImplementedError: max_leaf_nodes with splitter='best' is not implemented: best-first growth exists on the random splitter's builder (extratrees/, DEVIATIONS 466-469); pass splitter='random'. Refused by name rather than accepted and ignored.",
           "text_read": "int",
           "kind_texts": [
@@ -333,7 +332,7 @@
           "count_text": "max_features={repr} is outside [1, {n_features}]",
           "range_when": {"param": "splitter", "in": ["best"]},
           "refuse_text": "max_features={repr} is not a recognised form; sklearn accepts 'sqrt', 'log2', None, a float fraction or an int count",
-          "note": "lane SFIX-TREES (audit-p3-m-trees SHARED NEED 4): the RF checks above (enum_text, max, count_text) are the best splitter's (`_rf_features` :741 at its fit). A random tree hands its max_features to the inner ExtraTrees estimator unchecked (bindings/trees_public_forest_door.mojo `forest_dt_random_inner` :1104, `_et_max_features` :981): only a str other than 'sqrt' / 'log2' is refused, in refuse_text (the ExtraTrees words :993); a count or fraction out of range is refused by the ExtraTrees image in its words; a bool is float() of it (True 1.0, False 0.0), packed with count word 1 so xtrees/tree_schema.mojo keeps a regressor's True as the fraction 1.0 (`_et_derive` :505 keeps an int-typed 1.0). The reader's side (core/member_schema.mojo `_max_features` reading range_when and refuse_text) is SFIX-CORE's.",
+          "note": "lane SFIX-TREES (audit-p3-m-trees SHARED NEED 4): the RF checks above (enum_text, max, count_text) are the best splitter's (`_rf_features` :741 at its fit). A random tree hands its max_features to the inner ExtraTrees estimator unchecked (old door trees_public_forest_door `forest_dt_random_inner` :1104, `_et_max_features` :981): only a str other than 'sqrt' / 'log2' is refused, in refuse_text (the ExtraTrees words :993); a count or fraction out of range is refused by the ExtraTrees image in its words; a bool is float() of it (True 1.0, False 0.0), packed with count word 1 so xtrees/tree_schema.mojo keeps a regressor's True as the fraction 1.0 (`_et_derive` :505 keeps an int-typed 1.0). The reader's side (core/member_schema.mojo `_max_features` reading range_when and refuse_text) is SFIX-CORE's.",
           "stage": "fit_data",
           "value": "str|int|float|None",
           "doc": "Number of features considered per split: an int count, a fraction in (0, 1], 'sqrt', 'log2', or None for every feature."
@@ -479,11 +478,11 @@
           ],
           "output": "F64",
           "score": "accuracy",
-          "note": "lane lack-b: Python's score(X, y, sample_weight=None) (bindings/mojolearn/_forest_protocol.py:174, the classifier's mean accuracy, weighted when sample_weight is given): the core's accuracy over the member's predict (core/member_host_door.mojo SCHEMA_SCORE_ACCURACY, member_score_accuracy_weighted), as NearestCentroid's"
+          "note": "lane lack-b: Python's score(X, y, sample_weight=None) (old mojolearn._forest_protocol, the classifier's mean accuracy, weighted when sample_weight is given): the core's accuracy over the member's predict (core/member_host_door.mojo SCHEMA_SCORE_ACCURACY, member_score_accuracy_weighted), as NearestCentroid's"
         },
-        {"name": "apply", "op": "PREDICT", "query": 76, "inputs": ["X:F32[n,d]"], "output": "I32[n,t]", "positions": true,"note": "lane M-TREES: leaf ids, rows x trees (one tree): ensemble/forest_member_run.mojo FM_QUERY_APPLY (MEMBER_BLOCK_FAMILY + 12), the door's `forest_auxiliary` body (XT_FOREST_AUXILIARY over the x_trees glue entry the route names third); bindings/mojolearn/_forest_protocol.py `apply`"},
-        {"name": "staged_predict", "op": "PREDICT", "query": 77, "staged_by": {"count": 1}, "inputs": ["X:F32[n,d]"], "outputs": [{"name": "staged", "dtype": "F32", "shape": "[n,t*o]", "doc": "The mean of the first k trees' raw outputs for every k, rows x (trees x outputs): Python's (rows, trees, outputs) array in the same order."}], "note": "lane M-TREES: FM_QUERY_STAGED (MEMBER_BLOCK_FAMILY + 13); bindings/mojolearn/_forest_protocol.py `staged_predict`"},
-        {"name": "predict_with_leaves", "op": "PREDICT", "query": 78, "inputs": ["X:F32[n,d]"], "outputs": [{"name": "prediction", "dtype": "F32", "shape": "[n,o]", "doc": "Ordered raw mean scores (undecoded class votes)."}, {"name": "leaves", "dtype": "I32", "shape": "[n,t]", "positions": true, "doc": "Leaf ids, rows x trees."}], "note": "lane M-TREES: FM_QUERY_WITH_LEAVES (MEMBER_BLOCK_FAMILY + 14): the prediction into the call's dst, the leaf ids into the member's call.y (the second output); bindings/mojolearn/_forest_protocol.py `predict_with_leaves`"},
+        {"name": "apply", "op": "PREDICT", "query": 76, "inputs": ["X:F32[n,d]"], "output": "I32[n,t]", "positions": true,"note": "lane M-TREES: leaf ids, rows x trees (one tree): ensemble/forest_member_run.mojo FM_QUERY_APPLY (MEMBER_BLOCK_FAMILY + 12), the door's `forest_auxiliary` body (XT_FOREST_AUXILIARY over the x_trees glue entry the route names third); old mojolearn._forest_protocol `apply`"},
+        {"name": "staged_predict", "op": "PREDICT", "query": 77, "staged_by": {"count": 1}, "inputs": ["X:F32[n,d]"], "outputs": [{"name": "staged", "dtype": "F32", "shape": "[n,t*o]", "doc": "The mean of the first k trees' raw outputs for every k, rows x (trees x outputs): Python's (rows, trees, outputs) array in the same order."}], "note": "lane M-TREES: FM_QUERY_STAGED (MEMBER_BLOCK_FAMILY + 13); old mojolearn._forest_protocol `staged_predict`"},
+        {"name": "predict_with_leaves", "op": "PREDICT", "query": 78, "inputs": ["X:F32[n,d]"], "outputs": [{"name": "prediction", "dtype": "F32", "shape": "[n,o]", "doc": "Ordered raw mean scores (undecoded class votes)."}, {"name": "leaves", "dtype": "I32", "shape": "[n,t]", "positions": true, "doc": "Leaf ids, rows x trees."}], "note": "lane M-TREES: FM_QUERY_WITH_LEAVES (MEMBER_BLOCK_FAMILY + 14): the prediction into the call's dst, the leaf ids into the member's call.y (the second output); old mojolearn._forest_protocol `predict_with_leaves`"},
         {"name": "get_depth", "op": "PREDICT", "query": 79, "inputs": [], "output": "I64", "note": "lane M-TREES: no X; FM_QUERY_DEPTH (MEMBER_BLOCK_FAMILY + 15): the fitted tree's depth into the call's value (xtrees/ops.mojo `tree_shape`, the door's `forest_shape`)"},
         {"name": "get_n_leaves", "op": "PREDICT", "query": 80, "inputs": [], "output": "I64", "note": "lane M-TREES: no X; FM_QUERY_N_LEAVES (MEMBER_BLOCK_FAMILY + 16): the fitted tree's leaf count into the call's value"}
       ],
@@ -517,7 +516,7 @@
           "doc": "Class labels seen in `fit`."
         },
         {"name": "n_classes_per_output_", "block": "FAMILY+23", "shape": "[o]", "dtype": "I64", "note": "lane trees-multioutput: ensemble/forest_member_run.mojo FM_BLOCK_CLASSES_PER_OUTPUT, each output's class count, int64 1 x outputs; Python's None (MEMBER_NONE) for a one-output fit. The count predict_proba's split_by_attribute cuts by, as KNeighborsClassifier's and MultiOutputClassifier's attribute of the same name", "doc": "The number of classes of each output column of a fit on a 2-D `y` (None for a 1-D `y`)."},
-        {"name": "fit_loop_", "container": "tuple", "item_types": ["int", "float"], "block": "FAMILY+10", "shape": "[2]", "dtype": "F64", "note": "lane M-TREES: ensemble/forest_member_run.mojo FM_BLOCK_FIT_LOOP_MS (every C fit records its loop: the schema's fit flag), the Python door's tuple (bindings/forest_fit_loop_pack.mojo)", "doc": "The number of trees the last fit's loop built and the time in milliseconds the loop took."},
+        {"name": "fit_loop_", "container": "tuple", "item_types": ["int", "float"], "block": "FAMILY+10", "shape": "[2]", "dtype": "F64", "note": "lane M-TREES: ensemble/forest_member_run.mojo FM_BLOCK_FIT_LOOP_MS (every C fit records its loop: the schema's fit flag), the Python door's tuple (old door forest_fit_loop_pack)", "doc": "The number of trees the last fit's loop built and the time in milliseconds the loop took."},
         {"name": "inference_engine_", "block": "FAMILY+11", "shape": "scalar", "dtype": "text", "text_codes": ["sequential", "parallel_groves"], "note": "lane M-TREES: ensemble/forest_member_run.mojo FM_BLOCK_ENGINE (NEW word 9); a splitter='random' tree's is its inner ExtraTrees estimator's 'auto' engine (see xtrees/tree_schema.mojo)", "doc": "The engine predict runs: 'sequential' or 'parallel_groves'."},
         {"name": "feature_importances_", "block": "FEATURE_IMPORTANCES", "shape": "[d]", "dtype": "F32", "note": "lane M-TREES: a DecisionTree fit computes none (its fit takes no feature_importances request): read, it is refused as an attribute the state does not have, as Python's", "doc": "Impurity importances (a DecisionTree's fit does not compute them)."},
         {"name": "oob_score_", "block": "FAMILY+6", "at": 0, "shape": "scalar", "dtype": "F64", "note": "lane M-TREES: a DecisionTree has no out-of-bag fit: read, it is refused as an attribute the state does not have", "doc": "Out-of-bag score (a DecisionTree has none)."},
@@ -528,7 +527,6 @@
       "name": "DecisionTreeRegressor",
       "kind": 1,
       "role": "regressor",
-      "python": "bindings/mojolearn/_trees_decision_tree.py",
       "doc": "A single regression tree (CART).",
       "signature": [
         "*",
@@ -676,7 +674,7 @@
           "pack": {
             "slot": 5
           },
-          "note": "lane M-TREES: read only with splitter='random' (the inner ExtraTrees estimator's max_leaf_nodes, bindings/trees_public_forest_door.mojo `forest_dt_random_inner` :1104 and `_et_config` :929 `_slot_int`), packed into RF slot 5 (-1 for None, the RF layout's fixed max_leaves, so an unread one packs the same -1); xtrees/tree_schema.mojo moves it to ET slot 19.",
+          "note": "lane M-TREES: read only with splitter='random' (the inner ExtraTrees estimator's max_leaf_nodes, old door trees_public_forest_door `forest_dt_random_inner` :1104 and `_et_config` :929 `_slot_int`), packed into RF slot 5 (-1 for None, the RF layout's fixed max_leaves, so an unread one packs the same -1); xtrees/tree_schema.mojo moves it to ET slot 19.",
           "unread_text":"NotImplementedError: max_leaf_nodes with splitter='best' is not implemented: best-first growth exists on the random splitter's builder (extratrees/, DEVIATIONS 466-469); pass splitter='random'. Refused by name rather than accepted and ignored.",
           "text_read": "int",
           "kind_texts": [
@@ -831,7 +829,7 @@
           "count_text": "max_features={repr} is outside [1, {n_features}]",
           "range_when": {"param": "splitter", "in": ["best"]},
           "refuse_text": "max_features={repr} is not a recognised form; sklearn accepts 'sqrt', 'log2', None, a float fraction or an int count",
-          "note": "lane SFIX-TREES (audit-p3-m-trees SHARED NEED 4): the RF checks above (enum_text, max, count_text) are the best splitter's (`_rf_features` :741 at its fit). A random tree hands its max_features to the inner ExtraTrees estimator unchecked (bindings/trees_public_forest_door.mojo `forest_dt_random_inner` :1104, `_et_max_features` :981): only a str other than 'sqrt' / 'log2' is refused, in refuse_text (the ExtraTrees words :993); a count or fraction out of range is refused by the ExtraTrees image in its words; a bool is float() of it (True 1.0, False 0.0), packed with count word 1 so xtrees/tree_schema.mojo keeps a regressor's True as the fraction 1.0 (`_et_derive` :505 keeps an int-typed 1.0). The reader's side (core/member_schema.mojo `_max_features` reading range_when and refuse_text) is SFIX-CORE's.",
+          "note": "lane SFIX-TREES (audit-p3-m-trees SHARED NEED 4): the RF checks above (enum_text, max, count_text) are the best splitter's (`_rf_features` :741 at its fit). A random tree hands its max_features to the inner ExtraTrees estimator unchecked (old door trees_public_forest_door `forest_dt_random_inner` :1104, `_et_max_features` :981): only a str other than 'sqrt' / 'log2' is refused, in refuse_text (the ExtraTrees words :993); a count or fraction out of range is refused by the ExtraTrees image in its words; a bool is float() of it (True 1.0, False 0.0), packed with count word 1 so xtrees/tree_schema.mojo keeps a regressor's True as the fraction 1.0 (`_et_derive` :505 keeps an int-typed 1.0). The reader's side (core/member_schema.mojo `_max_features` reading range_when and refuse_text) is SFIX-CORE's.",
           "stage": "fit_data",
           "value": "str|int|float|None",
           "doc": "Number of features considered per split: an int count, a fraction in (0, 1], 'sqrt', 'log2', or None for every feature."
@@ -843,7 +841,7 @@
           "default": null,
           "none": 0,
           "when": [{"if": {"param": "@self", "none": true}, "words": {"6": 1.0}}],
-          "note": "FILE FIX none_word {word 6, value 1}: None packs the slot's 0 and word 6 = 1 (the image's bin count), as bindings/trees_public_forest_door.mojo:811-819 `_rf_config` (dt_regressor: `_word(0)` and bins_image); was none 128 (right for an identical library only).",
+          "note": "FILE FIX none_word {word 6, value 1}: None packs the slot's 0 and word 6 = 1 (the image's bin count), as old door trees_public_forest_door `_rf_config` (dt_regressor: `_word(0)` and bins_image); was none 128 (right for an identical library only).",
           "pack": {
             "slot": 7
           },
@@ -969,11 +967,11 @@
           ],
           "output": "F64",
           "score": "r2_weighted",
-          "note": "lane CFIX-2: Python's score (DecisionTreeRegressor inherits RandomForestRegressor: bindings/mojolearn/_forest_protocol.py ForestProtocol.score -> bindings/trees_public_score_door.mojo `trees_r2`: MR_R2 / MR_R2_WEIGHTED of the R^2 table), which core's r2_weighted runs for one target; the member publishes no regressor SCORE"
+          "note": "lane CFIX-2: Python's score (DecisionTreeRegressor inherits RandomForestRegressor: old mojolearn._forest_protocol ForestProtocol.score -> old door trees_public_score_door `trees_r2`: MR_R2 / MR_R2_WEIGHTED of the R^2 table), which core's r2_weighted runs for one target; the member publishes no regressor SCORE"
         },
-        {"name": "apply", "op": "PREDICT", "query": 76, "inputs": ["X:F32[n,d]"], "output": "I32[n,t]", "positions": true,"note": "lane M-TREES: leaf ids, rows x trees (one tree): ensemble/forest_member_run.mojo FM_QUERY_APPLY (MEMBER_BLOCK_FAMILY + 12), the door's `forest_auxiliary` body (XT_FOREST_AUXILIARY over the x_trees glue entry the route names third); bindings/mojolearn/_forest_protocol.py `apply`"},
-        {"name": "staged_predict", "op": "PREDICT", "query": 77, "staged_by": {"count": 1}, "inputs": ["X:F32[n,d]"], "outputs": [{"name": "staged", "dtype": "F32", "shape": "[n,t*o]", "doc": "The mean of the first k trees' raw outputs for every k, rows x (trees x outputs): Python's (rows, trees, outputs) array in the same order."}], "note": "lane M-TREES: FM_QUERY_STAGED (MEMBER_BLOCK_FAMILY + 13); bindings/mojolearn/_forest_protocol.py `staged_predict`"},
-        {"name": "predict_with_leaves", "op": "PREDICT", "query": 78, "inputs": ["X:F32[n,d]"], "outputs": [{"name": "prediction", "dtype": "F32", "shape": "[n,o]", "doc": "Ordered raw mean scores."}, {"name": "leaves", "dtype": "I32", "shape": "[n,t]", "positions": true, "doc": "Leaf ids, rows x trees."}], "note": "lane M-TREES: FM_QUERY_WITH_LEAVES (MEMBER_BLOCK_FAMILY + 14): the prediction into the call's dst, the leaf ids into the member's call.y (the second output); bindings/mojolearn/_forest_protocol.py `predict_with_leaves`"},
+        {"name": "apply", "op": "PREDICT", "query": 76, "inputs": ["X:F32[n,d]"], "output": "I32[n,t]", "positions": true,"note": "lane M-TREES: leaf ids, rows x trees (one tree): ensemble/forest_member_run.mojo FM_QUERY_APPLY (MEMBER_BLOCK_FAMILY + 12), the door's `forest_auxiliary` body (XT_FOREST_AUXILIARY over the x_trees glue entry the route names third); old mojolearn._forest_protocol `apply`"},
+        {"name": "staged_predict", "op": "PREDICT", "query": 77, "staged_by": {"count": 1}, "inputs": ["X:F32[n,d]"], "outputs": [{"name": "staged", "dtype": "F32", "shape": "[n,t*o]", "doc": "The mean of the first k trees' raw outputs for every k, rows x (trees x outputs): Python's (rows, trees, outputs) array in the same order."}], "note": "lane M-TREES: FM_QUERY_STAGED (MEMBER_BLOCK_FAMILY + 13); old mojolearn._forest_protocol `staged_predict`"},
+        {"name": "predict_with_leaves", "op": "PREDICT", "query": 78, "inputs": ["X:F32[n,d]"], "outputs": [{"name": "prediction", "dtype": "F32", "shape": "[n,o]", "doc": "Ordered raw mean scores."}, {"name": "leaves", "dtype": "I32", "shape": "[n,t]", "positions": true, "doc": "Leaf ids, rows x trees."}], "note": "lane M-TREES: FM_QUERY_WITH_LEAVES (MEMBER_BLOCK_FAMILY + 14): the prediction into the call's dst, the leaf ids into the member's call.y (the second output); old mojolearn._forest_protocol `predict_with_leaves`"},
         {"name": "get_depth", "op": "PREDICT", "query": 79, "inputs": [], "output": "I64", "note": "lane M-TREES: no X; FM_QUERY_DEPTH (MEMBER_BLOCK_FAMILY + 15): the fitted tree's depth into the call's value (xtrees/ops.mojo `tree_shape`, the door's `forest_shape`)"},
         {"name": "get_n_leaves", "op": "PREDICT", "query": 80, "inputs": [], "output": "I64", "note": "lane M-TREES: no X; FM_QUERY_N_LEAVES (MEMBER_BLOCK_FAMILY + 16): the fitted tree's leaf count into the call's value"}
       ],
@@ -990,7 +988,7 @@
           "dtype": "I64",
           "doc": "Number of features seen in `fit`."
         },
-        {"name": "fit_loop_", "container": "tuple", "item_types": ["int", "float"], "block": "FAMILY+10", "shape": "[2]", "dtype": "F64", "note": "lane M-TREES: ensemble/forest_member_run.mojo FM_BLOCK_FIT_LOOP_MS (every C fit records its loop: the schema's fit flag), the Python door's tuple (bindings/forest_fit_loop_pack.mojo)", "doc": "The number of trees the last fit's loop built and the time in milliseconds the loop took."},
+        {"name": "fit_loop_", "container": "tuple", "item_types": ["int", "float"], "block": "FAMILY+10", "shape": "[2]", "dtype": "F64", "note": "lane M-TREES: ensemble/forest_member_run.mojo FM_BLOCK_FIT_LOOP_MS (every C fit records its loop: the schema's fit flag), the Python door's tuple (old door forest_fit_loop_pack)", "doc": "The number of trees the last fit's loop built and the time in milliseconds the loop took."},
         {"name": "inference_engine_", "block": "FAMILY+11", "shape": "scalar", "dtype": "text", "text_codes": ["sequential", "parallel_groves"], "note": "lane M-TREES: ensemble/forest_member_run.mojo FM_BLOCK_ENGINE (NEW word 9); a splitter='random' tree's is its inner ExtraTrees estimator's 'auto' engine (see xtrees/tree_schema.mojo)", "doc": "The engine predict runs: 'sequential' or 'parallel_groves'."},
         {"name": "feature_importances_", "block": "FEATURE_IMPORTANCES", "shape": "[d]", "dtype": "F32", "note": "lane M-TREES: a DecisionTree fit computes none (its fit takes no feature_importances request): read, it is refused as an attribute the state does not have, as Python's", "doc": "Impurity importances (a DecisionTree's fit does not compute them)."},
         {"name": "oob_score_", "block": "FAMILY+6", "at": 0, "shape": "scalar", "dtype": "F64", "note": "lane M-TREES: a DecisionTree has no out-of-bag fit: read, it is refused as an attribute the state does not have", "doc": "Out-of-bag score (a DecisionTree has none)."},

@@ -76,11 +76,11 @@ written into the program as run-time search paths.
   `mojolearn::TextLabels` you pack once and reuse): `classes_text()` lists the classes in Python's order (sorted by
   code point), `predict_text(X)` returns the predicted texts, `score(X, texts)` scores against texts, and `predict(X)`
   returns each row's class index into `classes_text()`.
-- **Saving.** `model.save("model.bin")` writes the same model file Python's `save` writes (Python loads it, and a file
+- **Saving.** `model.save_model("model.bin")` writes the same model file Python's `save` writes (Python loads it, and a file
   Python saved loads here): `auto km = mojolearn::load<mojolearn::KMeans>("model.bin")`, or
   `mojolearn::load("model.bin")` for an `Estimator` of the file's own class; `save_bytes()` / `load_bytes` keep it in
   memory, and
-  `mojolearn::model_format(bytes)` names its format. `mojolearn::SavedModel saved = model.save();` holds that same
+  `mojolearn::model_format(bytes)` names its format. `mojolearn::SavedModel saved = model.save_blob();` holds that same
   model file where the estimator has one, and otherwise (an estimator Python's `save` does not cover) every fitted
   block and the classes; `restore(saved)` on a model of the same estimator brings either back.
 - **Parameters after construction.** `model.set_params({{"alpha", 0.5}})` (a fitted model keeps its fit),
@@ -97,7 +97,8 @@ written into the program as run-time search paths.
   `operator()`. `get_feature_names_out()` returns a `std::vector<std::string>`.
 - **Array keywords.** `exog`, `lengths` and a partial fit's `classes` are arguments of the method (`Value::array`,
   `Value::integers`, `Value::texts`); a function's `out=` is a pointer to your own `Output`.
-- **More of a fitted model.** `training_digest()` beside `fitted_digest()`; `numeric_mode_used()` and `vendor_used()`;
+- **More of a fitted model.** `training_digest()` beside `fitted_digest()`; `runtime_numeric_mode()` and `runtime_vendor()` (Python's
+  `numeric_mode_used()` and `vendor_used()`);
   an attribute whose shape a setting decides (`covariances_`) as a `mojolearn::AnyArray` of its run-time shape; an
   estimator held by a model (`best_estimator_`) as new models you own, each of its own class.
 - **Element types of functions.** A function's arrays also take `std::uint8_t`, `std::uint32_t`, `std::int8_t`,
@@ -136,7 +137,9 @@ written into the program as run-time search paths.
 - **Estimators a function returns** (`pharmacometrics.from_nmtran`, ...) are new models you own:
   `outputs.take_models("name")`.
 - **Lifetime.** A model owns its native state: it frees it when destroyed, it can be moved but not copied, and a
-  moved-from model is empty. `reset()` frees it early.
+  moved-from model is empty. `release()` frees it early. The runtime's own helpers (`release`, `member_family`,
+  `estimator_name`, `runtime_vendor`, `runtime_numeric_mode`, `save_model`, `save_blob`) take names no Python method
+  takes, so a class's own `reset`, `save`, `vendor_used` or `family` is always Python's.
 - **Threads.** Use a model from one thread at a time. Different models may run on different threads at once: the
   estimators that allow it run in parallel, and the library makes the others take turns (one call at a time per
   process, whatever their family), as it does for functions. Do not fit, reset or destroy a model on one thread

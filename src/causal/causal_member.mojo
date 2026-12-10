@@ -12,7 +12,7 @@ meta-learners causal/meta.mojo; on a GPU column the doors' device requests (caus
 fields in the same order) on the route's entry `causal_native_v1` (causal/device*.mojo). What the doors decided on
 Python objects is made here on typed values in the doors' order and words: the data checks (bindings/causal_unpack.mojo
 `vec64`, `vec64_n`, `treatment64`, the row and width checks), and the constructor fields' refusals, which the C
-admission (core/meta_admit_causal.mojo) read when the estimator was made and handed over in `CausalNested.refusals`
+admission (ensemble/meta_admit_causal.mojo) read when the estimator was made and handed over in `CausalNested.refusals`
 (raised here at the point of the fit where the door reads each field). The Python doors switch to this member in
 the Python pass (C_LIBRARY_PASS3_SPEC.md 7.4); until then both call the same bodies: the same bits on the same column.
 
@@ -68,9 +68,9 @@ from causal.common import (
 from causal.request import Words, DOP_PREDICT, DOP_IPW, DOP_DR, DOP_MATCH, DOP_X_IMPUTE, DOP_EFFECT
 from causal.native_abi import CAUSAL_OP_DEVICE_RUN
 from causal.bodies import IS_M, IS_M1, IS_MU1, IS_MU0, IS_TAU, IS_SE, IS_COUNT, DRS_COUNT
-from causal.nuisance import LogitSpec, LinearSpec
-from causal.propensity import PropensityFit, propensity_fit, propensity_predict, clip_into, TRIM_NONE
-from causal.ipw import ipw, IpwResult, EST_ATT
+from causal.causal_words import LogitSpec, LinearSpec, TRIM_NONE, EST_ATT
+from causal.propensity import PropensityFit, propensity_fit, propensity_predict, clip_into
+from causal.ipw import ipw, IpwResult
 from causal.host_entry import causal_trim_apply
 from causal.folds import crossfit_folds
 from causal.dr import DrResult, dr_nuisance_fits, dr_post, dr_finish, effect_rows
@@ -162,7 +162,7 @@ comptime _CHUNK = 256
 comptime _INDEX_SPAN = 16777216
 # MEMBER_GIL_FREE (lane lock-device, 2026-12-09; was the DOOR bit): the store and the nested plans
 # (causal/causal_plans.mojo) have their locks; the nested states a fit runs are its OWN leaf plans of fixed kinds
-# (LogisticRegression, LinearRegression, Ridge: each MEMBER_GIL_FREE; causal/meta_admit_causal.mojo `_leaf_plan`), never
+# (LogisticRegression, LinearRegression, Ridge: each MEMBER_GIL_FREE; ensemble/meta_admit_causal.mojo `_leaf_plan`), never
 # a caller's state; the entries are API tables published once. So its C calls take no process lock.
 comptime _BASE = (MEMBER_CAN_FIT | MEMBER_CAN_PREDICT | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT | MEMBER_GIL_FREE
                   | MEMBER_Y_AS_GIVEN)

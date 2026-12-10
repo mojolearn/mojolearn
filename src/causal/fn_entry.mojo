@@ -24,7 +24,7 @@ words; the option values (the reader); `device`. What is left is here, in the do
 (a LogisticRegressionPropensityModel state of this library: the CAUSAL member family, lane causal E3a),
 calibrate_p, the empty and length checks, the binary treatment with both arms, the open-unit scores, clip_bounds, the
 trimming rule; then the work: compute_propensity_score fits the MODEL'S LogisticRegression member (its admitted
-settings, core/meta_admit_causal.mojo: `logit_spec` + `logit_member` of the model, the door's) on this library's
+settings, ensemble/meta_admit_causal.mojo: `logit_spec` + `logit_member` of the model, the door's) on this library's
 column, the given model's or, for p_model None, the door's default LogisticRegressionPropensityModel(clip_bounds=
 clip_bounds) made here as a C state the caller owns (the door makes it too and returns it), keeps the fit in that
 state (Python's in-place attributes) and answers its handle as the result word; then the scores; every other op is ONE request
@@ -70,8 +70,8 @@ from core.member_schema_types import SchemaValue
 from core.member_state_table import member_state_find, member_state_mint, member_state_release
 from core.member_host_params import member_host_named_state
 from causal.common import F64P, F32P, any_not_binary, count_treated, any_outside_open_unit
-from causal.nuisance import LogitSpec
-from causal.propensity import propensity_fit, TRIM_NONE, TRIM_BOUNDS, TRIM_CRUMP
+from causal.causal_words import LogitSpec, TRIM_NONE, TRIM_BOUNDS, TRIM_CRUMP
+from causal.propensity import propensity_fit
 from causal.causal_plans import CAUSAL_KIND_PROPENSITY
 from causal.causal_member import causal_propensity_spec, causal_propensity_keep
 from causal.request import Words, DOP_PREDICT, DOP_TRIM, DOP_OVERLAP, DOP_CURVE, DOP_SCORE

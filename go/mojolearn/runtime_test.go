@@ -72,10 +72,10 @@ func TestCloseTwiceAndAClosedModel(t *testing.T) {
 	if err := s.Fit(x); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.Close(); err != nil {
+	if err := s.Release(); err != nil {
 		t.Fatalf("Close: %v", err)
 	}
-	if err := s.Close(); err != nil {
+	if err := s.Release(); err != nil {
 		t.Fatalf("a second Close: %v", err)
 	}
 	// the core's words (mojolearn_estimator_closed_text, lane core12)
@@ -113,7 +113,7 @@ func TestUnreachableModelsAreFreed(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer s.Close()
+	defer s.Release()
 	if err := s.Fit(x); err != nil {
 		t.Fatalf("a fit after the finalizers ran: %v", err)
 	}
@@ -130,12 +130,12 @@ func TestFloat32IsReadAsItIsAndFloat64IsCastByTheCore(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer a.Close()
+	defer a.Release()
 	b, err := NewStandardScaler()
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer b.Close()
+	defer b.Release()
 	if err := a.Fit(x32); err != nil {
 		t.Fatal(err)
 	}
@@ -170,7 +170,7 @@ func TestAMatrixOfTheWrongLengthIsRefusedBeforeTheCore(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer s.Close()
+	defer s.Release()
 	bad := &Matrix[float32]{Rows: 2, Cols: 2, Data: make([]float32, 3)}
 	expectOwnRefusal(t, s.Fit(bad), "ValueError", "a 2 x 2 Matrix holds 3 elements")
 }
@@ -182,7 +182,7 @@ func TestALabelHoldingANULByteIsRefusedBeforeTheCore(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer rf.Close()
+	defer rf.Release()
 	x := NewMatrix[float64](2, 1)
 	expectOwnRefusal(t, rf.Fit(x, Labels{"a", "b\x00c"}), "ValueError", "label 1 holds a NUL byte")
 }
@@ -192,14 +192,14 @@ func TestNestedEstimatorValues(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	_ = closed.Close()
+	_ = closed.Release()
 	_, err = byName("KMeans", With("n_clusters", Nested(closed)))
 	expectOwnRefusal(t, err, "ValueError", "a closed StandardScaler was given as an estimator value")
 	live, err := NewStandardScaler()
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer live.Close()
+	defer live.Release()
 	// lane adapters-thin (row 36): a half-named list is sent as given; the CORE refuses it in its words
 	if _, err = byName("KMeans", With("random_state", NestedList(Item(live), NamedItem("b", live)))); err == nil {
 		t.Errorf("a half-named list of estimators was taken")
@@ -214,7 +214,7 @@ func TestNestedEstimatorValues(t *testing.T) {
 		t.Fatalf("KMeans(n_clusters=<estimator>) is refused at its fit, not at construction: %v", err)
 	}
 	km, _ := wrapped[KMeans](kMeansInfo, m, nil)
-	defer km.Close()
+	defer km.Release()
 	expectOwnRefusal(t, km.Fit(fixtureOf(t, "shared").X()), "TypeError", "is an estimator, which n_clusters does not take")
 }
 
@@ -224,7 +224,7 @@ func TestModelsOnSeveralGoroutines(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer shared.Close()
+	defer shared.Release()
 	if err := shared.Fit(x); err != nil {
 		t.Fatal(err)
 	}
@@ -243,7 +243,7 @@ func TestModelsOnSeveralGoroutines(t *testing.T) {
 				errs <- err
 				return
 			}
-			defer s.Close()
+			defer s.Release()
 			for i := 0; i < 20; i++ {
 				if err := s.Fit(x); err != nil {
 					errs <- err
@@ -279,7 +279,7 @@ func TestTheTextBufferProtocol(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer km.Close()
+	defer km.Release()
 	km.mu.Lock()
 	_, _, _, _, asked, err := km.paramOnce("init", 0)
 	if err != nil || asked != 9 {
@@ -317,7 +317,7 @@ func TestQueryMethodSizing(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer nb.Close()
+	defer nb.Release()
 	if err := nb.Fit(x, y); err != nil {
 		t.Fatal(err)
 	}
@@ -342,7 +342,7 @@ func TestQueryMethodSizing(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer knn.Close()
+	defer knn.Release()
 	if err := knn.Fit(x, y); err != nil {
 		t.Fatal(err)
 	}
@@ -371,11 +371,11 @@ func TestSaveAndRestore(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer km.Close()
+	defer km.Release()
 	if err := km.Fit(fx.X()); err != nil {
 		t.Fatal(err)
 	}
-	saved, err := km.Save()
+	saved, err := km.ToSavedState()
 	if err != nil {
 		t.Fatalf("Save: %v", err)
 	}
@@ -383,7 +383,7 @@ func TestSaveAndRestore(t *testing.T) {
 	if err != nil {
 		t.Fatalf("RestoreKMeans: %v", err)
 	}
-	defer back.Close()
+	defer back.Release()
 	a, err := km.Predict(fx.X())
 	if err != nil {
 		t.Fatal(err)
@@ -418,7 +418,7 @@ func TestSaveAndRestore(t *testing.T) {
 	if err != nil {
 		t.Fatalf("RestoreKMeans of the plain fields with the options given again: %v", err)
 	}
-	defer carried.Close()
+	defer carried.Release()
 	c, err := carried.Predict(fx.X())
 	if err != nil {
 		t.Fatal(err)
@@ -446,11 +446,11 @@ func TestSaveAndRestore(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		defer rf.Close()
+		defer rf.Release()
 		if err := rf.Fit(x, y); err != nil {
 			t.Fatalf("fit on %T labels: %v", y, err)
 		}
-		s, err := rf.Save()
+		s, err := rf.ToSavedState()
 		if err != nil {
 			t.Fatalf("Save of a fit on %T labels: %v", y, err)
 		}
@@ -462,7 +462,7 @@ func TestSaveAndRestore(t *testing.T) {
 		if err != nil {
 			t.Fatalf("RestoreRandomForestClassifier of a fit on %T labels: %v", y, err)
 		}
-		defer r.Close()
+		defer r.Release()
 		for _, m := range []*RandomForestClassifier{rf, r} {
 			p, err := m.Predict(q)
 			if err != nil {
@@ -557,7 +557,7 @@ func TestARefitIsSizedByItsOwnX(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer sc.Close()
+	defer sc.Release()
 	a, err := sc.FitTransform(narrow)
 	if err != nil {
 		t.Fatal(err)
@@ -593,7 +593,7 @@ func TestTrainingDigestAndWhatTheModelRunsOn(t *testing.T) {
 		t.Fatal(err)
 	}
 	km, _ := fitted3(t)
-	defer km.Close()
+	defer km.Release()
 	d, err := km.TrainingDigest()
 	if col.NumericMode == "fast" {
 		if err == nil {
@@ -602,10 +602,10 @@ func TestTrainingDigestAndWhatTheModelRunsOn(t *testing.T) {
 	} else if err != nil || len(d) != 64 || strings.Trim(d, "0123456789abcdef") != "" {
 		t.Errorf("TrainingDigest = %q, %v; want 64 lowercase hex digits", d, err)
 	}
-	if mode, err := km.NumericModeUsed(); err != nil || mode != col.NumericMode {
+	if mode, err := km.RuntimeNumericMode(); err != nil || mode != col.NumericMode {
 		t.Errorf("NumericModeUsed = %q, %v; the library's column is %q", mode, err, col.NumericMode)
 	}
-	if vendor, err := km.VendorUsed(); err != nil || vendor != col.Vendor {
+	if vendor, err := km.RuntimeVendor(); err != nil || vendor != col.Vendor {
 		t.Errorf("VendorUsed = %q, %v; the library's column is %q", vendor, err, col.Vendor)
 	}
 	if v, err := CoreVersion(); err != nil || v == "" {
@@ -617,7 +617,7 @@ func TestTrainingDigestAndWhatTheModelRunsOn(t *testing.T) {
 // the loaded model predicts as the saved one.
 func TestModelFilesRoundTrip(t *testing.T) {
 	km, x := fitted3(t)
-	defer km.Close()
+	defer km.Release()
 	want, err := km.Predict(x)
 	if err != nil {
 		t.Fatal(err)
@@ -637,12 +637,12 @@ func TestModelFilesRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer fromBytes.Close()
+	defer fromBytes.Release()
 	fromFile, err := LoadKMeansFile(path)
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer fromFile.Close()
+	defer fromFile.Release()
 	for _, m := range []*KMeans{fromBytes, fromFile} {
 		got, err := m.Predict(x)
 		if err != nil {
@@ -662,12 +662,12 @@ func TestModelFilesRoundTrip(t *testing.T) {
 // CLONE (mojolearn_estimator_clone): a new unfitted model of the same parameters, independent of its source.
 func TestCloneIsUnfittedWithTheSameParameters(t *testing.T) {
 	km, x := fitted3(t)
-	defer km.Close()
+	defer km.Release()
 	c, err := km.Clone()
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer c.Close()
+	defer c.Release()
 	if v, err := c.Param("n_clusters"); err != nil || v != int64(3) {
 		t.Errorf("the clone's n_clusters = %#v, %v; want int64(3)", v, err)
 	}
@@ -701,7 +701,7 @@ func TestAnAttributeShapedByTheState(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		defer gm.Close()
+		defer gm.Release()
 		if err := gm.Fit(x); err != nil {
 			t.Fatal(err)
 		}
@@ -727,7 +727,7 @@ func TestGetFeatureNamesOut(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer pca.Close()
+	defer pca.Release()
 	if err := pca.Fit(x); err != nil {
 		t.Fatal(err)
 	}
@@ -747,7 +747,7 @@ func TestASplittersFolds(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer kf.Close()
+	defer kf.Release()
 	folds, err := kf.Split(x, nil)
 	if err != nil {
 		t.Fatal(err)
@@ -776,7 +776,7 @@ func TestAContainersProtocol(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer g.Close()
+	defer g.Release()
 	if n, err := g.Len(); err != nil || n != 6 {
 		t.Errorf("Len = %d, %v; want 6", n, err)
 	}
@@ -795,7 +795,7 @@ func TestParamReadsATuplesElements(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer mm.Close()
+	defer mm.Release()
 	v, err := mm.Param("feature_range")
 	if got, ok := v.([]float64); err != nil || !ok || len(got) != 2 || got[0] != 0 || got[1] != 2 {
 		t.Errorf("Param(feature_range) = %#v, %v; want []float64{0, 2}", v, err)
@@ -847,7 +847,7 @@ func TestSetParamsKeepsTheFit(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer sc.Close()
+	defer sc.Release()
 	if err := sc.Fit(x); err != nil {
 		t.Fatal(err)
 	}
@@ -871,7 +871,7 @@ func TestPartialFitOnTextLabels(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer nb.Close()
+	defer nb.Release()
 	if err := nb.PartialFit(x, ty, Classes(Texts("b", "Ä"))); err != nil {
 		t.Fatal(err)
 	}
@@ -894,7 +894,7 @@ func TestALabelTransformerTakesTextWithoutX(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer le.Close()
+	defer le.Release()
 	if err := le.Fit(Labels{"b", "a", "b"}); err != nil {
 		t.Fatal(err)
 	}
@@ -919,7 +919,7 @@ func TestACSRWhereNoSparseIsTakenIsRefusedInWords(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer km.Close()
+	defer km.Release()
 	if err := km.Fit(s); err == nil {
 		t.Errorf("KMeans fitted on a CSR, which its fit does not take")
 	} else if _, ok := err.(*Error); !ok {
@@ -929,7 +929,7 @@ func TestACSRWhereNoSparseIsTakenIsRefusedInWords(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer lr.Close()
+	defer lr.Release()
 	if err := lr.Fit(x, s); err == nil {
 		t.Errorf("LinearRegression fitted on a CSR y")
 	} else if _, ok := err.(*Error); !ok {
@@ -941,13 +941,13 @@ func TestACSRWhereNoSparseIsTakenIsRefusedInWords(t *testing.T) {
 // KMeans file is no StandardScaler, though the core loads it as the KMeans it is.
 func TestLoadRefusesAFileOfAnotherFamily(t *testing.T) {
 	km, _ := fitted3(t)
-	defer km.Close()
+	defer km.Release()
 	data, err := km.MarshalBinary()
 	if err != nil {
 		t.Fatal(err)
 	}
 	if sc, err := LoadStandardScaler(data); err == nil {
-		_ = sc.Close()
+		_ = sc.Release()
 		t.Errorf("a KMeans model file loaded as a StandardScaler")
 	} else if _, ok := err.(*Error); !ok {
 		t.Errorf("want an *Error, got %T: %v", err, err)
@@ -958,7 +958,7 @@ func TestLoadRefusesAFileOfAnotherFamily(t *testing.T) {
 // beside it and the directory as it was; a write that succeeds loads back.
 func TestWriteFileLeavesNoCutFile(t *testing.T) {
 	km, x := fitted3(t)
-	defer km.Close()
+	defer km.Release()
 	dir := t.TempDir()
 	taken := filepath.Join(dir, "taken")
 	if err := os.Mkdir(taken, 0o755); err != nil {
@@ -989,7 +989,7 @@ func TestWriteFileLeavesNoCutFile(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer back.Close()
+	defer back.Release()
 	if _, err := back.Predict(x); err != nil {
 		t.Errorf("the written file does not predict: %v", err)
 	}
@@ -1110,7 +1110,7 @@ func TestTheSecondWaveForms(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer opt.Close()
+	defer opt.Release()
 	if _, err := opt.Step([]Array{grads}); err != nil {
 		t.Fatal(err)
 	}
@@ -1153,7 +1153,7 @@ func TestOutputsCarryTheCallsWarnings(t *testing.T) {
 // under the model's lock (run with go test -race).
 func TestNamingAModelWhileOthersUseItIsNoRace(t *testing.T) {
 	km, x := fitted3(t)
-	defer km.Close()
+	defer km.Release()
 	var wg sync.WaitGroup
 	for i := 0; i < 4; i++ {
 		wg.Add(2)

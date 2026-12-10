@@ -46,8 +46,9 @@ from core.padjust64 import harmonic, padjust_set, padjust_set_wide, ADJ_BONFERRO
 from core.tails64 import student_ppf, student_p
 from x_prep.stats_tests_run import (
     StOperand, StPlan, rank_sum_stage, signed_rank_stage, ttest_ind_stage, ttest_one_stage, st_rank_tails,
-    st_t_tails, StResample, resample_stage, ST_RS_MWU, ST_RS_WILCOXON, ST_RS_TTEST,
+    st_t_tails, resample_stage, ST_RS_MWU, ST_RS_WILCOXON, ST_RS_TTEST,
 )
+from core.msel_split_words import StResample  # audit layer-ens: moved from x_prep/stats_tests_run.mojo
 from x_prep.stats_tests import (
     ST_ALT_TWO, ST_ALT_LESS, ST_ALT_GREATER, ST_F_CONT, ST_F_OMIT, ST_F_MWU, ST_M_ASYMPTOTIC, ST_M_EXACT,
     ST_M_AUTO, ST_F_FITS, ST_Z_SHIFT, ST_Z_WILCOX, ST_Z_PRATT, ST_Z_ZSPLIT, ST_T_WELCH, ST_T_STUDENT,

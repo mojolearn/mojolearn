@@ -8,7 +8,6 @@
       "name": "Pelt",
       "kind": 0,
       "role": "transformer",
-      "python": "bindings/mojolearn/_signal_api.py",
       "modules": ["signal"],
       "doc": "Change-point detection by PELT (Killick et al. 2012), as ruptures.Pelt.",
       "signature": ["model", "custom_cost", "min_size", "jump", "params", "*", "device"],
@@ -27,7 +26,7 @@
           "name": "model", "type": "hook", "hook": "signal/signal_schema.mojo pelt_model_hook", "default": "l2",
           "pack": {"word": 1},
           "kind_texts": ["TypeError: mojolearn.signal.Pelt: model must be a string, got {repr}", "TypeError: mojolearn.signal.Pelt: model must be a string, got {repr}", "TypeError: mojolearn.signal.Pelt: model must be a string, got {repr}", "", "TypeError: mojolearn.signal.Pelt: model must be a string, got {repr}"],
-          "note": "bindings/signal_door.mojo:2008-2010: `_text` (a str, lower-cased), then 'l2' only, refused naming the lower-cased text (the hook).",
+          "note": "old door signal_door: `_text` (a str, lower-cased), then 'l2' only, refused naming the lower-cased text (the hook).",
           "stage": "fit", "value": "str",
           "doc": "The segment cost: 'l2', the sum of squared deviations from the segment's mean."
         },
@@ -73,7 +72,7 @@
               "min": {"value": 0, "inclusive": true, "text": "ValueError: mojolearn.signal.Pelt.predict: pen must be a non-negative number"},
               "nan_refused": true,
               "nan_text": "ValueError: mojolearn.signal.Pelt.predict: pen must be a non-negative number",
-              "note": "bindings/signal_door.mojo:2034-2036 `_float`: float(pen) (a bool is 0 / 1, a numeric str such as '4.5' or 'inf' its number: text_read float), a value float() refuses in the door's TypeError words (kind_texts[3], [4]), then not (pen >= 0) refused (NaN too). text_read with the door's own unparsed text needs \"pen\" in gen_member_schema.py TEXT_READ_DOOR_PARAMS (audit N-SIGSPEC SHARED NEED G1).",
+              "note": "old door signal_door `_float`: float(pen) (a bool is 0 / 1, a numeric str such as '4.5' or 'inf' its number: text_read float), a value float() refuses in the door's TypeError words (kind_texts[3], [4]), then not (pen >= 0) refused (NaN too). text_read with the door's own unparsed text needs \"pen\" in gen_member_schema.py TEXT_READ_DOOR_PARAMS (audit N-SIGSPEC SHARED NEED G1).",
               "stage": "call", "value": "float",
               "doc": "The penalty of each change point (ruptures' pen)."
             }
@@ -84,7 +83,7 @@
         },
         {
           "name": "fit_predict", "op": "FIT", "fit_output": "PREDICT", "inputs": ["X:given[n,d]"], "input_names": {"X": "signal"}, "python_no_y": true, "python_positional": ["pen"],
-          "note": "fit(signal) then predict(pen) in ONE call (bindings/mojolearn/_signal_api.py:1043-1045): a FIT method whose output is a RESULT (audit-p3-m-trees SN2: mojolearn_member_call_named op FIT, query field = fit_output PREDICT; core/member_host_door.mojo `member_host_fit_result`), the breakpoints the member keeps as block FAMILY + 1 (signal/signal_member.mojo `_pelt_fit`). pen is this method's keyword (Python's second positional argument): its keyword view is this method's, not fit's (audit N-SIGSPEC SHARED NEED X3: `_fit_steps` reads a fit_output method's own params); checked at the fit stage, so a call wrong in pen and in the signal names pen first (Python's fit refuses the signal first).",
+          "note": "fit(signal) then predict(pen) in ONE call (old mojolearn._signal_api): a FIT method whose output is a RESULT (audit-p3-m-trees SN2: mojolearn_member_call_named op FIT, query field = fit_output PREDICT; core/member_host_door.mojo `member_host_fit_result`), the breakpoints the member keeps as block FAMILY + 1 (signal/signal_member.mojo `_pelt_fit`). pen is this method's keyword (Python's second positional argument): its keyword view is this method's, not fit's (audit N-SIGSPEC SHARED NEED X3: `_fit_steps` reads a fit_output method's own params); checked at the fit stage, so a call wrong in pen and in the signal names pen first (Python's fit refuses the signal first).",
           "params": [
             {
               "name": "pen", "type": "number", "default": null, "required": true, "pack": {"option": 0},
@@ -104,14 +103,13 @@
         }
       ],
       "attributes": [
-        {"name": "_signal", "block": "FAMILY", "shape": "[n,d]", "dtype": "F64", "note": "Python's Pelt keeps the admitted signal as `_signal` (bindings/mojolearn/_signal_api.py:1032, float64; None before fit): the one fitted array of the class, so the core's digest (core/member_digest.mojo: the schema's fitted attributes) hashes it, as Python's digest_ hashes the signal (bindings/mojolearn/_signal_api.py:1013-1017). A 1-D signal is n x 1 here.", "doc": "The signal kept by fit, float64."}
+        {"name": "_signal", "block": "FAMILY", "shape": "[n,d]", "dtype": "F64", "note": "Python's Pelt keeps the admitted signal as `_signal` (old mojolearn._signal_api, float64; None before fit): the one fitted array of the class, so the core's digest (core/member_digest.mojo: the schema's fitted attributes) hashes it, as Python's digest_ hashes the signal (old mojolearn._signal_api). A 1-D signal is n x 1 here.", "doc": "The signal kept by fit, float64."}
       ]
     },
     {
       "name": "WaveletPacket",
       "kind": 1,
       "role": "transformer",
-      "python": "bindings/mojolearn/_signal_api.py",
       "modules": ["signal"],
       "doc": "Wavelet packet decomposition tree, as pywt.WaveletPacket.",
       "signature": ["wavelet", "mode", "maxlevel", "axis", "*", "device"],
@@ -132,7 +130,7 @@
           "name": "wavelet", "type": "hook", "hook": "signal/signal_schema.mojo wavelet_name_hook", "default": null, "required": true,
           "pack": {"word": 1},
           "kind_texts": ["TypeError: mojolearn.signal.WaveletPacket: wavelet must be a wavelet name (str), got {repr}", "TypeError: mojolearn.signal.WaveletPacket: wavelet must be a wavelet name (str), got {repr}", "TypeError: mojolearn.signal.WaveletPacket: wavelet must be a wavelet name (str), got {repr}", "", "TypeError: mojolearn.signal.WaveletPacket: wavelet must be a wavelet name (str), got {repr}"],
-          "note": "bindings/signal_door.mojo:1446-1459 `_wavelet_order` (the hook): haar, db1 .. db8, sym2, sym3; pywt's other names and unknown names refused in the door's words.",
+          "note": "old door signal_door `_wavelet_order` (the hook): haar, db1 .. db8, sym2, sym3; pywt's other names and unknown names refused in the door's words.",
           "stage": "construct", "value": "str",
           "doc": "The discrete wavelet: 'haar', 'db1' .. 'db8', 'sym2' or 'sym3'."
         },
@@ -140,7 +138,7 @@
           "name": "mode", "type": "hook", "hook": "signal/signal_schema.mojo wave_mode_hook", "default": "symmetric",
           "pack": {"word": 2},
           "kind_texts": ["TypeError: mojolearn.signal.WaveletPacket: mode must be a string, got {repr}", "TypeError: mojolearn.signal.WaveletPacket: mode must be a string, got {repr}", "TypeError: mojolearn.signal.WaveletPacket: mode must be a string, got {repr}", "", "TypeError: mojolearn.signal.WaveletPacket: mode must be a string, got {repr}"],
-          "note": "bindings/signal_door.mojo:1462-1480 `_wave_mode` (the hook): zero, constant, symmetric, reflect, periodic, antisymmetric and pywt's short names, lower-cased first.",
+          "note": "old door signal_door `_wave_mode` (the hook): zero, constant, symmetric, reflect, periodic, antisymmetric and pywt's short names, lower-cased first.",
           "stage": "construct", "value": "str",
           "doc": "The signal extension mode, as in dwt."
         },
@@ -149,7 +147,7 @@
           "kind_texts": ["", "TypeError: mojolearn.signal.WaveletPacket: axis must be an integer, got {repr}", "TypeError: mojolearn.signal.WaveletPacket: axis must be an integer, not bool", "TypeError: mojolearn.signal.WaveletPacket: axis must be an integer, got {repr}", "TypeError: mojolearn.signal.WaveletPacket: axis must be an integer, got {repr}"],
           "min": {"value": -2, "inclusive": true, "text": "ValueError: axis {repr} is out of bounds for array of dimension 2"},
           "max": {"value": 1, "inclusive": true, "text": "ValueError: axis {repr} is out of bounds for array of dimension 2"},
-          "note": "bindings/signal_door.mojo:178-183 `_axis` over the data's rank, which is 2 on the C path (X rows x cols).",
+          "note": "old door signal_door `_axis` over the data's rank, which is 2 on the C path (X rows x cols).",
           "stage": "construct", "value": "int",
           "doc": "Axis of the signal: -1 or 1 (each row a signal), -2 or 0 (each column)."
         },
@@ -157,7 +155,7 @@
           "name": "maxlevel", "type": "number", "default": null, "none": -1, "pack": {"word": 3},
           "kind_texts": ["", "TypeError: mojolearn.signal.WaveletPacket: maxlevel must be an integer, got {repr}", "TypeError: mojolearn.signal.WaveletPacket: maxlevel must be an integer, not bool", "TypeError: mojolearn.signal.WaveletPacket: maxlevel must be an integer, got {repr}", ""],
           "min": {"value": 0, "inclusive": true, "text": "ValueError: maxlevel must be a non-negative integer"},
-          "note": "bindings/signal_door.mojo:1716-1720: None is pywt's dwt_max_level of the signal's length (the member's, at fit); a tree of more than 2**30 coefficients is refused at fit (Python has no bound).",
+          "note": "old door signal_door: None is pywt's dwt_max_level of the signal's length (the member's, at fit); a tree of more than 2**30 coefficients is refused at fit (Python has no bound).",
           "stage": "construct", "value": "int|None",
           "doc": "Depth of the tree; None is the largest useful one."
         }
@@ -166,7 +164,7 @@
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]"], "output": "self", "note": "The C form of the constructor's data (module note); Python decomposes in __init__."},
         {
           "name": "get_level", "op": "PREDICT", "query": 80, "inputs": [], "python_positional": ["level", "order", "decompose"],
-          "note": "signal/signal_member.mojo WP_GET_LEVEL (MEMBER_BLOCK_FAMILY + 16). The door checks order before level (bindings/signal_door.mojo:1797-1807); here level comes first (Python's positional order: get_level(level, order='natural', decompose=True)), so the order differs only for a call that is wrong twice. decompose is accepted and not read (every node exists since the fit, as the door never reads it). Lane wiring-rows (parity-main G12 W8): Python answers a list of node objects (path, node_name, level, data) as origin/main's `_Node` (python/mojolearn/_signal_api.py:840, bindings/signal_door.mojo `_wp_node`) from the core's path TEXT values (WP_BLOCK_LEVEL_PATHS) beside the rows.",
+          "note": "signal/signal_member.mojo WP_GET_LEVEL (MEMBER_BLOCK_FAMILY + 16). The door checks order before level (old door signal_door); here level comes first (Python's positional order: get_level(level, order='natural', decompose=True)), so the order differs only for a call that is wrong twice. decompose is accepted and not read (every node exists since the fit, as the door never reads it). Lane wiring-rows (parity-main G12 W8): Python answers a list of node objects (path, node_name, level, data) as origin/main's `_Node` (python/mojolearn/_signal_api.py:840, old door signal_door `_wp_node`) from the core's path TEXT values (WP_BLOCK_LEVEL_PATHS) beside the rows.",
           "params": [
             {
               "name": "level", "type": "number", "default": null, "required": true, "pack": {"option": 0},

@@ -26,6 +26,24 @@ def xprep_r3_off_text() -> String:
     return env_text_once["MojolearnEnvXprepR3OffTextV1"]("MOJOLEARN_XPREP_R3_OFF")
 
 
+# audit layer-ens (2026-12-10): moved word for word from x_prep/x_prep_native_owner_run.mojo, beside the text it reads,
+# so the admissions and route rows of other groups (model_selection/meta_admit_select.mojo, metricsfn/) name the switch
+# without importing the x_prep transport run; every importer now names it here
+def xprep_r3(name: String) -> Bool:
+    # These three existing R3 choices default on; OFF wins over ON.
+    # Read once per process (core/env_switches.mojo, lane loop-calls; the
+    # transport tests and A/B jobs set it in the process they start); the
+    # usual unset case returns before any parsing.
+    var raw = xprep_r3_off_text()
+    if raw.byte_length() == 0:
+        return True
+    var names = raw.replace("+",",").split(",")
+    for i in range(len(names)):  # driver-loop: configured transport-switch names
+        if String(names[i]).strip() == name or String(names[i]).strip() == "all":
+            return False
+    return True
+
+
 def xprep_sort_radix_on() -> Bool:
     """MOJOLEARN_XPREP_SORT_RADIX: unset or anything but "0": the radix sort (FAST)."""
     return not env_is_once["MojolearnEnvXprepSortRadixOffV1"]("MOJOLEARN_XPREP_SORT_RADIX", "0", False)

@@ -38,10 +38,11 @@ keeps them in a per-call result state where the door did not (core/ensemble_memb
 from core.member_abi import MemberPlan, MemberCall, member_output_dtype, MEMBER_OP_PREDICT, MEMBER_I32
 from x_prep.prep_encode_prog_run import OUT_MARK
 from x_prep.iterimp_run import (
-    IterImpFit, IterImpFitted, IterImpApply, IterImpApplied, IterImpMember, IterImpMemberFit, IterImpHeldStep,
+    IterImpFit, IterImpFitted, IterImpApply, IterImpApplied, IterImpMember, IterImpMemberFit,
     iterimp_fit, iterimp_prepare, iterimp_initial_only, iterimp_member_rounds,
     iterimp_member_transform, iterimp_transform, II_NONE,
 )
+from core.meta_iterimp_words import IterImpHeldStep  # audit layer-ens: moved from x_prep/iterimp_run.mojo
 from x_prep.iterimp_native_runner import IterImpNativeRunner, iterimp_words_free
 
 #: `MemberCall.param_count` of an IterativeImputer FIT or TRANSFORM whose `params` is the address of its request

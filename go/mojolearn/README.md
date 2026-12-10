@@ -13,7 +13,7 @@ km, err := mojolearn.NewKMeans(mojolearn.Set("n_clusters", 3), mojolearn.Set("ra
 if err != nil {
 	log.Fatal(err)
 }
-defer km.Close()
+defer km.Release()
 if err := km.Fit(x); err != nil {
 	log.Fatal(err)
 }
@@ -55,7 +55,7 @@ A splitter's `Split` answers its (train, test) splits, `[][2]Array` (a lazy one,
 (`[][]byte`, `[][]int64`), one per document.
 
 The package documentation (`go doc mojolearn.org/go/mojolearn`, from `doc.go`) describes estimators, class labels
-(numbers or text), saving a model, arrays, errors, `Close` and goroutines.
+(numbers or text), saving a model, arrays, errors, `Release` and goroutines, and the names rule (a generated method keeps the core's name).
 
 ## Building
 
@@ -99,7 +99,7 @@ first call returns an `ImportError` naming both.
   for the one call that reads it: the library keeps no pointer to it after the call returns. A float64 array
   value of at least 64 elements given to a constructor or `SetParams` is LENT instead (a smaller one, and an
   integers value, is copied once by the library): kept, not copied, for the model's life (the model
-  pins it until `Close` or until `SetParams` replaces it), so it is not changed meanwhile. A model made from such a
+  pins it until `Release` or until `SetParams` replaces it), so it is not changed meanwhile. A model made from such a
   model (its clone, a meta-estimator holding it as an estimator value, a fitted estimator one hands out) keeps the
   same array pinned for its own life too. A float32 X is read as
   it is; float64, int32 or int64 data is converted once inside the library, for that call. Nothing is copied on

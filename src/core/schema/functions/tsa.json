@@ -3,7 +3,7 @@
   "source": "lane P3-F9 (2026-12-06): kpss_test and select_d (bindings/mojolearn/_tsa_impl.py:170, :259; their door bindings/tsa_public_native_door.mojo `tsa_kpss` / `tsa_select_d`, scalar admission bindings/tsa_admission_door.mojo `tsa_scalar` then Python's int() / float()), through tsa/fn_entry.mojo and the tsa operations entry of the library's column (tsa/function_rows_f9.mojo). Stages follow the door's order: kpss_test reads device, then y, then d, D, s, pval_threshold, return_statistic; select_d reads device, D and d_max, then y, then s and pval_threshold.",
   "functions": [
     {
-      "name": "kpss_test", "python": "bindings/mojolearn/_tsa_impl.py kpss_test",
+      "name": "kpss_test",
       "doc": "KPSS stationarity test for a batch of series, one per column (a 1-D y is one series), after d simple and D seasonal differences (cuml.tsa.stationarity.kpss_test). Computation is float32. Returns the stationarity flags (1 stationary, 0 not) and, with return_statistic=True, the KPSS statistics.",
       "signature": ["y", "d", "D", "s", "pval_threshold", "return_statistic", "*", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -42,7 +42,7 @@
       "conformance": {"refusal": {"param": "d", "kind": "str", "value": "one", "text": "ValueError: invalid literal for int() with base 10: 'one'"}}
     },
     {
-      "name": "select_d", "python": "bindings/mojolearn/_tsa_impl.py select_d",
+      "name": "select_d",
       "doc": "Choose the differencing order d of each series (one per column) by the KPSS test: the first d in 0 .. d_max - 1 at which it tests stationary, else d_max (the d step of cuML's AutoARIMA.search). D is not chosen: pass the one you want.",
       "signature": ["y", "D", "s", "d_max", "pval_threshold", "*", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],

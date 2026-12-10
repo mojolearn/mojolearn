@@ -7,7 +7,7 @@ ensemble/ensemble_member.mojo (the single library compiles that member). Once pe
 from core.split_unit import split_int
 from core.seam_ids_u3 import SEAM_META_ENSEMBLE_ENTRY, SEAM_META_ITERIMP_ADOPT
 from ensemble.ensemble_member import ensemble_member_v2, meta_iterimp_adopt
-from x_prep.iterimp_run import IterImpHeldStep
+from core.meta_iterimp_words import IterImpHeldStep  # audit layer-ens: moved from x_prep/iterimp_run.mojo (rule b)
 
 
 def meta_iterimp_seam_answer(seam: Int, aa: Int, na: Int, pp: Int, np: Int) raises -> Bool:

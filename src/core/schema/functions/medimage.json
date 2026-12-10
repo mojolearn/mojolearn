@@ -4,7 +4,7 @@
   "note": "THE C FORM. A source is a TEXT (one path: a NIfTI file, a directory of DICOM files or one .dcm file) or a TEXTS list (a DICOM series given as its files); in read_pairs each item of images / masks is one source, a DICOM file list inside an item joined by chr(30). A read answers the RESULT of Python's MedicalImage: array (float32 images (n_slices, channels, height, width); masks (n_slices, height, width) int64 when stored unscaled as integers, else float32 / float64 as the reader computes them), affine, spacing, orientation (one letter per axis, '' for None), slice_axis (-1 for None), format, header (a NIfTI file's header and extension bytes; empty for DICOM), files (the DICOM files in array order: what Python kept as the pydicom datasets; empty for NIfTI), order and voxel_shape (Python's private _order and _voxel_shape, which the writers read), dtype (the numpy name of the array's dtype as Python returned it). A write takes that RESULT handle as `like` and re-reads the DICOM files it names. Python's nibabel / pydicom objects (the header object, the datasets) have no C form; their bytes and paths do.",
   "functions": [
     {
-      "name": "read_image", "python": "bindings/mojolearn/adapters/medimage.py",
+      "name": "read_image",
       "doc": "Read an image as 2-D slices, channels first: a volume file (NIfTI .nii / .nii.gz, a NIfTI or Analyze .hdr / .img pair, FreeSurfer .mgh / .mgz, Philips .par / .rec, MINC1 or MINC2 .mnc, AFNI .HEAD / .BRIK) cut along slice_axis, or a DICOM series (a directory of its files, a list of the files, or one .dcm file) in the order of its slices' positions. A DICOM file may be uncompressed (Implicit or Explicit VR Little Endian, Explicit VR Big Endian, Deflated) or compressed with RLE Lossless, JPEG Baseline, JPEG Extended (12-bit), JPEG Lossless or JPEG-LS (lossless and near-lossless); JPEG 2000 files are refused, the JPEG 2000 codec is not included. CIFTI-2 and GIFTI files hold surfaces and brainordinates, not volumes, and are refused. Voxel values are the file's after its rescale slope and intercept, float32. Returns the image and the file's geometry (affine, spacing, orientation).",
       "signature": ["source", "*", "slice_axis"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"], "process_state": true,
@@ -20,7 +20,7 @@
          "kind_texts": ["", "ValueError: slice_axis must be 0, 1 or 2; got {repr}", "ValueError: slice_axis must be 0, 1 or 2; got {repr}", "ValueError: slice_axis must be 0, 1 or 2; got {repr}", "ValueError: slice_axis must be 0, 1 or 2; got None"],
          "stage": "construct", "value": "int", "doc": "For a volume file, the voxel axis to take the slices along (2: the third axis). A DICOM series is always read slice by slice."}
       ],
-      "result_class": {"name": "MedicalImage", "python": "bindings/mojolearn/adapters/medimage.py", "doc": "An image or mask read from a file, with the file's geometry.",
+      "result_class": {"name": "MedicalImage", "doc": "An image or mask read from a file, with the file's geometry.",
         "fields": {"array": "array", "affine": "affine", "spacing": "spacing", "orientation": "orientation", "slice_axis": "slice_axis", "format": "format", "header": "header", "datasets": "files", "dtype": "dtype"}},
       "outputs": [
         {"name": "array", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "(n_slices, channels, height, width) float32: one channel, or for a 4-D volume file its fourth axis."},
@@ -38,7 +38,7 @@
       "conformance": {"verify_none": "It reads a file, which a function conformance case cannot state; capi/tests/function_conformance_core_formats.json holds its refusals and checks/native_tests/medimage_formats_check.mojo reads NIfTI and DICOM files it writes from light fixtures."}
     },
     {
-      "name": "read_mask", "python": "bindings/mojolearn/adapters/medimage.py",
+      "name": "read_mask",
       "doc": "Read a label map as 2-D slices: a volume file or a DICOM series, as for read_image, holding integer labels 0 to classes - 1. Returns (n_slices, height, width) labels (int64 for integer storage) and the file's geometry.",
       "signature": ["source", "*", "slice_axis"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"], "process_state": true,
@@ -54,7 +54,7 @@
          "kind_texts": ["", "ValueError: slice_axis must be 0, 1 or 2; got {repr}", "ValueError: slice_axis must be 0, 1 or 2; got {repr}", "ValueError: slice_axis must be 0, 1 or 2; got {repr}", "ValueError: slice_axis must be 0, 1 or 2; got None"],
          "stage": "construct", "value": "int", "doc": "As for read_image; use the same value as for the images."}
       ],
-      "result_class": {"name": "MedicalImage", "python": "bindings/mojolearn/adapters/medimage.py", "doc": "An image or mask read from a file, with the file's geometry.",
+      "result_class": {"name": "MedicalImage", "doc": "An image or mask read from a file, with the file's geometry.",
         "fields": {"array": "array", "affine": "affine", "spacing": "spacing", "orientation": "orientation", "slice_axis": "slice_axis", "format": "format", "header": "header", "datasets": "files", "dtype": "dtype"}},
       "outputs": [
         {"name": "array", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "(n_slices, height, width) labels: int64 for integer storage, else float32 / float64 as the file's scaling gives them."},
@@ -72,7 +72,7 @@
       "conformance": {"verify_none": "It reads a file, which a function conformance case cannot state; checks/native_tests/medimage_formats_check.mojo reads the label maps it writes from light fixtures."}
     },
     {
-      "name": "one_hot", "python": "bindings/mojolearn/adapters/medimage.py",
+      "name": "one_hot",
       "doc": "One channel per class from a label map, the masks a U-Net fit takes: (n_samples, classes, *spatial) float32, channel c 1.0 where the label is c and 0.0 elsewhere. A label outside [0, classes) raises an error that names it and its position.",
       "signature": ["labels", "classes", "*", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -93,7 +93,7 @@
       "outputs": [{"name": "out", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "(n_samples, classes, *spatial) float32."}]
     },
     {
-      "name": "read_pairs", "python": "bindings/mojolearn/adapters/medimage.py",
+      "name": "read_pairs",
       "doc": "Training arrays from image files and their mask files: X, the slices of every image in order, (n_slices, channels, height, width) float32, and masks, their one-hot label maps (n_slices, classes, height, width) float32 for fit(X, masks) with loss='dice' or 'dice_ce'.",
       "signature": ["images", "masks", "classes", "*", "slice_axis", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"], "process_state": true,
@@ -125,7 +125,7 @@
       "conformance": {"verify_none": "It reads files, which a function conformance case cannot state; checks/native_tests/medimage_formats_check.mojo reads pairs it writes from light fixtures."}
     },
     {
-      "name": "write_nifti", "python": "bindings/mojolearn/adapters/medimage.py",
+      "name": "write_nifti",
       "doc": "Write a label map aligned with an image read by read_image from a volume file: a NIfTI file (.nii, .nii.gz, or a .hdr / .img pair), an Analyze pair for an Analyze image, or an MGH file (.mgh, .mgz), with the image's affine and header (orientation, spacing, coordinate codes), so viewers overlay it on the scan. Labels the stored dtype cannot hold are scaled into it with the header's slope and intercept, as nibabel stores them. Returns path.",
       "signature": ["labels", "like", "path", "*", "dtype"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"], "process_state": true,
@@ -151,7 +151,7 @@
       "conformance": {"verify_none": "It writes a file next to an image a read answered, which a function conformance case cannot state; checks/native_tests/medimage_formats_check.mojo writes and reads back light label maps."}
     },
     {
-      "name": "write_dicom", "python": "bindings/mojolearn/adapters/medimage.py",
+      "name": "write_dicom",
       "doc": "Write a label map as a DICOM series aligned with a series read by read_image: one file per slice keeping the source slice's patient, study, frame of reference and geometry and referencing the source image, in a new series of derived images whose pixel values are the labels. Each file keeps the source's transfer syntax when it is uncompressed or Deflated; a source compressed with RLE Lossless, JPEG Baseline, JPEG Extended, JPEG Lossless or JPEG-LS is written Explicit VR Little Endian. Returns the files written, one per slice in array order.",
       "signature": ["labels", "like", "directory", "*", "series_description"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"], "process_state": true,
@@ -177,9 +177,9 @@
       "conformance": {"verify_none": "It writes files next to a series a read answered, which a function conformance case cannot state; checks/native_tests/medimage_formats_check.mojo writes and reads back a light series."}
     },
     {
-      "name": "write_mask", "python": "mojolearn.adapters.medimage.write_mask",
+      "name": "write_mask",
       "doc": "Write a label map in the format of the image it was predicted from: write_nifti (destination a file) for an image read from a NIfTI file, write_dicom (destination a directory) for a DICOM series; dtype and series_description are passed on to the one that takes them. Returns what that writer returns.",
-      "note": "Python's def is write_mask(labels, like, destination, **options) (bindings/mojolearn/adapters/medimage.py:528), which no signature check can state (its python is the public path); the C form names the two options the writers take, each refused for the other format in Python's own TypeError words.",
+      "note": "Python's def is write_mask(labels, like, destination, **options) (old mojolearn.adapters.medimage), which no signature check can state (its python is the public path); the C form names the two options the writers take, each refused for the other format in Python's own TypeError words.",
       "signature": ["labels", "like", "destination", "*", "dtype", "series_description"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"], "process_state": true,
       "entry": {"table": "mojolearn.medimage.functions.v1", "operation": 6, "host": "formats/formats_entry.mojo medimage_fn_entry_v1", "device": "formats/formats_entry.mojo medimage_fn_entry_v1", "layout": "descriptor", "addresses": 5, "ints": 21, "floats": 0},

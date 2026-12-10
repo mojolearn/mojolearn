@@ -410,3 +410,99 @@ def test_label_sets_read_from_the_plan():
     text = text_of(estimator([fit(inputs=xy, **ragged), ft]))
     assert "fit_transform(y: &[ArrayRef<'_>]) -> Outputs = call_label_sets(" in text
     assert text.count("call_label_sets(") == 1 and text.count("fit_label_sets(") == 1
+
+
+def test_two_core_names_are_told_apart_by_the_core_name():
+    # lane left-rust, audit left-rust (rule 3 of the names rule): Python's `forward` of forward_tensor beside the method
+    # `forward` is its core name, in either manifest order, never LEFT
+    for order in ((0, 1), (1, 0)):
+        pair = [method("forward"), method("forward_tensor", python_name="forward")]
+        text = text_of(estimator([fit()] + [pair[i] for i in order]))
+        assert "// LEFT" not in text
+        assert " ro forward['a](" in text and " ro forward_tensor['a](" in text
+
+
+def test_a_core_name_keeps_its_name_beside_the_runtime_helpers():
+    # audit left-rust (orchestrator's decision): Session's close, save_state; CausalLM's vendor_used and
+    # numeric_mode_used; DistributedIVFIndex's devices keep the core's name: the runtime's helpers are release,
+    # to_saved_state, runtime_vendor, runtime_numeric_mode, kernel_devices
+    names = ["close", "save_state", "vendor_used", "numeric_mode_used", "devices", "modes"]
+    text = text_of(estimator([fit()] + [method(n) for n in names]))
+    assert "// LEFT" not in text
+    for n in names:
+        assert " ro %s['a](" % n in text, n
+    assert "Python's `" not in text  # (no rule-3 rename line)
+
+
+def test_model_file_members_are_save_bytes_and_load_bytes():
+    # audit left-rust: the model file's helpers are save_bytes / save_to / load_bytes / load_from, so a class's own
+    # `save` and a named constructor `load` (Sequential.load) keep their names, with or without a model file
+    assert " ro save['a](" in text_of(estimator([fit(), method("save")], model_file=False))
+    text = text_of(estimator([fit(), method("save")]))
+    assert " ro save['a](" in text and "model_file_members!" in text
+
+
+def test_a_core_name_meeting_a_runtime_helper_fails_generation():
+    # audit left-rust (rule 2): never a silent rename, never a LEFT line: generation fails, naming both sides
+    import pytest
+    for e in (estimator([fit(), method("release")]), estimator([fit(), method("runtime_vendor")]),
+              estimator([fit(), method("load_bytes")]), estimator([fit(), method("kernel_devices")])):
+        with pytest.raises(rs.NameClash, match="the runtime's own member"):
+            text_of(e)
+    # a model file's helper is the struct's only where the model file is
+    assert " ro load_bytes['a](" in text_of(estimator([fit(), method("load_bytes")], model_file=False))
+    # a builder's own set / build
+    with pytest.raises(rs.NameClash, match="the runtime's own member set"):
+        text_of(estimator([fit()], params=[{"name": "set", "value": "int", "default": 1, "doc": "S."}]))
+
+
+def test_rusts_own_clone_takes_the_suffix_and_the_header_states_the_rule():
+    # audit left-rust (rule 4): Clone's `clone` is no runtime helper: the core's clone is `clone_`, its doc saying so;
+    # the file's header states the names rule
+    text = text_of(estimator([fit(), method("clone")]))
+    assert " ro clone_['a](" in text and "Python's `clone`: the Rust name `clone` is another member's" in text
+    assert "//! NAMES: a generated member keeps the core's name" in text
+
+
+def test_keyword_only_x_follows_the_positional_arguments():
+    # lane left-rust: econml's fit(Y, T, *, X=None) (DRLearner): y, then X, T by name (was LEFT: "does not name every
+    # argument the Rust method takes")
+    m = fit(inputs=[{"name": "X", "shape": "[n,d]", "optional": True}, {"name": "y", "shape": "[n]"}],
+            positional=["y", "T"], python_positional=["y", "T"],
+            params=[{"name": "T", "value": "array|list", "default": None, "doc": "T.", "required": True}])
+    text = text_of(estimator([m]))
+    assert "// LEFT" not in text
+    assert "(y: impl Into<Target<'a>>, x: Option<View<'a>>)" in text
+
+
+def test_list_form_companion_of_an_optional_x():
+    # lane left-rust: predict_proba(X=None) (RadiusNeighborsClassifier) has its companion, X an Option as in its
+    # one-array form (was LEFT: "has no Rust companion form")
+    m = method("predict_proba", op="PREDICT_PROBA", split_by_attribute="n_classes_per_output_",
+               inputs=[{"name": "X", "shape": "[n,d]", "optional": True}])
+    text = text_of(estimator([fit(), m]))
+    assert "// LEFT" not in text
+    assert " ro predict_proba_outputs['a](x: Option<View<'a>>) -> Vec<Matrix<f32>> = call_list(" in text
+    assert "x.unwrap_or_else(View::none)" in text
+
+
+def test_construct_with_needs_no_rust_form_of_its_method():
+    # lane left-rust: a construct_with type (Mamba1Block, TransformerBlock) is built in ONE call with its named arrays;
+    # the delivering method (load_state_dict) need not have a Rust form (was LEFT: "which Rust does not offer")
+    e = estimator([fit()], params=[{"name": "weights", "value": "dict", "reading": "named_arrays", "doc": "W."}],
+                  construct_with="load_state_dict")
+    text = text_of(e)
+    assert "// LEFT" not in text
+    assert "pub fn build(self, weights: &[(&str, ArrayRef<'_>)]) -> Result<Toy> {" in text
+
+
+def test_a_core_name_that_is_no_type_name_is_its_camel_case():
+    # lane left-rust: the core's make_scorer and the private _IterableCV are the structs MakeScorer and IterableCV (as
+    # Go's type_name), every C literal and the members' Python name still the core's (was NOT OFFERED: "no Rust type
+    # name")
+    for core, struct in (("make_scorer", "MakeScorer"), ("_IterableCV", "IterableCV")):
+        text = text_of(estimator([], name=core, role="spec", model_file=False))
+        assert "// LEFT" not in text and "no Rust type name" not in text, core
+        assert "    %s,\n" % struct in text and "    %sBuilder, c\"%s\", plain" % (struct, core) in text, core
+        assert "Its core name is `%s`." % core in text, core
+        assert "estimator_members!(\"%s\"," % core in text, core

@@ -3,7 +3,7 @@
   "source": "lane P1b MULTI-GPU-REST (2026-12-07; docs/plans/C_LIBRARY_PASS3_SPEC.md 5.4, row P1b of section 7): the two functions of bindings/mojolearn/parallel_graph.py __all__; the old cooperative driver bindings/parallel_public_native_door.mojo over the plans of bindings/mojolearn/_parallel_plans_graph.py (AgglomerativeClustering, SpectralClustering and UMAP fits; UMAP's transform). ONE typed entry: parallel/parallel_fn_entry.mojo (ops 12, 13), routed by parallel/function_rows_p1b.mojo. No CPU form: the CPU library refuses both in the old pool's words.",
   "functions": [
     {
-      "name": "fit_graph", "python": "bindings/mojolearn/parallel_graph.py fit_graph",
+      "name": "fit_graph",
       "doc": "Fit an AgglomerativeClustering, SpectralClustering or UMAP with its neighbor graph built across the GPUs in devices; the fitted model equals a one-GPU fit.",
       "signature": ["estimator", "X", "*", "devices"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -24,7 +24,7 @@
       "conformance": {"verify_none": "Its lane is the first succeeding case of capi/tests/function_estimator_cases_p1b.json (a made, and where needed fitted, estimator state: core/core_verify.mojo _function_with_states), which the generator reads once WIRING W-VERIFY of lane p1b2 is in."}
     },
     {
-      "name": "transform_umap", "python": "bindings/mojolearn/parallel_graph.py transform_umap",
+      "name": "transform_umap",
       "doc": "Embed new rows with a fitted UMAP, its neighbor search across the GPUs in devices: the same embedding as umap.transform(X).",
       "signature": ["estimator", "X", "*", "devices"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],

@@ -6,7 +6,6 @@
     {
       "name": "read_smiles",
       "python_result": "namespace",
-      "python": "bindings/mojolearn/chem.py",
       "doc": "Read SMILES strings into a batched molecular graph (the organic subset and bracket atoms; RDKit's bond type numbers).",
       "signature": ["smiles"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -34,7 +33,6 @@
     },
     {
       "name": "morgan_fingerprint",
-      "python": "bindings/mojolearn/chem.py",
       "doc": "Morgan (ECFP-style circular) fingerprints: packed bits, or the counts per bit with count=True.",
       "signature": ["molecules", "radius", "fp_size", "*", "count", "include_chirality", "include_redundant_environments", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -70,7 +68,6 @@
     },
     {
       "name": "path_fingerprint",
-      "python": "bindings/mojolearn/chem.py",
       "doc": "Path (topological, Daylight-style) fingerprints of linear paths: packed bits, or the counts per bit with count=True.",
       "signature": ["molecules", "min_path", "max_path", "fp_size", "*", "count", "branched_paths", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -106,7 +103,6 @@
     },
     {
       "name": "molecular_descriptors",
-      "python": "bindings/mojolearn/chem.py",
       "doc": "QSAR descriptors, one float32 row per molecule, in the columns of DESCRIPTOR_NAMES or of names.",
       "signature": ["molecules", "names", "*", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -138,7 +134,6 @@
     },
     {
       "name": "butina_clustering",
-      "python": "bindings/mojolearn/chem.py",
       "doc": "Butina (Taylor-Butina) clustering of fingerprints: the members of each cluster, its centroid first, the clusters in the order they open.",
       "signature": ["fingerprints", "dist_thresh", "*", "reordering", "metric", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -163,7 +158,6 @@
     },
     {
       "name": "maxmin_pick",
-      "python": "bindings/mojolearn/chem.py",
       "doc": "MaxMin diversity picking: each pick the fingerprint farthest from those picked so far.",
       "signature": ["fingerprints", "pick_size", "*", "first_picks", "seed", "metric", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],

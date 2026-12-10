@@ -2246,11 +2246,16 @@ macro_rules! members {
 pub(crate) use members;
 
 /// THE MEMBERS EVERY GENERATED ESTIMATOR HAS (lane thin4-g1, D4 docs-once): digest, training_digest,
-/// numeric_mode_used, vendor_used, clone_unfitted, warnings, save_state, restore_state, devices, modes, as_estimator,
-/// as_estimator_mut, into_estimator and close, written ONCE here with their docs (rustdoc shows them on every type,
-/// the class's Python name in the text) instead of ~70 generated lines per estimator. Used inside the type's `impl`
-/// (its struct holds `inner: Estimator` and has `fn from_inner(inner: Estimator) -> Self`): the same public API as the
-/// template wrote out whole before.
+/// runtime_numeric_mode, runtime_vendor, clone_unfitted, warnings, to_saved_state, restore_state, kernel_devices,
+/// kernel_modes, as_estimator, as_estimator_mut, into_estimator and release, written ONCE here with their docs (rustdoc
+/// shows them on every type, the class's Python name in the text) instead of ~70 generated lines per estimator. Used
+/// inside the type's `impl` (its struct holds `inner: Estimator` and has `fn from_inner(inner: Estimator) -> Self`).
+///
+/// NAMES (orchestrator's decision, audit left-rust, 2026-12-10): a generated member keeps the CORE's name; these are
+/// the runtime's own helpers, named so that no core method or attribute meets them (was: close, vendor_used,
+/// numeric_mode_used, save_state, devices, modes, which Session's close / save_state, CausalLM's vendor_used and
+/// numeric_mode_used, DistributedIVFIndex's devices met). The Rust template fails generation, naming both sides, if a
+/// core name ever meets one of them (rust_template.RUNTIME_HELPERS).
 macro_rules! estimator_members {
     ($py:literal, [$($dev:literal),*], [$($mode:literal),*]) => {
         /// The fitted digest: 64 lowercase hex digits, the core's rule (refused in words in `fast` mode and before
@@ -2265,12 +2270,12 @@ macro_rules! estimator_members {
         }
 
         /// Python's `numeric_mode_used()`: the numeric mode this model runs in.
-        pub fn numeric_mode_used(&self) -> Result<Mode> {
+        pub fn runtime_numeric_mode(&self) -> Result<Mode> {
             self.inner.numeric_mode_used()
         }
 
         /// Python's `vendor_used()`: the vendor of the column this model runs on.
-        pub fn vendor_used(&self) -> Result<Vendor> {
+        pub fn runtime_vendor(&self) -> Result<Vendor> {
             self.inner.vendor_used()
         }
 
@@ -2285,7 +2290,7 @@ macro_rules! estimator_members {
         }
 
         /// The fitted state as plain data ([`Estimator::save_state`]).
-        pub fn save_state(&self) -> Result<SavedState> {
+        pub fn to_saved_state(&self) -> Result<SavedState> {
             self.inner.save_state()
         }
 
@@ -2298,12 +2303,12 @@ macro_rules! estimator_members {
         }
 
         /// The devices its family has kernels for (the manifest's).
-        pub fn devices() -> &'static [&'static str] {
+        pub fn kernel_devices() -> &'static [&'static str] {
             &[$($dev),*]
         }
 
         /// The numeric modes its family has kernels for (the manifest's).
-        pub fn modes() -> &'static [&'static str] {
+        pub fn kernel_modes() -> &'static [&'static str] {
             &[$($mode),*]
         }
 
@@ -2322,20 +2327,21 @@ macro_rules! estimator_members {
             self.inner
         }
 
-        /// Frees the core state now and reports the status.
-        pub fn close(self) -> Result<()> {
+        /// Frees the core state now and reports the status ([`Estimator::close`]).
+        pub fn release(self) -> Result<()> {
             self.inner.close()
         }
     };
 }
 pub(crate) use estimator_members;
 
-/// THE MODEL FILE MEMBERS of a class the core's model file serves (lane thin4-g1, D4): save, save_to, load and
-/// load_from, written once (as [`estimator_members`]).
+/// THE MODEL FILE MEMBERS of a class the core's model file serves (lane thin4-g1, D4): save_bytes, save_to, load_bytes
+/// and load_from, written once (as [`estimator_members`]). (Audit left-rust, 2026-12-10: save / load renamed
+/// save_bytes / load_bytes, the runtime's helpers, so the core's own `Sequential.load` keeps its name.)
 macro_rules! model_file_members {
     ($py:literal, $c:literal) => {
         /// The model file's bytes, Python's `save` format ([`Estimator::save`]).
-        pub fn save(&self) -> Result<Vec<u8>> {
+        pub fn save_bytes(&self) -> Result<Vec<u8>> {
             self.inner.save()
         }
 
@@ -2345,11 +2351,11 @@ macro_rules! model_file_members {
         }
 
         #[doc = concat!("A fitted `", $py, "` from a model file's bytes (a file Python saved included; one of another class is refused in words), on `device` (None: the library's column) ([`Estimator::load`]).")]
-        pub fn load(bytes: &[u8], device: Option<Device>) -> Result<Self> {
+        pub fn load_bytes(bytes: &[u8], device: Option<Device>) -> Result<Self> {
             Ok(Self::from_inner(Estimator::load_static($c, bytes, device)?))
         }
 
-        /// [`Self::load`] from a file.
+        /// [`Self::load_bytes`] from a file.
         pub fn load_from(path: impl AsRef<std::path::Path>, device: Option<Device>) -> Result<Self> {
             Ok(Self::from_inner(Estimator::load_from_static($c, path.as_ref(), device)?))
         }
