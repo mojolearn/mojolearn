@@ -100,7 +100,7 @@
    "families": [22, 31, 32, 33, 38, 42], "kind_families": [31, 32], "words_families": [22, 31, 32, 33, 38, 42],
    "note": "Pls, Decomposition, XDecomp, Manifold, Cholesky, Tsne; linalg, decomposition, graph and manifold function tables (measured 6.6 GiB; the FFT table's row moved to unit series, lane untangle2-map)"},
   {"unit": "nnmodels", "root": "capi/split/unit_nnmodels.mojo",
-   "member_rows": ["sequence/member_route_rows_fam2g.mojo"], "function_rows": [],
+   "member_rows": ["sequence/member_route_rows_fam2g.mojo", "tsa/member_route_rows_forecast.mojo"], "function_rows": [],
    "families": [19, 20, 21, 37, 43], "kind_families": [], "words_families": [],
    "hook_modules": ["sequence.sequence_schema", "sequence.forecast_seq_schema", "x_cnn.nn_cnn_admit", "sequence.sequence_schedule_schema"],
    "note": "Mlp, Sequence, Cnn, Forecast, ForecastSeq (round 3: from neural, measured >= 16.4 GiB)"},
