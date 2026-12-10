@@ -2126,7 +2126,7 @@ function _fit!(m::Estimator, s::_Method, X, y, w, kwargs)
     h = _live(m)
     xa = _x_arg(X, s)
     ya = _y_arg(y)
-    classes =ya.data === nothing ? Int64(0) : _CLASSES_GIVEN
+    classes = ya.data === nothing ? Int64(0) : _CLASSES_GIVEN
     wa = w === nothing ? _NO_ARR : _weights_arg(w)
     kw = _keywords(kwargs, s.types, s.position_params)
     # (adapters3, wire6 W6-2: a partial step asks for its warnings; ABI 15, lane old-python-core r2: a WHOLE fit too,
@@ -2194,7 +2194,7 @@ function _fit_result!(m::Estimator, s::_Method, X, y, w, kwargs)
     h = _live(m)
     xa = _x_arg(X, s)
     ya = _y_arg(y)
-    wa =w === nothing ? _NO_ARR : _weights_arg(w)
+    wa = w === nothing ? _NO_ARR : _weights_arg(w)
     out = _call!(m, h, _OP_FIT, s.fit_output, xa, ya, wa, _keywords(kwargs, s.types, s.position_params),
                  nothing, 0, 0, nothing, true)
     _after_fit!(m)
