@@ -71,6 +71,44 @@
        {"function": "metrics.r2_score", "as": "$r2", "arrays": [{"key": "y_true", "dtype": "F32", "rows": 12, "cols": 0, "data": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]}, {"key": "y_pred", "ref": "$p"}]},
        {"method": "score", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}, {"key": "y", "dtype": "F32", "rows": 12, "cols": 0, "data": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]}],
         "expect": [{"same_as": "$r2.score", "tolerance": 1.90734864e-06, "rtol": 1.90734864e-06}]}
+     ]},
+    {"name": "fam2c_dart_classifier_score", "fixture": "capi/tests/smoke_fam2c.h:62-84 (5962180d95) fam2c_dart_classifier_score: DARTClassifier(n_estimators 5, min_child_samples 2) fitted on the fixture's labels as float64 (MOJOLEARN_CLASSES_LABELS): score equals the accuracy of its own predict within 1e-6 (a member may divide in float32) (version 2 function metrics.accuracy_score + same_as)",
+     "estimator": "DARTClassifier", "construct": [{"param": "n_estimators", "kind": "int", "value": 5}, {"param": "min_child_samples", "kind": "int", "value": 2}],
+     "calls": [
+       {"method": "fit", "classes": -1, "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}, {"key": "y", "dtype": "F64", "rows": 12, "cols": 0, "data": [0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1]}]},
+       {"method": "predict", "as": "$p", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}]},
+       {"function": "metrics.accuracy_score", "as": "$acc", "arrays": [{"key": "y_true", "dtype": "F64", "rows": 12, "cols": 0, "data": [0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1]}, {"key": "y_pred", "ref": "$p"}]},
+       {"method": "score", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}, {"key": "y", "dtype": "F64", "rows": 12, "cols": 0, "data": [0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1]}],
+        "expect": [{"same_as": "$acc.score", "tolerance": 1e-6}]}
+     ]},
+    {"name": "fam2c_regressor_groups_dtr", "fixture": "capi/tests/smoke_fam2c.h:86-104, :138-141 (5962180d95) fam2c_regressor_groups: DecisionTreeRegressor(max_depth 4) fitted on y = the row number (float32): every row of the first group (codes 0, rows 0..5) predicts below every row of the second (rows 6..11): each first-group element less_than every second-group element (version 2 at + less_than + ref_at; the same predict made twice to name the first)",
+     "estimator": "DecisionTreeRegressor", "construct": [{"param": "max_depth", "kind": "int", "value": 4}],
+     "calls": [
+       {"method": "fit", "classes": 0, "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}, {"key": "y", "dtype": "F32", "rows": 12, "cols": 0, "data": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]}]},
+       {"method": "predict", "as": "$p", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}]},
+       {"method": "predict", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}],
+        "expect": [{"at": [0], "less_than": "$p", "ref_at": [6, 7, 8, 9, 10, 11]}, {"at": [1], "less_than": "$p", "ref_at": [6, 7, 8, 9, 10, 11]},
+                   {"at": [2], "less_than": "$p", "ref_at": [6, 7, 8, 9, 10, 11]}, {"at": [3], "less_than": "$p", "ref_at": [6, 7, 8, 9, 10, 11]},
+                   {"at": [4], "less_than": "$p", "ref_at": [6, 7, 8, 9, 10, 11]}, {"at": [5], "less_than": "$p", "ref_at": [6, 7, 8, 9, 10, 11]}]}
+     ]},
+    {"name": "fam2c_regressor_groups_etr", "fixture": "capi/tests/smoke_fam2c.h:86-104, :142-145 (5962180d95) fam2c_regressor_groups: ExtraTreesRegressor(n_estimators 5, random_state 0) fitted on y = the row number (float32): every row of the first group predicts below every row of the second (version 2 at + less_than + ref_at)",
+     "estimator": "ExtraTreesRegressor", "construct": [{"param": "n_estimators", "kind": "int", "value": 5}, {"param": "random_state", "kind": "int", "value": 0}],
+     "calls": [
+       {"method": "fit", "classes": 0, "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}, {"key": "y", "dtype": "F32", "rows": 12, "cols": 0, "data": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]}]},
+       {"method": "predict", "as": "$p", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}]},
+       {"method": "predict", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}],
+        "expect": [{"at": [0], "less_than": "$p", "ref_at": [6, 7, 8, 9, 10, 11]}, {"at": [1], "less_than": "$p", "ref_at": [6, 7, 8, 9, 10, 11]},
+                   {"at": [2], "less_than": "$p", "ref_at": [6, 7, 8, 9, 10, 11]}, {"at": [3], "less_than": "$p", "ref_at": [6, 7, 8, 9, 10, 11]},
+                   {"at": [4], "less_than": "$p", "ref_at": [6, 7, 8, 9, 10, 11]}, {"at": [5], "less_than": "$p", "ref_at": [6, 7, 8, 9, 10, 11]}]}
+     ]},
+    {"name": "fam2c_iforest_relations_decision", "fixture": "capi/tests/smoke_fam2c.h:106-131 (5962180d95) fam2c_iforest_relations: IsolationForest(n_estimators 10, random_state 0) fitted with its fit output predict (fit_predict): decision_function = score_samples - offset_ within 1e-6 (version 2 same_as + ref_minus; the predict sign by decision row stays in C: FORM NEEDED, a sign relation between two outputs)",
+     "estimator": "IsolationForest", "construct": [{"param": "n_estimators", "kind": "int", "value": 10}, {"param": "random_state", "kind": "int", "value": 0}],
+     "calls": [
+       {"method": "fit_predict", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}]},
+       {"method": "score_samples", "as": "$ss", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}]},
+       {"attribute": "offset_", "as": "$off"},
+       {"method": "decision_function", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}],
+        "expect": [{"count": 12, "same_as": "$ss", "ref_minus": "$off.offset_", "tolerance": 1e-6}]}
      ]}
   ]
 }
