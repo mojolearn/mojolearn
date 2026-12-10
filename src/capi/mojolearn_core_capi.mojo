@@ -651,6 +651,21 @@ def _keep_label_source(entry: MemberStatePtr, held: _StridedHeld):
         entry[].record.y_dtype = held.y_source
 
 
+def _x_table_refuse(entry: MemberStatePtr, op: Int, method_query: Int, x: Int, x_dtype: Int) raises:
+    """Lane core12 (last-g2 FOR core 3; was Julia `_x_arg`, R `.check_x(table =)`, MATLAB Model.m's x_table test): a
+    TABLE X (MOJOLEARN_X_TABLE) given to a method that takes none (SchemaMethod.x_table False: an X of a stated element
+    type, an admit method) refused in words before the table is read. One bit test for every call without a table X; a
+    method scan only for one with it."""
+    if x == 0 or (x_dtype & TABLE_X) == 0 or not entry[].record.named():
+        return
+    var m = _method_index(entry[].record, op, method_query)
+    if m < 0:
+        return
+    ref e = schema_estimator_ref(entry[].record.index)[]
+    if not e.methods[m].x_table:
+        raise Error("TypeError: " + e.name + "." + e.methods[m].name + "() takes X as an array, not a table")
+
+
 def _x_vector(entry: MemberStatePtr, op: Int, method_query: Int, x: Int, x_dtype: Int) -> Int:
     """Lane thin2-core (row 23): the form the called method gives a RANK-1 X (SchemaMethod.x_vector: 1 one row, 2 one
     column, 0 none), read only when X is a strided descriptor of rank 1 (word 2 of mojolearn_strided); 0 otherwise.
@@ -1303,6 +1318,7 @@ def _member_fit_locked(family: Int, state: Int, x: Int, rows: Int, cols: Int, x_
         var strided = _StridedHeld()
         # interface version 14: four bit tests without one; lane thin4-core (D1 a): a fit's X in its method's form
         # (VariogramModel.fit's lags of any rank: x_any_rank), one bit test without a strided X
+        _x_table_refuse(entry, MEMBER_OP_FIT, fit_output, x, x_dtype)  # lane core12: one bit test without a table X
         _strided_in(call, entry[].record.mask, family, strided, _x_vector(entry, MEMBER_OP_FIT, fit_output, x, x_dtype))
         call.classes = classes  # MOJOLEARN_CLASSES_LABELS: y holds numeric labels the core encodes (ABI 6)
         call.flags = 0
@@ -1458,6 +1474,7 @@ def _member_call_locked(family: Int, state: Int, op: Int, x: Int, rows: Int, col
         call.weights = _w_view(weights, weights_len, weights_dtype)
         var strided = _StridedHeld()
         # (lane thin2-core, row 23: a rank-1 X in the method's stated form; one bit test without a strided X)
+        _x_table_refuse(entry, op, query - 1 if query > 0 else -1, x, x_dtype)  # lane core12: one bit test else
         _strided_in(call, entry[].record.mask, family, strided,
                     _x_vector(entry, op, query - 1 if query > 0 else -1, x, x_dtype & ~CAPI_ARRAY_INOUT))
         if len(strided.x) > 0:
@@ -2252,6 +2269,7 @@ def _call_named_body(family: Int, state: Int, var op: Int, x: Int, rows: Int, co
         # (lane thin2-core, row 23: a rank-1 X in the method's stated form; one bit test without a strided X)
         # (lane thin4-core, D1 a: a fit too, every x form; kept for the RESULT answer in X's terms below)
         var x_form = _x_vector(entry, op, method_query, x, x_dtype & ~CAPI_ARRAY_INOUT)
+        _x_table_refuse(entry, op, method_query, x, x_dtype)  # lane core12: one bit test without a table X
         _strided_in(call, entry[].record.mask, family, strided, x_form)
         if len(strided.x) > 0:
             # lane core11 (py-thin FOR core 3): an X the core CONVERTED (a copy in `strided.x`) is never the caller's

@@ -5574,6 +5574,10 @@ def method_pass3_lines(e, m, k, texts):
         # lane core10 (item 4): int64 ids as a whole X (a tokenizer's decode), cast once by the core from float64 /
         # float32 / int32 whole values (core/member_call_forms.mojo `member_call_ids_x`)
         out.append("    m%d.x_ids = True" % k)
+    if m.get("x_dtype") or m.get("call") == "admit":
+        # lane core12 (last-g2 FOR core 3): no TABLE X here (the adapter plan's `x_table` rule, plan.py), refused by the
+        # core in words (capi `_x_table_refuse`); was each adapter's own test
+        out.append("    m%d.x_table = False" % k)
     elif m.get("python_ragged") == {"y": {"counts": "X", "values": "y"}}:
         # lane core8 (capi-root2 NOT DONE, MultiLabelBinarizer): the samples' label sets as an ARRAY LIST of y entries,
         # joined by the core into y with X their counts (core/member_call_forms.mojo RAGGED_LABEL_SETS = 1 << 20)

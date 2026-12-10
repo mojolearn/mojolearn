@@ -1375,6 +1375,11 @@ struct SchemaMethod(Copyable, Movable):
     # decode_bytes ids): X is int64 ids, so float64 / float32 / int32 whole values are cast once by the core
     # (core/member_call_forms.mojo `member_call_ids_x`), a non-whole one refused in words. False: one compare
     var x_ids: Bool
+    # lane core12 (last-g2 FOR core 3; was Julia `_x_arg`, R `.check_x(table =)`, MATLAB Model.m `isfield(mi,
+    # 'x_table')`): the method takes a TABLE X (MOJOLEARN_X_TABLE). False for a method whose X has a stated element type
+    # ("x_dtype") or an admit method (the adapter plan's `x_table` rule, tools/ops/adapter_templates/plan.py): the core
+    # refuses a table X there in words (capi `_x_table_refuse`). Read only for a call given a table X
+    var x_table: Bool
     # lane thin4-core (D1 f; was python_capi `_ordered_answer`, the schedules' config()): the RESULT outputs the core
     # answers from what it was GIVEN, not from an export block (an output's "given": {"text": <the class's constant>}
     # or {"param": <a construction parameter's value as given, None when not given>}), at their place among the
@@ -1507,6 +1512,7 @@ struct SchemaMethod(Copyable, Movable):
         self.x_vector = 0
         self.ragged_x = 0
         self.x_ids = False
+        self.x_table = True
         self.out_given_at = List[Int]()
         self.out_given_param = List[String]()
         self.out_given_text = List[String]()
