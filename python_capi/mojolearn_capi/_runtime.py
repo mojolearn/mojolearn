@@ -3339,19 +3339,10 @@ def _block_arrays(specs, given, named_keys=None):
     dtypes = (c_int64 * n)()
     shapes = (c_void_p * n)()
     keep = [addrs, ranks, dtypes, shapes]
-    # lane old-python-core r2 F8: a fit's eval_set X (its first item) of text or categories is THE TABLE X, as X is
-    first_eval = next((i for i, item in enumerate(items) if item[0] == "eval_set"), -1)
     for k, (name, s, a) in enumerate(items):
         if a is None:
             ranks[k], dtypes[k] = 0, DTYPE_F32  # an absent optional array: NULL (Python's None)
             continue
-        if k == first_eval:
-            found = _table_in(a, "eval_set X")
-            if found is not None and found.dtype == X_TABLE:  # (numbers keep the array path below)
-                ext = (c_int64 * 2)(found.rows, found.cols)
-                keep.append((found, ext))
-                addrs[k], ranks[k], dtypes[k], shapes[k] = found.addr, 2, found.dtype, ctypes.addressof(ext)
-                continue
         if type(a) is _DeviceArray:
             # lane forms-c: a caller's device array (`_device_run`): its descriptor, rank and shape as given; the core
             # refuses it for any method but a Program's run (one identity test per array)
@@ -3359,6 +3350,15 @@ def _block_arrays(specs, given, named_keys=None):
             keep.append((a, ext))
             addrs[k], ranks[k], dtypes[k], shapes[k] = (ctypes.addressof(a.desc), a.rank, a.dtype | LAYOUT_DEVICE,
                                                          ctypes.addressof(ext))
+            continue
+        # lane old-python-core r2 F8: an array of text or categories is THE TABLE X form; the core decides where a table
+        # is taken (eval_set's X) and refuses it anywhere else by name (`table_block_refusal`). (lane py-thin, core10
+        # M17: was the "eval_set" name test here.) A numeric array pays `_table_in`'s few type tests
+        found = _table_in(a, name)
+        if found is not None and found.dtype == X_TABLE:  # (numbers keep the array path below)
+            ext = (c_int64 * 2)(found.rows, found.cols)
+            keep.append((found, ext))
+            addrs[k], ranks[k], dtypes[k], shapes[k] = found.addr, 2, found.dtype, ctypes.addressof(ext)
             continue
         inout = s[1] == _ARRAY_INOUT_ROLE
         accept = tuple(_ANY_TYPECODE.values()) if inout else (_accept_of(s[2]) if s[2] else _CORE_REALS)
@@ -3550,8 +3550,6 @@ class _Method:
                  # lane wire-gen2 (lack-a2 W10): {fit keyword: its tuple's item count, 0 one array} of the keywords
                  # whose values travel in the array block; nn3b (2): the outputs a RESULT may leave out
                  "array_kw", "absent",
-                 # parity-classic W4 (lane parity): {list keyword: the schema's refusal when it holds not one tuple}
-                 "array_one",
                  # adapters3 (wire6 W6-3): a RESULT method of python_result "flat_dict" that is no admission
                  # (Sequential.layers): every field read, the dotted names and @nesting as Python's value (_nest_flat)
                  # (lane py-thin, core10 M3: "xform" deleted: every call given X is sized from its descriptor)
@@ -3560,7 +3558,7 @@ class _Method:
     def __init__(self, estimator, name, shape, outputs=(), protocol=None, output_key=None, x_optional=False,
                  read_all=False, nested=None, result_object=None, xdtype=None, admit=False, arrays=(),
                  arrays_named=False, out_specs=(), texts=None, states=None, sparse_out=False,
-                 array_kw=None, absent=(), array_one=None, flat=False):
+                 array_kw=None, absent=(), flat=False):
         """`outputs`: the names of a RESULT method's output fields, in the manifest's order; `protocol`: 'len',
         'iter', 'getitem' or 'call' for a method offered as Python's protocol; `output_key`: the key the old surface
         returns the output under (a dict of one entry); `x_optional`: X may be left out (a splitter's split).
@@ -3596,7 +3594,6 @@ class _Method:
         # sparse W.4: a sparse X answers in its own sparse form (the manifest's method "sparse" "output" not dense)
         self.sparse_out = sparse_out
         self.array_kw = dict(array_kw or {})
-        self.array_one = dict(array_one or {})
         self.absent = frozenset(absent)
         self.flat = flat
         # several outputs come back as one named tuple (tuple unpacking and attribute access), made once here
@@ -5570,8 +5567,8 @@ class _Estimator:
                 continue
             elif items:
                 # a tuple keyword (its item count `items`), or a list of such tuples (Python's eval_set)
-                if key in slot.array_one and isinstance(v, list) and len(v) != 1:
-                    raise _exception(slot.array_one[key])  # parity-classic W4: the schema's words
+                # (lane py-thin, core10 M6: the core counts the tuples of an "array_one" keyword and refuses in the
+                # schema's words, capi `_array_one_refusal`; the refusal here and the slot's `array_one` deleted)
                 seq = v if isinstance(v, list) and v and isinstance(v[0], (tuple, list)) else [v]
                 for t in seq:
                     for a in t:
