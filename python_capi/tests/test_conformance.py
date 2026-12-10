@@ -1190,6 +1190,8 @@ class _MemberCase:
         self.call, self.op = -1, "make"
         #: the "$k" names a SKIPPED call would have made: a later call using one is skipped with it (never failed)
         self.skipped_names = set()
+        #: {id(state): (class name, construct)} of the states this case made (`remake`)
+        self.made = {}
 
     def state(self, name):
         """The state "$k" of the case (mc_slot_named of an MC_STATE); a name a skipped call would have made skips."""
@@ -1842,10 +1844,13 @@ class _MemberCase:
             if ctor is None:
                 raise _Skipped("%s: Python offers no class %s with the named constructor %s" % (cls_name, owner,
                                                                                                maker))
-            return ctor(**params)
+            return ctor(**params, **absent_as_none(ctor, params))
         cls = getattr(gen, cls_name, None) if cls_name else None
         if isinstance(cls, type) and issubclass(cls, rt._Estimator):
-            return cls(**params)
+            # lane fix-py-conf: a required constructor argument the case does not give is None (the C's make by name
+            # gives no value: GridSearchCV without its param_grid, a block before load_state_dict, WaveletPacket /
+            # BatchFeed before the fit that gives their data, see `remake`)
+            return cls(**params, **absent_as_none(cls, params))
         if callable(cls) and cls_name in getattr(gen, "PUBLIC_DEFS", ()):
             # lane fix-convc-audit (the C runner's rule, src/capi/tests/member_cases_run.h `mc_make`): a module-level
             # maker of another class (LanguageModel makes a Sequential, C56) answers a state of the class the core
@@ -1861,14 +1866,34 @@ class _MemberCase:
         """mc_method: the public method called with the call's arrays and values as keywords; the answer read by the
         method's output names."""
         kwargs = self.values(call.get("values") or ())
+        cls_name = getattr(obj, "_NAME", type(obj).__name__)
+        m = api_method(cls_name, call["name"])
+        # lane fix-py-conf: each array under the C input it goes to (`to`: x / y / weights are X / y / sample_weight,
+        # whatever the record's key), a block key given more than once the list of its arrays in order (the C's ARRAY
+        # BLOCK repeats the key per item: MultiLabelBinarizer's label sets), then under the method's Python names
+        # (`python_inputs`: Cholesky.fit(A), MoEBlock.forward(x), the survival fitters' durations; was every key as
+        # given: "got an unexpected keyword argument 'X'")
+        c_args, repeated = {}, set()
         for a in call.get("arrays") or ():
-            kwargs[a["key"]] = self.array(a)
+            key = _TO_INPUT.get(a.get("to"), a["key"])
+            value = self.array(a)
+            if key in c_args:
+                if key not in repeated:
+                    c_args[key] = [c_args[key]]
+                    repeated.add(key)
+                c_args[key].append(value)
+            else:
+                c_args[key] = value
+        for a in m.get("arrays") or ():
+            # a variadic block array (Program.run(*arrays)) given once is still its list
+            if a.get("variadic") and a["name"] in c_args and a["name"] not in repeated:
+                c_args[a["name"]] = [c_args[a["name"]]]
         classes = call.get("classes")
         if classes not in (0, -1, None):
             # the C's count of class codes (y holds codes 0 .. classes-1). Python passes y as the caller holds it and
             # the core encodes the labels (MOJOLEARN_CLASSES_GIVEN, Python's only form): the same fit exactly when y
             # holds every code 0 .. classes-1 (lane mrun2-py: was a skip of every such case); else SKIPPED
-            y = kwargs.get("y")
+            y = c_args.get("y")
             try:
                 present = sorted({float(e) for e in np.ravel(np.asarray(y)).tolist()}) if y is not None else None
             except (TypeError, ValueError):
@@ -1877,8 +1902,39 @@ class _MemberCase:
                 raise _Skipped("the fit's classes word %d (the C count of class codes) with y holding codes %s: "
                                "Python passes labels, which the core encodes (MOJOLEARN_CLASSES_GIVEN, Python's only "
                                "form), so a class y does not hold has no Python form" % (classes, present))
-        bound = getattr(obj, call["name"])  # an unknown method: Python's AttributeError, the call's refusal
-        return _answer_fields(obj, call["name"], bound(**kwargs))
+        kwargs.update(python_inputs(m, c_args))
+        # the method under Python's name (the manifest's "python_name": LearningRateTable's call is __call__); an
+        # unknown method: Python's AttributeError, the call's refusal
+        name = call["name"] if hasattr(obj, call["name"]) else (m.get("python_name") or call["name"])
+        bound = getattr(obj, name)
+        # a required argument the case does not give is None (the C passes NULL: IPWEstimator.fit's optional X)
+        kwargs.update(absent_as_none(bound, kwargs))
+        star = next((a["name"] for a in m.get("arrays") or () if a.get("variadic")), None)
+        return _answer_fields(obj, call["name"], call_with_star(bound, kwargs, star))
+
+    def takes_at_construction(self, obj, call):
+        """Whether this call is the C's fit of a class whose Python constructor takes the fit's data (the manifest's
+        "construct_input") and offers no such method."""
+        cls_name = getattr(obj, "_NAME", type(obj).__name__)
+        e = _api()["estimators"].get(cls_name) or {}
+        return (bool(e.get("construct_input")) and call.get("name") == "fit" and not hasattr(obj, "fit")
+                and id(obj) in self.made)
+
+    def remake(self, obj, call):
+        """The state made again by its class with the construct values it was made with and the fit's one array as the
+        constructor's construct_input (the Python form of the C's make then fit)."""
+        cls_name, construct = self.made[id(obj)]
+        e = _api()["estimators"][getattr(obj, "_NAME", type(obj).__name__)]
+        arrays = call.get("arrays") or ()
+        if len(arrays) != 1:
+            raise _Broken("fit of %s: %d arrays, its constructor takes one (%s)" % (cls_name, len(arrays),
+                                                                                   e["construct_input"]))
+        params = self.construct_values(construct)
+        params.update(self.values(call.get("values") or ()))
+        params[e["construct_input"]] = self.array(arrays[0])
+        state = getattr(gen, cls_name)(**params)
+        self.made[id(state)] = (cls_name, construct)
+        return state
 
     def function(self, call):
         """mc_function (version 2 `function`): the public function by its path, called as the user calls it (every
@@ -1913,7 +1969,12 @@ class _MemberCase:
         refusal = self.refusal_here(call.get("refusal"))
         error, fields, state, blob = None, None, None, None
         try:
-            if op == "method":
+            if op == "method" and self.takes_at_construction(obj, call):
+                # lane fix-py-conf: the C's fit of a class whose Python constructor takes that data ("construct_input":
+                # WaveletPacket(data), BatchFeed(batches)) is Python's constructor with it: the state made again
+                self.states[call.get("on") or "$self"] = self.remake(obj, call)
+                fields = _Fields()
+            elif op == "method":
                 fields = self.method(obj, call)
             elif op == "attribute":
                 fields = {call["name"]: getattr(obj, call["name"])}
@@ -1931,6 +1992,7 @@ class _MemberCase:
                 state = ml.load_model(data)
             elif op == "make":
                 state = self.make(call.get("name"), call.get("construct") or (), call.get("framework"))
+                self.made[id(state)] = (call.get("name"), call.get("construct") or ())
             elif op == "clone":
                 state = obj.__sklearn_clone__()
             elif op == "set_params":
@@ -2017,6 +2079,7 @@ class _MemberCase:
             error = None
             try:
                 self.states["$self"] = self.make(r["estimator"], r.get("construct") or ())
+                self.made[id(self.states["$self"])] = (r["estimator"], r.get("construct") or ())
             except (_Broken, _Skipped):
                 raise
             except Exception as e:
