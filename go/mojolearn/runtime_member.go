@@ -97,6 +97,25 @@ func (m *Model) CallMethod(method string, x, y Array, opts ...CallOption) (Outpu
 	if err != nil {
 		return nil, math.NaN(), err
 	}
+	return m.callDynamic(md, x, y, opts)
+}
+
+// callSelf is a generated method that answers the estimator itself (Python's `return self`: Sequential's layer
+// builders, compile and add, a block's to / load_state_dict; lane go-api, which offers them): THE DYNAMIC CALL with the
+// method's generated data (callDynamic: one mojolearn_member_call_named, its arrays in the ARRAY BLOCK, any RESULT
+// freed), answering only whether it succeeded. The member cases replay these methods through the same call.
+func (m *Model) callSelf(md *methodInfo, x, y Array, opts []CallOption) error {
+	_, _, err := m.callDynamic(md, x, y, opts)
+	return err
+}
+
+// callDynamic is CallMethod's call once the method's data is known (CallMethod: asked of the core by name; a generated
+// method: its own; lane go-api moved the body here unchanged): a plain fit or a partial fit is Model.fit, every other
+// call ONE mojolearn_member_call_named with the call's keyword arrays in its array block and a RESULT, read once.
+func (m *Model) callDynamic(md *methodInfo, x, y Array, opts []CallOption) (Outputs, float64, error) {
+	if m == nil {
+		return nil, math.NaN(), nilModel()
+	}
 	block := false
 	for _, o := range opts { // small-loop(the call's few options)
 		block = block || o.isA
