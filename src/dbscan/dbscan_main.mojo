@@ -50,7 +50,7 @@ def main() raises:
     # len(cols): ...; k += width`, a `len()` re-read in the condition of a
     # loop whose step is a runtime `Int` argument. The bound is now read
     # once before the loop. The reduced repro is
-    # `dbscan/checks/compiler_repro_dead_arg_elim.mojo`; the four 2026-09-01
+    # `tools/dbscan/compiler_repro_dead_arg_elim.mojo`; the four 2026-09-01
     # rewrites were never the cure and their sites say so.
     #
     # THE BISECT, kept because the handle is reusable. The IMPORT above is

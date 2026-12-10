@@ -2,9 +2,9 @@
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The KPSS test and the `d` choice on one hashed batch, with an identity card.
 
-    tools/with_build_lock.sh     pixi run mojo run -I . tsa/tsa_main.mojo
-    tools/with_identical_mode.sh pixi run mojo run -I . tsa/tsa_main.mojo
-    MOJOLEARN_IDENTITY_TRACE=/tmp/tsa.card tools/with_identical_mode.sh pixi run mojo run -I . tsa/tsa_main.mojo
+    tools/with_build_lock.sh     pixi run mojo run -I src -I . tools/tsa/tsa_main.mojo
+    tools/with_identical_mode.sh pixi run mojo run -I src -I . tools/tsa/tsa_main.mojo
+    MOJOLEARN_IDENTITY_TRACE=/tmp/tsa.card tools/with_identical_mode.sh pixi run mojo run -I src -I . tools/tsa/tsa_main.mojo
 
     python3 tools/identity_trace_diff.py /tmp/tsa.mac.card /tmp/tsa.other.card
 

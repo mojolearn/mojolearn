@@ -172,8 +172,8 @@ Additional older tree A/B drivers:
 
 | Experiment or driver | Files | Scope |
 | --- | --- | --- |
-| Merged forest frontier versus per-tree loop | [extratrees/bench/batched_ab.mojo](../../src/extratrees/bench/batched_ab.mojo) | Historical same-binary comparison; its timer excludes upload/quantization, so it is not the new complete-operation qualification contract. |
-| ExtraTrees frontier batch widths 4096, 16384 and 32768 | [extratrees/bench/batchwidth_ab.mojo](../../src/extratrees/bench/batchwidth_ab.mojo) | Historical scheduling experiment with multiple arms. |
+| Merged forest frontier versus per-tree loop | [bench/extratrees/batched_ab.mojo](../../bench/extratrees/batched_ab.mojo) | Historical same-binary comparison; its timer excludes upload/quantization, so it is not the new complete-operation qualification contract. |
+| ExtraTrees frontier batch widths 4096, 16384 and 32768 | [bench/extratrees/batchwidth_ab.mojo](../../bench/extratrees/batchwidth_ab.mojo) | Historical scheduling experiment with multiple arms. |
 | ExtraTrees shared counts versus private accumulators | [extratrees/bench/shared_score_ab.py](../../src/extratrees/bench/shared_score_ab.py) | Older component/synthetic A/B driver; no current outcome inferred. |
 | Forest training A/B | [tools/forest_train_ab.py](../../tools/forest_train_ab.py); [tools/forest_train_body.sh](../../tools/forest_train_body.sh) | Separate process arms and retained model/binding digests; historical fit timing boundary. |
 | Forest grove inference comparison and identity tools | [tools/forest_groves_speed.py](../../tools/forest_groves_speed.py); [tools/forest_groves_body.sh](../../tools/forest_groves_body.sh); [tools/forest_groves_identity.py](../../tools/forest_groves_identity.py); [ensemble/forest_inference.mojo](../../src/ensemble/forest_inference.mojo) | Existing grove inference tooling; separate from the new P01–P04 IDs. |

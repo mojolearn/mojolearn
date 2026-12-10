@@ -43,7 +43,9 @@ from std.python import Python
 from std.sys import argv
 from std.time import perf_counter_ns
 
-from extratrees.bench.bench_data import (
+# bench_data moved from src/extratrees/bench/ to bench/extratrees/ by lane src-out, 2026-12-10 (a benchmark helper,
+# compiled by no product build)
+from bench.extratrees.bench_data import (
     count_to_ratio,
     all_digits,
     dense_class_ids,

@@ -3,7 +3,7 @@
 """Where does an epsilon tree's ~200 ms live? Fit t = a + b*R + c*F + d*R*F.
 
     pixi run -e bench python tools/shape_slices.py     # once
-    pixi run -e bench mojo run -I . checks/shape_sweep.mojo <fixture_dir>
+    pixi run -e bench mojo run -I src -I . bench/checks/shape_sweep.mojo <fixture_dir>
 
 The EPSILON_2026-08-21 row gave one attribution bit free: 254 borders cost
 only ~4% more than 128, so the CELL-scaled phases (zero, scan, score,

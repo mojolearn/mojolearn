@@ -15,10 +15,10 @@ THE LANES, AND THE ENTRY EACH ROUND CALLS (the same call the lane's own
 `*_main.mojo` makes; read that file for the fixture's provenance):
 
     cd        solver/cd_main.mojo        `cd_fit_traced` on `fixture_planted_sparse(n, d, 610)`
-    kde       kde/kde_main.mojo          `score_samples` on `train_fixture/query_fixture/weight_fixture`
+    kde       tools/kde/kde_main.mojo    `score_samples` on `train_fixture/query_fixture/weight_fixture`
     linkage   hierarchy/linkage_main.mojo `single_linkage` on `FIX_BLOBS_DUPS`
     svm       svm/svc_main.mojo (card)   `_run_device` (svc_fit + two svc_predict) on `F2.xor`
-    metrics   metrics/metrics_main.mojo  every implemented metric on the same hashed fixtures
+    metrics   tools/metrics/metrics_main.mojo  every implemented metric on the same hashed fixtures
     gemm      bench/gemm_card_main.mojo  `identical_gemm` on one `bench/gemm_shapes.mojo` row
 
 Every fixture builder is IMPORTED from the lane; none is re-spelled here,
@@ -60,7 +60,7 @@ exists to answer had never been asked of them:
                                                (oblivious) boosting, Logloss
     rf     ensemble/bench/rf_bench.mojo:319    `fit_forest[ClsObj]`, the
                                                random forest
-    et     extratrees/bench/fit_once.mojo:153  `train_forest_classification_device`,
+    et     bench/extratrees/fit_once.mojo:153  `train_forest_classification_device`,
                                                extremely randomized trees
 
 These three DIFFER FROM EVERY LANE ABOVE IN ONE WAY THAT MATTERS TO THE SIZE
@@ -616,7 +616,7 @@ def run_cd(ctx: DeviceContext, smoke: Bool, rounds: Int) raises:
 
 
 def run_kde(ctx: DeviceContext, smoke: Bool, rounds: Int) raises:
-    """`kde/kde_main.mojo`'s score: gaussian, euclidean, weighted, h = 2.75,
+    """`tools/kde/kde_main.mojo`'s score: gaussian, euclidean, weighted, h = 2.75,
     on `train_fixture(n_train, d, 1)` / `query_fixture(..., 1)` /
     `weight_fixture(n_train, 1)`. Shipped 1024 train x 256 query x 8;
     smoke 128 x 32 x 8. The timed call is `score_samples` (what
@@ -762,7 +762,7 @@ def run_svm(ctx: DeviceContext, smoke: Bool, rounds: Int) raises:
 # metrics
 # ============================================================================
 
-#: TRANSCRIBED from `metrics/metrics_main.mojo` (comptime constants in a
+#: TRANSCRIBED from `tools/metrics/metrics_main.mojo` (comptime constants in a
 #: file that carries a `main`; same choice `bench/gemm_price_main.mojo` made
 #: about `gemm_card_main.mojo`). If that file's sizes move, these must.
 comptime MET_N_LABELS_ROWS = 2053
@@ -779,7 +779,7 @@ comptime MET_K_TRUST = 5
 
 
 def run_metrics(ctx: DeviceContext, smoke: Bool, rounds: Int) raises:
-    """`metrics/metrics_main.mojo`'s score pass: every implemented metric on the
+    """`tools/metrics/metrics_main.mojo`'s score pass: every implemented metric on the
     same hashed fixtures (same builders, same salts: 4099 / 17,18 / 19,20 /
     23 / 29,38), timed as ONE pass because the lane ships them as one card.
     Shipped sizes are the main's; smoke divides the row counts by eight.
@@ -1800,7 +1800,7 @@ def run_rf(ctx: DeviceContext, smoke: Bool, rounds: Int) raises:
 
 
 def run_et(ctx: DeviceContext, smoke: Bool, rounds: Int) raises:
-    """`extratrees/bench/fit_once.mojo:153-155`'s fit:
+    """`bench/extratrees/fit_once.mojo:153-155`'s fit:
     `train_forest_classification_device` on a `DeviceDataset` uploaded ONCE
     before the loop (DEVIATION 184 is the reason that upload is a separate
     entry at all), `max_features` sqrt, seed 0x0F17, depth 12, 28 columns, two
@@ -1860,7 +1860,7 @@ def run_et(ctx: DeviceContext, smoke: Bool, rounds: Int) raises:
     var params = EtTreeParams()
     params.max_depth = Int32(depth)
     # `fit_once.mojo:122-125`, with `max_features_code("sqrt", n_feat)` folded
-    # to the constant it returns (`extratrees/bench/bench_data.mojo:153-154`)
+    # to the constant it returns (`bench/extratrees/bench_data.mojo:153-154`)
     # so this file does not import a helper whose only job is parsing an
     # argv string. The ratio, not the count, is what the struct holds, and
     # `count_to_ratio` is what lands it in the middle of the bucket that
@@ -1903,7 +1903,7 @@ def run_et(ctx: DeviceContext, smoke: Bool, rounds: Int) raises:
         #
         # This lane's node type has NO `train_time`, so the rf lane's
         # exclusion has nothing to exclude here; the field list is otherwise
-        # identical and is `extratrees/bench/batched_ab.mojo:52-68`'s
+        # identical and is `bench/extratrees/batched_ab.mojo:52-68`'s
         # `forest_digest` plus the metric.
         var h = FNV_OFFSET
         for t in range(len(forest)):

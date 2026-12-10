@@ -10,7 +10,7 @@ section's kernels would compile against.
 **That is the point.** The table's whole job is to answer questions about
 hardware nobody here owns. A readout that needs the hardware cannot do that.
 
-    mojo build -I . checks/matrix_main.mojo -o /tmp/matrix && /tmp/matrix
+    mojo build -I src -I . tools/checks/matrix_main.mojo -o /tmp/matrix && /tmp/matrix
 
 To see another vendor's build, change ONE line -- `TARGET_COLUMN` in
 `checks/kernel_matrix.mojo` -- and rebuild. Every constant below moves with

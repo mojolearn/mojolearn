@@ -1295,7 +1295,7 @@ def run_cd(ctx: DeviceContext, smoke: Bool, rounds: Int, size: String) raises:
 
 def run_kde(ctx: DeviceContext, smoke: Bool, rounds: Int, size: String) raises:
     """`score_samples`: gaussian kernel, euclidean metric, weighted,
-    bandwidth 2.75, on `kde/kde_main.mojo`'s fixtures.
+    bandwidth 2.75, on `tools/kde/kde_main.mojo`'s fixtures.
 
     Shipped 1,024 train x 256 query x 8 features; smoke 128 x 32 x 8. The
     validation and the upload happen once, before the loop, exactly as
@@ -1507,7 +1507,7 @@ def run_svm(ctx: DeviceContext, smoke: Bool, rounds: Int, size: String) raises:
 # ============================================================================
 # metrics -- eleven metrics, one pass
 #
-# TRANSCRIBED from `metrics/metrics_main.mojo` (comptime constants in a file
+# TRANSCRIBED from `tools/metrics/metrics_main.mojo` (comptime constants in a file
 # that carries a `main`; the same choice `bench/lanes_price_main.mojo` made
 # and for the same reason). If that file's sizes move, these must.
 #
@@ -1515,7 +1515,7 @@ def run_svm(ctx: DeviceContext, smoke: Bool, rounds: Int, size: String) raises:
 # `rand_index`. cuML ships `adjusted_rand_score` and does NOT ship a plain
 # Rand index, so timing it here would make our pass do work the opponent's
 # pass cannot do and the ratio would be about that difference. It is dropped
-# from the TIMED PASS, not from the lane: `metrics/metrics_main.mojo` still
+# from the TIMED PASS, not from the lane: `tools/metrics/metrics_main.mojo` still
 # gates it. Do not compare this lane's number with the lanes_price one.
 # ============================================================================
 
@@ -1533,8 +1533,8 @@ comptime MET_K_TRUST = 5
 
 
 def run_metrics(ctx: DeviceContext, smoke: Bool, rounds: Int, size: String) raises:
-    """Every metric cuML also ships, on the fixtures `metrics/metrics_main.
-    mojo` builds, timed as ONE pass because the lane ships them as one card.
+    """Every metric cuML also ships, on the fixtures `tools/metrics/
+    metrics_main.mojo` builds, timed as ONE pass because the lane ships them as one card.
 
     Same builders and the same salts (4099 / 17,18 / 19,20 / 23 / 29,38).
     Shipped sizes are the main's; smoke shrinks the row counts.
@@ -2458,9 +2458,9 @@ comptime KPSS_SALT = 1
 
 def run_kpss(ctx: DeviceContext, smoke: Bool, rounds: Int, size: String) raises:
     """`kpss_test` at `(d, D, s) = (1, 0, 0)` and a 0.05 threshold, on
-    `tsa/tsa_main.mojo`'s eight-series batch of 520 observations.
+    `tools/tsa/tsa_main.mojo`'s eight-series batch of 520 observations.
 
-    TRANSCRIBED from `tsa/tsa_main.mojo`: `N_OBS = 520`, `SALT = 1`, the same
+    TRANSCRIBED from `tools/tsa/tsa_main.mojo`: `N_OBS = 520`, `SALT = 1`, the same
     `(1, 0, 0)` and the same threshold. `select_d` is NOT in the timed region;
     it runs `kpss_test` up to three more times and is a different question.
 

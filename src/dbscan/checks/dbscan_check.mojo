@@ -1660,8 +1660,8 @@ def check_dbscan_manhattan_refused_on_the_ball_cover() raises:
 # below: `while k < len(cols): ...; k += width`, a `while` whose condition
 # re-reads `len()` of a borrowed `List` argument AND whose step is a
 # runtime `Int` argument. Either half alone builds; together they assert.
-# The reduced repro is `compiler_repro_dead_arg_elim.mojo` beside this
-# file, and the cure is `var n = len(cols)` before the loop, which is the
+# The reduced repro is `tools/dbscan/compiler_repro_dead_arg_elim.mojo`
+# (moved out of src/ 2026-12-10), and the cure is `var n = len(cols)` before the loop, which is the
 # same arithmetic in the same order. Bisecting the gates one entry point at
 # a time on that box showed why the 2026-09-01 record saw "two independent
 # triggers": the fold gate and the degree-oracle gate are the two callers

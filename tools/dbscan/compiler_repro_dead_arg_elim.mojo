@@ -6,7 +6,7 @@
     Reduced 2026-09-09 on Linux x86-64 (NVIDIA L40S RunPod pod, driver
     595.91.07); first seen 2026-09-01 on an Apple M4 (macOS, arm64).
 
-    mojo build -O3 -I . dbscan/checks/compiler_repro_dead_arg_elim.mojo
+    mojo build -O3 -I src -I . tools/dbscan/compiler_repro_dead_arg_elim.mojo
         DeadArgumentElimination surveyUse failed.
         UNREACHABLE executed!
         (abort, exit 134)

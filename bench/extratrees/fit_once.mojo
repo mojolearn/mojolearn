@@ -3,7 +3,7 @@
 """ONE merged device fit, for tracing under Apple Instruments -- or, with
 `phases`, the lane's MICRO-STEP clock.
 
-    pixi run mojo build -I . extratrees/bench/fit_once.mojo -o build/et_fit_once
+    pixi run mojo build -I . -I src bench/extratrees/fit_once.mojo -o build/et_fit_once
     build/et_fit_once <data_dir> <name> <n_rows> <n_features> <n_classes> \
         <trees> <depth> [regression] [mf_spec] [phases]
 
@@ -24,7 +24,7 @@ from max.gpu.host import DeviceContext
 from std.sys import argv
 from std.time import perf_counter_ns
 
-from extratrees.bench.bench_data import (
+from bench.extratrees.bench_data import (
     all_digits,
     count_to_ratio,
     dense_class_ids,
