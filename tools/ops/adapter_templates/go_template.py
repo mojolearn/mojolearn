@@ -151,7 +151,11 @@ MODEL_MEMBERS = {"Model", "Close", "Digest", "TrainingDigest", "NumericModeUsed"
                  "MarshalBinary", "WriteFile", "Clone", "EstimatorName", "base", "bind",
                  "TypedEstimators", "CloneEstimator",
                  # lane thin9-g1: the attribute setter over mojolearn_estimator_set_attribute
-                 "SetAttribute"}
+                 "SetAttribute",
+                 # audit left-rust: the *Model's other exported methods (runtime.go), so a generated method never
+                 # shadows them: the naming rule's step 2 makes `<Name>Method` names (a class's call met by Call would
+                 # be CallMethod, the runtime's generic call); OptionalItems is the runtime's reader of optional items
+                 "CallMethod", "OptionalItems"}
 # The language's protocol of Python's container methods (manifest "protocol", W1C-GEN section 3 (5)): Go's
 # idiomatic names (a Len method, as sort.Interface; Items for the whole sequence; At for an index, as Matrix.At;
 # Call for __call__, as Go names a function value's call).
