@@ -344,6 +344,8 @@
           "block": "FAMILY",
           "shape": "[k,d]",
           "dtype": "F32",
+          "assignable": true,
+          "note": "lane fix-py (round5 test_replaced_centers_answer_the_next_query_and_are_detached; old checks-a 40): the old package let a caller replace cluster_centers_ and the next predict used them; the core takes the new block by the member's IMPORT, as a model load does",
           "doc": "The fitted centers."
         },
         {

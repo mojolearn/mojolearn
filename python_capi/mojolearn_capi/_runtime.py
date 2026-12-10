@@ -4041,12 +4041,18 @@ class _Attribute:
         """The read kept in the instance dict (later reads a dict hit; a fit clears it). (lane py-thin: one copy of
         the four subclasses' caching lines.)"""
         d = obj.__dict__
+        if type(value) is _NDARRAY:
+            # lane fix-py (round5 test_a_fitted_array_is_read_only_and_a_replacement_of_its_values_keeps_the_answers,
+            # 4; old checks-a): a fitted array is READ-ONLY, as the old package's were: a write into it would change
+            # nothing the model answers (the core holds the fit), so it is refused by NumPy; the attribute is replaced
+            # by assignment (the core's set_attribute). One flag write per first read
+            value.flags.writeable = False
         d[self.name] = value
         d["_cached"].append(self.name)
         return value
 
 
-_ITEM_TYPES = {"int": int, "float": float, "bool": bool, "str": str}
+_ITEM_TYPES ={"int": int, "float": float, "bool": bool, "str": str}
 
 
 # (lane adapters-thin: VALUE_FOLD_PAIRS deleted; explicit folds travel as a TREE)
