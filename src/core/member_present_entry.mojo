@@ -48,6 +48,13 @@ def member_present_width_after_fit(form: List[Int]) -> Bool:
 #: lane adapters-thin (row 1): a list answer (a fit of several outputs of a "split_by_attribute" method): a RESULT call
 #: whose fields are "<output>.<j>" listed in "@nesting" (core/member_host_door.mojo `member_host_list_cut`)
 comptime PRESENT_CALL_LIST = 2
+#: audit of lane fix-round2b: an output whose form follows the call's KEYWORDS (the spherical transforms' pairs=True:
+#: float32 pairs, not complex64), which a sizing call (it takes no keywords) cannot see: the words are the dst of the
+#: call WITHOUT keywords (mojolearn_member_output_form_x lays it out in X's terms: X's leading axes, then one field's
+#: extents), written straight into the caller's buffer as before; a call WITH keywords passes no dst and reads its
+#: RESULT, sized by the core with the keywords (the lane presented every such call as a RESULT, one copy of the whole
+#: output per call in every adapter where the plain call wrote into the caller's buffer)
+comptime PRESENT_CALL_KEYWORDS = 3
 
 
 def member_present_output(plan: MemberPlan, record: MemberSchemaRecord, state: Int, operation: Int, query: Int,
@@ -183,12 +190,13 @@ def member_present_output_into(plan: MemberPlan, record: MemberSchemaRecord, sta
         # cuts it); one bit test for every other output
         if len(member_host_list_sizes(plan, record, state, ((word >> 48) & 4095) - 1)) > 0:
             form = PRESENT_CALL_LIST
-    if not fit_ask and word >= 0 and ((word >> PRESENT_WORD_FIELD_SHIFT) & 1) != 0:
-        # lane fix-round2b (fix-convc audit OWED): a FIELD-FORM method (the spherical transforms) is answered in a
-        # RESULT: this keyword-free sizing would present complex64 for a pairs=True call (float32 pairs) and rank 2 for
-        # an X of several fields; the RESULT call sizes with the call's keywords and gives the answer X's leading axes
-        # plus one field's extents (capi `_x_answer_result`). A caller sizing its own dst still passes it. One bit test
-        form = PRESENT_CALL_RESULT
+    if not fit_ask and word >= 0 and ((word >> PRESENT_WORD_FIELD_SHIFT) & 1) != 0 and form == PRESENT_CALL_DST:
+        # lane fix-round2b (fix-convc audit OWED): a FIELD-FORM method (the spherical transforms): this keyword-free
+        # sizing is the answer of a call without keywords (complex64 coefficients, laid out in X's terms by
+        # mojolearn_member_output_form_x); a pairs=True call (float32 pairs) is sized by its keywords, which only the
+        # call sees: PRESENT_CALL_KEYWORDS (audit of lane fix-round2b: the lane presented a RESULT for every call, one
+        # copy of the output per call where the plain call wrote into the caller's buffer). One bit test
+        form = PRESENT_CALL_KEYWORDS
     var out = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=dst)
     out[0] = Int64(sized[0])
     out[1] = Int64(sized[1])

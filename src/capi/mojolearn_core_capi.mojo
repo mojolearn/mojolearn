@@ -332,6 +332,7 @@ from core.member_present import PRESENT_NONE, PRESENT_RESULT  # lane adapters-th
 from core.member_container_result import member_container_result  # lane adapters-thin (rows 3-5)
 from core.member_present import member_present_keeps_label_dtype  # lane doors-data D1
 from core.member_present_entry import member_present_output, member_present_output_into, PRESENT_CALL_RESULT
+from core.member_present_entry import PRESENT_CALL_KEYWORDS  # audit of lane fix-round2b: a keyword-sized field form
 from core.member_present_entry import member_present_width_after_fit  # lane fix-csmoke: `_fit_output_result`
 from core.member_host_door import member_host_pending_fit_refuse  # lane fix-csmoke: `_fit_output_result`
 from core.member_abi import member_dtype_bytes  # lane fix-csmoke: `_fit_output_result`'s held dst
@@ -772,6 +773,64 @@ def _x_field_answer(mut field: ResultArray, x: Int, k: Int):
             dims.append(field.shape[a])
     if len(dims) <= 8:
         member_result_reshape(field, dims^)
+
+
+def _x_field_form_extents(entry: MemberStatePtr, op: Int, query: Int, x: Int, x_vector: Int,
+                          f: MutPointer[Int64, MutUntrackedOrigin]) raises:
+    """Audit of lane fix-round2b (THE FIELD FORM's dst; MOJOLEARN_CALL_FORM_KEYWORDS): the answer of a call WITHOUT
+    keywords laid out in X's terms as the RESULT call lays it out (`_x_field_answer` after core/member_result.mojo
+    `member_result_field_rows`): X's leading axes (none for an X of one field), then one field's extents (the member's
+    "field_block"), then 2 when a row holds twice their values. Words 8 .. 16 of the form `f`; untouched when the rows
+    are not X's leading product or the row is not one field (the plain rank-2 form stands). Once per sizing call of a
+    field-form method: one metadata read of the member's block."""
+    var k = _x_field_axes(x, x_vector)
+    if k <= 0 or query < 0:
+        return
+    var m = _method_index(entry[].record, op, query)
+    if m < 0:
+        return
+    var block = schema_estimator_ref(entry[].record.index)[].methods[m].field_block
+    if block < 0:
+        return
+    var probe = MemberCall(entry[].plan.route, entry[].state)
+    probe.block = block
+    _ = member_call(entry[].plan.member, MEMBER_OP_EXPORT, probe)
+    var ext = probe.dst
+    if ext.home != MEMBER_HOME_HOST or ext.data == 0 or (ext.dtype & 255) != MEMBER_I64:
+        return
+    var n = ext.rows * max(ext.cols, 1)
+    var src = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=ext.data)
+    var w = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=x)
+    var xr = Int(w[2])
+    var lead = xr - k if xr >= k else 0
+    var per = 1
+    for a in range(n):  # small-loop(one field's extents: 2 or 3)
+        per *= Int(src[a])
+    var rows = Int(f[0])
+    var cols = Int(f[1])
+    var pairs = per > 0 and cols == 2 * per
+    if per <= 0 or (cols != per and not pairs):
+        return
+    var lead_rows = 1
+    for a in range(lead):  # small-loop(X's leading axes: at most 6)
+        lead_rows *= Int(w[6 + a])
+    var rank = lead + n + (1 if pairs else 0)
+    if lead_rows != rows or rank < 1 or rank > 8:
+        return
+    var at = 0
+    for a in range(lead):  # small-loop(X's leading axes)
+        f[9 + at] = w[6 + a]
+        at += 1
+    for a in range(n):  # small-loop(one field's extents)
+        f[9 + at] = src[a]
+        at += 1
+    if pairs:
+        f[9 + at] = 2
+        at += 1
+    while at < 8:  # small-loop(the unused extent words)
+        f[9 + at] = 0
+        at += 1
+    f[8] = Int64(rank)
 
 
 @always_inline
@@ -3128,9 +3187,17 @@ def _member_output_form_x_locked(family: Int, state: Int, op: Int, flags: Int, x
             f[9 + a] = f[4 + a] if a < 3 else Int64(0)
         var out_cols = Int(f[1])
         var count = Int(f[0]) * (out_cols if out_cols > 0 else 1) if out_cols >= 0 else -1
-        if Int(f[7]) == 0:  # MOJOLEARN_CALL_FORM_DST: only a dst is laid out at the answer's extents
+        var call_form = Int(f[7])
+        if call_form == 0 or call_form == PRESENT_CALL_KEYWORDS:
+            # MOJOLEARN_CALL_FORM_DST (and the dst of a call without keywords): only a dst is laid out at the answer's
+            # extents
             _x_answer_extents(x, x_vector, count, rank, f + 9)
         f[8] = Int64(rank)
+        if call_form == PRESENT_CALL_KEYWORDS and not fit_ask:
+            # audit of lane fix-round2b: a field-form method's dst (the spherical transforms) laid out as the RESULT
+            # call lays its answer out (`_x_field_answer`): X's leading axes, then one field's extents. Once per sizing
+            # call of such a method (one metadata read of the member's field block); nothing for any other method
+            _x_field_form_extents(entry, op, query - 1 if query > 0 else -1, x, x_vector, f)
         return CAPI_OK
     except error:
         return _refused(String(error))
