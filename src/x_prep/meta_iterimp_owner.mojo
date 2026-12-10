@@ -1397,7 +1397,11 @@ def _done_ridge(slot: _SlotPtr, steps: Int, posterior_steps: Int, dk: Int) raise
             continue
         var count = _index_count(index, row + 2, len(nbl) - at_nbl, "step " + String(s) + "'s neighbour list")
         var side = index[row + 3]
-        if (has != 0 and has != 1) or (has == 0 and count != 0) or side < 1 or side > max(dk, 1):
+        # audit iterimp-save: the sigma side is the one the fit made (x_prep/iterimp_run.mojo: max(pp, 1), pp the
+        # neighbour count with n_nearest_features, else dk - 1), since transform's OP_II_POST reads pp x pp sigma words
+        # from the neighbour mask: a side smaller than that read past the step's saved words
+        var fit_side = max(count, 1) if has == 1 else max(dk - 1, 1)
+        if (has != 0 and has != 1) or (has == 0 and count != 0) or side != fit_side:
             raise _load_refusal("step " + String(s) + "'s posterior record [" + String(has) + ", " + String(count)
                 + ", " + String(side) + "] for " + String(dk) + " kept features")
         var listed = List[Int](capacity=count)
