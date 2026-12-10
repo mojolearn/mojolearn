@@ -2419,6 +2419,12 @@ func (m *Model) fit(md *methodInfo, x, y Array, opts []CallOption) (Array, error
 	}
 	for _, o := range opts {
 		if o.isA {
+			if md.fitOutput != 0 {
+				// audit go-api: a fit with a training output given arrays by name (UMAP.fit_transform's graph,
+				// AgglomerativeClustering.fit_predict's connectivity) is THE DYNAMIC CALL, its output read from the
+				// RESULT (mojolearn_member_fit has no array block; fitArrays answered no output: it was dropped)
+				return firstArray(m.callDynamic(md, x, y, opts))
+			}
 			return nil, m.fitArrays(md, x, y, opts)
 		}
 	}
@@ -2483,7 +2489,7 @@ func (m *Model) fit(md *methodInfo, x, y Array, opts []CallOption) (Array, error
 		}
 		if viaResult {
 			out, err = m.resultOutput(md.op, C.int64_t(md.fitOutput)|C.MOJOLEARN_CALL_NOTICES, xv, yv, wv,
-				keys, values)
+				keys, values, arrayBlock{})
 			if err != nil {
 				return nil, err
 			}
@@ -2656,11 +2662,12 @@ func (m *Model) presentedForm(op int64, flags C.int64_t, xv, yv arrayView) ([8]C
 }
 
 // resultOutput is an output the core answers in a RESULT field (TEXT labels): mojolearn_member_call_named with no dst,
-// the RESULT's one output field read (a TEXT field as Labels) and the RESULT freed. The caller holds m.mu.
-func (m *Model) resultOutput(op int64, flags C.int64_t, xv, yv, wv arrayView, keys []string, values []Value) (Array,
-	error) {
+// the RESULT's one output field read (a TEXT field as Labels) and the RESULT freed, b the call's array block. The
+// caller holds m.mu.
+func (m *Model) resultOutput(op int64, flags C.int64_t, xv, yv, wv arrayView, keys []string, values []Value,
+	b arrayBlock) (Array, error) {
 	var result C.int64_t
-	if err := m.callNamed(op, xv, yv, wv, keys, values, nil, 0, flags, nil, &result); err != nil {
+	if err := m.callNamed(op, xv, yv, wv, keys, values, b, nil, 0, flags, nil, &result); err != nil {
 		return nil, err
 	}
 	if result == 0 {
@@ -2722,6 +2729,12 @@ func (m *Model) call(md *methodInfo, x, y Array, opts []CallOption) (Array, erro
 	var pin runtime.Pinner
 	defer pin.Unpin()
 	pinViews(&pin, xv, yv, wv)
+	// the arrays the method takes by name (KeywordArrays: IVFIndex.search's filter, Sequential.predict's graph), in
+	// the call's array block, pinned for it (audit go-api: this path dropped them; nothing allocated when none)
+	b, err := blockOf(opts, &pin)
+	if err != nil {
+		return nil, err
+	}
 	family := C.int64_t(m.family)
 	state := C.int64_t(m.state.Load())
 	// ask, allocate, call: the same query word for the ask and the call (the ask adds X's steps itself: output)
@@ -2731,9 +2744,9 @@ func (m *Model) call(md *methodInfo, x, y Array, opts []CallOption) (Array, erro
 		return nil, err
 	}
 	if viaResult {
-		return m.resultOutput(md.op, flags, xv, yv, arrayView{absent: true}, keys, values)
+		return m.resultOutput(md.op, flags, xv, yv, arrayView{absent: true}, keys, values, b)
 	}
-	if len(keys) == 0 && !xv.absent {
+	if len(keys) == 0 && len(b.ptrs) == 0 && !xv.absent {
 		xs := xStrided(xv, &pin)
 		err = m.do("call", func() C.int64_t {
 			return C.mojolearn_member_call(family, state, C.int64_t(md.op), xs.ptr, C.int64_t(xv.rows),
@@ -2742,8 +2755,8 @@ func (m *Model) call(md *methodInfo, x, y Array, opts []CallOption) (Array, erro
 				C.int64_t(dv.rows), C.int64_t(dv.cols), C.int64_t(dv.dtype), flags, nil)
 		})
 	} else {
-		// keywords, or a method without X (call_named takes x NULL)
-		err = m.callNamed(md.op, xv, yv, wv, keys, values, &dv, C.int64_t(dv.rank), flags, nil, nil)
+		// keywords, arrays by name, or a method without X (call_named takes x NULL)
+		err = m.callNamed(md.op, xv, yv, wv, keys, values, b, &dv, C.int64_t(dv.rank), flags, nil, nil)
 	}
 	if err != nil {
 		return nil, err
@@ -2781,9 +2794,13 @@ func (m *Model) score(md *methodInfo, x, y Array, opts []CallOption) (float64, e
 	var pin runtime.Pinner
 	defer pin.Unpin()
 	pinViews(&pin, xv, yv, wv)
+	b, err := blockOf(opts, &pin) // (the arrays by name, in the call's array block: audit go-api)
+	if err != nil {
+		return 0, err
+	}
 	var value C.double
 	flags := md.queryFlags()
-	if len(keys) == 0 && !xv.absent {
+	if len(keys) == 0 && len(b.ptrs) == 0 && !xv.absent {
 		family := C.int64_t(m.family)
 		state := C.int64_t(m.state.Load())
 		xs := xStrided(xv, &pin)
@@ -2795,7 +2812,7 @@ func (m *Model) score(md *methodInfo, x, y Array, opts []CallOption) (float64, e
 		})
 	} else {
 		// keywords, or a method without X (__len__, get_n_splits without X: call_named takes x NULL)
-		err = m.callNamed(md.op, xv, yv, wv, keys, values, nil, 0, flags, &value, nil)
+		err = m.callNamed(md.op, xv, yv, wv, keys, values, b, nil, 0, flags, &value, nil)
 	}
 	if err != nil {
 		return 0, err
@@ -2804,20 +2821,21 @@ func (m *Model) score(md *methodInfo, x, y Array, opts []CallOption) (float64, e
 }
 
 // callNamed is one call with the method's keywords (mojolearn_member_call_named): one output dst (or none, for a
-// score or a RESULT), no array block. keep receives the RESULT handle the call keeps (nil: freed here). The caller
-// holds m.mu.
-func (m *Model) callNamed(op int64, xv, yv, wv arrayView, keys []string, values []Value,
+// score or a RESULT) and the call's array block b (its KeywordArrays, blockOf; audit go-api: this path had no block,
+// so the arrays a method takes by name, IVFIndex.search's filter, Sequential.predict's graph, were dropped). keep
+// receives the RESULT handle the call keeps (nil: freed here). The caller holds m.mu and pinned b's buffers.
+func (m *Model) callNamed(op int64, xv, yv, wv arrayView, keys []string, values []Value, b arrayBlock,
 	dv *arrayView, rank C.int64_t, flags C.int64_t, value *C.double, keep *C.int64_t) error {
 	var dvs []arrayView
 	if dv != nil {
 		dvs = unsafe.Slice(dv, 1) // (the caller's one view, no copy)
 	}
-	return m.callNamedDsts(op, xv, yv, wv, keys, values, dvs, rank, flags, value, keep)
+	return m.callNamedDsts(op, xv, yv, wv, keys, values, b, dvs, rank, flags, value, keep)
 }
 
 // callNamedDsts is callNamed with one dst per view in dvs (lane thin3-g1: the list form's one dst per output,
 // capi/mojolearn_core.h "THE LIST FORM IN PLACE"), each at `rank`. The caller holds m.mu.
-func (m *Model) callNamedDsts(op int64, xv, yv, wv arrayView, keys []string, values []Value,
+func (m *Model) callNamedDsts(op int64, xv, yv, wv arrayView, keys []string, values []Value, b arrayBlock,
 	dvs []arrayView, rank C.int64_t, flags C.int64_t, value *C.double, keep *C.int64_t) error {
 	p, err := pack(keys, values)
 	if err != nil {
@@ -2864,6 +2882,7 @@ func (m *Model) callNamedDsts(op int64, xv, yv, wv arrayView, keys []string, val
 		yword = yFitWord(yv)
 	}
 	xs := xStrided(xv, &p.pin) // (lane adapters-thin, row 22: a rank-3 X as ONE strided descriptor)
+	na := C.int64_t(len(b.ptrs))
 	err = do("call_named", func() C.int64_t {
 		var dstsPtr *unsafe.Pointer
 		var ranksPtr, dtypesPtr *C.int64_t
@@ -2871,11 +2890,18 @@ func (m *Model) callNamedDsts(op int64, xv, yv, wv arrayView, keys []string, val
 		if nDst > 0 {
 			dstsPtr, ranksPtr, dtypesPtr, shapesPtr = &dsts[0], &ranks[0], &dtypes[0], &shapes[0]
 		}
+		var kPtr **C.char
+		var aPtr *unsafe.Pointer
+		var rPtr, dPtr *C.int64_t
+		var sPtr **C.int64_t
+		if na > 0 {
+			kPtr, aPtr, rPtr, dPtr, sPtr = &b.keys[0], &b.ptrs[0], &b.ranks[0], &b.dtypes[0], &b.shapes[0]
+		}
 		return C.mojolearn_member_call_named(family, state, C.int64_t(op), xs.ptr, C.int64_t(xv.rows),
 			C.int64_t(xv.cols), C.int64_t(xs.dtype), yv.ptr, C.int64_t(yv.rows), C.int64_t(yv.cols),
 			yword, wv.ptr, C.int64_t(wv.rows*wv.cols), C.int64_t(wv.dtype), p.n(), p.keysPtr(),
-			p.kindsPtr(), p.numbersPtr(), p.integersPtr(), p.textsPtr(), p.tuplesPtr(), p.handlesPtr(), 0, nil,
-			nil, nil, nil, nil, nDst, dstsPtr, ranksPtr, shapesPtr, dtypesPtr, flags, value, &result)
+			p.kindsPtr(), p.numbersPtr(), p.integersPtr(), p.textsPtr(), p.tuplesPtr(), p.handlesPtr(), na, kPtr,
+			aPtr, rPtr, sPtr, dPtr, nDst, dstsPtr, ranksPtr, shapesPtr, dtypesPtr, flags, value, &result)
 	})
 	if keep != nil && err == nil {
 		*keep = result
@@ -3220,6 +3246,10 @@ func (m *Model) callKeep(md *methodInfo, x, y Array, opts []CallOption) (C.int64
 	var pin runtime.Pinner
 	defer pin.Unpin()
 	pinViews(&pin, xv, yv, wv)
+	b, err := blockOf(opts, &pin) // (the arrays by name, in the call's array block: audit go-api)
+	if err != nil {
+		return 0, err
+	}
 	flags := md.queryFlags()
 	if op == opFit {
 		// a FIT method whose outputs are a RESULT (ABI 10): the flags' query field is its fit_output; it asks for its
@@ -3228,7 +3258,7 @@ func (m *Model) callKeep(md *methodInfo, x, y Array, opts []CallOption) (C.int64
 		m.noticed = false
 	}
 	var result C.int64_t
-	if err := m.callNamed(op, xv, yv, wv, keys, values, nil, 0, flags, nil, &result); err != nil {
+	if err := m.callNamed(op, xv, yv, wv, keys, values, b, nil, 0, flags, nil, &result); err != nil {
 		return 0, err
 	}
 	if op == opFit {
@@ -3690,6 +3720,10 @@ func callList[T Number](m *Model, md *methodInfo, x Array, opts []CallOption) ([
 	var pin runtime.Pinner
 	defer pin.Unpin()
 	pinViews(&pin, xv, wv)
+	b, err := blockOf(opts, &pin) // (the arrays by name, in the call's array block: audit go-api)
+	if err != nil {
+		return nil, err
+	}
 	family := C.int64_t(m.family)
 	state := C.int64_t(m.state.Load())
 	flags := md.queryFlags()
@@ -3723,7 +3757,7 @@ func callList[T Number](m *Model, md *methodInfo, x Array, opts []CallOption) ([
 		}
 		if C.int64_t(want) != form[2] {
 			// (thin4-g1 D1(b): converted, as before thin3-g1, never refused) the RESULT form of the same call
-			return listConverted[T](m, md, xv, wv, keys, values, flags, rows, counts[:t])
+			return listConverted[T](m, md, xv, wv, keys, values, b, flags, rows, counts[:t])
 		}
 		parts = make([]*Matrix[T], int(t))
 		// driver-loop: over the fit's outputs (t dsts)
@@ -3737,7 +3771,7 @@ func callList[T Number](m *Model, md *methodInfo, x Array, opts []CallOption) ([
 			return nil, err
 		}
 	}
-	if err := m.callNamedDsts(md.op, xv, noY, wv, keys, values, views, rank, flags, nil, nil); err != nil {
+	if err := m.callNamedDsts(md.op, xv, noY, wv, keys, values, b, views, rank, flags, nil, nil); err != nil {
 		return nil, err
 	}
 	return parts, nil
@@ -3746,11 +3780,12 @@ func callList[T Number](m *Model, md *methodInfo, x Array, opts []CallOption) ([
 // listConverted is callList's parts in an element type other than the method's (thin4-g1 D1(b), the conversion as it
 // was before thin3-g1): ONE RESULT call (n_dst 0), whose fields "<output>.0" .. "<output>.<t-1>" the core cut; part j
 // (rows x counts[j]) read once by mojolearn_result_get, which converts to T in the core. The RESULT is freed on every
-// path; its warnings are kept as the model's last (Model.Warnings). The caller holds m.mu and pins xv and wv.
-func listConverted[T Number](m *Model, md *methodInfo, xv, wv arrayView, keys []string, values []Value,
+// path; its warnings are kept as the model's last (Model.Warnings). The caller holds m.mu and pins xv, wv and b (the
+// call's array block).
+func listConverted[T Number](m *Model, md *methodInfo, xv, wv arrayView, keys []string, values []Value, b arrayBlock,
 	flags C.int64_t, rows int, counts []C.int64_t) ([]*Matrix[T], error) {
 	var result C.int64_t
-	err := m.callNamedDsts(md.op, xv, arrayView{absent: true}, wv, keys, values, nil, 0, flags, nil, &result)
+	err := m.callNamedDsts(md.op, xv, arrayView{absent: true}, wv, keys, values, b, nil, 0, flags, nil, &result)
 	if result != 0 {
 		defer C.mojolearn_result_free(result)
 	}

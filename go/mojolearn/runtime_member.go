@@ -109,6 +109,20 @@ func (m *Model) callSelf(md *methodInfo, x, y Array, opts []CallOption) error {
 	return err
 }
 
+// firstArray is the one array output of a dynamic call (callDynamic's Outputs: a fit's training output read from its
+// RESULT), nil when it answered none; its warnings are the model's already (withNotices).
+func firstArray(out Outputs, _ float64, err error) (Array, error) {
+	if err != nil {
+		return nil, err
+	}
+	for _, o := range out { // small-loop(the call's output and its warnings entry)
+		if o.Warnings == nil && !o.Absent && o.Array != nil {
+			return o.Array, nil
+		}
+	}
+	return nil, nil
+}
+
 // namedKeywordArrays is a method's NAMED array block given as one map (Python's one dict argument: a block's
 // load_state_dict(state_dict)) as one KeywordArrays option per entry, in the keys' sorted order (namedArrays: a Go map
 // has no order; the core matches the names), before opts; blockOf sends each under its name, by view, no copy (a nil

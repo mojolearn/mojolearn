@@ -144,7 +144,7 @@ RUNTIME_NAMES = {
     # thin5-g1 (runtime_params.go: the generated estimator's common bodies); lane go-api: newPlain for a class of no
     # parameter struct, selfOr / scalarAs for the methods of form self and the scalar non-SCORE ones
     "wrapped", "newFrom", "newPlain", "newOf", "newPlainOf", "restoreOf", "loadOf", "loadFileOf", "answerAs",
-    "selfOr", "scalarAs", "namedKeywordArrays",
+    "selfOr", "scalarAs", "namedKeywordArrays", "firstArray",
     # lane go-api (runtime_forms.go / runtime.go: the typed reads of text, BOOL and ESTIMATOR attributes)
     "attributeText", "attributeJSON", "attributeBools", "attributeBool", "attributeOptionalBool",
     "attributeBoolVector", "attributeEstimator",
@@ -2135,6 +2135,11 @@ def estimator_go(names, e):
         lazy = (it if isinstance(it, dict) and it.get("window") and it.get("total")
                 and {it["window"], it["total"]} <= {x["name"] for x in e["offered_methods"]} else None)
         mixin = method_mixin(m) if lazy is None else None
+        # audit go-api: the arrays a method takes by name (IVFIndex.search's filter, Sequential.predict's graph,
+        # UMAP.fit_transform's graph), each given as KeywordArrays and sent in the call's array block on every path
+        # (runtime.go blockOf in call / score / callKeep / callList, fit's dynamic call): named in the docs
+        by_name = ["KeywordArrays(%s, a)" % go_str(a["name"]) for a in m.get("arrays") or []
+                   if not (a.get("held") or a.get("held_by"))]
         if mixin is not None:
             # lane g1-size2: the method is its mixin's (runtime_mixins.go), bound to this method's data: its data
             # variable (with the other mixins' data, consecutive) and its keyword struct stay; no method is written
@@ -2142,9 +2147,12 @@ def estimator_go(names, e):
             mixin_vars.append(method_info(var, m, keywords))
             if keywords:
                 mixin_tables.append("%s's %s" % (go_method_name(m), keywords))
+            if by_name:
+                mixin_tables.append("%s's arrays by name %s" % (go_method_name(m), ", ".join(by_name)))
             out += input_lines
             continue
-        call_options = (["Args(%s{...}), or Arg(name, v) by name" % keywords] if keywords else []) + input_made
+        call_options = ((["Args(%s{...}), or Arg(name, v) by name" % keywords] if keywords else []) + input_made
+                        + (by_name if m["call_form"] != "admit" and not self_answer(m) else []))
         if self_answer(m):
             # lane go-api: a method of form self (self_method_go); its data with the mixins' (consecutive vars)
             mixin_vars.append(method_info(var, m, keywords))
