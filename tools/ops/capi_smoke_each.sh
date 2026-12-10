@@ -24,10 +24,11 @@ export -f one; export bin out
 # `w1b` (lane P3-W1B): text labels, the length and two-call protocols, a missing required y (capi/tests/smoke_p3w1b.h)
 # pass 3 wave 1 (wired by lane W1C-CAPI): one part per member lane (capi/tests/smoke_p3<lane>.h; `save` is lane S1's
 # model files, `digest` lane M-DIGEST's) and `abi10`, ABI 10's own entries (capi/tests/smoke_w1c.h)
-wave1="p3svm p3nb p3mix p3xnb p3fcst p3mani p3xdec p3gp p3mlpseq save p3prep p3gbdt p3split p3trees p3nbr p3xcl digest abi10"
+# (p3xnb, p3select and p1b are gone: their checks are member cases p3xnb_*, p3select_*, p1b_*, lanes conv-a / conv-b)
+wave1="p3svm p3nb p3mix p3fcst p3mani p3xdec p3gp p3mlpseq save p3prep p3gbdt p3split p3trees p3nbr p3xcl digest abi10"
 # pass 3, the second batch (wired by lane W2-CAPI): one part per lane (p3sv_audit is N-SURV's audit cases alone; p3surv
 # runs them too) and `abi11`, ABI 11's own entries (capi/tests/smoke_w2c.h)
-wave2="p3hdb p3vote p3boost p3search p3select p3surv p3sv_audit p3seqss p3mixbayes p3nlme p3geo p3rand p3fcstx p3prophet"
+wave2="p3hdb p3vote p3boost p3search p3surv p3sv_audit p3seqss p3mixbayes p3nlme p3geo p3rand p3fcstx p3prophet"
 wave2="$wave2 p3autoarima p3graph p3sigspec abi11 metasave lent"
 # ABI 12 (lane CORE-VERIFY): `verify`, the verify inside the core (capi/tests/smoke_verify.h); its output is the report
 # tools/ops/gen_verify_table.py --record reads (the "capi_smoke: verify ..." lines)
@@ -38,7 +39,7 @@ wave2="$wave2 verify"
 wave2="$wave2 lack_b3 p3nn2a p3nncnn p3nnscvi"
 # lane integ2: wave 1 of "everything behind the C interface" (lane wire-core's parts, missing from this list until now:
 # the list must equal capi_smoke.c's PARTS) and the second wave's parts
-wave2="$wave2 p3nn1 p3nn3 p3nn2b p3lm1 p3lm2 p3lm3 p1b p1c misc_b sparse lacka lack_b causal"
+wave2="$wave2 p3nn1 p3nn3 p3nn2b p3lm1 p3lm2 p3lm3 p1c misc_b sparse lacka lack_b causal"
 wave2="$wave2 misc_b2 p3nn1b p3nn2b2 p3lm3c p1c2 p3nngraph2 sparse2 misca2"
 # the move lanes (lane wire5-core, interface version 14): core-params' part (recipe-core's smoke_recipe.h is gone: its
 # verify_recipe checks are member cases with function calls, lane cases2)

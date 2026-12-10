@@ -1853,8 +1853,7 @@ static void restore_case(void) {
 #include "smoke_p3nb.h"
 /* lane M-MIX: GaussianMixture / BayesianGaussianMixture / KernelDensity */
 #include "smoke_p3mix.h"
-/* lane M-XNB: LabelPropagation / LabelSpreading with -1, LOF by novelty, SVGP's lent inducing points, Cs_ */
-#include "smoke_p3xnb.h"
+/* lane M-XNB's checks are member cases p3xnb_* (member_cases_csmoke_c.json, member_cases_conv_b.json) */
 /* lane M-FCST: ARIMA / theta / ETS forecasting methods */
 #include "smoke_p3fcst.h"
 /* lane M-MANI: UMAP / TSNE pass 3 (categorical target, graph_, precomputed CSR X, metric_kwds, fit_loop_, init array) */
@@ -1894,8 +1893,7 @@ static void restore_case(void) {
 #include "smoke_p3boost.h"
 /* lane E1c (META-SEARCH): GridSearchCV / RandomizedSearchCV */
 #include "smoke_p3search.h"
-/* lane E1d (META-SELECT): RFE / IterativeImputer */
-#include "smoke_p3select.h"
+/* lane E1d (META-SELECT)'s checks are member cases p3select_* (member_cases_csmoke_c.json, member_cases_conv_b.json) */
 /* lane META-SAVE: every meta-estimator saved to bytes and loaded back (mojolearn_model_save / _load); lane LENT: LENT
    construction values (capi/tests/smoke_lent.h). Each written by its lane; until merged, its part FAILS saying so (lane
    AUDIT-W2-CAPI: guarded, so this file compiles before and after the merge) */
@@ -1950,7 +1948,7 @@ static void restore_case(void) {
 #include "smoke_p3lm1.h"     /* lane LM1: the BPE tokenizers and corpora (70) */
 #include "smoke_p3lm2.h"     /* lane LM2: the byte language model (71) */
 #include "smoke_p3lm3.h"     /* lane LM3: the Hugging Face model records (72) */
-#include "smoke_p1b.h"       /* lane P1b: the parallel drivers and holders (76) */
+/* lane P1b's checks are member cases p1b_* (member_cases_conv_a.json) */
 #include "smoke_p1c.h"       /* lane P1c: cross_vendor (77) */
 #include "smoke_misc_b.h"    /* lane misc-b: check, recipe */
 #include "smoke_sparse.h"    /* lane sparse: the core's sparse admission */
@@ -2088,10 +2086,10 @@ static void names_case(void) {
    capi_smoke fam2a .. fam2g  one family lane's cases
    capi_smoke abi9            ABI 9's wiring (notices, the named call, parameters, handles, a nested estimator)
    capi_smoke w1b             text labels, the length and two-call protocols, a missing required y (lane P3-W1B)
-   capi_smoke p3svm p3nb p3mix p3xnb p3fcst p3mani p3xdec p3gp p3mlpseq save p3prep p3gbdt p3split p3trees p3nbr
+   capi_smoke p3svm p3nb p3mix p3fcst p3mani p3xdec p3gp p3mlpseq save p3prep p3gbdt p3split p3trees p3nbr
               p3xcl digest    one wave-1 lane's cases (pass 3)
    capi_smoke abi10           ABI 10's entries (lane W1C-CAPI)
-   capi_smoke p3hdb p3vote p3boost p3search p3select p3surv p3sv_audit p3seqss p3mixbayes p3nlme p3geo p3rand p3fcstx
+   capi_smoke p3hdb p3vote p3boost p3search p3surv p3sv_audit p3seqss p3mixbayes p3nlme p3geo p3rand p3fcstx
               p3prophet p3autoarima p3graph p3sigspec metasave lent
                               one second-batch lane's cases (pass 3, wired by lane W2-CAPI; metasave lane META-SAVE's,
                               lent lane LENT's)
@@ -2114,13 +2112,13 @@ int main(int argc, char **argv) {
        to the dispatch below and to the script's list. */
     static const char *const PARTS[] = {
         "base", "est", "fam2a", "fam2b", "fam2c", "fam2d", "fam2e", "fam2f", "fam2g", "abi9", "w1b",
-        "p3svm", "p3nb", "p3mix", "p3xnb", "p3fcst", "p3mani", "p3xdec", "p3gp", "p3mlpseq", "save", "p3prep",
+        "p3svm", "p3nb", "p3mix", "p3fcst", "p3mani", "p3xdec", "p3gp", "p3mlpseq", "save", "p3prep",
         "p3gbdt", "p3split", "p3trees", "p3nbr", "p3xcl", "digest", "abi10",
-        "p3hdb", "p3vote", "p3boost", "p3search", "p3select", "p3surv", "p3sv_audit", "p3seqss", "p3mixbayes",
+        "p3hdb", "p3vote", "p3boost", "p3search", "p3surv", "p3sv_audit", "p3seqss", "p3mixbayes",
         "p3nlme", "p3geo", "p3rand", "p3fcstx", "p3prophet", "p3autoarima", "p3graph", "p3sigspec",
         "abi11", "metasave", "lent", "verify",
         /* wave 1 (lane wire-core) */
-        "p3nn1", "p3nn3", "p3nn2b", "p3lm1", "p3lm2", "p3lm3", "p1b", "p1c", "misc_b", "sparse", "lacka", "lack_b",
+        "p3nn1", "p3nn3", "p3nn2b", "p3lm1", "p3lm2", "p3lm3", "p1c", "misc_b", "sparse", "lacka", "lack_b",
         "causal",
         /* wave 2 (lane wire-core2) */
         "lack_b3", "p3nn2a", "p3nncnn", "p3nnscvi",
@@ -2198,7 +2196,6 @@ int main(int argc, char **argv) {
     if (!part || !strcmp(part, "p3svm")) smoke_p3svm();
     if (!part || !strcmp(part, "p3nb")) smoke_p3nb();
     if (!part || !strcmp(part, "p3mix")) smoke_p3mix();
-    if (!part || !strcmp(part, "p3xnb")) smoke_p3xnb();
     if (!part || !strcmp(part, "p3fcst")) smoke_p3fcst();
     if (!part || !strcmp(part, "p3mani")) smoke_p3mani();
     if (!part || !strcmp(part, "p3xdec")) smoke_p3xdec();
@@ -2222,7 +2219,6 @@ int main(int argc, char **argv) {
     if (!part || !strcmp(part, "p3vote")) smoke_p3vote();
     if (!part || !strcmp(part, "p3boost")) smoke_p3boost();
     if (!part || !strcmp(part, "p3search")) smoke_p3search();
-    if (!part || !strcmp(part, "p3select")) smoke_p3select();
     if (!part || !strcmp(part, "metasave")) {
 #ifdef MOJOLEARN_SMOKE_HAVE_METASAVE
         smoke_metasave();
@@ -2258,7 +2254,6 @@ int main(int argc, char **argv) {
     if (!part || !strcmp(part, "p3lm1")) smoke_p3lm1();
     if (!part || !strcmp(part, "p3lm2")) smoke_p3lm2();
     if (!part || !strcmp(part, "p3lm3")) smoke_p3lm3();
-    if (!part || !strcmp(part, "p1b")) smoke_p1b();
     if (!part || !strcmp(part, "p1c")) smoke_p1c();
     if (!part || !strcmp(part, "misc_b")) smoke_misc_b();
     if (!part || !strcmp(part, "sparse")) smoke_sparse();
