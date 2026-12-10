@@ -128,7 +128,8 @@ from core.member_schema_state import MemberSchemaRecord  # audit verify-parts: `
 from core.member_state_ops import member_state_mint_made  # lane verify-in-core: `_roundtrip_check`
 from core.member_meta_archive import meta_archive_save, meta_archive_load  # lane doors-data P8: `_walk_roundtrip`
 from core.result_store import ResultArray, result_at, result_release, result_mint, RESULT_DTYPE_TEXT
-from core.host_parallel import host_parallelize
+# (lane fix-locks: `host_parallelize` is no longer imported here: its one use, the loopback peer's two tasks, is the
+# peer's own thread now; the pool lanes' split is the module note's, in the verify's pool driver)
 # interface version 13 (lane wire-core; contract A6): fitted makes, function lanes' makes, the multi-call form, the
 # TEXT and SEQUENCE fixtures, state outputs
 from core.verify_types import VerifyCall, VERIFY_FILL_RAMP, VERIFY_FILL_NN3_RAMP, VERIFY_ON_LANE
@@ -1980,16 +1981,60 @@ def _peer_knock(port: Int):
         pass  # the call's own timeout ends it
 
 
+#: the loopback peer's thread entry (pthread_create's start routine: one pointer-sized argument, one answer)
+comptime _PeerThreadMain = def(Int) thin abi("C") -> Int
+
+
+struct _PeerJob(Movable):
+    """What the loopback peer's own thread reads (lane fix-locks): the Coordinator's member state word, the stop word,
+    the two refusal texts, the lane and the lane's made states (addresses on the calling thread's frame, alive until
+    the join in `_run_with_peer`)."""
+    var server: Int
+    var stop_at: Int
+    var words_at: Int
+    var lane_at: Int
+    var held_at: Int
+
+    def __init__(out self, server: Int, stop_at: Int, words_at: Int, lane_at: Int, held_at: Int):
+        self.server = server
+        self.stop_at = stop_at
+        self.words_at = words_at
+        self.lane_at = lane_at
+        self.held_at = held_at
+
+
+def _peer_side(job: _PeerJob):
+    """The peer's side of a loopback lane (the old split's task 1, unchanged): the port the call bound, the peer made
+    and run, a refusal into the second text and a knock that ends the call's accept."""
+    var said = MutPointer[String, MutUntrackedOrigin](unsafe_from_address=job.words_at)
+    ref the_lane = MutPointer[VerifyLane, MutUntrackedOrigin](unsafe_from_address=job.lane_at)[]
+    ref the_held = MutPointer[List[Int], MutUntrackedOrigin](unsafe_from_address=job.held_at)[]
+    var port = -1
+    try:
+        port = _peer_port(job.server, job.stop_at)
+        _peer_run(the_lane, the_held, port)
+    except error:
+        said[1] = String(error)
+        if port > 0:
+            _peer_knock(port)
+
+
+def _peer_thread_main(arg: Int) abi("C") -> Int:
+    """The loopback peer's own thread (`_run_with_peer`)."""
+    _peer_side(UnsafePointer[_PeerJob, MutAnyOrigin](unsafe_from_address=arg)[])
+    return 0
+
+
 def _run_with_peer(lane: VerifyLane, c: Int, handle: Int, held: List[Int], mut outs: List[Int],
                    mut fields: List[ResultArray], mut tampered: Bool) raises -> _CallDone:
     """THE LOOPBACK PEER (lane leftovers3, Worker's lane: the door's cross-vendor run with its two sides in one process).
-    Call `c`, a Coordinator's run on the lane's state (it listens, accepts the peer, drives its steps), runs in host task
-    0 while task 1 waits for the port that run bound (`_peer_port`), makes the lane's peer with that port and calls its
-    method (`_peer_run`: a Worker's run, which connects, trains and commits). The two tasks are `host_parallelize`'s
-    (the caller runs one, a pool worker the other; a loopback lane runs on the calling thread after the pool's split,
-    so no region is open and the two run at once). A refusal on either side is the lane's (the call's first, else the
-    peer's); a peer that failed after the port was bound connects once so the call ends at once (`_peer_knock`). Once
-    per loopback lane run; nothing here runs for any other lane."""
+    Call `c`, a Coordinator's run on the lane's state (it listens, accepts the peer, drives its steps), runs on the
+    calling thread while the peer's own thread (`_peer_thread_main`, lane fix-locks: was a host split's second task,
+    which the split budget could run after the first, never beside it) waits for the port that run bound
+    (`_peer_port`), makes the lane's peer with that port and calls its method (`_peer_run`: a Worker's run, which
+    connects, trains and commits). A refusal on either side is the lane's (the call's first, else the peer's); a peer
+    that failed after the port was bound connects once so the call ends at once (`_peer_knock`). Once per loopback lane
+    run; nothing here runs for any other lane."""
     if lane.calls[c].on_call >= 0 or lane.calls[c].on != VERIFY_ON_LANE:
         raise Error("RuntimeError: " + _WORDS + lane.name + " call " + String(c)
             + ": the call a peer joins runs on the lane's state")
@@ -2000,49 +2045,41 @@ def _run_with_peer(lane: VerifyLane, c: Int, handle: Int, held: List[Int], mut o
     var got_name = String("")
     var words = List[String](length=2, fill=String(""))
     var stop = List[Int64](length=1, fill=Int64(0))
-    var made_at = Int(UnsafePointer(to=got_made))
-    var kept_at = Int(UnsafePointer(to=got_kept))
-    var name_at = Int(UnsafePointer(to=got_name))
     var words_at = Int(words.unsafe_ptr())
     var stop_at = Int(stop.unsafe_ptr())
-    var outs_at = Int(UnsafePointer(to=outs))
-    var fields_at = Int(UnsafePointer(to=fields))  # lane verify-in-core round 2: kept RESULT fields (`_keep_result`)
-    var tampered_at = Int(UnsafePointer(to=tampered))
     var lane_at = Int(UnsafePointer(to=lane))
     var held_at = Int(UnsafePointer(to=held))
 
-    def task(k: Int) {imm made_at, imm kept_at, imm name_at, imm words_at, imm stop_at, imm outs_at, imm fields_at,
-                      imm tampered_at, imm lane_at, imm held_at, imm c, imm handle, imm server}:
-        var said = MutPointer[String, MutUntrackedOrigin](unsafe_from_address=words_at)
-        ref the_lane = MutPointer[VerifyLane, MutUntrackedOrigin](unsafe_from_address=lane_at)[]
-        ref the_held = MutPointer[List[Int], MutUntrackedOrigin](unsafe_from_address=held_at)[]
-        if k == 0:
-            try:
-                var done = _run_lane_call(the_lane, c, handle, the_held,
-                                          MutPointer[List[Int], MutUntrackedOrigin](unsafe_from_address=outs_at)[],
-                                          MutPointer[List[ResultArray], MutUntrackedOrigin](
-                                              unsafe_from_address=fields_at)[],
-                                          MutPointer[Bool, MutUntrackedOrigin](unsafe_from_address=tampered_at)[])
-                swap(MutPointer[List[Int], MutUntrackedOrigin](unsafe_from_address=made_at)[], done.made)
-                swap(MutPointer[List[ResultArray], MutUntrackedOrigin](unsafe_from_address=kept_at)[], done.kept)
-                swap(MutPointer[String, MutUntrackedOrigin](unsafe_from_address=name_at)[], done.name)
-            except error:
-                said[0] = String(error)
-                Atomic.store[ordering=Ordering.RELEASE](
-                    MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=stop_at), Int64(1))
-            return
-        var port = -1
-        try:
-            port = _peer_port(server, stop_at)
-            _peer_run(the_lane, the_held, port)
-        except error:
-            said[1] = String(error)
-            if port > 0:
-                _peer_knock(port)
-
-    host_parallelize(task, 2)
-    _ = len(stop)  # polled through stop_at by the peer's task
-    _ = len(fields)  # written through fields_at by the call's task
+    # lane fix-locks (2026-12-10): the two sides MUST run at once (the call waits for the peer's connection), so the
+    # peer gets its OWN thread and the call runs on this one. They were the two tasks of `host_parallelize(task, 2)`,
+    # which runs a split's tasks one after another on its caller whenever the split budget has fewer than two threads
+    # free (another C caller's splits: any multi-threaded process), the ceiling is 1 (MOJOLEARN_CPU_THREADS=1) or a
+    # region is open: then the call waited for a peer that started only after it (the call's accept timeout, the lane
+    # refused). A thread of its own runs whatever the budget; nothing else changes (the same two bodies, the same stop
+    # word, the same knock). Once per loopback lane run.
+    var peer = _PeerJob(server, stop_at, words_at, lane_at, held_at)
+    var peer_at = Int(UnsafePointer(to=peer))
+    var tid = List[Int64](length=1, fill=Int64(0))
+    var start: _PeerThreadMain = _peer_thread_main
+    var code = UnsafePointer(to=start).bitcast[Int]()[]
+    _ = start
+    if external_call["pthread_create", c_int](Int(tid.unsafe_ptr()), 0, code, peer_at) != 0:
+        raise Error("RuntimeError: " + _WORDS + lane.name + " call " + String(c)
+            + ": the peer's thread could not be started (pthread_create)")
+    var said = MutPointer[String, MutUntrackedOrigin](unsafe_from_address=words_at)
+    try:
+        var done = _run_lane_call(lane, c, handle, held, outs, fields, tampered)
+        swap(got_made, done.made)
+        swap(got_kept, done.kept)
+        swap(got_name, done.name)
+    except error:
+        said[0] = String(error)
+        Atomic.store[ordering=Ordering.RELEASE](
+            MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=stop_at), Int64(1))
+    _ = external_call["pthread_join", c_int](Int(tid[0]), 0)
+    _ = peer.server  # read by the peer's thread until the join
+    _ = len(stop)  # polled through stop_at by the peer's thread
+    _ = len(words)  # written through words_at by the peer's thread
     if words[0].byte_length() > 0:
         _free_held(got_made)
         raise Error(words[0])
