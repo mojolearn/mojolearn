@@ -6620,19 +6620,14 @@ def _function_call(f, arrays, values, outs=()):
     names = f.out_names
     # (Deleted, lane thin6-core item 1: the `containers` wrap by `_contain` and the "python_nested" tuple of tuples;
     # the core answers both nested, core/function_call.mojo `_contain_outputs`, read above by `_nested_output`)
-    if f.sizes_outputs:
-        # lane adapters-thin: the sizes outputs the core cut by are no part of the answer (they were the layout)
-        keep = [k for k in range(no) if names[k] not in f.sizes_outputs]
-        outputs = [outputs[k] for k in keep]
-        s_dtypes = [s_dtypes[k] for k in keep]
-        names = tuple(names[k] for k in keep)
-        no = len(keep)
+    # lane adapters-thin: the sizes outputs the core cut by are no part of the answer (they were the layout); they and
+    # the result words below leave the answer in ONE filter (lane py-thin: was two copies of it)
+    drop = {k for k in range(no) if names[k] in f.sizes_outputs} if f.sizes_outputs else set()
     if f.forms:
         # lane wiring-core (manifest only, layout): an output of state handles with its families output -> the fitted
-        # estimator objects (each owns its handle; 0 None); an output that is None when its RESULT word says so; a
-        # fixed-length output as a dict of floats by name. The families / word outputs then leave the result.
+        # estimator objects (each owns its handle; 0 None); a fixed-length output as a named tuple of floats. The
+        # families / word outputs then leave the result.
         by = {names[k]: k for k in range(no)}
-        drop = set()
         for name, form in f.forms.items():
             k = by.get(name)
             if k is None:
@@ -6654,12 +6649,12 @@ def _function_call(f, arrays, values, outs=()):
                 # (lane old-python-core) a fixed-length output as Python's named tuple of floats (scipy's
                 # ConfidenceInterval(low, high) of resample.bootstrap, as the old resample.py:65); layout only
                 outputs[k] = _bunch_class(nt["name"], tuple(nt["fields"]))(*_ints_of(outputs[k], float))
-        if drop:
-            keep = [k for k in range(no) if k not in drop]
-            outputs = [outputs[k] for k in keep]
-            s_dtypes = [s_dtypes[k] for k in keep]
-            names = tuple(names[k] for k in keep)
-            no = len(keep)
+    if drop:
+        keep = [k for k in range(no) if k not in drop]
+        outputs = [outputs[k] for k in keep]
+        s_dtypes = [s_dtypes[k] for k in keep]
+        names = tuple(names[k] for k in keep)
+        no = len(keep)
     bunch = f.fn_forms.get("python_bunch")
     if bunch:
         # lane wiring-core (parity-main G08 W3, "python_bunch" {"name", "tuple"}): scipy's tuple-bunch result
