@@ -1855,6 +1855,34 @@ class Array:
     def __buffer__(self, flags):  # PEP 688 (Python 3.12+)
         return self._view
 
+    # lane interchange (capi mojolearn_dlpack_lend / mojolearn_arrow_lend): the Array handed to another library through
+    # the standard protocols, over its own bytes (no copy): `torch.from_dlpack(a)`, `numpy.from_dlpack(a)`,
+    # `jax.dlpack.from_dlpack(a)`, `pyarrow.array(a)`, `polars.Series(a)`. The core makes the managed tensor or the
+    # Arrow structs (`_lent_capsule`); this Array is kept alive until the consumer releases them. Mojolearn is a
+    # consumer of the array API standard, not a namespace provider: an Array has no `__array_namespace__`.
+
+    def __dlpack__(self, *, stream=None, max_version=None, dl_device=None, copy=None):
+        """This array as a DLPack capsule over its own memory (host memory: `stream` must be None)."""
+        if stream is not None:
+            raise BufferError("an Array is host memory: stream must be None, got %r" % (stream,))
+        if dl_device is not None and tuple(dl_device) != (1, 0):
+            raise BufferError("an Array is host memory (kDLCPU, 0); it is not exported to device %r" % (dl_device,))
+        if copy:
+            raise BufferError("an Array is exported without a copy (copy=True is not served: copy it first)")
+        versioned = max_version is not None and int(max_version[0]) >= 1
+        return _lent_capsule(self, "dlpack", versioned)
+
+    def __dlpack_device__(self):
+        return (1, 0)  # kDLCPU, device 0
+
+    def __arrow_c_array__(self, requested_schema=None):
+        """(ArrowSchema capsule, ArrowArray capsule) over this array's memory: a primitive array (rank 0 / 1) or a
+        fixed-size list of its rows (rank 2). `requested_schema` is not cast to (the consumer casts)."""
+        return _lent_capsule(self, "arrow", False)
+
+    def __arrow_c_schema__(self):
+        return _lent_capsule(self, "arrow", False)[0]
+
     @property
     def dtype(self):
         return self.typestr
@@ -3334,7 +3362,7 @@ def _dlpack_described(obj, arg):
     capsule, managed, flags = _dlpack_capsule(obj)
     desc = (c_int64 * _DEVICE_ARRAY_WORDS)()
     info = (c_int64 * 4)()
-    rc = _dlpack_describe_c(managed, flags, ctypes.addressof(desc), ctypes.addressof(info))
+    rc = _dlpack_describe_c(managed, flags, desc, info)
     if rc:
         word, sep, rest = _text_of_error("mojolearn_dlpack_describe", rc).partition(": ")
         raise _exception(word + sep + arg + ": " + rest if sep else word)  # (the core's words, the argument named)
@@ -3352,6 +3380,129 @@ def _dlpack_in(obj, arg):
     cols = int(desc[7]) if rank >= 2 else 1
     view = _Strided.from_buffer(desc)  # (the same 22 words)
     return _In(ctypes.addressof(desc), rows, cols, int(info[0]), (view, keep), False, rank)
+
+
+# ---- lane interchange: DLPACK AND ARROW OUT of this package's own Array (`Array.__dlpack__`, `__arrow_c_array__`): the
+# core makes the managed tensor or the Arrow structs over the Array's bytes (capi mojolearn_dlpack_lend / _arrow_lend)
+# and calls `_lend_release(context)` ONCE when the consumer has released the last of them; the Array is held in
+# `_LENT` until then. A capsule the consumer never consumed is released by its destructor (`_capsule_destructor`: the
+# tensor's deleter, or the Arrow struct's release, called once). Layout and lifetime only.
+
+#: {context: (the Array, its descriptor)} of the exports the core still holds
+_LENT = {}
+_LENT_KEYS = iter(range(1, 1 << 62))
+#: {address: the ctypes ArrowSchema / ArrowArray a capsule points at} until that capsule goes
+_ARROW_HELD = {}
+
+
+@ctypes.CFUNCTYPE(None, c_void_p)
+def _lend_release(context):
+    """The lend's release, called once by the core (any thread; ctypes takes the GIL)."""
+    _LENT.pop(context, None)
+
+
+@ctypes.CFUNCTYPE(None, c_void_p)
+def _capsule_destructor(address):
+    """A capsule's destructor: an UNCONSUMED DLPack capsule calls its tensor's deleter once (a consumed one is renamed
+    "used_dltensor" and is the consumer's); an Arrow capsule releases its struct when the consumer did not move it
+    out (a moved struct's release is NULL: nothing is called) and lets the struct's memory go."""
+    name = _CAPSULE_NAME_AT(address)
+    if name == _DLTENSOR or name == _DLTENSOR_VERSIONED:
+        _dlpack_free_c(_CAPSULE_POINTER_AT(address, name), _DLPACK_VERSIONED if name == _DLTENSOR_VERSIONED else 0)
+    elif name == b"arrow_array" or name == b"arrow_schema":
+        pointer = _CAPSULE_POINTER_AT(address, name)
+        if name == b"arrow_array":
+            _arrow_release_c(pointer, None)
+        else:
+            _arrow_release_c(None, pointer)
+        _ARROW_HELD.pop(pointer, None)
+
+
+_CAPSULE_DESTRUCTOR = ctypes.cast(_capsule_destructor, c_void_p).value
+_LEND_RELEASE = ctypes.cast(_lend_release, c_void_p).value
+
+
+def _lent_capsule(array, kind, versioned):
+    """`array` (an Array) as a DLPack capsule (`kind` "dlpack") or an (ArrowSchema, ArrowArray) capsule pair ("arrow")
+    over its own bytes, made by the core; the core's refusal (a dtype the form has none of) raised in its words."""
+    found = _strided_in(array, "array")
+    d = _descriptor(found)
+    key = next(_LENT_KEYS)
+    _LENT[key] = (array, found.keep)
+    if kind == "dlpack":
+        managed = c_int64(0)
+        flags = (_DLPACK_VERSIONED if versioned else 0) | (_DLPACK_READ_ONLY if array._view.readonly else 0)
+        rc = _dlpack_lend_c(ctypes.addressof(d), flags, _LEND_RELEASE, key, byref(managed))
+        if rc:
+            _LENT.pop(key, None)  # (the core never calls the release of a refused lend)
+            _raise("mojolearn_dlpack_lend", rc)
+        return _CAPSULE_NEW(managed.value, _DLTENSOR_VERSIONED if versioned else _DLTENSOR, _CAPSULE_DESTRUCTOR)
+    schema, arr = _ArrowSchemaC(), _ArrowArrayC()
+    rc = _arrow_lend_c(ctypes.addressof(d), _LEND_RELEASE, key, ctypes.addressof(arr), ctypes.addressof(schema))
+    if rc:
+        _LENT.pop(key, None)
+        _raise("mojolearn_arrow_lend", rc)
+    _ARROW_HELD[ctypes.addressof(schema)] = schema
+    _ARROW_HELD[ctypes.addressof(arr)] = arr
+    return (_CAPSULE_NEW(ctypes.addressof(schema), b"arrow_schema", _CAPSULE_DESTRUCTOR),
+            _CAPSULE_NEW(ctypes.addressof(arr), b"arrow_array", _CAPSULE_DESTRUCTOR))
+
+
+# ---- lane interchange: SAME TYPE OUT AS IN (scikit-learn's convention for array-API inputs). When a call's FIRST array
+# argument (X, else y, of an estimator method; the first of a method's array block; the first array of a function) is
+# an admitted library's own array (`_device_framework`, exact type identity), every array the call answers is handed to
+# that library through DLPack: the library's own `from_dlpack` over the core's output bytes (a NumPy array or this
+# package's Array: no copy). A NumPy input, a list, a pandas / Polars / pyarrow input and every other input are
+# answered as before. Mixed inputs: the first array argument's library decides. A scalar, a string, an estimator and
+# None are returned as they are; a tuple or list of outputs is walked (its items only). Device: an estimator method or
+# a function refuses a device array in words (the core), so a device input never reaches an answer here; a Program's
+# run on device arrays answers the device arrays its framework allocated (`_device_run`).
+
+#: {library: its own from_dlpack} (looked up in sys.modules: the caller's input proves the library is imported)
+_FROM_DLPACK = {
+    "torch": lambda a: sys.modules["torch"].from_dlpack(a),
+    "cupy": lambda a: sys.modules["cupy"].from_dlpack(a),
+    "jax": lambda a: sys.modules["jax"].dlpack.from_dlpack(a),
+    "jaxlib": lambda a: sys.modules["jax"].dlpack.from_dlpack(a),
+    "tensorflow": lambda a: sys.modules["tensorflow"].experimental.dlpack.from_dlpack(a.__dlpack__()),
+}
+
+
+def _first_array(arrays):
+    """The first array of a call's arrays (a sequence, or a dict of named arrays: its first value), skipping None.
+    Read once per call."""
+    if isinstance(arrays, dict):
+        arrays = arrays.values()
+    for a in arrays:  # small-loop(the call's array arguments, until the first given one)
+        if a is not None:
+            return a
+    return None
+
+
+def _answer_library(obj):
+    """The library whose arrays the call answers in (`_FROM_DLPACK`'s key), or None (answered as before). One dict
+    lookup per call (`_device_framework`: two)."""
+    if obj is None:
+        return None
+    root = _device_framework(type(obj))
+    return root if root in _FROM_DLPACK else None
+
+
+def _same_type(value, root):
+    """`value` with every NumPy array / Array in it (itself, or the items of a tuple / list of outputs) made the
+    caller's library's array by its own from_dlpack (no copy). Driver loop over the call's outputs only."""
+    convert = _FROM_DLPACK[root]
+
+    def one(a):
+        t = type(a)
+        if t is Array or (_NDARRAY is not None and t is _NDARRAY):
+            return convert(a)
+        if t is tuple:
+            return tuple(one(x) for x in a)  # driver-loop: over the call's outputs
+        if t is list:
+            return [one(x) for x in a]  # driver-loop: over the call's outputs
+        return a
+    return one(value)
 
 
 # (Deleted, lane interchange: `_dlpack_lent`, the DLTensor read in Python (its dtype, vendor and stride tables). The
@@ -5791,6 +5942,14 @@ class _Estimator:
         return _x_in(X, xdtype=slot.xdtype)
 
     def _apply(self, slot, X, y, w, kw, inputs=None):
+        """One call of a fitted estimator by slot (`_apply_body`), its arrays answered in the caller's array library
+        when X (else y) is a PyTorch / CuPy / JAX / TensorFlow / MAX array (`_same_type`, lane interchange: the
+        scikit-learn array-API convention, through DLPack, no copy); NumPy and every other input as before."""
+        root = _answer_library(X if X is not None else y)
+        out = self._apply_body(slot, X, y, w, kw, inputs)
+        return out if root is None else _same_type(out, root)
+
+    def _apply_body(self, slot, X, y, w, kw, inputs=None):
         """One call of a fitted estimator by slot: a rows output sized by mojolearn_member_outputs and written by
         the core into the array returned, or SCORE's one number. `inputs`: the array-valued inputs sent as named
         values (`_with_inputs`)."""
@@ -5959,6 +6118,13 @@ class _Estimator:
     # ---- lane wire-gen (ABI 13; wire-core contract A3): the admit form, array blocks, state outputs
 
     def _admit(self, slot, values, defaults, specs, arrays=(), into=None):
+        """`_admit_body`, its arrays answered in the library of the first array of `arrays` when it is a PyTorch /
+        CuPy / JAX / TensorFlow / MAX array (`_same_type`, lane interchange); every other call as before."""
+        root = _answer_library(_first_array(arrays))
+        out = self._admit_body(slot, values, defaults, specs, arrays, into)
+        return out if root is None else _same_type(out, root)
+
+    def _admit_body(self, slot, values, defaults, specs, arrays=(), into=None):
         """A method run by a typed core admission (C59; the manifest's "call": "admit"): mojolearn_member_call_named
         with no X, the method's VALUES in its params' order (keywords NULL: values after the last one given are left
         out, so the core's default holds for them), its ARRAY BLOCK (`arrays`: the caller's values in the declared
@@ -7084,6 +7250,15 @@ def _out_buffer(obj, key):
 
 
 def _function_call(f, arrays, values, outs=()):
+    """`_function_call_body`, its arrays answered in the library of its first array argument when that is a PyTorch /
+    CuPy / JAX / TensorFlow / MAX array (`_same_type`, lane interchange: fft, linalg, signal, stats and every other
+    function family alike); every other call as before."""
+    root = _answer_library(_first_array(v for _key, v in arrays))
+    out = _function_call_body(f, arrays, values, outs)
+    return out if root is None else _same_type(out, root)
+
+
+def _function_call_body(f, arrays, values, outs=()):
     """ONE CALL of a function: its arrays (a tuple of (key, value); None: an absent optional one), its values (a
     tuple of (key, value, default): a value that is its default object is not sent), and `outs` ((output name, the
     caller's array or None) for each parameter that names an output's dst: written in place and returned). Returns
