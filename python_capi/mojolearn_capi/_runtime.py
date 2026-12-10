@@ -369,6 +369,7 @@ _result_form_c = _C["mojolearn_result_form"]  # lane adapters-thin
 _array_contiguous = _C["mojolearn_array_contiguous"]  # thin-core audit
 _result_name = _C["mojolearn_result_name"]
 _estimator_class = _C["mojolearn_estimator_class"]
+_estimator_closed_text = _C["mojolearn_estimator_closed_text"]  # core12: a class's words after close
 _last_error = _C["mojolearn_core_last_error"]
 _core_column = _C["mojolearn_core_column"]
 _member_free = _C["mojolearn_member_free"]
@@ -4552,12 +4553,9 @@ class _Estimator:
     def _live(self):
         h = self.__dict__.get("_handle", 0)
         if h == _FREED:
-            # (lane wiring-core, parity-main G12 W1: a class's own closed words, the manifest's "closed_text":
-            # ImportedTreeModel's "RuntimeError: this ImportedTreeModel has been closed")
-            text = getattr(type(self), "_CLOSED_TEXT", None)
-            if text:
-                raise _exception(text)
-            raise ValueError("this %s was closed (close()): make it again" % self._NAME)
+            # core12: the class's words after close are the core's (mojolearn_estimator_closed_text; asked only on
+            # this refusal path, never on a live call)
+            raise _exception(_text_answer(_estimator_closed_text, "estimator_closed_text", (self._NAME_B,)))
         return h
 
     def close(self):

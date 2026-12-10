@@ -2161,9 +2161,6 @@ def _class_body(e):
     types = special_types(params)
     if types:
         out.append("    _VALUE_TYPES = {%s}" % ", ".join("%r: %r" % kv for kv in types.items()))
-    if e.get("closed_text"):
-        # lane wiring-core (parity-main G12 W1): the words a closed object refuses every later call in
-        out.append("    _CLOSED_TEXT = %r" % e["closed_text"])
     if e.get("sklearn_tags"):
         # lane old-python-core: the class's scikit-learn tags that differ from the defaults (runtime __sklearn_tags__)
         out.append("    _SKLEARN_TAGS = %s" % py_value(dict(sorted(e["sklearn_tags"].items()))))
