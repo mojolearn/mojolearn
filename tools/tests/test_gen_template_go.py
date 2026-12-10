@@ -224,6 +224,13 @@ def test_array_lists_and_any_rank():
     assert 'arrays_ = appendNamed(arrays_, "named", named, rankAsGiven)' in text
     # (thin-g1 audit: the runtime's `lists` flag is deleted; a list output is one nested Output)
     assert 'lists: true' not in text
+    # lane last-g1 (core11): a named list's item of Name "" is unnamed (the runtime's appendNamed), said in the docs;
+    # a per_item output stating one_item_itself says its one-array form
+    assert 'Name "" an unnamed item' in text
+    f = function(arrays=arrays[1:], outputs=[{"name": "r", "kind": "data", "dtype": "as_item", "per_item": "named",
+                                              "one_item_itself": True}])
+    text = render(manifest(functions=[f]))[FUNCTIONS]
+    assert "r (data; one unnamed array given: the array itself)" in text
 
 
 def test_part_of_is_the_record_sent_as_its_parts():

@@ -4828,7 +4828,8 @@ func (o Outputs) Items(name string) []Output {
 	return x.Items
 }
 
-// NamedArray is one item of a function's named ARRAY LIST (the manifest's "named": passed as "<list>.<name>").
+// NamedArray is one item of a function's named ARRAY LIST (the manifest's "named": passed as "<list>.<name>"; Name ""
+// an unnamed item, Python's positional form, passed as "<list>"; a nil Array Python's None).
 type NamedArray struct {
 	Name  string
 	Array Array
@@ -4838,17 +4839,46 @@ type NamedArray struct {
 // repeats the key; capi/mojolearn_core.h THE FUNCTIONS).
 func appendList(arrays []fnArray, name string, items []Array, rank int) []fnArray {
 	for _, a := range items {
-		arrays = append(arrays, fnArray{name, a, rank})
+		arrays = append(arrays, fnArray{name, listItem(a), rank})
 	}
 	return arrays
 }
 
-// appendNamed appends the items of a function's named ARRAY LIST argument, each keyed "<list>.<name>".
+// appendNamed appends the items of a function's named ARRAY LIST argument, each keyed "<list>.<name>"; an item of
+// Name "" is an UNNAMED item (Python's positional resample(*arrays)), keyed by the list's name alone (lane last-g1,
+// core11: the core answers unnamed items' outputs as a list, one unnamed item's as the array itself).
 func appendNamed(arrays []fnArray, name string, items []NamedArray, rank int) []fnArray {
 	for _, a := range items {
-		arrays = append(arrays, fnArray{name + "." + a.Name, a.Array, rank})
+		key := name
+		if a.Name != "" {
+			key = name + "." + a.Name
+		}
+		arrays = append(arrays, fnArray{key, listItem(a.Array), rank})
 	}
 	return arrays
+}
+
+// listItem is an array list's item as sent: a nil item (Python's None) is noneItem, SENT as no array, so the core
+// answers it in the list's words (lane last-g1, core11 R7: signal.waverec's "a detail coefficient of None"); it was
+// dropped here, as an absent optional array is.
+func listItem(a Array) Array {
+	if a == nil {
+		return noneItem{}
+	}
+	return a
+}
+
+// noneItem is a None item of a function's array list: NULL data, rank 1 of 0 elements (never read).
+type noneItem struct{}
+
+// DType returns Float32 (the word sent with no data).
+func (noneItem) DType() DType { return Float32 }
+
+// Shape returns {0}.
+func (noneItem) Shape() []int { return []int{0} }
+
+func (noneItem) view() (arrayView, error) {
+	return arrayView{dtype: int64(Float32), extents: []C.int64_t{0}, tensor: true}, nil
 }
 
 // function is one public function of the core: found ONCE by its path (its id, its outputs' names and kinds),

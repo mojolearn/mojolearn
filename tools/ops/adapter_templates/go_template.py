@@ -2044,7 +2044,7 @@ def function_go(names, f):
             plain = False
             formals.append("%s []NamedArray" % arg)
             steps.append("\tarrays_ = appendNamed(arrays_, %s, %s, %s)" % (go_str(name), arg, rank))
-            docs.append("%s (a named list: each item {Name, Array}, %s)" % (arg, dtypes))
+            docs.append("%s (a named list: each item {Name, Array}, Name \"\" an unnamed item, %s)" % (arg, dtypes))
         elif a.get("list"):
             plain = False
             formals.append("%s []Array" % arg)
@@ -2082,8 +2082,10 @@ def function_go(names, f):
         out.append("// Its arrays: %s." % "; ".join(docs))
     if made:
         out.append("// Its options: %s." % ", ".join(made.values()))
+    # (lane last-g1, core11 "one_item_itself": one unnamed item given, the output is that array itself, not a list)
     out.append("// It returns the function's outputs by name: %s.%s" % (", ".join(
-        "%s (%s)" % (o["name"], o["kind"]) for o in f["outputs"]),
+        "%s (%s%s)" % (o["name"], o["kind"], "; one unnamed array given: the array itself"
+                       if o.get("one_item_itself") else "") for o in f["outputs"]),
         " A list output's items are Items(name)." if lists else ""))
     formal_text = ", ".join(formals + ["opts ...Option"])
     out.append("func %s(%s) (Outputs, error) {" % (go, formal_text))

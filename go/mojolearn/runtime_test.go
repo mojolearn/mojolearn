@@ -1170,3 +1170,20 @@ func TestNamingAModelWhileOthersUseItIsNoRace(t *testing.T) {
 		t.Errorf("EstimatorName = %q; want KMeans", km.EstimatorName())
 	}
 }
+
+// lane last-g1 (core11): a function's array list sends a nil item (Python's None) as no array, so the core answers it
+// in the list's words, and a named list's item of Name "" under the list's key alone (resample(*arrays)). No library
+// call: the arrays as the call would pass them.
+func TestAListsNoneItemIsSentAndAnUnnamedItemTakesTheListKey(t *testing.T) {
+	got := appendNamed(nil, "arrays", []NamedArray{{"", Vector([]float64{1, 2})}, {"b", nil}}, rankAsGiven)
+	got = appendList(got, "coeffs", []Array{nil}, rankAsGiven)
+	if len(got) != 3 || got[0].name != "arrays" || got[1].name != "arrays.b" || got[2].name != "coeffs" {
+		t.Fatalf("keys %v", got)
+	}
+	for _, k := range []int{1, 2} {
+		v, err := viewOf(got[k].array)
+		if err != nil || v.absent || v.ptr != nil || len(v.extents) != 1 || v.extents[0] != 0 {
+			t.Errorf("item %d: a None item must be sent as no array of 0 elements, got %+v (%v)", k, v, err)
+		}
+	}
+}
