@@ -6140,9 +6140,9 @@ def mojo_text(estimators, digest):
     out.append("# The table index of each estimator (a door names its estimator by it: no name search).")
     for i, e in enumerate(estimators):
         out.append("comptime SCHEMA_INDEX_%s = %d" % (c_name(e["name"]), i))
-    out.append("# THE TEXT POOL (lane schema-compact): every distinct refusal text once; a kind text's {@P} / {@E} are its")
-    out.append("# param's and estimator's names (core/member_schema_types.mojo `schema_kind_texts`). Proved by the")
-    out.append("# generator to give every text users saw before byte for byte (tools/ops/gen_member_schema.py `Texts.prove`).")
+    out.append("# THE TEXT POOL (lane schema-compact): every distinct refusal text once; a kind text's {@P} / {@E}")
+    out.append("# are its param's and estimator's names (core/member_schema_types.mojo `schema_kind_texts`).")
+    out.append("# Proved to give every text byte for byte (tools/ops/gen_member_schema.py `Texts.prove`).")
     out += texts.lines()
     out += ["", ""]
     out.append("def schema_estimator_name(index: Int) -> String:")

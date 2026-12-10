@@ -1918,7 +1918,8 @@ def test_text_pool_slots_whole_words_only():
     # a placeholder ({estimator}) and a longer word holding the name (n_lists, an) are never a slot; the fill is
     # exact whatever is slotted (core/member_schema_types.mojo `_schema_kind_text` replaces the owner, then the param)
     text = "TypeError: {estimator}: n must be an int, not n_lists; n=3"
-    assert gen.slot_template(text, "n", "estimator") == "TypeError: {estimator}: {@P} must be an int, not n_lists; {@P}=3"
+    want = "TypeError: {estimator}: {@P} must be an int, not n_lists; {@P}=3"
+    assert gen.slot_template(text, "n", "estimator") == want
     assert gen.slot_fill(gen.slot_template(text, "n", "estimator"), "n", "estimator") == text
     same = "TypeError: refine: refine must be an int"  # owner and param one word: the param slot takes it
     assert gen.slot_fill(gen.slot_template(same, "refine", "refine"), "refine", "refine") == same

@@ -2762,9 +2762,9 @@ def mojo_text(gen, functions, abi, digest):
            "# The table index of each function (by its public path)."]
     for i, name in enumerate(path_names(gen, functions)):
         out.append("comptime FUNCTION_INDEX_%s = %d" % (name, i))
-    out.append("# THE TEXT POOL (lane schema-compact): every distinct refusal text once; a kind text's {@P} / {@E} are its")
-    out.append("# param's and function's names (core/member_schema_types.mojo `schema_kind_texts`). Proved by the")
-    out.append("# generator to give every text users saw before byte for byte (tools/ops/gen_member_schema.py `Texts.prove`).")
+    out.append("# THE TEXT POOL (lane schema-compact): every distinct refusal text once; a kind text's {@P} / {@E}")
+    out.append("# are its param's and function's names (core/member_schema_types.mojo `schema_kind_texts`).")
+    out.append("# Proved to give every text byte for byte (tools/ops/gen_member_schema.py `Texts.prove`).")
     out += texts.lines()
     out += ["", "", "def function_schema_path(index: Int) -> String:",
             '    """The public path of function `index` ("metrics.r2_score"; a top-level function its name; "" past the'

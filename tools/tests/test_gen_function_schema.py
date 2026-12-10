@@ -30,7 +30,7 @@ _fspec.loader.exec_module(fn)
 
 class NamedTexts(gen.Texts):
     """The text pool, each emitted reference written as the text's logical name instead of its pool entry `_T<n>`, so
-    an assertion reads WHICH text a field holds (lane schema-compact; the real references: test_function_text_pool)."""
+    an assertion reads WHICH text a field holds (lane schema-compact; the real references: test_table_emission)."""
 
     def add(self, name, text):
         super().add(name, text)
@@ -327,7 +327,7 @@ def test_table_emission(repo):
                  "from core.function_call import (\n    FunctionLayout, FunctionArraySpec, FunctionOutputSpec, "
                  "FunctionTextSpec,"):
         assert want in text, want
-    # lane schema-compact (test_function_text_pool): the table's texts are its own pool, no named constant per text,
+    # lane schema-compact (mojo_text uses the real gen.Texts): the table's texts are its own pool, no named constant,
     # its kind texts one row call per param, the slots filled from the FUNCTION's name ("beta"), never FN_<path>
     assert "SCHEMA_TEXT_" not in text and "comptime _T0: StaticString = " in text
     assert "schema_kind_texts," in text and "    schema_kind_texts(p0, e.name, " in text
