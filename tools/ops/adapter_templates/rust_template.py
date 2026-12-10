@@ -1965,10 +1965,9 @@ def estimator_rs(e):
             continue
         text = "%s Python default: `%s`%s." % (str(p["doc"]).rstrip(".") + ".", default_shown(p),
                                                "; required" if p.get("required") else "")
-        if p["name"] == "device":
-            text += " Kernels exist for: %s; the linked library runs one column (`column()`)." % ", ".join(e["devices"])
-        if p["name"] == "numeric_mode":
-            text += " Kernels exist for: %s; the linked library runs one mode (`column()`)." % ", ".join(e["modes"])
+        # (lane rust-offered, (d) "no parameter doc is repeated per setter": the device / numeric_mode setters no longer
+        # append "Kernels exist for: ...; the linked library runs one column" (512 copies): the type's
+        # kernel_devices() / kernel_modes() (estimator_members!) give the list and say it once)
         # lane thin6-g1 (decided item 7): the parameter's doc on its row's own line (`#[doc = "..."]`, the macro's
         # attribute): one line per typed setter, the same rustdoc (was its `///` block above the row)
         docs = doc(text, "        ") + renamed_doc(p["name"], ident, "        ")
