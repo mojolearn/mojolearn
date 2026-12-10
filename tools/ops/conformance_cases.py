@@ -186,9 +186,9 @@ HANDLE_WORDS = ("drop", "passthrough")
 PAIRS_RE = re.compile(r"^[0-9]+\.[01]$")
 HEX_RE = re.compile(r"^[0-9a-fA-F]*$")
 #: gen_function_schema.py CASE_C_TYPES' words (THE ONE dtype table)
-DTYPES = ("F32", "F64", "I32", "I64", "U8", "BF16", "U32", "I8", "C64", "C128", "TEXT", "BOOL")
+DTYPES = ("F32", "F64", "I32", "I64", "U8", "BF16", "U32", "I8", "C64", "C128", "TEXT", "BOOL", "DATETIME_NS")
 DTYPE_PARTS = {"C64": 2, "C128": 2}
-INT_DTYPES = ("I32", "I64", "U8", "U32", "I8", "BF16", "BOOL")
+INT_DTYPES = ("I32", "I64", "U8", "U32", "I8", "BF16", "BOOL", "DATETIME_NS")
 #: a case's array elements plus expected values, at most (gen_function_schema.py CASE_ELEMENTS_MAX: the cases travel
 #: inline in the one case file every runner reads)
 CASE_ELEMENTS_MAX = 4096

@@ -57,7 +57,8 @@ static int64_t fcl_dtype(const char *word, size_t *bytes) {
         {"F32", MOJOLEARN_DTYPE_F32, 4}, {"F64", MOJOLEARN_DTYPE_F64, 8}, {"I32", MOJOLEARN_DTYPE_I32, 4},
         {"I64", MOJOLEARN_DTYPE_I64, 8}, {"U8", MOJOLEARN_DTYPE_U8, 1}, {"BF16", MOJOLEARN_DTYPE_BF16, 2},
         {"U32", MOJOLEARN_DTYPE_U32, 4}, {"I8", MOJOLEARN_DTYPE_I8, 1}, {"C64", MOJOLEARN_DTYPE_C64, 4},
-        {"C128", MOJOLEARN_DTYPE_C128, 8}, {"TEXT", MOJOLEARN_DTYPE_TEXT, 1}, {"BOOL", MOJOLEARN_DTYPE_BOOL, 1}};
+        {"C128", MOJOLEARN_DTYPE_C128, 8}, {"TEXT", MOJOLEARN_DTYPE_TEXT, 1}, {"BOOL", MOJOLEARN_DTYPE_BOOL, 1},
+        {"DATETIME_NS", MOJOLEARN_DTYPE_DATETIME_NS, 8}};  /* lane caps2-core: resample of a datetime column */
     for (size_t k = 0; word && k < sizeof table / sizeof table[0]; k++)
         if (!strcmp(word, table[k].word)) {
             *bytes = table[k].bytes;
