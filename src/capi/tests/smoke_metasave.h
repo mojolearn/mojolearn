@@ -25,6 +25,13 @@
  *
  * Expectations come from the definition of a save (the loaded model answers what the saved one answered), never from
  * the library's own numbers. One part, serial by nature (one library load, small fits).
+ *
+ * Lane conv-a (2026-12-09): the round trip of every class (nested handles kept alive), BaggingClassifier's oob_score_,
+ * RFE, IterativeImputer's save refusal and the three-deep stack moved to member_cases_conv_a.json (metasave_*; C
+ * recoverable at 5962180d95). What stays here (C interface): the handle-lifetime round trip (VotingClassifier whose
+ * nested handles are freed at once, the state freed before the load, the loaded one saved again from the
+ * construction's copy), mojolearn_estimator_model_format by class, the searches (their grid is
+ * mojolearn_estimator_grid's: a dict of lists, no version-2 value; FORM NEEDED) and the hostile files.
  */
 #ifndef MOJOLEARN_SMOKE_METASAVE_H
 #define MOJOLEARN_SMOKE_METASAVE_H
@@ -43,26 +50,12 @@ static const float MS_X[MS_N * MS_D] = {
     10.0f, 11.0f, 12.0f, 10.5f, 11.5f, 12.5f, 11.0f, 10.0f, 11.0f, 10.25f, 12.0f, 10.5f,
 };
 static const int32_t MS_Y[MS_N] = {0, 0, 0, 0, 1, 1, 1, 1};
-/* three groups of 4: near (0, 0), (10, 0), (0, 10) */
-static const float MS3_X[MS3_N * MS3_D] = {
-    0.0f, 0.0f,  0.5f, 0.25f,  0.25f, 0.5f,  1.0f, 1.0f,
-    10.0f, 0.0f, 10.5f, 0.25f, 10.25f, 0.5f, 11.0f, 1.0f,
-    0.0f, 10.0f, 0.5f, 10.25f, 0.25f, 10.5f, 1.0f, 11.0f,
-};
-static const int32_t MS3_Y[MS3_N] = {0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2};
-/* a regression: y = 2 x0 - x1 + 0.5 plus a fixed perturbation; a second target x0 + x1 */
+/* a regression: y = 2 x0 - x1 + 0.5 plus a fixed perturbation */
 static const float MSR_X[MSR_N * MSR_D] = {
     0.0f, 1.0f,  1.0f, 0.5f,  2.0f, 1.5f,  3.0f, 0.0f,  4.0f, 2.0f,  5.0f, 1.0f,
     6.0f, 2.5f,  7.0f, 0.5f,  8.0f, 3.0f,  9.0f, 1.5f,  10.0f, 2.0f,  11.0f, 0.0f,
 };
 static const float MSR_Y[MSR_N] = {-0.4f, 2.1f, 2.4f, 6.6f, 6.4f, 9.6f, 10.0f, 14.1f, 13.4f, 17.0f, 18.6f, 22.4f};
-
-static void msr_two(float *y2) {
-    for (int i = 0; i < MSR_N; i++) {
-        y2[i * 2] = MSR_Y[i];
-        y2[i * 2 + 1] = MSR_X[i * 2] + MSR_X[i * 2 + 1];
-    }
-}
 
 /* ---- construction */
 
@@ -93,9 +86,6 @@ static void ms_list(ms_args *a, const char *key, int64_t n, const int64_t *list,
     ms_put(a, key, MOJOLEARN_VALUE_ESTIMATOR_LIST, 0, n, names, list);
 }
 static void ms_int(ms_args *a, const char *key, int64_t v) { ms_put(a, key, MOJOLEARN_VALUE_INT, (double)v, v, NULL, NULL); }
-static void ms_bool(ms_args *a, const char *key, int v) {
-    ms_put(a, key, MOJOLEARN_VALUE_BOOL, v ? 1.0 : 0.0, v ? 1 : 0, NULL, NULL);
-}
 static void ms_text(ms_args *a, const char *key, const char *v) { ms_put(a, key, MOJOLEARN_VALUE_TEXT, 0, 0, v, NULL); }
 
 static int64_t ms_new(const char *est, const ms_args *a, int64_t *family) {
@@ -260,142 +250,39 @@ static const int64_t MS_REG_OPS[1] = {MOJOLEARN_OP_PREDICT};
 
 /* ---- the classes */
 
-static void ms_vote_stack(void) {
-    const char *names[4] = {"VotingClassifier", "StackingClassifier", "VotingRegressor", "StackingRegressor"};
-    for (int c = 0; c < 4; c++) {
-        int classifier = c < 2;
-        int64_t f1 = -1, f2 = -1, family = -1;
-        int64_t a1 = ms_leaf(classifier ? "LogisticRegression" : "LinearRegression", &f1);
-        int64_t a2 = ms_leaf(classifier ? "GaussianNB" : "Ridge", &f2);
-        int64_t list[2] = {a1, a2};
-        ms_args a;
-        ms_init(&a);
-        ms_list(&a, "estimators", 2, list, "a\x1f" "b");
-        if (c == 0) ms_text(&a, "voting", "soft");
-        if (c == 1 || c == 3) ms_int(&a, "cv", 2);
-        int64_t state = ms_new(names[c], &a, &family);
-        OK(mojolearn_member_free(f1, a1)); /* the meta-estimator holds clones */
-        OK(mojolearn_member_free(f2, a2));
-        if (!state) continue;
-        if (classifier) {
-            OK(ms_fit_codes(family, state, MS_X, MS_N, MS_D, MS_Y, 2));
-            ms_round(names[c], family, state, MS_X, MS_N, MS_D, MS_CLS_OPS, 2, 1);
-        } else {
-            OK(ms_fit_targets(family, state, MSR_X, MSR_N, MSR_D, MSR_Y, 1));
-            ms_round(names[c], family, state, MSR_X, MSR_N, MSR_D, MS_REG_OPS, 1, 1);
-        }
-    }
-}
-
-static void ms_units(void) {
-    int64_t family = -1, fl = -1;
+/* KEPT (C interface, handle lifetime): VotingClassifier(soft) whose nested handles are FREED right after construction
+ * (the meta-estimator holds clones), its fitted state freed before the load, and the loaded state saved again from the
+ * construction's copy. The round trips of every class with live handles are member cases metasave_* of
+ * member_cases_conv_a.json (lane conv-a) */
+static void ms_vote_lifetime(void) {
+    int64_t f1 = -1, f2 = -1, family = -1;
+    int64_t a1 = ms_leaf("LogisticRegression", &f1);
+    int64_t a2 = ms_leaf("GaussianNB", &f2);
+    int64_t list[2] = {a1, a2};
     ms_args a;
-    /* OneVsRestClassifier(LogisticRegression) on three classes */
-    int64_t lr = ms_leaf("LogisticRegression", &fl);
     ms_init(&a);
-    ms_est(&a, "estimator", lr);
-    int64_t state = ms_new("OneVsRestClassifier", &a, &family);
-    OK(mojolearn_member_free(fl, lr));
-    if (state) {
-        OK(ms_fit_codes(family, state, MS3_X, MS3_N, MS3_D, MS3_Y, 3));
-        ms_round("OneVsRestClassifier", family, state, MS3_X, MS3_N, MS3_D, MS_CLS_OPS, 2, 1);
-    }
-    /* CalibratedClassifierCV(GaussianNB, cv=2) */
-    int64_t nb = ms_leaf("GaussianNB", &fl);
-    ms_init(&a);
-    ms_est(&a, "estimator", nb);
-    ms_int(&a, "cv", 2);
-    state = ms_new("CalibratedClassifierCV", &a, &family);
-    OK(mojolearn_member_free(fl, nb));
-    if (state) {
-        OK(ms_fit_codes(family, state, MS_X, MS_N, MS_D, MS_Y, 2));
-        ms_round("CalibratedClassifierCV", family, state, MS_X, MS_N, MS_D, MS_CLS_OPS, 2, 1);
-    }
-    /* MultiOutputRegressor(LinearRegression) on two targets */
-    int64_t lin = ms_leaf("LinearRegression", &fl);
-    ms_init(&a);
-    ms_est(&a, "estimator", lin);
-    state = ms_new("MultiOutputRegressor", &a, &family);
-    OK(mojolearn_member_free(fl, lin));
-    if (state) {
-        float y2[MSR_N * 2];
-        msr_two(y2);
-        OK(ms_fit_targets(family, state, MSR_X, MSR_N, MSR_D, y2, 2));
-        ms_round("MultiOutputRegressor", family, state, MSR_X, MSR_N, MSR_D, MS_REG_OPS, 1, 1);
-    }
-    /* MultiOutputClassifier(GaussianNB) on two outputs of numeric labels ({10, 20} and {-2, 3}) */
-    nb = ms_leaf("GaussianNB", &fl);
-    ms_init(&a);
-    ms_est(&a, "estimator", nb);
-    state = ms_new("MultiOutputClassifier", &a, &family);
-    OK(mojolearn_member_free(fl, nb));
-    if (state) {
-        double ylab[MS_N * 2];
-        for (int i = 0; i < MS_N; i++) {
-            ylab[i * 2] = MS_Y[i] ? 20.0 : 10.0;
-            ylab[i * 2 + 1] = MS_Y[i] ? -2.0 : 3.0;
-        }
-        OK(mojolearn_member_fit(family, state, MS_X, MS_N, MS_D, MOJOLEARN_DTYPE_F32, ylab, MS_N, 2,
-                                MOJOLEARN_DTYPE_F64, NULL, 0, MOJOLEARN_DTYPE_F32, MOJOLEARN_CLASSES_LABELS, 0, 0, NULL,
-                                0, 0, 0, 0, NULL, NULL, NULL, NULL, NULL, NULL));
-        ms_round("MultiOutputClassifier", family, state, MS_X, MS_N, MS_D, MS_CLS_OPS, 2, 1);
-    }
+    ms_list(&a, "estimators", 2, list, "a\x1f" "b");
+    ms_text(&a, "voting", "soft");
+    int64_t state = ms_new("VotingClassifier", &a, &family);
+    OK(mojolearn_member_free(f1, a1)); /* the meta-estimator holds clones */
+    OK(mojolearn_member_free(f2, a2));
+    if (!state) return;
+    OK(ms_fit_codes(family, state, MS_X, MS_N, MS_D, MS_Y, 2));
+    ms_round("VotingClassifier", family, state, MS_X, MS_N, MS_D, MS_CLS_OPS, 2, 1);
 }
 
-static double ms_attr_f64(const char *est, int64_t state, const char *attr, int64_t *rc) {
-    double v = NAN;
-    int64_t r = 0, c = 0, t = 0;
-    *rc = mojolearn_estimator_attribute(est, state, attr, &v, (int64_t)sizeof v, MOJOLEARN_DTYPE_F64, &r, &c, &t);
-    return v;
-}
-
-static void ms_boost(void) {
-    int64_t family = -1;
-    ms_args a;
-    /* BaggingClassifier(n_estimators=5, oob_score=True, random_state=3): oob_score_ equal after the load too */
-    ms_init(&a);
-    ms_int(&a, "n_estimators", 5);
-    ms_bool(&a, "oob_score", 1);
-    ms_int(&a, "random_state", 3);
-    int64_t state = ms_new("BaggingClassifier", &a, &family);
-    if (state) {
-        OK(ms_fit_codes(family, state, MS_X, MS_N, MS_D, MS_Y, 2));
-        int64_t rc = 0;
-        double oob = ms_attr_f64("BaggingClassifier", state, "oob_score_", &rc);
-        int64_t len = 0;
-        unsigned char *bytes = ms_save(family, state, &len, "BaggingClassifier");
-        if (bytes) {
-            int64_t f2 = -1, s2 = 0, rc2 = 0;
-            OK(mojolearn_model_load(bytes, len, MOJOLEARN_DEVICE_DEFAULT, &f2, &s2));
-            double oob2 = s2 ? ms_attr_f64("BaggingClassifier", s2, "oob_score_", &rc2) : NAN;
-            CHECK(rc == rc2 && (rc != 0 || oob == oob2), "BaggingClassifier oob_score_ %.17g (rc %lld), loaded %.17g "
-                  "(rc %lld)", oob, (long long)rc, oob2, (long long)rc2);
-            if (s2) OK(mojolearn_member_free(f2, s2));
-            free(bytes);
-        }
-        ms_round("BaggingClassifier", family, state, MS_X, MS_N, MS_D, MS_CLS_OPS, 2, 1);
-    }
-    ms_init(&a);
-    ms_int(&a, "n_estimators", 5);
-    ms_int(&a, "random_state", 3);
-    state = ms_new("BaggingRegressor", &a, &family);
-    if (state) {
-        OK(ms_fit_targets(family, state, MSR_X, MSR_N, MSR_D, MSR_Y, 1));
-        ms_round("BaggingRegressor", family, state, MSR_X, MSR_N, MSR_D, MS_REG_OPS, 1, 1);
-    }
-    static const int64_t ada_ops[3] = {MOJOLEARN_OP_PREDICT, MOJOLEARN_OP_PREDICT_PROBA, MOJOLEARN_OP_DECISION};
-    ms_init(&a);
-    ms_int(&a, "n_estimators", 5);
-    ms_int(&a, "random_state", 0);
-    state = ms_new("AdaBoostClassifier", &a, &family);
-    if (state) {
-        OK(ms_fit_codes(family, state, MS_X, MS_N, MS_D, MS_Y, 2));
-        ms_round("AdaBoostClassifier", family, state, MS_X, MS_N, MS_D, ada_ops, 3, 1);
-    }
-    state = ms_new("AdaBoostRegressor", &a, &family);
-    if (state) {
-        OK(ms_fit_targets(family, state, MSR_X, MSR_N, MSR_D, MSR_Y, 1));
-        ms_round("AdaBoostRegressor", family, state, MSR_X, MSR_N, MSR_D, MS_REG_OPS, 1, 1);
+/* KEPT (C interface): mojolearn_estimator_model_format of every meta class whose round trip is a member case */
+static void ms_class_formats(void) {
+    static const char *const classes[] = {"StackingClassifier", "VotingRegressor", "StackingRegressor",
+                                          "OneVsRestClassifier", "CalibratedClassifierCV", "MultiOutputRegressor",
+                                          "MultiOutputClassifier", "BaggingClassifier", "BaggingRegressor",
+                                          "AdaBoostClassifier", "AdaBoostRegressor", "RFE"};
+    for (size_t i = 0; i < sizeof classes / sizeof classes[0]; i++) {
+        char tag[64];
+        int64_t tl = 0;
+        OK(mojolearn_estimator_model_format(classes[i], tag, (int64_t)sizeof tag, &tl));
+        CHECK(tl == 16 && !strncmp(tag, "mojolearn-meta-1", 16), "%s: mojolearn_estimator_model_format '%.*s'",
+              classes[i], (int)tl, tag);
     }
 }
 
@@ -456,75 +343,6 @@ static void ms_searches(void) {
         }
         ms_round(names[c], family, state, MSR_X, MSR_N, MSR_D, MS_REG_OPS, 1, 1);
     }
-}
-
-static void ms_select(void) {
-    int64_t fl = -1, family = -1;
-    int64_t lin = ms_leaf("LinearRegression", &fl);
-    ms_args a;
-    ms_init(&a);
-    ms_est(&a, "estimator", lin);
-    ms_int(&a, "n_features_to_select", 2);
-    ms_int(&a, "step", 1);
-    int64_t state = ms_new("RFE", &a, &family);
-    OK(mojolearn_member_free(fl, lin));
-    if (state) {
-        float y[MS_N];
-        for (int i = 0; i < MS_N; i++) y[i] = 1.0f + 2.0f * MS_X[i * MS_D] - MS_X[i * MS_D + 2];
-        OK(ms_fit_targets(family, state, MS_X, MS_N, MS_D, y, 1));
-        static const int64_t ops[2] = {MOJOLEARN_OP_PREDICT, MOJOLEARN_OP_TRANSFORM};
-        ms_round("RFE", family, state, MS_X, MS_N, MS_D, ops, 2, 1);
-    }
-    /* IterativeImputer: its save is refused in words (not served yet) */
-    ms_init(&a);
-    state = ms_new("IterativeImputer", &a, &family);
-    if (state) {
-        float x[MS_N * MS_D];
-        memcpy(x, MS_X, sizeof x);
-        x[4] = NAN;
-        int64_t rc = mojolearn_member_fit(family, state, x, MS_N, MS_D, MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0, NULL, 0,
-                                          MOJOLEARN_DTYPE_F32, 0, 0, 0, NULL, 0, 0, 0, 0, NULL, NULL, NULL, NULL, NULL,
-                                          NULL);
-        if (rc == 0) {
-            int64_t len = 0;
-            REFUSED(mojolearn_model_save(family, state, NULL, 0, &len), "IterativeImputer save is not served yet");
-            CHECK(strstr(last_error(), "IterativeImputer") != NULL, "IterativeImputer save refusal: %s", last_error());
-        }
-        OK(mojolearn_member_free(family, state));
-    }
-}
-
-/* StackingClassifier([("v", VotingClassifier([("o", OneVsRestClassifier(LogisticRegression)), ("nb", GaussianNB)]))],
- * final_estimator=LogisticRegression, cv=2): three meta-estimators deep; every nested handle kept until the save */
-static void ms_three_deep(void) {
-    int64_t fl = -1, fn = -1, fo = -1, fv = -1, ff = -1, family = -1;
-    int64_t lr = ms_leaf("LogisticRegression", &fl);
-    int64_t nb = ms_leaf("GaussianNB", &fn);
-    ms_args a;
-    ms_init(&a);
-    ms_est(&a, "estimator", lr);
-    int64_t ovr = ms_new("OneVsRestClassifier", &a, &fo);
-    int64_t inner[2] = {ovr, nb};
-    ms_init(&a);
-    ms_list(&a, "estimators", 2, inner, "o\x1f" "nb");
-    int64_t vote = ms_new("VotingClassifier", &a, &fv);
-    int64_t outer[1] = {vote};
-    int64_t final_lr = ms_leaf("LogisticRegression", &ff);
-    ms_init(&a);
-    ms_list(&a, "estimators", 1, outer, "v");
-    ms_est(&a, "final_estimator", final_lr);
-    ms_int(&a, "cv", 2);
-    int64_t state = (ovr && vote) ? ms_new("StackingClassifier", &a, &family) : 0;
-    if (state) {
-        OK(ms_fit_codes(family, state, MS_X, MS_N, MS_D, MS_Y, 2));
-        /* resave 0: the loaded state's nested meta-estimators' own nested handles are freed (module note) */
-        ms_round("StackingClassifier", family, state, MS_X, MS_N, MS_D, MS_CLS_OPS, 2, 0);
-    }
-    if (final_lr) OK(mojolearn_member_free(ff, final_lr));
-    if (vote) OK(mojolearn_member_free(fv, vote));
-    if (ovr) OK(mojolearn_member_free(fo, ovr));
-    OK(mojolearn_member_free(fn, nb));
-    OK(mojolearn_member_free(fl, lr));
 }
 
 /* ---- hostile files: a little writer of the format (core/member_meta_archive.mojo module note) */
@@ -668,12 +486,9 @@ static void ms_hostile(void) {
 }
 
 static void smoke_metasave(void) {
-    ms_vote_stack();
-    ms_units();
-    ms_boost();
+    ms_vote_lifetime();
+    ms_class_formats();
     ms_searches();
-    ms_select();
-    ms_three_deep();
     ms_hostile();
 }
 
