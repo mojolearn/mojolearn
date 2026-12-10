@@ -59,7 +59,6 @@ binaries that compile this file share it. LIFETIME: nothing points into a caller
 is the record's own copy, read during the fit only). THE GIL: MEMBER_GIL_FREE (the RUN entries are the ones the door
 calls with the GIL released; the store has its own lock).
 """
-from std.sys.info import size_of
 from core.member_abi import (
     MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64,
     MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_PREDICT, MEMBER_OP_OUTPUTS,
@@ -71,7 +70,7 @@ from core.member_abi import (
 from core.entry_table import entry_ref_call
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
-from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
+from core.member_store import MemberStore
 from core.cluster_member_words import member_words_take_f32, member_words_f32_slots
 from core.member_lent import member_matrix_slots, member_matrix_take_f32  # lane LENT: a lent model matrix
 from core.host_finite_scan import host_any_inf_f32, host_all_finite_f32
@@ -126,8 +125,7 @@ comptime _FAMILY = "StateSpace"
 
 
 struct StatespaceMemberSlot(Copyable, Movable, Defaultable):
-    var generation: Int
-    var live: Bool
+    # the store's words (generation, live) are the cell's (core/member_store.mojo, lane store-rollout 2026-12-10)
     var kind: Int
     var words: List[Float64]          # the estimator words (before the matrices' data)
     var mat_given: List[Int]          # per matrix header, in the schema's param order
@@ -158,8 +156,6 @@ struct StatespaceMemberSlot(Copyable, Movable, Defaultable):
     var scalars: List[Float64]
 
     def __init__(out self):
-        self.generation = 0
-        self.live = False
         self.kind = 0
         self.words = List[Float64]()
         self.mat_given = List[Int]()
@@ -188,78 +184,19 @@ struct StatespaceMemberSlot(Copyable, Movable, Defaultable):
         self.scalars = List[Float64]()
 
 
-struct StatespaceMemberStore(Defaultable, Movable):
-    var synchronization: List[Int64]
-    var chunks: List[List[StatespaceMemberSlot]]
-    var free: List[Int]
-    var count: Int
-
-    def __init__(out self):
-        # Side-effect-free even when the process slot's initializers race.
-        self.synchronization = List[Int64](length=2, fill=0)
-        self.chunks = List[List[StatespaceMemberSlot]]()
-        self.free = List[Int]()
-        self.count = 0
-
-
+# THE STORE (lane store-rollout, 2026-12-10): core/member_store.mojo, the process this file carried as
+# StatespaceMemberStore / _slot_address / _lookup and the store half of _mint (same lock, same handle words, same
+# refusals; FREE's state is freed after the unlock). V4: the store became MemberStoreTable[StatespaceMemberSlot]
+# (generation / live moved from the slot to the store's cell); name and version moved together.
 # V3 (lane doors-data D2, audit doors-data: the bump the lane owed): StatespaceMemberSlot gained b_single / b_nt
-comptime _STORE = SharedSlot[StatespaceMemberStore, "MojolearnStatespaceMemberStoreV3", 3]  # name V3 with version 3 (THE RULE)
+comptime _STORE = MemberStore[StatespaceMemberSlot, "MojolearnStatespaceMemberStoreV4", 4, "state-space", _CHUNK, _INDEX_SPAN]
 comptime _SlotPtr = MutPointer[StatespaceMemberSlot, MutUntrackedOrigin]
 comptime _CallPtr = MutPointer[MemberCall, MutUntrackedOrigin]
 
 
-def _slot_address(index: Int) raises -> Int:
-    # Under the store's lock; a chunk's buffer never grows.
-    var store = _STORE.get_or_create_ptr()
-    return Int(store[].chunks[index // _CHUNK].unsafe_ptr()) + (index % _CHUNK) * size_of[StatespaceMemberSlot]()
-
-
 def _mint(var slot_value: StatespaceMemberSlot) raises -> Int:
-    var store = _STORE.get_or_create_ptr()
-    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
-    shared_slot_lock(lock)
-    try:
-        var index = -1
-        if len(store[].free) > 0:
-            index = store[].free.pop()
-        else:
-            if store[].count >= _INDEX_SPAN - 1:
-                raise Error("RuntimeError: mojolearn: too many live state-space member states")
-            if store[].count == len(store[].chunks) * _CHUNK:
-                store[].chunks.append(List[StatespaceMemberSlot](length=_CHUNK, fill=StatespaceMemberSlot()))
-            index = store[].count
-            store[].count += 1
-        var slot = _SlotPtr(unsafe_from_address=_slot_address(index))
-        var generation = slot[].generation + 1
-        slot[] = slot_value^
-        slot[].generation = generation
-        slot[].live = True
-        return generation * _INDEX_SPAN + index + 1
-    finally:
-        shared_slot_unlock(lock)
-
-
-def _lookup(handle: Int, release: Bool) raises -> Int:
-    """The slot address of a live handle; a released, foreign or made-up handle is refused (never a stale read)."""
-    var store = _STORE.get_or_create_ptr()
-    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
-    shared_slot_lock(lock)
-    try:
-        var index = handle % _INDEX_SPAN - 1
-        if handle <= 0 or index < 0 or index >= store[].count:
-            raise Error("NotFittedError: this member state was released or never created")
-        var address = _slot_address(index)
-        var slot = _SlotPtr(unsafe_from_address=address)
-        if not slot[].live or slot[].generation != handle // _INDEX_SPAN:
-            raise Error("NotFittedError: this member state was released or never created")
-        if release:
-            var generation = slot[].generation
-            slot[] = StatespaceMemberSlot()
-            slot[].generation = generation
-            store[].free.append(index)
-        return address
-    finally:
-        shared_slot_unlock(lock)
+    """A new handle holding the state the caller built (outside the store's lock)."""
+    return _STORE.mint(slot_value^)
 
 
 # ---------------------------------------------------------------- the NEW words
@@ -1107,7 +1044,7 @@ def _statespace_member(operation: Int, address: Int) raises -> Int:
     if operation == MEMBER_OP_CAPABILITIES:
         if call[].state == 0:
             return _CAPABILITIES
-        var probe = _SlotPtr(unsafe_from_address=_lookup(call[].state, False))
+        var probe = _SlotPtr(unsafe_from_address=_STORE.lookup(call[].state))
         return _capabilities(probe[].kind)
     if operation == MEMBER_OP_NEW:
         if not call[].params:
@@ -1115,7 +1052,7 @@ def _statespace_member(operation: Int, address: Int) raises -> Int:
         call[].state = _mint(_new_slot(_F64P(unsafe_from_address=call[].params), call[].param_count))
         return 0
     if operation == MEMBER_OP_FREE:
-        _ = _lookup(call[].state, True)
+        _ = _STORE.release(call[].state)  # the state's lists are freed here, after the store's unlock
         call[].state = 0
         return 0
     if operation == MEMBER_OP_OUTPUTS:
@@ -1124,7 +1061,7 @@ def _statespace_member(operation: Int, address: Int) raises -> Int:
         call[].out_cols = 0
         call[].out_dtype = MEMBER_F32
         return 0
-    var slot = _SlotPtr(unsafe_from_address=_lookup(call[].state, False))
+    var slot = _SlotPtr(unsafe_from_address=_STORE.lookup(call[].state))
     if operation == MEMBER_OP_PREDICT:
         _predict(slot, call)
     elif operation == MEMBER_OP_FIT:
