@@ -144,7 +144,7 @@ run() {  # run <step> <log> <command...>: the command's output to <log>, its exi
 # so the tail of a long unit still fills the cores the finished ones left; busy cores of total are sampled
 # (tools/ops/box_cores_lib.sh, Linux) into SUMMARY. A unit over --unit-timeout seconds is stopped and reported.
 # --reuse-unchanged PRIOR: a unit whose key (tools/ops/capi_split.py keys: its source closure, the front's, its
-# references, the flags, the toolchain pin) equals PRIOR's and whose PRIOR run passed is reused without a run (opt-in,
+# references, the flags, the toolchain pin, the post-compile build steps; comment-only edits move none) equals PRIOR's and whose PRIOR run passed is reused without a run (opt-in,
 # as every reuse: AGENTS.md "Reuse of old runs is opt-in"); its directory says `reused`.
 UNMEASURED_KB=4194304
 unit_mem_tsv="$ROOT/tools/ops/core_verify_unit_mem.tsv"

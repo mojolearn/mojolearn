@@ -1002,18 +1002,70 @@ def build(m, args):
 #: the front's modules a unit's verify verdict does not depend on: the verify's index (every unit's lane names, places
 #: and references; a unit's own references are keyed from its reference file, its lanes from its own table)
 KEY_FRONT_SKIP = ("core/verify_table.mojo",)
-#: the toolchain pin (AGENTS.md "Keep verification local": bumped at most once a release cycle)
+#: the toolchain pin (AGENTS.md "Keep verification local": bumped at most once a release cycle); pixi.toml is read
+#: without its task tables (`_pin_bytes`): a task is how a command is spelled, never what the compiler gets
 KEY_TOOLCHAIN = ("pixi.toml", "pixi.lock")
+#: THE BUILD STEPS THAT CHANGE A LIBRARY'S BYTES WITHOUT A SOURCE CHANGE (lane cicd-eval, 2026-12-10; AGENTS.md "A
+#: release rebuilds and re-records only the families that changed": "its source closure, the shared core it compiles
+#: in, the compiler, the flags or the build scripts"). Until this list the key held the sources, the flags and the
+#: toolchain but not the scripts: a change to the column's build (capi_build.sh: its link and post-link steps; its
+#: compile flags are keyed apart, `target_flags`) or to the OWNED HOST MATH stage (host_math.py renames the libm
+#: imports of every identical library and links libMojolearnMath built from portable_math.c) moves the bits of every
+#: lane and kept every key, so a reuse would have taken a stale verdict. The staging (`stage` here,
+#: packaging/native/stage.py) is not listed: the key reads the staged tree itself, so a staging change that moves a
+#: compiled byte moves the key and one that does not, does not. Repo-relative; a missing file hashes as "-".
+KEY_BUILD = ("tools/ops/capi_build.sh", "tools/ops/host_math.py", "tools/ops/portable_math/portable_math.c",
+             "tools/ops/portable_math/powers_of_ten.h")
+_TASKS_HEADER_RE = re.compile(r"^\[\s*(?:[^\]]*\.)?tasks(?:\.[^\]]*)?\s*\]\s*$")
+
+
+def _module_bytes(data):
+    """A Mojo module's bytes as the key reads them (lane cicd-eval, 2026-12-10: the key was TOO WIDE, a comment-only
+    edit of a shared module moved every unit's key, so every unit ran again): whole-line comments, trailing blanks and
+    blank lines out; every other byte kept, code, strings and docstrings included. A line inside a triple-quoted
+    string is kept whatever it starts with (a data literal may hold `#` lines). A trailing comment after code stays
+    (cutting it would need a tokenizer to tell a `#` in a string). What a comment-only edit can still move is a line
+    number, which no lane's digest reads."""
+    keep, quote = [], None
+    for line in data.split(b"\n"):
+        if quote is None:
+            line = line.rstrip(b" \t\r")
+            if not line or line.lstrip(b" \t").startswith(b"#"):
+                continue
+        keep.append(line)
+        # the triple-quote state after this line (an odd count of the open delimiter flips it)
+        for q in (b'"""', b"'''"):
+            if quote in (None, q) and line.count(q) % 2 == 1:
+                quote = None if quote == q else q
+    return b"\n".join(keep)
+
+
+def _pin_bytes(rel, data):
+    """A toolchain pin's bytes as the key reads them: pixi.toml without its task tables ([tasks], [tasks.x],
+    [feature.f.tasks], [target.t.tasks]: how a command is spelled; v0.9.0's tools/release_reuse.py read pixi.toml the
+    same way, "dependencies, not tasks"); every other file whole."""
+    if rel != "pixi.toml":
+        return data
+    keep, skipping = [], False
+    for line in data.decode("utf-8", "replace").splitlines():
+        if line.lstrip().startswith("["):
+            skipping = bool(_TASKS_HEADER_RE.match(line.strip()))
+        if not skipping:
+            keep.append(line)
+    return "\n".join(keep).encode()
 
 
 def _closure_digest(tree, rel, skip=()):
-    """sha256 over the staged modules `rel` reaches (path and bytes, in path order), less `skip`."""
+    """sha256 over the staged modules `rel` reaches (path and `_module_bytes`, in path order), less `skip`."""
     order, _missing = closure(tree, rel)
     h = hashlib.sha256()
     for path in sorted(p.relative_to(tree).as_posix() for p in order):
         if path in skip:
             continue
-        h.update(path.encode() + b"\0" + hashlib.sha256((tree / path).read_bytes()).digest())
+        data = (tree / path).read_bytes()
+        if path.endswith(".mojo") or path.endswith(".🔥"):
+            data = _module_bytes(data)
+        h.update(path.encode() + b"\0" + hashlib.sha256(data).digest())
     return h.hexdigest(), len(order)
 
 
@@ -1021,7 +1073,9 @@ def verify_keys(m, target, mode):
     """THE VERIFY'S REUSE KEY PER UNIT (tools/ops/core_verify_column.sh --reuse-unchanged): sha256 of the unit's
     source closure as the split stage compiles it (its root, or its rows when the root is not written yet), the
     front's closure less the verify index (the front runs every lane: core/verify_run.mojo), the unit's recorded
-    references (core/verify_references/<unit>.json), the column's compile flags and the toolchain pin. Two runs with
+    references (core/verify_references/<unit>.json), the column's compile flags, the toolchain pin (pixi.toml less its
+    tasks, pixi.lock) and the build steps after the compile (KEY_BUILD); modules are read less their whole-line
+    comments (`_module_bytes`), so a comment-only edit moves no key. Two runs with
     equal keys ran the same source with the same compiler and flags against the same references: the operator may
     reuse the earlier verdict (reuse stays opt-in). Staged once; each closure walk is serial by nature (an import
     walk over a few thousand small files, seconds). Returns {unit: {"key", "modules"}}."""
@@ -1041,7 +1095,12 @@ def verify_keys(m, target, mode):
         common.update(b"flags\0" + " ".join(target_flags(target, mode)).encode())
         for rel in KEY_TOOLCHAIN:
             p = REPO / rel
-            common.update(rel.encode() + b"\0" + (hashlib.sha256(p.read_bytes()).digest() if p.is_file() else b"-"))
+            common.update(rel.encode() + b"\0" + (hashlib.sha256(_pin_bytes(rel, p.read_bytes())).digest()
+                                                  if p.is_file() else b"-"))
+        for rel in KEY_BUILD:
+            p = REPO / rel
+            common.update(b"build\0" + rel.encode() + b"\0"
+                          + (hashlib.sha256(p.read_bytes()).digest() if p.is_file() else b"-"))
         digests = {}
         for name, root in roots:
             if name == "front":
