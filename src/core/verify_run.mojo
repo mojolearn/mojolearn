@@ -3612,7 +3612,12 @@ def _function_digest_with(lane: VerifyLane, keys_in: List[String], values_in: Li
                 bytes.append(raw[i])
             var n_bytes = len(bytes)
             fields.append(ResultArray(String("state_") + String(k), 4, 1, n_bytes, 0, bytes^))
-        digest = result_digest_hex(lane.name, fields)
+        # lane fix-verify (round 1: identity.resident-scope.metric-regression / -classification DIFFERS from their
+        # same_as twins): the RESULT is hashed under the FUNCTION's path, not the lane's own name, so two lanes calling
+        # one function on the same inputs (a resident-scope lane and its scope-less twin) give one digest. A lane
+        # without a function_path is named by its function (unchanged). Bits change: the digests of lanes with a
+        # function_path (identity.* lanes, all OWED: no reference names them)
+        digest = result_digest_hex(lane.function_path if lane.function_path.byte_length() > 0 else lane.name, fields)
     except error:
         result_release(handle)  # a handle 0 or a stale one is left alone
         raise error^
