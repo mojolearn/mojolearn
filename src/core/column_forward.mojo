@@ -59,6 +59,11 @@ from core.member_route_rule import (
     MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_DEVICE, MEMBER_ROUTE_VENDOR, MEMBER_ROUTE_MODE, member_route_column_name,
 )
 from core.member_schema_table import SCHEMA_HASH
+# lane meta-cross (wave 6): the C interface's version (pure constants) and the process-wide last-refusal slot, read by
+# `column_forward_clone` / `column_forward_free` below (a nested META of the other library, ensemble/meta_admit.mojo);
+# capi_error imports only core/shared_slot.mojo, so no cycle
+from capi.capi_abi import CAPI_ABI_VERSION, CAPI_OK
+from capi.capi_error import capi_error_get, capi_error_set
 
 #: The library word (core/member_state_table.mojo MEMBER_STATE_LIBRARY) of the CPU column's library: device CPU,
 #: vendor CPU, identical (the host column is identical only).
@@ -402,6 +407,68 @@ def column_forward_named_cpu(n: Int, keys: Int, kinds: Int, texts: Int) -> Bool:
         if _c_text(key_words[i]) == "device" and _c_text(text_words[i]) == "cpu":
             return True
     return False
+
+
+# ---- THE NESTED META OF THE OTHER LIBRARY (lane meta-cross, wave 6; AGENTS.md part 4 "No release without CPU and GPU
+# working"): a meta-estimator of THIS library holding a meta-estimator the other library made (a GPU Pipeline holding a
+# Pipeline made with device='cpu') keeps its own unfitted copy of it IN THAT LIBRARY, made and freed only through that
+# library's C entries (ensemble/meta_admit.mojo `meta_nested_of_state`, ensemble/ensemble_member.mojo
+# `meta_plan_clone` / `meta_plan_release`): no plan store entry crosses libraries and each library frees only what it
+# made. The entry numbers are the C root's own (capi/mojolearn_core_capi.mojo `_FW_FREE` = 2, `_FW_CLONE` = 34): one
+# number, one name, so the address cache is shared with the C root's forwards. What crosses: handles and int64 words.
+
+#: The C root's forwarded entry numbers of mojolearn_member_free and mojolearn_estimator_clone (`_FW_FREE`, `_FW_CLONE`).
+comptime COLUMN_FORWARD_FREE_ENTRY = 2
+comptime COLUMN_FORWARD_CLONE_ENTRY = 34
+
+
+def _last_refusal() -> String:
+    """The calling thread's last refusal (the one process-wide slot every library writes, capi/capi_error.mojo), as
+    the forwarded call left it. Refusal path only."""
+    var length = capi_error_get(0, 0)
+    var bytes = List[UInt8](length=length + 1, fill=UInt8(0))
+    _ = capi_error_get(Int(bytes.unsafe_ptr()), len(bytes))
+    var text = _c_text(Int(bytes.unsafe_ptr()))
+    _ = len(bytes)  # read through its address above
+    return text^
+
+
+def column_forward_clone(library: Int, state: Int) raises -> Int:
+    """scikit-learn's clone of C state `state`, made BY THE LIBRARY THAT MADE IT (`library`, its MEMBER_STATE_LIBRARY
+    word: the CPU column's library, or in a fast GPU library this column's identical one): that library's
+    mojolearn_estimator_clone (a META: its settings hand-over, core/member_meta_archive.mojo `meta_clone`, run there).
+    Answers the new state's handle, a state of that library: free it with `column_forward_free`. Refused in words for a
+    state of a library this one does not forward to, and in the clone's own words. Once per nested foreign META per
+    construction or clone of the META holding it."""
+    if not column_forward_owned(library):
+        raise Error("RuntimeError: mojolearn core: state " + String(state) + " was made by a library this "
+            + member_route_column_name() + " library does not forward to (library word " + String(library) + ")")
+    var address = column_forward_entry(COLUMN_FORWARD_CLONE_ENTRY, "mojolearn_estimator_clone", CAPI_ABI_VERSION,
+                                       column_forward_target(library))
+    var words = List[Int64](length=2, fill=Int64(0))  # *family, *clone
+    var rc = column_call3(address, state, Int(words.unsafe_ptr()), Int(words.unsafe_ptr()) + 8)
+    var made = Int(words[1])
+    _ = len(words)  # written through its address above
+    if rc != CAPI_OK:
+        raise Error(_last_refusal())
+    return made
+
+
+def column_forward_free(library: Int, family: Int, state: Int):
+    """Free C state `state` (member `family`) in the library that made it (`library`: a word `column_forward_owned`
+    answers True for), through its mojolearn_member_free; the calling thread's last refusal is kept as it was. Never
+    raises (a release path). Once per nested foreign META per release."""
+    if state == 0 or not column_forward_owned(library):
+        return
+    var kept = _last_refusal()
+    try:
+        var address = column_forward_entry(COLUMN_FORWARD_FREE_ENTRY, "mojolearn_member_free", CAPI_ABI_VERSION,
+                                           column_forward_target(library))
+        _ = column_call2(address, family, state)
+    except:
+        pass
+    if kept.byte_length() > 0:
+        capi_error_set(kept^)
 
 
 # ---- the calls through a forwarded entry's address, one per arity of the C entries forwarded (every word an int64)

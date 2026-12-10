@@ -348,6 +348,9 @@ from core.meta_words import (
 # lane fault-arms (2026-12-09; property row 26): Bagging's estimators_ setter (`_set_bag_estimators`) reads the given
 # handles' states and copies each fitted state into its unit by the one walk
 from core.member_state_table import member_state_find
+# lane meta-cross (wave 6): THE NESTED META OF THE OTHER LIBRARY (MetaPlanSlot `library` / `foreign`)
+from core.member_state_table import MEMBER_STATE_LIBRARY
+from core.column_forward import column_forward_clone, column_forward_free
 from core.meta_fitted_copy import meta_fitted_copy
 from core.member_schema_types import SchemaValue, SCHEMA_VALUE_ESTIMATOR, SCHEMA_VALUE_ESTIMATOR_LIST
 #: lane fault-arms (2026-12-09): the PREDICT query of BaggingClassifier / BaggingRegressor.set_estimators (schema
@@ -686,12 +689,24 @@ struct MetaPlanSlot(Copyable, Movable, Defaultable):
     # them without a copy; freed with the entry (after the META's FREE); a deep copy re-points its plans at its own
     # copies (`_plan_clone_one`). Empty for every entry without.
     var lent: List[List[Float32]]
+    # Lane meta-cross (wave 6), THE NESTED META OF THE OTHER LIBRARY: `library` the word of the library whose code
+    # minted this entry (core/member_state_table.mojo MEMBER_STATE_LIBRARY; the store is one process-wide slot shared
+    # by name, so an entry another library minted is never copied or released here: `meta_plan_clone` refuses it,
+    # `_plan_nested_meta` never walks into it); `foreign` pairs (nested index u, C state handle H) for each nested
+    # META of THIS entry that is the other library's: H is that library's unfitted copy (made by its
+    # mojolearn_estimator_clone, core/column_forward.mojo `column_forward_clone`), plan u carries H's member, route and
+    # NEW words, and the entry OWNS H: `meta_plan_release` frees it there (`column_forward_free`), `meta_plan_clone`
+    # clones it there again. Empty for every other entry (no allocation).
+    var library: Int
+    var foreign: List[Int]
 
     def __init__(out self):
         self.generation = 0
         self.live = False
         self.owned = List[Int]()
         self.lent = List[List[Float32]]()
+        self.library = -1
+        self.foreign = List[Int]()
         self.plans = List[MemberPlan]()
         self.weights = List[Float64]()
         self.stack_kinds = List[Int]()
@@ -733,7 +748,8 @@ struct MetaPlanStore(Defaultable, Movable):
 # core/shared_slot.mojo).
 # V3 (lane p3-e0b, audit-p3-e1d SHARED NEED 7): MetaPlanSlot gained `rfe_door`, `rfe_door_at`, `rfe_weights`, and
 # (lane p3-e0b) `bag_targets`.
-comptime _PLANS = SharedSlot[MetaPlanStore, "MojolearnEnsembleMemberPlanStoreV5", 5]  # V5: MemberPlan's call_options / cw_given / lent words and MetaPlanSlot.lent (lane nested-meta, 2026-12-09); V4: the nested fit options (audit doors-meta G)
+# V6 (lane meta-cross, wave 6): MetaPlanSlot gained `library` and `foreign` (THE NESTED META OF THE OTHER LIBRARY).
+comptime _PLANS = SharedSlot[MetaPlanStore, "MojolearnEnsembleMemberPlanStoreV6", 6]  # V5: MemberPlan's call_options / cw_given / lent words and MetaPlanSlot.lent (lane nested-meta, 2026-12-09); V4: the nested fit options (audit doors-meta G)
 comptime _PlanSlotPtr = MutPointer[MetaPlanSlot, MutUntrackedOrigin]
 
 
@@ -800,6 +816,7 @@ def _plan_mint_slot(var entry: MetaPlanSlot) raises -> Int:
         var generation = slot[].generation + 1
         entry.generation = generation
         entry.live = True
+        entry.library = MEMBER_STATE_LIBRARY  # lane meta-cross: the library whose code mints it (one word)
         slot[] = entry^
         return generation * _INDEX_SPAN + index + 1
     finally:
@@ -835,18 +852,113 @@ def meta_plan_clone(handle: Int) raises -> Int:
 
 
 def _plan_clone_one(handle: Int) raises -> Int:
-    """A copy of the one entry `handle` names (every field; it owns nothing yet), minted as a new entry."""
+    """A copy of the one entry `handle` names (every field; it owns nothing yet), minted as a new entry. Lane
+    meta-cross: an entry another library minted is refused in words before anything is copied (its plans and pins are
+    that library's; it clones them itself, through its mojolearn_estimator_clone); each nested META of the entry that
+    is the other library's (`foreign`) is cloned THERE again (`_plan_foreign_clone`), so the copy owns its own."""
     var store = _PLANS.get_or_create_ptr()
     var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
     var entry = MetaPlanSlot()
+    var minted_by = MEMBER_STATE_LIBRARY
     shared_slot_lock(lock)
     try:
-        entry = _PlanSlotPtr(unsafe_from_address=_plan_live_address(handle, store[].count))[].copy()
+        var source = _PlanSlotPtr(unsafe_from_address=_plan_live_address(handle, store[].count))
+        minted_by = source[].library  # read first: another library's entry is not copied (one word)
+        if minted_by == MEMBER_STATE_LIBRARY:
+            entry = source[].copy()
     finally:
         shared_slot_unlock(lock)
+    if minted_by != MEMBER_STATE_LIBRARY:
+        raise Error(String(META_PLAN_OTHER_LIBRARY) + String(minted_by) + ")")
     entry.owned = List[Int]()
     _plan_lent_point(entry)  # lane nested-meta: the copy's plans name the copy's lent words, never the source's
-    return _plan_mint_slot(entry^)
+    if len(entry.foreign) == 0:
+        return _plan_mint_slot(entry^)
+    _plan_foreign_clone(entry)  # off the store's lock: the other library's clone takes its own locks
+    var made = entry.foreign.copy()  # the clones, freed there if the mint is refused (`entry` moves into the slot)
+    try:
+        return _plan_mint_slot(entry^)
+    except error:
+        _plan_foreign_free(made)
+        raise error^
+
+
+#: The words of a plan store entry another Mojolearn library minted, asked to be copied here (lane meta-cross): never
+#: reached by a META this library holds (its foreign nested METAs are cloned by their own library), so a caller that
+#: meets it walked into another library's plan.
+comptime META_PLAN_OTHER_LIBRARY = (
+    "RuntimeError: mojolearn core: a meta-estimator's plan entry was made by another Mojolearn library in this process"
+    " and is copied only by that library (its mojolearn_estimator_clone); library word "
+)
+
+
+def _plan_foreign_clone(mut entry: MetaPlanSlot) raises:
+    """THE NESTED META OF THE OTHER LIBRARY (lane meta-cross): each pair (u, H) of `entry.foreign` (a copy's, still
+    naming the SOURCE's states) replaced by (u, H2), H2 the other library's clone of H (core/column_forward.mojo
+    `column_forward_clone`: its mojolearn_estimator_clone), and plan u given H2's member, route and NEW words (read from
+    the state table entry that library minted, as a foreign leaf's are). On a raise the clones made so far are freed
+    there and `entry.foreign` is empty. Once per foreign nested META per clone of the entry; metadata only."""
+    var source = entry.foreign.copy()
+    entry.foreign = List[Int]()
+    try:
+        for k in range(len(source) // 2):  # small-loop(this entry's foreign nested METAs)
+            var u = source[2 * k]
+            var held = member_state_find(source[2 * k + 1])
+            var made = column_forward_clone(held[].library, source[2 * k + 1])
+            entry.foreign.append(u)
+            entry.foreign.append(made)
+            var clone = member_state_find(made)
+            if u < 0 or u >= len(entry.plans):
+                raise Error("RuntimeError: mojolearn core: a foreign nested meta-estimator names member " + String(u)
+                    + " of a plan entry holding " + String(len(entry.plans)))
+            entry.plans[u].member = clone[].plan.member
+            entry.plans[u].route = clone[].plan.route
+            entry.plans[u].params = clone[].plan.params.copy()
+    except error:
+        _plan_foreign_free(entry.foreign)
+        entry.foreign = List[Int]()
+        raise error^
+
+
+def _plan_foreign_free(foreign: List[Int]):
+    """Free each foreign nested META state of pairs `foreign` (u, H) in the library that made it
+    (core/column_forward.mojo `column_forward_free`: its mojolearn_member_free). Never raises; a state already gone
+    is left. Once per foreign nested META per release."""
+    for k in range(len(foreign) // 2):  # small-loop(an entry's foreign nested METAs)
+        var h = foreign[2 * k + 1]
+        try:
+            var held = member_state_find(h)
+            column_forward_free(held[].library, held[].family, h)
+        except:
+            pass
+
+
+def meta_plan_adopt_foreign(handle: Int, pairs: List[Int]) raises:
+    """THE NESTED META OF THE OTHER LIBRARY (lane meta-cross; core/meta_admit.mojo `meta_admit_plan`): entry `handle`
+    owns the other library's states of `pairs` (nested index u, C state handle H), freed with it by
+    `meta_plan_release` and cloned there by `meta_plan_clone`; `_plan_nested_meta` never walks plan u. Once per
+    admission holding one."""
+    var store = _PLANS.get_or_create_ptr()
+    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
+    shared_slot_lock(lock)
+    try:
+        var entry = _PlanSlotPtr(unsafe_from_address=_plan_live_address(handle, store[].count))
+        for i in range(len(pairs)):  # small-loop(the foreign nested METAs: pairs)
+            entry[].foreign.append(pairs[i])
+    finally:
+        shared_slot_unlock(lock)
+
+
+def meta_plan_foreign(handle: Int) raises -> List[Int]:
+    """The pairs (nested index u, the other library's C state H) entry `handle` owns (lane meta-cross), copied. A
+    read for a caller that re-makes a nested META from its plan (a search's per-fit candidates over such a base)."""
+    var store = _PLANS.get_or_create_ptr()
+    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
+    shared_slot_lock(lock)
+    try:
+        return _PlanSlotPtr(unsafe_from_address=_plan_live_address(handle, store[].count))[].foreign.copy()
+    finally:
+        shared_slot_unlock(lock)
 
 
 def _plan_lent_point(mut entry: MetaPlanSlot):
@@ -876,7 +988,9 @@ def meta_plan_lend(handle: Int, var lent: List[List[Float32]]) raises:
 
 def _plan_nested_meta(handle: Int) raises -> List[Int]:
     """The nested META plans of entry `handle`: pairs (nested index, the entry handle its params[1] names). An
-    IterativeImputer plan (kind word META_ITERIMP) names no entry (`_new_iterimp`: its word 1 is 0)."""
+    IterativeImputer plan (kind word META_ITERIMP) names no entry (`_new_iterimp`: its word 1 is 0). Lane meta-cross: a
+    nested META of the other library (`foreign`: its params[1] names an entry THAT library minted) is never walked:
+    `_plan_clone_one` clones it there (one compare per nested plan against the foreign pairs, none when empty)."""
     var store = _PLANS.get_or_create_ptr()
     var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
     var pairs = List[Int]()
@@ -884,6 +998,8 @@ def _plan_nested_meta(handle: Int) raises -> List[Int]:
     try:
         var entry = _PlanSlotPtr(unsafe_from_address=_plan_live_address(handle, store[].count))
         for u in range(len(entry[].plans)):  # small-loop(the entry's nested plans)
+            if _plan_is_foreign(entry[].foreign, u):
+                continue
             if (entry[].plans[u].family == MEMBER_FAMILY_ENSEMBLE and len(entry[].plans[u].params) >= 2
                     and Int(entry[].plans[u].params[0]) != META_ITERIMP):
                 pairs.append(u)
@@ -891,6 +1007,14 @@ def _plan_nested_meta(handle: Int) raises -> List[Int]:
     finally:
         shared_slot_unlock(lock)
     return pairs^
+
+
+def _plan_is_foreign(foreign: List[Int], u: Int) -> Bool:
+    """Nested plan `u` is one of the pairs (u, H) of `foreign` (lane meta-cross). A scan of a handful of words."""
+    for k in range(len(foreign) // 2):  # small-loop(an entry's foreign nested METAs)
+        if foreign[2 * k] == u:
+            return True
+    return False
 
 
 def _plan_own_nested(handle: Int, u: Int, copy: Int) raises:
@@ -1240,10 +1364,11 @@ def _plan_lookup(handle: Int) raises -> Int:
         shared_slot_unlock(lock)
 
 
-def _plan_release(handle: Int) raises -> List[Int]:
+def _plan_release(handle: Int, mut foreign: List[Int]) raises -> List[Int]:
     """Release the live entry `handle` names (one locked section, as `_plan_lookup(handle, True)` was) and hand
     back the handles of the entries it OWNED (`MetaPlanSlot.owned`: the clones a C admission minted for it; empty
-    for every entry the Python admission mints)."""
+    for every entry the Python admission mints). Lane meta-cross: its foreign nested META pairs are appended to
+    `foreign`, for the caller to free in their library AFTER the store's lock is given back."""
     var store = _PLANS.get_or_create_ptr()
     var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
     shared_slot_lock(lock)
@@ -1252,6 +1377,8 @@ def _plan_release(handle: Int) raises -> List[Int]:
         var slot = _PlanSlotPtr(unsafe_from_address=address)
         var owned = List[Int]()
         swap(owned, slot[].owned)
+        for i in range(len(slot[].foreign)):  # small-loop(the entry's foreign nested METAs: none for almost every entry)
+            foreign.append(slot[].foreign[i])
         # Every word goes (lane w3f5-d): the generation alone is kept, so
         # a released handle stays refused and the next mint starts clean.
         var generation = slot[].generation
@@ -1269,19 +1396,25 @@ def meta_plan_release(handle: Int):
     for a Python admission's entry, whose nested entries its own capsules release). A state made from it copied
     what it reads. Never raises."""
     # The entry first: an entry that owns nothing (every Python admission's) allocates nothing here.
+    # Lane meta-cross: the other library's nested META states the entries own (`foreign`) are freed there, after every
+    # entry of this store is released and with no store lock held (its free takes its own locks; it never touches an
+    # entry of this library). An entry with none allocates nothing more.
     var pending = List[Int]()
+    var foreign = List[Int]()
     try:
-        pending = _plan_release(handle)
+        pending = _plan_release(handle, foreign)
     except:
         return
     while len(pending) > 0:  # driver-loop: over the entries it owns, and theirs (the nesting depth)
         var current = pending.pop()
         try:
-            var owned = _plan_release(current)
+            var owned = _plan_release(current, foreign)
             for i in range(len(owned)):  # small-loop(the nested META clones this entry owns)
                 pending.append(owned[i])
         except:
             pass
+    if len(foreign) > 0:
+        _plan_foreign_free(foreign)
 
 
 def _plan_refused_first(handle: Int, rfe: Bool) raises -> Bool:
@@ -8335,7 +8468,7 @@ def _operate(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
 # `ensemble_member_v2`, and a nested META cloned in such a unit runs that unit's copy. That is safe because every piece
 # of process state this member and its callees touch is a NAMED SharedSlot (core/shared_slot.mojo: one value per name
 # per process, whichever image asks; a layout mismatch aborts, never reinterprets): the state store `_STORE`
-# (MojolearnEnsembleMemberStoreV9) and plan store `_PLANS` (MojolearnEnsembleMemberPlanStoreV5) here, the member state
+# (MojolearnEnsembleMemberStoreV9) and plan store `_PLANS` (MojolearnEnsembleMemberPlanStoreV6) here, the member state
 # table (MojolearnMemberStateTableV15), the split spec store (MojolearnMselSplitSpecStoreV1), the arena stores, the entry
 # tables, the label-weights API, the trees glue's per-section address (MojolearnSplitTreesGlueV1). The tree holds no
 # `_Global` outside core/shared_slot.mojo and no other global mechanism; nothing compares a state's entry with this
