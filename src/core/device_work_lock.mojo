@@ -170,6 +170,21 @@ def device_work_at(vendor: Int) raises -> Int:
     return Int(slot[].words.unsafe_ptr())
 
 
+def device_work_at_host() raises -> Int:
+    """THE CPU COLUMN'S CONTEXT LOCK (lane fix-locks, 2026-12-10): the work address of a member whose CPU-column code
+    runs device sources on a process-lifetime CPU context (core/neural_context.mojo `process_ctx` opens
+    `DeviceContext(api="cpu")` on the host column; core/host_column.mojo), chosen per family by
+    core/member_work_address.mojo. `device_work_at(0)` answers 0 ("CPU routes take nothing"), which is right for host
+    kernels that touch no context, but such a family's member calls then used ONE shared CPU context (its queue, its
+    buffer frees, the per-slot rings) from several threads at once with no lock, while each of those families is
+    MEMBER_GIL_FREE on the strength of "the contexts are used under the device-work lock" (mamba/nn_block_member.mojo,
+    the neural members). Here the CPU context is device 0 of the table: the member's calls hold device 0's record as on
+    a GPU column (re-entrant, lent to its host splits' tasks), so calls of these families serialise on the CPU context
+    as they do on one GPU; every other CPU-column family still takes nothing. One named-slot lookup, once per state."""
+    var slot = _DEVICE_WORK.get_or_create_ptr()
+    return Int(slot[].words.unsafe_ptr())
+
+
 #: THE ROOT-0 WORK ADDRESS (lane final-core, lock-fix2 item 2(b)): bit 1 of a work address (the table is 8-byte
 #: aligned) says the operation's device work runs on DEVICE 0's context whatever plan the calling thread has bound:
 #: the families whose context is fixed at root 0 (x_decomp `xd_ctx`, x_neighbors `xn_ctx`, the single-context slots:
