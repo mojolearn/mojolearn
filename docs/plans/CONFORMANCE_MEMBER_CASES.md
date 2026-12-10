@@ -24,7 +24,7 @@ Every word below already exists in one of the case forms, or widens one of them:
 
 | element | comes from |
 |---|---|
-| construct values `{param, kind, value, cols}` | conformance.json's E records / estimator cases (`cr_construct_values`) |
+| construct values `{param, kind, value, cols}` | conformance.cases' E records / estimator cases (`cr_construct_values`) |
 | call values `{key, kind, number, integer, text, tuple, texts, integers}` | function cases (gen_function_schema.py CASE_VALUE_KEYS) |
 | a state as a value `{key, ref: "$k"}` | verify lanes' `calls` (core/schema/verify_lanes.json) |
 | arrays `{key, dtype, rows, cols \| shape, data}` | function cases (CASE_ARRAY_KEYS) |

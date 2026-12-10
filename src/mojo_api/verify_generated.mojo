@@ -91,6 +91,8 @@ struct VerifyCoverageRow(Copyable, Movable):
     var digest: Bool
     var reference: Bool
     var why: String
+    var covered: Bool
+    var covered_by: String
 
     def __init__(out self):
         self.name = String("")
@@ -100,6 +102,8 @@ struct VerifyCoverageRow(Copyable, Movable):
         self.digest = False
         self.reference = False
         self.why = String("")
+        self.covered = False
+        self.covered_by = String("")
 
 
 def verify_coverage() raises -> List[VerifyCoverageRow]:
@@ -118,6 +122,8 @@ def verify_coverage() raises -> List[VerifyCoverageRow]:
         var c4 = _verify_ints(handle, String("digest"))
         var c5 = _verify_ints(handle, String("reference"))
         var c6 = _verify_texts(handle, String("why"))
+        var c7 = _verify_ints(handle, String("covered"))
+        var c8 = _verify_texts(handle, String("covered_by"))
         for i in range(len(c0)):  # small-loop(the report's rows)
             var row = VerifyCoverageRow()
             row.name = c0[i].copy() if i < len(c0) else String("")
@@ -127,6 +133,8 @@ def verify_coverage() raises -> List[VerifyCoverageRow]:
             row.digest = i < len(c4) and c4[i] != 0
             row.reference = i < len(c5) and c5[i] != 0
             row.why = c6[i].copy() if i < len(c6) else String("")
+            row.covered = i < len(c7) and c7[i] != 0
+            row.covered_by = c8[i].copy() if i < len(c8) else String("")
             rows.append(row^)
     except error:
         result_free(handle)

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """THE R TEMPLATE (tools/ops/gen_adapters.py --lang r; lane ADAPTER-GEN).
 
-Writes, from capi/mojolearn_api.json and capi/tests/conformance.json:
+Writes, from capi/mojolearn_api.json and the member conformance of capi/tests/conformance.cases:
 
     r/mojolearn/R/estimators_generated.R             one constructor per estimator (the Python signature's names,
                                                      order and defaults), the data the runtime reads
@@ -1786,7 +1786,7 @@ def identifiers(plans):
 
 
 def render(manifest, conformance, function_conformance=None):
-    # `function_conformance` (lane P3-W1B): capi/tests/function_conformance.json, handed over by gen_adapters.py;
+    # `function_conformance` (lane P3-W1B): conformance.cases' X records, handed over by gen_adapters.py;
     # lane A2-R: its cases as R data, replayed by tests/testthat/test-function-conformance.R
     # the manifest is read once (plan.build_plans); everything below renders plans
     plans = plan.build_plans(manifest, conformance, function_conformance)

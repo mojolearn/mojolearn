@@ -15692,7 +15692,7 @@ pub mod lm_corpus {
         }
     }
 
-    static F_PREPARE: FunctionCell = FunctionCell::new(c"lm_corpus.prepare");
+    static F_PREPARE: FunctionCell = FunctionCell::formed(c"lm_corpus.prepare", &[], false, &[OutputForm { name: "corpus", handle: true, handle_family: 70, given: "", ..OutputForm::BASE }]);
 
     /// Check that tokenizer is the vocabulary model was trained on, and return it.
     ///
@@ -15723,7 +15723,7 @@ pub mod lm_corpus {
         }
     }
 
-    static F_REQUIRE_VOCABULARY: FunctionCell = FunctionCell::new(c"lm_corpus.require_vocabulary");
+    static F_REQUIRE_VOCABULARY: FunctionCell = FunctionCell::formed(c"lm_corpus.require_vocabulary", &[], false, &[OutputForm { name: "tokenizer", handle: true, handle_family: 70, given: "tokenizer", ..OutputForm::BASE }]);
 
     /// A tokenizer for vocabulary, checked against the vocabulary model was trained on.
     ///
@@ -15754,7 +15754,7 @@ pub mod lm_corpus {
         }
     }
 
-    static F_TOKENIZER_FOR: FunctionCell = FunctionCell::new(c"lm_corpus.tokenizer_for");
+    static F_TOKENIZER_FOR: FunctionCell = FunctionCell::formed(c"lm_corpus.tokenizer_for", &[], false, &[OutputForm { name: "tokenizer", handle: true, handle_family: 70, given: "vocabulary", ..OutputForm::BASE }]);
 
 }
 
@@ -34267,12 +34267,16 @@ pub struct VerifyCoverageRow {
     pub reference: bool,
     /// Why it has no lane (empty when it has one).
     pub why: String,
+    /// How many verify lanes execute it (its own, and every lane that makes or calls it).
+    pub covered: bool,
+    /// The verify lanes that execute it, joined by ", " (empty: none).
+    pub covered_by: String,
 }
 
 /// Which estimators and functions the verify covers: one row per estimator and function, whether it has a
 /// verify lane, a fixture, a digest and a recorded reference, and why it has no lane.
 pub fn verify_coverage() -> crate::Result<Vec<VerifyCoverageRow>> {
-    let columns = crate::runtime::verify_columns(true, 0, &[c"name", c"kind", c"lane", c"fixture", c"digest", c"reference", c"why"])?;
+    let columns = crate::runtime::verify_columns(true, 0, &[c"name", c"kind", c"lane", c"fixture", c"digest", c"reference", c"why", c"covered", c"covered_by"])?;
     let c0 = verify_texts(columns.get(0));
     let c1 = verify_ints(columns.get(1));
     let c2 = verify_ints(columns.get(2));
@@ -34280,6 +34284,8 @@ pub fn verify_coverage() -> crate::Result<Vec<VerifyCoverageRow>> {
     let c4 = verify_ints(columns.get(4));
     let c5 = verify_ints(columns.get(5));
     let c6 = verify_texts(columns.get(6));
+    let c7 = verify_ints(columns.get(7));
+    let c8 = verify_texts(columns.get(8));
     Ok((0..c0.len())
         .map(|i| VerifyCoverageRow {
             name: c0.get(i).cloned().unwrap_or_default(),
@@ -34289,6 +34295,8 @@ pub fn verify_coverage() -> crate::Result<Vec<VerifyCoverageRow>> {
             digest: c4.get(i).copied().unwrap_or(0) != 0,
             reference: c5.get(i).copied().unwrap_or(0) != 0,
             why: c6.get(i).cloned().unwrap_or_default(),
+            covered: c7.get(i).copied().unwrap_or(0) != 0,
+            covered_by: c8.get(i).cloned().unwrap_or_default(),
         })
         .collect())
 }

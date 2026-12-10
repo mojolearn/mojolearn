@@ -219,9 +219,9 @@ const _F_linalg_fast_matmul_bf16 = _Function("linalg_fast.matmul_bf16", Dict{Str
 const _F_matmul = _Function("matmul", Dict{String,String}("out" => "array|None"); dst_of = Dict{String,String}("out" => "product"))
 const _F_SmallByteLanguageModelTrainer_parameter_registry = _Function("SmallByteLanguageModelTrainer.parameter_registry", _NO_TYPES; texts = String["registry"])
 const _F_LanguageModelTrainer_parameter_registry = _Function("LanguageModelTrainer.parameter_registry", _NO_TYPES; texts = String["registry"])
-const _F_lm_corpus_prepare = _Function("lm_corpus.prepare", Dict{String,String}("vocab" => "str|tuple|estimator|None"))
-const _F_lm_corpus_require_vocabulary = _Function("lm_corpus.require_vocabulary", Dict{String,String}("model" => "dict|estimator"))
-const _F_lm_corpus_tokenizer_for = _Function("lm_corpus.tokenizer_for", Dict{String,String}("model" => "dict|estimator", "vocabulary" => "str|tuple|estimator"))
+const _F_lm_corpus_prepare = _Function("lm_corpus.prepare", Dict{String,String}("vocab" => "str|tuple|estimator|None"); handles = Dict{String,Tuple{Int64,String}}("corpus" => (70, "")))
+const _F_lm_corpus_require_vocabulary = _Function("lm_corpus.require_vocabulary", Dict{String,String}("model" => "dict|estimator"); handles = Dict{String,Tuple{Int64,String}}("tokenizer" => (70, "tokenizer")))
+const _F_lm_corpus_tokenizer_for = _Function("lm_corpus.tokenizer_for", Dict{String,String}("model" => "dict|estimator", "vocabulary" => "str|tuple|estimator"); handles = Dict{String,Tuple{Int64,String}}("tokenizer" => (70, "vocabulary")))
 const _F_models_plan_for = _Function("models.plan_for", _NO_TYPES; texts = String["value"])
 const _F_models_catalog = _Function("models.catalog", _NO_TYPES; texts = String["value"])
 const _F_models_verify_catalog_entry = _Function("models.verify_catalog_entry", _NO_TYPES; lists = String["inputs"], texts = String["value"])
@@ -10155,8 +10155,8 @@ end # @eval AdaptersSingleCell
 
 const _VERIFY_REPORT = String["lane", "kind", "outcome", "digest", "expected", "text"]
 const _VERIFY_REPORT_KINDS = String["text", "int64", "int64", "text", "text", "text"]
-const _VERIFY_COVERAGE = String["name", "kind", "lane", "fixture", "digest", "reference", "why"]
-const _VERIFY_COVERAGE_KINDS = String["text", "int64", "int64", "int64", "int64", "int64", "text"]
+const _VERIFY_COVERAGE = String["name", "kind", "lane", "fixture", "digest", "reference", "why", "covered", "covered_by"]
+const _VERIFY_COVERAGE_KINDS = String["text", "int64", "int64", "int64", "int64", "int64", "text", "int64", "text"]
 const _VERIFY_OUTCOMES = String["matched", "differs", "owed", "refused", "not_on_column", "unstable"]
 const _VERIFY_KINDS = String["estimator", "function"]
 const _VERIFY_TAMPER = Int64(1)

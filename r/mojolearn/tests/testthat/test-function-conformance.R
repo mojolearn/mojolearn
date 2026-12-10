@@ -34,7 +34,7 @@ fc_type_ok <- function(got, dtype) {
 fc_shape <- function(v) if (is.null(dim(v))) length(v) else dim(v)
 
 # parity-api audit (2026-12-09): a case text naming a repository file or output directory ("src/..." or "build/...":
-# lm_corpus.prepare's corpus, rank file and cache in capi/tests/function_conformance.json) is relative to the repository
+# lm_corpus.prepare's corpus, rank file and cache in capi/tests/conformance.cases) is relative to the repository
 # root, and testthat runs in r/mojolearn/tests/testthat: it is resolved against the root (the first directory at or
 # above this one holding src/capi/mojolearn_core.h; NULL outside a checkout, where the text is passed as it stands)
 fc_root <- local({

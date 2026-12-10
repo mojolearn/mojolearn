@@ -160,7 +160,7 @@ if(MOJOLEARN_CPP_TESTS)
   math(EXPR _mojolearn_last "${MOJOLEARN_CPP_TEST_SHARDS} - 1")
   # parity-api audit (2026-12-09): the shards run at the repository root (cpp/ is one level below it): a function case
   # text naming a repository file or output directory ("src/..." or "build/...": lm_corpus.prepare's corpus, rank file
-  # and cache in capi/tests/function_conformance.json) is relative to the root; ctest's default, the build directory,
+  # and cache in capi/tests/conformance.cases) is relative to the root; ctest's default, the build directory,
   # could not open them.
   foreach(_shard RANGE ${_mojolearn_last})
     add_test(NAME mojolearn_cpp_conformance_${_shard}

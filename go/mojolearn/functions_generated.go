@@ -4753,7 +4753,7 @@ func LanguageModelTrainerParameterRegistryShape(v Estimator) Option {
 // LanguageModelTrainerParameterRegistryShapeNone sets shape to None.
 func LanguageModelTrainerParameterRegistryShapeNone() Option { return With("shape", None()) }
 
-var fnLmCorpusPrepare = &function{path: "lm_corpus.prepare"}
+var fnLmCorpusPrepare = &function{path: "lm_corpus.prepare", forms: []outputForm{{name: "corpus", handle: true, handleFamily: 70, given: ""}}}
 
 // LmCorpusPrepare is lm_corpus.prepare: Tokenize a corpus file once and return a TokenizedCorpus: train a vocabulary on its training range, or use yours; the token ids are cached.
 // Its options: LmCorpusPrepareCorpus, LmCorpusPrepareVocab, LmCorpusPrepareCacheDir, LmCorpusPrepareVocabSize, LmCorpusPrepareMinFrequency, LmCorpusPrepareVocabSampleBytes, LmCorpusPrepareDocumentBytes, LmCorpusPrepareBatchDocuments, LmCorpusPrepareProgress, LmCorpusPrepareDevice.
@@ -4798,7 +4798,7 @@ func LmCorpusPrepareDevice(v string) Option { return With("device", Str(v)) }
 // LmCorpusPrepareDeviceNone sets device to None.
 func LmCorpusPrepareDeviceNone() Option { return With("device", None()) }
 
-var fnLmCorpusRequireVocabulary = &function{path: "lm_corpus.require_vocabulary"}
+var fnLmCorpusRequireVocabulary = &function{path: "lm_corpus.require_vocabulary", forms: []outputForm{{name: "tokenizer", handle: true, handleFamily: 70, given: "tokenizer"}}}
 
 // LmCorpusRequireVocabulary is lm_corpus.require_vocabulary: Check that tokenizer is the vocabulary model was trained on, and return it.
 // Its options: LmCorpusRequireVocabularyModel, LmCorpusRequireVocabularyTokenizer.
@@ -4813,7 +4813,7 @@ func LmCorpusRequireVocabularyModel(v Value) Option { return With("model", v) }
 // LmCorpusRequireVocabularyTokenizer sets tokenizer: The BpeTokenizer to check. Required.
 func LmCorpusRequireVocabularyTokenizer(v Estimator) Option { return With("tokenizer", Nested(v)) }
 
-var fnLmCorpusTokenizerFor = &function{path: "lm_corpus.tokenizer_for"}
+var fnLmCorpusTokenizerFor = &function{path: "lm_corpus.tokenizer_for", forms: []outputForm{{name: "tokenizer", handle: true, handleFamily: 70, given: "vocabulary"}}}
 
 // LmCorpusTokenizerFor is lm_corpus.tokenizer_for: A tokenizer for vocabulary, checked against the vocabulary model was trained on.
 // Its options: LmCorpusTokenizerForModel, LmCorpusTokenizerForVocabulary.
@@ -16250,6 +16250,8 @@ type VerifyCoverageRow struct {
 	Digest bool
 	Reference bool
 	Why string
+	Covered bool
+	CoveredBy string
 }
 
 // VerifyCoverage lists which estimators and functions the verify covers: one row per estimator and
@@ -16257,7 +16259,7 @@ type VerifyCoverageRow struct {
 // no lane.
 func VerifyCoverage() ([]VerifyCoverageRow, error) {
 	flags := int64(0)
-	cols, err := verifyColumns(true, flags, []string{"name", "kind", "lane", "fixture", "digest", "reference", "why"})
+	cols, err := verifyColumns(true, flags, []string{"name", "kind", "lane", "fixture", "digest", "reference", "why", "covered", "covered_by"})
 	if err != nil {
 		return nil, err
 	}
@@ -16289,6 +16291,14 @@ func VerifyCoverage() ([]VerifyCoverageRow, error) {
 	if !ok6 {
 		return nil, newError("TypeError", "mojolearn: the verify field why is not a text field")
 	}
+	c7, ok7 := cols["covered"].(*Matrix[int64])
+	if !ok7 {
+		return nil, newError("TypeError", "mojolearn: the verify field covered is not a int64 field")
+	}
+	c8, ok8 := cols["covered_by"].(Labels)
+	if !ok8 {
+		return nil, newError("TypeError", "mojolearn: the verify field covered_by is not a text field")
+	}
 	rows := make([]VerifyCoverageRow, len(c0))
 	for i := range rows {
 		rows[i].Name = c0[i]
@@ -16298,6 +16308,8 @@ func VerifyCoverage() ([]VerifyCoverageRow, error) {
 		rows[i].Digest = c4.Data[i] != 0
 		rows[i].Reference = c5.Data[i] != 0
 		rows[i].Why = c6[i]
+		rows[i].Covered = c7.Data[i] != 0
+		rows[i].CoveredBy = c8[i]
 	}
 	return rows, nil
 }

@@ -4739,7 +4739,7 @@ def LanguageModelTrainer__parameter_registry(shape=_FD_F_LanguageModelTrainer_pa
 
 LanguageModelTrainer__parameter_registry.__name__ = LanguageModelTrainer__parameter_registry.__qualname__ = 'LanguageModelTrainer.parameter_registry'
 
-_F_lm_corpus_prepare = _Function('lm_corpus.prepare', {'vocab': 'str|tuple|estimator|None'}, result_object=True)
+_F_lm_corpus_prepare = _Function('lm_corpus.prepare', {'vocab': 'str|tuple|estimator|None'}, result_object=True, forms={'corpus': {'handle_family': 70}})
 _FD_F_lm_corpus_prepare = (None, None, 50256, 2, 10000000, (1 << 20), 16, None, None)
 
 
@@ -4778,7 +4778,7 @@ def prepare(corpus, *, vocab=_FD_F_lm_corpus_prepare[0], cache_dir=_FD_F_lm_corp
     """
     return _function_call(_F_lm_corpus_prepare, (), (('corpus', corpus, _REQUIRED), ('vocab', vocab, _FD_F_lm_corpus_prepare[0]), ('cache_dir', cache_dir, _FD_F_lm_corpus_prepare[1]), ('vocab_size', vocab_size, _FD_F_lm_corpus_prepare[2]), ('min_frequency', min_frequency, _FD_F_lm_corpus_prepare[3]), ('vocab_sample_bytes', vocab_sample_bytes, _FD_F_lm_corpus_prepare[4]), ('document_bytes', document_bytes, _FD_F_lm_corpus_prepare[5]), ('batch_documents', batch_documents, _FD_F_lm_corpus_prepare[6]), ('progress', progress, _FD_F_lm_corpus_prepare[7]), ('device', device, _FD_F_lm_corpus_prepare[8])))
 
-_F_lm_corpus_require_vocabulary = _Function('lm_corpus.require_vocabulary', {'model': 'dict|estimator'}, result_object=True)
+_F_lm_corpus_require_vocabulary = _Function('lm_corpus.require_vocabulary', {'model': 'dict|estimator'}, result_object=True, forms={'tokenizer': {'given_param': 'tokenizer', 'handle_family': 70}})
 
 
 def require_vocabulary(model, tokenizer):
@@ -4797,7 +4797,7 @@ def require_vocabulary(model, tokenizer):
     """
     return _function_call(_F_lm_corpus_require_vocabulary, (), (('model', model, _REQUIRED), ('tokenizer', tokenizer, _REQUIRED)))
 
-_F_lm_corpus_tokenizer_for = _Function('lm_corpus.tokenizer_for', {'model': 'dict|estimator', 'vocabulary': 'str|tuple|estimator'}, result_object=True)
+_F_lm_corpus_tokenizer_for = _Function('lm_corpus.tokenizer_for', {'model': 'dict|estimator', 'vocabulary': 'str|tuple|estimator'}, result_object=True, forms={'tokenizer': {'given_param': 'vocabulary', 'handle_family': 70}})
 
 
 def tokenizer_for(model, vocabulary):
@@ -15478,7 +15478,7 @@ def verify_show_paths(lanes=_FD_F_verify_show_paths[0], *, out=_FD_F_verify_show
 from ._runtime import _verify_columns  # noqa: E402
 
 _VERIFY_REPORT = (('lane', 'text'), ('kind', 'int64'), ('outcome', 'int64'), ('digest', 'text'), ('expected', 'text'), ('text', 'text'))
-_VERIFY_COVERAGE = (('name', 'text'), ('kind', 'int64'), ('lane', 'int64'), ('fixture', 'int64'), ('digest', 'int64'), ('reference', 'int64'), ('why', 'text'))
+_VERIFY_COVERAGE = (('name', 'text'), ('kind', 'int64'), ('lane', 'int64'), ('fixture', 'int64'), ('digest', 'int64'), ('reference', 'int64'), ('why', 'text'), ('covered', 'int64'), ('covered_by', 'text'))
 _VERIFY_OUTCOMES = {0: 'matched', 1: 'differs', 2: 'owed', 3: 'refused', 4: 'not_on_column', 5: 'unstable'}
 _VERIFY_KINDS = {0: 'estimator', 1: 'function'}
 _VERIFY_TAMPER = 1

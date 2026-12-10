@@ -5,8 +5,8 @@ the next fixtures for verify are small and fast so it is a quicker process").
 
 The release records every verify lane once on four columns (CPU, Metal, CUDA, ROCm), so the time a lane takes is paid
 four times. This tool reads only committed files (no build, no core, no box) and writes one row per lane of the core
-verify's table (tools/ops/gen_verify_table.py: the estimator lanes of capi/tests/conformance.json "estimators" and
-"verify_lanes", the function lanes of capi/tests/function_conformance.json):
+verify's table (tools/ops/gen_verify_table.py: the estimator lanes of capi/tests/conformance.cases' "estimators" and
+"verify_lanes" (E, V records), the function lanes of its "functions" (X records)):
 
     lane id, family, rows x cols of each array, total elements, the iteration parameters it declares (n_estimators,
     max_iter, epochs, n_iter, n_init, steps, population, ...), the folds, the size parameters (n_components,
@@ -42,6 +42,7 @@ the lanes scored across every core (worker count from os.cpu_count(); a lane's s
 """
 import argparse
 import concurrent.futures
+import importlib.util
 import json
 import os
 import re
@@ -50,8 +51,9 @@ import sys
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
-CONFORMANCE = "capi/tests/conformance.json"
-FUNCTION_CONFORMANCE = "capi/tests/function_conformance.json"
+# lane cases-one (2026-12-10): the one case file (tools/ops/conformance_cases.py `read_cases` / `documents`); was
+# capi/tests/conformance.json and function_conformance.json
+CASES = "capi/tests/conformance.cases"
 SCHEMA = REPO / "src" / "core" / "schema"  # under the import root src/ (2026-12-09)
 
 #: parameters that repeat work (the score multiplies them)
@@ -94,16 +96,56 @@ ON_GPU = frozenset(("gpu", "gpu_identical"))
 
 # ---- reading committed files
 
-def read_committed(rel, commit=None):
-    """The JSON of `rel` at `commit` (git show), or of the working tree's committed copy when `commit` is None."""
+def _cases_module():
+    """tools/ops/conformance_cases.py, loaded once by path (as tools/ops/gen_function_schema.py loads it)."""
+    found = sys.modules.get("conformance_cases")
+    if found is None:
+        spec = importlib.util.spec_from_file_location("conformance_cases",
+                                                      Path(__file__).resolve().parent / "conformance_cases.py")
+        found = importlib.util.module_from_spec(spec)
+        sys.modules["conformance_cases"] = found
+        spec.loader.exec_module(found)
+    return found
+
+
+def read_documents(commit=None):
+    """(member conformance document, function conformance document) of the case file at `commit` (git show), or of
+    the working tree's committed copy when `commit` is None: conformance_cases.documents, the records the JSON files
+    held (lane cases-one, 2026-12-10). A commit without a readable case file is read from the two JSON documents it
+    still held (OLD_JSON; audit cases-one: --since an older commit keeps its exact lane comparison); a commit with
+    neither gives two empty documents (every lane then counts as changed under --since)."""
+    cc = _cases_module()
     if commit is None:
-        return json.loads((REPO / "src" / rel).read_text())  # CONFORMANCE / FUNCTION_CONFORMANCE: under src/
-    out = subprocess.run(["git", "-C", str(REPO), "show", "%s:src/%s" % (commit, rel)], capture_output=True, text=True)
-    if out.returncode != 0:  # a commit before the move under src/ (2026-12-09) holds it at the repository root
-        out = subprocess.run(["git", "-C", str(REPO), "show", "%s:%s" % (commit, rel)], capture_output=True, text=True)
-    if out.returncode != 0:
-        return {}
-    return json.loads(out.stdout)
+        return cc.documents(cc.read_cases_file(REPO / "src" / CASES))
+    out = _show(commit, CASES)
+    if out is not None:
+        try:
+            return cc.documents(cc.read_cases(out.decode("utf-8")))
+        except (ValueError, UnicodeDecodeError):
+            pass
+    docs = []
+    for rel in OLD_JSON:
+        out = _show(commit, rel)
+        try:
+            docs.append(json.loads(out) if out is not None else {})
+        except ValueError:
+            docs.append({})
+    return docs[0], docs[1]
+
+
+#: the two JSON documents the case file replaced (removed by lane cases-one, 2026-12-10), read only from a commit that
+#: predates the case file (`read_documents`)
+OLD_JSON = ("capi/tests/conformance.json", "capi/tests/function_conformance.json")
+
+
+def _show(commit, rel):
+    """The bytes of `rel` at `commit` (git show), under src/ or, for a commit before the move under src/ (2026-12-09),
+    at the repository root; None when neither exists."""
+    for path in ("src/%s" % rel, rel):
+        out = subprocess.run(["git", "-C", str(REPO), "show", "%s:%s" % (commit, path)], capture_output=True)
+        if out.returncode == 0:
+            return out.stdout
+    return None
 
 
 def _allow(entry, nested):
@@ -527,8 +569,8 @@ def score_lane(unit):
 
 def changed_lanes(specs_now, commit):
     """The lane ids whose spec differs from (or is missing at) `commit`."""
-    then = estimator_lane_specs(read_committed(CONFORMANCE, commit)) + \
-        function_lane_specs(read_committed(FUNCTION_CONFORMANCE, commit))
+    member, function = read_documents(commit)
+    then = estimator_lane_specs(member) + function_lane_specs(function)
     old = {lane: json.dumps(spec, sort_keys=True) for lane, _k, spec in then}
     return {lane for lane, _k, spec in specs_now if old.get(lane) != json.dumps(spec, sort_keys=True)}
 
@@ -650,8 +692,7 @@ def main(argv=None):
     if args.slow is not None and not args.times:
         ap.error("--slow reads the lanes' times: give --times REPORT")
     workers = args.workers or os.cpu_count() or 1
-    conformance = read_committed(CONFORMANCE)
-    function_conformance = read_committed(FUNCTION_CONFORMANCE)
+    conformance, function_conformance = read_documents()
     est_defaults, fn_defaults, allow = load_defaults(workers)
     only = None
     if args.since:
