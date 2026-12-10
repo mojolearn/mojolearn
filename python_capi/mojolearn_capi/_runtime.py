@@ -6607,9 +6607,11 @@ def _function_call(f, arrays, values, outs=()):
                 # (lane wiring-core, parity-main G14 W4: a record or result object, read_smiles' graph given to mpnn,
                 # is its public attributes by name, as origin/main's vars(obj); layout only)
                 a = _arg_form(a, "record")
-            if not isinstance(a, dict):
-                raise TypeError("%s is a dict of named arrays ({name: array})" % key)
-            items = tuple(("%s.%s" % (key, name), item) for name, item in a.items())
+            # (audit fix-py-conf: anything else goes under the list's own key, as the C runner gives it, and the core
+            # refuses it in its words: "mojolearn.neuralops.mpnn: params must be a dict of the network's arrays (its
+            # state_dict names: ...)"; was this runtime's own refusal, "params is a dict of named arrays")
+            items = tuple(("%s.%s" % (key, name), item) for name, item in a.items()) if isinstance(a, dict) \
+                else ((key, a),)
         else:
             # an ARRAY LIST: a sequence of arrays, the key repeated once per item, in order (audit-p3-f3a L1)
             if hasattr(a, "__array_interface__") or not isinstance(a, (list, tuple)):
