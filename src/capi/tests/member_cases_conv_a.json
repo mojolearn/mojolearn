@@ -1012,6 +1012,20 @@
        {"attribute": "range_", "as": "$rg"},
        {"attribute": "nugget_", "as": "$ng"},
        {"attribute": "variogram_model_parameters_", "expect": [{"count": 3}, {"at": [0], "same_as": "$ps.psill_"}, {"at": [1], "same_as": "$rg.range_"}, {"at": [2], "same_as": "$ng.nugget_"}]}
+     ]},
+    {"name": "p3nn2b_generator_uniform_unit", "fixture": "capi/tests/smoke_p3nn2b.h:70-106 (5962180d95) n2b_generator: Generator(seed 0).uniform(shape 4) answers 4 float32 values equal to checks/oracle_fixtures/generator/Generator.oracle uniform_unit's first 4 draws (the C's float64 bit patterns 4600860201170501632, 4606106240118947840, 4604801931028725760, 4603628914793775104 are float32 values widened; their float32 words 3ecc4fd0, 3f6169c5, 3f3c57ac, 3f1b00db: exponent and the top 23 mantissa bits, the low 29 bits zero); the next call draws stream 1: its first value differs (version 2 bits, at, differs_from + ref_at)",
+     "estimator": "Generator", "construct": [{"param": "seed", "kind": "int", "value": 0}],
+     "calls": [
+       {"method": "uniform", "as": "$u", "values": [{"key": "shape", "kind": "int", "integer": 4}],
+        "expect": [{"of": "values", "dtype": "F32", "count": 4, "bits": ["3ecc4fd0", "3f6169c5", "3f3c57ac", "3f1b00db"]}]},
+       {"method": "uniform", "values": [{"key": "shape", "kind": "int", "integer": 4}],
+        "expect": [{"of": "values", "count": 4}, {"of": "values", "at": [0], "differs_from": "$u.values", "ref_at": [0]}]}
+     ]},
+    {"name": "p3nn2b_schedules_step_lr_values", "fixture": "capi/tests/smoke_p3nn2b.h:142-166 (5962180d95) n2b_schedules: StepLR(base_lr 0.1, step_size 30, gamma 0.1).lr_values(n 31) answers 31 float32 rates, the first 0.1 and the last (step 31) 0.01, each within 1e-7 relative (version 2 at)",
+     "estimator": "StepLR", "construct": [{"param": "base_lr", "kind": "float", "value": 0.1}, {"param": "step_size", "kind": "int", "value": 30}, {"param": "gamma", "kind": "float", "value": 0.1}],
+     "calls": [
+       {"method": "lr_values", "values": [{"key": "n", "kind": "int", "integer": 31}],
+        "expect": [{"of": "values", "count": 31}, {"of": "values", "at": [30], "values": [0.01], "rtol": 1e-7}, {"of": "values", "at": [0], "values": [0.1], "rtol": 1e-7}]}
      ]}
   ]
 }
