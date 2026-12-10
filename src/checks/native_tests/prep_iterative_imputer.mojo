@@ -87,7 +87,7 @@ from checks.native_tests.testsuite_cases import check_cases, check_cases_serial,
 from checks.native_tests.bm_rest_iterimp_host import (
     HostIterRunner, PREP_ITERIMP_DIR, ii_request, ii_output, ii_transform, pos_inf, neg_inf,
 )
-from x_prep.prep_encode_imputer_run import IMP_MEAN, IMP_MEDIAN
+from core.prep_kinds import IMP_MEAN, IMP_MEDIAN  # audit layer-ens: moved from x_prep/prep_encode_imputer_run.mojo
 from x_prep.iterimp_run import (
     iterimp_fit, iterimp_prepare, iterimp_member_rounds, iterimp_member_free, IterImpFitted, IterImpMember,
     IterImpMemberFit, II_NONE, II_ASCENDING, II_DESCENDING, II_RANDOM, IterImpHeldStep, IterImpApply,

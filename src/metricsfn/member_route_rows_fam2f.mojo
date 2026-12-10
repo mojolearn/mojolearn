@@ -94,7 +94,7 @@ from x_prep.prep_member import (
 from x_prep.select_member import select_member_v2, SELECT_KIND_VARIANCE, SELECT_KIND_KBEST
 from core.env_switches import xprep_r3  # audit layer-ens: moved from x_prep/x_prep_native_owner_run.mojo
 from x_prep.prep_encode_cats_run import CAT_FIT_UNIQUE, CAT_FIT_SCAN, CAT_FIT_PACK_SORT, CAT_FIT_PACK_PRESENT
-from x_prep.prep_encode_imputer_run import IMP_MEDIAN
+from core.prep_kinds import IMP_MEDIAN  # audit layer-ens: moved from x_prep/prep_encode_imputer_run.mojo
 # the transport and the Scrublet table (x_prep/seam_prep.mojo: inlined in the single library, the prep unit's in a
 # split build)
 from x_prep.seam_prep import seam_xp_transport_host, seam_xp_transport_device, seam_scrublet_ops_publish
@@ -325,7 +325,7 @@ def fam2f_route_words(family: Int, kind: Int, mut words: List[Float64]) raises:
         _put(words, 5, Float64(FAM2F_HOST_COLUMN), family, kind)
         _put(words, 7, r3, family, kind)
     elif kind == PREP_KIND_IMPUTER:
-        # word 1 is the strategy code the schema packed (IMP_* of core/prep_encode_imputer_run.mojo)
+        # word 1 is the strategy code the schema packed (IMP_* of core/prep_kinds.mojo)
         var median = len(words) > 1 and words[1] == Float64(IMP_MEDIAN)
         _put(words, 4, 1.0 if (median and _qselect()) else 0.0, family, kind)
         _put(words, 5, stats, family, kind)

@@ -29,7 +29,8 @@ from checks.native_tests.testsuite_cases import check_cases, fixture_f32, requir
 from checks.native_tests.bm_rest_iterimp_host import HostIterRunner, PREP_ITERIMP_DIR, ii_output, pos_inf, neg_inf
 from checks.native_tests.py2mojo_host_members import host_idn_fam
 from core.env_switches import xprep_r3  # audit layer-ens: moved from x_prep/x_prep_native_owner_run.mojo
-from x_prep.prep_encode_imputer_run import ImputerFit, IMP_MEAN
+from x_prep.prep_encode_imputer_run import ImputerFit
+from core.prep_kinds import IMP_MEAN  # audit layer-ens: moved from x_prep/prep_encode_imputer_run.mojo
 from x_prep.iterimp_run import IterImpFit, iterimp_fit, II_NONE, II_ASCENDING, II_ROMAN, II_ARABIC
 
 comptime N = 400

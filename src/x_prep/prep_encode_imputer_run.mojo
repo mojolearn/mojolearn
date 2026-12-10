@@ -24,11 +24,10 @@ comptime IMP_OP_FILL = 24
 comptime IMP_OP_NAN_MASK = 60
 comptime IMP_OP_HCAT = 140
 comptime IMP_OP_IMP_STATS = 252
-# `ImputerFit.strategy`
-comptime IMP_MEAN = 0
-comptime IMP_MEDIAN = 1
-comptime IMP_MOST_FREQUENT = 2
-comptime IMP_CONSTANT = 3
+# `ImputerFit.strategy`: IMP_MEAN, IMP_MEDIAN, IMP_MOST_FREQUENT, IMP_CONSTANT live in core/prep_kinds.mojo (audit
+# layer-ens, 2026-12-10: moved unchanged, so another group's admission names them without importing this run; every
+# importer names them there)
+from core.prep_kinds import IMP_MEAN, IMP_MEDIAN, IMP_MOST_FREQUENT, IMP_CONSTANT
 
 
 @fieldwise_init

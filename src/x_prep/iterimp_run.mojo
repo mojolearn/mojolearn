@@ -81,7 +81,8 @@ from x_prep.prep_encode_prog_run import (
     EncProgram, enc_input, enc_col_stats, enc_mark_missing, enc_floats_of, enc_ii_rows)
 from x_prep.prep_encode_kbins_run import enc_seed_words
 from x_prep.prep_encode_imputer_run import (
-    ImputerFit, ImputerApply, IMP_CONSTANT, imputer_fit_stage, imputer_transform_stage, imputer_transform_stage_kept)
+    ImputerFit, ImputerApply, imputer_fit_stage, imputer_transform_stage, imputer_transform_stage_kept)
+from core.prep_kinds import IMP_CONSTANT  # audit layer-ens: moved from x_prep/prep_encode_imputer_run.mojo
 from core.normal_dist_helpers_run import truncnorm_draws
 from core.member_class_weight import member_cw_from_values, member_cw_values_refusal
 from core.member_abi import (
