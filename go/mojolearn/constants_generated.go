@@ -3,13 +3,6 @@
 //
 // The public constants of the core.
 // Regenerate with python3 tools/ops/gen_member_schema.py && python3 tools/ops/gen_adapters.py --lang go.
-//
-// NOT OFFERED IN THIS PASS (tools/ops/adapter_templates/plan.py; the manifest lists them):
-//   models.FAMILIES: Go: no constant form for its value
-//   models.PATTERNS: Go: no constant form for its value
-//   models.config.INTERFACE_DEFAULTS: Go: no constant form for its value
-//   models.config.FIXED_TODAY: Go: no constant form for its value
-//   models.safetensors.DTYPES: Go: no constant form for its value
 
 package mojolearn
 
@@ -130,8 +123,23 @@ var EnsembleNanModes = []string{"Min", "Max", "Forbidden"}
 // EnsembleOdTypes is ensemble.OD_TYPES: The overfitting detector types.
 var EnsembleOdTypes = []string{"None", "IncToDec", "Iter"}
 
+// ModelsFamilies is models.FAMILIES: model_type -> (None, tokenizer family, one-line note) of the supported Hugging Face model families (the first item, once the plan function, is None: models.plan_for plans a config).
+var ModelsFamilies = map[string]any{"llama": []any{nil, "bytelevel-bpe (Llama 3) or sentencepiece (Llama 2, refused)", "Llama 2/3, TinyLlama, SmolLM, SmolLM2 (model_type llama)"}, "smollm": []any{nil, "bytelevel-bpe", "alias of llama; SmolLM ships model_type llama"}, "mistral": []any{nil, "sentencepiece (refused) or bytelevel-bpe (v3 tekken)", "sliding_window -> window"}, "qwen2": []any{nil, "bytelevel-bpe (Qwen 2 pattern)", "qkv_bias True"}, "qwen3": []any{nil, "bytelevel-bpe (Qwen 2 pattern)", "qk_norm True"}, "gemma": []any{nil, "sentencepiece (refused)", "REFUSED: GeGLU, (1+w) norm, embedding scale"}, "gemma2": []any{nil, "sentencepiece (refused)", "REFUSED: softcapping and the rest of gemma"}, "phi3": []any{nil, "sentencepiece (refused)", "fused qkv_proj / gate_up_proj split by rows"}, "mamba": []any{nil, "bytelevel-bpe (GPT-NeoX pattern = GPT-2's)", "profile constants checked"}, "mamba2": []any{nil, "bytelevel-bpe (GPT-NeoX pattern = GPT-2's)", "profile constants checked"}}
+
+// ModelsPatterns is models.PATTERNS: Pre-tokenization pattern name -> the regex spellings that name it (the first is canonical).
+var ModelsPatterns = map[string]any{"gpt2": []any{"'(?:[sdmt]|ll|ve|re)| ?\\p{L}++| ?\\p{N}++| ?[^\\s\\p{L}\\p{N}]++|\\s++$|\\s+(?!\\S)|\\s", "'s|'t|'re|'ve|'m|'ll|'d| ?\\p{L}+| ?\\p{N}+| ?[^\\s\\p{L}\\p{N}]+|\\s+(?!\\S)|\\s+"}, "llama3": []any{"(?i:'s|'t|'re|'ve|'m|'ll|'d)|[^\\r\\n\\p{L}\\p{N}]?\\p{L}+|\\p{N}{1,3}| ?[^\\s\\p{L}\\p{N}]+[\\r\\n]*|\\s*[\\r\\n]+|\\s+(?!\\S)|\\s+"}, "qwen2": []any{"(?i:'s|'t|'re|'ve|'m|'ll|'d)|[^\\r\\n\\p{L}\\p{N}]?\\p{L}+|\\p{N}| ?[^\\s\\p{L}\\p{N}]+[\\r\\n]*|\\s*[\\r\\n]+|\\s+(?!\\S)|\\s+"}}
+
 // ModelsConfigPositionCeiling is models.config.POSITION_CEILING: The absolute-position ceiling; a longer request is refused.
 const ModelsConfigPositionCeiling = 8192
+
+// ModelsConfigInterfaceDefaults is models.config.INTERFACE_DEFAULTS: The transformer interface's defaults: a keyword is passed only when the plan's value differs from this.
+var ModelsConfigInterfaceDefaults = map[string]any{"n_kv_heads": nil, "head_dim": nil, "window": int64(0), "rope_theta": float64(10000.0), "rope_scaling": nil, "rope_dim": nil, "max_positions": int64(8192), "qkv_bias": false, "o_bias": false, "norm": "rmsnorm", "norm_eps": float64(1e-05), "norm_bias": false, "mlp": "swiglu", "mlp_bias": false, "qk_norm": false, "attn_softcap": nil}
+
+// ModelsConfigFixedToday is models.config.FIXED_TODAY: The value the transformer block fixes for an option it does not accept; an absent option is admitted only at this value.
+var ModelsConfigFixedToday = map[string]any{"rope_theta": float64(10000.0), "rope_scaling": nil, "rope_dim": nil, "max_positions": int64(8192), "qkv_bias": false, "o_bias": false, "norm": "rmsnorm", "norm_eps": float64(1e-06), "norm_bias": false, "mlp": "swiglu", "mlp_bias": false, "qk_norm": false, "attn_softcap": nil}
+
+// ModelsSafetensorsDtypes is models.safetensors.DTYPES: safetensors dtype name -> (array typestr, memoryview cast code, itemsize).
+var ModelsSafetensorsDtypes = map[string]any{"F32": []any{"<f4", "f", int64(4)}, "F16": []any{"<f2", "e", int64(2)}, "BF16": []any{"<u2", "H", int64(2)}, "I32": []any{"<i4", "i", int64(4)}, "I64": []any{"<i8", "q", int64(8)}}
 
 // ModelsSafetensorsIndexName is models.safetensors.INDEX_NAME: The file name of a sharded checkpoint's index.
 const ModelsSafetensorsIndexName = "model.safetensors.index.json"
