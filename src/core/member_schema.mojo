@@ -222,8 +222,9 @@ def schema_format(text: String, value: SchemaValue, estimator: String) -> String
 
 
 def schema_fill(text: String, repr_text: String, str_text: String, type_name: String, estimator: String) -> String:
-    """A refusal text (a generated SCHEMA_TEXT_* constant) with its placeholders filled from displays a Python
-    door already holds (Python's repr / str of the object): the door raises the schema's own text."""
+    """A refusal text (a field of the built schema, from the generated table's text pool) with its placeholders
+    filled from displays a Python door already holds (Python's repr / str of the object): the door raises the
+    schema's own text."""
     return schema_text_fill(text, repr_text, str_text, type_name, estimator)
 
 
