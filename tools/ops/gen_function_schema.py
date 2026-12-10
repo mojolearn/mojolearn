@@ -134,7 +134,10 @@ FUNCTION_KEYS = {"name", "python", "doc", "signature", "devices", "modes", "entr
                  # lane leftovers-b (parity-main G03 W8; manifest only): the estimator class Python answers, made by
                  # name from the one JSON output's fields that are its parameters (a nested value as its JSON text):
                  # models.plan_for answers a ModelPlan, as origin/main's config.py plan_for
-                 "python_class"}
+                 "python_class",
+                 # lane api-fix (via core10, its FOR orchestrator 3; manifest only): the record class Python answers
+                 # (functions/lowbit.json)
+                 "python_record_class"}
 #: lane parity-wiring: a function's "python_result" forms
 FUNCTION_PYTHON_RESULTS = ("dict", "namespace")
 #: lane wire-gen: a "result_class" object's keys, and each of its "parts" (a nested object of named fields: osqp's
@@ -2058,7 +2061,7 @@ def manifest_function(gen, f):
     if "python_pair" in f:
         out["python_pair"] = {k: list(v) for k, v in f["python_pair"].items()}  # lack-b2 W7 (lane wire-gen2)
     for key in ("python_kwargs_to", "returns_param", "python_result", "python_zip", "undefined_returns",
-                "python_kwargs_ignored", "python_dict_data", "python_bunch", "python_class"):
+                "python_kwargs_ignored", "python_dict_data", "python_bunch", "python_class", "python_record_class"):
         if key in f:
             out[key] = dict(f[key]) if isinstance(f[key], dict) else f[key]  # lane parity-wiring (manifest only)
     if "." in f["name"]:
