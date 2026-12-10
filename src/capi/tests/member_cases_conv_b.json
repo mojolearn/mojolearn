@@ -1574,6 +1574,18 @@
         "expect": [{"of": "latent", "same_as": "$before.latent"}]},
        {"digest": true, "as": "$saved_digest"},
        {"digest": true, "on": "$loaded", "expect": [{"of": "digest", "same_as": "$saved_digest.digest"}]}
+     ]},
+    {"name": "p3graph_phenograph_label_range",
+     "fixture": "capi/tests/smoke_p3graph.h:376-443 (5962180d95) p3g_phenograph / p3g_phenograph_check: PhenoGraph(k 3, min_cluster_size 1, clustering_algo 'louvain' and 'leiden') on two blobs 10 apart (x = base + 0.25 (i mod 6), y = base + 0.125 (5 i mod 6), base 0 for rows 0-5 and 10 for rows 6-11): labels_ twelve int32 labels in [-1, n_communities_) (lane conv-b, version 2 less_than; the blobs never sharing a community and graph_'s CSR items stay C)",
+     "calls": [
+       {"make": {"estimator": "PhenoGraph", "construct": [{"param": "k", "kind": "int", "value": 3}, {"param": "min_cluster_size", "kind": "int", "value": 1}, {"param": "clustering_algo", "kind": "str", "value": "louvain"}]}, "as": "$louvain"},
+       {"method": "fit", "on": "$louvain", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 2, "data": [0.0, 0.0, 0.25, 0.625, 0.5, 0.5, 0.75, 0.375, 1.0, 0.25, 1.25, 0.125, 10.0, 10.0, 10.25, 10.625, 10.5, 10.5, 10.75, 10.375, 11.0, 10.25, 11.25, 10.125]}]},
+       {"attribute": "n_communities_", "on": "$louvain", "as": "$nc_louvain"},
+       {"attribute": "labels_", "on": "$louvain", "expect": [{"count": 12, "dtype": "I32", "range": [-1, "inf"]}, {"less_than": "$nc_louvain.n_communities_"}]},
+       {"make": {"estimator": "PhenoGraph", "construct": [{"param": "k", "kind": "int", "value": 3}, {"param": "min_cluster_size", "kind": "int", "value": 1}, {"param": "clustering_algo", "kind": "str", "value": "leiden"}]}, "as": "$leiden"},
+       {"method": "fit", "on": "$leiden", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 2, "data": [0.0, 0.0, 0.25, 0.625, 0.5, 0.5, 0.75, 0.375, 1.0, 0.25, 1.25, 0.125, 10.0, 10.0, 10.25, 10.625, 10.5, 10.5, 10.75, 10.375, 11.0, 10.25, 11.25, 10.125]}]},
+       {"attribute": "n_communities_", "on": "$leiden", "as": "$nc_leiden"},
+       {"attribute": "labels_", "on": "$leiden", "expect": [{"count": 12, "dtype": "I32", "range": [-1, "inf"]}, {"less_than": "$nc_leiden.n_communities_"}]}
      ]}
   ]
 }
