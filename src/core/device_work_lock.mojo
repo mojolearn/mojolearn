@@ -184,8 +184,8 @@ def device_work_at_host() raises -> Int:
     the neural members). Here the CPU context is device 0 of the table: the member's calls hold device 0's record as on
     a GPU column (re-entrant, lent to its host splits' tasks), so calls of these families serialise on the CPU context
     as they do on one GPU; every other CPU-column family still takes nothing. One named-slot lookup, once per state."""
-    var slot = _DEVICE_WORK.get_or_create_ptr()
-    return Int(slot[].words.unsafe_ptr())
+    # lane fix-locks audit: the table's address is `device_work_at`'s for any accelerator vendor (one body, not a copy)
+    return device_work_at(1)
 
 
 #: THE ROOT-0 WORK ADDRESS (lane final-core, lock-fix2 item 2(b)): bit 1 of a work address (the table is 8-byte
