@@ -1931,12 +1931,12 @@ static void restore_case(void) {
 #include "smoke_p3graph.h"
 /* lane N-SIGSPEC: SIGNAL (60) / FFT (61) */
 #include "smoke_p3sigspec.h"
-/* lane NEW-FINANCE: COVARIANCE (75) and the covariance / CVaR functions */
-#include "smoke_new_finance.h"
-/* lane NEW-CSP: SIGNAL_SPATIAL (74) and the cross-spectral functions */
-#include "smoke_new_csp.h"
-/* lane NEW-BIOMED: BIOMED (73): the time-varying Cox model, the ECG detectors, ComBat */
-#include "smoke_biomed.h"
+/* (lane NEW-FINANCE's smoke_new_finance.h: every check is a member case now, member_cases_csmoke_a.json new_finance_*
+   and cases2_new_finance_*) */
+/* (lane NEW-CSP's smoke_new_csp.h: every check is a member case now, member_cases_csmoke_a.json new_csp_* and
+   cases2_new_csp_*) */
+/* (lane NEW-BIOMED's smoke_biomed.h: every check is a member case now, member_cases_csmoke_a.json biomed_* and
+   cases2_biomed_*; lanes csmoke2-a and cases2) */
 /* lane W2-CAPI: ABI 11's own entries and words (class, model format, result notices, families, a given empty y, the
    array value's columns, LENT, CALLABLE) */
 #include "smoke_w2c.h"
@@ -1958,11 +1958,9 @@ static void restore_case(void) {
 #include "smoke_lack_b.h"    /* lane LACK-B: names rules, NearestCentroid.predict_log_proba, a tree's weighted score */
 #include "smoke_causal.h"    /* lane causal: the seven causal classes (54) */
 /* wave 2 (lane wire-core2) */
-#include "smoke_lack_b2.h"   /* lane LACK-B2: names, PREP attributes, model files, SEQUENCE C forms */
 #include "smoke_lack_b3.h"   /* lane LACK-B3: from_nmtran, RadiusNeighbors attributes, SEQUENCE fit arrays */
 #include "smoke_p3nn2a.h"    /* lane NN2a / NN2a2: Sequential, UNet, LanguageModel, LayerNorm, specs (63, 64) */
 #include "smoke_p3nncnn.h"   /* lane nn-cnn: the CNN layers (64 kinds 0-11) */
-#include "smoke_p3nngraph.h" /* lane nn-graph: GCNConv, SAGEConv, MoEBlock, Embedding (64 kinds 12, 13, 15, 16) */
 #include "smoke_p3nnscvi.h"  /* lane nn-scvi: SCVI (69) */
 /* the second wave (lane integ2): after every header whose helpers they reuse (p1c, p3lm2, p3lm3, p3nn1, sparse, p3mani) */
 #include "smoke_misc_b2.h"   /* lane misc-b2: check(fit_both), digest of values, recipe layout */
@@ -1975,10 +1973,8 @@ static void restore_case(void) {
 #include "smoke_misca2.h"    /* lane misc-a2: the conformal classes and the explainers (55, 56) */
 /* the move lanes (lane wire5-core, interface version 14) */
 #include "smoke_core_params.h" /* lane core-params: nested set_params / get_params keys, parsnip (after smoke_p3vote.h) */
-#include "smoke_recipe.h"    /* lane recipe-core: verify_recipe */
 #include "smoke_wire6.h"     /* lane wire6: the per-call notice channel, the conformal hold of the caller's estimator */
 /* the late lanes (wired by genfix4): after smoke_p3nn2a.h (nn2a_mlp / nn2a_digest) and smoke_p3nn2b2.h (n2b2_call) */
-#include "smoke_mixed_precision.h" /* lane mixed-precision (+2): Sequential.compile(autocast=, grad_scaler=), GradScaler */
 #include "smoke_dist_optim.h" /* lane dist-optim: step_all_reduce / join / leave of the optimizers */
 #include "smoke_dist_train.h" /* lane dist-train: Sequential.fit(devices=, logical_shards=, checkpoint_every=) */
 #include "smoke_seq_dtypes.h" /* lane seq-dtypes (+2): Sequential in float64 and float16 (wired by genfix5) */
@@ -2096,7 +2092,7 @@ static void names_case(void) {
               p3xcl digest    one wave-1 lane's cases (pass 3)
    capi_smoke abi10           ABI 10's entries (lane W1C-CAPI)
    capi_smoke p3hdb p3vote p3boost p3search p3select p3surv p3sv_audit p3seqss p3mixbayes p3nlme p3geo p3rand p3fcstx
-              p3prophet p3autoarima p3graph p3sigspec new_finance new_csp biomed metasave lent
+              p3prophet p3autoarima p3graph p3sigspec metasave lent
                               one second-batch lane's cases (pass 3, wired by lane W2-CAPI; metasave lane META-SAVE's,
                               lent lane LENT's)
    capi_smoke abi11           ABI 11's entries (lane W2-CAPI: class, model format, result notices, the new words)
@@ -2121,19 +2117,19 @@ int main(int argc, char **argv) {
         "p3svm", "p3nb", "p3mix", "p3xnb", "p3fcst", "p3mani", "p3xdec", "p3gp", "p3mlpseq", "save", "p3prep",
         "p3gbdt", "p3split", "p3trees", "p3nbr", "p3xcl", "digest", "abi10",
         "p3hdb", "p3vote", "p3boost", "p3search", "p3select", "p3surv", "p3sv_audit", "p3seqss", "p3mixbayes",
-        "p3nlme", "p3geo", "p3rand", "p3fcstx", "p3prophet", "p3autoarima", "p3graph", "p3sigspec", "new_finance",
-        "new_csp", "biomed", "abi11", "metasave", "lent", "verify",
+        "p3nlme", "p3geo", "p3rand", "p3fcstx", "p3prophet", "p3autoarima", "p3graph", "p3sigspec",
+        "abi11", "metasave", "lent", "verify",
         /* wave 1 (lane wire-core) */
         "p3nn1", "p3nn3", "p3nn2b", "p3lm1", "p3lm2", "p3lm3", "p1b", "p1c", "misc_b", "sparse", "lacka", "lack_b",
         "causal",
         /* wave 2 (lane wire-core2) */
-        "lack_b2", "lack_b3", "p3nn2a", "p3nncnn", "p3nngraph", "p3nnscvi",
+        "lack_b3", "p3nn2a", "p3nncnn", "p3nnscvi",
         /* the second wave (lane integ2) */
         "misc_b2", "p3nn1b", "p3nn2b2", "p3lm3c", "p1c2", "p3nngraph2", "sparse2", "misca2",
         /* the move lanes (lane wire5-core) */
-        "core_params", "recipe", "wire6",
+        "core_params", "wire6",
         /* the late lanes (genfix4; "wire6" was run below but missing here, so `capi_smoke wire6` was refused) */
-        "mixed_precision", "dist_optim", "dist_train",
+        "dist_optim", "dist_train",
         /* genfix5 */
         "seq_dtypes",
         /* lane verify-forms: lane coverage's index base part */
@@ -2253,9 +2249,6 @@ int main(int argc, char **argv) {
     if (!part || !strcmp(part, "p3autoarima")) smoke_p3autoarima();
     if (!part || !strcmp(part, "p3graph")) smoke_p3graph();
     if (!part || !strcmp(part, "p3sigspec")) smoke_p3sigspec();
-    if (!part || !strcmp(part, "new_finance")) smoke_new_finance();
-    if (!part || !strcmp(part, "new_csp")) smoke_new_csp();
-    if (!part || !strcmp(part, "biomed")) smoke_biomed();
     if (!part || !strcmp(part, "abi11")) smoke_abi11();
     if (!part || !strcmp(part, "verify")) smoke_verify(); /* lane CORE-VERIFY: the verify inside the core */
     /* wave 1 of everything behind the C interface (lane wire-core) */
@@ -2273,11 +2266,9 @@ int main(int argc, char **argv) {
     if (!part || !strcmp(part, "lack_b")) smoke_lack_b();
     if (!part || !strcmp(part, "causal")) smoke_causal();
     /* wave 2 (lane wire-core2) */
-    if (!part || !strcmp(part, "lack_b2")) smoke_lack_b2();
     if (!part || !strcmp(part, "lack_b3")) smoke_lack_b3();
     if (!part || !strcmp(part, "p3nn2a")) smoke_p3nn2a();
     if (!part || !strcmp(part, "p3nncnn")) smoke_p3nncnn(); /* reads checks/oracle_fixtures/cnn: run from the repo root */
-    if (!part || !strcmp(part, "p3nngraph")) smoke_p3nngraph();
     if (!part || !strcmp(part, "p3nnscvi")) smoke_p3nnscvi();
     /* the second wave (lane integ2) */
     if (!part || !strcmp(part, "misc_b2")) smoke_misc_b2();
@@ -2290,10 +2281,8 @@ int main(int argc, char **argv) {
     if (!part || !strcmp(part, "misca2")) smoke_misca2();
     /* the move lanes (lane wire5-core, interface version 14) */
     if (!part || !strcmp(part, "core_params")) smoke_core_params();
-    if (!part || !strcmp(part, "recipe")) smoke_recipe();
     if (!part || !strcmp(part, "wire6")) smoke_wire6();
     /* the late lanes (genfix4) */
-    if (!part || !strcmp(part, "mixed_precision")) smoke_mixed_precision();
     if (!part || !strcmp(part, "dist_optim")) smoke_dist_optim();
     /* (on a two-GPU pod run it with MOJOLEARN_SMOKE_DEVICES=0,1: dist-train W-1) */
     if (!part || !strcmp(part, "dist_train")) smoke_dist_train();

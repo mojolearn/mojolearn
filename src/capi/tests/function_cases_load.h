@@ -262,6 +262,10 @@ static int fcl_case(const cr_record *r, const char *function, int64_t ic, mojole
         double *tols = (double *)cr_alloc((size_t)n, sizeof(double));
         const char **etexts = (const char **)cr_alloc((size_t)n, sizeof(char *));
         int64_t *edtypes = (int64_t *)cr_alloc((size_t)n, sizeof(int64_t));
+        /* lane cases2: an expectation's `contains` (a substring of a TEXT field; gen_function_schema.py
+           CASE_EXPECT_KEYS, thin7-core) */
+        const char **econtains = (const char **)cr_alloc((size_t)n, sizeof(char *));
+        int64_t contains = 0;
         for (int64_t j = 0; j < n; j++) {
             int64_t x = cr_at(r, expect, j), vals = cr_get(r, x, "values"), i = 0;
             double *d = (double *)cr_alloc((size_t)cr_len(r, vals), sizeof(double));
@@ -279,6 +283,8 @@ static int fcl_case(const cr_record *r, const char *function, int64_t ic, mojole
                 if (edtypes[j] < 0) return -1;
             }
             texts += cr_get(r, x, "text") >= 0 || dt >= 0;
+            econtains[j] = cr_str(r, cr_get(r, x, "contains"));
+            contains += econtains[j] != NULL;
         }
         k->expect_names = names;
         k->expect_values = values;
@@ -287,7 +293,12 @@ static int fcl_case(const cr_record *r, const char *function, int64_t ic, mojole
         if (texts) {
             k->etexts = etexts;
             k->edtypes = edtypes;
+        } else {
+            free(etexts);
+            free(edtypes);
         }
+        if (contains) k->econtains = econtains;
+        else free(econtains);
     }
     k->refusal = cr_str(r, cr_get(r, ic, "refusal"));
     k->column = fcl_column(cr_str(r, cr_get(r, ic, "column")));

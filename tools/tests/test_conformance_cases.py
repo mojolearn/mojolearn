@@ -199,3 +199,146 @@ def test_records_survive_a_deep_copy_of_their_input():
     before = copy.deepcopy(raw)
     _records(raw)
     assert raw == before
+
+
+# ---- version 2 (lane cases2; docs/plans/CONFORMANCE_MEMBER_CASES.md section 8) ------------------------------------
+
+V2_MANIFEST = copy.deepcopy(MANIFEST)
+V2_MANIFEST["estimators"] += [
+    {"name": "Meta", "params": [{"name": "estimator"}, {"name": "estimators"}, {"name": "weights"},
+                                {"name": "options"}, {"name": "cats"}],
+     "methods": [{"name": "fit", "op": "FIT", "inputs": [{"name": "X"}, {"name": "y"}]},
+                 {"name": "partial_fit", "op": "PARTIAL_FIT", "inputs": [{"name": "X"}, {"name": "classes"}]},
+                 {"name": "split", "op": "TRANSFORM", "inputs": [{"name": "X"}],
+                  "outputs": [{"name": "train"}, {"name": "test"}]},
+                 {"name": "spawn", "op": "PREDICT", "outputs": [{"name": "child"}]}],
+     "attributes": [{"name": "kernel_"}]},
+    {"name": "Meta.load", "constructs": "Meta", "params": [{"name": "path"}], "methods": [], "attributes": []}]
+V2_MANIFEST["functions"] = [{"path": "metrics.r2_score", "params": [{"name": "multioutput"}, {"name": "device"}],
+                             "signature": [{"name": "y_true"}, {"name": "y_pred"}, {"name": "device"}],
+                             "arrays": [{"name": "y_true"}, {"name": "y_pred"}], "outputs": [{"name": "score"}]}]
+
+
+def _v2(case):
+    return cc.member_records([("lane", {"source": "a test", "cases": [case]})], V2_MANIFEST)[0]
+
+
+def test_a_version_one_case_names_no_words():
+    assert _records(_case())[0]["words"] == []
+
+
+def test_construct_refs_dict_vector_and_lists():
+    case = {"name": "c", "fixture": "f", "estimator": "Meta",
+            "construct": [{"param": "weights", "kind": "array", "value": [1, 2, 3]},
+                          {"param": "cats", "kind": "integers", "value": [0, 2]},
+                          {"param": "options", "kind": "dict", "value": {"tol": 1e-3, "method": "lbfgs", "disp": True}}],
+            "calls": [{"make": {"estimator": "Reg"}, "as": "$r"},
+                      {"make": {"estimator": "Meta", "construct": [{"param": "estimator", "ref": "$r"},
+                                                                   {"param": "estimators", "refs": ["$r", "drop"],
+                                                                    "names": ["a", "b"]}]}, "as": "$m"}]}
+    rec = _v2(case)
+    weights, cats, options = rec["construct"]
+    assert weights == {"param": "weights", "kind": "array", "value": [1, 2, 3], "cols": 0}
+    assert cats["kind"] == "integers" and cats["value"] == [0, 2]
+    assert options["dict_keys"] == ["tol", "method", "disp"] and options["dict_texts"] == ["", "lbfgs", ""]
+    assert options["dict_numbers"] == [1e-3, "nan", 1.0] and options["numeric_keys"] is False
+    one, many = rec["calls"][1]["construct"]
+    assert one["kind"] == "estimator" and one["ref"] == "$r"
+    assert many["kind"] == "estimators" and many["refs"] == ["$r", "drop"] and many["names"] == ["a", "b"]
+    assert {"ref", "refs", "dict", "vector", "construct_lists"} <= set(rec["words"])
+
+
+def test_bits_fill_reshape_and_input_keywords():
+    case = {"name": "c", "fixture": "f", "estimator": "Meta",
+            "calls": [{"method": "partial_fit",
+                       "values": [{"key": "classes", "kind": "array", "tuple": [0, 1, 2]}],
+                       "arrays": [{"key": "X", "dtype": "F32", "shape": [3, 2], "bits": ["3f800000"] * 6}]},
+                      {"method": "split", "arrays": [{"key": "X", "dtype": "F64", "shape": [5000, 2],
+                                                      "fill": {"rule": "lcg", "seed": 7, "lo": -1.0, "hi": 1.0}}],
+                       "as": "$s", "expect": [{"of": "0.0", "count": 3}, {"of": "1.1", "distinct": True}]}]}
+    rec = _v2(case)
+    fit, split = rec["calls"]
+    assert fit["values"][0]["kind"] == "array" and fit["values"][0]["integer"] == 3 and fit["values"][0]["cols"] == 0
+    assert fit["arrays"][0]["bits"] == ["3f800000"] * 6 and fit["arrays"][0]["data"] == []
+    fill = split["arrays"][0]["fill"]
+    assert fill["rule"] == "lcg" and fill["seed"] == 7 and set(fill) == set(cc.FILL_KEYS)
+    assert {"array_value", "bits", "fill", "count", "distinct"} <= set(rec["words"])
+
+
+def test_function_call_states_result_and_relations():
+    case = {"name": "c", "fixture": "f", "estimator": "Meta",
+            "calls": [{"method": "spawn", "as": "$p", "states": [{"of": "child", "as": "$child"}]},
+                      {"attribute": "kernel_", "on": "$child", "as": "$k"},
+                      {"result": "kernel_", "states": [{"of": "kernel_", "as": "$kk"}]},
+                      {"function": "metrics.r2_score",
+                       "values": [{"key": "device", "kind": "str", "text": "tpu"}],
+                       "arrays": [{"key": "y_true", "ref": "$k.kernel_"}, {"key": "y_pred", "ref": "$k.kernel_",
+                                                                           "shape": [4]}],
+                       "as": "$r", "expect": [{"of": "score", "values": [1.0]},
+                                              {"of": "nothing", "absent": True},
+                                              {"of": "score", "same_as": "$k.kernel_", "ref_apply": "sum",
+                                               "ref_scale": 2.0, "tolerance": 1e-6},
+                                              {"of": "score", "at": [0], "less_than": "$k.kernel_", "ref_at": [-1]}]},
+                      {"training_digest": True, "as": "$t"},
+                      {"get_param": "estimator", "expect": [{"of": "kind", "values": [8]}]}]}
+    rec = _v2(case)
+    spawn, attr, result, fn, digest, param = rec["calls"]
+    assert spawn["states"] == [{"of": "child", "at": 0, "as": "$child"}]
+    assert attr["on"] == "$child" and result["op"] == "result" and fn["op"] == "function"
+    assert [a["to"] for a in fn["arrays"]] == ["block", "block"] and fn["arrays"][1]["shape"] == [4]
+    assert fn["expect"][1] == {"of": "nothing", "column": "any", "tolerance": 0.0, "rtol": 0.0, "abs": False,
+                               "absent": True}
+    assert fn["expect"][2]["ref_apply"] == "sum" and fn["expect"][3]["ref_at"] == [-1]
+    assert {"function", "states", "result", "training_digest", "get_param", "absent", "ref_apply", "ref_scale",
+            "less_than", "at", "ref_at", "reshape"} <= set(rec["words"])
+
+
+def test_make_of_a_named_constructor_takes_its_class_and_make_only():
+    case = {"name": "c", "fixture": "f", "estimator": "Reg",
+            "calls": [{"make": {"estimator": "Meta.load", "construct": [{"param": "path", "kind": "str",
+                                                                         "value": "{case_dir}/m"}]}, "as": "$m"},
+                      {"attribute": "kernel_", "on": "$m"}]}
+    assert "ctor" in _v2(case)["words"]
+    only = _v2({"name": "c", "fixture": "f", "estimator": "Reg"})
+    assert only["calls"] == [] and only["words"] == ["make_only"]
+
+
+def test_refusal_or_served_and_contains_all_and_hex_files():
+    case = _case(files=[{"name": "b.bin", "hex": "00FF"}],
+                 calls=[{"method": "predict", "arrays": [X], "as": "$p",
+                         "refusal": {"contains": ["a", "b"], "or_served": True},
+                         "expect": [{"finite": True}]},
+                        {"method": "predict", "arrays": [dict(X, key="Z")], "refusal": {"any": True}}])
+    rec = _v2(case)
+    assert rec["files"] == [{"name": "b.bin", "text": "", "hex": "00ff"}]
+    assert rec["calls"][0]["refusal"] == [{"match": "contains", "text": "a", "column": "any", "also": ["b"],
+                                           "or_served": True}]
+    assert rec["calls"][1]["arrays"][0]["to"] == "block"  # undeclared, admitted in a refused call
+    assert {"or_served", "contains_all", "hex"} <= set(rec["words"])
+
+
+@pytest.mark.parametrize("call, words", [
+    ({"method": "predict", "arrays": [{"key": "X", "dtype": "F32", "shape": [2, 2], "bits": ["3f80"] * 4}]},
+     "8 digits"),
+    ({"method": "predict", "arrays": [{"key": "X", "dtype": "F32", "shape": [2, 2], "fill": {"rule": "sin"}}]},
+     "fill is"),
+    ({"method": "predict", "arrays": [X], "expect": [{"at": [0], "row": 1, "values": [1]}]}, "not given with"),
+    ({"method": "predict", "arrays": [X], "expect": [{"apply": "cube", "values": [1]}]}, "apply is one of"),
+    ({"method": "predict", "arrays": [X], "as": "$q", "expect": [{"ref_at": [0], "values": [1]}]}, "ONE relation"),
+    ({"method": "predict", "arrays": [X], "expect": [{"of": "y", "absent": True, "finite": True}]}, "alone"),
+    ({"method": "predict", "arrays": [X], "expect": [{"bits": ["3f800000"], "apply": "sum"}]}, "no apply"),
+    ({"function": "nope.nothing"}, "not in the manifest's functions"),
+    ({"function": "metrics.r2_score", "values": [{"key": "bogus", "kind": "int", "integer": 1}]}, "not a keyword"),
+    ({"method": "predict", "arrays": [X], "states": [{"of": "y"}]}, "as"),
+])
+def test_version_two_generator_errors(call, words):
+    with pytest.raises(cc.MemberCaseError) as err:
+        _v2(_case(calls=[call]))
+    assert words in str(err.value)
+
+
+def test_the_repository_case_files_pass_the_manifest():
+    docs = cc.member_case_files(cc.TESTS_DIR)
+    manifest = json.loads(cc.MANIFEST.read_text(encoding="utf-8"))
+    records = cc.member_records(docs, manifest)
+    assert all(set(r["words"]) <= set(cc.V2_WORDS) for r in records)
