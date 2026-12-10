@@ -911,28 +911,9 @@ def _descriptor(found):
     return held
 
 
-def _device_of(obj):
-    """The device an array with no host buffer lives on, as words for a refusal ("CUDA (__cuda_array_interface__)",
-    "DLPack device type 2"), else None. Read only for an object that has neither __array_interface__ nor a buffer, and
-    only when its class IS one of the declared array libraries' own classes (`_library_of`: CuPy's ndarray, a PyTorch
-    tensor, a JAX array; exact type identity, never a module string): their CUDA interface is an attribute and their
-    `__dlpack_device__` is library code (their `__dlpack__`, which would hand over the pointer, is never called). An
-    object of any other type is never asked (lane owed-py, audit fix-py: a caller's `__dlpack_device__` /
-    `__cuda_array_interface__` property ran here): `_laid_out` refuses it in words naming the native alternatives.
-    (audit owed-py: the device libraries' classes and a framework adapter's registered class, `_device_framework`, the
-    one admission `_on_device` and `_device_array` use too)"""
-    if _device_framework(type(obj)) is None:
-        return None
-    if hasattr(obj, "__cuda_array_interface__"):
-        return "CUDA, __cuda_array_interface__"
-    probe = getattr(type(obj), "__dlpack_device__", None)
-    if probe is None:
-        return None
-    try:
-        kind = int(probe(obj)[0])
-    except Exception:  # noqa: BLE001 (an exporter whose device cannot be read is no device array here)
-        return None
-    return None if kind == 1 else "DLPack device type %d" % kind  # (kDLCPU 1 is host memory)
+# (Deleted, lane interchange: `_device_of`, the device probe of a refusal (`__cuda_array_interface__`,
+# `__dlpack_device__`). An admitted library's array goes through its DLPack export, described by the core, which
+# refuses a device array in words where host arrays are read: `_dlpack_in`.)
 
 
 def _strided_in(obj, arg):
