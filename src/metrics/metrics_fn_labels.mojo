@@ -32,6 +32,9 @@ vector (classes long) and one parallel row pass per vector. Nothing per row is s
 from std.memory import bitcast, unsafe_memcpy
 from core.member_abi import MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64
 from core.member_labels import MemberLabels, member_labels_encode, MEMBER_LABELS_TEXT
+from core.label_storage_impl import LABELS_CONTINUOUS_WORDS  # lane owed-core: a continuous side is caught by its text
+from core.label_storage_impl import label_float_target_refusal, LABELS_FLOAT_NONFINITE  # owed-core audit: NaN after
+from core.admitted_refusals import admitted_finite_wording  # a fraction (the encoder's non-finite words)
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 from metrics.metrics_reg_run import reg_check_weights
@@ -250,14 +253,20 @@ def fn_float_key(v: Float64) -> Int64:
     return b if b >= 0 else b ^ Int64(0x7FFFFFFFFFFFFFFF)
 
 
-def fn_lab_number(address: Int, dtype: Int, n: Int, name: String) raises -> FnLab:
+def fn_lab_number(address: Int, dtype: Int, n: Int, name: String, mut continuous: Bool) raises -> FnLab:
     """A label vector of NUMBERS for a metric that serves float labels (accuracy_score; lane fix-round2: scikit-learn
     takes float labels there, the doors' `mx_list_labels` refused them): `n` labels of MEMBER dtype float32, float64,
     int32 or int64 encoded by THE core encoder (core/member_labels.mojo `member_labels_encode`, the classifiers' rule:
-    NaN / infinity, then a non-integral label refused in its words, as scikit-learn's `type_of_target` refuses a
-    continuous target), the classes as their float order keys (`fn_float_key`: an int label is its float64 value, as
-    NumPy compares an int array with a float one), so the two sides' union is the float union. TEXT goes to `fn_lab`.
-    Once per vector per call: the encoder pass (the doors' own cost) and one key per class."""
+    NaN / infinity refused in its words), the classes as their float order keys (`fn_float_key`: an int label is its
+    float64 value, as NumPy compares an int array with a float one), so the two sides' union is the float union. TEXT
+    goes to `fn_lab`. Once per vector per call: the encoder pass (the doors' own cost) and one key per class.
+    A NON-INTEGRAL float side (lane owed-core, 2026-12-10; fix-round2-AUDIT doubt): scikit-learn's `type_of_target`
+    calls it "continuous" and `_check_targets` refuses the PAIR in its own words, which name both sides' types
+    (`fn_refuse_target_types`); the encoder's classifier words ("Unknown label type: continuous. Maybe you are trying
+    to fit a classifier ...") were the wrong refusal for a metric. Such a side sets `continuous` and answers no classes
+    and no codes (its `n` only, for the length rule): the encoder's own check finds it (no second pass), and its
+    refusal is caught by its one-source text (core/label_storage_impl.mojo LABELS_CONTINUOUS_WORDS)."""
+    continuous = False
     if n < 1:
         raise Error("ValueError: " + name + " must contain at least one label")
     if dtype == MEMBER_LABELS_TEXT:
@@ -265,14 +274,48 @@ def fn_lab_number(address: Int, dtype: Int, n: Int, name: String) raises -> FnLa
     if dtype != MEMBER_F32 and dtype != MEMBER_F64 and dtype != MEMBER_I32 and dtype != MEMBER_I64:
         raise Error("TypeError: " + name + " of dtype code " + String(dtype) + " is not accepted (float32, float64, "
             + "int32, int64 and TEXT labels are)")
-    var codes = List[Int32]()
-    var labels = member_labels_encode(MemberMatrix(address, n, 1, dtype), name, codes)
-    var c = FnClasses(False)
-    var floats = labels.dtype == MEMBER_F64
-    for i in range(labels.count()):  # small-loop(the distinct classes)
-        var v = bitcast[DType.float64](labels.words[i]) if floats else Float64(bitcast[DType.int64](labels.words[i]))
-        c.append_int(fn_float_key(v))
-    return FnLab(c^, codes^, n)
+    try:
+        var codes = List[Int32]()
+        var labels = member_labels_encode(MemberMatrix(address, n, 1, dtype), name, codes)
+        var c = FnClasses(False)
+        var floats = labels.dtype == MEMBER_F64
+        for i in range(labels.count()):  # small-loop(the distinct classes)
+            var v = bitcast[DType.float64](labels.words[i]) if floats else Float64(bitcast[DType.int64](labels.words[i]))
+            c.append_int(fn_float_key(v))
+        return FnLab(c^, codes^, n)
+    except error:
+        if String(error) != String(LABELS_CONTINUOUS_WORDS):
+            raise error^
+    # owed-core audit: the encoder stops at the FIRST refused label, so [0.5, NaN] reached here as continuous; scikit-
+    # learn's `type_of_target` runs `_assert_all_finite` on any non-integral float side, so a NaN / infinity ANYWHERE
+    # is refused before a type is named. One finite pass, on this refusal path only, in the encoder's own words.
+    var shape: List[Int] = [n]
+    var strides: List[Int] = [8 if dtype == MEMBER_F64 else 4]
+    if label_float_target_refusal(address, dtype == MEMBER_F64, shape, strides, integral=False) == LABELS_FLOAT_NONFINITE:
+        raise Error("ValueError: " + admitted_finite_wording(name, "y"))
+    continuous = True
+    return FnLab(FnClasses(False), List[Int32](), n)
+
+
+def fn_target_type(lab: FnLab, continuous: Bool) -> String:
+    """scikit-learn's `type_of_target` name of one 1-D label side (lane owed-core): "continuous" for non-integral
+    floats (`fn_lab_number`'s `continuous`), else "binary" for at most two distinct values, "multiclass" above."""
+    if continuous:
+        return String("continuous")
+    return String("binary") if lab.classes.count() <= 2 else String("multiclass")
+
+
+def fn_refuse_target_types(true: FnLab, t_continuous: Bool, pred: FnLab, p_continuous: Bool) raises:
+    """scikit-learn's `_check_targets` on two 1-D sides (lane owed-core, 2026-12-10), in its words: both continuous ->
+    "continuous is not supported"; one continuous -> "Classification metrics can't handle a mix of <true> and <pred>
+    targets" (binary and multiclass together are multiclass, served). Called after the length rule, as scikit-learn's
+    `check_consistent_length` runs first. Two compares on the served path; the names are built only to refuse."""
+    if not t_continuous and not p_continuous:
+        return
+    if t_continuous and p_continuous:
+        raise Error("ValueError: continuous is not supported")
+    raise Error("ValueError: Classification metrics can't handle a mix of " + fn_target_type(true, t_continuous)
+                + " and " + fn_target_type(pred, p_continuous) + " targets")
 
 
 def fn_refuse_multilabel(cols: Int, name: String, caller: String) raises:

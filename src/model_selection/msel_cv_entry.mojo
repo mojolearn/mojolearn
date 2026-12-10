@@ -672,9 +672,9 @@ def _kept_estimators(handle: Int) raises -> List[Int64]:
         raise Error("RuntimeError: mojolearn: the carrier search does not match its estimator")
     var states = meta_state_kept_units(entry[].state)
     var plan = meta_state_base_plan(entry[].state)
-    var labels = List[MemberLabels]()
-    if len(record.labels) > 0:
-        labels.append(record.labels[0].copy())
+    # owed-core audit: every output's classes of a carrier fitted on a 2-D y (the clone keeps them all, as
+    # best_estimator_'s does); a one-output fit's one table as before. Once per read, outside the units' loop
+    var labels = record.labels.copy()
     var out = List[Int64](capacity=len(states))
     for u in range(len(states)):  # driver-loop: over the kept unit states (one clone each)
         if states[u] == 0:
