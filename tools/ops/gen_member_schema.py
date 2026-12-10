@@ -6373,6 +6373,12 @@ def manifest_method(m):
         output = {"form": {"scalar": "scalar", "data": "result", "state": "result"}.get(kind, "rows"),
                   "dtype": first.get("dtype", "I64"),
                   "shape": first.get("shape")}
+        if (m["op"] == "SCORE" and len(m["outputs"]) == 1 and kind == "data" and first.get("rank") == 0
+                and first.get("dtype") in ("I64", "I32")):
+            # lane core-audit3 (core12 last-g3 6): a SCORE whose one answer is a rank-0 integer field (a grid's
+            # __len__) is ONE number in every language: the scalar form every template reads as a count, with the
+            # exact int64 RESULT field named for a language that reads it by name (call_named)
+            output = {"form": "scalar", "dtype": first["dtype"], "shape": None, "field": first["name"]}
     elif m["output"] == "self":
         output = {"form": "self", "dtype": None, "shape": None}
     else:

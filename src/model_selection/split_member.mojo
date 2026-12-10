@@ -50,7 +50,8 @@ SPLIT_KIND_GRID 20, SPLIT_KIND_SAMPLER 21, SPLIT_KIND_PERMUTATION 22, SPLIT_KIND
              layout of mojolearn_estimator_folds), a grid's __iter__ and (query 0) __getitem__ (FAMILY+4 dict,
              FAMILY+5 choices: candidates x grid entries, -1 for an entry of another dict)
   SCORE      get_n_splits (RESULT: export block FAMILY+6, one int64 `n_splits`, exact to 2**63 - 1; call.value
-             holds its double too), a grid's __len__ (call.value)
+             holds its double too), a grid's __len__ (lane core-audit3: the same block, the rank-0 int64 field
+             `len`; call.value holds its double too)
   EXPORT     those blocks and MEMBER_BLOCK_NOTICES (StratifiedKFold's least-populated-class warning, the sampler's
              small-space warning: read with mojolearn_estimator_notice after the call)
 x is read for its row count only; y (float32, float64, int32, int64, or TEXT: NUL-ended UTF-8 labels coded by
@@ -1502,7 +1503,12 @@ def _split_member(operation: Int, address: Int) raises -> Int:
         slot[].n_splits = one^  # the RESULT field `n_splits` (exact int64)
         call[].value = Float64(count)
     elif operation == MEMBER_OP_SCORE and _is_grid(kind):
-        call[].value = _grid_len(slot, call)
+        # lane core-audit3 (core12 last-g3 6): __len__ answers ONE int64 as get_n_splits does (the RESULT field `len`,
+        # export block FAMILY+6, core/schema/split.json), so no language reads a count from a double or an array
+        var length = _grid_len(slot, call)
+        var one: List[Int64] = [Int64(Int(length))]
+        slot[].n_splits = one^
+        call[].value = length
     else:
         member_unsupported(split_kind_name(kind), operation)
     return 0

@@ -597,7 +597,8 @@
         {"name": "param_grid", "type": "param_grid", "required": true, "default": null, "stage": "construct", "value": "dict|list", "doc": "Each dict's keys and their candidate values, given entry by entry through mojolearn_estimator_grid (dict index, key, values).", "note": "The candidates' VALUES stay with the caller: a candidate is answered as the position of its value in each entry's list (`__iter__`, `__getitem__`), the expansion of bindings/msel_parameter_grid_door.mojo (keys sorted within a dict, the dicts in list order, the rightmost key fastest: model_selection/msel_parameter_grid_run.mojo)."}
       ],
       "methods": [
-        {"name": "__len__", "op": "SCORE", "inputs": [], "output": "F64"},
+        {"name": "__len__", "op": "SCORE", "inputs": [],
+         "outputs": [{"name": "len", "kind": "data", "dtype": "I64", "block": "FAMILY+6", "rank": 0, "doc": "The number of candidates, one exact int64 (rank 0: one number in every language)."}]},
         {"name": "__iter__", "op": "TRANSFORM", "inputs": [],
          "outputs": [
            {"name": "dict", "kind": "data", "dtype": "I64", "block": "FAMILY+4", "doc": "The dict index of each candidate, in iteration order."},
@@ -631,7 +632,8 @@
         {"name": "random_state", "type": "union", "default": null, "pack": {"split32": 4}, "forms": [{"accept": "none", "words": {"6": 1}}, {"accept": "int"}, {"accept": "bool", "words": {"7": 1}}, {"accept": "float", "words": {"7": 1}}, {"accept": "text", "words": {"7": 1}}], "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "int|None", "doc": "Seed for the sampling; None draws a new seed at each call, so pass an int for a reproducible sample.", "note": "Stored as given; iteration refuses it in `_search_seed`'s words (bindings/msel_candidates_door.mojo:74-79), a negative int in `msel_seed_refusal`'s."}
       ],
       "methods": [
-        {"name": "__len__", "op": "SCORE", "inputs": [], "output": "F64"},
+        {"name": "__len__", "op": "SCORE", "inputs": [],
+         "outputs": [{"name": "len", "kind": "data", "dtype": "I64", "block": "FAMILY+6", "rank": 0, "doc": "The number of candidates, one exact int64 (rank 0: one number in every language)."}]},
         {"name": "__iter__", "op": "TRANSFORM", "inputs": [],
          "outputs": [
            {"name": "dict", "kind": "data", "dtype": "I64", "block": "FAMILY+4", "doc": "The dict index of each sampled candidate, in iteration order."},
