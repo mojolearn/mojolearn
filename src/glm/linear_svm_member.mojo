@@ -309,7 +309,11 @@ def _fit(slot: _SlotP, call: _CallP) raises:
         if call[].y.cols != 1:
             raise Error("mojolearn LinearSVR requires a 1-D y")
         if call[].y.rows != rows:
-            raise Error("mojolearn LinearSVR X and y lengths differ")
+            # lane fix-convc: scikit-learn's check_X_y words, as the old package refused (archived
+            # test_parity_linear_e3.py test_linear_svr_target_refusal_leaves_no_fit: "inconsistent numbers of samples:
+            # [8, 1]"); the refusal path only
+            raise Error("ValueError: Found input variables with inconsistent numbers of samples: [" + String(rows)
+                + ", " + String(call[].y.rows) + "]")
         var w = List[Float32](length=width, fill=0.0)
         var request = QnFitRequest(call[].x.data, call[].y.data, Int(w.unsafe_ptr()), 0, sw, 0, rows, cols, 1,
             Int(p[2]), Int(p[3]), Int(p[4]), intercept, p[5] != 0.0, Int(p[6]), p[7], p[8], p[9], 0.1 * p[9], p[10])
