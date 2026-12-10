@@ -4479,6 +4479,8 @@ class _PropertySetter:
         if inner is None:
             if self.key in d:
                 return d[self.key]
+            if self.name in d:
+                return d[self.name]  # (a parameter of the same name: the construction value the instance holds)
             raise AttributeError(self.name)
         if self.cached and self.name in d:
             return d[self.name]
