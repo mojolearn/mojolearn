@@ -78,7 +78,6 @@ one copy of the splits into the four flat blocks (memcpy per split, splits acros
 copy is the C library's. Nothing per row in a serial loop but the refusal paths and the joined-row text (one String
 per row, built across the host's workers).
 """
-from std.sys.info import size_of
 from std.memory import bitcast, unsafe_memcpy
 from std.math import floor, isinf, isnan
 from core.seed_none import seed_of_none, SEED_NONE_SPLITTER
@@ -94,7 +93,7 @@ from core.member_abi import (
 from core.member_families import MEMBER_FAMILY_SPLIT
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
-from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
+from core.member_store import MemberStore
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 from core.label_encode import host_unique_inverse, LABEL_KIND_F64
@@ -661,8 +660,7 @@ def split_resample_of_handle(handle: Int, allow_mc: Bool, who: String) raises ->
 
 
 struct SplitMemberSlot(Copyable, Movable, Defaultable):
-    var generation: Int
-    var live: Bool
+    # the store's words (generation, live) are the cell's (core/member_store.mojo, lane store-rollout 2026-12-10)
     var kind: Int
     var words: List[Float64]
     var spec: MselSplitSpec
@@ -679,8 +677,6 @@ struct SplitMemberSlot(Copyable, Movable, Defaultable):
     var n_splits: List[Int64]  # get_n_splits' one int64 (block SPLIT_BLOCK_N_SPLITS)
 
     def __init__(out self):
-        self.generation = 0
-        self.live = False
         self.kind = 0
         self.words = List[Float64]()
         self.spec = MselSplitSpec()
@@ -697,80 +693,24 @@ struct SplitMemberSlot(Copyable, Movable, Defaultable):
         self.n_splits = List[Int64]()
 
 
-struct SplitMemberStore(Defaultable, Movable):
-    var synchronization: List[Int64]
-    var chunks: List[List[SplitMemberSlot]]
-    var free: List[Int]
-    var count: Int
-
-    def __init__(out self):
-        # Side-effect-free even when the process slot's initializers race.
-        self.synchronization = List[Int64](length=2, fill=0)
-        self.chunks = List[List[SplitMemberSlot]]()
-        self.free = List[Int]()
-        self.count = 0
-
-
+# THE STORE (lane store-rollout, 2026-12-10): core/member_store.mojo, the process this file carried as
+# SplitMemberStore / _slot_address / _lookup and the store half of _mint (same lock, same handle words, same refusals;
+# FREE's state is freed after the unlock). V4: the store became MemberStoreTable[SplitMemberSlot] (generation / live
+# moved from the slot to the store's cell); name and version moved together.
 # Name V<n> and version made equal (lane fix-slots, 2026-12-06): the layout is unchanged; the lower of the two moved up.
 # V3 (lane core10, 2026-12-09): SplitMemberSlot gained `order` (the grid's sorted-key entry order, SPLIT_BLOCK_ORDER)
-comptime _STORE = SharedSlot[SplitMemberStore, "MojolearnSplitMemberStoreV3", 3]
+comptime _STORE = MemberStore[SplitMemberSlot, "MojolearnSplitMemberStoreV4", 4, "SPLIT", _CHUNK, _INDEX_SPAN]
 comptime _SlotPtr = MutPointer[SplitMemberSlot, MutUntrackedOrigin]
 
 
-def _slot_address(index: Int) raises -> Int:
-    # Under the store's lock; a chunk's buffer never grows.
-    var store = _STORE.get_or_create_ptr()
-    return Int(store[].chunks[index // _CHUNK].unsafe_ptr()) + (index % _CHUNK) * size_of[SplitMemberSlot]()
-
-
 def _mint(var words: List[Float64], var spec: MselSplitSpec) raises -> Int:
-    var store = _STORE.get_or_create_ptr()
-    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
-    shared_slot_lock(lock)
-    try:
-        var index = -1
-        if len(store[].free) > 0:
-            index = store[].free.pop()
-        else:
-            if store[].count >= _INDEX_SPAN - 1:
-                raise Error("RuntimeError: mojolearn: too many live SPLIT member states")
-            if store[].count == len(store[].chunks) * _CHUNK:
-                store[].chunks.append(List[SplitMemberSlot](length=_CHUNK, fill=SplitMemberSlot()))
-            index = store[].count
-            store[].count += 1
-        var slot = _SlotPtr(unsafe_from_address=_slot_address(index))
-        slot[].generation += 1
-        slot[].live = True
-        slot[].kind = Int(words[SPLIT_W_KIND])
-        slot[].fresh = split_seed_fresh(words)
-        slot[].words = words^
-        slot[].spec = spec^
-        return slot[].generation * _INDEX_SPAN + index + 1
-    finally:
-        shared_slot_unlock(lock)
-
-
-def _lookup(handle: Int, release: Bool) raises -> Int:
-    """The slot address of a live handle; a released, foreign or made-up handle is refused (never a stale read)."""
-    var store = _STORE.get_or_create_ptr()
-    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
-    shared_slot_lock(lock)
-    try:
-        var index = handle % _INDEX_SPAN - 1
-        if handle <= 0 or index < 0 or index >= store[].count:
-            raise Error("NotFittedError: this member state was released or never created")
-        var address = _slot_address(index)
-        var slot = _SlotPtr(unsafe_from_address=address)
-        if not slot[].live or slot[].generation != handle // _INDEX_SPAN:
-            raise Error("NotFittedError: this member state was released or never created")
-        if release:
-            var empty = SplitMemberSlot()
-            empty.generation = slot[].generation
-            slot[] = empty^
-            store[].free.append(index)
-        return address
-    finally:
-        shared_slot_unlock(lock)
+    """A new state holding the NEW words and the split's spec (built here, outside the store's lock)."""
+    var state = SplitMemberSlot()
+    state.kind = Int(words[SPLIT_W_KIND])
+    state.fresh = split_seed_fresh(words)
+    state.words = words^
+    state.spec = spec^
+    return _STORE.mint(state^)
 
 
 # ---------------------------------------------------------------- the call's inputs
@@ -1478,13 +1418,13 @@ def _split_member(operation: Int, address: Int) raises -> Int:
         call[].state = _mint(words^, spec^)
         return 0
     if operation == MEMBER_OP_FREE:
-        _ = _lookup(call[].state, True)
+        _ = _STORE.release(call[].state)  # the state's lists are freed here, after the store's unlock
         call[].state = 0
         return 0
     if operation == MEMBER_OP_OUTPUTS:
         raise Error("NotImplementedError: mojolearn core: a SPLIT member's outputs are data-sized: call the method "
                     + "with mojolearn_member_call_named and read its RESULT")
-    var slot = _SlotPtr(unsafe_from_address=_lookup(call[].state, False))
+    var slot = _SlotPtr(unsafe_from_address=_STORE.lookup(call[].state))
     var kind = slot[].kind
     if operation == MEMBER_OP_EXPORT:
         _export(slot, call)
