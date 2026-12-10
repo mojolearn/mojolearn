@@ -23,7 +23,7 @@ from core.split_verify import verify_ask_at
 from core.split_verify import verify_serve, verify_serve_refused
 
 #: the lanes of this table (the front's index numbers them 0 .. count - 1 here)
-comptime VERIFY_NNLAYER_LANE_COUNT = 320
+comptime VERIFY_NNLAYER_LANE_COUNT = 324
 
 
 def _f64(values: List[Float64]) -> List[Float64]:
@@ -12919,6 +12919,182 @@ def _lane_319() raises -> VerifyLane:
     return lane^
 
 
+def _lane_320() raises -> VerifyLane:
+    var lane = VerifyLane(String("identity.cover2.embedding.from-pretrained"), VERIFY_KIND_ESTIMATOR, String(""), False)
+    lane.fixture = 0
+    lane.fit_form = 0
+    lane.estimator = String("Embedding.from_pretrained")
+    lane.fit_method = String("")
+    lane.keys.append(String("embeddings"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_ARRAY, _f64([0.5, -1.0, 0.25, 1.5, 0.0, -0.5, -0.75, 2.0, 1.0, 0.125, -0.25, 0.75]), 3, List[String]()))
+    lane.keys.append(String("padding_idx"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
+    var call_0 = VerifyCall(String("forward"))
+    call_0.arrays.append(VerifyArray(String("ids"), 3, _shape([Int64(5)]), verify_hex_bytes(String("00000000000000000200000000000000020000000000000003000000000000000100000000000000"))))
+    call_0.digest = True
+    call_0.tamper = True
+    lane.calls.append(call_0^)
+    lane.digest_call = 0
+    return lane^
+
+
+def _lane_321() raises -> VerifyLane:
+    var lane = VerifyLane(String("identity.cover2.sequential.trained-predict"), VERIFY_KIND_ESTIMATOR, String(""), False)
+    lane.fixture = 0
+    lane.fit_form = 0
+    lane.estimator = String("Sequential")
+    lane.fit_method = String("")
+    var call_0 = VerifyCall(String("linear"))
+    call_0.keys.append(String("units"))
+    call_0.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(2), String("")))
+    lane.calls.append(call_0^)
+    var call_1 = VerifyCall(String("relu"))
+    lane.calls.append(call_1^)
+    var call_2 = VerifyCall(String("linear"))
+    call_2.keys.append(String("units"))
+    call_2.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(1), String("")))
+    lane.calls.append(call_2^)
+    var call_3 = VerifyCall(String("compile"))
+    call_3.keys.append(String("loss"))
+    call_3.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("mse")))
+    call_3.keys.append(String("optimizer"))
+    call_3.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("sgd")))
+    call_3.keys.append(String("lr"))
+    call_3.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.125, String("")))
+    lane.calls.append(call_3^)
+    var call_4 = VerifyCall(String("loss_and_grads"))
+    call_4.keep_result = True
+    call_4.keys.append(String("seed"))
+    call_4.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(7), String("")))
+    call_4.arrays.append(VerifyArray(String("X"), 0, _shape([Int64(2), Int64(2)]), verify_hex_bytes(String("0000803e000000bf0000403f0000003e"))))
+    call_4.arrays.append(VerifyArray(String("y"), 0, _shape([Int64(2)]), verify_hex_bytes(String("0000803e0000003f"))))
+    call_4.tamper = True
+    lane.calls.append(call_4^)
+    var call_5 = VerifyCall(String("apply_gradients"))
+    call_5.arrays.append(VerifyArray(String("grads"), -8, List[Int64](), verify_hex_bytes(String(""))))
+    call_5.array_ref_calls.append(4)
+    call_5.array_ref_fields.append(String("grads"))
+    lane.calls.append(call_5^)
+    var call_6 = VerifyCall(String("predict"))
+    call_6.arrays.append(VerifyArray(String("X"), 0, _shape([Int64(2), Int64(2)]), verify_hex_bytes(String("0000803e000000bf0000403f0000003e"))))
+    call_6.digest = True
+    lane.calls.append(call_6^)
+    lane.digest_call = 6
+    return lane^
+
+
+def _lane_322() raises -> VerifyLane:
+    var lane = VerifyLane(String("identity.cover2.sequential.load"), VERIFY_KIND_ESTIMATOR, String(""), False)
+    lane.fixture = 0
+    lane.fit_form = 0
+    lane.estimator = String("Sequential")
+    lane.fit_method = String("")
+    var call_0 = VerifyCall(String("linear"))
+    call_0.keys.append(String("units"))
+    call_0.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(2), String("")))
+    lane.calls.append(call_0^)
+    var call_1 = VerifyCall(String("relu"))
+    lane.calls.append(call_1^)
+    var call_2 = VerifyCall(String("linear"))
+    call_2.keys.append(String("units"))
+    call_2.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(1), String("")))
+    lane.calls.append(call_2^)
+    var call_3 = VerifyCall(String("compile"))
+    call_3.keys.append(String("loss"))
+    call_3.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("mse")))
+    call_3.keys.append(String("optimizer"))
+    call_3.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("sgd")))
+    call_3.keys.append(String("lr"))
+    call_3.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.125, String("")))
+    lane.calls.append(call_3^)
+    var call_4 = VerifyCall(String("loss_and_grads"))
+    call_4.keep_result = True
+    call_4.keys.append(String("seed"))
+    call_4.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(7), String("")))
+    call_4.arrays.append(VerifyArray(String("X"), 0, _shape([Int64(2), Int64(2)]), verify_hex_bytes(String("0000803e000000bf0000403f0000003e"))))
+    call_4.arrays.append(VerifyArray(String("y"), 0, _shape([Int64(2)]), verify_hex_bytes(String("0000803e0000003f"))))
+    call_4.tamper = True
+    lane.calls.append(call_4^)
+    var call_5 = VerifyCall(String("apply_gradients"))
+    call_5.arrays.append(VerifyArray(String("grads"), -8, List[Int64](), verify_hex_bytes(String(""))))
+    call_5.array_ref_calls.append(4)
+    call_5.array_ref_fields.append(String("grads"))
+    lane.calls.append(call_5^)
+    var call_6 = VerifyCall(String("save_checkpoint"))
+    call_6.keys.append(String("path"))
+    call_6.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("{verify_dir}/cover2-sequential.ckpt")))
+    lane.calls.append(call_6^)
+    var call_7 = VerifyCall(String(""))
+    call_7.make = String("Sequential.load")
+    call_7.keys.append(String("path"))
+    call_7.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("{verify_dir}/cover2-sequential.ckpt")))
+    lane.calls.append(call_7^)
+    var call_8 = VerifyCall(String("predict"))
+    call_8.on_call = 7
+    call_8.arrays.append(VerifyArray(String("X"), 0, _shape([Int64(2), Int64(2)]), verify_hex_bytes(String("0000803e000000bf0000403f0000003e"))))
+    call_8.digest = True
+    lane.calls.append(call_8^)
+    lane.digest_call = 8
+    lane.same_as = String("identity.cover2.sequential.trained-predict")
+    return lane^
+
+
+def _lane_323() raises -> VerifyLane:
+    var lane = VerifyLane(String("identity.cover2.sequential.from-checkpoint"), VERIFY_KIND_ESTIMATOR, String(""), False)
+    lane.fixture = 0
+    lane.fit_form = 0
+    lane.estimator = String("Sequential")
+    lane.fit_method = String("")
+    var call_0 = VerifyCall(String("linear"))
+    call_0.keys.append(String("units"))
+    call_0.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(2), String("")))
+    lane.calls.append(call_0^)
+    var call_1 = VerifyCall(String("relu"))
+    lane.calls.append(call_1^)
+    var call_2 = VerifyCall(String("linear"))
+    call_2.keys.append(String("units"))
+    call_2.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(1), String("")))
+    lane.calls.append(call_2^)
+    var call_3 = VerifyCall(String("compile"))
+    call_3.keys.append(String("loss"))
+    call_3.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("mse")))
+    call_3.keys.append(String("optimizer"))
+    call_3.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("sgd")))
+    call_3.keys.append(String("lr"))
+    call_3.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.125, String("")))
+    lane.calls.append(call_3^)
+    var call_4 = VerifyCall(String("loss_and_grads"))
+    call_4.keep_result = True
+    call_4.keys.append(String("seed"))
+    call_4.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(7), String("")))
+    call_4.arrays.append(VerifyArray(String("X"), 0, _shape([Int64(2), Int64(2)]), verify_hex_bytes(String("0000803e000000bf0000403f0000003e"))))
+    call_4.arrays.append(VerifyArray(String("y"), 0, _shape([Int64(2)]), verify_hex_bytes(String("0000803e0000003f"))))
+    call_4.tamper = True
+    lane.calls.append(call_4^)
+    var call_5 = VerifyCall(String("apply_gradients"))
+    call_5.arrays.append(VerifyArray(String("grads"), -8, List[Int64](), verify_hex_bytes(String(""))))
+    call_5.array_ref_calls.append(4)
+    call_5.array_ref_fields.append(String("grads"))
+    lane.calls.append(call_5^)
+    var call_6 = VerifyCall(String("export"))
+    call_6.keys.append(String("path"))
+    call_6.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("{verify_dir}/cover2-sequential-export.ckpt")))
+    lane.calls.append(call_6^)
+    var call_7 = VerifyCall(String(""))
+    call_7.make = String("Sequential.from_checkpoint")
+    call_7.keys.append(String("path"))
+    call_7.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("{verify_dir}/cover2-sequential-export.ckpt")))
+    lane.calls.append(call_7^)
+    var call_8 = VerifyCall(String("predict"))
+    call_8.on_call = 7
+    call_8.arrays.append(VerifyArray(String("X"), 0, _shape([Int64(2), Int64(2)]), verify_hex_bytes(String("0000803e000000bf0000403f0000003e"))))
+    call_8.digest = True
+    lane.calls.append(call_8^)
+    lane.digest_call = 8
+    lane.same_as = String("identity.cover2.sequential.trained-predict")
+    return lane^
+
+
 def _lanes_0(at: Int) raises -> VerifyLane:
     if at == 0:
         return _lane_0()
@@ -13579,6 +13755,18 @@ def _lanes_4(at: Int) raises -> VerifyLane:
     raise Error("RuntimeError: mojolearn core verify: no lane " + String(at) + " in the nnlayer table")
 
 
+def _lanes_5(at: Int) raises -> VerifyLane:
+    if at == 320:
+        return _lane_320()
+    if at == 321:
+        return _lane_321()
+    if at == 322:
+        return _lane_322()
+    if at == 323:
+        return _lane_323()
+    raise Error("RuntimeError: mojolearn core verify: no lane " + String(at) + " in the nnlayer table")
+
+
 def verify_nnlayer_lane(at: Int) raises -> VerifyLane:
     """Lane `at` of this table with its inputs (its reference is the front's), built fresh (its own lists)."""
     if at >= 0 and at < 64:
@@ -13591,7 +13779,9 @@ def verify_nnlayer_lane(at: Int) raises -> VerifyLane:
         return _lanes_3(at)
     if at >= 0 and at < 320:
         return _lanes_4(at)
-    raise Error("ValueError: mojolearn core verify: lane " + String(at) + " is not one of the 320 lanes of the nnlayer table")
+    if at >= 0 and at < 324:
+        return _lanes_5(at)
+    raise Error("ValueError: mojolearn core verify: lane " + String(at) + " is not one of the 324 lanes of the nnlayer table")
 
 
 def verify_nnlayer_answer(aa: Int, na: Int) raises:

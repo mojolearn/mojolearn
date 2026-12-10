@@ -23,7 +23,7 @@ from core.split_verify import verify_ask_at
 from core.split_verify import verify_serve, verify_serve_refused
 
 #: the lanes of this table (the front's index numbers them 0 .. count - 1 here)
-comptime VERIFY_METRICSFN_LANE_COUNT = 193
+comptime VERIFY_METRICSFN_LANE_COUNT = 200
 
 
 def _f64(values: List[Float64]) -> List[Float64]:
@@ -1941,6 +1941,100 @@ def _lane_190() raises -> VerifyLane:
 
 
 def _lane_191() raises -> VerifyLane:
+    var lane = VerifyLane(String("identity.cover2.metrics-regression-report"), VERIFY_KIND_FUNCTION, String(""), False)
+    lane.function_path = String("metrics.regression_report")
+    lane.keys.append(String("multioutput"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("uniform_average")))
+    lane.arrays.append(VerifyArray(String("y_true"), 1, _shape([Int64(4)]), verify_hex_bytes(String("0000000000000840000000000000e0bf00000000000000400000000000001c40"))))
+    lane.arrays.append(VerifyArray(String("y_pred"), 1, _shape([Int64(4)]), verify_hex_bytes(String("0000000000000440000000000000000000000000000000400000000000002040"))))
+    lane.arrays.append(VerifyArray(String("sample_weight"), 0, _shape([Int64(4)]), verify_hex_bytes(String("0000803f0000003f000000400000803e"))))
+    return lane^
+
+
+def _lane_192() raises -> VerifyLane:
+    var lane = VerifyLane(String("identity.cover2.metrics-ranking-report"), VERIFY_KIND_FUNCTION, String(""), False)
+    lane.function_path = String("metrics.ranking_report")
+    lane.keys.append(String("include_curves"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_BOOL, 1.0, String("")))
+    lane.arrays.append(VerifyArray(String("y_true"), 3, _shape([Int64(6)]), verify_hex_bytes(String("000000000000000001000000000000000100000000000000000000000000000001000000000000000000000000000000"))))
+    lane.arrays.append(VerifyArray(String("y_score"), 0, _shape([Int64(6)]), verify_hex_bytes(String("0000003e0000403f0000203f0000803e0000c03e0000003f"))))
+    lane.arrays.append(VerifyArray(String("sample_weight"), 0, _shape([Int64(6)]), verify_hex_bytes(String("0000803f0000003f000000400000803e0000c03f0000403f"))))
+    return lane^
+
+
+def _lane_193() raises -> VerifyLane:
+    var lane = VerifyLane(String("identity.cover2.ttest-confidence-interval"), VERIFY_KIND_FUNCTION, String(""), False)
+    lane.function_path = String("ttest_confidence_interval")
+    lane.keys.append(String("confidence_level"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.9, String("")))
+    lane.keys.append(String("alternative"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("two-sided")))
+    lane.arrays.append(VerifyArray(String("df"), 1, _shape([Int64(3)]), verify_hex_bytes(String("00000000000022400000000000002d400000000000003e40"))))
+    lane.arrays.append(VerifyArray(String("standard_error"), 1, _shape([Int64(3)]), verify_hex_bytes(String("000000000000e03f000000000000d03f000000000000f43f"))))
+    lane.arrays.append(VerifyArray(String("estimate"), 1, _shape([Int64(3)]), verify_hex_bytes(String("000000000000f03f000000000000e0bf0000000000000040"))))
+    return lane^
+
+
+def _lane_194() raises -> VerifyLane:
+    var lane = VerifyLane(String("identity.cover2.mannwhitneyu.permutation"), VERIFY_KIND_FUNCTION, String(""), False)
+    lane.function_path = String("mannwhitneyu")
+    var make_0 = VerifyMake(String("PermutationMethod"))
+    make_0.keys.append(String("n_resamples"))
+    make_0.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(99), String("")))
+    make_0.keys.append(String("rng"))
+    make_0.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(0), String("")))
+    lane.makes.append(make_0^)
+    lane.refs.append(VerifyRef(String("method"), False, _ints([0]), List[String]()))
+    lane.arrays.append(VerifyArray(String("x"), 0, _shape([Int64(5)]), verify_hex_bytes(String("0000f03f00004840000018400000b44000008840"))))
+    lane.arrays.append(VerifyArray(String("y"), 0, _shape([Int64(4)]), verify_hex_bytes(String("0000f03f0000003f000010400000903f"))))
+    return lane^
+
+
+def _lane_195() raises -> VerifyLane:
+    var lane = VerifyLane(String("identity.cover2.wilcoxon.permutation"), VERIFY_KIND_FUNCTION, String(""), False)
+    lane.function_path = String("wilcoxon")
+    var make_0 = VerifyMake(String("PermutationMethod"))
+    make_0.keys.append(String("n_resamples"))
+    make_0.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(99), String("")))
+    make_0.keys.append(String("random_state"))
+    make_0.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(0), String("")))
+    lane.makes.append(make_0^)
+    lane.refs.append(VerifyRef(String("method"), False, _ints([0]), List[String]()))
+    lane.arrays.append(VerifyArray(String("x"), 0, _shape([Int64(8)]), verify_hex_bytes(String("0000c03f0000c0bf0000104000006040000040bf0000203f0000384000008440"))))
+    return lane^
+
+
+def _lane_196() raises -> VerifyLane:
+    var lane = VerifyLane(String("identity.cover2.ttest-ind.permutation"), VERIFY_KIND_FUNCTION, String(""), False)
+    lane.function_path = String("ttest_ind")
+    var make_0 = VerifyMake(String("PermutationMethod"))
+    make_0.keys.append(String("n_resamples"))
+    make_0.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(99), String("")))
+    make_0.keys.append(String("rng"))
+    make_0.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(0), String("")))
+    lane.makes.append(make_0^)
+    lane.refs.append(VerifyRef(String("method"), False, _ints([0]), List[String]()))
+    lane.arrays.append(VerifyArray(String("a"), 0, _shape([Int64(6)]), verify_hex_bytes(String("0000803f00002040000050400000403f000000400000c03f"))))
+    lane.arrays.append(VerifyArray(String("b"), 0, _shape([Int64(5)]), verify_hex_bytes(String("0000304000006040000088400000404000001040"))))
+    return lane^
+
+
+def _lane_197() raises -> VerifyLane:
+    var lane = VerifyLane(String("identity.cover2.ttest-ind.monte-carlo"), VERIFY_KIND_FUNCTION, String(""), False)
+    lane.function_path = String("ttest_ind")
+    var make_0 = VerifyMake(String("MonteCarloMethod"))
+    make_0.keys.append(String("n_resamples"))
+    make_0.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(99), String("")))
+    make_0.keys.append(String("rng"))
+    make_0.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(0), String("")))
+    lane.makes.append(make_0^)
+    lane.refs.append(VerifyRef(String("method"), False, _ints([0]), List[String]()))
+    lane.arrays.append(VerifyArray(String("a"), 0, _shape([Int64(6)]), verify_hex_bytes(String("0000803f00002040000050400000403f000000400000c03f"))))
+    lane.arrays.append(VerifyArray(String("b"), 0, _shape([Int64(5)]), verify_hex_bytes(String("0000304000006040000088400000404000001040"))))
+    return lane^
+
+
+def _lane_198() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.resident-scope.metric-regression"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("metrics.r2_score")
     lane.same_as = String("identity.x-metrics-regression")
@@ -1955,7 +2049,7 @@ def _lane_191() raises -> VerifyLane:
     return lane^
 
 
-def _lane_192() raises -> VerifyLane:
+def _lane_199() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.resident-scope.metric-classification"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("metrics.cohen_kappa_score")
     lane.same_as = String("identity.x-metrics-classification")
@@ -2367,6 +2461,20 @@ def _lanes_2(at: Int) raises -> VerifyLane:
 def _lanes_3(at: Int) raises -> VerifyLane:
     if at == 192:
         return _lane_192()
+    if at == 193:
+        return _lane_193()
+    if at == 194:
+        return _lane_194()
+    if at == 195:
+        return _lane_195()
+    if at == 196:
+        return _lane_196()
+    if at == 197:
+        return _lane_197()
+    if at == 198:
+        return _lane_198()
+    if at == 199:
+        return _lane_199()
     raise Error("RuntimeError: mojolearn core verify: no lane " + String(at) + " in the metricsfn table")
 
 
@@ -2378,9 +2486,9 @@ def verify_metricsfn_lane(at: Int) raises -> VerifyLane:
         return _lanes_1(at)
     if at >= 0 and at < 192:
         return _lanes_2(at)
-    if at >= 0 and at < 193:
+    if at >= 0 and at < 200:
         return _lanes_3(at)
-    raise Error("ValueError: mojolearn core verify: lane " + String(at) + " is not one of the 193 lanes of the metricsfn table")
+    raise Error("ValueError: mojolearn core verify: lane " + String(at) + " is not one of the 200 lanes of the metricsfn table")
 
 
 def verify_metricsfn_answer(aa: Int, na: Int) raises:

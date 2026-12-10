@@ -23,7 +23,7 @@ from core.split_verify import verify_ask_at
 from core.split_verify import verify_serve, verify_serve_refused
 
 #: the lanes of this table (the front's index numbers them 0 .. count - 1 here)
-comptime VERIFY_NNSCVI_LANE_COUNT = 4
+comptime VERIFY_NNSCVI_LANE_COUNT = 5
 
 
 def _f64(values: List[Float64]) -> List[Float64]:
@@ -185,6 +185,41 @@ def _lane_3() raises -> VerifyLane:
     return lane^
 
 
+def _lane_4() raises -> VerifyLane:
+    var lane = VerifyLane(String("identity.cover2.scvi.load"), VERIFY_KIND_ESTIMATOR, String(""), False)
+    lane.fixture = 1
+    lane.fit_form = 0
+    lane.estimator = String("SCVI")
+    lane.keys.append(String("n_hidden"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(8), String("")))
+    lane.keys.append(String("n_latent"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(2), String("")))
+    lane.keys.append(String("max_epochs"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(2), String("")))
+    lane.keys.append(String("batch_size"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(6), String("")))
+    lane.keys.append(String("random_state"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(0), String("")))
+    var call_0 = VerifyCall(String("save"))
+    call_0.keys.append(String("dir_path"))
+    call_0.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("{verify_dir}/cover2-scvi")))
+    call_0.keys.append(String("overwrite"))
+    call_0.values.append(SchemaValue(SCHEMA_VALUE_BOOL, 1.0, String("")))
+    lane.calls.append(call_0^)
+    var call_1 = VerifyCall(String(""))
+    call_1.make = String("SCVI.load")
+    call_1.keys.append(String("dir_path"))
+    call_1.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("{verify_dir}/cover2-scvi")))
+    lane.calls.append(call_1^)
+    var call_2 = VerifyCall(String("get_latent_representation"))
+    call_2.on_call = 1
+    call_2.arrays.append(VerifyArray(String("X"), 0, _shape([Int64(12), Int64(3)]), verify_hex_bytes(String("00000000000000000000803f0000803f0000000000000000000000000000803f00000000000000400000803f0000803f0000803f0000004000000000000000000000803f000000400000404000004040000080400000804000004040000040400000404000008040000040400000a0400000804000008040000080400000a0400000404000004040000080400000a040"))))
+    call_2.digest = True
+    lane.calls.append(call_2^)
+    lane.digest_call = 2
+    return lane^
+
+
 def _lanes_0(at: Int) raises -> VerifyLane:
     if at == 0:
         return _lane_0()
@@ -194,14 +229,16 @@ def _lanes_0(at: Int) raises -> VerifyLane:
         return _lane_2()
     if at == 3:
         return _lane_3()
+    if at == 4:
+        return _lane_4()
     raise Error("RuntimeError: mojolearn core verify: no lane " + String(at) + " in the nnscvi table")
 
 
 def verify_nnscvi_lane(at: Int) raises -> VerifyLane:
     """Lane `at` of this table with its inputs (its reference is the front's), built fresh (its own lists)."""
-    if at >= 0 and at < 4:
+    if at >= 0 and at < 5:
         return _lanes_0(at)
-    raise Error("ValueError: mojolearn core verify: lane " + String(at) + " is not one of the 4 lanes of the nnscvi table")
+    raise Error("ValueError: mojolearn core verify: lane " + String(at) + " is not one of the 5 lanes of the nnscvi table")
 
 
 def verify_nnscvi_answer(aa: Int, na: Int) raises:

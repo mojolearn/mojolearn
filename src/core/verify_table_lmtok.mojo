@@ -23,7 +23,7 @@ from core.split_verify import verify_ask_at
 from core.split_verify import verify_serve, verify_serve_refused
 
 #: the lanes of this table (the front's index numbers them 0 .. count - 1 here)
-comptime VERIFY_LMTOK_LANE_COUNT = 11
+comptime VERIFY_LMTOK_LANE_COUNT = 12
 
 
 def _f64(values: List[Float64]) -> List[Float64]:
@@ -297,6 +297,27 @@ def _lane_7() raises -> VerifyLane:
 
 
 def _lane_8() raises -> VerifyLane:
+    var lane = VerifyLane(String("identity.cover2.bpe-tokenizer.from-ranks-file"), VERIFY_KIND_ESTIMATOR, String(""), False)
+    lane.fixture = 0
+    lane.fit_form = 0
+    lane.estimator = String("BpeTokenizer.from_ranks_file")
+    lane.fit_method = String("")
+    lane.keys.append(String("path"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("{verify_dir}/cover2-ranks.txt")))
+    var call_0 = VerifyCall(String("encode"))
+    call_0.arrays.append(VerifyArray(String("X"), 4, _shape([Int64(9)]), verify_hex_bytes(String("746865207468656d65"))))
+    call_0.digest = True
+    call_0.tamper = True
+    lane.calls.append(call_0^)
+    lane.digest_call = 0
+    lane.file_names.append(String("cover2-ranks.txt"))
+    lane.file_texts.append(String("0\t00\n1\t01\n2\t02\n3\t03\n4\t04\n5\t05\n6\t06\n7\t07\n8\t08\n9\t09\n10\t0a\n11\t0b\n12\t0c\n13\t0d\n14\t0e\n15\t0f\n16\t10\n17\t11\n18\t12\n19\t13\n20\t14\n21\t15\n22\t16\n23\t17\n24\t18\n25\t19\n26\t1a\n27\t1b\n28\t1c\n29\t1d\n30\t1e\n31\t1f\n32\t20\n33\t21\n34\t22\n35\t23\n36\t24\n37\t25\n38\t26\n39\t27\n40\t28\n41\t29\n42\t2a\n43\t2b\n44\t2c\n45\t2d\n46\t2e\n47\t2f\n48\t30\n49\t31\n50\t32\n51\t33\n52\t34\n53\t35\n54\t36\n55\t37\n56\t38\n57\t39\n58\t3a\n59\t3b\n60\t3c\n61\t3d\n62\t3e\n63\t3f\n64\t40\n65\t41\n66\t42\n67\t43\n68\t44\n69\t45\n70\t46\n71\t47\n72\t48\n73\t49\n74\t4a\n75\t4b\n76\t4c\n77\t4d\n78\t4e\n79\t4f\n80\t50\n81\t51\n82\t52\n83\t53\n84\t54\n85\t55\n86\t56\n87\t57\n88\t58\n89\t59\n90\t5a\n91\t5b\n92\t5c\n93\t5d\n94\t5e\n95\t5f\n96\t60\n97\t61\n98\t62\n99\t63\n100\t64\n101\t65\n102\t66\n103\t67\n104\t68\n105\t69\n106\t6a\n107\t6b\n108\t6c\n109\t6d\n110\t6e\n111\t6f\n112\t70\n113\t71\n114\t72\n115\t73\n116\t74\n117\t75\n118\t76\n119\t77\n120\t78\n121\t79\n122\t7a\n123\t7b\n124\t7c\n125\t7d\n126\t7e\n127\t7f\n128\t80\n129\t81\n130\t82\n131\t83\n132\t84\n133\t85\n134\t86\n135\t87\n136\t88\n137\t89\n138\t8a\n139\t8b\n140\t8c\n141\t8d\n142\t8e\n143\t8f\n144\t90\n145\t91\n146\t92\n147\t93\n148\t94\n149\t95\n150\t96\n151\t97\n152\t98\n153\t99\n154\t9a\n155\t9b\n156\t9c\n157\t9d\n158\t9e\n159\t9f\n160\ta0\n161\ta1\n162\ta2\n163\ta3\n164\ta4\n165\ta5\n166\ta6\n167\ta7\n168\ta8\n169\ta9\n170\taa\n171\tab\n172\tac\n173\tad\n174\tae\n175\taf\n176\tb0\n177\tb1\n178\tb2\n179\tb3\n180\tb4\n181\tb5\n182\tb6\n183\tb7\n184\tb8\n185\tb9\n186\tba\n187\tbb\n188\tbc\n189\tbd\n190\tbe\n191\tbf\n192\tc0\n193\tc1\n194\tc2\n195\tc3\n196\tc4\n197\tc5\n198\tc6\n199\tc7\n200\tc8\n201\tc9\n202\tca\n203\tcb\n204\tcc\n205\tcd\n206\tce\n207\tcf\n208\td0\n209\td1\n210\td2\n211\td3\n212\td4\n213\td5\n214\td6\n215\td7\n216\td8\n217\td9\n218\tda\n219\tdb\n220\tdc\n221\tdd\n222\tde\n223\tdf\n224\te0\n225\te1\n226\te2\n227\te3\n228\te4\n229\te5\n230\te6\n231\te7\n232\te8\n233\te9\n234\tea\n235\teb\n236\tec\n237\ted\n238\tee\n239\tef\n240\tf0\n241\tf1\n242\tf2\n243\tf3\n244\tf4\n245\tf5\n246\tf6\n247\tf7\n248\tf8\n249\tf9\n250\tfa\n251\tfb\n252\tfc\n253\tfd\n254\tfe\n255\tff\n256\t6865\n257\t7468\n"))
+    lane.file_binary.append(False)
+    lane.file_tamper.append(-1)
+    return lane^
+
+
+def _lane_9() raises -> VerifyLane:
     var lane = VerifyLane(String("lm_corpus.require_vocabulary"), VERIFY_KIND_FUNCTION, String(""), False)
     var make_0 = VerifyMake(String("BpeTokenizer.from_token_bytes"))
     make_0.keys.append(String("tokens"))
@@ -309,7 +330,7 @@ def _lane_8() raises -> VerifyLane:
     return lane^
 
 
-def _lane_9() raises -> VerifyLane:
+def _lane_10() raises -> VerifyLane:
     var lane = VerifyLane(String("lm_corpus.tokenizer_for"), VERIFY_KIND_FUNCTION, String(""), False)
     var make_0 = VerifyMake(String("BpeTokenizer.from_token_bytes"))
     make_0.keys.append(String("tokens"))
@@ -322,7 +343,7 @@ def _lane_9() raises -> VerifyLane:
     return lane^
 
 
-def _lane_10() raises -> VerifyLane:
+def _lane_11() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.lm-corpus-prepare.rank-file"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("lm_corpus.prepare")
     lane.keys.append(String("corpus"))
@@ -378,14 +399,16 @@ def _lanes_0(at: Int) raises -> VerifyLane:
         return _lane_9()
     if at == 10:
         return _lane_10()
+    if at == 11:
+        return _lane_11()
     raise Error("RuntimeError: mojolearn core verify: no lane " + String(at) + " in the lmtok table")
 
 
 def verify_lmtok_lane(at: Int) raises -> VerifyLane:
     """Lane `at` of this table with its inputs (its reference is the front's), built fresh (its own lists)."""
-    if at >= 0 and at < 11:
+    if at >= 0 and at < 12:
         return _lanes_0(at)
-    raise Error("ValueError: mojolearn core verify: lane " + String(at) + " is not one of the 11 lanes of the lmtok table")
+    raise Error("ValueError: mojolearn core verify: lane " + String(at) + " is not one of the 12 lanes of the lmtok table")
 
 
 def verify_lmtok_answer(aa: Int, na: Int) raises:

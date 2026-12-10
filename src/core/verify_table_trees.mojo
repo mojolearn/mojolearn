@@ -23,7 +23,7 @@ from core.split_verify import verify_ask_at
 from core.split_verify import verify_serve, verify_serve_refused
 
 #: the lanes of this table (the front's index numbers them 0 .. count - 1 here)
-comptime VERIFY_TREES_LANE_COUNT = 444
+comptime VERIFY_TREES_LANE_COUNT = 446
 
 
 def _f64(values: List[Float64]) -> List[Float64]:
@@ -11762,6 +11762,57 @@ def _lane_441() raises -> VerifyLane:
 
 
 def _lane_442() raises -> VerifyLane:
+    var lane = VerifyLane(String("identity.cover2.host-forest.from-file"), VERIFY_KIND_ESTIMATOR, String(""), False)
+    lane.fixture = 0
+    lane.fit_form = 0
+    lane.estimator = String("RandomForestRegressor")
+    lane.keys.append(String("n_estimators"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(4), String("")))
+    lane.keys.append(String("max_depth"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
+    lane.keys.append(String("random_state"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(0), String("")))
+    var call_0 = VerifyCall(String(""))
+    call_0.make = String("HostForest.from_file")
+    call_0.keys.append(String("path"))
+    call_0.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("{verify_dir}/identity.cover2.host-forest.from-file-call0-path.model")))
+    call_0.saved_values.append(0)
+    call_0.saved_of.append(-1)
+    lane.calls.append(call_0^)
+    var call_1 = VerifyCall(String("predict"))
+    call_1.on_call = 0
+    call_1.arrays.append(VerifyArray(String("X"), 0, _shape([Int64(12), Int64(3)]), verify_hex_bytes(String("000080be000000000000803e000000000000803e000080be0000803e000080be00000000000080be000000000000803e000000000000803e000080be0000803e000080be0000000000001c410000204100002441000020410000244100001c410000244100001c410000204100001c410000204100002441000020410000244100001c410000244100001c4100002041"))))
+    call_1.digest = True
+    lane.calls.append(call_1^)
+    lane.digest_call = 1
+    return lane^
+
+
+def _lane_443() raises -> VerifyLane:
+    var lane = VerifyLane(String("identity.cover2.host-gbdt.from-file"), VERIFY_KIND_ESTIMATOR, String(""), False)
+    lane.fixture = 0
+    lane.fit_form = 0
+    lane.cpu_column = True
+    lane.estimator = String("GradientBoosting")
+    lane.keys.append(String("n_estimators"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(8), String("")))
+    var call_0 = VerifyCall(String(""))
+    call_0.make = String("HostGBDT.from_file")
+    call_0.keys.append(String("path"))
+    call_0.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("{verify_dir}/identity.cover2.host-gbdt.from-file-call0-path.model")))
+    call_0.saved_values.append(0)
+    call_0.saved_of.append(-1)
+    lane.calls.append(call_0^)
+    var call_1 = VerifyCall(String("predict"))
+    call_1.on_call = 0
+    call_1.arrays.append(VerifyArray(String("X"), 0, _shape([Int64(12), Int64(3)]), verify_hex_bytes(String("000080be000000000000803e000000000000803e000080be0000803e000080be00000000000080be000000000000803e000000000000803e000080be0000803e000080be0000000000001c410000204100002441000020410000244100001c410000244100001c410000204100001c410000204100002441000020410000244100001c410000244100001c4100002041"))))
+    call_1.digest = True
+    lane.calls.append(call_1^)
+    lane.digest_call = 1
+    return lane^
+
+
+def _lane_444() raises -> VerifyLane:
     var lane = VerifyLane(String("ensemble.catboost_auto_learning_rate"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.keys.append(String("loss"))
     lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("Logloss")))
@@ -11776,7 +11827,7 @@ def _lane_442() raises -> VerifyLane:
     return lane^
 
 
-def _lane_443() raises -> VerifyLane:
+def _lane_445() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.fn-catboost-auto-learning-rate"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("ensemble.catboost_auto_learning_rate")
     lane.keys.append(String("loss"))
@@ -12705,6 +12756,10 @@ def _lanes_6(at: Int) raises -> VerifyLane:
         return _lane_442()
     if at == 443:
         return _lane_443()
+    if at == 444:
+        return _lane_444()
+    if at == 445:
+        return _lane_445()
     raise Error("RuntimeError: mojolearn core verify: no lane " + String(at) + " in the trees table")
 
 
@@ -12722,9 +12777,9 @@ def verify_trees_lane(at: Int) raises -> VerifyLane:
         return _lanes_4(at)
     if at >= 0 and at < 384:
         return _lanes_5(at)
-    if at >= 0 and at < 444:
+    if at >= 0 and at < 446:
         return _lanes_6(at)
-    raise Error("ValueError: mojolearn core verify: lane " + String(at) + " is not one of the 444 lanes of the trees table")
+    raise Error("ValueError: mojolearn core verify: lane " + String(at) + " is not one of the 446 lanes of the trees table")
 
 
 def verify_trees_answer(aa: Int, na: Int) raises:

@@ -23,7 +23,7 @@ from core.split_verify import verify_ask_at
 from core.split_verify import verify_serve, verify_serve_refused
 
 #: the lanes of this table (the front's index numbers them 0 .. count - 1 here)
-comptime VERIFY_LINEAR_LANE_COUNT = 189
+comptime VERIFY_LINEAR_LANE_COUNT = 191
 
 
 def _f64(values: List[Float64]) -> List[Float64]:
@@ -2582,6 +2582,55 @@ def _lane_183() raises -> VerifyLane:
 
 
 def _lane_184() raises -> VerifyLane:
+    var lane = VerifyLane(String("identity.cover2.onnx-read.import"), VERIFY_KIND_ESTIMATOR, String(""), False)
+    lane.fixture = 0
+    lane.fit_form = 0
+    var make_0 = VerifyMake(String(""))
+    make_0.on_function = String("importers.onnx.read")
+    make_0.keys.append(String("path"))
+    make_0.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("{verify_dir}/cover2-onnx-read.onnx")))
+    lane.makes.append(make_0^)
+    var make_1 = VerifyMake(String(""))
+    make_1.on_function = String("import_model")
+    make_1.refs.append(VerifyRef(String("source"), False, _ints([0]), List[String]()))
+    lane.makes.append(make_1^)
+    lane.estimator = String("StandardScaler")
+    lane.fit_method = String("")
+    var call_0 = VerifyCall(String("run"))
+    call_0.on = 1
+    call_0.arrays.append(VerifyArray(String("arrays"), 0, _shape([Int64(2), Int64(3)]), verify_hex_bytes(String("0000803f0000004000004040000080400000a0400000c040"))))
+    call_0.arrays.append(VerifyArray(String("arrays"), 0, _shape([Int64(2), Int64(3)]), verify_hex_bytes(String("0000003f0000803e000080bf00000040000040bf0000003e"))))
+    call_0.digest = True
+    lane.calls.append(call_0^)
+    lane.digest_call = 0
+    lane.file_names.append(String("cover2-onnx-read.onnx"))
+    lane.file_texts.append(String("080812106d6f6a6f6c6561726e2d76657269667942040a0010113a81010a130a01610a0173120261731a026e3022034d756c0a130a0261730a01621201791a026e31220353756212067665726966792a0e0a010110014201734a040000803f5a130a0161120e0a0c080112080a0208020a0208035a130a0162120e0a0c080112080a0208020a02080362130a0179120e0a0c080112080a0208020a020803"))
+    lane.file_binary.append(True)
+    lane.file_tamper.append(91)
+    return lane^
+
+
+def _lane_185() raises -> VerifyLane:
+    var lane = VerifyLane(String("identity.cover2.medimage.read-image"), VERIFY_KIND_ESTIMATOR, String(""), False)
+    lane.fixture = 0
+    lane.fit_form = 0
+    lane.estimator = String("StandardScaler")
+    lane.fit_method = String("")
+    var call_0 = VerifyCall(String(""))
+    call_0.function = String("adapters.medimage.read_image")
+    call_0.keys.append(String("source"))
+    call_0.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("{verify_dir}/cover2-scaled.nii")))
+    call_0.digest = True
+    lane.calls.append(call_0^)
+    lane.digest_call = 0
+    lane.file_names.append(String("cover2-scaled.nii"))
+    lane.file_texts.append(String("5c0100000000000000000000000000000000000000000000000000000000000000000000000000000300020003000200010001000100010000000000000000000000000000000400100000000000803f000000400000404000008040000000000000000000000000000000000000b043cdcccc3d9a99993e00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000100000000000000000000000000000000000000000000000000000000400000000000000000000020410000000000004040000000000000a0410000000000000000000080400000f041000000000000000000000000000000006e2b31000000000000000100020003000400050006000700080009000a000b00"))
+    lane.file_binary.append(True)
+    lane.file_tamper.append(354)
+    return lane^
+
+
+def _lane_186() raises -> VerifyLane:
     var lane = VerifyLane(String("doors.scaler-partial-fit-flags"), VERIFY_KIND_ESTIMATOR, String(""), False)
     lane.fixture = 0
     lane.fit_form = 0
@@ -2594,7 +2643,7 @@ def _lane_184() raises -> VerifyLane:
     return lane^
 
 
-def _lane_185() raises -> VerifyLane:
+def _lane_187() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.doors.ridgecv-splitter"), VERIFY_KIND_ESTIMATOR, String(""), False)
     lane.fixture = 0
     lane.fit_form = 0
@@ -2611,7 +2660,7 @@ def _lane_185() raises -> VerifyLane:
     return lane^
 
 
-def _lane_186() raises -> VerifyLane:
+def _lane_188() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.doors.lassocv-splitter"), VERIFY_KIND_ESTIMATOR, String(""), False)
     lane.fixture = 0
     lane.fit_form = 0
@@ -2632,7 +2681,7 @@ def _lane_186() raises -> VerifyLane:
     return lane^
 
 
-def _lane_187() raises -> VerifyLane:
+def _lane_189() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.doors.logisticcv-splitter"), VERIFY_KIND_ESTIMATOR, String(""), False)
     lane.fixture = 0
     lane.fit_form = 0
@@ -2649,7 +2698,7 @@ def _lane_187() raises -> VerifyLane:
     return lane^
 
 
-def _lane_188() raises -> VerifyLane:
+def _lane_190() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.doors.ridgecv-int-weighted"), VERIFY_KIND_ESTIMATOR, String(""), False)
     lane.fixture = 0
     lane.fit_form = 0
@@ -3048,6 +3097,10 @@ def _lanes_2(at: Int) raises -> VerifyLane:
         return _lane_187()
     if at == 188:
         return _lane_188()
+    if at == 189:
+        return _lane_189()
+    if at == 190:
+        return _lane_190()
     raise Error("RuntimeError: mojolearn core verify: no lane " + String(at) + " in the linear table")
 
 
@@ -3057,9 +3110,9 @@ def verify_linear_lane(at: Int) raises -> VerifyLane:
         return _lanes_0(at)
     if at >= 0 and at < 128:
         return _lanes_1(at)
-    if at >= 0 and at < 189:
+    if at >= 0 and at < 191:
         return _lanes_2(at)
-    raise Error("ValueError: mojolearn core verify: lane " + String(at) + " is not one of the 189 lanes of the linear table")
+    raise Error("ValueError: mojolearn core verify: lane " + String(at) + " is not one of the 191 lanes of the linear table")
 
 
 def verify_linear_answer(aa: Int, na: Int) raises:
