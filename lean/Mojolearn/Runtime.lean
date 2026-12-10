@@ -778,17 +778,11 @@ def getParam (e : Estimator) (key : String) : IO Value := Runtime.getParam e key
 here after a step; do not share them with other code meanwhile. -/
 def held (e : Estimator) : IO (Array NDArray) := Runtime.held e
 
-/-- scikit-learn's `get_params(deep)`: every key the core lists with its value; a key whose value the model was not
-given (a loaded model's nested estimator) is left out. -/
+/-- scikit-learn's `get_params(deep)`: every key the core lists with its value. (Lane thin8-g3: the core lists only the
+keys it answers, and a value this model was not given is the core's, so no key is caught and left out here.) -/
 def getParams (e : Estimator) (deep : Bool := true) : IO (Array (String × Value)) := do
   let names ← Runtime.paramNames e (if deep then 1 else 0)
-  let mut out := #[]
-  for k in names do
-    try
-      out := out.push (k, ← Runtime.getParam e k)
-    catch err =>
-      unless (toString err).startsWith "mojolearn (Lean adapter): get_param(" do throw err
-  return out
+  names.mapM fun k => do return (k, ← Runtime.getParam e k)
 
 /-- scikit-learn's `clone`: a new unfitted model with the same parameters. -/
 def clone (e : Estimator) : IO Estimator := Runtime.clone e

@@ -124,7 +124,8 @@ _Static_assert(sizeof(mojolearn_strided) == MOJOLEARN_STRIDED_WORDS * 8, "mojole
     X(state_save) X(state_load) X(model_save) X(model_load_as) X(model_format) X(function_find) X(function_describe) \
     X(function_output) X(function_outputs) X(function_call) X(result_get) X(result_shape) X(result_count)           \
     X(result_name) X(result_notice) X(result_free) X(result_form) X(verify_run) X(verify_coverage)                   \
-    X(estimator_attribute_shape_n) X(estimator_get_param_times) X(function_output_dtypes) X(member_list_counts)
+    X(estimator_attribute_shape_n) X(estimator_get_param_times) X(function_output_dtypes) X(member_list_counts)    \
+    X(estimator_get_param_tree)
 
 #define ML_DECLARE(name) static __typeof__(&mojolearn_##name) ml_##name = NULL;
 ML_ENTRIES(ML_DECLARE)
@@ -3310,6 +3311,85 @@ static lean_object *ml_given_value(ml_est *e, const char *key, int64_t kind, int
     return NULL;
 }
 
+/* lane thin8-g3 (core8: mojolearn_estimator_get_param_tree): ONE NODE of a nested value the core answers in the TREE
+ * form a caller sends (capi/mojolearn_core.h MOJOLEARN_VALUE_TREE: pre-order, two words, a number and a text per node)
+ * as the Lean value it was given as: an INT / FLOAT / BOOL / TEXT / NONE leaf its scalar, a LIST / TUPLE / DICT its
+ * items (Value.list / .tuple / .map of (key, value) entries), an ESTIMATOR its handle and an ARRAY node its position
+ * in the block it was sent with (the word the core keeps). `*at` moves past the node and its children. NULL on a tree
+ * that ends early (t_err). Recursion over the value's nesting only, once per get_param. */
+static lean_object *ml_tree_value(const int64_t *words, const double *nums, const char *const *texts,
+                                  const int64_t *tlens, int64_t n, int64_t *at) {
+    if (*at >= n) return (ml_fail("get_param: the nested value the core answered ends early"), NULL);
+    int64_t j = (*at)++;
+    int64_t kind = words[2 * j] & 0xff, count = words[2 * j] >> 8;
+    switch (kind) {
+        case MOJOLEARN_VALUE_INT: return ml_v_int(words[2 * j + 1]);
+        case MOJOLEARN_VALUE_FLOAT: return ml_v_float(nums[j]);
+        case MOJOLEARN_VALUE_BOOL: return ml_v_bool(nums[j] != 0.0);
+        case MOJOLEARN_VALUE_TEXT: return ml_v_obj(V_TEXT, lean_mk_string_from_bytes(texts[j], (size_t)tlens[j]));
+        case MOJOLEARN_VALUE_NONE: return ml_v_none();
+        case MOJOLEARN_TREE_LIST:
+        case MOJOLEARN_TREE_TUPLE:
+        case MOJOLEARN_TREE_DICT: {
+            lean_object *items = ml_empty_array();
+            for (int64_t c = 0; c < count; c++) {  /* small-loop(one node's children) */
+                lean_object *a = ml_tree_value(words, nums, texts, tlens, n, at);
+                lean_object *b = NULL;
+                if (a != NULL && kind == MOJOLEARN_TREE_DICT) {
+                    b = ml_tree_value(words, nums, texts, tlens, n, at);
+                    if (b == NULL) {
+                        lean_dec(a);
+                        a = NULL;
+                    }
+                }
+                if (a == NULL) {
+                    lean_dec(items);
+                    return NULL;
+                }
+                items = lean_array_push(items, kind == MOJOLEARN_TREE_DICT ? ml_pair(a, b) : a);
+            }
+            return ml_v_obj(kind == MOJOLEARN_TREE_DICT ? V_MAP : kind == MOJOLEARN_TREE_TUPLE ? V_TUPLE : V_LIST, items);
+        }
+        default: return ml_v_int(words[2 * j + 1]);  /* ESTIMATOR: its handle; ARRAY: its block position */
+    }
+}
+
+/* get_params()[key] of a nested value the model was not given (a loaded model's param_grid): the core's TREE, sized
+ * then read once, as `ml_tree_value` answers it. NULL on a refusal (t_err). */
+static lean_object *ml_param_tree(int64_t state, const char *key) {
+    int64_t n = 0, tl = 0;
+    int64_t rc = ml_estimator_get_param_tree(state, key, &n, NULL, NULL, NULL, 0, &tl);
+    if (rc != 0) return ((void)ml_core_text("mojolearn_estimator_get_param_tree", rc), NULL);  /* (in t_err) */
+    int64_t *words = (int64_t *)calloc((size_t)(n ? 2 * n : 1), sizeof(int64_t));
+    double *nums = (double *)calloc((size_t)(n ? n : 1), sizeof(double));
+    const char **texts = (const char **)calloc((size_t)(n ? n : 1), sizeof(char *));
+    int64_t *tlens = (int64_t *)calloc((size_t)(n ? n : 1), sizeof(int64_t));
+    char *tb = (char *)calloc((size_t)tl + 1, 1);
+    lean_object *v = NULL;
+    if (!words || !nums || !texts || !tlens || !tb) {
+        ml_fail("out of memory");
+    } else if ((rc = ml_estimator_get_param_tree(state, key, &n, words, nums, tb, tl + 1, &tl)) != 0) {
+        (void)ml_core_text("mojolearn_estimator_get_param_tree", rc);  /* (in t_err) */
+    } else {
+        /* each node's text: NUL-ended, or (a TEXT node whose second word is its byte length + 1) exactly that long */
+        int64_t off = 0;
+        for (int64_t j = 0; j < n; j++) {  /* small-loop(the value's nodes) */
+            int64_t sized = (words[2 * j] & 0xff) == MOJOLEARN_VALUE_TEXT ? words[2 * j + 1] : 0;
+            texts[j] = tb + (off < tl ? off : tl);
+            tlens[j] = sized > 0 ? sized - 1 : (int64_t)strnlen(texts[j], (size_t)(tl - (off < tl ? off : tl)));
+            off += tlens[j] + 1;
+        }
+        int64_t at = 0;
+        v = ml_tree_value(words, nums, texts, tlens, n, &at);
+    }
+    free(words);
+    free(nums);
+    free(texts);
+    free(tlens);
+    free(tb);
+    return v;
+}
+
 LEAN_EXPORT lean_obj_res ml_lean_get_param(b_lean_obj_arg est, b_lean_obj_arg key, lean_obj_arg world) {
     (void)world;
     ML_ENSURE();
@@ -3469,11 +3549,18 @@ LEAN_EXPORT lean_obj_res ml_lean_get_param(b_lean_obj_arg est, b_lean_obj_arg ke
         }
         default:
             /* a nested estimator, a list of them or a nested value: the core answers the caller's own handle, so the
-             * answer is the value given (Python's get_params returns the same object), as every adapter answers it */
+             * answer is the value given (Python's get_params returns the same object), as every adapter answers it.
+             * Lane thin8-g3 (core8 / capi-root2: get_params' keys are only those the core answers): a value this
+             * model was not given (a loaded or returned model) is the core's: a nested value its TREE as the core
+             * keeps it (mojolearn_estimator_get_param_tree, read by `ml_param_tree`), an estimator its handle as
+             * Python answers it (python_capi `_core_param`). (Deleted: this file's refusal of such a key, which
+             * Runtime.lean getParams caught to leave the key out.) */
             v = ml_given_value(e, k, kind & 0xff, integer, handle);
-            if (v == NULL) {
-                why = ml_fail("get_param('%s') holds a model or a nested value this Lean model was not given (a loaded "
-                              "or returned model): read it with the attribute that holds it", k);
+            if (v == NULL && (kind & 0xff) == MOJOLEARN_VALUE_TREE) {
+                v = ml_param_tree(e->state, k);
+                if (v == NULL) why = t_err;
+            } else if (v == NULL) {
+                v = ml_v_int(handle != 0 ? handle : integer);
             }
     }
 done:
