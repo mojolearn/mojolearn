@@ -1368,6 +1368,27 @@ def protocol_lines(e, m):
                 slot, p["name"].encode("utf-8"), p["name"], special_types([p]).get(p["name"], ""))]
 
 
+def star_args(args, m):
+    """lane parity-wiring (parity-main G02 W5; the manifest's "python_star"): Python takes this keyword as *args (a
+    tuple, sent as the keyword's list value): `*name` in its place, the bare "*" then redundant. Lane api-fix
+    (api-parity2-c row 1): one function for both method forms; the admission form (block_method_lines: Session.
+    checkpoint / custom / einsum, Sequential.parallel) ignored the key, so `s.einsum("ij,jk->ik", a, b)` failed."""
+    star_kw = m.get("python_star")
+    if not (isinstance(star_kw, str) and star_kw):
+        return args
+    bare = [a.split("=")[0] for a in args]
+    if star_kw not in bare:
+        return args
+    at = bare.index(star_kw)
+    args = [a for k, a in enumerate(args) if k != at and a != "*"]
+    first_kw = next((k for k, a in enumerate(args) if "=" in a and not a.startswith("*")), len(args))
+    if any(a.startswith("*") and not a.startswith("**") for a in args):
+        raise Refused("its python_star %s beside another *args" % star_kw)
+    args.insert(min(at, first_kw), "*" + star_kw)
+    # (a required keyword-only argument after the star keeps its place: anything after *name is keyword-only)
+    return args
+
+
 def method_lines(e, m):
     """The method of one offered method: its signature in the manifest's positional order, its keyword parameters
     keyword-only with their defaults (a required one without), its docstring, the runtime call with its slot."""
@@ -1465,16 +1486,7 @@ def method_lines(e, m):
             if args and args[-1] == "*":
                 args.pop()  # (no keyword-only argument left between * and **)
         args.append("**" + var_kw)
-    star_kw = m.get("python_star")
-    if isinstance(star_kw, str) and star_kw:
-        # lane parity-wiring (parity-main G02 W5; the manifest's "python_star"): Python takes this keyword as *args (a
-        # tuple, sent as the keyword's list value): `*name` in its place, the bare "*" then redundant
-        bare = [a.split("=")[0] for a in args]
-        if star_kw in bare:
-            at = bare.index(star_kw)
-            args = [a for k, a in enumerate(args) if k != at and a != "*"]
-            first_kw = next((k for k, a in enumerate(args) if "=" in a and not a.startswith("*")), len(args))
-            args.insert(min(at, first_kw), "*" + star_kw)
+    args = star_args(args, m)
     form = method_form(m)
     is_fit = m["op"] in ("FIT", "PARTIAL_FIT")
     takes_y = "y" in names and m["op"] in Y_OPS
@@ -1845,6 +1857,11 @@ def block_signature(e, m):
         if variadic is None or m.get("arrays_named"):
             args.append("*")
         args += kwonly
+    star = m.get("python_star") if isinstance(m.get("python_star"), str) else None
+    if star and star in {p["name"] for p in kw}:
+        # lane api-fix (api-parity2-c row 1): Python's *name (a tuple) is the param's list value
+        args = star_args(args, m)
+        mapped[star] = "list(%s)" % star
     return args, [derived.get(p["name"], mapped.get(p["name"], p["name"])) for p in kw], array_exprs
 
 
