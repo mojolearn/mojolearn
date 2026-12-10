@@ -128,3 +128,24 @@ def test_seam_digests_hash_only_the_code_both_sides_reach(tmp_path, monkeypatch)
     (tmp_path / "core/a.mojo").write_text("changed")  # code both compile: the seam
     assert cs.seam_digests(tmp_path, roots, 4) != first
     assert cs.seam_digests(tmp_path, [("trees", "unit.mojo")], 4) == {}
+
+
+# ---- the verify reuse key's reading of its inputs (audit cicd-eval, 2026-12-10)
+def test_the_key_reads_pixi_toml_without_task_tables_only():
+    text = (b"[dependencies]\nmojo = \"==1.2\"\n[tasks]\nbuild = \"x\"\n[tasks.t2]\ncmd = \"y\"\n"
+            b"[feature.bench.tasks]\nb = \"z\"\n[feature.tasks.dependencies]\nnumpy = \"*\"\n"
+            b"[target.linux-64.tasks]\nl = \"w\"\n[pypi-dependencies]\nlief = \"*\"\n")
+    kept = cs._pin_bytes("pixi.toml", text)
+    for word in (b"mojo", b"numpy", b"lief", b"[feature.tasks.dependencies]"):
+        assert word in kept, word   # a feature NAMED tasks keeps its dependencies
+    for word in (b"build =", b"cmd =", b"b = ", b"l = "):
+        assert word not in kept, word
+    assert cs._pin_bytes("pixi.lock", text) == text
+
+
+def test_the_key_reads_modules_as_raw_bytes(tmp_path):
+    # a `#` line inside a data literal after a line the old comment filter misread (`'''` inside a closed docstring)
+    (tmp_path / "m.mojo").write_text('"""phi\'\'\' = 1."""\ncomptime T = """\n# row one\n"""\n')
+    first = cs._closure_digest(tmp_path, "m.mojo")
+    (tmp_path / "m.mojo").write_text('"""phi\'\'\' = 1."""\ncomptime T = """\n# row two\n"""\n')
+    assert cs._closure_digest(tmp_path, "m.mojo") != first
