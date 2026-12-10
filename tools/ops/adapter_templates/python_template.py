@@ -1491,6 +1491,28 @@ def method_lines(e, m):
                 args.pop()  # (no keyword-only argument left between * and **)
         args.append("**" + var_kw)
     args = star_args(args, m)
+    named_by = m.get("python_layer_args")
+    if isinstance(named_by, str) and named_by in [a.split("=")[0] for a in args]:
+        # lane api-fix (api-parity2-a row 56; the manifest's "python_layer_args": P): Python's add(kind, *args,
+        # **kwargs): given arguments, the call is the class's own public method named by P with them (Sequential.add(
+        # 'linear', 16) is linear(16), whose admission and refusals are the core's); none, the C form (a name alone adds
+        # the layer with its defaults, a layer object itself). A name that is no public method goes to the C form with
+        # its arguments refused there. Python only (*args); one getattr per call, nothing per row
+        if any(a.startswith("*") for a in args):
+            raise Refused("its python_layer_args beside another *args / **kwargs")
+        if "*" in args:
+            args = args[:args.index("*")] + ["*args"] + args[args.index("*") + 1:] + ["**kwargs"]
+        else:
+            args = args + ["*args", "**kwargs"]
+        pre_named = ["        if args or kwargs:",
+                     "            _layer = getattr(self, %s, None) if isinstance(%s, str) "
+                     "and not %s.startswith('_') else None" % (named_by, named_by, named_by),
+                     "            if _layer is None or not callable(_layer):",
+                     "                raise TypeError('%s() got layer arguments for %%r, which is no layer method' %% (%s,))"
+                     % (def_name(m), named_by),
+                     "            return _layer(*args, **kwargs)"]
+    else:
+        pre_named = []
     form = method_form(m)
     is_fit = m["op"] in ("FIT", "PARTIAL_FIT")
     takes_y = "y" in names and m["op"] in Y_OPS
@@ -1514,7 +1536,7 @@ def method_lines(e, m):
         x_names = input_python_names(m, "X")
         x_arg = x_names[0] if len(x_names) == 1 else "_columns((%s,), %r)" % (", ".join(x_names), "/".join(x_names))
     y_arg = input_python_names(m, "y")[0]
-    pre = []
+    pre = list(pre_named)
     for p_arg, items in tuple_kw.items():
         # (genfix round 8: the tuple's items as its keywords in order; one non-tuple value is the first item (a GRU's
         # state is h alone), a missing item keeps its keyword's default)
