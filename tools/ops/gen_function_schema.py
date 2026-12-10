@@ -2285,6 +2285,8 @@ def params_lines(gen, i, f, texts):
         q = dict(p)
         if p["name"] in before_star:
             q["_positional"] = True
+        if f.get("undefined_returns") == p["name"]:
+            q["undefined_any"] = True  # lane core10 (mechanism 5): any value; no number reads as the default NaN
         pack = estimator_pack(p, req)
         if pack is None:
             q.pop("pack", None)

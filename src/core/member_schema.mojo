@@ -873,6 +873,31 @@ def _cw_dict_list_refused(value: SchemaValue) -> String:
     return String("")
 
 
+def _tree_numbers(value: SchemaValue) -> _Read:
+    """Lane core10 (core-audit mechanism 5): a TREE list / tuple whose every item is an int or a float (never a bool,
+    a str, None or a nested list) as the NUMBERS value of its items (ok), else not ok (the caller refuses in the
+    param's item words). The nodes as core/member_param_tree.mojo lays them out (`_tree_elements`' reading). Once per
+    such value, over its few items."""
+    var count = Int(value.exact[0]) >> 8 if len(value.exact) >= 2 else 0
+    var root = Int(value.exact[0]) & 255 if len(value.exact) >= 2 else -1
+    if root != 20 and root != 21:  # TREE_LIST / TREE_TUPLE
+        return _Read(False, False, value.copy())
+    var numbers = List[Float64](capacity=count)
+    var n_nodes = len(value.exact) // 2
+    for k in range(count):  # small-loop(the items of one list value; each one node until one is refused)
+        var j = 1 + k
+        var kind = Int(value.exact[2 * j]) & 255 if j < n_nodes else -1
+        if kind == SCHEMA_VALUE_INT:
+            numbers.append(Float64(value.exact[2 * j + 1]))
+        elif kind == SCHEMA_VALUE_FLOAT and j < len(value.numbers):
+            numbers.append(value.numbers[j])
+        else:
+            return _Read(False, False, value.copy())
+    var listed = SchemaValue(numbers^)
+    listed.text = value.text.copy()  # {repr} keeps the value the caller gave
+    return _Read(True, False, listed^)
+
+
 def _tree_elements(e: SchemaEstimator, p: SchemaParam, value: SchemaValue, finals: List[SchemaValue], at: SchemaAt,
                    validate: Bool) raises -> _Read:
     """Lane wiring-rows (parity-main G02 W2; modelled on `_sequence` above): a nested value (TREE, the only form that
@@ -954,6 +979,11 @@ def _kind_phase(e: SchemaEstimator, j: Int, value_in: SchemaValue, finals: List[
             return _Read(False, True, value_in.copy())
         return _Read(True, True, p.default_value.copy())
     var value = value_in.copy()
+    if p.undefined_any and (value.kind != SCHEMA_VALUE_INT and value.kind != SCHEMA_VALUE_FLOAT):
+        # lane core10 (core-audit mechanism 5; was python_capi `_number_or`): a function's "undefined_returns" param
+        # (cohen_kappa_score's replace_undefined_by) takes any value; one that is no number (a str, None, a bool, a list)
+        # is not read: the default, NaN, as the old wrapper sent nothing. One Bool for every other param
+        return _Read(True, False, p.default_value.copy())
     if p.falsy_as != 0 and value.kind != SCHEMA_VALUE_NONE and not _truthy(value):
         if p.falsy_as == 1:
             value = p.default_value.copy()
@@ -1046,6 +1076,15 @@ def _kind_phase(e: SchemaEstimator, j: Int, value_in: SchemaValue, finals: List[
         # C58 (lane wire-core): a path the core opens; Python's os.fspath('') then open('') refuses it
         _ = _refuse(validate, "ValueError: " + p.name + " must be a non-empty path")
         return _Read(False, False, value^)
+    if value.kind == _VALUE_TREE and p.item_text.byte_length() > 0:
+        # lane core10 (core-audit mechanism 5; was python_capi `_numbers_items`): a list / tuple holding a bool or no
+        # number reaches the param as a TREE (a list of numbers comes as NUMBERS); refused in the param's item words at
+        # its first such item, in order; every item a number: the NUMBERS value. Only a param with item_text pays
+        var items = _tree_numbers(value)
+        if not items.ok:
+            _ = _refuse(validate, schema_format_at(p.item_text, value, e, finals, at))
+            return _Read(False, False, value^)
+        value = items.value.copy()
     if value.kind == _VALUE_TREE and p.element_type_text.byte_length() > 0:
         # lane wiring-rows (parity-main G02 W2): a list holding a non-number reaches a list param as a TREE; read it
         # element by element in the old door's order (`_tree_elements`); its numbers then go through the list reader

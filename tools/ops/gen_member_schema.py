@@ -5014,6 +5014,14 @@ def mojo_param(lines, p, v, e, j, texts, target, hooks):
         if r.get("increasing"):
             lines.append("    %s.req_increasing = True" % v)
         lines.append("    %s.req_text = %s" % (v, texts.add(const_name(e, p, "REQRANGE"), r["text"])))
+    if isinstance(p.get("item_text"), str):
+        # lane core10 (core-audit mechanism 5): a tuple / list value one of whose items is a bool or no number, refused
+        # by the core in these words (core/member_schema.mojo `_kind_phase`; was python_capi `_numbers_items`)
+        lines.append("    %s.item_text = %s" % (v, texts.add(const_name(e, p, "ITEMTEXT"), p["item_text"])))
+    if p.get("undefined_any"):
+        # lane core10 (core-audit mechanism 5): the param a function's "undefined_returns" names takes ANY value; one
+        # that is no number (a str, None, a bool, a list) is read as its default, NaN (was python_capi `_number_or`)
+        lines.append("    %s.undefined_any = True" % v)
     lines.append("    %s.append(%s^)" % (target, v))
 
 

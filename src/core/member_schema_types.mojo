@@ -702,6 +702,14 @@ struct SchemaParam(Copyable, Movable):
     #: origin/main providers/python/arima_lifecycle_pyapi_door.mojo:33-40 (ARIMA's "TypeError: ARIMA orders require
     #: native numeric scalars"); "" = a TREE is read as before (accepted by its kind texts)
     var element_type_text: String
+    #: lane core10 (core-audit mechanism 5; JSON "item_text"): the refusal of a tuple / list value one of whose items is
+    #: a bool or no int / float (ripley's window bounds), read from its nested value (a TREE: the only form that holds a
+    #: bool or a str inside a list); "" none. Was python_capi `_numbers_items`
+    var item_text: String
+    #: lane core10 (mechanism 5): the param a function's "undefined_returns" names (cohen_kappa_score's
+    #: replace_undefined_by) takes ANY value; one that is no number (a str, None, a bool, a nested value) is read as the
+    #: param's default (NaN), and the adapter returns its caller's object when the result is undefined. Was `_number_or`
+    var undefined_any: Bool
     var has_element_min: Bool  # C6
     var element_min: Float64
     var element_min_inclusive: Bool
@@ -909,6 +917,8 @@ struct SchemaParam(Copyable, Movable):
         self.empty_text = String("")
         self.element_text = String("")
         self.element_type_text = String("")
+        self.item_text = String("")
+        self.undefined_any = False
         self.has_element_min = False
         self.element_min = 0.0
         self.element_min_inclusive = True
