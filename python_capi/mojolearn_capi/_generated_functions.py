@@ -6,7 +6,7 @@
 #
 """The public functions of mojolearn (generated from the Mojolearn core's function schema)."""
 
-from ._runtime import _REQUIRED, _Function, _function_call, _record_class, _item, _item_or  # noqa: F401
+from ._runtime import _REQUIRED, _Function, _function_call, _record_class, _item  # noqa: F401
 from ._runtime import _pair_item  # noqa: F401
 from ._runtime import _digest_tree  # noqa: F401
 from ._runtime import _class_for  # noqa: F401
@@ -15,7 +15,7 @@ from ._runtime import _record_type  # noqa: F401
 from ._runtime import _part_of, _whole_of  # noqa: F401
 from ._runtime import _flat, _as_bytes, _no_none_items  # noqa: F401
 from ._runtime import _shards_flat  # noqa: F401
-from ._runtime import _number_or, _arg_form, _numbers_items  # noqa: F401
+from ._runtime import _arg_form  # noqa: F401
 
 _INF = float("inf")
 _NAN = float("nan")
@@ -2781,7 +2781,7 @@ def johnson_lindenstrauss_min_dim(n_samples, *, eps=_FD_F_johnson_lindenstrauss_
     """
     return _function_call(_F_johnson_lindenstrauss_min_dim, (), (('n_samples', n_samples, _REQUIRED), ('eps', eps, _FD_F_johnson_lindenstrauss_min_dim[0])))
 
-_F_ensemble_catboost_auto_learning_rate = _Function('ensemble.catboost_auto_learning_rate', {'table': 'dict|None'}, forms={'learning_rate': {'none_when_result': 0, 'result_word': 'has_rate'}})
+_F_ensemble_catboost_auto_learning_rate = _Function('ensemble.catboost_auto_learning_rate', {'table': 'dict|None'}, forms={'learning_rate': {'result_word': 'has_rate'}})
 _FD_F_ensemble_catboost_auto_learning_rate = (None,)
 
 
@@ -3693,7 +3693,7 @@ def ripley(coords, clusters, *, mode=_FD_F_ripley[0], metric=_FD_F_ripley[1], n_
     -------
     a tuple of its outputs (F_stat, G_stat, L_stat, K_stat, sims_stat, bins, pvalues, clusters, area); an output given only for some arguments is left out otherwise
     """
-    return _function_call(_F_ripley, (('coords', coords), ('clusters', clusters), ('support', support)), (('mode', mode, _FD_F_ripley[0]), ('metric', metric, _FD_F_ripley[1]), ('n_neigh', n_neigh, _FD_F_ripley[2]), ('n_simulations', n_simulations, _FD_F_ripley[3]), ('n_observations', n_observations, _FD_F_ripley[4]), ('max_dist', max_dist, _FD_F_ripley[5]), ('n_steps', n_steps, _FD_F_ripley[6]), ('seed', seed, _FD_F_ripley[7]), ('area', area, _FD_F_ripley[8]), ('edge_correction', edge_correction, _FD_F_ripley[9]), ('window', _numbers_items(window, "TypeError: ripley: window's bounds must be numbers"), _FD_F_ripley[10]), ('numeric_mode', numeric_mode, _FD_F_ripley[11]), ('device', device, _FD_F_ripley[12])))
+    return _function_call(_F_ripley, (('coords', coords), ('clusters', clusters), ('support', support)), (('mode', mode, _FD_F_ripley[0]), ('metric', metric, _FD_F_ripley[1]), ('n_neigh', n_neigh, _FD_F_ripley[2]), ('n_simulations', n_simulations, _FD_F_ripley[3]), ('n_observations', n_observations, _FD_F_ripley[4]), ('max_dist', max_dist, _FD_F_ripley[5]), ('n_steps', n_steps, _FD_F_ripley[6]), ('seed', seed, _FD_F_ripley[7]), ('area', area, _FD_F_ripley[8]), ('edge_correction', edge_correction, _FD_F_ripley[9]), ('window', window, _FD_F_ripley[10]), ('numeric_mode', numeric_mode, _FD_F_ripley[11]), ('device', device, _FD_F_ripley[12])))
 
 _F_nhood_enrichment = _Function('nhood_enrichment', {}, dtypes={'clusters': ('labels', 'text'), 'connectivities': ('F32',), 'libraries': ('labels', 'text')})
 _FD_F_nhood_enrichment = (1000, False, None, None, 'loky', True, 'none', 0, 'keep', None, None)
@@ -7945,7 +7945,7 @@ def cohen_kappa_score(y1, y2, *, labels=None, weights=_FD_F_metrics_cohen_kappa_
     -------
     its output
     """
-    _r = _function_call(_F_metrics_cohen_kappa_score, (('y1', y1), ('y2', y2), ('labels', labels), ('sample_weight', sample_weight)), (('weights', weights, _FD_F_metrics_cohen_kappa_score[0]), ('replace_undefined_by', _number_or(replace_undefined_by, _FD_F_metrics_cohen_kappa_score[1]), _FD_F_metrics_cohen_kappa_score[1]), ('numeric_mode', numeric_mode, _FD_F_metrics_cohen_kappa_score[2]), ('device', device, _FD_F_metrics_cohen_kappa_score[3])))
+    _r = _function_call(_F_metrics_cohen_kappa_score, (('y1', y1), ('y2', y2), ('labels', labels), ('sample_weight', sample_weight)), (('weights', weights, _FD_F_metrics_cohen_kappa_score[0]), ('replace_undefined_by', replace_undefined_by, _FD_F_metrics_cohen_kappa_score[1]), ('numeric_mode', numeric_mode, _FD_F_metrics_cohen_kappa_score[2]), ('device', device, _FD_F_metrics_cohen_kappa_score[3])))
     return replace_undefined_by if _r is None else _r
 
 _F_metrics_fbeta_score = _Function('metrics.fbeta_score', {}, dtypes={'y_true': ('labels',), 'y_pred': ('labels',), 'labels': ('labels',), 'sample_weight': ('F32',)})
@@ -10013,7 +10013,7 @@ def minimize(fun, x0, args=(), method=_FD_F_optimize_minimize[1], jac=_FD_F_opti
     -------
     a tuple of its outputs (x, jac, fun, status, success, message, nit, nfev); an output given only for some arguments is left out otherwise
     """
-    return _function_call(_F_optimize_minimize, (('x0', x0), ('args_0', _item(args, 0)), ('args_1', _item(args, 1)), ('bounds', bounds), ('constraints', constraints), ('user_objective_int_words', user_objective_int_words), ('user_objective_float_words', user_objective_float_words), ('user_objective_parameters', user_objective_parameters)), (('fun', fun, _REQUIRED), ('args_2', _item_or(args, 2, _FD_F_optimize_minimize[0]), _FD_F_optimize_minimize[0]), ('method', method, _FD_F_optimize_minimize[1]), ('jac', jac, _FD_F_optimize_minimize[2]), ('tol', tol, _FD_F_optimize_minimize[3]), ('options', options, _FD_F_optimize_minimize[4]), ('user_objective', user_objective, _FD_F_optimize_minimize[5]), ('numeric_mode', numeric_mode, _FD_F_optimize_minimize[6]), ('device', device, _FD_F_optimize_minimize[7])))
+    return _function_call(_F_optimize_minimize, (('x0', x0), ('args_0', _item(args, 0)), ('args_1', _item(args, 1)), ('bounds', bounds), ('constraints', constraints), ('user_objective_int_words', user_objective_int_words), ('user_objective_float_words', user_objective_float_words), ('user_objective_parameters', user_objective_parameters)), (('fun', fun, _REQUIRED), ('args_2', _item(args, 2, _FD_F_optimize_minimize[0]), _FD_F_optimize_minimize[0]), ('method', method, _FD_F_optimize_minimize[1]), ('jac', jac, _FD_F_optimize_minimize[2]), ('tol', tol, _FD_F_optimize_minimize[3]), ('options', options, _FD_F_optimize_minimize[4]), ('user_objective', user_objective, _FD_F_optimize_minimize[5]), ('numeric_mode', numeric_mode, _FD_F_optimize_minimize[6]), ('device', device, _FD_F_optimize_minimize[7])))
 
 _F_parallel_classical_fit_logistic = _Function('parallel_classical.fit_logistic', {'devices': 'list|tuple'}, dtypes={'X': ('F32',), 'y': ('labels',)})
 _FD_F_parallel_classical_fit_logistic = ([0],)

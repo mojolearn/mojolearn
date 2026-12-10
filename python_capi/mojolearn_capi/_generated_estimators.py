@@ -53,13 +53,13 @@
 """The estimators of mojolearn (generated from the Mojolearn core's schema)."""
 
 from ._runtime import (_REQUIRED, _Attribute, _Compose, _Estimator, _Method, _NoneAttribute,  # noqa: F401
-                       _ResultAttribute, _StateAttribute, _Unavailable, _columns, _given,
+                       _ResultAttribute, _Unavailable, _columns, _given,
                        _SelfAttribute, _MethodAttribute, _TextAttribute, _RaggedAttribute, _exception,
                        _x_items, _ragged_items, _record_class,
                        _PropertySetter,
                        _ParamAttribute, _held_block, _delivered_block, _flatten_dict, _is_tensor_id,
-                       _rebuild_from_state, _with_arrays, _list_of_items, _LiveAttribute,
-                       _state_dict_out, _state_dict_in, _tuple_items, _dict_given, _dict_entry,
+                       _rebuild_from_state, _with_arrays, _nest_flat, _LiveAttribute,
+                       _state_dict_out, _state_dict_in, _tuple_items, _dict_entry,
                        _is_mapping, _is_bytes_like, _dict_of_block, _dict_of_value, _UNSET,
                        _held_of, _Contained,
                        _answer_form, _kw_given,
@@ -11643,7 +11643,7 @@ _set_docs(Lasso, (('fit', (48, 49, 1, 50, 51, 52, 53, 468, 469, 565, 566, 1, 56,
 # ---- Cholesky
 
 _M_Cholesky_fit = _Method('Cholesky', 'fit', 0)
-_M_Cholesky_solve = _Method('Cholesky', 'solve', 2, xform=True)
+_M_Cholesky_solve = _Method('Cholesky', 'solve', 2)
 _M_Cholesky_profile_jitter = _Method('Cholesky', 'profile_jitter', 0, read_all=True)
 
 
@@ -11968,10 +11968,10 @@ _set_docs(ConformalizedQuantileRegressor, (('fit', (48, 49, 1, 50, 51, 775, 776,
 _M_GaussianCopula_rvs = _Method('GaussianCopula', 'rvs', 0, outputs=('samples',))
 _D_M_GaussianCopula_rvs = (1, (), None)
 _K_M_GaussianCopula_rvs = ((b'nobs', ''), (b'args', 'tuple|None'), (b'random_state', ''))
-_M_GaussianCopula_logpdf = _Method('GaussianCopula', 'logpdf', 1, xform=True)
+_M_GaussianCopula_logpdf = _Method('GaussianCopula', 'logpdf', 1)
 _D_M_GaussianCopula_logpdf = ((),)
 _K_M_GaussianCopula_logpdf = ((b'args', 'tuple|None'),)
-_M_GaussianCopula_pdf = _Method('GaussianCopula', 'pdf', 1, xform=True)
+_M_GaussianCopula_pdf = _Method('GaussianCopula', 'pdf', 1)
 _D_M_GaussianCopula_pdf = ((),)
 _K_M_GaussianCopula_pdf = ((b'args', 'tuple|None'),)
 _M_GaussianCopula_fit_corr_param = _Method('GaussianCopula', 'fit_corr_param', 0, outputs=('param',))
@@ -12016,10 +12016,10 @@ _set_docs(GaussianCopula, (('rvs', (867, 1, 50, 51, 868, 869, 870, 871, 872, 873
 _M_StudentTCopula_rvs = _Method('StudentTCopula', 'rvs', 0, outputs=('samples',))
 _D_M_StudentTCopula_rvs = (1, (), None)
 _K_M_StudentTCopula_rvs = ((b'nobs', ''), (b'args', 'tuple|None'), (b'random_state', ''))
-_M_StudentTCopula_logpdf = _Method('StudentTCopula', 'logpdf', 1, xform=True)
+_M_StudentTCopula_logpdf = _Method('StudentTCopula', 'logpdf', 1)
 _D_M_StudentTCopula_logpdf = ((),)
 _K_M_StudentTCopula_logpdf = ((b'args', 'tuple|None'),)
-_M_StudentTCopula_pdf = _Method('StudentTCopula', 'pdf', 1, xform=True)
+_M_StudentTCopula_pdf = _Method('StudentTCopula', 'pdf', 1)
 _D_M_StudentTCopula_pdf = ((),)
 _K_M_StudentTCopula_pdf = ((b'args', 'tuple|None'),)
 _M_StudentTCopula_fit_corr_param = _Method('StudentTCopula', 'fit_corr_param', 0, outputs=('param',))
@@ -12063,13 +12063,13 @@ _set_docs(StudentTCopula, (('rvs', (867, 1, 50, 51, 868, 869, 870, 871, 872, 873
 _M_ClaytonCopula_rvs = _Method('ClaytonCopula', 'rvs', 0, outputs=('samples',))
 _D_M_ClaytonCopula_rvs = (1, (), None)
 _K_M_ClaytonCopula_rvs = ((b'nobs', ''), (b'args', 'tuple|None'), (b'random_state', ''))
-_M_ClaytonCopula_logpdf = _Method('ClaytonCopula', 'logpdf', 1, xform=True)
+_M_ClaytonCopula_logpdf = _Method('ClaytonCopula', 'logpdf', 1)
 _D_M_ClaytonCopula_logpdf = ((),)
 _K_M_ClaytonCopula_logpdf = ((b'args', 'tuple|None'),)
-_M_ClaytonCopula_pdf = _Method('ClaytonCopula', 'pdf', 1, xform=True)
+_M_ClaytonCopula_pdf = _Method('ClaytonCopula', 'pdf', 1)
 _D_M_ClaytonCopula_pdf = ((),)
 _K_M_ClaytonCopula_pdf = ((b'args', 'tuple|None'),)
-_M_ClaytonCopula_cdf = _Method('ClaytonCopula', 'cdf', 1, xform=True)
+_M_ClaytonCopula_cdf = _Method('ClaytonCopula', 'cdf', 1)
 _D_M_ClaytonCopula_cdf = ((),)
 _K_M_ClaytonCopula_cdf = ((b'args', 'tuple|None'),)
 _M_ClaytonCopula_fit_corr_param = _Method('ClaytonCopula', 'fit_corr_param', 0, outputs=('param',))
@@ -12116,13 +12116,13 @@ _set_docs(ClaytonCopula, (('rvs', (867, 1, 50, 51, 868, 869, 870, 892, 873, 874,
 _M_GumbelCopula_rvs = _Method('GumbelCopula', 'rvs', 0, outputs=('samples',))
 _D_M_GumbelCopula_rvs = (1, (), None)
 _K_M_GumbelCopula_rvs = ((b'nobs', ''), (b'args', 'tuple|None'), (b'random_state', ''))
-_M_GumbelCopula_logpdf = _Method('GumbelCopula', 'logpdf', 1, xform=True)
+_M_GumbelCopula_logpdf = _Method('GumbelCopula', 'logpdf', 1)
 _D_M_GumbelCopula_logpdf = ((),)
 _K_M_GumbelCopula_logpdf = ((b'args', 'tuple|None'),)
-_M_GumbelCopula_pdf = _Method('GumbelCopula', 'pdf', 1, xform=True)
+_M_GumbelCopula_pdf = _Method('GumbelCopula', 'pdf', 1)
 _D_M_GumbelCopula_pdf = ((),)
 _K_M_GumbelCopula_pdf = ((b'args', 'tuple|None'),)
-_M_GumbelCopula_cdf = _Method('GumbelCopula', 'cdf', 1, xform=True)
+_M_GumbelCopula_cdf = _Method('GumbelCopula', 'cdf', 1)
 _D_M_GumbelCopula_cdf = ((),)
 _K_M_GumbelCopula_cdf = ((b'args', 'tuple|None'),)
 _M_GumbelCopula_fit_corr_param = _Method('GumbelCopula', 'fit_corr_param', 0, outputs=('param',))
@@ -12169,13 +12169,13 @@ _set_docs(GumbelCopula, (('rvs', (867, 1, 50, 51, 868, 869, 870, 892, 873, 874, 
 _M_FrankCopula_rvs = _Method('FrankCopula', 'rvs', 0, outputs=('samples',))
 _D_M_FrankCopula_rvs = (1, (), None)
 _K_M_FrankCopula_rvs = ((b'nobs', ''), (b'args', 'tuple|None'), (b'random_state', ''))
-_M_FrankCopula_logpdf = _Method('FrankCopula', 'logpdf', 1, xform=True)
+_M_FrankCopula_logpdf = _Method('FrankCopula', 'logpdf', 1)
 _D_M_FrankCopula_logpdf = ((),)
 _K_M_FrankCopula_logpdf = ((b'args', 'tuple|None'),)
-_M_FrankCopula_pdf = _Method('FrankCopula', 'pdf', 1, xform=True)
+_M_FrankCopula_pdf = _Method('FrankCopula', 'pdf', 1)
 _D_M_FrankCopula_pdf = ((),)
 _K_M_FrankCopula_pdf = ((b'args', 'tuple|None'),)
-_M_FrankCopula_cdf = _Method('FrankCopula', 'cdf', 1, xform=True)
+_M_FrankCopula_cdf = _Method('FrankCopula', 'cdf', 1)
 _D_M_FrankCopula_cdf = ((),)
 _K_M_FrankCopula_cdf = ((b'args', 'tuple|None'),)
 _M_FrankCopula_fit_corr_param = _Method('FrankCopula', 'fit_corr_param', 0, outputs=('param',))
@@ -13797,7 +13797,7 @@ class IterativeImputer(_Estimator):
     n_features_in_ = _Attribute('n_features_in_', 0, 3, 'Number of columns seen in fit.')
     n_iter_ = _Attribute('n_iter_', 0, 3, 'Number of rounds run.')
     n_features_with_missing_ = _Attribute('n_features_with_missing_', 0, 3, 'Number of features with missing values in fit.')
-    initial_imputer_ = _StateAttribute('initial_imputer_', 'Imputer used for the initial fill.')
+    initial_imputer_ = _ResultAttribute('initial_imputer_', 'Imputer used for the initial fill.')
     _steps = _Attribute('_steps', 1, -1, 'The fitted imputation steps of the built-in estimator: per step its feature, coefficients and intercept, and with sample_posterior its neighbours and posterior words.')
     _fit_words = _Attribute('_fit_words', 1, -1, "The fitted column lists, bounds and the supplied estimator's step records, each list led by its count.")
     imputation_sequence_ = _ResultAttribute('imputation_sequence_', 'The fitted steps in the order they are applied.')
@@ -14571,7 +14571,7 @@ _set_docs(RealSHT, (('__call__', (947, 1, 50, 51, 1917, 1918, 1919, 1, 56, 57, 7
 
 # ---- InverseRealSHT
 
-_M_InverseRealSHT___call__ = _Method('InverseRealSHT', '__call__', 2, protocol='call', xdtype='C64')
+_M_InverseRealSHT___call__ = _Method('InverseRealSHT', '__call__', 2, protocol='call')
 _D_M_InverseRealSHT___call__ = (False,)
 _K_M_InverseRealSHT___call__ = ((b'pairs', ''),)
 
@@ -14643,7 +14643,7 @@ _set_docs(RealVectorSHT, (('__call__', (947, 1, 50, 51, 1917, 1918, 1919, 1, 56,
 
 # ---- InverseRealVectorSHT
 
-_M_InverseRealVectorSHT___call__ = _Method('InverseRealVectorSHT', '__call__', 2, protocol='call', xdtype='C64')
+_M_InverseRealVectorSHT___call__ = _Method('InverseRealVectorSHT', '__call__', 2, protocol='call')
 _D_M_InverseRealVectorSHT___call__ = (False,)
 _K_M_InverseRealVectorSHT___call__ = ((b'pairs', ''),)
 
@@ -15693,7 +15693,7 @@ _set_docs(GradientBoosting, (('fit', (48, 49, 1, 50, 51, 52, 53, 468, 469, 565, 
 
 # ---- GradientBoostingClassifier
 
-_M_GradientBoostingClassifier_fit = _Method('GradientBoostingClassifier', 'fit', 0, array_kw={'eval_set': 2}, array_one={'eval_set': 'ValueError: eval_set accepts one (X, y) pair'})
+_M_GradientBoostingClassifier_fit = _Method('GradientBoostingClassifier', 'fit', 0, array_kw={'eval_set': 2})
 _D_M_GradientBoostingClassifier_fit = (None,)
 _K_M_GradientBoostingClassifier_fit = ((b'eval_set', 'tuple|list|None'),)
 _M_GradientBoostingClassifier_predict = _Method('GradientBoostingClassifier', 'predict', 1)
@@ -15758,7 +15758,7 @@ _set_docs(GradientBoostingClassifier, (('fit', (48, 49, 1, 50, 51, 52, 53, 468, 
 
 # ---- GradientBoostingRegressor
 
-_M_GradientBoostingRegressor_fit = _Method('GradientBoostingRegressor', 'fit', 0, array_kw={'eval_set': 2}, array_one={'eval_set': 'ValueError: eval_set accepts one (X, y) pair'})
+_M_GradientBoostingRegressor_fit = _Method('GradientBoostingRegressor', 'fit', 0, array_kw={'eval_set': 2})
 _D_M_GradientBoostingRegressor_fit = (None,)
 _K_M_GradientBoostingRegressor_fit = ((b'eval_set', 'tuple|list|None'),)
 _M_GradientBoostingRegressor_predict = _Method('GradientBoostingRegressor', 'predict', 1)
@@ -15995,9 +15995,9 @@ _set_docs(HostGBDT, (('predict', (470, 471, 1, 50, 51, 52, 53, 1, 56, 57, 1270),
 
 # ---- VariogramModel
 
-_M_VariogramModel_fit = _Method('VariogramModel', 'fit', 0, xform=True)
-_M_VariogramModel_variogram = _Method('VariogramModel', 'variogram', 2, xform=True)
-_M_VariogramModel_covariance = _Method('VariogramModel', 'covariance', 2, xform=True)
+_M_VariogramModel_fit = _Method('VariogramModel', 'fit', 0)
+_M_VariogramModel_variogram = _Method('VariogramModel', 'variogram', 2)
+_M_VariogramModel_covariance = _Method('VariogramModel', 'covariance', 2)
 
 
 class VariogramModel(_Estimator):
@@ -16298,7 +16298,7 @@ class GaussianProcessRegressor(_Estimator):
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of features seen during fit.')
     clamped_ = _Attribute('clamped_', 1, -1, 'Set by predict(X, return_std=True): a per-point flag marking variances that were clamped to zero.')
     n_clamped_ = _Attribute('n_clamped_', 0, 3, 'Set by predict(X, return_std=True): how many variances were clamped to zero.')
-    kernel_ = _StateAttribute('kernel_', 'The fitted kernel.')
+    kernel_ = _ResultAttribute('kernel_', 'The fitted kernel.')
     input_copied_ = _Attribute('input_copied_', 0, -1, 'Whether fit had to copy X to reach float32 C order.')
 _set_docs(GaussianProcessRegressor, (('fit', (48, 49, 1, 50, 51, 52, 53, 468, 469, 1, 56, 57, 58, 59), 8), ('predict', (470, 471, 1, 50, 51, 52, 53, 1, 56, 57, 668), 8), ('predict_std', (2819, 1, 50, 51, 52, 53, 1, 56, 57, 2820, 2821), 8), ('predict_cov', (2822, 1, 50, 51, 52, 53, 1, 56, 57, 2823, 2824), 8), ('sample_y', (2825, 1, 50, 51, 52, 53, 1353, 2826, 2827, 2828, 1, 56, 57, 2829), 8), ('log_marginal_likelihood', (2830, 1, 50, 51, 2831, 2832, 2833, 2834, 2835, 2836, 2837, 1, 56, 57, 2838, 2839), 8), ('score', (669, 670, 1, 50, 51, 52, 53, 468, 469, 1, 56, 57, 671), 8),), _doc)
 
@@ -16365,8 +16365,8 @@ class GaussianProcessClassifier(_Estimator):
     L_ = _Attribute('L_', 2, -1, "The binary model's lower Cholesky factor of B = I + W_sr K W_sr, two classes only.")
     pi_ = _Attribute('pi_', 1, -1, "The binary model's training probabilities at the mode, two classes only.")
     W_sr_ = _Attribute('W_sr_', 1, -1, "The binary model's square root of W, two classes only.")
-    kernel_ = _StateAttribute('kernel_', 'The fitted kernel (the kernel passed, as used).')
-    estimators_ = _StateAttribute('estimators_', 'The binary Laplace models: one, or one per class past two.')
+    kernel_ = _ResultAttribute('kernel_', 'The fitted kernel (the kernel passed, as used).')
+    estimators_ = _ResultAttribute('estimators_', 'The binary Laplace models: one, or one per class past two.')
     input_copied_ = _Attribute('input_copied_', 0, -1, 'Whether fit had to copy X to reach float32 C order.')
 _set_docs(GaussianProcessClassifier, (('fit', (48, 49, 1, 50, 51, 52, 53, 468, 469, 1, 56, 57, 58, 59), 8), ('predict', (470, 471, 1, 50, 51, 52, 53, 1, 56, 57, 668), 8), ('predict_proba', (751, 1, 50, 51, 52, 53, 1, 56, 57, 1164), 8), ('latent_mean_and_variance', (2864, 1, 50, 51, 52, 53, 1, 56, 57, 2865, 2866), 8), ('log_marginal_likelihood', (2830, 1, 50, 51, 2867, 2868, 2834, 2869, 2836, 2870, 1, 56, 57, 2871), 8), ('score', (669, 670, 1, 50, 51, 52, 53, 468, 469, 1, 56, 57, 671), 8),), _doc)
 
@@ -17832,7 +17832,7 @@ class LanguageModelInference(_Estimator):
 
     profile = _Attribute('profile', 0, -1, 'The name of the arithmetic profile the CPU binding computes.')
     weight_format = _Attribute('weight_format', 0, -1, '"float32", or the packed format of the parameters given ("bfloat16" or "int8").')
-    shape = _LiveAttribute('shape', _StateAttribute('shape', 'The model dimensions, a ByteLanguageModelConfig (a new state the caller owns).'))
+    shape = _LiveAttribute('shape', _ResultAttribute('shape', 'The model dimensions, a ByteLanguageModelConfig (a new state the caller owns).'))
 _set_docs(LanguageModelInference, (('logits', (3421, 1, 50, 51, 3414, 3422, 3466, 3467, 3468, 3469, 3468, 1, 56, 57, 3424), 8), ('loss_bits', (3470, 1, 50, 51, 3414, 3467, 3468, 3469, 3468, 1, 56, 57, 3471), 8), ('loss', (3472, 1, 50, 51, 3414, 3467, 3468, 3469, 3468, 1, 56, 57, 671), 8), ('next_bytes', (3425, 1, 50, 51, 3414, 3422, 3426, 3467, 3468, 3469, 3468, 1, 56, 57, 3427), 8), ('parameters_sha256', (3473, 1, 50, 51, 1, 56, 57, 3474), 8), ('load_parameters', (3439,), 8),), _doc)
 
 
@@ -19128,7 +19128,7 @@ class GEE(_Estimator):
     n_groups = _Attribute('n_groups', 0, 3, 'Groups.')
     groups_ = _Attribute('groups_', 1, -1, 'The group labels, sorted, as they were given: numbers or text.')
     family_code_ = _Attribute('family_code_', 0, 3, "The family's code: 0 Gaussian, 1 binomial, 2 Poisson.")
-    model = _StateAttribute('model', 'The model that was fitted (an unfitted model with the same data and settings).')
+    model = _ResultAttribute('model', 'The model that was fitted (an unfitted model with the same data and settings).')
 _set_docs(GEE, (('fit', (48, 49, 1, 50, 51, 4103, 4104, 4105, 4106, 4107, 4108, 4109, 4110, 4111, 4112, 4113, 4114, 4115, 4116, 4117, 4118, 4119, 4120, 1, 56, 57, 58, 59), 8), ('conf_int', (518, 1, 50, 51, 519, 4121, 1, 56, 57, 4122), 8), ('cov_params', (4123, 1, 50, 51, 1, 56, 57, 4124), 8), ('predict', (470, 471, 1, 50, 51, 4125, 4126, 4127, 4128, 4129, 4130, 4131, 1, 56, 57, 4132), 8),), _doc)
 
 GEEResults = GEE
@@ -19205,7 +19205,7 @@ class MixedLM(_Estimator):
     nobs = _Attribute('nobs', 0, 3, 'Observations.')
     n_groups = _Attribute('n_groups', 0, 3, 'Groups.')
     family_code_ = _Attribute('family_code_', 0, 3, "The family's code (0: Gaussian).")
-    model = _StateAttribute('model', 'The model that was fitted (an unfitted model with the same data and settings).')
+    model = _ResultAttribute('model', 'The model that was fitted (an unfitted model with the same data and settings).')
 _set_docs(MixedLM, (('fit', (48, 49, 1, 50, 51, 4174, 4175, 4176, 4177, 4178, 4179, 4180, 4181, 4182, 571, 4183, 571, 4184, 571, 4185, 4186, 4187, 4188, 2281, 4189, 4190, 4191, 4192, 4193, 1, 56, 57, 58, 59), 8), ('conf_int', (518, 1, 50, 51, 519, 4121, 1, 56, 57, 4122), 8), ('cov_params', (4123, 1, 50, 51, 1, 56, 57, 4124), 8), ('predict', (470, 471, 1, 50, 51, 4125, 4194, 4128, 4129, 4130, 4131, 1, 56, 57, 4132), 8),), _doc)
 
 MixedLMResults = MixedLM
@@ -19281,7 +19281,7 @@ class MixedGLM(_Estimator):
     nobs = _Attribute('nobs', 0, 3, 'Observations.')
     n_groups = _Attribute('n_groups', 0, 3, 'Groups.')
     family_code_ = _Attribute('family_code_', 0, 3, "The family's code: 1 binomial, 2 Poisson.")
-    model = _StateAttribute('model', 'The model that was fitted (an unfitted model with the same data and settings).')
+    model = _ResultAttribute('model', 'The model that was fitted (an unfitted model with the same data and settings).')
 _set_docs(MixedGLM, (('fit', (48, 49, 1, 50, 51, 4187, 4214, 4215, 2281, 4189, 4190, 4191, 4192, 4193, 1, 56, 57, 58, 59), 8), ('conf_int', (518, 1, 50, 51, 519, 4121, 1, 56, 57, 4122), 8), ('cov_params', (4123, 1, 50, 51, 1, 56, 57, 4124), 8), ('predict', (470, 471, 1, 50, 51, 4125, 4194, 4128, 4129, 4130, 4131, 1, 56, 57, 4132), 8),), _doc)
 
 MixedGLMResults = MixedGLM
@@ -22177,10 +22177,10 @@ _K_M_Generator_kaiming_normal = ((b'shape', 'int|tuple'), (b'fan_in', ''), (b'ga
 _M_Generator_xavier_normal = _Method('Generator', 'xavier_normal', 0, outputs=('values', 'shape'))
 _D_M_Generator_xavier_normal = (_REQUIRED, _REQUIRED, _REQUIRED, 1.0)
 _K_M_Generator_xavier_normal = ((b'shape', 'int|tuple'), (b'fan_in', ''), (b'fan_out', ''), (b'gain', ''))
-_M_Generator_dropout = _Method('Generator', 'dropout', 0, outputs=('values', 'seed', 'stream', 'offset', 'p', 'scale'), xform=True)
+_M_Generator_dropout = _Method('Generator', 'dropout', 0, outputs=('values', 'seed', 'stream', 'offset', 'p', 'scale'))
 _D_M_Generator_dropout = (_REQUIRED, 0, None)
 _K_M_Generator_dropout = ((b'p', ''), (b'offset', ''), (b'stream', ''))
-_M_Generator_dropout_backward = _Method('Generator', 'dropout_backward', 0, outputs=('values',), xform=True)
+_M_Generator_dropout_backward = _Method('Generator', 'dropout_backward', 0, outputs=('values',))
 _D_M_Generator_dropout_backward = (_REQUIRED,)
 _K_M_Generator_dropout_backward = ((b'key', 'dict'),)
 _M_Generator_dropout_tensor = _Method('Generator', 'dropout_tensor', 0, outputs=('y', 'seed', 'stream', 'offset', 'p', 'scale'), admit=True, out_specs=(('y', 'tensor', None, None, False, False, None, False), ('seed', 'int', None, None, False, False, None, False), ('stream', 'int', None, None, False, False, None, False), ('offset', 'int', None, None, False, False, None, False), ('p', 'data', None, None, False, False, None, False), ('scale', 'data', None, None, False, False, None, False)))
@@ -22703,9 +22703,9 @@ class AFNO2D(_Estimator):
 
 # ---- LayerNorm
 
-_M_LayerNorm_forward = _Method('LayerNorm', 'forward', 2, xform=True)
-_M_LayerNorm_call = _Method('LayerNorm', 'call', 2, protocol='call', xform=True)
-_M_LayerNorm_backward = _Method('LayerNorm', 'backward', 2, xform=True)
+_M_LayerNorm_forward = _Method('LayerNorm', 'forward', 2)
+_M_LayerNorm_call = _Method('LayerNorm', 'call', 2, protocol='call')
+_M_LayerNorm_backward = _Method('LayerNorm', 'backward', 2)
 _M_LayerNorm_to_device = _Method('LayerNorm', 'to_device', 0, outputs=('tensor',), admit=True, out_specs=(('tensor', 'tensor', None, None, False, False, None, False),), arrays=(('a', 0, ('F32', 'F64', 'I32', 'I64', 'U8', 'I8', 'U32'), False, False),))
 _D_M_LayerNorm_to_device = (None,)
 _K_M_LayerNorm_to_device = ((b'session', ''),)
@@ -23806,7 +23806,7 @@ class Adafactor(_Estimator):
     lr = _LiveAttribute('lr', _Attribute('lr', 0, -1, 'The learning rate.'))
     step_state_ = _Attribute('step_state_', 1, -1, 'The whole step state the next step reads, as float32 words (float64 values as their two halves).')
     resident_ = _Attribute('resident_', 0, -1, 'Whether the state is resident on the device.')
-    state = property(lambda self: _list_of_items(self._state_items()), doc="Per parameter: {'row_var', 'col_var'} for a matrix, {'variance'} for a vector.")
+    state = property(lambda self: _nest_flat(self._state_items() or {}), doc="Per parameter: {'row_var', 'col_var'} for a matrix, {'variance'} for a vector.")
     lr_schedule = _Attribute('lr_schedule', 0, -1, 'The schedule set, or None.')
 
     lr = _PropertySetter('lr', 'set_lr', lr)
@@ -30451,7 +30451,7 @@ class LSTMRegressor(_Estimator):
         return self._named(_M_LSTMRegressor_state_dict, None, None, None, None)
 
     def load_state_dict(self, state):
-        self._named(_M_LSTMRegressor_load_state_dict, None, None, None, _dict_given(None, state))
+        self._named(_M_LSTMRegressor_load_state_dict, None, None, None, _kw_given(None, state, "array"))
         return self
 
     def __reduce__(self):
@@ -30541,7 +30541,7 @@ class LSTMClassifier(_Estimator):
         return self._named(_M_LSTMClassifier_state_dict, None, None, None, None)
 
     def load_state_dict(self, state):
-        self._named(_M_LSTMClassifier_load_state_dict, None, None, None, _dict_given(None, state))
+        self._named(_M_LSTMClassifier_load_state_dict, None, None, None, _kw_given(None, state, "array"))
         return self
 
     def __reduce__(self):
@@ -30626,7 +30626,7 @@ class GRURegressor(_Estimator):
         return self._named(_M_GRURegressor_state_dict, None, None, None, None)
 
     def load_state_dict(self, state):
-        self._named(_M_GRURegressor_load_state_dict, None, None, None, _dict_given(None, state))
+        self._named(_M_GRURegressor_load_state_dict, None, None, None, _kw_given(None, state, "array"))
         return self
 
     def __reduce__(self):
@@ -30716,7 +30716,7 @@ class GRUClassifier(_Estimator):
         return self._named(_M_GRUClassifier_state_dict, None, None, None, None)
 
     def load_state_dict(self, state):
-        self._named(_M_GRUClassifier_load_state_dict, None, None, None, _dict_given(None, state))
+        self._named(_M_GRUClassifier_load_state_dict, None, None, None, _kw_given(None, state, "array"))
         return self
 
     def __reduce__(self):
@@ -30801,7 +30801,7 @@ class RNNRegressor(_Estimator):
         return self._named(_M_RNNRegressor_state_dict, None, None, None, None)
 
     def load_state_dict(self, state):
-        self._named(_M_RNNRegressor_load_state_dict, None, None, None, _dict_given(None, state))
+        self._named(_M_RNNRegressor_load_state_dict, None, None, None, _kw_given(None, state, "array"))
         return self
 
     def __reduce__(self):
@@ -30891,7 +30891,7 @@ class RNNClassifier(_Estimator):
         return self._named(_M_RNNClassifier_state_dict, None, None, None, None)
 
     def load_state_dict(self, state):
-        self._named(_M_RNNClassifier_load_state_dict, None, None, None, _dict_given(None, state))
+        self._named(_M_RNNClassifier_load_state_dict, None, None, None, _kw_given(None, state, "array"))
         return self
 
     def __reduce__(self):
@@ -31988,8 +31988,8 @@ _set_docs(RepeatedStratifiedKFold, (('split', (6819, 1, 50, 51, 52, 53, 468, 469
 # ---- ParameterGrid
 
 _M_ParameterGrid___len__ = _Method('ParameterGrid', '__len__', 0, protocol='len')
-_M_ParameterGrid___iter__ = _Method('ParameterGrid', '__iter__', 0, outputs=('dict', 'choices'), protocol='iter')
-_M_ParameterGrid___getitem__ = _Method('ParameterGrid', '__getitem__', 0, outputs=('dict', 'choices'), protocol='getitem')
+_M_ParameterGrid___iter__ = _Method('ParameterGrid', '__iter__', 0, outputs=('dict', 'choices', 'order'), protocol='iter')
+_M_ParameterGrid___getitem__ = _Method('ParameterGrid', '__getitem__', 0, outputs=('dict', 'choices', 'order'), protocol='getitem')
 _D_M_ParameterGrid___getitem__ = (_REQUIRED,)
 _K_M_ParameterGrid___getitem__ = ((b'ind', ''),)
 
@@ -32028,7 +32028,7 @@ class ParameterGrid(_Estimator):
 # ---- ParameterSampler
 
 _M_ParameterSampler___len__ = _Method('ParameterSampler', '__len__', 0, protocol='len')
-_M_ParameterSampler___iter__ = _Method('ParameterSampler', '__iter__', 0, outputs=('dict', 'choices'), protocol='iter')
+_M_ParameterSampler___iter__ = _Method('ParameterSampler', '__iter__', 0, outputs=('dict', 'choices', 'order'), protocol='iter')
 
 
 class ParameterSampler(_Estimator):
@@ -32254,17 +32254,17 @@ _K_M_KaplanMeierFitter_fit = ((b'event_observed', 'array|None'), (b'timeline', '
 _M_KaplanMeierFitter_fit_right_censoring = _Method('KaplanMeierFitter', 'fit_right_censoring', 0)
 _D_M_KaplanMeierFitter_fit_right_censoring = (None, None, None, None, None, None, None)
 _K_M_KaplanMeierFitter_fit_right_censoring = ((b'event_observed', 'array|None'), (b'timeline', 'array|None'), (b'entry', 'array|None'), (b'label', ''), (b'alpha', ''), (b'ci_labels', 'tuple|None'), (b'weights', 'array|None'))
-_M_KaplanMeierFitter_predict = _Method('KaplanMeierFitter', 'predict', 0, outputs=('survival',), xform=True)
+_M_KaplanMeierFitter_predict = _Method('KaplanMeierFitter', 'predict', 0, outputs=('survival',))
 _D_M_KaplanMeierFitter_predict = (False,)
 _K_M_KaplanMeierFitter_predict = ((b'interpolate', ''),)
-_M_KaplanMeierFitter_survival_function_at_times = _Method('KaplanMeierFitter', 'survival_function_at_times', 0, outputs=('survival',), xform=True)
+_M_KaplanMeierFitter_survival_function_at_times = _Method('KaplanMeierFitter', 'survival_function_at_times', 0, outputs=('survival',))
 _D_M_KaplanMeierFitter_survival_function_at_times = (None, False)
 _K_M_KaplanMeierFitter_survival_function_at_times = ((b'label', ''), (b'interpolate', ''))
-_M_KaplanMeierFitter_cumulative_density_at_times = _Method('KaplanMeierFitter', 'cumulative_density_at_times', 0, outputs=('cumulative_density',), xform=True)
+_M_KaplanMeierFitter_cumulative_density_at_times = _Method('KaplanMeierFitter', 'cumulative_density_at_times', 0, outputs=('cumulative_density',))
 _D_M_KaplanMeierFitter_cumulative_density_at_times = (None, False)
 _K_M_KaplanMeierFitter_cumulative_density_at_times = ((b'label', ''), (b'interpolate', ''))
-_M_KaplanMeierFitter_percentile = _Method('KaplanMeierFitter', 'percentile', 0, outputs=('time',), xform=True)
-_M_KaplanMeierFitter_at_risk_counts = _Method('KaplanMeierFitter', 'at_risk_counts', 0, outputs=('counts',), xform=True)
+_M_KaplanMeierFitter_percentile = _Method('KaplanMeierFitter', 'percentile', 0, outputs=('time',))
+_M_KaplanMeierFitter_at_risk_counts = _Method('KaplanMeierFitter', 'at_risk_counts', 0, outputs=('counts',))
 
 
 class KaplanMeierFitter(_Estimator):
@@ -32585,7 +32585,7 @@ class CauseSpecificCoxFitter(_Estimator):
     standard_errors_ = _Attribute('standard_errors_', 2, -1, 'Their standard errors.')
     n_samples_ = _Attribute('n_samples_', 0, 3, 'Number of subjects.')
     n_features_in_ = _Attribute('n_features_in_', 0, 3, 'Covariates.')
-    fitters_ = _Contained('fitters_', _StateAttribute('fitters_', 'Cause -> its fitted Cox model.'), 'dict', ('int',), False, 'causes_')
+    fitters_ = _Contained('fitters_', _ResultAttribute('fitters_', 'Cause -> its fitted Cox model.'), 'dict', ('int',), False, 'causes_')
 _set_docs(CauseSpecificCoxFitter, (('fit', (48, 49, 1, 50, 51, 52, 53, 9256, 9385, 9386, 9270, 9271, 9261, 9439, 350, 9440, 360, 9441, 1, 56, 57, 58, 59), 8), ('predict_cumulative_incidence', (9427, 1, 50, 51, 52, 53, 9349, 9442, 9443, 9444, 1, 56, 57, 9429), 8),), _doc)
 
 
@@ -33148,7 +33148,7 @@ class RandomTreesEmbedding(_Estimator):
     _leaves = _Attribute('_leaves', 2, -1, "Each node's leaf values, nodes x outputs (float32).")
     _node_col = _Attribute('_node_col', 1, -1, "Each node's output column in the embedding (int32).")
     _tree_base = _Attribute('_tree_base', 1, -1, "Each tree's first node (int32: the first trees offsets).")
-    forest_ = _StateAttribute('forest_', 'The fitted forest.')
+    forest_ = _ResultAttribute('forest_', 'The fitted forest.')
 _set_docs(RandomTreesEmbedding, (('fit', (48, 49, 1, 50, 51, 52, 53, 468, 469, 1, 56, 57, 58, 59), 8), ('transform', (445, 1, 50, 51, 52, 53, 1, 56, 57, 9568), 8), ('fit_transform', (443, 1, 50, 51, 52, 53, 468, 469, 1, 56, 57, 9569), 8), ('apply', (1874, 1, 50, 51, 52, 53, 1, 56, 57, 1270), 8), ('get_feature_names_out', (1309, 1, 50, 51, 1310, 1311, 1, 56, 57, 1312, 1313), 8),), _doc)
 
 

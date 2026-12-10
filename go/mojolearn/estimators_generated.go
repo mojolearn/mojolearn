@@ -530,7 +530,7 @@ package mojolearn
 // built from others.
 const abiVersion = 15
 
-const schemaHash int64 = 813563313753702391
+const schemaHash int64 = 432052863604396146
 
 // PackageVersion is the Mojolearn version these wrappers were generated with (CoreVersion answers the loaded library's).
 const PackageVersion = "0.9.1"
@@ -29642,7 +29642,7 @@ func (e *ParameterGrid) Len(opts ...CallOption) (int, error) {
 
 var parameterGridIterMethod = &methodInfo{name: "__iter__", op: opTransform, fitOutput: 0, query: -1, takesY: false, noX: true, result: true}
 
-// Items returns the Python method __iter__: its outputs by name (dict, choices), each read once from the core's RESULT.
+// Items returns the Python method __iter__: its outputs by name (dict, choices, order), each read once from the core's RESULT.
 func (e *ParameterGrid) Items(opts ...CallOption) (Outputs, error) {
 	return e.base().callResult(parameterGridIterMethod, nil, nil, opts)
 }
@@ -29689,7 +29689,7 @@ func (e *ParameterSampler) Len(opts ...CallOption) (int, error) {
 
 var parameterSamplerIterMethod = &methodInfo{name: "__iter__", op: opTransform, fitOutput: 0, query: -1, takesY: false, noX: true, result: true}
 
-// Items returns the Python method __iter__: its outputs by name (dict, choices), each read once from the core's RESULT.
+// Items returns the Python method __iter__: its outputs by name (dict, choices, order), each read once from the core's RESULT.
 func (e *ParameterSampler) Items(opts ...CallOption) (Outputs, error) {
 	return e.base().callResult(parameterSamplerIterMethod, nil, nil, opts)
 }

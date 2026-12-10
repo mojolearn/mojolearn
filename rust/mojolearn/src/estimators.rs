@@ -207,7 +207,7 @@ use crate::runtime::{count_of, dict_of, split_pairs, Windows};
 
 /// The estimator schema these wrappers were generated from: the linked library must be of the same
 /// (`mojolearn_core_schema_hash`), else every construction is refused in words.
-pub const SCHEMA_HASH: i64 = 813563313753702391;
+pub const SCHEMA_HASH: i64 = 432052863604396146;
 
 /// The Mojolearn package version these wrappers were generated with (the manifest's `package_version`).
 pub const PACKAGE_VERSION: &str = "0.9.1";
@@ -23280,10 +23280,10 @@ impl ParameterGrid {
     }
 
     crate::runtime::members! {
-        #[doc = " `__iter__` of the Python class: no input -> its named outputs ([`Outputs`]: `dict`, `choices`)."] ro items() -> Outputs = call_result(M_PARAMETERGRID____ITER__.get()?, View::none(), None, None);
+        #[doc = " `__iter__` of the Python class: no input -> its named outputs ([`Outputs`]: `dict`, `choices`, `order`)."] ro items() -> Outputs = call_result(M_PARAMETERGRID____ITER__.get()?, View::none(), None, None);
     }
 
-    /// `__getitem__` of the Python class: no input -> its named outputs ([`Outputs`]: `dict`, `choices`).
+    /// `__getitem__` of the Python class: no input -> its named outputs ([`Outputs`]: `dict`, `choices`, `order`).
     pub fn get(&self, ind: i64) -> Result<Outputs> {
         let options = Options::new().keyword("ind", ind);
         self.inner.call_result(M_PARAMETERGRID____GETITEM__.get()?, View::none(), None, Some(&options))
@@ -23330,7 +23330,7 @@ impl ParameterSampler {
     }
 
     crate::runtime::members! {
-        #[doc = " `__iter__` of the Python class: no input -> its named outputs ([`Outputs`]: `dict`, `choices`)."] ro items() -> Outputs = call_result(M_PARAMETERSAMPLER____ITER__.get()?, View::none(), None, None);
+        #[doc = " `__iter__` of the Python class: no input -> its named outputs ([`Outputs`]: `dict`, `choices`, `order`)."] ro items() -> Outputs = call_result(M_PARAMETERSAMPLER____ITER__.get()?, View::none(), None, None);
     }
 
     crate::runtime::estimator_members!("ParameterSampler", ["cpu", "gpu"], ["identical", "fast"]);
