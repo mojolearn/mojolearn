@@ -2031,6 +2031,10 @@ int64_t mojolearn_estimator_notice(int64_t family, int64_t state, int64_t index,
  *   - THE ARRAY LIST: an array the function takes as a list of arrays (train_test_split's *arrays, bootstrap's, the
  *     low-bit tensors) is given by repeating its key once per item, in order; each item is admitted as any array (its
  *     own rank, shape and dtype). Its per-item outputs are RESULT fields "<list>_<output>_<i>".
+ *     A NONE ITEM (lane core12; a language's None / nothing / NULL in the list) is sent as an entry with NULL data and
+ *     RANK 0: the one None form (a rank-0 array always holds one element, so it cannot be an array). The core refuses
+ *     it in the list's "none_item_text" words, else "TypeError: <fn>() argument '<list>' item <i> is None, not an
+ *     array". An EMPTY item (rank >= 1, an extent 0) is an array, given, whatever its data pointer.
  *   - A DICT OF ARRAYS (lane thin5-core; bayes.rhat / ess / mcse / summary's data): an array the function's schema
  *     marks "python_dict_data" may be given as named items "<array>.<key>" (one per key, in the dict's order): ONE CALL
  *     PER KEY made by the core, the keys selected by the names param (var_names: a name or a list of names, in its order;
