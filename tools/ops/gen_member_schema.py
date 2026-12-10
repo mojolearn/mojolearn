@@ -5022,6 +5022,11 @@ def mojo_param(lines, p, v, e, j, texts, target, hooks):
         # lane core10 (core-audit mechanism 5): the param a function's "undefined_returns" names takes ANY value; one
         # that is no number (a str, None, a bool, a list) is read as its default, NaN (was python_capi `_number_or`)
         lines.append("    %s.undefined_any = True" % v)
+    if p.get("array_block") and isinstance(p.get("list_one_text"), str) and _is_int(p.get("tuple_items")):
+        # lane core10 (core-audit mechanism 6): a list of more than one tuple under this fit keyword refused by the
+        # core (capi `_array_one_refusal`; was python_capi `_fit_keyword_arrays`' count)
+        lines.append("    %s.tuple_items = %d" % (v, p["tuple_items"]))
+        lines.append("    %s.list_one_text = %s" % (v, texts.add(const_name(e, p, "LISTONE"), p["list_one_text"])))
     lines.append("    %s.append(%s^)" % (target, v))
 
 

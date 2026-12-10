@@ -710,6 +710,12 @@ struct SchemaParam(Copyable, Movable):
     #: replace_undefined_by) takes ANY value; one that is no number (a str, None, a bool, a nested value) is read as the
     #: param's default (NaN), and the adapter returns its caller's object when the result is undefined. Was `_number_or`
     var undefined_any: Bool
+    #: lane core10 (core-audit mechanism 6; JSON "tuple_items" (an int) and "list_one_text" of an "array_block" fit
+    #: keyword): the items of ONE tuple value in the fit's array block (eval_set's (X, y): 2) and the refusal of a list
+    #: of more than one such tuple (the block holds more than `tuple_items` entries under the keyword). 0 / "" none.
+    #: Was python_capi `_fit_keyword_arrays`' count of the list
+    var tuple_items: Int
+    var list_one_text: String
     var has_element_min: Bool  # C6
     var element_min: Float64
     var element_min_inclusive: Bool
@@ -919,6 +925,8 @@ struct SchemaParam(Copyable, Movable):
         self.element_type_text = String("")
         self.item_text = String("")
         self.undefined_any = False
+        self.tuple_items = 0
+        self.list_one_text = String("")
         self.has_element_min = False
         self.element_min = 0.0
         self.element_min_inclusive = True

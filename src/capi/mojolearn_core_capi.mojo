@@ -1654,6 +1654,33 @@ def _fit_arrays_views(n: Int, keys: Int, arrays: Int, ranks: Int, shapes: Int, d
     return views^
 
 
+def _array_one_refusal(entry: MemberStatePtr, keys: List[String]) raises:
+    """Lane core10 (core-audit mechanism 6; was python_capi `_fit_keyword_arrays`' `array_one` refusal): a plain fit's
+    keyword arrays hold ONE tuple under a keyword whose fit param says so (SchemaParam.list_one_text, its tuple of
+    `tuple_items` arrays: GradientBoosting's eval_set=[(X, y)] or (X, y)); a list of more than one tuple puts more than
+    `tuple_items` entries under the key, refused in the param's words. Once per fit given keyword arrays: a scan of the
+    fit method's params, and the keys only for a param that has the words."""
+    if not entry[].record.named():
+        return
+    var m = -1
+    try:
+        m = _method_index(entry[].record, MEMBER_OP_FIT, -1)
+    except:
+        return  # (no fit method in the schema: the block's own refusal stands)
+    if m < 0:
+        return
+    ref params = schema_estimator_ref(entry[].record.index)[].methods[m].params
+    for j in range(len(params)):  # small-loop(the fit method's params)
+        if params[j].list_one_text.byte_length() == 0 or params[j].tuple_items <= 0:
+            continue
+        var count = 0
+        for k in range(len(keys)):  # small-loop(the fit's keyword arrays)
+            if keys[k] == params[j].name:
+                count += 1
+        if count > params[j].tuple_items:
+            raise Error(params[j].list_one_text)
+
+
 def _state_outputs(entry: MemberStatePtr, handle: Int, operation: Int, query: Int, mut call: MemberCall,
                    keys: List[String], values: List[SchemaValue], n_dst: Int, dsts: Int,
                    mut kept: List[ResultArray]) raises:
@@ -2192,6 +2219,7 @@ def _call_named_body(family: Int, state: Int, var op: Int, x: Int, rows: Int, co
             # generated adapters hand labels as given. What the fit changed is kept as mojolearn_member_fit keeps it
             if not declares and not label_sets:
                 fit_views = _fit_arrays_views(n_arrays, array_keys, arrays, ranks, shapes, array_dtypes, fit_keys)
+                _array_one_refusal(entry, fit_keys)  # lane core10 (mechanism 6): eval_set's one pair, counted here
                 member_fit_arrays(entry[].record, fit_keys, fit_views, call, fit_held)
             if call.y.given():
                 # interface version 14 (lane core-labels-out W1, row 4): y as given, routed by the fit method's schema
