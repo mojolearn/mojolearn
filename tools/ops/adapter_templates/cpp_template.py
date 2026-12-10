@@ -2116,7 +2116,13 @@ def unused_parameters(text):
             elif ch == "{" and depth == 0:
                 brace = k
                 break
-        if close < 0 or brace < 0 or rest[:brace].strip().startswith(("=", ";")) or ";" in rest[:brace]:
+        if close < 0 or (brace < 0 and ";" not in rest):
+            # (audit fix-cpp-args: a head whose parameter list or body does not open on its line would be a function
+            # the scan cannot see: generation fails rather than pass it unread)
+            raise UnusedParameter("cpp_template: line %d: %s's head does not hold its whole parameter list and its "
+                                  "body's `{` (or its `;`) on one line; the unused-parameter scan reads one-line "
+                                  "heads only" % (i + 1, head.group(1)))
+        if brace < 0 or rest[:brace].strip().startswith(("=", ";")) or ";" in rest[:brace]:
             i += 1
             continue
         # the body: from the parameter list's end to the `}` matching the body's `{`, over the lines it takes

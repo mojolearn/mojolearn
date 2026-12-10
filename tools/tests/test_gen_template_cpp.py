@@ -663,3 +663,8 @@ def test_a_named_parameter_the_body_never_reads_fails_generation():
     assert not issubclass(cpp.UnusedParameter, cpp.Refused)
     used = dropped.replace("call_admit(method_, keys_, keywords);", "call_admit(method_, X_train, keys_, keywords);")
     assert cpp.no_unused_parameters("estimators.hpp", used) == used
+    # (audit fix-cpp-args: a head the scan cannot read fails, never passes unread)
+    for unread in ("inline int split(int a,\n    int b) {\n    return a + b;\n}",
+                   "inline int split(int a, int b)\n{\n    return a + b;\n}"):
+        with pytest.raises(cpp.UnusedParameter, match="one-line heads only"):
+            cpp.unused_parameters(unread)

@@ -490,6 +490,9 @@ def test_a_named_parameter_the_body_never_reads_fails_generation():
     used = dropped.replace("namedArrays(fitParamsArrays)", "appendArrayEntries(nil, nil, fitParamsArrays, xTrain)")
     used = used.replace("return a, nil", "return a, b")
     assert go_template.no_unused_parameters("estimators_generated.go", used) == used
+    # (audit fix-cpp-args: a head the scan cannot read fails, never passes unread)
+    with pytest.raises(go_template.UnusedParameter, match="does not close on its line"):
+        go_template.unused_parameters("func split(a int,\n\tb int) int {\n\treturn a + b\n}")
 
 
 def test_arguments_are_scoped_per_wrapper_not_per_type():

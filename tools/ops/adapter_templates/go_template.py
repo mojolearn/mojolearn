@@ -2658,8 +2658,10 @@ def unused_parameters(text):
         head = _GO_FUNC_NAME.match(line, k) if k > 0 else None
         close = _go_closing(line, head.end() - 1) if head else -1
         if close < 0:
-            i += 1
-            continue
+            # (audit fix-cpp-args: a func whose parameter list does not close on its line would be one the scan cannot
+            # see: generation fails rather than pass it unread)
+            raise UnusedParameter("go_template: line %d: a func head whose parameter list does not close on its line; "
+                                  "the unused-parameter scan reads one-line heads only" % (i + 1))
         j = i
         if line.rstrip().endswith("{"):
             body = []
