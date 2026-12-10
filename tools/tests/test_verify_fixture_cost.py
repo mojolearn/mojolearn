@@ -202,8 +202,7 @@ def test_estimator_lane_selection_follows_the_table():
 
 def test_summary_and_the_repository_files_parse():
     m = _load()
-    conformance = m.read_committed(m.CONFORMANCE)
-    functions = m.read_committed(m.FUNCTION_CONFORMANCE)
+    conformance, functions = m.read_documents()
 
     class Args:
         elements, iterations, literal_bytes = 4096, 64, 2048

@@ -20,7 +20,7 @@ Python (`tools/ops/check_python_only_in_adapter.py --adapter-imports` enforces a
 | (core) `core/member_convert.mojo` | an output or attribute written once in the caller's dtype and layout (ABI 6) |
 | `mojolearn_estimators.h` | GENERATED: one `#define` set per schema estimator, MOJOLEARN_SCHEMA_HASH |
 | `mojolearn_api.json` | GENERATED: THE MANIFEST every adapter's wrappers are generated from (`tools/ops/gen_adapters.py`) |
-| `tests/conformance.json`, `.h` | GENERATED: the conformance cases every adapter replays |
+| `tests/conformance.cases` | GENERATED: the conformance cases every adapter replays and every tool reads |
 | (core) `core/member_schema*.mojo` | the schema: table, packing and stages, methods and attributes by name |
 | (core) `core/member_host_door.mojo` | admission + fit / call + the lifetime rule, named construction: shared with `mojo_api/` |
 | (core) `core/member_digest.mojo` | the fitted digest: Python's `digest_` members from the schema's "digest" (spec C45), shared with `mojo_api/` |
@@ -217,14 +217,14 @@ Every adapter follows the header's THREADS and NULL RULES paragraphs and the LAB
    R: `r/mojolearn/R/model.R` + `r/mojolearn/src/mojolearn_glue.c`. Mojo: `mojo_api/member.mojo`.
 2. **One TEMPLATE module**, `tools/ops/adapter_templates/<lang>_template.py`: `LANG` and
    `render(manifest, conformance, function_conformance=None) -> {repo-relative path: text}` (the function cases,
-   inline, from `capi/tests/function_conformance.json`; lane P3-W1B), listed in `TEMPLATES` of
+   inline, from the X records of `capi/tests/conformance.cases`; lane P3-W1B), listed in `TEMPLATES` of
    `tools/ops/gen_adapters.py`. It writes the language's estimator wrappers (constructors with the manifest's
    names, order and defaults; one method per manifest method; one accessor per attribute) and the conformance
    cases as the language's data. Only the language's IDIOM lives in it (a name style, a type mapping, aliases).
    `python3 tools/ops/gen_adapters.py --lang <lang>` writes; `--check` (merge_checks `schema`) keeps it current.
 
-**The conformance runner** (a few lines per language): replay `capi/tests/conformance.json` (the template writes
-it as the language's data): for each estimator, construct with the defaults; then construct with the case's one
+**The conformance runner** (a few lines per language): replay `capi/tests/conformance.cases` (one small parser
+per language reads it): for each estimator, construct with the defaults; then construct with the case's one
 named value and expect the core's exact text at the case's stage: at construction for `construct`, else at a fit
 on the shared fixture (y = the fixture's class codes when the fit's inputs carry Y_CODES, its targets when they
 carry Y). The C smoke (`capi/tests/capi_smoke.c` `conformance_case`, reading `capi/tests/conformance.cases` through

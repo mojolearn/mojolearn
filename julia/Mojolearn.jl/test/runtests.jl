@@ -186,7 +186,7 @@ const NESTED_PARAMS = Tuple{String,String}[(c.estimator, p) for c in CASES
                                            for (p, r) in Mojolearn._readings(Estimator{Symbol(c.estimator)})
                                            if r in ("estimator", "estimator_list")]
 
-# capi/tests/conformance.json "split_outputs" (THE LIST FORM's cases): x and y row-major as stated
+# capi/tests/conformance.cases "split_outputs" (S records; THE LIST FORM's cases): x and y row-major as stated
 const SPLIT_CASES = Any[]
 for c in _RECORDS["S"]
     nested = get(c, "nested", nothing)
@@ -842,7 +842,7 @@ end
     # a parameter not given: the core's default (scikit-learn's KMeans n_clusters=8, capi/mojolearn_api.json)
     @test get_params(KMeans(), :n_clusters) == 8
     # `nothing` is Python's None, sent as None (KMeans' init takes no None: the core refuses it at fit, in its words,
-    # the conformance case of capi/tests/conformance.json); not passing init keeps "k-means++"
+    # the conformance case of capi/tests/conformance.cases); not passing init keeps "k-means++"
     @test get_params(KMeans(), :init) == "k-means++"
     @test refuses(() -> fit!(KMeans(n_clusters = 2, init = nothing), X), "got None")
     @test get_params(KMeans(init_centroids = nothing), :init_centroids) === nothing
@@ -1106,7 +1106,7 @@ end
     end
 end
 
-# ---- the public functions' conformance (capi/tests/function_conformance.json, cases inline)
+# ---- the public functions' conformance (capi/tests/conformance.cases X records, cases inline)
 
 function_slot(path) = (i = findfirst(f -> f.path == path, Mojolearn._FUNCTIONS); i === nothing ? nothing :
                        Mojolearn._FUNCTIONS[i])
@@ -1179,7 +1179,7 @@ end
     isempty(FUNCTION_CASES) && @info "no public function at this schema: nothing to replay"
     # parity-api audit (2026-12-09): replayed at the repository root (this file is three levels below it): a case text
     # naming a repository file or output directory ("src/..." or "build/...": lm_corpus.prepare's corpus, rank file and
-    # cache in capi/tests/function_conformance.json) is relative to the root, and Pkg.test runs elsewhere
+    # cache in capi/tests/conformance.cases) is relative to the root, and Pkg.test runs elsewhere
     cd(normpath(joinpath(@__DIR__, "..", "..", ".."))) do
     for entry in FUNCTION_CASES
         if entry.skip !== nothing

@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
 """THE LEAN 4 TEMPLATE (tools/ops/gen_adapters.py --lang lean; lane lean4, 2026-12-07).
 
-Writes, from capi/mojolearn_api.json and capi/tests/conformance.json (this template opens no file):
+Writes, from capi/mojolearn_api.json and the member conformance of capi/tests/conformance.cases (this template opens
+no file):
 
     lean/Mojolearn/Generated.lean                    imports every part below; lists what is not offered, with why
     lean/Mojolearn/Generated/Constants.lean          the schema hash (checked when the library loads), the interface
