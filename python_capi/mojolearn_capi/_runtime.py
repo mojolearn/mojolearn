@@ -414,6 +414,7 @@ _model_load_as = _C["mojolearn_model_load_as"]
 _device_word_c = _C["mojolearn_device_word"]
 _output_form = _C["mojolearn_member_output_form"]
 _output_form_x = _C["mojolearn_member_output_form_x"]
+_member_y_word = _C["mojolearn_member_y_word"]  # lane arrow-y: a table y's dtype word for a fit-output sizing
 _attribute_form = _C["mojolearn_estimator_attribute_form"]
 _attribute_shape_n = _C["mojolearn_estimator_attribute_shape_n"]
 _param_names = _C["mojolearn_estimator_param_names"]
@@ -5155,9 +5156,14 @@ class _Estimator:
                 # MOJOLEARN_LAYOUT_STRIDED (the core reads `& 255`)
                 code = (_descriptor(ya).dtype & 0xFF) | LAYOUT_STRIDED
             elif ya.dtype & X_TABLE:
-                # lane caps2-adapt (item 1): a pyarrow / Polars y is a table; the word says so and the core reads its
-                # columns' dtype (its low byte holds none)
-                code = X_TABLE
+                # lane arrow-y: a pyarrow / Polars y is a table, whose word holds no dtype; the sizing entries refuse
+                # that word, so the core answers the y word the fit keeps (mojolearn_member_y_word: the labels' dtype,
+                # Y_MATRIX for several columns) and THAT word is sent. Once per sizing, table y only
+                word = c_int64(0)
+                rc = _member_y_word(ya.addr, ya.dtype, byref(word))
+                if rc:
+                    _raise("member_y_word", rc)
+                code = word.value
             y_dtype = code | (LAYOUT_Y_MATRIX if ya.ndim == 2 else 0)
         if x is not None and x.addr is not None and x.dtype & LAYOUT_STRIDED:
             # lane thin4-core (D1 a): a method with an x form given X as its descriptor (any rank): the core sizes the

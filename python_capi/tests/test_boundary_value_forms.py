@@ -559,6 +559,20 @@ def test_a_functions_arrow_or_polars_arrays_answer_as_their_arrays(kind):
     assert ml.metrics.accuracy_score(_arrow_column(kind, y_true), _arrow_column(kind, y_pred)) == want
 
 
+@pytest.mark.parametrize("kind", ["pa_chunked", "pa_array", "pl_series"])
+@pytest.mark.parametrize("dtype", [np.float32, np.int64])
+def test_a_fit_output_given_an_arrow_or_polars_y_answers_as_given_its_array(kind, dtype):
+    # lane arrow-y: a fit that answers an output (fit_transform) sizes it from y's dtype word before the fit; a table y's
+    # word is the one mojolearn_member_y_word answers (the raw table word is refused by the sizing entries)
+    rng = np.random.default_rng(3)
+    x = rng.integers(0, 6, (40, 3)).astype(np.float32)
+    y = (np.arange(40) % 2).astype(dtype)
+    want = ml.TargetEncoder().fit_transform(x, y)
+    got = ml.TargetEncoder().fit_transform(x, _arrow_column(kind, y))
+    assert got.dtype == want.dtype and got.shape == want.shape
+    assert as_bytes(got) == as_bytes(want)
+
+
 def test_an_arrow_integer_null_in_y_is_refused_and_a_float_null_is_a_nan():
     pa = pytest.importorskip("pyarrow")
     x = _arrow_x(rows=4, cols=2)
