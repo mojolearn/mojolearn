@@ -23,6 +23,7 @@ from checks.numerics import GLOBAL_NUMERIC_MODE
 from checks.vendor import COMPILED_VENDOR
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report, native_descriptor_words
+from core.device_work_lock import DeviceWorkHold, device_work_entry_root0
 from core.shared_slot import SharedSlot
 from x_cnn.xcnn_entry_table import (
     XcnnEntryKey, xcnn_table_publish, xcnn_entry_vendor, xcnn_op_name, XC_ENTRY_ABI, XC_OP_COUNT,
@@ -940,7 +941,19 @@ def x_cnn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
     ff: Int, nf: Int, result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
     """The x_cnn entry of the convolution table (`XC_ENTRY_ABI`): addresses
     aa[0:na], integers pp[0:np], scalars ff[0:nf]. Writes the run's count to
-    result; a refusal goes to sink."""
+    result; a refusal goes to sink.
+
+    THE DEVICE-WORK LOCK (lane pin-rest, core/device_work_lock.mojo DEVICE_WORK_ROOT0): every run is on
+    x_cnn/device.mojo `cnn_ctx`, the one sequence context fixed at device 0; the entry held nothing (a CNN member's
+    plain hold, the caller's plan root, was all), so it holds the caller's record and device 0's around the body."""
+    var hold = DeviceWorkHold(device_work_entry_root0())
+    var status = _x_cnn_entry_v1_body(operation, aa, na, pp, np, ff, nf, result, context, sink)
+    hold.give()
+    return status
+
+
+def _x_cnn_entry_v1_body(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
+    ff: Int, nf: Int, result: Int, context: Int, sink: NativeDescriptorError) -> Int:
     try:
         if operation < 0 or operation >= XC_OP_COUNT:
             raise Error("x_cnn entry: unknown operation " + String(operation))

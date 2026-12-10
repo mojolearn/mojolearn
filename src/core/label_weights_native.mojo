@@ -45,9 +45,19 @@ struct XTreeLabelWeights(LabelWeightsKernels):
         return request.rows
 
 
+from core.device_work_lock import DeviceWorkHold, device_work_entry_root0
+
+
 def label_weights_native_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
     ff: Int, nf: Int, result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
-    return label_weights_dispatch[XTreeLabelWeights](operation, aa, na, pp, np, ff, nf, result, context, sink)
+    """THE DEVICE-WORK LOCK (lane pin-rest, core/device_work_lock.mojo DEVICE_WORK_ROOT0): the device column runs on
+    core/label_weights_kernels.mojo `_lw_ctx`, the x_trees ops context fixed at device 0, so the entry holds the
+    caller's record and device 0's around its body (it held none before: the calling member's plain hold, the
+    caller's plan root, was all). 0, nothing, in a host binary."""
+    var hold = DeviceWorkHold(device_work_entry_root0())
+    var status = label_weights_dispatch[XTreeLabelWeights](operation, aa, na, pp, np, ff, nf, result, context, sink)
+    hold.give()
+    return status
 
 
 struct LabelWeightsAPI(Defaultable, Movable):
