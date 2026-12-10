@@ -2397,7 +2397,8 @@ def _pack_tree(named, key, value, arrays=None):
     ESTIMATOR's handle or an ARRAY's position in the call's array block), one double (a FLOAT's / BOOL's value) and one
     NUL-ended text (a TEXT's). A dict's children are its entries, each a key node then its value node. `arrays` (a list)
     receives the arrays the value holds, in order, for the call's array block; None: an array inside goes as an ARRAY
-    node of no item (-1), which the core refuses in its words (the call has no block). The core reads every node: JSON text, grid checks and group lifting are the core's. Layout
+    node of no item (-1), which the core refuses in its words (the call has no block). The core reads every node: JSON
+    text, grid checks and group lifting are the core's. Layout
     only: one walk of the value (`_tree_layout`, the one value-tree packer digest(value) uses too)."""
     return _push_tree(named, key, *_tree_layout(value, key, arrays, False))
 
