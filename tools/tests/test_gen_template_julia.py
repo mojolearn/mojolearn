@@ -51,7 +51,7 @@ def estimator(name="Est", methods=None, params=None, attributes=None, **kw):
 def manifest(estimators, functions=None, **kw):
     m = {"schema_hash": 7, "abi_version": 11, "package_version": "0.9.2",
          "value_kinds": {"None": 0, "int": 1, "float": 2, "array": 6, "integers": 11, "texts": 12},
-         "value_flags": {"lent": 256}, "inputs": {"y": 1}, "outputs": {"rows": 0, "result": 3}, "roles": {"values": 0},
+         "value_flags": {"lent": 256, "strided": 64}, "inputs": {"y": 1}, "outputs": {"rows": 0, "result": 3}, "roles": {"values": 0},
          "estimator_list_words": {"drop": -1, "passthrough": -2}, "classes_labels": -1,
          "estimators": estimators, "functions": functions or [], "constants": []}
     m.update(kw)
@@ -73,9 +73,30 @@ def test_constants_lent_version_abi():
     assert "const _ABI_VERSION = 11" in text
     assert "const _VALUE_LENT = Int64(256)" in text
     assert 'const _PACKAGE_VERSION = "0.9.2"' in text
+    # lane fix-julia-r: the STRIDED flag src/runtime.jl ors into a described value's kind is generated from the
+    # manifest (it was read and defined nowhere: UndefVarError at every construction); a manifest without the flags
+    # fails generation instead of a package that cannot construct (before: LENT 0 was written for it)
+    assert "const _VALUE_STRIDED = Int64(64)" in text
     old = manifest([estimator()])
     del old["value_flags"]
-    assert "const _VALUE_LENT = Int64(0)" in render(old)[PKG + "src/constants_generated.jl"]
+    try:
+        render(old)
+    except KeyError:
+        pass
+    else:
+        raise AssertionError("a manifest without value_flags rendered")
+
+
+def test_two_core_methods_of_one_julia_name_fail_generation_and_public_taken_keeps_core_name():
+    # lane fix-julia-r: Conv2d's forward (arrays) and forward_tensor (python_name forward, a tape tensor id) were both
+    # `forward(model::Conv2d, args...)`: precompilation refused the module. The second keeps its core name
+    tensor = method("forward_tensor", op="TRANSFORM", python_name="forward")
+    text = estimators_text(manifest([estimator(methods=[fit(), method("forward", op="TRANSFORM"), tensor])]))
+    assert "forward_tensor(model::" in text or "Symbol(\"forward_tensor\")" in text
+    plans = jt.plan.build_plans(manifest([estimator(methods=[fit(), method("forward", op="TRANSFORM"), tensor])]))
+    offered, _ = jt.julia_offered(plans)
+    names = [jt.method_name(m) for m in offered[0]["offered_methods"] if not m.get("julia_hidden")]
+    assert names.count("forward") == 1 and "forward_tensor" in names
 
 
 def test_model_fields_carry_lent_and_no_estimator_name_list():
