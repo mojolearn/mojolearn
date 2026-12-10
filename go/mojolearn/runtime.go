@@ -2897,54 +2897,35 @@ func callRagged[T uint8 | int64](m *Model, md *methodInfo, items [][]T, opts []C
 		dtype = C.MOJOLEARN_DTYPE_U8
 	}
 	n := len(items)
-	akeys := make([]*C.char, n)
-	adata := make([]unsafe.Pointer, n)
+	b := arrayBlock{keys: make([]*C.char, n), ptrs: make([]unsafe.Pointer, n), ranks: make([]C.int64_t, n),
+		dtypes: make([]C.int64_t, n), shapes: make([]*C.int64_t, n)}
 	lengths := make([]C.int64_t, n)
-	ranks := make([]C.int64_t, n)
-	shapes := make([]*C.int64_t, n)
-	dtypes := make([]C.int64_t, n)
 	if n > 0 {
 		p.pin.Pin(&lengths[0])
 	}
 	x := keyCString("X")
 	// driver-loop: over the call's items (one descriptor each, no copy)
 	for i, it := range items {
-		akeys[i] = x
+		b.keys[i] = x
 		if len(it) > 0 {
-			adata[i] = unsafe.Pointer(unsafe.SliceData(it))
-			p.pin.Pin(adata[i])
+			b.ptrs[i] = unsafe.Pointer(unsafe.SliceData(it))
+			p.pin.Pin(b.ptrs[i])
 		}
 		lengths[i] = C.int64_t(len(it))
-		ranks[i] = 1
-		shapes[i] = &lengths[i]
-		dtypes[i] = dtype
+		b.ranks[i] = 1
+		b.shapes[i] = &lengths[i]
+		b.dtypes[i] = dtype
 	}
-	var keysPtr **C.char
-	var dataPtr *unsafe.Pointer
-	var ranksPtr, dtypesPtr *C.int64_t
-	var shapesPtr **C.int64_t
-	if n > 0 {
-		keysPtr, dataPtr, ranksPtr, shapesPtr, dtypesPtr = &akeys[0], &adata[0], &ranks[0], &shapes[0], &dtypes[0]
-	}
-	family := C.int64_t(m.family)
-	state := C.int64_t(m.state.Load())
-	var value C.double
-	var result C.int64_t
-	err = m.do("call_named", func() C.int64_t {
-		return C.mojolearn_member_call_named(family, state, C.int64_t(md.op), nil, 0, 0, C.MOJOLEARN_DTYPE_F32, nil,
-			0, 0, C.MOJOLEARN_DTYPE_F32, nil, 0, C.MOJOLEARN_DTYPE_F32, p.n(), p.keysPtr(), p.kindsPtr(),
-			p.numbersPtr(), p.integersPtr(), p.textsPtr(), p.tuplesPtr(), p.handlesPtr(), C.int64_t(n), keysPtr,
-			dataPtr, ranksPtr, shapesPtr, dtypesPtr, 0, nil, nil, nil, nil, md.queryFlags(), &value, &result)
-	})
-	if result != 0 {
-		defer C.mojolearn_result_free(result)
-	}
+	// (lane thin8-g1: the one call is Model.callNamed, as every named call's; was its own copy here)
+	none := arrayView{absent: true}
+	result, _, err := m.callNamed(md, none, none, none, p, b, &p.pin, true)
 	if err != nil {
 		return nil, err
 	}
 	if result == 0 {
 		return Outputs{}, nil
 	}
+	defer C.mojolearn_result_free(result)
 	out, err := resultOutputs(result, nil)
 	if err != nil {
 		return nil, err

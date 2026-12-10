@@ -4016,35 +4016,14 @@ protected:
         using Item = typename Items::value_type::value_type;
         static_assert(sizeof(Item) == 1 || std::is_same<Item, std::int64_t>::value,
                       "a ragged X's items are byte strings or int64 ids");
-        require();
-        const std::size_t n = items.size();
-        std::vector<const char *> keys(n, "X");
-        std::vector<const void *> data(n);
-        constexpr std::int64_t item_dtype = sizeof(Item) == 1 ? MOJOLEARN_DTYPE_U8 : MOJOLEARN_DTYPE_I64;
-        std::vector<std::int64_t> lengths(n), ranks(n, 1), dtypes(n, item_dtype);
-        std::vector<const std::int64_t *> shapes(n);
-        for (std::size_t k = 0; k < n; ++k) {  // driver-loop: over the call's items (one descriptor each, no copy)
-            data[k] = items[k].data();
-            lengths[k] = static_cast<std::int64_t>(items[k].size());
-            shapes[k] = &lengths[k];
+        // (lane thin8-g1: the one call is call_result's, every item a rank-1 Input view in the array block under "X"; was
+        // its own mojolearn_member_call_named here; a FIT's (a tokenizer's train) warnings are now read as every fit's)
+        Keywords with = keywords;
+        for (const auto &item : items) {  // driver-loop: over the call's items (one view each, no copy)
+            using E = typename std::conditional<sizeof(Item) == 1, std::uint8_t, std::int64_t>::type;
+            with.array("X", Input(reinterpret_cast<const E *>(item.data()), {static_cast<std::int64_t>(item.size())}));
         }
-        Outputs out;
-        {
-            const detail::Pack kw = detail::pack(keywords, extra);
-            double value = std::numeric_limits<double>::quiet_NaN();
-            detail::ResultGuard kept;
-            detail::check(mojolearn_member_call_named(
-                              family_, state_, m.op, nullptr, 0, 0, MOJOLEARN_DTYPE_F32, nullptr, 0, 0,
-                              MOJOLEARN_DTYPE_F32, nullptr, 0, MOJOLEARN_DTYPE_F32, kw.size(), kw.keys(), kw.kinds(),
-                              kw.numbers(), kw.integers(), kw.texts(), kw.tuples(), kw.handles(),
-                              static_cast<std::int64_t>(n), n ? keys.data() : nullptr, n ? data.data() : nullptr,
-                              n ? ranks.data() : nullptr, n ? shapes.data() : nullptr, n ? dtypes.data() : nullptr, 0,
-                              nullptr, nullptr, nullptr, nullptr, detail::query_flags(m), &value, &kept.handle),
-                          "call");
-            out = detail::read_result(kept.handle);
-        }
-        detail::report(out.warnings());
-        return out;
+        return call_result(m, Input(), Input(), Input(), with, extra);
     }
 
     /// A method of TWO array outputs (kneighbors' distances and indices, a GP's mean and var, PLS's x_scores and
