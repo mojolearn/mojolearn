@@ -125,8 +125,11 @@ fn a_model_file_round_trips_through_bytes_and_a_path() -> TestResult {
     let from_path = KMeans::load_from(&path, None);
     let _ = std::fs::remove_file(&path);
     assert_eq!(from_path?.predict(view)?, km.predict(view)?);
-    // a loaded model's values are the core's: the Rust-only saved state refuses it in words, never a wrong restore
-    assert!(back.to_saved_state().is_err());
+    // a loaded model's saved state is the core's state blob, as any state's (wire5-gen, rows 15 / 21: the Rust-only
+    // saved state that refused a loaded model is gone; this line asserted that refusal and failed since): it restores
+    // a KMeans that predicts as the loaded one does
+    let restored = KMeans::restore_state(&back.to_saved_state()?)?;
+    assert_eq!(restored.predict(view)?, back.predict(view)?);
     // a file of another family is refused in words (TypeError), the loaded state freed
     let e = StandardScaler::load_bytes(&bytes, None).expect_err("a KMeans file is no StandardScaler");
     assert_eq!(e.kind(), &mojolearn::ErrorKind::TypeError);
