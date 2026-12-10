@@ -48,7 +48,7 @@ from core.member_schema_hooks import schema_hooks_dispatch
 
 comptime SCHEMA_ESTIMATOR_COUNT = 435
 # The schema hash (tools/ops/gen_member_schema.py `schema_hash`; capi mojolearn_core_schema_hash).
-comptime SCHEMA_HASH = 813563313753702391
+comptime SCHEMA_HASH = 432052863604396146
 # The package version (capi/VERSION.txt; lane P3-F9).
 comptime SCHEMA_PACKAGE_VERSION: StaticString = "0.9.1"
 # The fit flags an estimator or a union form ORs into a staged fit's call.flags (C19), read from the
@@ -146243,6 +146243,11 @@ def _estimator_357() -> SchemaEstimator:
     m1.out_dtypes.append(3)
     m1.out_ranks.append(2)
     m1.out_blocks.append(69)
+    m1.out_names.append("order")
+    m1.out_dtypes.append(3)
+    m1.out_ranks.append(1)
+    m1.out_blocks.append(71)
+    m1.out_roles.append(0)
     m1.out_roles.append(0)
     m1.out_roles.append(0)
     e.methods.append(m1^)
@@ -146272,6 +146277,11 @@ def _estimator_357() -> SchemaEstimator:
     m2.out_dtypes.append(3)
     m2.out_ranks.append(2)
     m2.out_blocks.append(69)
+    m2.out_names.append("order")
+    m2.out_dtypes.append(3)
+    m2.out_ranks.append(1)
+    m2.out_blocks.append(71)
+    m2.out_roles.append(0)
     m2.out_roles.append(0)
     m2.out_roles.append(0)
     m2.size_rule = -1
@@ -146378,6 +146388,11 @@ def _estimator_358() -> SchemaEstimator:
     m1.out_dtypes.append(3)
     m1.out_ranks.append(2)
     m1.out_blocks.append(69)
+    m1.out_names.append("order")
+    m1.out_dtypes.append(3)
+    m1.out_ranks.append(1)
+    m1.out_blocks.append(71)
+    m1.out_roles.append(0)
     m1.out_roles.append(0)
     m1.out_roles.append(0)
     e.methods.append(m1^)

@@ -10,7 +10,7 @@
 
 #define MOJOLEARN_ESTIMATOR_COUNT 435
 /* the schema hash (mojolearn_core_schema_hash() of a library built from the same schema) */
-#define MOJOLEARN_SCHEMA_HASH 813563313753702391LL
+#define MOJOLEARN_SCHEMA_HASH 432052863604396146LL
 
 /* the fit notices of a state (core/member_notices.mojo): the codes of MOJOLEARN_BLOCK_NOTICES' triples
  * [code, a, b]; mojolearn_estimator_notice gives each warning's category and text (core/member_notice_text
@@ -10896,8 +10896,8 @@
  *   param_grid                 param_grid             construct default null
  * ParameterGrid methods:
  *   __len__            MOJOLEARN_OP_SCORE () -> F64
- *   __iter__           MOJOLEARN_OP_TRANSFORM () -> (dict I64, choices I64[c,e])
- *   __getitem__        MOJOLEARN_OP_TRANSFORM query 0 (, *, ind=null) -> (dict I64, choices I64[c,e])
+ *   __iter__           MOJOLEARN_OP_TRANSFORM () -> (dict I64, choices I64[c,e], order I64[e])
+ *   __getitem__        MOJOLEARN_OP_TRANSFORM query 0 (, *, ind=null) -> (dict I64, choices I64[c,e], order I64[e])
  * ParameterGrid attributes:
  */
 
@@ -10913,7 +10913,7 @@
  *   random_state               union                  construct default null
  * ParameterSampler methods:
  *   __len__            MOJOLEARN_OP_SCORE () -> F64
- *   __iter__           MOJOLEARN_OP_TRANSFORM () -> (dict I64, choices I64[c,e])
+ *   __iter__           MOJOLEARN_OP_TRANSFORM () -> (dict I64, choices I64[c,e], order I64[e])
  * ParameterSampler attributes:
  */
 

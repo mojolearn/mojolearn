@@ -1,7 +1,7 @@
 {
   "generated": "tools/ops/gen_member_schema.py from core/schema/*.json; do not edit",
   "abi_version": 15,
-  "schema_hash": 813563313753702391,
+  "schema_hash": 432052863604396146,
   "package_version": "0.9.1",
   "value_kinds": {
     "int": 0,
@@ -149185,6 +149185,13 @@
               "dtype": "I64",
               "shape": "[c,e]",
               "role": "values"
+            },
+            {
+              "name": "order",
+              "kind": "data",
+              "dtype": "I64",
+              "shape": "[e]",
+              "role": "values"
             }
           ],
           "protocol": "iter"
@@ -149226,6 +149233,13 @@
               "kind": "data",
               "dtype": "I64",
               "shape": "[c,e]",
+              "role": "values"
+            },
+            {
+              "name": "order",
+              "kind": "data",
+              "dtype": "I64",
+              "shape": "[e]",
               "role": "values"
             }
           ],
@@ -149325,6 +149339,13 @@
               "kind": "data",
               "dtype": "I64",
               "shape": "[c,e]",
+              "role": "values"
+            },
+            {
+              "name": "order",
+              "kind": "data",
+              "dtype": "I64",
+              "shape": "[e]",
               "role": "values"
             }
           ],
