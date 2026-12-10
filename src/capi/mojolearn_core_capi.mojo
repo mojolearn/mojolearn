@@ -665,7 +665,11 @@ def _x_table_refuse(entry: MemberStatePtr, op: Int, method_query: Int, x: Int, x
     method scan only for one with it."""
     if x == 0 or (x_dtype & TABLE_X) == 0 or not entry[].record.named():
         return
-    var m = _method_index(entry[].record, op, method_query)
+    var m = -1
+    try:
+        m = _method_index(entry[].record, op, method_query)
+    except:
+        return  # a method the schema does not describe: the call's own refusal stands, as before
     if m < 0:
         return
     ref e = schema_estimator_ref(entry[].record.index)[]
