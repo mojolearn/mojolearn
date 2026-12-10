@@ -1689,7 +1689,7 @@ class _MemberCase:
             if len(f.shape) != len(want_shape) or any(w >= 0 and g != w for g, w in zip(f.shape, want_shape)):
                 self.fail("%s: shape %s differs from the expected shape %s" % (what, tuple(f.shape),
                                                                               tuple(want_shape)))
-        if f.texts is not None and ("at" in x or "count" in x):
+        if f.texts is not None and not f.values and ("at" in x or "count" in x):
             # lane fix-convc-audit (the C runner's TEXT rules, src/capi/tests/member_cases_run.h): a TEXT output's
             # values are its texts, never a numeric view, which a TEXT field does not have: `count` counts them, `at`
             # selects them for `text` (WaveletPacket.get_level's paths, woe_binning's dtype)
@@ -1802,7 +1802,7 @@ class _MemberCase:
                 if not math.isnan(e):
                     self.fail("%s[%d] = %.17g is not NaN" % (what, i, e))
                     break
-        if f.texts is None and "count" in x and n != int(x["count"]):
+        if (f.texts is None or f.values) and "count" in x and n != int(x["count"]):
             self.fail("%s: %d elements, expected %d" % (what, n, int(x["count"])))
         if x.get("distinct"):
             seen = {}
