@@ -5127,6 +5127,7 @@ func (f *function) call(arrays []fnArray, opts []Option) (Outputs, error) {
 	dranks := make([]C.int64_t, nOut+1)
 	ddtypes := make([]C.int64_t, nOut+1)
 	dshapes := make([]*C.int64_t, nOut+1)
+	var dext []C.int64_t // a given out='s own (rows, cols), per output (made only when one is given)
 	p.pin.Pin(&sshapes[0])
 	for k := 0; k < nOut; k++ {
 		out[k].Name = f.names[k]
@@ -5151,22 +5152,34 @@ func (f *function) call(arrays []fnArray, opts []Option) (Outputs, error) {
 		}
 		var a Array
 		var dv arrayView
-		if dst, ok := given[f.names[k]]; ok {
-			// out= (ABI 11, "dst_of"): the caller's array is this output's dst; its dtype and element count are the
-			// output's (refused in words otherwise), its shape the core's
+		if dst, ok := given[f.names[k]]; ok && dst != nil {
+			// out= (ABI 11, "dst_of"): the caller's array is this output's dst, described by ITS OWN rank, extents and
+			// dtype; the core converts the dtype (float32 / float64 / int32 / int64) or refuses it, and refuses another
+			// element count, in its words (lane core-audit3 C2; deleted, lane del2: this runtime's dtype and count
+			// test). A nil out= is not given (Python's out=None): the output is made as any other
 			if dv, err = viewOf(dst); err != nil {
 				return nil, err
 			}
-			count := int64(1)
-			for _, e := range s[:sranks[k]] {
-				count *= int64(e)
+			if dv.ptr != nil {
+				p.pin.Pin(dv.ptr)
 			}
-			if dv.absent || dv.dtype != int64(sdtypes[k]) || dv.rows*dv.cols != count {
-				return nil, newError("ValueError", fmt.Sprintf("mojolearn: %s's out= array for %s has dtype %d and %d "+
-					"elements; the output has dtype %d and %d", f.path, f.names[k], dv.dtype, dv.rows*dv.cols,
-					int64(sdtypes[k]), count))
+			dsts[k] = dv.ptr
+			ddtypes[k] = C.int64_t(dv.dtype)
+			if dv.tensor && len(dv.extents) > 0 {
+				p.pin.Pin(&dv.extents[0])
+				dranks[k] = C.int64_t(len(dv.extents))
+				dshapes[k] = &dv.extents[0]
+			} else {
+				if dext == nil {
+					dext = make([]C.int64_t, 2*(nOut+1)) // (only for a call given an out=)
+					p.pin.Pin(&dext[0])
+				}
+				dext[2*k], dext[2*k+1] = C.int64_t(dv.rows), C.int64_t(dv.cols)
+				dranks[k] = 2
+				dshapes[k] = &dext[2*k]
 			}
-			a = dst
+			out[k].Array = dst
+			continue
 		} else if sranks[k] <= 2 {
 			rows, cols := int64(1), int64(1)
 			if sranks[k] >= 1 {
