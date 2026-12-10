@@ -27,6 +27,7 @@ from checks.native_tests.parity_a_tail4_check_suite import run_checks as tail4_c
 from checks.native_tests.parity_a_bayes_check_suite import run_checks as bayes_checks
 from checks.native_tests.parity_a_mamba_blocks_check_suite import run_checks as mamba_blocks_checks
 from checks.native_tests.parity_a_arima_check_suite import run_checks as arima_checks
+from checks.native_tests.parity_a_program_check_suite import run_checks as program_checks
 
 
 def test_device_boundary() raises:
@@ -115,6 +116,10 @@ def test_mamba_blocks() raises:
 
 def test_arima() raises:
     arima_checks()
+
+
+def test_programs_sessions_and_streamed_training() raises:
+    program_checks()
 
 
 def main() raises:
