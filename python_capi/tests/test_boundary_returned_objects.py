@@ -224,3 +224,112 @@ def test_unfitted_causal_objects_have_no_digest():
     for obj in (causal.LogisticRegressionPropensityModel(), causal.IPWEstimator(), causal.DRLearner(),
                 causal.NearestNeighborMatch(), causal.SLearner(), causal.TLearner(), causal.XLearner()):
         assert not hasattr(obj, "digest_"), type(obj).__name__
+
+
+# ---- lane api-fix (2026-12-09): the returned objects and call forms the final API comparison found lost
+# (api-parity2-a / -b / -c), each as the old package answered it (git 216b2387dc bindings/mojolearn/...)
+
+
+def test_array_made_from_a_shape_is_zero_filled():
+    # old _array.py:240 `Array(shape, dtype="<f4")`
+    a = ml.Array((2, 3))
+    assert a.shape == (2, 3) and a.dtype == "<f4" and a.tolist() == [[0.0, 0.0, 0.0], [0.0, 0.0, 0.0]]
+    b = ml.Array(4, "<i4")
+    assert b.shape == (4,) and b.dtype == "<i4" and b.tolist() == [0, 0, 0, 0]
+
+
+def test_array_layout_attributes():
+    # old _array.py:215-217, :533
+    a = ml.Array((2, 3), "<f8")
+    assert (a.itemsize, a.nbytes, a.strides, a.order) == (8, 48, (24, 8), "C")
+    assert a.flags == {"C_CONTIGUOUS": True, "F_CONTIGUOUS": False, "WRITEABLE": True}
+    assert ml.Array(5).flags["F_CONTIGUOUS"] is True
+
+
+def test_array_truth_is_its_one_elements():
+    # old bindings/array_native_door.mojo `_bool`
+    assert bool(ml.Array.from_list([0.0], "<f4")) is False
+    assert bool(ml.Array.from_list([2.0], "<f4")) is True
+    with pytest.raises(ValueError):
+        bool(ml.Array.from_list([1.0, 2.0], "<f4"))
+
+
+def test_lowbit_weights_are_classes():
+    # old lowbit.py:38-89: classes with a class attribute `format` and a repr
+    lowbit = ml.lowbit
+    assert isinstance(lowbit.BF16Weight, type) and isinstance(lowbit.Int8Weight, type)
+    assert lowbit.BF16Weight.format == "bfloat16" and lowbit.Int8Weight.format == "int8"
+    w = lowbit.BF16Weight(np.zeros((2, 3), dtype=np.int32))
+    assert isinstance(w, lowbit.BF16Weight) and w.format == "bfloat16"
+    assert repr(w) == "BF16Weight(shape=(2, 3))"
+    q = lowbit.Int8Weight(np.zeros((2, 3), dtype=np.int8), np.zeros(2, dtype=np.int32))
+    assert isinstance(q, lowbit.Int8Weight) and repr(q) == "Int8Weight(shape=(2, 3))"
+
+
+def test_a_scorer_is_called_with_an_estimator():
+    # old model_selection.py:1220 `_Scorer.__call__(estimator, X, y, sample_weight=None)`
+    X = np.array([[0.0], [1.0], [2.0], [3.0]], dtype=np.float32)
+    y = np.array([0, 0, 1, 1])
+    est = ml.LogisticRegression().fit(X, y)
+    scorer = ml.model_selection.make_scorer(ml.metrics.accuracy_score)
+    assert scorer(est, X, y) == 1.0
+
+
+def test_gpu_plugins_writes_the_install_commands():
+    # old gpu_plugins.py:232-241, today's Linux packages
+    gp = ml.gpu_plugins
+    assert gp.vendors() == ("cuda", "hip")
+    assert gp.plugin("cuda")["distribution"] == "mojolearn-nvidia" and gp.by_profile("amd") == "hip"
+    assert gp.install_command("mojolearn-nvidia", "1.0.0") == 'pip install "mojolearn-nvidia==1.0.0"'
+    assert gp.reinstall_command("1.0.0") == 'pip install --force-reinstall "mojolearn-core==1.0.0"'
+    assert gp.meta_requirements("1.0.0") == ["mojolearn-core==1.0.0", "mojolearn-nvidia==1.0.0",
+                                             "mojolearn-amd==1.0.0"]
+    assert gp.core_requirements("1.0.0") == []
+
+
+def test_multilabel_binarizer_takes_label_sets():
+    # scikit-learn's fit(y): y an iterable of label collections (lane mlb-fix's FOR api-fix)
+    mlb = ml.MultiLabelBinarizer()
+    assert np.asarray(mlb.fit_transform([[1, 2], [3], [2, 3]])).tolist() == [[1, 1, 0], [0, 0, 1], [0, 1, 1]]
+    assert mlb.fit([[1, 2], [3], [2, 3]]) is mlb
+    assert np.asarray(mlb.transform([[4, 1]])).tolist() == [[1, 0, 0]]
+    texts = ml.MultiLabelBinarizer().fit_transform([["a", "b"], ["c"], ["b", "c"]])
+    assert np.asarray(texts).tolist() == [[1, 1, 0], [0, 0, 1], [0, 1, 1]]
+
+
+def test_sequential_add_with_arguments_is_the_layer_method():
+    # old _x_sequence_model.py:247: add("linear", 8) is linear(8)
+    assert ml.Sequential().add("linear", 8).add("relu").layers == ml.Sequential().linear(8).relu().layers
+
+
+def test_kernel_pca_fit_transform_ignores_fit_params():
+    # old _decomp_kernel_pca.py:159: params "Ignored"
+    X = np.array([[0.0, 1.0], [1.0, 0.0], [2.0, 2.0], [3.0, 1.0]], dtype=np.float32)
+    plain = np.asarray(ml.KernelPCA(n_components=1).fit_transform(X))
+    assert as_bytes(np.asarray(ml.KernelPCA(n_components=1).fit_transform(X, sample_weight=None))) == as_bytes(plain)
+
+
+def test_vendor_used_answers_the_same_for_either_mode():
+    # old _survx_rsf.py:148
+    rsf = ml.RandomSurvivalForest()
+    assert rsf.vendor_used(numeric_mode="fast") == rsf.vendor_used() == rsf.vendor_used(numeric_mode="identical")
+
+
+def test_assigned_fitted_arrays_are_the_models():
+    # old setters: _neighbors_chi2_samplers.py:237 (random_weights_), _cnn_layers.py:461-489 (running stats)
+    X = np.abs(np.arange(12, dtype=np.float32).reshape(6, 2)) + 0.5
+    sampler = ml.SkewedChi2Sampler(n_components=3, random_state=0).fit(X)
+    w = np.full(np.asarray(sampler.random_weights_).shape, 0.25, dtype=np.float32)
+    sampler.random_weights_ = w
+    assert np.asarray(sampler.random_weights_).tolist() == w.tolist()
+    bn = ml.BatchNorm1d(2)
+    bn.running_mean_ = np.array([1.0, 2.0], dtype=np.float32)
+    assert np.asarray(bn.running_mean_).reshape(-1).tolist() == [1.0, 2.0]
+
+
+def test_an_assigned_projection_answers_the_next_transform():
+    # old _decomp_owner.py:41 `_RandomProjection.components_` setter
+    X = np.arange(12, dtype=np.float32).reshape(3, 4)
+    model = ml.GaussianRandomProjection(n_components=2, random_state=0).fit(X)
+    model.components_ = np.zeros((2, 4), dtype=np.float32)
+    assert np.asarray(model.transform(X)).tolist() == [[0.0, 0.0], [0.0, 0.0], [0.0, 0.0]]

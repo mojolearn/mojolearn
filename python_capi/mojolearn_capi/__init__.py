@@ -20,6 +20,8 @@ from . import _runtime
 # name), registered BEFORE the manifest's modules below so `adapters.medimage` is laid out inside it, never a plain
 # module that would hide the package's __path__
 from . import adapters  # noqa: F401  (imports nothing of a framework)
+# lane api-fix (api-parity2-a row 50): the packages' install help, `mojolearn.gpu_plugins` (text only, imports nothing)
+from . import gpu_plugins  # noqa: F401
 from . import _generated_constants as _constants
 from . import _generated_estimators as _estimators
 from . import _generated_functions as _functions
