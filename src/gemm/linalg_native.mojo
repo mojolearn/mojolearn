@@ -10,6 +10,7 @@ from checks.vendor import COMPILED_VENDOR
 
 from max.gpu.host import DeviceContext
 from core.neural_context import process_ctx
+from core.ctx_key import ctx_cache_key
 from checks.numerics import GLOBAL_NUMERIC_MODE as _DEVCTX_MODE, NUMERIC_IDENTICAL as _DEVCTX_IDENTICAL
 
 #: This binding's ONE process-lifetime DeviceContext (core/neural_context.mojo,
@@ -122,11 +123,17 @@ def _refuse_lowbit_shape(m: Int, n: Int, k: Int, op: Int, who: String) raises:
 
 struct _LowbitSlot(Defaultable, Movable):
     var work: Optional[LowbitWorkspace]
+    #: the context `work` was made on (core/ctx_key.mojo; lane lock-fix2)
+    var key: Int
 
     def __init__(out self):
         self.work = Optional[LowbitWorkspace]()
+        self.key = 0
 
-comptime _LOWBIT_POOL = SharedSlot[_LowbitSlot, "MojolearnGemmLowbitPoolV1"]
+# KEYED BY CONTEXT (lane lock-fix2, 2026-12-10): only the GEMM lease holder touches the slot, but the lessee's context
+# is its thread's device-plan root, so a workspace made on device 0 was handed to a call on device 1. A call on another
+# context now makes its own workspace (gemm/host_transport.mojo KEYED BY CONTEXT). V2: `key` added.
+comptime _LOWBIT_POOL = SharedSlot[_LowbitSlot, "MojolearnGemmLowbitPoolV2", 2]
 
 def _lowbit_run(
     ctx: DeviceContext,
@@ -140,8 +147,11 @@ def _lowbit_run(
     the lease holds the pool (only the lease holder touches the slot)."""
     if lease.held:
         var slot = _LOWBIT_POOL.get_or_create_ptr()
-        if not slot[].work:
+        var key = ctx_cache_key(ctx)
+        if not slot[].work or slot[].key != key:
+            slot[].work = Optional[LowbitWorkspace]()
             slot[].work = LowbitWorkspace(ctx)
+            slot[].key = key
         identical_gemm_bf16w_into(ctx, dc, da, db, slot[].work.value(), m, n, k, op)
         ctx.synchronize()
         return

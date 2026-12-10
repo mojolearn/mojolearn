@@ -30,6 +30,7 @@ from std.memory import unsafe_memcpy
 from max.gpu.host import DeviceBuffer, DeviceContext, HostBuffer
 
 from core.shared_slot import SharedSlot
+from core.ctx_key import ctx_cache_key
 from core.nan_canon import NAN_CANON_ON, nan_canon_f32
 
 comptime F32P = MutPointer[Float32, MutUntrackedOrigin]
@@ -55,9 +56,12 @@ struct _GemmPool(Defaultable, Movable):
     var i8: List[Optional[DeviceBuffer[DType.int8]]]
     var i32: List[Optional[DeviceBuffer[DType.int32]]]
     var stage: Optional[HostBuffer[DType.float32]]
+    #: the context the device buffers were made on (core/ctx_key.mojo; lane lock-fix2)
+    var key: Int
 
     def __init__(out self):
         self.busy = 0
+        self.key = 0
         self.f32 = List[Optional[DeviceBuffer[DType.float32]]]()
         self.u16 = List[Optional[DeviceBuffer[DType.uint16]]]()
         self.i8 = List[Optional[DeviceBuffer[DType.int8]]]()
@@ -70,7 +74,28 @@ struct _GemmPool(Defaultable, Movable):
         self.stage = Optional[HostBuffer[DType.float32]]()
 
 
-comptime GEMM_POOL = SharedSlot[_GemmPool, "MojolearnGemmHostPoolV1"]
+# KEYED BY CONTEXT (lane lock-fix2, 2026-12-10). The lease (`busy`) makes the pool one caller's at a time, but its
+# callers' context is the calling thread's device-plan root (gemm/linalg_native.mojo `process_ctx[_DEVCTX_SLOT]()`),
+# and the linalg entries are reached from MEMBER_GIL_FREE kinds (CausalLM's int15 / GEMM table): a lessee on device 1
+# took device buffers made on device 0's context. A lessee on another context now drops the device buffers (the
+# previous lessee released after its final wait, so nothing in flight reads them) and makes its own. The pinned stage
+# is host memory any context copies through, so it stays. V2: `key` added (name and version move together).
+comptime GEMM_POOL = SharedSlot[_GemmPool, "MojolearnGemmHostPoolV2", 2]
+
+
+def _gemm_pool_on(ctx: DeviceContext) raises -> UnsafePointer[_GemmPool, MutUntrackedOrigin]:
+    """The pool for a lessee on `ctx` (the caller holds the lease): its device buffers dropped when they were made on
+    another context. One handle read and one compare per buffer request."""
+    var p = GEMM_POOL.get_or_create_ptr()
+    var key = ctx_cache_key(ctx)
+    if p[].key != key:
+        for r in range(N_ROLES):  # driver-loop: over the pool's five roles, once per change of context
+            p[].f32[r] = Optional[DeviceBuffer[DType.float32]]()
+            p[].u16[r] = Optional[DeviceBuffer[DType.uint16]]()
+            p[].i8[r] = Optional[DeviceBuffer[DType.int8]]()
+            p[].i32[r] = Optional[DeviceBuffer[DType.int32]]()
+        p[].key = key
+    return p
 
 
 # Transport switches (lane envgate-train-seq-mamba, 2026-11-15): build
@@ -121,7 +146,7 @@ struct GemmHostLease(Movable):
         var want = n if n > 0 else 1
         if not self.held:
             return ctx.enqueue_create_buffer[DType.float32](want)
-        var p = GEMM_POOL.get_or_create_ptr()
+        var p = _gemm_pool_on(ctx)
         if not p[].f32[role] or len(p[].f32[role].value()) < want:
             # Grow: the previous allocation may still be read by queued work.
             ctx.synchronize()
@@ -132,7 +157,7 @@ struct GemmHostLease(Movable):
         var want = n if n > 0 else 1
         if not self.held:
             return ctx.enqueue_create_buffer[DType.uint16](want)
-        var p = GEMM_POOL.get_or_create_ptr()
+        var p = _gemm_pool_on(ctx)
         if not p[].u16[role] or len(p[].u16[role].value()) < want:
             ctx.synchronize()
             p[].u16[role] = ctx.enqueue_create_buffer[DType.uint16](want)
@@ -144,7 +169,7 @@ struct GemmHostLease(Movable):
         var want = n if n > 0 else 1
         if not self.held:
             return ctx.enqueue_create_buffer[DType.int8](want)
-        var p = GEMM_POOL.get_or_create_ptr()
+        var p = _gemm_pool_on(ctx)
         if not p[].i8[role] or len(p[].i8[role].value()) < want:
             ctx.synchronize()
             p[].i8[role] = ctx.enqueue_create_buffer[DType.int8](want)
@@ -155,7 +180,7 @@ struct GemmHostLease(Movable):
         var want = n if n > 0 else 1
         if not self.held:
             return ctx.enqueue_create_buffer[DType.int32](want)
-        var p = GEMM_POOL.get_or_create_ptr()
+        var p = _gemm_pool_on(ctx)
         if not p[].i32[role] or len(p[].i32[role].value()) < want:
             ctx.synchronize()
             p[].i32[role] = ctx.enqueue_create_buffer[DType.int32](want)
