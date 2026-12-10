@@ -2058,6 +2058,11 @@ class _MemberCase:
                 raise _Skipped("the fit's classes word %d (the C count of class codes) with y holding codes %s: "
                                "Python passes labels, which the core encodes (MOJOLEARN_CLASSES_GIVEN, Python's only "
                                "form), so a class y does not hold has no Python form" % (classes, present))
+            if np.asarray(y).dtype.kind == "f":
+                # the C's class CODES are integers (y holds 0 .. classes-1): Python's labels of them are int64, so the
+                # predictions come back as integer labels as the C's codes do (lane fix-py-conf: float labels made
+                # float predictions, which metrics.accuracy_score refuses in the core's words)
+                c_args["y"] = np.asarray(y).astype(np.int64)
         kwargs.update(python_inputs(m, c_args))
         # the method under Python's name (the manifest's "python_name": LearningRateTable's call is __call__); an
         # unknown method: Python's AttributeError, the call's refusal
