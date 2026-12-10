@@ -50,6 +50,18 @@ lane's RESULT). The words are the state's named construction words (core/member_
 handle's NEW read. A nested META's plan store entry is DEEP-COPIED (core/ensemble_member.mojo `meta_plan_clone`),
 so the nested handle's free cannot reach the copy.
 
+THE NESTED META OF THE OTHER LIBRARY (lane meta-cross, wave 6; AGENTS.md part 4 "No release without CPU and GPU
+working"): a GPU library's META of device None given a nested META the CPU column's library made (device='cpu'), or in
+a fast library one this column's identical library made, runs it as the old package did, on its own library: the clone
+is made BY THAT LIBRARY through its C entry (`_meta_nested_foreign`: mojolearn_estimator_clone, core/column_forward.mojo
+`column_forward_clone`), the nested plan runs that library's member on that library's plan entry, the META's plan entry
+owns the clone (core/ensemble_member.mojo MetaPlanSlot.foreign) and frees it there (mojolearn_member_free) or clones it
+there again (`meta_plan_clone`). This library's plan store never copies, walks or frees an entry the other library
+minted (MetaPlanSlot.library; `meta_plan_clone` refuses one in words). Locks (one order: process, state, device work,
+registry): the forwarded clone runs inside a META construction, which holds the process lock first (one process-wide
+slot, re-entrant on its thread: the other library's clone takes it as a nested level); the forwarded free runs in a
+release, and mojolearn_member_free takes no lock in either library; no plan store lock is held across either.
+
 THE NESTED FIT OPTIONS (audit doors-meta G, 2026-12-09; were C_PENDING): a nested leaf's fit-stage option words and
 fit flags (spec C19 / C21) ride on its plan (`meta_nested_carry`, `MemberPlan.fit_options` / `fit_flags`) to every
 fit the META's member set makes of it (core/member_set_run.mojo's worker; RFE's fit).
@@ -111,6 +123,12 @@ from core.native_resolve import native_resolve_word
 from core.native_unit_os_threads_run import native_unit_cores
 from ensemble.ensemble_member import meta_plan_mint_with, meta_plan_clone, meta_plan_adopt, meta_plan_release
 from ensemble.ensemble_member import meta_plan_lend  # lane nested-meta P3 a3: the nested lent array words
+# lane meta-cross (wave 6): THE NESTED META OF THE OTHER LIBRARY
+from ensemble.ensemble_member import meta_plan_adopt_foreign
+from core.column_forward import column_forward_owned, column_forward_clone, column_forward_free
+from core.device_route import DEVICE_INSTALL, device_code
+from core.meta_device_rule import meta_member_device
+from core.member_schema_types import SCHEMA_VALUE_TEXT
 from core.member_abi import MEMBER_LENT_NONE, MEMBER_LENT_EVAL_X, MEMBER_LENT_Y  # lane nested-meta P3 a3
 from core.member_abi import MEMBER_CW_FORM_OPTION, MEMBER_CW_FORM_GIVEN, MEMBER_CW_FORM_TAIL  # lane nested-meta P3 b
 from core.member_families import MEMBER_FAMILY_XLINEAR  # lane nested-meta P3 b: x_linear's MEMBER_CW_GIVEN table
@@ -184,7 +202,7 @@ def meta_nested_of_handle(handle: Int, served_fit_words: Int = 0) raises -> Meta
     calling kind turns into its own words (bit k: option word k; `_options_refused`)."""
     if handle == 0:
         raise Error("ValueError: mojolearn core C API: a nested estimator handle is 0 (pass None as NONE)")
-    return meta_nested_of_state(member_state_find(handle), served_fit_words)
+    return meta_nested_of_state(member_state_find(handle), served_fit_words, handle)
 
 
 def _options_refused(family: Int, words: List[Float64], served: Int) -> Bool:
@@ -300,13 +318,14 @@ def meta_nested_carry(mut plan: MemberPlan, family: Int, name: String, fit_words
     plan.fit_flags = (fit_flags & ~_TREE_SCHEMA_FIT_FLAGS) if zero_free else fit_flags
 
 
-def meta_nested_of_state(entry: MemberStatePtr, served_fit_words: Int = 0) raises -> MetaNested:
+def meta_nested_of_state(entry: MemberStatePtr, served_fit_words: Int = 0, handle: Int = 0) raises -> MetaNested:
     """The clone of the nested C state `entry` holds (module note): this library's route of its family and kind, its
     construction words, its record's kind-exact mask, class name and named values; a nested META's plan store entry
     deep-copied (`owned`); a leaf's fit option words and flags carried on its plan (`meta_nested_carry`). Refusals
     in words: another library's state, a state not made by name, a nested META's option words, call-stage option
     words and a fit-word class_weight dict (C_PENDING), lent arrays, an IterativeImputer or a search as a nested
-    estimator."""
+    estimator. Lane meta-cross: a nested META made by the other library this one forwards to (`handle`, the caller's
+    state handle of `entry`) is cloned THERE (`_meta_nested_foreign`), not refused."""
     var family = entry[].family
     if not entry[].record.named():
         raise Error(META_NESTED_NOT_NAMED)
@@ -359,34 +378,16 @@ def meta_nested_of_state(entry: MemberStatePtr, served_fit_words: Int = 0) raise
     else:
         foreign = native_resolve_word(plan.member.entry.call) != native_resolve_word(entry[].plan.member.entry.call)
     if foreign:
-        # THE NESTED META OF THE OTHER LIBRARY (lane core11, wave 6 item 5; AGENTS.md part 4 "No release without CPU and
-        # GPU working": the old package served it, 216b2387dc bindings/trees_meta_device_door.mojo: a member made with
-        # device='cpu', a nested meta-estimator with its own members there, ran on the CPU image). Still refused here;
-        # the data flow that serves it with EXISTING entries of the other library only, so no plan store entry crosses
-        # libraries and each library frees only what it made:
-        #   1. construction (here, `entry` a META of library L = entry[].library): H' = L's mojolearn_estimator_clone(
-        #      entry's handle) through core/column_forward.mojo `column_forward_entry(_FW_CLONE = 34, ...)`: a new
-        #      unfitted META state of L whose plan store entry L deep-copied in ITS store (member_state_clone). The
-        #      nested plan takes H''s plan.member / plan.route / plan.params (L's ensemble_member_v2, L's route, the six
-        #      words naming L's entry), as the foreign LEAF case above takes a leaf's; no `_own_meta_clone` (that copies
-        #      into THIS store); MetaNested keeps H' (core/meta_words.mojo: a `foreign_states` list).
-        #   2. nested fits / calls: unchanged, through plan.member (L's compiled member, which reads its own store by the
-        #      six words), as every foreign leaf already runs. A nested state made per fit is made and freed by L's
-        #      member (its FREE never frees the plan entry: H' owns it).
-        #   3. release: the outer META's free gives each H' back to L: L's mojolearn_member_free(ENSEMBLE, H') through
-        #      `column_forward_entry(_FW_FREE = 2, ...)`, after `meta_admit_release`.
-        #   4. clone of the outer META (`meta_plan_clone`): each foreign nested plan is cloned by L (step 1 again), never
-        #      by `_plan_clone_one` here.
-        # WHAT IS MISSING (no new C entry is needed; FW_CLONE and FW_FREE exist): THIS library's plan store must know a
-        # nested META plan whose member is another library's. ensemble/ensemble_member.mojo `_plan_nested_meta` (read by
-        # `meta_plan_clone` and the release walk) selects nested METAs by family ENSEMBLE alone, so it would copy or free
-        # L's entry number in THIS store; it must skip a plan whose `member.entry.call` is not this image's
-        # ensemble_member_v2 (the compare `native_resolve_word` makes for leaves above), keep the H' handles of the entry
-        # (MetaPlan gains `foreign_states`, store version bumped), free them through the forward in
-        # `meta_plan_release` and clone them through it in `meta_plan_clone`. That file is a family store under lane
-        # lock-audit this wave, so the change is written as its exact design (core11-RESULT.md item 5), not made blind.
-        # The proof is a box run (RUN OWED there): a Pipeline of the GPU library holding a Pipeline made with
-        # device='cpu', fit + predict equal to the CPU-only run.
+        if family == MEMBER_FAMILY_ENSEMBLE and handle > 0 and column_forward_owned(entry[].library):
+            # THE NESTED META OF THE OTHER LIBRARY (lane meta-cross, wave 6; designed by lane core11 item 5; AGENTS.md
+            # part 4 "No release without CPU and GPU working": the old package served it, 216b2387dc
+            # bindings/trees_meta_device_door.mojo: with the meta-estimator's device None "each member keeps the device
+            # it names", so a nested meta-estimator made with device='cpu' ran on the CPU image with its members).
+            # Served through the other library's C entries only (`_meta_nested_foreign`, module note THE NESTED META OF
+            # THE OTHER LIBRARY): no plan store entry crosses libraries and each library frees only what it made
+            return _meta_nested_foreign(entry, handle)
+        # a META of a library this one does not forward to, a leaf this library's route does not name, a handle not
+        # given (a caller holding only the table entry): refused in the C library's words, as before
         raise Error("ValueError: mojolearn core C API: the nested " + entry[].record.name + " was made by another "
             + "core library; a meta-estimator takes nested meta-estimators made by its own library ("
             + member_route_column_name() + ")")
@@ -424,6 +425,96 @@ def meta_nested_of_state(entry: MemberStatePtr, served_fit_words: Int = 0) raise
     return nested^
 
 
+def _meta_nested_foreign(entry: MemberStatePtr, handle: Int) raises -> MetaNested:
+    """THE NESTED META OF THE OTHER LIBRARY (lane meta-cross, wave 6; module note): the nested META state `handle`
+    (`entry`), made by library L (the CPU column's, or this column's identical one: `column_forward_owned` of its word),
+    cloned BY L: H = L's mojolearn_estimator_clone(handle) (core/column_forward.mojo `column_forward_clone`; L runs its
+    settings hand-over and deep-copies its own plan store entry). The nested plan carries H's member (L's
+    ensemble_member_v2), route and six NEW words (naming L's entry), as a foreign leaf's plan carries its library's
+    member and route; THIS library never copies, walks or frees L's entry. The clone is marked in `owned` as -H
+    (`_FOREIGN_MARK`): `meta_admit_plan` hands it to the META's entry (MetaPlanSlot.foreign), which frees it in L with
+    itself and clones it in L again with itself; a failed admission frees it in L (`meta_nested_release`). The META's
+    record keeps the nested settings (index, name, values) as for any nested estimator. Once per such nested
+    estimator per construction: one forwarded clone and one table read.
+    WHAT CROSSES THE LIBRARY BOUNDARY, per call path: construction: `handle` in, H and its family word out (the
+    forwarded clone); every nested fit / call / free of a per-fit nested state: L's member entry called with L's NEW
+    words and the call's array descriptors (MemberCall: addresses and int64 words), as for a foreign leaf; release:
+    H and its family to L's mojolearn_member_free; clone of the META: H to L's mojolearn_estimator_clone. Nothing
+    else: no plan entry, record or buffer of L is copied into this library's stores."""
+    var library = entry[].library
+    var kind = entry[].plan.kind
+    var mask = entry[].record.mask
+    var index = entry[].record.index
+    var name = entry[].record.name.copy()
+    var keys = entry[].record.keys.copy()
+    var values = entry[].record.values.copy()
+    var made = column_forward_clone(library, handle)
+    try:
+        var clone = member_state_find(made)
+        var plan = meta_route(MEMBER_FAMILY_ENSEMBLE, MEMBER_ROUTE_DEVICE_DEFAULT, MEMBER_ROUTE_MODE_DEFAULT, -1)
+        plan.member = clone[].plan.member
+        plan.route = clone[].plan.route
+        plan.kind = kind
+        plan.params = clone[].plan.params.copy()  # the six words naming L's entry, read only by L's member
+        plan.classes = 0
+        _family_union(plan)  # L's member answers its family's union (as a foreign leaf's does)
+        var nested = MetaNested(plan^, mask)
+        nested.index = index
+        nested.name = name^
+        nested.keys = keys^
+        nested.values = values^
+        nested.owned.append(_FOREIGN_MARK * made)
+        return nested^
+    except error:
+        column_forward_free(library, MEMBER_FAMILY_ENSEMBLE, made)
+        raise error^
+
+
+def meta_nested_device_check(outer: String, device: String, handle: Int) raises:
+    """THE MEMBER DEVICE RULE of the old package (216b2387dc bindings/trees_meta_device_door.mojo
+    `meta_members_device`; core/meta_device_rule.mojo, its shared words) for one nested estimator handle of a META
+    construction that NAMES a device (`device`, its text; "" for None: nothing is read): a nested state constructed
+    with another explicit device is refused before anything is made, in the shared words; one that names none, or the
+    same, passes. Lane meta-cross: the C root's construction calls it for every nested handle when the META names a
+    device (FOR core-audit3 in meta-cross-RESULT.md), so a GPU Pipeline given device='gpu' and a nested estimator made
+    with device='cpu' stays refused as the old package refused it. Once per nested handle of such a construction;
+    a handle that is no live state is left to the reader's own refusal."""
+    if device.byte_length() == 0 or handle <= 0:
+        return
+    var own = DEVICE_INSTALL
+    var child = String("")
+    try:
+        var entry = member_state_find(handle)
+        child = entry[].record.name.copy()
+        for k in range(len(entry[].record.keys)):  # small-loop(the nested estimator's named values)
+            if entry[].record.keys[k] == "device" and entry[].record.values[k].kind == SCHEMA_VALUE_TEXT:
+                own = device_code(entry[].record.values[k].text)
+    except:
+        return  # no live state: the reader refuses it in its own words
+    _ = meta_member_device(device_code(device), own, outer, String(""), child)
+
+
+#: THE NESTED META OF THE OTHER LIBRARY in `MetaNested.owned` (lane meta-cross): a plan store entry this library
+#: cloned is a positive handle; the other library's C state the nested plan runs on is kept as its handle times this
+#: mark (handles are positive), so every holder of `owned` (a search's candidate slots copy it whole) carries it, and
+#: `meta_admit_plan` / `meta_nested_release` tell the two apart with one sign test.
+comptime _FOREIGN_MARK = -1
+
+
+def _free_owned(owned: Int):
+    """One `MetaNested.owned` word given back: a plan store entry released here, the other library's state freed
+    there (core/column_forward.mojo `column_forward_free`). Never raises."""
+    if owned > 0:
+        meta_plan_release(owned)
+        return
+    var h = _FOREIGN_MARK * owned
+    try:
+        var held = member_state_find(h)
+        column_forward_free(held[].library, held[].family, h)
+    except:
+        pass  # already gone
+
+
 def meta_nested_lend(mut nested: MetaNested, var aux: List[Float32], parts: List[Int], role: Int, eval_x: Bool):
     """THE NESTED LENT ARRAYS (lane nested-meta P3 a3): `aux` (a nested estimator's float32 aux words, `parts` per
     array [aux index, first word, rows, cols] as core/member_host_door.mojo `_aux_copy` writes them) kept on the clone,
@@ -449,7 +540,7 @@ def meta_nested_release(mut nested: MetaNested):
     """A failed admission's cleanup: the plan store entries cloned for `nested` go (never raises). After
     `meta_admit_plan` the META's entry owns them and `owned` is empty."""
     for i in range(len(nested.owned)):  # small-loop(the clones of one nested META: one)
-        meta_plan_release(nested.owned[i])
+        _free_owned(nested.owned[i])  # lane meta-cross: the other library's clone freed there
     nested.owned = List[Int]()
 
 
@@ -511,12 +602,17 @@ def meta_admit_plan(kind: Int, flag: Float64, folds: Int, cap: Int, serving: Boo
     var plans = List[MemberPlan](capacity=len(nested))
     var masks = List[Int](capacity=len(nested))
     var owned = List[Int]()
+    var foreign = List[Int]()  # lane meta-cross: pairs (nested index, the other library's clone), the entry's from the mint
     var lent = List[List[Float32]]()  # lane nested-meta P3 a3: the nested lent array words, the entry's from the mint
     for u in range(len(nested)):  # small-loop(the nested estimators, once per construction)
         plans.append(nested[u].plan.copy())
         masks.append(nested[u].mask)
         for j in range(len(nested[u].owned)):  # small-loop(the clones of one nested META)
-            owned.append(nested[u].owned[j])
+            if nested[u].owned[j] > 0:
+                owned.append(nested[u].owned[j])
+            else:
+                foreign.append(u)
+                foreign.append(_FOREIGN_MARK * nested[u].owned[j])
         if nested[u].plan.lent_slot != MEMBER_LENT_NONE:
             # its words copied once into the entry's list (the clone keeps its own until it is dropped); the entry's
             # plan names them by index, re-pointed by `meta_plan_lend` once they live in the entry
@@ -530,14 +626,28 @@ def meta_admit_plan(kind: Int, flag: Float64, folds: Int, cap: Int, serving: Boo
             lent.append(nested[u].aux.copy())
             plans[u].lent_index = len(lent)
     var handle = 0
+    var foreign_adopted = False
     try:
         handle = meta_plan_mint_with(plans^, weights^, stack_kinds^, masks^, words^, fold_train^, fold_test^)
+        if len(foreign) > 0:
+            # adopted first: a raise below releases the entry, which frees them in their library (a nested estimator's
+            # second release then meets a stale handle there: refused, nothing freed twice)
+            meta_plan_adopt_foreign(handle, foreign)
+            foreign_adopted = True
         meta_plan_adopt(handle, owned)
         if len(lent) > 0:
             meta_plan_lend(handle, lent^)
     except error:
         if handle != 0:
             meta_plan_release(handle)
+            if foreign_adopted:
+                # lane meta-cross: the entry's release freed the other library's clones it adopted: none twice
+                for u in range(len(nested)):  # small-loop(the nested estimators)
+                    var kept = List[Int]()
+                    for j in range(len(nested[u].owned)):  # small-loop(the clones of one nested META)
+                        if nested[u].owned[j] > 0:
+                            kept.append(nested[u].owned[j])
+                    nested[u].owned = kept^
         for u in range(len(nested)):  # small-loop(the nested estimators)
             meta_nested_release(nested[u])
         raise error^
