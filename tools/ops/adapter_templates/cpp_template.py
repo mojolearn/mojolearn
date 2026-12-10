@@ -942,8 +942,10 @@ def admit_lines(cls, m, name, shown_name):
     result typed when the method has one output (a tensor id or int: std::int64_t; a new object: mojolearn::Estimator,
     of the class named; a number: double; RESULT fields: Outputs), else AdmitResult."""
     args, build, keys = [], [], "{}"
-    taken = {"keywords", "arrays_", "keys_", "r_", "method_"}
-    named = None
+    taken = {"keywords", "arrays_", "keys_", "r_", "method_", "item"}
+    # lane fix-cpp-args (2026-12-10): the named block's sources in the declared order ((form, argument, core name,
+    # optional)): a caller-named list (a variadic array) or one array sent under its own core name
+    named = []
     held_by = []  # adapters4 (genfix4 G4-2): (param, argument) of the models whose held arrays the block passes
     for a in m.get("arrays") or []:
         if a["held"] and not m.get("arrays_named"):
@@ -961,9 +963,17 @@ def admit_lines(cls, m, name, shown_name):
             continue
         arg = free_argument(cpp_name(a["name"], "array"), taken)
         taken.add(arg)
-        if m.get("arrays_named"):
+        if m.get("arrays_named") and a.get("variadic"):
+            # (a caller-named list: a state_dict's entries, or a dict param's array entries, "dict_of")
             args.append("const std::vector<std::pair<std::string, Input>> &%s" % arg)
-            named = arg
+            named.append(("list", arg, a["name"], False))
+        elif m.get("arrays_named"):
+            # lane fix-cpp-args: a declared array of a named block (the conformal X_train / y_train, MoEBlock's router)
+            # is ONE Input sent under its core name, as Python's block holds it (_dict_of_block: the declared arrays
+            # under their names, then the dict params' entries). It was a list argument the body never read: only
+            # the LAST array's list was sent (`named = arg` overwrote it), the caller's X_train / y_train dropped.
+            args.append("const Input &%s%s" % (arg, " = Input()" if a.get("optional") else ""))
+            named.append(("one", arg, a["name"], bool(a.get("optional"))))
         elif a.get("variadic"):
             args.append("const std::vector<Input> &%s" % arg)
             build.append(("list", arg))
@@ -972,9 +982,25 @@ def admit_lines(cls, m, name, shown_name):
             args.append("const Input &%s%s" % (arg, " = Input()" if a.get("optional") else ""))
             build.append(("one", arg))
     if named:
-        body = ["        std::vector<Input> arrays_;", "        std::vector<std::string> keys_;",
-                "        for (const auto &item : %s) {" % named, "            keys_.push_back(item.first);",
-                "            arrays_.push_back(item.second);", "        }"]
+        body = ["        std::vector<Input> arrays_;", "        std::vector<std::string> keys_;"]
+        for k, (form, arg, core, optional) in enumerate(named):
+            if form == "one":
+                # (an optional one not given sends nothing: Python's block holds only what it was given)
+                ind = "            " if optional else "        "
+                if optional:
+                    body.append("        if (%s.present()) {" % arg)
+                body += [ind + "keys_.push_back(%s);" % cstr(core), ind + "arrays_.push_back(%s);" % arg]
+                if optional:
+                    body.append("        }")
+                continue
+            body.append("        for (const auto &item : %s) {" % arg)
+            if k:
+                # (a key the block already holds is one array, the first given: Python's _dict_of_block; a linear
+                # look over the block's few keys, once per entry of the call)
+                body.append("            if (std::find(keys_.begin(), keys_.end(), item.first) != keys_.end()) "
+                            "continue;")
+            body += ["            keys_.push_back(item.first);", "            arrays_.push_back(item.second);",
+                     "        }"]
         keys = "keys_"
     else:
         # the array block in the DECLARED order (several variadic lists: the held params, then the caller's grads)
