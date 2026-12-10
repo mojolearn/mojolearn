@@ -5,9 +5,6 @@
 //
 // NOT OFFERED IN THIS PASS (tools/ops/adapter_templates/plan.py; the manifest lists them):
 //   ProphetForecaster: fit takes X of shape [o]: the runtime passes a matrix or a rank-3 array
-//   CausalLM.check: the top-level check(estimator, X, method=...) function is this method (the core's check driver)
-//   ParallelCausalLM.check: the top-level check(estimator, X, method=...) function is this method (the core's check driver)
-//   Sequential.check: the top-level check(estimator, X, method=...) function is this method (the core's check driver)
 //   HostStandardScaler: an alias of StandardScaler (a private Python twin, spec C9 / Q3): reached by name through the C library only
 //   HostMinMaxScaler: an alias of MinMaxScaler (a private Python twin, spec C9 / Q3): reached by name through the C library only
 //   SplitConformalRegressor.estimator_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
@@ -2989,6 +2986,7 @@ public:
     void save(const std::string &path) = delete;
     SavedModel save() { return Model::save(); }
     explicit ImportedTreeModel(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
+    const char *closed_text() const noexcept override { return "RuntimeError: this ImportedTreeModel has been closed"; }
     template <class T = float> Matrix<T> predict(const Input &X, const Keywords &keywords = Keywords()) { return call_rows<T>(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, keywords); }  ///< predict(X): F32 [n,k] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view. Keywords (by name): output_margin (bool, default False): Return the raw margins.; pred_leaf (bool, default False): Return each row's leaf index in every tree.; iteration_range (tuple of numbers or list of numbers or None, default None): XGBoost's (begin, end) iteration range; (0, 0) is every iteration. Not with start_iteration / num_iteration.; raw_score (bool, default False): LightGBM's word for output_margin.; start_iteration (int, default 0): LightGBM's first iteration to use.; num_iteration (int or None, default None): Iterations to use; None, or 0 or less, uses every remaining one.; missing (float, default nan): An XGBoost model's extra missing value (NaN is always missing).; pred_contribs (bool, default False): Return the exact TreeSHAP contributions (the bias last).; pred_interactions (bool, default False): Return the SHAP interaction values.; approx_contribs (bool, default False): Must be False.; pred_contrib (bool, default False): LightGBM's contributions layout.; validate_features (bool, default True): Require exactly n_features_in_ columns.; strict_shape (bool, default False): Always one column per output.; training (bool, default False): Must be False..
     void predict(const Input &X, const Output &out, const Keywords &keywords = Keywords()) { call_into(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords); }
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }  ///< n_features_in_: Number of features the model reads.
@@ -5797,6 +5795,13 @@ public:
     }
     // LEFT: CausalLM.vendor_used: cpp_template: method vendor_used 'vendor_used' meets the runtime Model's member vendor_used of the same C++ name in class CausalLM
     // LEFT: CausalLM.numeric_mode_used: cpp_template: method numeric_mode_used 'numeric_mode_used' meets the runtime Model's member numeric_mode_used of the same C++ name in class CausalLM
+    /// check: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: value (data).
+    Outputs check(const Input &ids, const Keywords &keywords = Keywords()) {
+        static const detail::Method method_ = detail::method_of(python_class, "check");
+        std::vector<Input> arrays_;
+        arrays_.push_back(ids);
+        return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs;
+    }
     /// blocks: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: block (state).
     mojolearn::Estimator blocks(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "blocks");
@@ -5913,6 +5918,13 @@ public:
     }
     // LEFT: ParallelCausalLM.vendor_used: cpp_template: method vendor_used 'vendor_used' meets the runtime Model's member vendor_used of the same C++ name in class ParallelCausalLM
     // LEFT: ParallelCausalLM.numeric_mode_used: cpp_template: method numeric_mode_used 'numeric_mode_used' meets the runtime Model's member numeric_mode_used of the same C++ name in class ParallelCausalLM
+    /// check: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: value (data).
+    Outputs check(const Input &ids, const Keywords &keywords = Keywords()) {
+        static const detail::Method method_ = detail::method_of(python_class, "check");
+        std::vector<Input> arrays_;
+        arrays_.push_back(ids);
+        return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs;
+    }
     /// blocks: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: block (state).
     mojolearn::Estimator blocks(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "blocks");
@@ -11277,6 +11289,13 @@ public:
         arrays_.push_back(target_lengths);
         return call_admit(method_, arrays_, std::vector<std::string>(), {"scalar"}, keywords).value;
     }
+    /// check: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: value (data).
+    Outputs check(const Input &X, const Keywords &keywords = Keywords()) {
+        static const detail::Method method_ = detail::method_of(python_class, "check");
+        std::vector<Input> arrays_;
+        arrays_.push_back(X);
+        return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs;
+    }
     /// next_tokens: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: tokens (data).
     Outputs next_tokens(const Input &X, const Input &lengths = Input(), const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "next_tokens");
@@ -13225,10 +13244,9 @@ public:
     void save(const std::string &path) = delete;
     SavedModel save() { return Model::save(); }
     explicit MultiLabelBinarizer(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
-    MultiLabelBinarizer &fit(const Input &X, const Input &y, const Keywords &keywords = Keywords()) { fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_CODES | MOJOLEARN_INPUT_Y_LABELS, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, y, Input(), keywords); return *this; }  ///< fit(X, y): fits the model in place and returns it; y is the class labels, numbers (float, double, int32 or int64) or text (std::vector<std::string>, TextLabels), encoded by the core.
-    template <class T = std::int32_t> Matrix<T> transform(const Input &X, const Input &y, const Keywords &keywords = Keywords()) { return call_rows<T>(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_CODES | MOJOLEARN_INPUT_Y_LABELS, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, keywords, y); }  ///< transform(X, y): I32 [n,k] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
-    void transform(const Input &X, const Input &y, const Output &out, const Keywords &keywords = Keywords()) { call_into(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_CODES | MOJOLEARN_INPUT_Y_LABELS, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords, y); }
-    template <class T = std::int32_t> Matrix<T> fit_transform(const Input &X, const Input &y, const Keywords &keywords = Keywords()) { return fit_output<T>(detail::Method{MOJOLEARN_OP_FIT, MOJOLEARN_OP_TRANSFORM, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_CODES | MOJOLEARN_INPUT_Y_LABELS, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, y, Input(), keywords); }  ///< fit_transform(X, y): fits the model in place and returns the training rows' transform (I32 [n,k], sized by the core before the fit; T: the element type wanted); y is the class labels, numbers (float, double, int32 or int64) or text (std::vector<std::string>, TextLabels), encoded by the core.
+    MultiLabelBinarizer &fit(const std::vector<Input> &y, const Keywords &keywords = Keywords()) { call_label_sets(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_CODES | MOJOLEARN_INPUT_Y_LABELS, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, y, keywords); return *this; }  ///< fit(y): fits the model in place and returns it; y: the samples' label sets, one Input per sample (a std::vector of numbers or of std::string), sent as the call's array list (the core joins them).
+    Outputs transform(const std::vector<Input> &y, const Keywords &keywords = Keywords()) { return call_label_sets(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_CODES | MOJOLEARN_INPUT_Y_LABELS, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, y, keywords); }  ///< transform(y): answers every output by name (Outputs); y: the samples' label sets, one Input per sample (a std::vector of numbers or of std::string), sent as the call's array list (the core joins them).
+    Outputs fit_transform(const std::vector<Input> &y, const Keywords &keywords = Keywords()) { return call_label_sets(detail::Method{MOJOLEARN_OP_FIT, MOJOLEARN_OP_TRANSFORM, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_CODES | MOJOLEARN_INPUT_Y_LABELS, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, y, keywords); }  ///< fit_transform(y): answers every output by name (Outputs); y: the samples' label sets, one Input per sample (a std::vector of numbers or of std::string), sent as the call's array list (the core joins them).
     Outputs inverse_transform(const Input &X, const Keywords &keywords = Keywords()) { return call_result(detail::Method{MOJOLEARN_OP_INVERSE_TRANSFORM, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_RESULT, -1, MOJOLEARN_ROLE_VALUES, 1}, X, Input(), Input(), keywords); }  ///< inverse_transform(X): answers, every output by name, in the outputs' order (Outputs: labels I32, counts I64).
     std::string numeric_mode_() { return text_attribute("numeric_mode_"); }  ///< numeric_mode_: The numeric mode used by the fit.
     template <class T = double> Matrix<T> classes_() { return attribute<T>("classes_"); }  ///< classes_: Class labels: the sorted union of the labels seen in fit.

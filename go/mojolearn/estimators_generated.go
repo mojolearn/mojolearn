@@ -130,7 +130,6 @@
 //   LanguageModelInference.weight_format: no typed accessor for dtype text: read it with Attribute
 //   CausalLM.vendor_used: Go name VendorUsed meets the embedded *Model
 //   CausalLM.numeric_mode_used: Go name NumericModeUsed meets the embedded *Model
-//   CausalLM.check: the top-level check(estimator, X, method=...) function is this method (the core's check driver)
 //   CausalLM.kind: no typed accessor for dtype text: read it with Attribute
 //   CausalLM.model_type: no typed accessor for dtype text: read it with Attribute
 //   CausalLM.numeric_profile: no typed accessor for dtype text: read it with Attribute
@@ -142,7 +141,6 @@
 //   CausalLM.config: no typed accessor for dtype text: read it with Attribute
 //   ParallelCausalLM.vendor_used: Go name VendorUsed meets the embedded *Model
 //   ParallelCausalLM.numeric_mode_used: Go name NumericModeUsed meets the embedded *Model
-//   ParallelCausalLM.check: the top-level check(estimator, X, method=...) function is this method (the core's check driver)
 //   ParallelCausalLM.kind: no typed accessor for dtype text: read it with Attribute
 //   ParallelCausalLM.model_type: no typed accessor for dtype text: read it with Attribute
 //   ParallelCausalLM.numeric_profile: no typed accessor for dtype text: read it with Attribute
@@ -433,7 +431,6 @@
 //   Sequential.pixel_unshuffle: Go runtime: an output of form self has no call form in this runtime
 //   Sequential.compile: Go runtime: an output of form self has no call form in this runtime
 //   Sequential.add: Go runtime: an output of form self has no call form in this runtime
-//   Sequential.check: the top-level check(estimator, X, method=...) function is this method (the core's check driver)
 //   Sequential.layers_: no accessor: its Go name Layers meets the method layers; read it with Attribute
 //   Session.close: Go name Close meets the embedded *Model
 //   Program.save: Go name Save meets the embedded *Model
@@ -5177,7 +5174,7 @@ func (e *ImportedTreeModel) Classes() ([]int64, error) {
 
 var importedTreeModelPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false, keywords: ImportedTreeModelPredictKeywords}
 
-var importedTreeModelInfo = &estimatorInfo{name: "ImportedTreeModel", params: ImportedTreeModelParams, wrap: wrapAs[ImportedTreeModel], fit: nil, methods: []*methodInfo{importedTreeModelPredictMethod}, attributes: []string{"n_features_in_", "n_outputs_", "n_trees_", "n_iterations_", "n_classes_", "objective_", "format_", "feature_names", "classes_"}}
+var importedTreeModelInfo = &estimatorInfo{name: "ImportedTreeModel", params: ImportedTreeModelParams, wrap: wrapAs[ImportedTreeModel], fit: nil, methods: []*methodInfo{importedTreeModelPredictMethod}, attributes: []string{"n_features_in_", "n_outputs_", "n_trees_", "n_iterations_", "n_classes_", "objective_", "format_", "feature_names", "classes_"}, closed: "RuntimeError: this ImportedTreeModel has been closed"}
 
 // ExtraTreesClassifier is Extra-trees classifier with scikit-learn's defaults.
 //
@@ -10047,6 +10044,23 @@ func (e *CausalLM) LoadStateDict(opts ...CallOption) error {
 	return err
 }
 
+var causalLMCheckMethod = &methodInfo{name: "check", op: opPredict, fitOutput: 0, query: 15, takesY: false, noX: true, result: false, keywords: CausalLMCheckKeywords}
+
+// Check runs the Python method check (a typed core admission: the values in Python's order, checked by the core). Its keyword options: Arg(name, v) by the rows of CausalLMCheckKeywords; it returns value (data).
+func (e *CausalLM) Check(ids Array, opts ...CallOption) (Array, error) {
+	arrs_, keys_ := []Array{ids}, []string(nil)
+	r, err := e.base().callAdmit(causalLMCheckMethod, arrs_, keys_, []admitOut{{kind: "data"}}, opts)
+	if err != nil {
+		return nil, err
+	}
+	if o, ok := r.Outputs.Get("value"); ok {
+		return o.Array, nil
+	}
+	return nil, nil
+}
+
+var CausalLMCheckKeywords = ParamTable{{"method", ParamStr, "None", "The method to check."}}
+
 var causalLMBlocksMethod = &methodInfo{name: "blocks", op: opPredict, fitOutput: 0, query: 16, takesY: false, noX: true, result: false, keywords: CausalLMBlocksKeywords}
 
 // Blocks runs the Python method blocks (a typed core admission: the values in Python's order, checked by the core). Its keyword options: Arg(name, v) by the rows of CausalLMBlocksKeywords; it returns block (state).
@@ -10082,7 +10096,7 @@ func (e *CausalLM) NormEps() (float64, error) {
 	return attributeScalar[float64](e.base(), "norm_eps")
 }
 
-var causalLMInfo = &estimatorInfo{name: "CausalLM", params: CausalLMParams, wrap: wrapAs[CausalLM], fit: nil, methods: []*methodInfo{causalLMForwardMethod, causalLMStepMethod, causalLMAllocateStateMethod, causalLMResetStateMethod, causalLMGenerateMethod, causalLMStreamMethod, causalLMGenerateTextMethod, causalLMStreamTextMethod, causalLMResumeGenerationMethod, causalLMStateDictMethod, causalLMParametersMethod, causalLMNamedParametersMethod, causalLMLoadStateDictMethod, causalLMBlocksMethod}, attributes: []string{"kind", "model_type", "numeric_profile", "device", "weight_format", "digest_", "plan", "d_model", "vocab_size", "n_layers", "max_positions", "norm_eps", "unused_names", "config"}}
+var causalLMInfo = &estimatorInfo{name: "CausalLM", params: CausalLMParams, wrap: wrapAs[CausalLM], fit: nil, methods: []*methodInfo{causalLMForwardMethod, causalLMStepMethod, causalLMAllocateStateMethod, causalLMResetStateMethod, causalLMGenerateMethod, causalLMStreamMethod, causalLMGenerateTextMethod, causalLMStreamTextMethod, causalLMResumeGenerationMethod, causalLMStateDictMethod, causalLMParametersMethod, causalLMNamedParametersMethod, causalLMLoadStateDictMethod, causalLMCheckMethod, causalLMBlocksMethod}, attributes: []string{"kind", "model_type", "numeric_profile", "device", "weight_format", "digest_", "plan", "d_model", "vocab_size", "n_layers", "max_positions", "norm_eps", "unused_names", "config"}}
 
 // ParallelCausalLM is Explicit layer ownership: a CausalLM whose layers are each owned by a device (one index per layer; repeated indices allowed; Metal requires every index to be 0). Output and state mathematics are the ordinary CausalLM path; hidden activations cross owners through host memory (sequential model parallelism, not tensor parallelism or a throughput claim).
 //
@@ -10303,6 +10317,23 @@ func (e *ParallelCausalLM) LoadStateDict(opts ...CallOption) error {
 	return err
 }
 
+var parallelCausalLMCheckMethod = &methodInfo{name: "check", op: opPredict, fitOutput: 0, query: 15, takesY: false, noX: true, result: false, keywords: ParallelCausalLMCheckKeywords}
+
+// Check runs the Python method check (a typed core admission: the values in Python's order, checked by the core). Its keyword options: Arg(name, v) by the rows of ParallelCausalLMCheckKeywords; it returns value (data).
+func (e *ParallelCausalLM) Check(ids Array, opts ...CallOption) (Array, error) {
+	arrs_, keys_ := []Array{ids}, []string(nil)
+	r, err := e.base().callAdmit(parallelCausalLMCheckMethod, arrs_, keys_, []admitOut{{kind: "data"}}, opts)
+	if err != nil {
+		return nil, err
+	}
+	if o, ok := r.Outputs.Get("value"); ok {
+		return o.Array, nil
+	}
+	return nil, nil
+}
+
+var ParallelCausalLMCheckKeywords = ParamTable{{"method", ParamStr, "None", "The method to check."}}
+
 var parallelCausalLMBlocksMethod = &methodInfo{name: "blocks", op: opPredict, fitOutput: 0, query: 16, takesY: false, noX: true, result: false, keywords: ParallelCausalLMBlocksKeywords}
 
 // Blocks runs the Python method blocks (a typed core admission: the values in Python's order, checked by the core). Its keyword options: Arg(name, v) by the rows of ParallelCausalLMBlocksKeywords; it returns block (state).
@@ -10342,7 +10373,7 @@ func (e *ParallelCausalLM) NormEps() (float64, error) {
 	return attributeScalar[float64](e.base(), "norm_eps")
 }
 
-var parallelCausalLMInfo = &estimatorInfo{name: "ParallelCausalLM", params: ParallelCausalLMParams, wrap: wrapAs[ParallelCausalLM], fit: nil, methods: []*methodInfo{parallelCausalLMForwardMethod, parallelCausalLMStepMethod, parallelCausalLMAllocateStateMethod, parallelCausalLMResetStateMethod, parallelCausalLMGenerateMethod, parallelCausalLMStreamMethod, parallelCausalLMGenerateTextMethod, parallelCausalLMStreamTextMethod, parallelCausalLMResumeGenerationMethod, parallelCausalLMStateDictMethod, parallelCausalLMParametersMethod, parallelCausalLMNamedParametersMethod, parallelCausalLMLoadStateDictMethod, parallelCausalLMBlocksMethod}, attributes: []string{"kind", "model_type", "numeric_profile", "device", "weight_format", "digest_", "plan", "d_model", "vocab_size", "n_layers", "max_positions", "norm_eps", "unused_names", "config"}}
+var parallelCausalLMInfo = &estimatorInfo{name: "ParallelCausalLM", params: ParallelCausalLMParams, wrap: wrapAs[ParallelCausalLM], fit: nil, methods: []*methodInfo{parallelCausalLMForwardMethod, parallelCausalLMStepMethod, parallelCausalLMAllocateStateMethod, parallelCausalLMResetStateMethod, parallelCausalLMGenerateMethod, parallelCausalLMStreamMethod, parallelCausalLMGenerateTextMethod, parallelCausalLMStreamTextMethod, parallelCausalLMResumeGenerationMethod, parallelCausalLMStateDictMethod, parallelCausalLMParametersMethod, parallelCausalLMNamedParametersMethod, parallelCausalLMLoadStateDictMethod, parallelCausalLMCheckMethod, parallelCausalLMBlocksMethod}, attributes: []string{"kind", "model_type", "numeric_profile", "device", "weight_format", "digest_", "plan", "d_model", "vocab_size", "n_layers", "max_positions", "norm_eps", "unused_names", "config"}}
 
 // CausalLMState is The decode state of a CausalLM: one block state per layer, the batch size, the capacity and the positions consumed. Made by CausalLM.allocate_state, or from the layers' arrays.
 //
@@ -20537,6 +20568,23 @@ func (e *Sequential) Evaluate(x Array, y Array, lengths Array, targetLengths Arr
 	return r.Value, nil
 }
 
+var sequentialCheckMethod = &methodInfo{name: "check", op: opTransform, fitOutput: 0, query: 127, takesY: false, noX: true, result: false, keywords: SequentialCheckKeywords}
+
+// Check runs the Python method check (a typed core admission: the values in Python's order, checked by the core). Its keyword options: Arg(name, v) by the rows of SequentialCheckKeywords; it returns value (data).
+func (e *Sequential) Check(x Array, opts ...CallOption) (Array, error) {
+	arrs_, keys_ := []Array{x}, []string(nil)
+	r, err := e.base().callAdmit(sequentialCheckMethod, arrs_, keys_, []admitOut{{kind: "data"}}, opts)
+	if err != nil {
+		return nil, err
+	}
+	if o, ok := r.Outputs.Get("value"); ok {
+		return o.Array, nil
+	}
+	return nil, nil
+}
+
+var SequentialCheckKeywords = ParamTable{{"method", ParamStr, "None", "The method to check, for example 'predict' or 'predict_proba'. Default: predict."}}
+
 var sequentialNextTokensMethod = &methodInfo{name: "next_tokens", op: opTransform, fitOutput: 0, query: 113, takesY: false, noX: true, result: false}
 
 // NextTokens runs the Python method next_tokens (a typed core admission: the values in Python's order, checked by the core); it returns tokens (data).
@@ -20736,7 +20784,7 @@ var sequentialFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, quer
 var sequentialPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false, keywords: SequentialPredictKeywords}
 var sequentialPredictProbaMethod = &methodInfo{name: "predict_proba", op: opPredictProba, fitOutput: 0, query: -1, takesY: false, noX: false, result: false, keywords: SequentialPredictProbaKeywords}
 
-var sequentialInfo = &estimatorInfo{name: "Sequential", params: SequentialParams, wrap: wrapAs[Sequential], fit: sequentialFitMethod, methods: []*methodInfo{sequentialResidualBlockMethod, sequentialParallelMethod, sequentialGatedMethod, sequentialTransformerEncoderMethod, sequentialTransformerDecoderMethod, sequentialLayersMethod, sequentialFitMethod, sequentialPredictMethod, sequentialPredictProbaMethod, sequentialTrainStepMethod, sequentialTrainStepsMethod, sequentialLossAndGradsMethod, sequentialApplyGradientsMethod, sequentialForwardMethod, sequentialEvaluateMethod, sequentialNextTokensMethod, sequentialPredictLabelsMethod, sequentialStateDictMethod, sequentialLoadStateDictMethod, sequentialLoadRegistryMethod, sequentialParametersMethod, sequentialNamedParametersMethod, sequentialToMethod, sequentialSaveCheckpointMethod, sequentialExportMethod, sequentialSlidingWindowInferenceMethod}, attributes: []string{"params_", "loss_curve_", "optimizer_m_", "optimizer_v_", "optimizer_w_", "classes_", "fit_loop_", "n_iter_", "n_features_in_", "n_outputs_", "epochs_run_", "best_epoch_", "validation_loss_curve_", "grad_scaler_state_", "layers_", "fit_form_"}}
+var sequentialInfo = &estimatorInfo{name: "Sequential", params: SequentialParams, wrap: wrapAs[Sequential], fit: sequentialFitMethod, methods: []*methodInfo{sequentialResidualBlockMethod, sequentialParallelMethod, sequentialGatedMethod, sequentialTransformerEncoderMethod, sequentialTransformerDecoderMethod, sequentialLayersMethod, sequentialFitMethod, sequentialPredictMethod, sequentialPredictProbaMethod, sequentialTrainStepMethod, sequentialTrainStepsMethod, sequentialLossAndGradsMethod, sequentialApplyGradientsMethod, sequentialForwardMethod, sequentialEvaluateMethod, sequentialCheckMethod, sequentialNextTokensMethod, sequentialPredictLabelsMethod, sequentialStateDictMethod, sequentialLoadStateDictMethod, sequentialLoadRegistryMethod, sequentialParametersMethod, sequentialNamedParametersMethod, sequentialToMethod, sequentialSaveCheckpointMethod, sequentialExportMethod, sequentialSlidingWindowInferenceMethod}, attributes: []string{"params_", "loss_curve_", "optimizer_m_", "optimizer_v_", "optimizer_w_", "classes_", "fit_loop_", "n_iter_", "n_features_in_", "n_outputs_", "epochs_run_", "best_epoch_", "validation_loss_curve_", "grad_scaler_state_", "layers_", "fit_form_"}}
 
 // Session is Device tensors and the native operations that combine them: every operation takes tensor ids and returns the id of a new tensor; nothing is copied back to the host until numpy, scalar or grad.
 //
@@ -26773,13 +26821,11 @@ var labelBinarizerInfo = &estimatorInfo{name: "LabelBinarizer", params: LabelBin
 type MultiLabelBinarizer struct {
 	*Model
 	cloner[MultiLabelBinarizer]
-	fitXY
-	fitTransformerXY[*Matrix[int32]]
 	classesAttr
 }
 
 func (e *MultiLabelBinarizer) bind(m *Model) {
-	*e = MultiLabelBinarizer{m, cloner[MultiLabelBinarizer]{m}, fitXY{m, multiLabelBinarizerFitMethod}, fitTransformerXY[*Matrix[int32]]{m, multiLabelBinarizerFitTransformMethod}, classesAttr{m}}
+	*e = MultiLabelBinarizer{m, cloner[MultiLabelBinarizer]{m}, classesAttr{m}}
 }
 
 var NewMultiLabelBinarizer = newOf[MultiLabelBinarizer](multiLabelBinarizerInfo)
@@ -26787,11 +26833,28 @@ var RestoreMultiLabelBinarizer = restoreOf[MultiLabelBinarizer](multiLabelBinari
 
 var MultiLabelBinarizerParams = ParamTable{{"classes", ParamValue, "None", "Class labels in the order of the output columns; None uses the sorted union of all labels in fit."}, {"sparse_output", ParamBool, "False", "Must be False; True raises ``NotImplementedError``."}, {"device", ParamStr, "None", "Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'."}}
 
+var multiLabelBinarizerFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
+
+// Fit runs the Python method fit on y, the samples' label sets (one Array per sample: a Vector of numbers or Labels; the core joins them) and fits the model in place. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *MultiLabelBinarizer) Fit(y []Array, opts ...CallOption) (*MultiLabelBinarizer, error) {
+	if _, err := e.base().callLabelSets(multiLabelBinarizerFitMethod, y, opts); err != nil {
+		return nil, err
+	}
+	return e, nil
+}
+
 var multiLabelBinarizerTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Transform returns the Python method transform's output on X and y, one row per row of X. y holds the labels to transform (numbers, or Labels). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
-func (e *MultiLabelBinarizer) Transform(x, y Array, opts ...CallOption) (*Matrix[int32], error) {
-	return answerAs[*Matrix[int32]](e.base().call(multiLabelBinarizerTransformMethod, x, y, opts))
+// Transform runs the Python method transform on y, the samples' label sets (one Array per sample: a Vector of numbers or Labels; the core joins them) and returns its outputs by name, each read once from the core's RESULT. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *MultiLabelBinarizer) Transform(y []Array, opts ...CallOption) (Outputs, error) {
+	return e.base().callLabelSets(multiLabelBinarizerTransformMethod, y, opts)
+}
+
+var multiLabelBinarizerFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: true, noX: false, result: false}
+
+// FitTransform runs the Python method fit_transform on y, the samples' label sets (one Array per sample: a Vector of numbers or Labels; the core joins them) and returns its outputs by name, each read once from the core's RESULT. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *MultiLabelBinarizer) FitTransform(y []Array, opts ...CallOption) (Outputs, error) {
+	return e.base().callLabelSets(multiLabelBinarizerFitTransformMethod, y, opts)
 }
 
 var multiLabelBinarizerInverseTransformMethod = &methodInfo{name: "inverse_transform", op: opInverseTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: true}
@@ -26800,9 +26863,6 @@ var multiLabelBinarizerInverseTransformMethod = &methodInfo{name: "inverse_trans
 func (e *MultiLabelBinarizer) InverseTransform(x Array, opts ...CallOption) (Outputs, error) {
 	return e.base().callResult(multiLabelBinarizerInverseTransformMethod, x, nil, opts)
 }
-
-var multiLabelBinarizerFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
-var multiLabelBinarizerFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: true, noX: false, result: false}
 
 var multiLabelBinarizerInfo = &estimatorInfo{name: "MultiLabelBinarizer", params: MultiLabelBinarizerParams, wrap: wrapAs[MultiLabelBinarizer], fit: multiLabelBinarizerFitMethod, methods: []*methodInfo{multiLabelBinarizerFitMethod, multiLabelBinarizerTransformMethod, multiLabelBinarizerFitTransformMethod, multiLabelBinarizerInverseTransformMethod}, attributes: []string{"numeric_mode_", "classes_"}}
 

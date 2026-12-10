@@ -53,8 +53,6 @@
 //!   ProphetForecaster: fit takes X of shape [o]: the header passes a matrix or a rank-3 batch
 //!   SmallByteLanguageModelTrainer.close: Rust: returns the estimator from operation TRANSFORM: the header has no such call
 //!   LanguageModelTrainer.close: Rust: returns the estimator from operation TRANSFORM: the header has no such call
-//!   CausalLM.check: Rust: the top-level check(estimator, X, method=...) function is this method (the core's check driver)
-//!   ParallelCausalLM.check: Rust: the top-level check(estimator, X, method=...) function is this method (the core's check driver)
 //!   TrainedBpeVocabulary.tokens: a list of byte strings split by a lengths block the manifest names no reader of: read its bytes through as_estimator()
 //!   Mamba1Block.load_state_dict: Rust: returns the estimator from operation TRANSFORM: the header has no such call
 //!   Mamba1Block.to: Rust: returns the estimator from operation TRANSFORM: the header has no such call
@@ -182,7 +180,6 @@
 //!   Sequential.pixel_unshuffle: Rust: returns the estimator from operation TRANSFORM: the header has no such call
 //!   Sequential.compile: Rust: returns the estimator from operation TRANSFORM: the header has no such call
 //!   Sequential.add: Rust: returns the estimator from operation TRANSFORM: the header has no such call
-//!   Sequential.check: Rust: the top-level check(estimator, X, method=...) function is this method (the core's check driver)
 //!   HostStandardScaler: an alias of StandardScaler (a private Python twin, spec C9 / Q3): reached by name through the C library only
 //!   HostMinMaxScaler: an alias of MinMaxScaler (a private Python twin, spec C9 / Q3): reached by name through the C library only
 //!   make_scorer: Rust: estimator make_scorer: 'make_scorer' is no Rust type name (the naming rule keeps a Python class name as it is: [A-Z][A-Za-z0-9]*)
@@ -7874,6 +7871,7 @@ static M_CAUSALLM__NAMED_PARAMETERS: MethodCell = MethodCell::new(c"CausalLM", c
 static M_CAUSALLM__LOAD_STATE_DICT: MethodCell = MethodCell::new(c"CausalLM", c"load_state_dict");
 static M_CAUSALLM__VENDOR_USED: MethodCell = MethodCell::new(c"CausalLM", c"vendor_used");
 static M_CAUSALLM__NUMERIC_MODE_USED: MethodCell = MethodCell::new(c"CausalLM", c"numeric_mode_used");
+static M_CAUSALLM__CHECK: MethodCell = MethodCell::new(c"CausalLM", c"check");
 static M_CAUSALLM__BLOCKS: MethodCell = MethodCell::new(c"CausalLM", c"blocks");
 
 impl CausalLM {
@@ -7988,6 +7986,14 @@ impl CausalLM {
 
     // LEFT: CausalLM.numeric_mode_used: CausalLM: method numeric_mode_used gives the Rust name numeric_mode_used, which is taken (the naming rule refuses a collision)
 
+    /// `check` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn check(&self, ids: ArrayRef<'_>, options: &Options<'_>) -> Result<Outputs> {
+        let arrays_: [Option<ArrayRef<'_>>; 1] = [Some(ids)];
+        Ok(self.inner.call_admit(M_CAUSALLM__CHECK.get()?, &arrays_, None, &["data"], Some(options))?.outputs)
+    }
+
     /// `blocks` of the Python class: a typed core admission (its values checked by the core, in Python's
     /// order and words; every keyword through [`Options::keyword`], a list of tensors as
     /// [`Value::Tensors`]).
@@ -8080,6 +8086,7 @@ static M_PARALLELCAUSALLM__NAMED_PARAMETERS: MethodCell = MethodCell::new(c"Para
 static M_PARALLELCAUSALLM__LOAD_STATE_DICT: MethodCell = MethodCell::new(c"ParallelCausalLM", c"load_state_dict");
 static M_PARALLELCAUSALLM__VENDOR_USED: MethodCell = MethodCell::new(c"ParallelCausalLM", c"vendor_used");
 static M_PARALLELCAUSALLM__NUMERIC_MODE_USED: MethodCell = MethodCell::new(c"ParallelCausalLM", c"numeric_mode_used");
+static M_PARALLELCAUSALLM__CHECK: MethodCell = MethodCell::new(c"ParallelCausalLM", c"check");
 static M_PARALLELCAUSALLM__BLOCKS: MethodCell = MethodCell::new(c"ParallelCausalLM", c"blocks");
 
 impl ParallelCausalLM {
@@ -8193,6 +8200,14 @@ impl ParallelCausalLM {
     // LEFT: ParallelCausalLM.vendor_used: ParallelCausalLM: method vendor_used gives the Rust name vendor_used, which is taken (the naming rule refuses a collision)
 
     // LEFT: ParallelCausalLM.numeric_mode_used: ParallelCausalLM: method numeric_mode_used gives the Rust name numeric_mode_used, which is taken (the naming rule refuses a collision)
+
+    /// `check` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn check(&self, ids: ArrayRef<'_>, options: &Options<'_>) -> Result<Outputs> {
+        let arrays_: [Option<ArrayRef<'_>>; 1] = [Some(ids)];
+        Ok(self.inner.call_admit(M_PARALLELCAUSALLM__CHECK.get()?, &arrays_, None, &["data"], Some(options))?.outputs)
+    }
 
     /// `blocks` of the Python class: a typed core admission (its values checked by the core, in Python's
     /// order and words; every keyword through [`Options::keyword`], a list of tensors as
@@ -16101,6 +16116,7 @@ static M_SEQUENTIAL__LOSS_AND_GRADS: MethodCell = MethodCell::new(c"Sequential",
 static M_SEQUENTIAL__APPLY_GRADIENTS: MethodCell = MethodCell::new(c"Sequential", c"apply_gradients");
 static M_SEQUENTIAL__FORWARD: MethodCell = MethodCell::new(c"Sequential", c"forward");
 static M_SEQUENTIAL__EVALUATE: MethodCell = MethodCell::new(c"Sequential", c"evaluate");
+static M_SEQUENTIAL__CHECK: MethodCell = MethodCell::new(c"Sequential", c"check");
 static M_SEQUENTIAL__NEXT_TOKENS: MethodCell = MethodCell::new(c"Sequential", c"next_tokens");
 static M_SEQUENTIAL__PREDICT_LABELS: MethodCell = MethodCell::new(c"Sequential", c"predict_labels");
 static M_SEQUENTIAL__STATE_DICT: MethodCell = MethodCell::new(c"Sequential", c"state_dict");
@@ -16218,6 +16234,14 @@ impl Sequential {
     pub fn evaluate(&self, x: ArrayRef<'_>, y: ArrayRef<'_>, lengths: Option<ArrayRef<'_>>, target_lengths: Option<ArrayRef<'_>>, options: &Options<'_>) -> Result<f64> {
         let arrays_: [Option<ArrayRef<'_>>; 4] = [Some(x), Some(y), lengths, target_lengths];
         Ok(self.inner.call_admit(M_SEQUENTIAL__EVALUATE.get()?, &arrays_, None, &["scalar"], Some(options))?.value)
+    }
+
+    /// `check` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn check(&self, x: ArrayRef<'_>, options: &Options<'_>) -> Result<Outputs> {
+        let arrays_: [Option<ArrayRef<'_>>; 1] = [Some(x)];
+        Ok(self.inner.call_admit(M_SEQUENTIAL__CHECK.get()?, &arrays_, None, &["data"], Some(options))?.outputs)
     }
 
     /// `next_tokens` of the Python class: a typed core admission (its values checked by the core, in Python's
@@ -20648,9 +20672,9 @@ static M_MULTILABELBINARIZER__INVERSE_TRANSFORM: MethodCell = MethodCell::new(c"
 
 impl MultiLabelBinarizer {
     crate::runtime::members! {
-        #[doc = " `fit` of the Python class: `X`, `y` -> the estimator, fitted in place."] rw fit['a](x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> () = fit_spec(M_MULTILABELBINARIZER__FIT.get()?, x.into(), Some(y.into()), None);
-        #[doc = " `transform` of the Python class: `X`, `y` -> `I32[n,k]`."] ro transform['a](x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Matrix<i32> = call_rows_y(M_MULTILABELBINARIZER__TRANSFORM.get()?, x.into(), Some(y.into()), None);
-        #[doc = " `fit_transform` of the Python class: `X`, `y` -> `I32[n,k]`."] rw fit_transform['a](x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Matrix<i32> = fit_rows(M_MULTILABELBINARIZER__FIT_TRANSFORM.get()?, x.into(), Some(y.into()), None);
+        #[doc = " `fit` of the Python class: y the samples' label sets, one [`ArrayRef`] each (numbers, or a [`PackedText`]'s texts; the core joins them) -> the estimator, fitted in place."] rw fit(y: &[ArrayRef<'_>]) -> () = call_label_sets(M_MULTILABELBINARIZER__FIT.get()?, y, None).map(|_| ());
+        #[doc = " `transform` of the Python class: y the samples' label sets, one [`ArrayRef`] each (numbers, or a [`PackedText`]'s texts; the core joins them) -> its named outputs ([`Outputs`])."] rw transform(y: &[ArrayRef<'_>]) -> Outputs = call_label_sets(M_MULTILABELBINARIZER__TRANSFORM.get()?, y, None);
+        #[doc = " `fit_transform` of the Python class: y the samples' label sets, one [`ArrayRef`] each (numbers, or a [`PackedText`]'s texts; the core joins them) -> its named outputs ([`Outputs`])."] rw fit_transform(y: &[ArrayRef<'_>]) -> Outputs = call_label_sets(M_MULTILABELBINARIZER__FIT_TRANSFORM.get()?, y, None);
         #[doc = " `inverse_transform` of the Python class: `X` -> its named outputs ([`Outputs`]: `labels`, `counts`)."] ro inverse_transform['a](x: impl Into<View<'a>>) -> Outputs = call_result(M_MULTILABELBINARIZER__INVERSE_TRANSFORM.get()?, x.into(), None, None);
         #[doc = " The numeric mode used by the fit (`scalar`, text)."] ro numeric_mode_() -> Vec<String> = attribute_text(c"numeric_mode_");
         #[doc = " Class labels: the sorted union of the labels seen in fit (`[k]`, labels)."] ro classes_() -> Labels = attribute_labels(c"classes_");
