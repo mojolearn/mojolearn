@@ -9,7 +9,7 @@ DRLearner field checks; bindings/causal_match_door.mojo's field reads; bindings/
 (bindings/causal_members_unpack.mojo `logit_member`, `linear_member`; the fit arguments the door overrides on a
 default template, every other parameter its default). The result: the causal state's NEW words
 (causal/causal_plans.mojo CAUSAL_W_*, the settings as numbers) and its admitted settings handed to the member
-(`causal_plans_mint`; NEW word 1).
+(`CausalPlans.mint`, core/handoff_store.mojo; NEW word 1).
 
 THE CONTRACT (core/meta_admit_named.mojo, the E1 kind lanes' form):
   meta_admit_causal_serves(e)                     e's family is CAUSAL (all seven classes)
@@ -38,7 +38,7 @@ those values run here (the door's leaf admission, `logistic_member_admit` / `lin
 their refusal is kept as the CAUSAL_R_ADMIT refusal.
 
 SECOND BINARY: compiled into the C library (and the Mojo API) only: it imports the route resolver and the C state
-table. No state of its own (the hand-off store is causal/causal_plans.mojo's).
+table. No state of its own (the hand-off store is core/handoff_store.mojo's, typed by causal/causal_plans.mojo).
 Cost (AGENTS.md "Care"): once per construction (and once per compute_propensity_score call for its default model):
 a handful of value reads, one route and one capability probe per nuisance model. Nothing per call or row.
 Serial by nature.
@@ -68,13 +68,14 @@ from core.member_state_table import member_state_find
 from core.meta_words import MetaNested  # lane untangle2-meta: its definition (ensemble/meta_admit.mojo re-exported it)
 # lane layer-rest (2026-12-10): this module moved unchanged from causal/ to ensemble/, beside the meta admission that
 # calls it (ensemble/meta_admit_named.mojo) and the meta unit that answers its seam; it reads the causal family only
-# through two leaves, the words (causal/causal_words.mojo) and the hand-off store (causal/causal_plans.mojo)
+# through two leaves, the words (causal/causal_words.mojo) and the hand-off's words and types (causal/causal_plans.mojo;
+# lane seams: its store is core/handoff_store.mojo's, shared code)
 from causal.causal_words import (
     LogitSpec, LinearSpec, REG_OLS, REG_RIDGE, TRIM_NONE, TRIM_BOUNDS, TRIM_CRUMP, EST_ATE, EST_ATT,
     W_HORVITZ_THOMPSON, W_HAJEK, W_STABILIZED,
 )
 from causal.causal_plans import (
-    CausalNested, causal_plans_mint, causal_plans_release, CAUSAL_REG_MODEL0, CAUSAL_REG_MODEL1, CAUSAL_REG_CATE0,
+    CausalNested, CausalPlans, CAUSAL_REG_MODEL0, CAUSAL_REG_MODEL1, CAUSAL_REG_CATE0,
     CAUSAL_REG_CATE1, CAUSAL_REG_FINAL, CAUSAL_R_SPEC, CAUSAL_R_ADMIT, CAUSAL_R_CLIP, CAUSAL_R_ESTIMAND,
     CAUSAL_R_WEIGHTING, CAUSAL_R_ALPHA, CAUSAL_R_TRIM, CAUSAL_R_CV, CAUSAL_R_FINAL, CAUSAL_R_FEATURIZER, CAUSAL_R_MC,
     CAUSAL_R_CATEGORIES, CAUSAL_R_MINP, CAUSAL_R_SEED, CAUSAL_R_MISSING, CAUSAL_R_CALIPER, CAUSAL_R_RATIO,
@@ -721,7 +722,7 @@ def meta_admit_causal(e: SchemaEstimator, keys: List[String], values: List[Schem
         _match(e, keys, values, who, words, settings)
     else:
         _meta(e, keys, values, who, settings)
-    var handle = causal_plans_mint(settings^)
+    var handle = CausalPlans.mint(settings^)  # lane seams: the shared hand-off store (core/handoff_store.mojo)
     words[CAUSAL_W_STORE] = Float64(handle)
     plan.params = words^
     return plan^
@@ -732,4 +733,4 @@ def meta_admit_causal_release(plan: MemberPlan):
     (never raises; a plan of another family, or settings already taken, are left alone)."""
     if plan.family != MEMBER_FAMILY_CAUSAL or len(plan.params) <= CAUSAL_W_STORE:
         return
-    causal_plans_release(Int(plan.params[CAUSAL_W_STORE]))
+    CausalPlans.release(Int(plan.params[CAUSAL_W_STORE]))
