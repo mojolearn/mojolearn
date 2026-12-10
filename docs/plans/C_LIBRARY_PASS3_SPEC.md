@@ -347,7 +347,7 @@ None of these entries is in the C library today. Door paths are under bindings/.
 | FFT | 22 | x_fft/ | host x_fft/host/native_entry.mojo:18; device x_fft/native_entry.mojo:18 | E | x_fft_door.mojo |
 | NOPS | 16 | neuralops/ | host neuralops/host/native_entry.mojo:19; device neuralops/native_entry.mojo:19 | E | neuralops_door.mojo |
 | RESAMPLE | 12 | resample/ | host resample/host/resample_native.mojo:300; device resample/resample_native.mojo:289 | E | resample_rows_pyapi_door.mojo, resample_resident_pyapi_door.mojo |
-| RAND | 3 | randstreams/ | host randstreams/host_native_entry.mojo:16; device randstreams/native_entry.mojo:18 | E | randstreams_door.mojo |
+| RAND | 3 | randstreams/ | host randstreams/run.mojo:115 `rs_run_host`; device randstreams/device.mojo:25 `rs_run_device` (the typed tables host_native_entry / native_entry were deleted 2026-12-10, lane dead-mojo) | E | randstreams_door.mojo |
 | LINALG | 44 | gemm/, core/linalg_ops_kit_run.mojo, core/linalg_decomp_run.mojo, pkpd/ (expm) | kernel ops gemm/host/linalg_dispatch.mojo:261, gemm/linalg_dispatch.mojo:206 (`linalg_native_v1`); qr / eigh / svdvals / svd are sequenced by the door over those cells (bindings/linalg_ops_decomp_door.mojo:1-12); expm pkpd/pkpd_host.mojo:14 | E (decompositions R) | linalg_native_door.mojo, linalg_ops_{decomp,lowbit,pmx,resample}_door.mojo |
 | DECOMPFN | 7 | core/linalg_decomp_run.mojo, x_decomp/ | only the kernel-call table x_decomp/descriptor_host.mojo:25 (low-level operations, not the public functions) | R | decomp_native_door.mojo, linalg_ops_decomp_door.mojo |
 | PREPFN | 8 | x_prep/stats.mojo, dmi.mojo, mutual_info.mojo, markers.mojo, select_*.mojo; bindings/prep_markers_run.mojo (a RUN under bindings/) | none | R | prep_select_native_door.mojo, prep_mutual_info_native_door.mojo, prep_rankdata_native_door.mojo, prep_markers_native_door.mojo |
@@ -1624,7 +1624,7 @@ GPU and fast story is its entry's: both columns, both modes, as each SharedSlot 
 | NLME (new) | NonlinearMixedEffects | nlme/fit.mojo, nlme/driver.mojo, nlme/unit_base_host.mojo:66 (a typed fit entry to write) | L |
 | GEOSTAT (new) | VariogramModel, SimpleKriging, OrdinaryKriging, UniversalKriging, OrdinaryKriging3D | geostat/run.mojo:1006 | M |
 | COPULA (new) | the five mcrisk copulas | mcrisk/host.mojo:20 (mcrisk/copula.mojo) | S |
-| RANDSTREAM (new) | RandomStream, Sobol, Halton (methods are draws: CALL operations with keywords) | randstreams/host_native_entry.mojo:16 | S |
+| RANDSTREAM (new) | RandomStream, Sobol, Halton (methods are draws: CALL operations with keywords) | randstreams/run.mojo:115 `rs_run_host` (the member: randstreams/stream_member.mojo) | S |
 | CAUSAL (new) | LogisticRegressionPropensityModel, NearestNeighborMatch; META: IPWEstimator, DRLearner, SLearner, TLearner, XLearner | causal/ (a host typed entry to write; device causal/native_entry.mojo:15) | L |
 | CONFORMAL (new) | the four conformal META estimators | conformal/run.mojo:158 + the nested member | M |
 | EXPLAIN (new) | TreeExplainer, KernelExplainer, PermutationExplainer | xtrees glue; the nested model's member | M |
