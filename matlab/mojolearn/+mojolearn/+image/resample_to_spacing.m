@@ -2,7 +2,7 @@ function varargout = resample_to_spacing(varargin)
 %RESAMPLE_TO_SPACING  Resample a volume from current_spacing to new_spacing as nnU-Net does (separate out-of-plane axis, label mode).
 %   [out] = mojolearn.image.resample_to_spacing(data, current_spacing, new_spacing, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
-%     data: an array (labels).
+%     data: an array (labels/U8/U32).
 %     current_spacing: The voxel size along each spatial axis: a number for all, or a sequence of one per spatial axis (int|float|list|tuple, required).
 %     new_spacing: The target voxel size along each spatial axis: a number for all, or a sequence of one per spatial axis (int|float|list|tuple, required).
 %     is_seg: The values are segmentation labels (bool, default false).

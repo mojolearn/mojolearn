@@ -3856,7 +3856,7 @@ def resize(image, output_shape, order=_FD_F_image_resize[0], mode=_FD_F_image_re
 
     Parameters
     ----------
-    image : array (labels)
+    image : array (labels/U8/U32)
     output_shape : list or tuple or array
         The output's lengths; one fewer than the image's axes keeps the last (channel) axis.
     order : int or None, default=None
@@ -3907,7 +3907,7 @@ def rescale(image, scale, order=_FD_F_image_rescale[0], mode=_FD_F_image_rescale
 
     Parameters
     ----------
-    image : array (labels)
+    image : array (labels/U8/U32)
     scale : int or float or list or tuple
         One factor for every spatial axis, or one per spatial axis (a one-item sequence is one factor, as Python
         reads it).
@@ -3948,7 +3948,7 @@ def zoom(input, zoom, output=_FD_F_image_zoom[0], order=_FD_F_image_zoom[1], mod
 
     Parameters
     ----------
-    input : array (labels)
+    input : array (labels/U8/U32)
     zoom : int or float or list or tuple
         The factor along each axis: a number for all, or a sequence of one per axis (a one-item sequence for a rank
         above 1 is refused, as scipy refuses it).
@@ -3984,7 +3984,7 @@ def map_coordinates(input, coordinates, output=_FD_F_image_map_coordinates[0], o
 
     Parameters
     ----------
-    input : array (labels)
+    input : array (labels/U8/U32)
     coordinates : array (labels)
     output : None or array, default=None
         Only None.
@@ -4016,7 +4016,7 @@ def spline_filter(input, order=_FD_F_image_spline_filter[0], output=_FD_F_image_
 
     Parameters
     ----------
-    input : array (labels)
+    input : array (labels/U8/U32)
     order : int, default=3
         Spline order 0 to 5; orders 0 and 1 return the input's values.
     output : None or array, default=None
@@ -4043,7 +4043,7 @@ def spline_filter1d(input, order=_FD_F_image_spline_filter1d[0], axis=_FD_F_imag
 
     Parameters
     ----------
-    input : array (labels)
+    input : array (labels/U8/U32)
     order : int, default=3
         Spline order 0 to 5.
     axis : int, default=-1
@@ -4072,7 +4072,7 @@ def resample_to_spacing(data, current_spacing, new_spacing, *, is_seg=_FD_F_imag
 
     Parameters
     ----------
-    data : array (labels)
+    data : array (labels/U8/U32)
     current_spacing : int or float or list or tuple
         The voxel size along each spatial axis: a number for all, or a sequence of one per spatial axis.
     new_spacing : int or float or list or tuple
