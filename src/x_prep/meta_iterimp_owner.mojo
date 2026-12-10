@@ -1066,7 +1066,7 @@ def meta_iterimp_nested_plan(state: Int) raises -> MemberPlan:
     """The plan C IterativeImputer `state` makes its supplied estimator's step states on (its `nested`, built at NEW on
     this library's route), for the archive's load of a saved state's steps (core/member_meta_archive.mojo `_load_member`
     through core/seam_verify.mojo `seam_meta_iterimp_nested_plan`). Fitted or not (the load asks between its imports).
-    Refused in words for a state with the built-in ridge (it has no step states). Once per loaded step."""
+    Refused in words for a state with the built-in ridge (it has no step states). Once per loaded imputer with step states (the archive copies it per step)."""
     var slot = _SlotPtr(unsafe_from_address=_lookup(state))
     if not slot[].has_member:
         raise Error("ValueError: mojolearn: the model bytes hold imputation step states for an IterativeImputer whose "

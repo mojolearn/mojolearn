@@ -8,7 +8,7 @@ this file (tools/ops/capi_units.json front.overlay), which asks the meta unit (c
   seam_cross_socket_open    training/cross_vendor_socket_run.mojo `cross_socket_open`: once per loopback peer knock of a
                             cross-vendor verify lane (core/verify_run.mojo `_peer_knock`)
   seam_meta_iterimp_nested_plan  x_prep/meta_iterimp_owner.mojo `meta_iterimp_nested_plan` (lane iterimp-save,
-                            2026-12-10): once per step state of a loaded IterativeImputer (core/member_meta_archive.mojo
+                            2026-12-10): once per loaded IterativeImputer with step states (core/member_meta_archive.mojo
                             `_load_member`); the save reads its steps through `seam_meta_iterimp_steps`"""
 from core.member_abi import MemberPlan
 from core.meta_iterimp_words import MetaIterImpSteps

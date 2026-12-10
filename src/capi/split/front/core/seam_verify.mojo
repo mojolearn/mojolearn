@@ -21,7 +21,7 @@ def seam_meta_iterimp_steps(state: Int) raises -> MetaIterImpSteps:
 
 
 def seam_meta_iterimp_nested_plan(state: Int) raises -> MemberPlan:
-    """(lane iterimp-save) Once per step state of a loaded IterativeImputer (core/member_meta_archive.mojo)."""
+    """(lane iterimp-save) Once per loaded IterativeImputer with step states (core/member_meta_archive.mojo)."""
     var plan = MemberPlan()
     var addresses: List[Int] = [Int(UnsafePointer(to=plan))]
     var ints: List[Int] = [state]

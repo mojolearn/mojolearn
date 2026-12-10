@@ -142,7 +142,7 @@ def _seam(aa: Int, na: Int, pp: Int, np: Int) raises:
         MutPointer[MetaIterImpSteps, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 0))[] = (
             meta_iterimp_steps(split_int(pp, np, 1)))
     elif seam == SEAM_META_ITERIMP_NESTED_PLAN:
-        # lane iterimp-save (core/seam_verify.mojo): once per step state of a loaded IterativeImputer
+        # lane iterimp-save (core/seam_verify.mojo): once per loaded IterativeImputer with step states
         _PlanAt(unsafe_from_address=split_int(aa, na, 0))[] = meta_iterimp_nested_plan(split_int(pp, np, 1))
     elif seam == SEAM_CROSS_SOCKET_OPEN:
         # audit verify-parts (core/seam_verify.mojo): once per loopback peer knock of a cross-vendor verify lane
