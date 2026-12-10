@@ -805,7 +805,7 @@ def _import(slot: _Slot, call: _Call) raises:
             size = 5
         if not call[].x.dense_host(MEMBER_F64) or given != size:
             raise Error("member ABI: the " + estimator + " scalars block is "
-                        + ("3 or 5" if standard else String(size)) + " host float64 words")
+                        + (String("3 or 5") if standard else String(size)) + " host float64 words")
         var source = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].x.data)
         slot[].scalars = List[Float64](length=size, fill=0.0)
         for index in range(size):  # driver-loop: two, three or five fitted scalars
