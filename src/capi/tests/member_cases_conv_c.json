@@ -1007,6 +1007,82 @@
        {"function": "optimize.solve_qp",
         "arrays": [{"key": "P", "dtype": "F64", "shape": [2, 2], "data": [1.0, 0.0, 0.0, 1.0]}, {"key": "q", "dtype": "F64", "shape": [2], "data": [1.0, 1.0]}, {"key": "A", "dtype": "F64", "shape": [2, 2], "data": [1.0, 1.0, 1.0, 1.0]}, {"key": "l", "dtype": "F64", "shape": [2], "data": [2.0, "-inf"]}, {"key": "u", "dtype": "F64", "shape": [2], "data": ["inf", 1.0]}],
         "expect": [{"of": "status", "text": "primal infeasible"}, {"of": "x", "nan": true}]}
+     ]},
+    {"name": "fn294_heat_dt_nan_refused", "fixture": "test_parity_pde.py:28, 34 (archive) test_refusals 'heat dt nan': pde.heat(zeros(8) float32, diffusivity=1.0, dt=nan, steps=1) ValueError (checks-fn 294: a NaN as a call value)",
+     "calls": [
+       {"function": "pde.heat", "values": [{"key": "diffusivity", "kind": "float", "number": 1.0}, {"key": "dt", "kind": "float", "number": "nan"}, {"key": "steps", "kind": "int", "integer": 1}],
+        "arrays": [{"key": "u0", "dtype": "F32", "shape": [8], "data": [0, 0, 0, 0, 0, 0, 0, 0]}],
+        "refusal": {"prefix": "ValueError"}}
+     ]},
+    {"name": "fn440_rankdata_nan_policies", "fixture": "test_parity_rankdata_c6.py:46-48 (archive) test_documented_values: rankdata([0, 2, 3, nan, -2, nan], nan_policy='omit') is [2, 3, 4, nan, 1, nan]; with the default 'propagate' every rank is NaN (checks-fn 440; the method / axis rows are function_conformance_parity_prep.json's)",
+     "calls": [
+       {"function": "rankdata", "values": [{"key": "nan_policy", "kind": "str", "text": "omit"}], "arrays": [{"key": "a", "dtype": "F64", "shape": [6], "data": [0, 2, 3, "nan", -2, "nan"]}],
+        "expect": [{"of": "ranks", "values": [2, 3, 4, "nan", 1, "nan"]}]},
+       {"function": "rankdata", "arrays": [{"key": "a", "dtype": "F64", "shape": [6], "data": [0, 2, 3, "nan", -2, "nan"]}],
+        "expect": [{"of": "ranks", "nan": true}]}
+     ]},
+    {"name": "fn442_rankdata_nan_policies_by_row", "fixture": "test_parity_rankdata_c6.py:66-71 (archive) test_nan_policies_by_row: A [[1, nan, 0], [2, 2, 1]] float32, axis=1: row 0 all NaN, row 1 [2.5, 2.5, 1]; nan_policy='omit' [[2, nan, 1], [2.5, 2.5, 1]] (checks-fn 442; 'raise' and inf are function_conformance_parity_prep.json's)",
+     "calls": [
+       {"function": "rankdata", "values": [{"key": "axis", "kind": "int", "integer": 1}], "arrays": [{"key": "a", "dtype": "F32", "shape": [2, 3], "data": [1, "nan", 0, 2, 2, 1]}],
+        "expect": [{"of": "ranks", "row": 0, "nan": true}, {"of": "ranks", "row": 1, "values": [2.5, 2.5, 1]}]},
+       {"function": "rankdata", "values": [{"key": "axis", "kind": "int", "integer": 1}, {"key": "nan_policy", "kind": "str", "text": "omit"}], "arrays": [{"key": "a", "dtype": "F32", "shape": [2, 3], "data": [1, "nan", 0, 2, 2, 1]}],
+        "expect": [{"of": "ranks", "values": [2, "nan", 1, 2.5, 2.5, 1]}]}
+     ]},
+    {"name": "fn473_ks_2samp_nan_propagates", "fixture": "test_parity_scorecard.py:184-185 (archive) test_ks_2samp_by_hand: ks_2samp([1.0, nan], [2.0, 3.0]) has a NaN statistic and a NaN pvalue (checks-fn 473; the by-hand values and refusals are function_conformance_parity_scorecard.json's)",
+     "calls": [
+       {"function": "ks_2samp", "arrays": [{"key": "data1", "dtype": "F64", "shape": [2], "data": [1.0, "nan"]}, {"key": "data2", "dtype": "F64", "shape": [2], "data": [2.0, 3.0]}],
+        "expect": [{"of": "statistic", "nan": true}, {"of": "pvalue", "nan": true}]}
+     ]},
+    {"name": "fn474_logistic_inference_estimator_argument", "fixture": "test_parity_scorecard.py:201-227 (archive) test_logistic_inference: logistic_inference(LogisticRegression(penalty=None) fitted on 400 rows of 3 features, X, y): exog_names const x1 x2 x3, params (4,), conf_int (4, 2), cov_params (4, 4), df_model 3, df_resid 396, nobs 400, not penalized, llf > llnull, 0 < prsquared < 1; cov_type='HC1' kept; a C=0.5 fit is penalized; penalty='l1' NotImplementedError 'l1'; cov_type='HC3' NotImplementedError 'HC3'; an unfitted LogisticRegression RuntimeError 'not fitted'. The old 400 rows were a numpy draw (X normal, y = x0 + noise > 0): here lcg data of the same shapes (X in [-3, 3], y in {0, 1}); every check is a property of the shapes or the options (checks-fn 474; conf_int(alpha=...) is the Python result's method; object() is the Python adapter's)",
+     "calls": [
+       {"make": {"estimator": "LogisticRegression", "construct": [{"param": "penalty", "kind": "None"}]}, "as": "$clf"},
+       {"method": "fit", "on": "$clf", "arrays": [{"key": "X", "dtype": "F32", "shape": [400, 3], "fill": {"rule": "lcg", "seed": 7, "lo": -3, "hi": 3}}, {"key": "y", "dtype": "I64", "shape": [400], "fill": {"rule": "lcg", "seed": 11, "lo": 0, "hi": 1}}]},
+       {"function": "logistic_inference", "as": "$r", "values": [{"key": "estimator", "ref": "$clf"}],
+        "arrays": [{"key": "X", "dtype": "F32", "shape": [400, 3], "fill": {"rule": "lcg", "seed": 7, "lo": -3, "hi": 3}}, {"key": "y", "dtype": "I64", "shape": [400], "fill": {"rule": "lcg", "seed": 11, "lo": 0, "hi": 1}}],
+        "expect": [{"of": "exog_names", "contains": ["const", "x1", "x2", "x3"]}, {"of": "params", "shape": [4]}, {"of": "_conf_int", "shape": [4, 2]}, {"of": "_cov_params", "shape": [4, 4]},
+                   {"of": "df_model", "values": [3]}, {"of": "df_resid", "values": [396]}, {"of": "nobs", "values": [400]}, {"of": "penalized", "values": [0]}, {"of": "prsquared", "range": [5e-324, 0.9999999999999999]}]},
+       {"function": "logistic_inference", "values": [{"key": "estimator", "ref": "$clf"}],
+        "arrays": [{"key": "X", "dtype": "F32", "shape": [400, 3], "fill": {"rule": "lcg", "seed": 7, "lo": -3, "hi": 3}}, {"key": "y", "dtype": "I64", "shape": [400], "fill": {"rule": "lcg", "seed": 11, "lo": 0, "hi": 1}}],
+        "expect": [{"of": "llnull", "less_than": "$r.llf"}]},
+       {"function": "logistic_inference", "values": [{"key": "estimator", "ref": "$clf"}, {"key": "cov_type", "kind": "str", "text": "HC1"}],
+        "arrays": [{"key": "X", "dtype": "F32", "shape": [400, 3], "fill": {"rule": "lcg", "seed": 7, "lo": -3, "hi": 3}}, {"key": "y", "dtype": "I64", "shape": [400], "fill": {"rule": "lcg", "seed": 11, "lo": 0, "hi": 1}}],
+        "expect": [{"of": "cov_type", "text": "HC1"}]},
+       {"function": "logistic_inference", "values": [{"key": "estimator", "ref": "$clf"}, {"key": "cov_type", "kind": "str", "text": "HC3"}],
+        "arrays": [{"key": "X", "dtype": "F32", "shape": [400, 3], "fill": {"rule": "lcg", "seed": 7, "lo": -3, "hi": 3}}, {"key": "y", "dtype": "I64", "shape": [400], "fill": {"rule": "lcg", "seed": 11, "lo": 0, "hi": 1}}],
+        "refusal": {"contains": ["NotImplementedError", "HC3"]}},
+       {"make": {"estimator": "LogisticRegression", "construct": [{"param": "C", "kind": "float", "value": 0.5}]}, "as": "$pen"},
+       {"method": "fit", "on": "$pen", "arrays": [{"key": "X", "dtype": "F32", "shape": [400, 3], "fill": {"rule": "lcg", "seed": 7, "lo": -3, "hi": 3}}, {"key": "y", "dtype": "I64", "shape": [400], "fill": {"rule": "lcg", "seed": 11, "lo": 0, "hi": 1}}]},
+       {"function": "logistic_inference", "values": [{"key": "estimator", "ref": "$pen"}],
+        "arrays": [{"key": "X", "dtype": "F32", "shape": [400, 3], "fill": {"rule": "lcg", "seed": 7, "lo": -3, "hi": 3}}, {"key": "y", "dtype": "I64", "shape": [400], "fill": {"rule": "lcg", "seed": 11, "lo": 0, "hi": 1}}],
+        "expect": [{"of": "penalized", "values": [1]}]},
+       {"make": {"estimator": "LogisticRegression", "construct": [{"param": "penalty", "kind": "str", "value": "l1"}]}, "as": "$l1"},
+       {"method": "fit", "on": "$l1", "arrays": [{"key": "X", "dtype": "F32", "shape": [400, 3], "fill": {"rule": "lcg", "seed": 7, "lo": -3, "hi": 3}}, {"key": "y", "dtype": "I64", "shape": [400], "fill": {"rule": "lcg", "seed": 11, "lo": 0, "hi": 1}}]},
+       {"function": "logistic_inference", "values": [{"key": "estimator", "ref": "$l1"}],
+        "arrays": [{"key": "X", "dtype": "F32", "shape": [400, 3], "fill": {"rule": "lcg", "seed": 7, "lo": -3, "hi": 3}}, {"key": "y", "dtype": "I64", "shape": [400], "fill": {"rule": "lcg", "seed": 11, "lo": 0, "hi": 1}}],
+        "refusal": {"contains": ["NotImplementedError", "l1"]}},
+       {"make": {"estimator": "LogisticRegression"}, "as": "$unfit"},
+       {"function": "logistic_inference", "values": [{"key": "estimator", "ref": "$unfit"}],
+        "arrays": [{"key": "X", "dtype": "F32", "shape": [400, 3], "fill": {"rule": "lcg", "seed": 7, "lo": -3, "hi": 3}}, {"key": "y", "dtype": "I64", "shape": [400], "fill": {"rule": "lcg", "seed": 11, "lo": 0, "hi": 1}}],
+        "refusal": {"contains": ["RuntimeError", "not fitted"]}}
+     ]},
+    {"name": "fn477_scorecard_points_pdo_odds_dict", "fixture": "test_parity_scorecard.py:137-155 (archive) test_scorecard_points_and_score: scorecard_points(woe_binning(X, y), [-1.0, -0.5, -0.25], 0.1, scaling_method='pdo_odds', scaling_method_params={'pdo': 20, 'odds': 50, 'scorecard_points': 600}): factor = 20 / ln 2 = 28.85390081777927 and offset = 600 - factor ln 50 = 487.1228762045055 (rel 1e-5), points 3 rows; 'min_max' with no params ValueError 'min_max'; one coefficient for three features ValueError 'coef'. The old 400 x 3 rows were a numpy draw: lcg data here (factor and offset depend on the parameters only) (checks-fn 477; points = round(points) under rounding=True and the max_n_bins + 3 width: FORM NEEDED in the lane RESULT)",
+     "calls": [
+       {"function": "woe_binning", "as": "$bn", "arrays": [{"key": "X", "dtype": "F32", "shape": [400, 3], "fill": {"rule": "lcg", "seed": 7, "lo": -3, "hi": 3}}, {"key": "y", "dtype": "I64", "shape": [400], "fill": {"rule": "lcg", "seed": 11, "lo": 0, "hi": 1}}]},
+       {"function": "scorecard_points", "values": [{"key": "intercept", "kind": "float", "number": 0.1}, {"key": "scaling_method", "kind": "str", "text": "pdo_odds"}, {"key": "scaling_method_params", "kind": "dict", "dict": {"pdo": 20, "odds": 50, "scorecard_points": 600}}],
+        "arrays": [{"key": "binning", "ref": "$bn._binning"}, {"key": "coef", "dtype": "F32", "shape": [3], "data": [-1.0, -0.5, -0.25]}],
+        "expect": [{"of": "factor", "values": [28.85390081777927], "rtol": 1e-5}, {"of": "offset", "values": [487.1228762045055], "rtol": 1e-5}, {"of": "points", "shape": [3, -1]}]},
+       {"function": "scorecard_points", "values": [{"key": "intercept", "kind": "float", "number": 0.0}, {"key": "scaling_method", "kind": "str", "text": "min_max"}],
+        "arrays": [{"key": "binning", "ref": "$bn._binning"}, {"key": "coef", "dtype": "F32", "shape": [3], "data": [-1.0, -0.5, -0.25]}],
+        "refusal": {"contains": ["ValueError", "min_max"]}},
+       {"function": "scorecard_points", "values": [{"key": "intercept", "kind": "float", "number": 0.0}],
+        "arrays": [{"key": "binning", "ref": "$bn._binning"}, {"key": "coef", "dtype": "F32", "shape": [1], "data": [-1.0]}],
+        "refusal": {"contains": ["ValueError", "coef"]}}
+     ]},
+    {"name": "fn484_woe_binning_outlier_params_dict", "fixture": "test_parity_scorecard.py:94-111 (archive) test_woe_binning_refusals[outlier_params]: woe_binning(X, y, outlier_params={'k': 1}) NotImplementedError 'outlier_params' (the old 400 x 3 numpy draw: lcg rows of the same shape; the refusal does not read them) (checks-fn 484; the other rows are function_conformance_parity_scorecard.json's)",
+     "calls": [
+       {"function": "woe_binning", "values": [{"key": "outlier_params", "kind": "dict", "dict": {"k": 1}}],
+        "arrays": [{"key": "X", "dtype": "F32", "shape": [400, 3], "fill": {"rule": "lcg", "seed": 7, "lo": -3, "hi": 3}}, {"key": "y", "dtype": "I64", "shape": [400], "fill": {"rule": "lcg", "seed": 11, "lo": 0, "hi": 1}}],
+        "refusal": {"contains": ["NotImplementedError", "outlier_params"]}}
      ]}
   ]
 }
