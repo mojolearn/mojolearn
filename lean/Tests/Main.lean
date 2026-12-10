@@ -1657,6 +1657,24 @@ def mcExpect (c : MCase) (s : MSlot) (x : J) : IO Unit := do
       decide (want < 0) || Int.ofNat f.shape[k]! == want
     unless same do
       mcFail c s!"{what}: shape {f.shape} differs from the expected shape {ws.map mcInt}"
+  if let some ts := f.texts then
+    if !(x.get "at").isNull || !(x.get "count").isNull then
+      -- lane fix-convc-audit (the C runner's TEXT rules, src/capi/tests/member_cases_run.h): a TEXT output's values
+      -- are its texts, never a numeric view, which a TEXT field does not have: `count` counts them, `at` selects them
+      -- for `text` (WaveletPacket.get_level's paths, woe_binning's dtype)
+      if !(x.get "count").isNull then
+        let want := mcInt (x.get "count")
+        if Int.ofNat ts.size != want then mcFail c s!"{what}: {ts.size} elements, expected {want}"
+      if !(x.get "at").isNull then
+        for p in (x.get "at").items do
+          let k := mcInt p
+          if k < 0 || k >= Int.ofNat ts.size then
+            mcFail c s!"{what}: value {k} is outside its text"
+          else if let .str w0 := x.get "text" then
+            let want := mcText c.dir w0
+            let got := ts[k.toNat]!
+            if got != want then mcFail c s!"{what}[{k}]: text\n  got:  {got}\n  want: {want}"
+        return
   if let .str want0 := x.get "text" then
     let want := mcText c.dir want0
     let got := f.texts.bind (·[0]?)
@@ -1748,7 +1766,7 @@ def mcExpect (c : MCase) (s : MSlot) (x : J) : IO Unit := do
     match vs.findIdx? (fun v => !v.isNaN) with
     | some i => mcFail c s!"{what}[{i}] = {vs[i]!} is not NaN"
     | Option.none => pure ()
-  if !(x.get "count").isNull then
+  if f.texts.isNone && !(x.get "count").isNull then
     -- version 2 `count`: the selected element count
     let want := mcInt (x.get "count")
     if Int.ofNat n != want then mcFail c s!"{what}: {n} elements, expected {want}"
