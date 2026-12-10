@@ -923,6 +923,19 @@ def _classed(text):
     return _CLASSED[0](text)
 
 
+CLASS_WORD_ALONE_RE = re.compile(r"^([A-Za-z_][A-Za-z0-9_]{0,63}):? ?$")
+
+
+def _class_word_prefix(text):
+    """A refusal prefix that is one class word alone ("ValueError", "TypeError:", "IndexError: "), as
+    gen_member_schema.CLASS_WORDS lists them."""
+    found = CLASS_WORD_ALONE_RE.match(text)
+    if found is None:
+        return False
+    _classed("")  # loads gen_member_schema once
+    return found.group(1) in sys.modules[_CLASSED[0].__module__].CLASS_WORDS
+
+
 def _refusal(case, given, call=None):
     """A refusal (one object, or a list of them for several columns), normalized: [{match, text, column}]."""
     if given is None:
@@ -950,9 +963,10 @@ def _refusal(case, given, call=None):
             text = r[match]
             if not isinstance(text, str) or not text:
                 case.fail("a refusal's %s is a text" % match, call)
-            if match in ("text", "prefix"):
+            if match == "text" or (match == "prefix" and not _class_word_prefix(text)):
                 # lane core9 (FOR cases2): the C library records a refusal without a class word under the default
-                # one ("ValueError: "); an exact text or a prefix is compared with what it records
+                # one ("ValueError: "); an exact text or a prefix is compared with what it records (a prefix that is
+                # a class word alone, "ValueError" / "TypeError:", already names the class)
                 text = _classed(text)
         column = r.get("column", "any")
         if column not in COLUMNS:

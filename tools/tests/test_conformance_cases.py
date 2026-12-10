@@ -128,9 +128,11 @@ def test_save_load_refusal_column_and_files():
 def test_refusal_texts_take_the_default_class_word():
     case = _case(calls=[{"method": "predict", "arrays": [X], "refusal": [{"text": "alpha must be in [1,2]", "column": "cpu"},
                                                                          {"text": "TypeError: no", "column": "gpu"},
-                                                                         {"contains": "must be", "column": "fast"}]}])
+                                                                         {"contains": "must be", "column": "fast"},
+                                                                         {"prefix": "ValueError", "column": "identical"},
+                                                                         {"prefix": "n_rows", "column": "gpu_fast"}]}])
     got = [r["text"] for r in _records(case)[0]["calls"][0]["refusal"]]
-    assert got == ["ValueError: alpha must be in [1,2]", "TypeError: no", "must be"]
+    assert got == ["ValueError: alpha must be in [1,2]", "TypeError: no", "must be", "ValueError", "ValueError: n_rows"]
 
 
 def test_a_label_set_method_takes_its_samples_as_block_entries_y():
