@@ -15,7 +15,7 @@ THE SLOT, named at compile time from the table the Python doors run (bindings/ca
               COLUMN, a compile-time test of MEMBER_ROUTE_COLUMN_HOST)
   GPU column  entry  causal_native_v1 (causal/native_entry.mojo: the causal GPU image's typed table, one operation)
 The nuisance models' members (the linear family's LogisticRegression / LinearRegression / Ridge) are not this row's:
-their plans are resolved by the admission (core/meta_admit_causal.mojo, `member_route` of their own family) and
+their plans are resolved by the admission (ensemble/meta_admit_causal.mojo, `member_route` of their own family) and
 handed to the member (causal/causal_plans.mojo), so this file imports no resolver (an import cycle).
 `identical` and `fast` run the same entry (causal/native_entry.mojo names its GLOBAL_NUMERIC_MODE slot; the one mode
 rule of core/member_route_rule.mojo).
