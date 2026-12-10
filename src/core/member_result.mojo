@@ -372,6 +372,38 @@ def member_result_shaped_by(mut field: ResultArray, extents: MemberMatrix) raise
     member_result_reshape(field, dims^)
 
 
+def member_result_field_rows(mut field: ResultArray, extents: MemberMatrix, keep_rows: Bool) raises:
+    """THE FIELD FORM (lane fix-convc-audit; the schema's method "field_block"; was the old package's spherical
+    transforms' output shape): a rows x cols answer whose every row is ONE FIELD laid out as (rows, *extents), the
+    int64 extents the member's block holds, with a last axis of 2 when a row holds twice their values (pairs=True's
+    float32 (re, im) pairs); the rows axis dropped when `keep_rows` is False (X's rows held ONE field together: Python's
+    X of one field answers one field). A row of any other size is refused in words. The bytes are not moved. Once per
+    RESULT call of such a method, over 2 .. 3 extents."""
+    if extents.home != MEMBER_HOME_HOST or extents.data == 0 or (extents.dtype & 255) != MEMBER_I64:
+        raise Error("RuntimeError: mojolearn core: the field extents of " + field.name + " are not a host int64 block")
+    var n = extents.rows * max(extents.cols, 1)
+    var src = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=extents.data)
+    var dims = List[Int](capacity=n + 2)
+    if keep_rows:
+        dims.append(field.rows)
+    var per = 1
+    for a in range(n):  # small-loop(one field's extents: 2 or 3)
+        dims.append(Int(src[a]))
+        per *= Int(src[a])
+    var row = field.count() // field.rows if field.rows > 0 else 0
+    if row == 2 * per:
+        dims.append(2)
+    elif row != per:
+        raise Error("RuntimeError: mojolearn core: a row of " + field.name + " holds " + String(row)
+            + " values, one field " + String(per))
+    if not keep_rows and field.rows != 1:
+        raise Error("RuntimeError: mojolearn core: " + field.name + " answers " + String(field.rows)
+            + " fields of an X of one field")
+    if len(dims) > 8:
+        raise Error("RuntimeError: mojolearn core: " + field.name + " has " + String(len(dims)) + " extents (at most 8)")
+    member_result_reshape(field, dims^)
+
+
 def member_result_cut_by(mut result: List[ResultArray], values: String, counts: String, leaf_tuple: Bool) raises:
     """THE CUT BY COUNTS (lane thin4-core, D1 d / g; was python_capi `_split_by` / `_SplitFields` (MultiOutputClassifier
     .classes_ cut by class_counts) and `_Estimator._ragged_out` (MultiLabelBinarizer.inverse_transform's labels cut by

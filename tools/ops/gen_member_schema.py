@@ -847,6 +847,11 @@ METHOD_KEYS = {"name", "op", "fit_output", "inputs", "output", "role", "params",
                "split_by_attribute",
                # lane wiring-core (G08 W7; manifest only): X (..., d) as (prod(leading), d), the answer in X's shape
                "x_lead_rows",
+               # lane fix-convc-audit (THE FIELD FORM, core/member_schema_types.mojo METHOD_X_FIELD*): Python's field is
+               # X's trailing k axes (2 or 3; a real X of a complex method one more, its (re, im) pairs), its leading
+               # axes the rows, given back on the answer; "field_block": the member's export block of ONE field's
+               # answer extents (SchemaMethod.field_block, core/member_result.mojo `member_result_field_rows`)
+               "x_field_axes", "field_block",
                # audit doors-meta H (manifest only): a method whose answer every adapter ITERATES lazily, a window at a
                # time: {"window": <the method answering the splits [start, start + count)>, "total": <the method
                # giving their count>, "chunk": <the splits a window asks>} (LeavePOut.split over split_window)
@@ -3220,6 +3225,14 @@ def check_wave1_method(e, m, w):
                                 if f in m) > 1):
             # (lane thin4-core: one x form per method: SchemaMethod.x_vector holds one)
             problem(w, "%s takes true, on a method taking X (one x form per method)" % key)
+    if "x_field_axes" in m and (m["x_field_axes"] not in (2, 3) or isinstance(m["x_field_axes"], bool)
+                                or not any(isinstance(s, str) and s.startswith("X:") for s in m.get("inputs", []))
+                                or any(f in m for f in ("x_vector_row", "x_vector_column", "x_any_rank",
+                                                        "x_lead_rows", "x_rank4"))):
+        # lane fix-convc-audit: one x form per method (SchemaMethod.x_vector holds it)
+        problem(w, "x_field_axes is 2 or 3, on a method taking X with no other x form")
+    if "field_block" in m and (not isinstance(m["field_block"], str) or "x_field_axes" not in m):
+        problem(w, "field_block names an export block (\"FAMILY+2\"), on a method with x_field_axes")
     if "x_not_features" in m and (m["x_not_features"] is not True or m.get("op") == "FIT" or not any(
             isinstance(s, str) and s.startswith("X:") for s in m.get("inputs", []))):
         # lane core8: a non-fit method taking X whose X is not in the fitted feature space
@@ -5562,11 +5575,19 @@ def method_pass3_lines(e, m, k, texts):
         # lane thin7-core (item 1 X4; was python_capi `_x_in`'s reshape): the images (n, c, h, w) as n rows of c * h * w,
         # laid out by the core (METHOD_X_IMAGES)
         out.append("    m%d.x_vector = 5" % k)
+    elif m.get("x_field_axes") in (2, 3):
+        # lane fix-convc-audit (THE FIELD FORM): METHOD_X_FIELD2 6 / FIELD3 7, or FIELD2_COMPLEX 8 / FIELD3_COMPLEX 9 for
+        # a method whose X is complex ("X:C64[..]" / "X:C128[..]": a real X given for it carries its (re, im) axis)
+        complex_x = any(isinstance(s, str) and re.match(r"^X:C(64|128)\[", s) for s in m.get("inputs", []))
+        out.append("    m%d.x_vector = %d" % (k, (6 if m["x_field_axes"] == 2 else 7) + (2 if complex_x else 0)))
     elif m.get("x_dtype") in ("U8", "I64") and not m.get("ragged"):
         # lane core12 (last-g3 FOR core 3; was lean.c's rich-call xform 1 / 2 and lean_template X_FORMS U8 / I64): a
         # bytes / ids X ("X:given[1,n]") given as a rank-1 array is its ONE ROW (1 x n), laid out by the core
         # (METHOD_X_VECTOR_ROW), so no adapter lays it out or chooses a form by the method's dtype
         out.append("    m%d.x_vector = 1" % k)
+    if m.get("field_block"):
+        # lane fix-convc-audit (THE FIELD FORM): the member's block of one field's answer extents
+        out.append("    m%d.field_block = %d" % (k, _block_number(m["field_block"], _ABI)))
     # lane thin3-core (row 31, THE RAGGED X): a "ragged" {"X": "y"} method of "x_dtype" U8 / I64 takes X as an ARRAY
     # LIST (the array block's entries named "X", one per item, each its own length); the core joins them once into X
     # (1 x total) and makes y their lengths (SchemaMethod.ragged_x: the item dtype's MEMBER_* code, 0 none)

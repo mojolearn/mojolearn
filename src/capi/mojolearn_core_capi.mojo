@@ -265,6 +265,9 @@ from core.member_schema_types import SCHEMA_INTEGERS_BOOLS
 from core.member_schema_types import METHOD_X_VECTOR_ROW  # lane thin2-core (row 23): a rank-1 X's form
 # lane thin4-core (D1 a): X of any rank in the method's form, the answer in X's rank
 from core.member_schema_types import METHOD_X_VECTOR_COLUMN, METHOD_X_LEAD_ROWS, METHOD_X_ANY_RANK, METHOD_X_IMAGES
+# lane fix-convc-audit (THE FIELD FORM): a spherical transform's X by its trailing axes
+from core.member_schema_types import METHOD_X_FIELD2, method_x_field_axes
+from core.member_abi import MEMBER_C64, MEMBER_C128
 from core.array_contiguous import array_contiguous_bytes
 from core.member_schema_types import SCHEMA_ARRAY_FROM_F32, SCHEMA_ARRAY_FROM_F16  # lane leftovers-b
 from core.member_abi import MEMBER_X_AS_GIVEN, MEMBER_Y_AS_GIVEN, MEMBER_DATETIME_NS, MEMBER_I32, MEMBER_U8
@@ -723,6 +726,10 @@ def _x_answer_result(mut kept: List[ResultArray], x: Int, x_vector: Int):
     for f in range(len(kept)):  # small-loop(the fields of one answer: the first public one)
         if kept[f].name.startswith("@") or kept[f].name == "notices" or kept[f].name == "notice_categories":
             continue
+        var k = _x_field_axes(x, x_vector)
+        if k > 0:
+            _x_field_answer(kept[f], x, k)
+            return
         var rank = -1
         var extents = List[Int64](length=8, fill=Int64(0))
         _x_answer_extents(x, x_vector, kept[f].count(), rank,
@@ -734,6 +741,43 @@ def _x_answer_result(mut kept: List[ResultArray], x: Int, x_vector: Int):
             member_result_reshape(kept[f], dims^)
         _ = len(extents)  # written through its address above
         return
+
+
+def _x_field_answer(mut field: ResultArray, x: Int, k: Int):
+    """Lane fix-convc-audit (THE FIELD FORM; was the old package's spherical transforms' batch shape): the answer's rows
+    axis (the core's, X's fields: core/member_host_door.mojo `member_host_call_result` lays the rest out as one field's
+    extents) given back as X's LEADING axes (none for an X of one field). Untouched when X has fewer axes than one
+    field (read whole by the member) or the rows are not X's leading product. Once per RESULT call of a field method."""
+    var w = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=x)
+    var xr = Int(w[2])
+    if xr < k or xr > 8 or field.rank < 1:
+        return
+    var lead = 1
+    for a in range(xr - k):  # small-loop(X's leading axes: at most 6)
+        lead *= Int(w[6 + a])
+    if field.rows != lead or (field.rank > 2 and len(field.shape) != field.rank):
+        return
+    var dims = List[Int](capacity=xr - k + 7)
+    for a in range(xr - k):  # small-loop(X's leading axes: at most 6)
+        dims.append(Int(w[6 + a]))
+    if field.rank == 2:
+        dims.append(field.cols)
+    elif field.rank > 2:
+        for a in range(1, len(field.shape)):  # small-loop(the field's own axes: at most 7)
+            dims.append(field.shape[a])
+    if len(dims) <= 8:
+        member_result_reshape(field, dims^)
+
+
+@always_inline
+def _x_field_axes(x: Int, x_vector: Int) -> Int:
+    """Lane fix-convc-audit (THE FIELD FORM, core/member_schema_types.mojo `method_x_field_axes`): the trailing axes one
+    field of the strided X at `x` spans (a real X of a complex method: one more, its (re, im) pairs); 0 for every other
+    form (two compares, no descriptor read)."""
+    if x_vector < METHOD_X_FIELD2:
+        return 0
+    var code = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=x)[1]) & 255  # word 1: X's dtype
+    return method_x_field_axes(x_vector, code != MEMBER_C64 and code != MEMBER_C128)
 
 
 def _x_form_rows(x: Int, x_vector: Int, mut rows: Int, mut cols: Int) -> Bool:
@@ -751,6 +795,21 @@ def _x_form_rows(x: Int, x_vector: Int, mut rows: Int, mut cols: Int) -> Bool:
     if x_vector == METHOD_X_ANY_RANK:
         rows = size
         cols = 1
+        return True
+    var k = _x_field_axes(x, x_vector)
+    if k > 0:
+        # lane fix-convc-audit (THE FIELD FORM): (prod(leading), prod(trailing k)); an X of fewer axes than one field
+        # keeps the plain form (the member reads it, `batch_of`)
+        if rank < k or rank < 2:
+            return False
+        var lead_rows = 1
+        for a in range(rank - k):  # small-loop(X's leading axes: at most 6)
+            lead_rows *= Int(w[6 + a])
+        var field = 1
+        for a in range(rank - k, rank):  # small-loop(the field's axes: 2 .. 4)
+            field *= Int(w[6 + a])
+        rows = lead_rows
+        cols = field
         return True
     if x_vector == METHOD_X_LEAD_ROWS:
         if rank < 2:

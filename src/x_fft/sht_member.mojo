@@ -33,7 +33,12 @@ KINDS (NEW word 0): 0 RealSHT, 1 InverseRealSHT, 2 RealVectorSHT, 3 InverseRealV
   OUTPUTS    TRANSFORM: Python's default form per row (from the state, or from the NEW words: the same sizes): a
              forward transform C64 and its complex count, an inverse one F32 and its real words
   EXPORT     SCALARS [nlat, nlon, lmax, mmax, csphase] (lmax / mmax RESOLVED: Python sets the object's lmax / mmax
-             attributes to them), FAMILY [grid code], FAMILY + 1 [norm code] (the attributes grid / norm, as text)
+             attributes to them), FAMILY [grid code], FAMILY + 1 [norm code] (the attributes grid / norm, as text);
+             FAMILY + 2 (by name only) one field's answer extents, int64 (the schema's "field_block": the core lays a
+             RESULT answer out in Python's trailing axes, core/member_result.mojo `member_result_field_rows`)
+  FIELDS     (lane fix-convc-audit) X's rows are its fields; a matrix whose rows hold ONE field together (Python's
+             (lmax, mmax) X, a vector field (2, nlat, nlon) given as 2 x the rest) is that one field (`batch_of`);
+             OUTPUTS answers the rows written and reads the call's option words (pairs=True: float32 pairs)
   FREE       the lease released (FFT_OP_SHT_LEASE_CLOSE); the table goes with the slot
 
 ONE STORE, its own process slot `MojolearnFftMemberStoreV1` (fixed chunks; a slot never moves once minted, so a
@@ -49,7 +54,7 @@ from std.sys.info import size_of
 from std.memory import bitcast
 from core.member_abi import MEMBER_GIL_FREE
 from core.member_abi import (
-    MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_HOME_DEVICE,
+    MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I64, MEMBER_HOME_DEVICE,
     MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_TRANSFORM, MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT,
     MEMBER_CAN_TRANSFORM, MEMBER_CAN_EXPORT, MEMBER_IGNORES_Y, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_SCALARS,
     MEMBER_BLOCK_BY_INDEX, MEMBER_EXPORT_OWN, MEMBER_FIT_OPTIONS, member_call_from_spans, member_unsupported,
@@ -74,6 +79,9 @@ comptime _WORDS = 8
 #: EXPORT blocks (module note)
 comptime SHT_BLOCK_GRID = MEMBER_BLOCK_FAMILY
 comptime SHT_BLOCK_NORM = MEMBER_BLOCK_FAMILY + 1
+#: lane fix-convc-audit: one field's answer extents (int64), the schema's "field_block" of `__call__` (named only: the
+#: three blocks by index are unchanged)
+comptime SHT_BLOCK_FIELD = MEMBER_BLOCK_FAMILY + 2
 comptime _SCALARS = 5
 #: THE COMPLEX DTYPES of the C interface (the orchestrator's decision, audit-p3-f3b SHARED NEED SN4:
 #: capi MOJOLEARN_DTYPE_C64 9 / _C128 10, core/member_abi.mojo MEMBER_C64 / MEMBER_C128; interleaved (re, im) pairs,
@@ -117,6 +125,9 @@ struct ShtMemberSlot(Copyable, Movable, Defaultable):
     var scalars: List[Float64]
     var grid_code: List[Float64]
     var norm_code: List[Float64]
+    #: SHT_BLOCK_FIELD (lane fix-convc-audit): one field's answer extents, Python's trailing axes of the output
+    #: ((lmax, mmax), (2, lmax, mmax), (nlat, nlon) or (2, nlat, nlon)); made once at NEW
+    var field_out: List[Int64]
 
     def __init__(out self):
         self.generation = 0
@@ -134,6 +145,7 @@ struct ShtMemberSlot(Copyable, Movable, Defaultable):
         self.scalars = List[Float64]()
         self.grid_code = List[Float64]()
         self.norm_code = List[Float64]()
+        self.field_out = List[Int64]()
 
     def clear(mut self):
         self.table = List[Float32]()
@@ -141,6 +153,7 @@ struct ShtMemberSlot(Copyable, Movable, Defaultable):
         self.scalars = List[Float64]()
         self.grid_code = List[Float64]()
         self.norm_code = List[Float64]()
+        self.field_out = List[Int64]()
 
     def words_in(self) -> Int:
         """X's words per row (module note)."""
@@ -155,6 +168,17 @@ struct ShtMemberSlot(Copyable, Movable, Defaultable):
         if _inverse(self.kind):
             return planes * self.nlat * self.nlon
         return planes * self.lmax * self.mmax * 2
+
+    def batch_of(self, rows: Int, row_words: Int) -> Int:
+        """THE FIELDS OF X (lane fix-convc-audit; Python's field is X's trailing axes, its leading axes the batch): X's
+        rows are the fields when a row holds one field's words (`words_in`, the C form and a strided X laid out by its
+        trailing axes, capi `_x_form_rows`); a matrix whose rows TOGETHER hold exactly one field (Python's (lmax, mmax)
+        complex X, its (lmax, mmax, 2) pairs, a vector transform's (2, nlat, nlon) given as rows x the rest) is ONE
+        field. Anything else stays `rows` (the transform refuses its size in the door's words). Two compares a call."""
+        var field = self.words_in()
+        if row_words == field or rows * row_words != field:
+            return rows
+        return 1
 
 
 struct ShtMemberStore(Defaultable, Movable):
@@ -267,6 +291,16 @@ def _mint(call: _Call, words: _Words, count: Int) raises -> Int:
         slot[].grid_code = grid_code^
         var norm_code: List[Float64] = [Float64(plan.norm)]
         slot[].norm_code = norm_code^
+        var field_out = List[Int64]()  # SHT_BLOCK_FIELD: one field's answer extents (module note EXPORT)
+        if _vector(plan.kind):
+            field_out.append(2)
+        if inverse:
+            field_out.append(Int64(plan.nlat))
+            field_out.append(Int64(plan.nlon))
+        else:
+            field_out.append(Int64(plan.lmax))
+            field_out.append(Int64(plan.mmax))
+        slot[].field_out = field_out^
         return slot[].generation * _INDEX_SPAN + index + 1
     except error:
         if lease != 0:
@@ -356,6 +390,10 @@ def _transform(slot: _Slot, call: _Call) raises:
             # the door's `_admit_input` with _WANT_COMPLEX_ONLY and pairs False (bindings/x_fft_door.mojo:227-230)
             raise Error("TypeError: mojolearn.fft." + name + ": a is real ('<f4'); this transform takes complex "
                         + "coefficients (complex64), or float32 (re, im) pairs with pairs=True")
+    # THE FIELDS OF X (`batch_of`): its rows, or ONE field its rows hold together (dense row-major, checked above)
+    var batch = slot[].batch_of(call[].x.rows, x_words)
+    if batch != call[].x.rows:
+        x_words = words_in
     if x_words != words_in:
         var tail = ("(" + String(slot[].lmax) + ", " + String(slot[].mmax) + ") complex values") if inverse else (
             "(" + String(slot[].nlat) + ", " + String(slot[].nlon) + ")")
@@ -366,7 +404,6 @@ def _transform(slot: _Slot, call: _Call) raises:
             wanted = String(words_in // 2) + " complex64 values"
         raise Error("ValueError: mojolearn.fft." + name + ": each row of X is one field of " + tail + ": " + wanted
                     + ", got " + String(call[].x.cols))
-    var batch = call[].x.rows
     if inverse or pairs:
         if not _dense(call[].dst, MEMBER_F32) or call[].dst.rows != batch or call[].dst.cols != words_out:
             var form = String(" output")
@@ -409,6 +446,8 @@ def _export(slot: _Slot, call: _Call) raises:
         call[].dst = MemberMatrix(Int(slot[].grid_code.unsafe_ptr()), 1, 1, MEMBER_F64)
     elif block == SHT_BLOCK_NORM:
         call[].dst = MemberMatrix(Int(slot[].norm_code.unsafe_ptr()), 1, 1, MEMBER_F64)
+    elif block == SHT_BLOCK_FIELD:
+        call[].dst = MemberMatrix(Int(slot[].field_out.unsafe_ptr()), 1, len(slot[].field_out), MEMBER_I64)
     else:
         raise Error("member ABI: a spherical transform member has no block " + String(block))
     call[].block = block
@@ -440,28 +479,44 @@ def _sht_member(operation: Int, address: Int) raises -> Int:
         # TRANSFORM: the output words per row, float32, from the state or the NEW words (the same sizes)
         call[].out_cols = 1
         call[].classes = 0
-        if call[].flags == MEMBER_OP_TRANSFORM:
+        # lane fix-convc-audit: the call's option words (MEMBER_FIT_OPTIONS, core/member_host_door.mojo
+        # `member_host_call_result`'s keyworded ask) are read here too: pairs=True sizes the float32 pairs
+        var options = (call[].flags & MEMBER_FIT_OPTIONS) != 0
+        if (call[].flags & ~MEMBER_FIT_OPTIONS) == MEMBER_OP_TRANSFORM:
             # Python's default form (pairs=False): a forward transform's complex64 coefficients (C64, the complex
             # count a row), an inverse transform's float32 fields; pairs=True's float32 pairs are twice the C64 count
+            var pairs = False
+            if options and call[].params != 0 and call[].param_count >= 1:
+                pairs = _Words(unsafe_from_address=call[].params)[0] != 0.0  # option word [0]: pairs
             var kind = -1
+            var sized = ShtMemberSlot()
             if call[].state != 0:
                 var held = _Slot(unsafe_from_address=_lookup(call[].state, False))
+                sized.kind = held[].kind
+                sized.nlat = held[].nlat
+                sized.nlon = held[].nlon
+                sized.lmax = held[].lmax
+                sized.mmax = held[].mmax
                 kind = held[].kind
-                call[].out_cols = held[].words_out()
-            elif call[].params != 0:
+            elif call[].params != 0 and not options:
                 var plan = _plan_of(_Words(unsafe_from_address=call[].params), call[].param_count)
-                var sized = ShtMemberSlot()
                 sized.kind = plan.kind
                 sized.nlat = plan.nlat
                 sized.nlon = plan.nlon
                 sized.lmax = plan.lmax
                 sized.mmax = plan.mmax
                 kind = plan.kind
+            if kind >= 0:
                 call[].out_cols = sized.words_out()
             call[].out_dtype = MEMBER_F32
-            if kind >= 0 and not _inverse(kind):
+            if kind >= 0 and not _inverse(kind) and not pairs:
                 call[].out_cols = call[].out_cols // 2
                 call[].out_dtype = _C64
+            if kind >= 0 and call[].x.rows > 0:
+                # THE FIELDS OF X (`batch_of`): the rows this call writes, X's words a row as the transform reads them
+                # (an inverse transform's complex X, its default form, two words a value; pairs: one)
+                var row_words = call[].x.cols * 2 if (_inverse(kind) and not pairs) else call[].x.cols
+                call[].dst.rows = sized.batch_of(call[].x.rows, row_words)
         return 0
     var slot = _Slot(unsafe_from_address=_lookup(call[].state, False))
     if operation == MEMBER_OP_TRANSFORM:

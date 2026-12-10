@@ -74,6 +74,7 @@ from core.member_abi import MEMBER_BOOL32  # lane thin5-core (D2 e): named in th
 # lane core11: the methods' X forms, for `admission_x_ranks` (member_schema_types imports nothing: no cycle)
 from core.member_schema_types import (
     METHOD_X_VECTOR_ROW, METHOD_X_VECTOR_COLUMN, METHOD_X_LEAD_ROWS, METHOD_X_ANY_RANK, METHOD_X_IMAGES,
+    METHOD_X_FIELD2, METHOD_X_FIELD3_COMPLEX,
 )
 
 #: core/member_host_door.mojo MEMBER_LAYOUT_COLUMN_MAJOR (the C API's MOJOLEARN_LAYOUT_COLUMN_MAJOR); not imported: the
@@ -207,6 +208,8 @@ def admission_x_ranks(x_vector: Int, given: Bool) -> Int:
     elif x_vector == METHOD_X_IMAGES:
         # admitted as n rows of c * h * w C-order columns (the admission's flat view; converted once when not C order)
         x_ranks |= 16
+    elif x_vector >= METHOD_X_FIELD2 and x_vector <= METHOD_X_FIELD3_COMPLEX:
+        x_ranks = 508  # lane fix-convc-audit (THE FIELD FORM): ranks 2 .. 8, the field X's trailing axes
     elif given:
         x_ranks |= ADMIT_RANK_1
     return x_ranks

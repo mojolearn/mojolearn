@@ -114,6 +114,7 @@ from core.member_families import MEMBER_FAMILY_XLINEAR
 from core.member_schema_types import SCHEMA_UNION, SCHEMA_PACK_WORD
 from core.member_result import member_result_array, member_result_labels, member_result_text_labels
 from core.member_result import member_result_shaped_by  # lane runtime-decisions (an output's "shape_block")
+from core.member_result import member_result_field_rows  # lane fix-convc-audit (a method's "field_block")
 from core.member_result import member_result_negative  # lane runtime-decisions (an output's "none_negative")
 from core.member_container_result import member_result_container  # lane thin5-core (D3): a method output's container
 from core.member_result import member_result_list_by, member_result_list_sizes  # audit runtime-decisions ("list_by")
@@ -3122,6 +3123,13 @@ def member_host_call_result(plan: MemberPlan, record: MemberSchemaRecord, operat
         kept.append(ResultArray(name0^, dtype, 1, rows, 0, first^))
     else:
         kept.append(ResultArray(name0^, dtype, 2, rows, cols, first^))
+    if method.field_block >= 0 and not text_coded:
+        # lane fix-convc-audit (THE FIELD FORM; core/member_result.mojo `member_result_field_rows`): each row one field
+        # in its own extents (the member's block), Python's trailing output axes; one compare for every other call
+        var field_ext = MemberCall(plan.route, call.state)
+        field_ext.block = method.field_block
+        _ = member_call(plan.member, MEMBER_OP_EXPORT, field_ext)
+        member_result_field_rows(kept[first_at], field_ext.dst, call.x.given() and call.x.rows == rows)
     if has_second:
         var name1 = method.out_names[1].copy() if len(method.out_names) > 1 else method.name + "_1"
         if second_cols == 1 and len(method.out_ranks) > 1 and method.out_ranks[1] == 1:

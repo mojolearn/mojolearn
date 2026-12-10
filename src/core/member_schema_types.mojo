@@ -1193,6 +1193,28 @@ comptime METHOD_X_ANY_RANK = 4
 #: .mojo's rows / cols of a rank-4 descriptor, converted once to C order when it is not); a rank-2 X as it is. The C
 #: root's `_strided_in` admits rank 4 for it (capi; FOR dev-cpu-audit in thin7-core-RESULT.md)
 comptime METHOD_X_IMAGES = 5
+#: lane fix-convc-audit (THE FIELD FORM; was the old package's spherical transforms, bindings/mojolearn/fft.py: Python's
+#: field is X's TRAILING k axes, its leading axes the batch): "x_field_axes": k (2 a scalar field (nlat, nlon) /
+#: (lmax, mmax), 3 a vector one (2, ., .)) on a method whose X is real (FIELD2 / FIELD3) or complex (_COMPLEX: a REAL
+#: X given for it carries one more trailing axis, its (re, im) pairs). An X of rank 2 .. 8 is taken as its
+#: (prod(leading), prod(trailing)) rows (capi `_x_form_rows`), the answer's rows axis given back as X's leading axes
+#: (capi `_x_answer_result`); a rank-2 X (and the dense C form, rows x cols) is the plain matrix: the member reads its
+#: rows as fields, or a matrix whose rows hold ONE field together as that field (x_fft/sht_member.mojo `batch_of`)
+comptime METHOD_X_FIELD2 = 6
+comptime METHOD_X_FIELD3 = 7
+comptime METHOD_X_FIELD2_COMPLEX = 8
+comptime METHOD_X_FIELD3_COMPLEX = 9
+
+
+@always_inline
+def method_x_field_axes(x_vector: Int, real_x: Bool) -> Int:
+    """The trailing axes one field of X spans under the field form `x_vector` (0: not a field form). Two compares."""
+    if x_vector < METHOD_X_FIELD2 or x_vector > METHOD_X_FIELD3_COMPLEX:
+        return 0
+    var k = 2 if (x_vector == METHOD_X_FIELD2 or x_vector == METHOD_X_FIELD2_COMPLEX) else 3
+    if x_vector >= METHOD_X_FIELD2_COMPLEX and real_x:
+        k += 1  # the (re, im) pairs' axis of 2
+    return k
 
 
 struct SchemaMethod(Copyable, Movable):
@@ -1367,6 +1389,12 @@ struct SchemaMethod(Copyable, Movable):
     # ("x_vector_column": n rows of one value, Cholesky.solve's B); 0 none (refused as every rank-1 X). Lane thin4-core:
     # METHOD_X_LEAD_ROWS / METHOD_X_ANY_RANK, an X of any rank (the strided descriptor's rank read by the core)
     var x_vector: Int
+    # lane fix-convc-audit (THE FIELD FORM; the schema's method "field_block"): the member's export block holding ONE
+    # FIELD's answer extents (Python's trailing output axes: a spherical transform's (lmax, mmax) / (2, nlat, nlon));
+    # a RESULT answer of this method is laid out as (rows, *extents) with a last axis of 2 when it holds twice their
+    # words (pairs=True), its rows axis dropped when X's rows held ONE field together (core/member_host_door.mojo
+    # `member_host_call_result`). -1 none: one compare per RESULT call of a sized method
+    var field_block: Int
     # lane thin3-core (row 31, THE RAGGED X; core/member_call_forms.mojo `member_call_ragged`): a "ragged" {"X": "y"}
     # method's item dtype (MEMBER_U8 4 for "x_dtype" U8, MEMBER_I64 3 for I64); its X may come as an ARRAY LIST (the
     # array block's entries named "X", one per item), joined by the core with y their lengths. 0 none: one compare
@@ -1513,6 +1541,7 @@ struct SchemaMethod(Copyable, Movable):
         self.out_text_string = 0
         self.out_text_bool = 0
         self.x_vector = 0
+        self.field_block = -1
         self.ragged_x = 0
         self.x_ids = False
         self.x_table = True
