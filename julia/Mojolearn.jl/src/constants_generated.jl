@@ -16,6 +16,7 @@ const _LIST_WORDS = (drop = -1, passthrough = -2,)
 # ABI 11 (decision (q)): the LENT flag or-ed into an ARRAY / INTEGERS value's kind at construction and
 # set_params! (0: a manifest without it), and the Mojolearn version the package was generated for
 const _VALUE_LENT = Int64(256)
+const _VALUE_STRIDED = Int64(64)
 const _PACKAGE_VERSION = "0.9.1"
 
 """The public module `Astro` of the Mojolearn core (Python's `mojolearn.astro`): its functions and constants."""

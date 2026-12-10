@@ -560,11 +560,11 @@ func (c *mcCase) value(v caseNode) (Value, bool) {
 	}
 	switch kind {
 	case "int":
-		return Int(v.field("integer").i), true
+		return Int(intOf(v.field("integer"))), true // (an int beyond int64: refused, never 0)
 	case "float":
 		return Float(mcNumber(v.field("number"))), true
 	case "bool":
-		return Bool(v.field("integer").i != 0), true
+		return Bool(v.field("integer").truthy()), true // (an int beyond int64 is true, as in Python)
 	case "str":
 		return Str(mcText(v.field("text").text())), true
 	case "None":
@@ -613,9 +613,11 @@ func recordElems[T Number](data caseNode, conv func(caseNode) T) []T {
 	return out
 }
 
+// intOf is a node's int64; an int beyond int64 (a count, index, seed or integer element) has no exact int64 form and is
+// refused (wideIntRefusal, the case's failure in words), never the int64 of its rounded float
 func intOf(x caseNode) int64 {
 	if x.kind == 'i' {
-		return x.i
+		return x.exactInt()
 	}
 	return int64(mcNumber(x))
 }
@@ -896,7 +898,7 @@ func (c *mcCase) array(a caseNode, to string) (Array, bool) {
 	case "BOOL":
 		b := make([]bool, len(data.items))
 		for k, x := range data.items {
-			b[k] = intOf(x) != 0
+			b[k] = (x.kind == 'i' && x.truthy()) || (x.kind != 'i' && intOf(x) != 0) // (an int beyond int64 is true)
 		}
 		if len(shape) == 2 {
 			return &BoolMatrix{Rows: shape[0], Cols: shape[1], Data: b}, true
@@ -1650,7 +1652,7 @@ func (c *mcCase) method(on *Model, name string, call caseNode) (*mcSlot, error, 
 	// a fit stating its classes COUNT (class codes 0 .. count-1, the C form): the reserved INT keyword "__classes__",
 	// which mojolearn_member_fit and _call_named both take (lane core-audit3 C1); 0 / -1 / -2: the fit's own
 	// MOJOLEARN_CLASSES_GIVEN
-	if cl := call.field("classes"); cl.kind == 'i' && cl.i > 0 {
+	if cl := call.field("classes"); cl.kind == 'i' && intOf(cl) > 0 { // (beyond int64: refused, never skipped)
 		opts = append(opts, Keyword("__classes__", Int(cl.i)))
 	}
 	for _, a := range call.field("arrays").items {
@@ -1999,6 +2001,17 @@ func runMemberCase(t *testing.T, r caseNode, col LibraryColumn) {
 			_ = c.models[k].Release()
 		}
 		runtime.KeepAlive(c.keep) // every input array referenced to the case's end (BORROWED INPUTS)
+	}()
+	defer func() {
+		// (runs before the release above) an int beyond int64 where the case needs an int64 (intOf, intsOfNode,
+		// caseElems): this case fails in words; any other panic goes on
+		if p := recover(); p != nil {
+			w, ok := p.(wideIntRefusal)
+			if !ok {
+				panic(p)
+			}
+			c.fail("%s", w.Error())
+		}
 	}()
 	switch mcColumnMatches(r.field("column").text(), col) {
 	case -1:

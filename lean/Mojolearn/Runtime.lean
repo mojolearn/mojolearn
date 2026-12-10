@@ -898,10 +898,14 @@ open Lean in
 name is "Name". -/
 macro "mojolearn_common " E:ident name:str : command => do
   let params := mkIdent `Params
+  -- (the binder names `p` and `kwargs` are made unhygienic with mkIdent, as `new`'s are: a quoted binder name gets
+  -- the macro's scope, and a caller's named argument `(kwargs := ...)` is then "Invalid argument name")
+  let pId := mkIdent `p
+  let kwargsId := mkIdent `kwargs
   `(
   /-- scikit-learn's `set_params`: the given fields replace the model's own (a fit is kept where the core can carry it). -/
-  def $(mkIdent `setParams) (m : $E) (p : $params := {}) (kwargs : Kwargs := #[]) : IO Unit :=
-    Runtime.setParams m.model (Runtime.given p.toArgs kwargs)
+  def $(mkIdent `setParams) (m : $E) ($pId : $params := {}) ($kwargsId : Kwargs := #[]) : IO Unit :=
+    Runtime.setParams m.model (Runtime.given ($pId).toArgs $kwargsId)
   /-- scikit-learn's `get_params()[key]`, by Python name. -/
   def $(mkIdent `getParam) (m : $E) (key : String) : IO Value := m.model.getParam key
   /-- scikit-learn's `get_params(deep)`. -/
@@ -939,12 +943,16 @@ doc comment node is the `/--` atom and the atom of the body with its closing `-/
 `TSyntax.getDocString`, Lean/Parser/Term.lean `docComment`), built here from "Name". -/
 macro "mojolearn_new " E:ident name:str : command => do
   let params := mkIdent `Params
+  -- (the binder names `p` and `kwargs` are made unhygienic with mkIdent: a quoted binder name gets the macro's scope,
+  -- and a caller's named argument `Ridge.new (kwargs := ...)` was "Invalid argument name `kwargs`")
+  let pId := mkIdent `p
+  let kwargsId := mkIdent `kwargs
   let doc : TSyntax `Lean.Parser.Command.docComment := ⟨(mkNode `Lean.Parser.Command.docComment
     #[mkAtom "/--", mkAtom s!" A new `{name.getString}` from its parameters (and `kwargs`, by Python name). -/"]).raw⟩
   `(
   $doc:docComment
-  def $(mkIdent `new) (p : $params := {}) (kwargs : Kwargs := #[]) : IO $E := do
-    return ⟨← Runtime.construct $name (Runtime.given p.toArgs kwargs) Option.none⟩)
+  def $(mkIdent `new) ($pId : $params := {}) ($kwargsId : Kwargs := #[]) : IO $E := do
+    return ⟨← Runtime.construct $name (Runtime.given ($pId).toArgs $kwargsId) Option.none⟩)
 
 open Lean in
 /-- `mojolearn_model_file E "Name"` (inside `namespace E`, a class the model file serves): `saveModel` and

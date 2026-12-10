@@ -2001,6 +2001,15 @@ function _call_rich(m::Estimator, s::_Method, args::Tuple, kwargs, r::_Rich = s.
             else
                 push_array!(name, a, dtypes)
             end
+        elseif !optional && name != "X" && name != "sample_weight"
+            # lane fix-julia-r audit (fix-cpp-args finding, as C++ / Rust / Go): a REQUIRED declared array not given
+            # keeps its slot as the one None form (no data, rank 0): the core reads some blocks by POSITION (conformal
+            # X_train, y_train, X_conformalize, y_conformalize), so leaving it out put the next array in its slot, read
+            # as the wrong argument; a None slot is the core's "missing required argument" in its words. ("X" and
+            # "sample_weight" go as the call's X and weights, never in the block; an absent OPTIONAL one is still not
+            # given)
+            push!(akeys, name); push!(adata, nothing); push!(aranks, 0); push!(ashapes, Int64[])
+            push!(adtypes, _DTYPE_F64)
         end
     end
     # the call's y: what the declared arrays left (lane mlb-fix: moved here from before the block)
