@@ -102,11 +102,19 @@ def test_a_host_exporters_python_dlpack_is_never_called():
 # checks-a 17-20, 58, 77-80, 83, 85, 127-130, 170-172, 175, 198-200, 215-217, 219, 228, 256-258; checks-c 551)
 
 
+# Classes whose constructor needs data its signature cannot name (every keyword defaults to None, yet one must be
+# given): the old test_device_parameter.py skipped them by name (`_ONE_OF_REQUIRED`, e8b04101e1^: ImportedTreeModel
+# "takes exactly one of model_file and model_str"); the tokenizers refuse a construction with no vocabulary in the old
+# package's words ("BpeTokenizer needs a vocabulary; mojolearn ships none", old test_tokenizer_surface.py:361). Their
+# device word is read by the same construction as every other class's (lane fix-py, round5: 12 failures were this).
+_NEEDS_DATA = frozenset(("ImportedTreeModel", "BpeTokenizer", "GPT2Tokenizer"))
+
+
 def _device_classes():
     rows = []
     for name in sorted(set(ml.estimator_names())):
         cls = getattr(ml, name, None)
-        if not isinstance(cls, type) or "device" not in getattr(cls, "_PARAMS", ()):
+        if not isinstance(cls, type) or "device" not in getattr(cls, "_PARAMS", ()) or name in _NEEDS_DATA:
             continue
         try:
             parameters = inspect.signature(cls.__init__).parameters

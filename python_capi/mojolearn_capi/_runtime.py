@@ -3367,8 +3367,23 @@ def _rebuild_from_state(cls, params, state):
     """Pickling of a class with no model file (nn2b2: an optimizer, a schedule): a new object of `cls` from its
     get_params(), then its state_dict() loaded back."""
     obj = cls(**params)
-    obj.load_state_dict(state)
+    if state is not None:
+        obj.load_state_dict(state)
     return obj
+
+
+def _reduce_from_state(obj):
+    """`__reduce__` of a class with no model file whose state is its state_dict() (the generated classes' form): its
+    get_params() and its state_dict(), or None when the core refuses the state_dict of an UNFITTED model (an RNN /
+    LSTM / GRU before fit: there is no state to carry, and the copy is the same unfitted model made from its
+    parameters, as pickling of every other unfitted estimator gives). Lane fix-py (round5 test_boundary_device
+    test_clone_and_pickle_carry_the_device: six recurrent classes raised NotFittedError from pickle.dumps). One
+    state_dict call per pickling, as before."""
+    try:
+        state = obj.state_dict()
+    except NotFittedError:
+        state = None
+    return (_rebuild_from_state, (type(obj), obj.get_params(deep=False), state))
 
 
 def _fs_path(x, what):
