@@ -128,9 +128,7 @@ SPARSE_CSR, SPARSE_CSC, SPARSE_COO = 1, 2, 3
 SPARSE_CANONICAL = 2
 #: ABI 15 (lane old-python-core r2 F11): the descriptor carries its arrays' counts (three words after the twelve)
 SPARSE_COUNTED = 8
-CLASSES_LABELS = -1
 OP_FIT = 3
-OP_SCORE = 7
 OP_TRANSFORM = 9
 OP_PARTIAL_FIT = 11
 # ABI 10 (decision (e)): or-ed into mojolearn_member_output_form's flags for a fit output's ask
@@ -140,7 +138,6 @@ OUTPUT_KIND_SCALAR = 0
 OUTPUT_KIND_ARRAY = 1
 RANK_MAX = 8
 DEVICE_GPU = 0
-DEVICE_CPU = 1
 DEVICE_DEFAULT = 2
 MODE_FAST = 0
 _VENDORS = ("cpu", "metal", "cuda", "hip")
@@ -148,7 +145,6 @@ _VENDORS = ("cpu", "metal", "cuda", "hip")
 _VALUE = _K.VALUE_KINDS
 _IN = _K.INPUTS
 _OUT = _K.OUTPUTS
-_ROLE = _K.ROLES
 # ABI 11 value kinds and the LENT flag (read with their header numbers as defaults, so an older manifest still loads
 # far enough to be refused in words by the version check)
 _DATETIMES_KIND = _VALUE.get("datetimes", 13)
@@ -358,12 +354,12 @@ def _declare(lib, abi):
 
 
 _C = _declare(_LIB, _library_abi(_LIB))
-_abi_version = _C["mojolearn_core_abi_version"]
+# (lane py-thin: the entries nothing here calls are not bound: core_abi_version (read by `_library_abi`), model_load,
+# estimator_attribute_info, estimator_model_format, estimator_new_framework; `_C` keeps them declared)
 _schema_hash = _C["mojolearn_core_schema_hash"]
 _core_version = _C["mojolearn_core_version"]
 _member_used = _C["mojolearn_member_used"]
 _model_save = _C["mojolearn_model_save"]
-_model_load = _C["mojolearn_model_load"]
 _model_format = _C["mojolearn_model_format"]
 _estimator_result = _C["mojolearn_estimator_result"]
 _estimator_clone = _C["mojolearn_estimator_clone"]
@@ -385,7 +381,6 @@ _member_call_named = _C["mojolearn_member_call_named"]
 _estimator_count = _C["mojolearn_estimator_count"]
 _estimator_name = _C["mojolearn_estimator_name"]
 _estimator_method = _C["mojolearn_estimator_method"]
-_attribute_info = _C["mojolearn_estimator_attribute_info"]
 _attribute = _C["mojolearn_estimator_attribute"]
 _attribute_item = _C["mojolearn_estimator_attribute_item"]
 _set_attribute = _C["mojolearn_estimator_set_attribute"]  # lane thin7-core (item 2)
@@ -406,7 +401,6 @@ _result_get = _C["mojolearn_result_get"]
 _result_shape = _C["mojolearn_result_shape"]
 _result_free = _C["mojolearn_result_free"]
 _result_notice = _C["mojolearn_result_notice"]
-_estimator_model_format = _C["mojolearn_estimator_model_format"]
 _verify_run = _C["mojolearn_verify_run"]
 _verify_coverage = _C["mojolearn_verify_coverage"]
 _new_with_block = _C["mojolearn_estimator_new_with_block"]
@@ -419,7 +413,6 @@ _output_form_x = _C["mojolearn_member_output_form_x"]
 _attribute_form = _C["mojolearn_estimator_attribute_form"]
 _attribute_shape_n = _C["mojolearn_estimator_attribute_shape_n"]
 _param_names = _C["mojolearn_estimator_param_names"]
-_new_framework = _C["mojolearn_estimator_new_framework"]
 _method_for = _C["mojolearn_estimator_method_for"]
 
 
@@ -826,7 +819,6 @@ def _buffer_in(obj, accept, ndims, arg):
 
 
 _CORE_REALS = (DTYPE_F32, DTYPE_F64, DTYPE_I32, DTYPE_I64)
-_FLOATS = (DTYPE_F32, DTYPE_F64)
 #: a function array's manifest dtype names -> the header's dtype words (ABI 11 adds U8, BF16, U32, I8, C64, C128 and
 #: TEXT arrays); an array of no stated dtypes takes the four core reals, as before
 _DTYPE_NAMES = {"F32": DTYPE_F32, "F64": DTYPE_F64, "I32": DTYPE_I32, "I64": DTYPE_I64, "U8": DTYPE_U8,
