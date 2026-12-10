@@ -2225,9 +2225,6 @@
     {"name": "cases2_p3gbdt_feature_freq_two_sources",
      "fixture": "capi/tests/smoke_p3gbdt.h:287-294 (7346f9a9e9) smoke_p3gbdt: ExperimentalTwoLevelFeatureFreq(sources=(0, 1)) constructs (lane cases2, version 2 make_only)",
      "estimator": "ExperimentalTwoLevelFeatureFreq", "construct": [{"param": "sources", "kind": "numbers", "value": [0, 1]}]},
-    {"name": "cases2_p3gbdt_eta",
-     "fixture": "capi/tests/smoke_p3gbdt.h:297-304 (7346f9a9e9) smoke_p3gbdt: GradientBoosting(eta=0.1) constructs (the other libraries' names, bindings/mojolearn/_boosting_param_names.py) (lane cases2, version 2 make_only)",
-     "estimator": "GradientBoosting", "construct": [{"param": "eta", "kind": "float", "value": 0.1}]},
     {"name": "cases2_p3gbdt_cat_features_integers",
      "fixture": "capi/tests/smoke_p3gbdt.h:263-278 (7346f9a9e9) p3gbdt_audit: GradientBoosting(cat_features as INTEGERS [0]: exact int64 column indices, core/gbdt_schema.mojo _items) constructs as Python accepts a sequence of int (bindings/mojolearn/ensemble.py:647) (lane cases2, version 2 construct_lists, make_only)",
      "estimator": "GradientBoosting", "construct": [{"param": "cat_features", "kind": "integers", "value": [0]}]}

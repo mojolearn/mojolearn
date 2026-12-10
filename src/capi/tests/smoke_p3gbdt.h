@@ -212,8 +212,18 @@ static void p3gbdt_audit(const double *targets) {
 static void smoke_p3gbdt(void) {
     double targets[P3GBDT_N];
     for (int i = 0; i < P3GBDT_N; i++) targets[i] = (double)i;
-    /* (ExperimentalTwoLevelFeatureFreq(sources=(0, 1)) and GradientBoosting(eta=0.1) constructing: member cases
-       cases2_p3gbdt_feature_freq_two_sources / cases2_p3gbdt_eta, lane cases2) */
+    /* (ExperimentalTwoLevelFeatureFreq(sources=(0, 1)) constructing: member case cases2_p3gbdt_feature_freq_two_sources,
+       lane cases2) */
     /* audit lane AUDIT-P3-M-GBDT: HostGBDT's exact copy */
     p3gbdt_audit(targets);
+    /* the other libraries' names (bindings/mojolearn/_boosting_param_names.py): eta accepted (max_bin and
+       n_estimators / iterations refused are the member cases csmoke_b.p3gbdt_other_names_*). KEPT in C: `eta` is an
+       alias the core admits but the manifest does not list among GradientBoosting's params, so a member case naming
+       it would be refused by the generator (lane cases2) */
+    {
+        int64_t family = -1, state = 0;
+        p3gbdt_value eta[1] = {{"eta", P3GBDT_F, 0.1, NULL}};
+        OK(p3gbdt_new("GradientBoosting", 1, eta, &family, &state));
+        if (state != 0) OK(mojolearn_member_free(family, state));
+    }
 }
