@@ -2119,6 +2119,17 @@ func newModelBy(name string, fw *[3]string, opts []Option, akeys []string, array
 		}
 		return nil, err
 	}
+	if fw == nil {
+		// lane fix-convc-audit (the C runner's rule, src/capi/tests/member_cases_run.h `mc_make`; the Rust adapter's
+		// Estimator::make): the state is of the class the core answers (a named constructor's state is the class it
+		// constructs: LanguageModel(config) is a Sequential, whose methods a later call names). One read per
+		// construction, off every loop; a class that cannot be read keeps the given name
+		if core, cerr := estimatorClass(state); cerr == nil && core != "" && core != name {
+			C.free(unsafe.Pointer(cname))
+			name = core
+			cname = C.CString(name)
+		}
+	}
 	m := wrapState(name, cname, int64(family), int64(state))
 	m.lent = lent
 	// a meta-estimator's nested clones borrow their lent buffers too: pinned for m's life (THE LENT RULE)

@@ -1004,6 +1004,22 @@ func mcDType(word string) DType {
 	return -2
 }
 
+// textValues is a TEXT output's values, each NUL-ended (a tail without its NUL is one more value) (lane fix-convc-audit)
+func textValues(t []byte) []string {
+	var out []string
+	start := 0
+	for i, b := range t { // small-loop(one TEXT output's bytes, in a test)
+		if b == 0 {
+			out = append(out, string(t[start:i]))
+			start = i + 1
+		}
+	}
+	if start < len(t) {
+		out = append(out, string(t[start:]))
+	}
+	return out
+}
+
 func firstText(t []byte) string {
 	if i := bytes.IndexByte(t, 0); i >= 0 {
 		return string(t[:i])
@@ -1256,6 +1272,27 @@ func (c *mcCase) expect(s *mcSlot, sname string, x caseNode) {
 			c.fail("%s: shape %v differs from the expected shape %v", what, f.shape, want)
 		}
 	}
+	if f.isText && (x.has("at") || x.has("count")) {
+		// lane fix-convc-audit (the C runner's TEXT rules, src/capi/tests/member_cases_run.h): a TEXT output's values
+		// are its NUL-ended strings (a tail without its NUL one more), never a numeric view, which a TEXT field does not
+		// have: `count` counts them, `at` selects them for `text` (WaveletPacket.get_level's paths, woe_binning's dtype)
+		values := textValues(f.text)
+		if x.has("count") && int64(len(values)) != intOf(x.field("count")) {
+			c.fail("%s: %d elements, expected %d", what, len(values), intOf(x.field("count")))
+		}
+		if x.has("at") {
+			want := x.field("text")
+			for _, p := range x.field("at").items {
+				k := intOf(p)
+				if k < 0 || k >= int64(len(values)) {
+					c.fail("%s: value %d is outside its text", what, k)
+				} else if !want.null() && values[k] != mcText(want.text()) {
+					c.fail("%s[%d]: text\n  got:  %s\n  want: %s", what, k, values[k], mcText(want.text()))
+				}
+			}
+			return
+		}
+	}
 	if e := x.field("text"); !e.null() && (!f.isText || firstText(f.text) != mcText(e.text())) {
 		got := "(no text)"
 		if f.isText {
@@ -1414,7 +1451,7 @@ func (c *mcCase) expect(s *mcSlot, sname string, x caseNode) {
 			}
 		}
 	}
-	if x.has("count") && int64(n) != intOf(x.field("count")) {
+	if !f.isText && x.has("count") && int64(n) != intOf(x.field("count")) {
 		c.fail("%s: %d elements, expected %d", what, n, intOf(x.field("count")))
 	}
 	if x.has("distinct") {
