@@ -2186,7 +2186,14 @@ int64_t mojolearn_function_output(int64_t function, int64_t index, char *name_bu
 /* The size of each visible output for these values and array shapes, BEFORE a call (to allocate the dsts): per
  * output k, dst_ranks[k], dst_dtypes[k] and its MOJOLEARN_FUNCTION_RANK_MAX extents at dst_shapes[8k .. 8k+7] (the
  * unused ones 0). A data-sized output answers a first extent of -1 (read it from the RESULT after the call); an output
- * that does not exist for these values answers rank 0 and dtype -1. No data is read. */
+ * that does not exist for these values answers rank 0 and dtype -1. An output the ENTRY makes answers rank -1 (its rank
+ * and extents known after the call) with its dtype, which is -1 when the entry also decides the dtype per call (the
+ * schema's "dtype": "entry": accuracy_score's score, the confusion matrices): rank -1 with dtype -1 EXISTS and is read
+ * from the RESULT; only rank >= 0 with dtype -1 is absent. An entry output the entry writes for some calls only (the
+ * schema's and the manifest's "entry_omits": lfilter / sosfilt zf without zi, rank_genes_groups pts_rest, lu_factor's a
+ * for a plain pair) cannot be told absent before the call: it is sized rank -1 and, when the entry left it out, is 0 in
+ * the RESULT's "@present" (mojolearn_function_call); every adapter reads it absent there, as the language's
+ * None / nil / missing. No data is read. */
 int64_t mojolearn_function_outputs(int64_t function, int64_t n, const char *const *keys, const int64_t *kinds,
                                    const double *numbers, const int64_t *integers, const char *const *texts,
                                    const double *const *tuples, const int64_t *const *handles, int64_t n_arrays,

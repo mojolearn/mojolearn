@@ -628,6 +628,13 @@ RUNTIME_CARRIED_KEYS = {
                                 "as ARRAY by the value's own type, which is what named_value keeps"),
     "bools_mask": ("go, rust, cpp, lean, mojo", "a boolean array is sent with MOJOLEARN_VALUE_BOOLS by the runtime's "
                                                 "own Bools / bools value (no per-param text)"),
+    # audit owed-py (lane owed-py's schema "entry_omits", capi/mojolearn_core.h THE SIZING CALL): Python reads
+    # "@present" only for a function with such an output (care: one probe per call of it); every other runtime reads
+    # "@present" on each call that kept a RESULT, so it needs no per-output text
+    "entry_omits": ("julia, r, go, rust, cpp, matlab, lean, mojo",
+                    "the runtime reads the RESULT's \"@present\" on every call that kept a RESULT (an entry-omitted "
+                    "output is 0 there, absent) and reads an entry-made output (sized rank -1, dtype -1 too) from the "
+                    "RESULT by name"),
 }
 
 

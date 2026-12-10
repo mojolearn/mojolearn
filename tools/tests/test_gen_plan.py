@@ -206,7 +206,9 @@ LATE_KEYS = ("python_answer", "fit_keywords_of", "x_vector_row", "x_vector_colum
              "state_family", "python_in", "python_fields", "none_when_result", "result_word", "given_param",
              "python_nested", "flatten", "as_bytes", "as_bytes_text", "none_item_text", "from_result",
              # lane forms-c: the keys added on 2026-12-08 after forms-a / forms-b round 2
-             "python_shards", "python_namedtuple", "sklearn_tags", "sklearn_tags_when")
+             "python_shards", "python_namedtuple", "sklearn_tags", "sklearn_tags_when",
+             # lane owed-py (marked by its audit): the old package's return forms and the entry-omitted outputs
+             "python_kept", "python_unpack", "core_unknown", "python_hidden", "entry_omits")
 LANGUAGES = ("julia", "r", "go", "rust", "cpp", "matlab", "lean", "mojo")
 
 
