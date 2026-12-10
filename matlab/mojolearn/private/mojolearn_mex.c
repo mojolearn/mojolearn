@@ -1215,10 +1215,11 @@ static void ml_x_of(const mxArray *X, ml_xarg *x) {
     if (mxIsStruct(X)) {
         const mxArray *t = mxGetField(X, 0, "ml_datetime_ns");
         if (t == NULL || mxGetClassID(t) != mxINT64_CLASS) ml_fail("X is a numeric matrix");
-        x->data = ml_data(t);
-        x->rows = (int64_t)mxGetM(t);
-        x->cols = (int64_t)mxGetN(t);
-        x->dtype = MOJOLEARN_DTYPE_DATETIME_NS | MOJOLEARN_LAYOUT_COLUMN_MAJOR;
+        /* lane del-g2 (core12: a given X admits DATETIME_NS descriptors): Model.m's int64 nanosecond ticks DESCRIBED as
+         * MATLAB holds them (`ml_x_words`, dtype MOJOLEARN_DTYPE_DATETIME_NS), as every other X; deleted: the dense
+         * pointer with MOJOLEARN_LAYOUT_COLUMN_MAJOR */
+        int64_t ext[2] = {(int64_t)mxGetM(t), (int64_t)mxGetN(t)};
+        ml_x_words(mxGetData(t), MOJOLEARN_DTYPE_DATETIME_NS, sizeof(int64_t), ext, 2, x);
         return;
     }
     if (mxIsComplex(X) && mxIsSparse(X)) ml_fail("a sparse X is real (double or logical)");

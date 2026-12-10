@@ -232,9 +232,9 @@ def test_round2_method_keys():
 
 
 def test_table_x_reads_the_plan():
-    # lane forms-c (plan `x_table` / `text_x`, TABLE_FORM): a method whose X may be a table carries 'x_table', true in
-    # its method_info (Model.method_args lays a table out with table_in only then); an admit method or an X of a stated
-    # element type does not; the class doc says which variables a table may hold
+    # lane forms-c (plan `x_table` / `text_x`, TABLE_FORM): the class doc says which variables a table may hold. Lane
+    # del-g2 (core12): no method_info carries 'x_table' (Model.method_args lays out every table X; the core refuses it
+    # for a method that takes an array)
     assert mt.plan.method_plan(method("predict"))["x_table"] is True
     assert mt.plan.method_plan(method("step", call="admit"))["x_table"] is False
     assert mt.plan.method_plan(method("encode", x_dtype="U8"))["x_table"] is False
@@ -242,9 +242,9 @@ def test_table_x_reads_the_plan():
     gb = estimator("GB", family="GBDT")
     files = render(manifest([estimator(), gb]))
     schema = files[PKG + "+internal/ml_schema_data.m"]
-    assert mt.method_info(mt.plan.method_plan(method("predict"))).endswith(", 'x_table', true)")
+    assert "'x_table'" not in mt.method_info(mt.plan.method_plan(method("predict")))
     assert "'x_table'" not in mt.method_info(mt.plan.method_plan(method("sample", inputs=())))
-    assert "'x_table', true" in schema
+    assert "'x_table'" not in schema
     assert "X may be a table of numeric and logical variables" in files[PKG + "Est.m"]
     assert "cellstr, string and categorical variables as categories (cat_features)" in files[PKG + "GB.m"]
 
@@ -314,7 +314,7 @@ def test_never_raises_on_sparse_manifest():
 
 def test_position_params_go_one_based():
     # lane leftovers-b (Andrew, 2026-12-08: MATLAB is 1-based like Julia and R): a position parameter's value type
-    # carries "positions", so the gateway sends it with MOJOLEARN_VALUE_BASE1 (the core shifts it)
+    # carries "positions" (the test runner's list); the gateway sends it as given and the core shifts it by the base
     assert mt.value_type({"value": "int", "positions": True}) == "int|positions"
     assert mt.value_type({"value": "int"}) == "int"
     assert mt.value_type({"value": "array", "bools_mask": True}) == "array|integers"

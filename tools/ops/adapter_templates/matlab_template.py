@@ -737,10 +737,8 @@ def method_info(m):
     ro_attrs = m["result_object_attributes"]  # (the manifest's false: none)
     extra = ""
     # (lane runtime-decisions: "exog_series_from" and Model.exog_rows are gone: the core lays exog out from any rank)
-    if m.get("x_table"):
-        # lane forms-c (plan `x_table`, TABLE_FORM): the method's X may be a MATLAB table (Model.method_args /
-        # call_rich lay it out with table_in; the gateway passes THE TABLE X); written only then
-        extra += ", 'x_table', true"
+    # (lane del-g2, core12: no 'x_table': Model.method_args / call_rich lay out every table X with table_in and the core
+    # refuses it in its words for a method that takes X as an array)
     if any(i["name"] == "X" for i in m.get("inputs") or []) and any(m.get(k) for k in plan.X_FORM_KEYS):
         # lane thin5-g2 (thin4-core D1 a, plan.X_FORM_KEYS): the method states an x form (x_vector_row / _column,
         # x_lead_rows, x_any_rank): an X the gateway describes (a shaped [n] vector, an array of rank 3 .. 8) is sized
