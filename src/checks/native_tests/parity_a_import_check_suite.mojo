@@ -53,7 +53,7 @@ def _s(*items: String) -> List[String]:
     return out^
 
 
-struct Model(Movable):
+struct ImportedModel(Movable):
     """A written model: its path, its one input's name, dtype (ONNX code) and batch-3 shape, and the size of each output
     at batch 3 (0: not stated)."""
 
@@ -106,7 +106,7 @@ def _import_refusal(path: String, name: String, shape: List[Int], with_shapes: B
     return String("")
 
 
-def _run(mut p: Member, m: Model) raises -> NamedOutputs:
+def _run(mut p: Member, m: ImportedModel) raises -> NamedOutputs:
     var n = 1
     for i in range(len(m.shape)):  # small-loop(a rank)
         n *= m.shape[i]
@@ -135,7 +135,7 @@ def _outputs(r: NamedOutputs) -> List[Int]:
     return out^
 
 
-def _run_twice(mut p: Member, m: Model, what: String) raises -> List[Int]:
+def _run_twice(mut p: Member, m: ImportedModel, what: String) raises -> List[Int]:
     var a = _run(p, m)
     var b = _run(p, m)
     require(same_byte_lists(fields_bytes(a), fields_bytes(b)), what + ": a second run gave other bytes")
@@ -145,7 +145,7 @@ def _run_twice(mut p: Member, m: Model, what: String) raises -> List[Int]:
 # ---- the eight fixtures (tools/oracle/onnx_fixture.py FIXTURES)
 
 
-def _linear_ln_linear(d: String, external: Bool) raises -> Model:
+def _linear_ln_linear(d: String, external: Bool) raises -> ImportedModel:
     var inits = List[OnnxTensor]()
     inits.append(fx_weight(String("w1"), _l(5, 6), 1, 0.5))
     inits.append(fx_weight(String("b1"), _l(5), 2, 0.5))
@@ -166,10 +166,10 @@ def _linear_ln_linear(d: String, external: Bool) raises -> Model:
     var outs = List[List[UInt8]]()
     outs.append(value_info(String("y"), ONNX_F32, _l(-1, 3)))
     var file = String("linear_ln_linear_ext.onnx") if external else String("linear_ln_linear.onnx")
-    return Model(write_model(d, file, nodes, inits^, ins, outs, 17), String("x"), ONNX_F32, _l(BATCH, 6), _l(BATCH * 3))
+    return ImportedModel(write_model(d, file, nodes, inits^, ins, outs, 17), String("x"), ONNX_F32, _l(BATCH, 6), _l(BATCH * 3))
 
 
-def _conv_pool_gemm(d: String) raises -> Model:
+def _conv_pool_gemm(d: String) raises -> ImportedModel:
     var inits = List[OnnxTensor]()
     inits.append(fx_weight(String("conv_w"), _l(4, 3, 3, 3), 11, 0.5))
     inits.append(fx_weight(String("conv_b"), _l(4), 12, 0.5))
@@ -188,11 +188,11 @@ def _conv_pool_gemm(d: String) raises -> Model:
     ins.append(value_info(String("x"), ONNX_F32, _l(-1, 3, 8, 8)))
     var outs = List[List[UInt8]]()
     outs.append(value_info(String("y"), ONNX_F32, _l(-1, 10)))
-    return Model(write_model(d, String("conv_pool_gemm.onnx"), nodes, inits^, ins, outs, 17), String("x"), ONNX_F32,
+    return ImportedModel(write_model(d, String("conv_pool_gemm.onnx"), nodes, inits^, ins, outs, 17), String("x"), ONNX_F32,
                  _l(BATCH, 3, 8, 8), _l(BATCH * 10))
 
 
-def _attention(d: String) raises -> Model:
+def _attention(d: String) raises -> ImportedModel:
     var t = 5
     var dm = 8
     var heads = 2
@@ -233,11 +233,11 @@ def _attention(d: String) raises -> Model:
     ins.append(value_info(String("x"), ONNX_F32, _l(-1, t, dm)))
     var outs = List[List[UInt8]]()
     outs.append(value_info(String("y"), ONNX_F32, _l(-1, t, dm)))
-    return Model(write_model(d, String("attention_causal.onnx"), nodes, inits^, ins, outs, 17), String("x"), ONNX_F32,
+    return ImportedModel(write_model(d, String("attention_causal.onnx"), nodes, inits^, ins, outs, 17), String("x"), ONNX_F32,
                  _l(BATCH, t, dm), _l(BATCH * t * dm))
 
 
-def _batchnorm_relu(d: String) raises -> Model:
+def _batchnorm_relu(d: String) raises -> ImportedModel:
     var var_values = fx_values(4, 34, 1.0)
     for i in range(4):  # small-loop(channels)
         var_values[i] = abs(var_values[i]) + Float32(0.5)
@@ -254,11 +254,11 @@ def _batchnorm_relu(d: String) raises -> Model:
     ins.append(value_info(String("x"), ONNX_F32, _l(-1, 4, 5, 5)))
     var outs = List[List[UInt8]]()
     outs.append(value_info(String("y"), ONNX_F32, _l(-1, 4, 5, 5)))
-    return Model(write_model(d, String("batchnorm_relu.onnx"), nodes, inits^, ins, outs, 17), String("x"), ONNX_F32,
+    return ImportedModel(write_model(d, String("batchnorm_relu.onnx"), nodes, inits^, ins, outs, 17), String("x"), ONNX_F32,
                  _l(BATCH, 4, 5, 5), _l(BATCH * 100))
 
 
-def _shape_fold(d: String) raises -> Model:
+def _shape_fold(d: String) raises -> ImportedModel:
     var inits = List[OnnxTensor]()
     inits.append(t_i64(String("zero"), List[Int](), _l(0)))
     var minus = t_i64(String("minus_one"), _l(1), _l(-1))
@@ -278,11 +278,11 @@ def _shape_fold(d: String) raises -> Model:
     ins.append(value_info(String("x"), ONNX_F32, _l(-1, 2, 3)))
     var outs = List[List[UInt8]]()
     outs.append(value_info(String("y"), ONNX_F32, _l(-1, 6)))
-    return Model(write_model(d, String("shape_fold.onnx"), nodes, inits^, ins, outs, 17), String("x"), ONNX_F32,
+    return ImportedModel(write_model(d, String("shape_fold.onnx"), nodes, inits^, ins, outs, 17), String("x"), ONNX_F32,
                  _l(BATCH, 2, 3), _l(BATCH * 6))
 
 
-def _padded_maxpool(d: String) raises -> Model:
+def _padded_maxpool(d: String) raises -> ImportedModel:
     var nodes = List[List[UInt8]]()
     nodes.append(node(String("MaxPool"), _s("x"), _s("p"), String("pool"),
                       attrs3(a_ints(String("kernel_shape"), _l(3, 3)), a_ints(String("strides"), _l(2, 2)),
@@ -292,11 +292,11 @@ def _padded_maxpool(d: String) raises -> Model:
     ins.append(value_info(String("x"), ONNX_F32, _l(-1, 3, 7, 7)))
     var outs = List[List[UInt8]]()
     outs.append(value_info(String("y"), ONNX_F32, _l(-1, 3, 4, 4)))
-    return Model(write_model(d, String("padded_maxpool.onnx"), nodes, List[OnnxTensor](), ins, outs, 17), String("x"),
+    return ImportedModel(write_model(d, String("padded_maxpool.onnx"), nodes, List[OnnxTensor](), ins, outs, 17), String("x"),
                  ONNX_F32, _l(BATCH, 3, 7, 7), _l(BATCH * 48))
 
 
-def _embedding_linear(d: String) raises -> Model:
+def _embedding_linear(d: String) raises -> ImportedModel:
     var inits = List[OnnxTensor]()
     inits.append(fx_weight(String("table"), _l(11, 6), 61, 0.5))
     inits.append(fx_weight(String("proj"), _l(6, 3), 62, 0.5))
@@ -309,11 +309,11 @@ def _embedding_linear(d: String) raises -> Model:
     ins.append(value_info(String("ids"), ONNX_I64, _l(-1, 4)))
     var outs = List[List[UInt8]]()
     outs.append(value_info(String("y"), ONNX_F32, _l(-1, 4, 3)))
-    return Model(write_model(d, String("embedding_linear.onnx"), nodes, inits^, ins, outs, 17), String("ids"), ONNX_I64,
+    return ImportedModel(write_model(d, String("embedding_linear.onnx"), nodes, inits^, ins, outs, 17), String("ids"), ONNX_I64,
                  _l(BATCH, 4), _l(BATCH * 12))
 
 
-def _fixture(which: Int, d: String) raises -> Model:
+def _fixture(which: Int, d: String) raises -> ImportedModel:
     if which == 0:
         return _linear_ln_linear(d, False)
     elif which == 1:
@@ -356,7 +356,7 @@ def _n(op: String, ins: List[String], outs: List[String], name: String, var attr
     return node(op, ins, outs, name, attrs^)
 
 
-def _ops_sweep(d: String, mut count: Int) raises -> Model:
+def _ops_sweep(d: String, mut count: Int) raises -> ImportedModel:
     var inits = List[OnnxTensor]()
     inits.append(fx_weight(String("gw"), _l(4, 6), 71, 0.5))
     inits.append(fx_weight(String("gb"), _l(4), 72, 0.5))
@@ -435,11 +435,11 @@ def _ops_sweep(d: String, mut count: Int) raises -> Model:
     count = len(names)
     var ins = List[List[UInt8]]()
     ins.append(value_info(String("x"), ONNX_F32, _l(-1, 6)))
-    return Model(write_model(d, String("ops_sweep.onnx"), nodes, inits^, ins, outs, 20), String("x"), ONNX_F32,
+    return ImportedModel(write_model(d, String("ops_sweep.onnx"), nodes, inits^, ins, outs, 20), String("x"), ONNX_F32,
                  _l(BATCH, 6), List[Int]())
 
 
-def _norms_sweep(d: String, mut count: Int) raises -> Model:
+def _norms_sweep(d: String, mut count: Int) raises -> ImportedModel:
     var inits = List[OnnxTensor]()
     inits.append(fx_weight(String("in_s"), _l(4), 81, 0.5))
     inits.append(fx_weight(String("in_b"), _l(4), 82, 0.5))
@@ -476,11 +476,11 @@ def _norms_sweep(d: String, mut count: Int) raises -> Model:
     count = len(names)
     var ins = List[List[UInt8]]()
     ins.append(value_info(String("x"), ONNX_F32, _l(-1, 4, 6)))
-    return Model(write_model(d, String("norms_sweep.onnx"), nodes, inits^, ins, outs, 23), String("x"), ONNX_F32,
+    return ImportedModel(write_model(d, String("norms_sweep.onnx"), nodes, inits^, ins, outs, 23), String("x"), ONNX_F32,
                  _l(BATCH, 4, 6), List[Int]())
 
 
-def _consts_sweep(d: String, mut count: Int) raises -> Model:
+def _consts_sweep(d: String, mut count: Int) raises -> ImportedModel:
     var b16: List[Float32] = [1.0, -0.5, 0.25, 2.0, -1.0]
     var h16: List[Float32] = [0.5, -1.0, 2.0, 0.25, 1.5]
     var d64: List[Float64] = [0.1, 0.2, 0.3, 0.4, 0.5]
@@ -519,14 +519,14 @@ def _consts_sweep(d: String, mut count: Int) raises -> Model:
     count = len(names)
     var ins = List[List[UInt8]]()
     ins.append(value_info(String("x"), ONNX_F32, _l(-1, 5, 5)))
-    return Model(write_model(d, String("consts_sweep.onnx"), nodes, inits^, ins, outs, 17), String("x"), ONNX_F32,
+    return ImportedModel(write_model(d, String("consts_sweep.onnx"), nodes, inits^, ins, outs, 17), String("x"), ONNX_F32,
                  _l(BATCH, 5, 5), List[Int]())
 
 
 def _sweeps(d: String) raises:
     for which in range(3):  # small-loop(the three sweeps)
         var count = 0
-        var m: Model
+        var m: ImportedModel
         if which == 0:
             m = _ops_sweep(d, count)
         elif which == 1:
