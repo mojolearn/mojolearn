@@ -873,6 +873,80 @@ def _cw_dict_list_refused(value: SchemaValue) -> String:
     return String("")
 
 
+def _param_takes_dict(p: SchemaParam) -> Bool:
+    """Lane core12: the param reads a DICT value (its DICT reading, a union form that accepts one, or a DICT kind text
+    that refuses nothing). One compare or a scan of a union's few forms; only for a TREE given with a DICT root."""
+    if p.reads == SCHEMA_DICT:
+        return True
+    if p.reads == SCHEMA_UNION:
+        for i in range(len(p.forms)):  # small-loop(the forms of one union parameter)
+            if p.forms[i].accept == SCHEMA_ACCEPT_DICT:
+                return True
+        return False
+    return len(p.kind_texts) > SCHEMA_VALUE_DICT and p.kind_texts[SCHEMA_VALUE_DICT].byte_length() == 0
+
+
+def _tree_dict(value: SchemaValue, name: String, mut dst: SchemaValue) -> String:
+    """Lane core12 (last-g2 FOR core 7; was Julia `_pack_dict!`'s two refusals, R `.ml_values`' "named list of single
+    numbers", MATLAB's "struct of single numbers"): a TREE whose root is ONE dict node of flat entries (a key node, then
+    a value node) as the DICT value the readers take: text keys with number (or text) values, or numeric keys with
+    number values (`keys` empty, `numbers` the keys then the values). "" when read into `dst`; else the refusal: keys
+    of more than one kind, or a value that is no number (and no text under text keys). Once per such value, over its
+    entries."""
+    var n_nodes = len(value.exact) // 2
+    var count = Int(value.exact[0]) >> 8 if n_nodes > 0 else 0
+    var text_keys = 0
+    var number_keys = 0
+    var keys = List[String]()
+    var key_numbers = List[Float64]()
+    var values = List[Float64]()
+    var texts = List[String]()
+    var any_text_value = False
+    for k in range(count):  # small-loop(the dict's entries, once per such value)
+        var kj = 1 + 2 * k
+        var vj = kj + 1
+        if vj >= n_nodes:
+            return "ValueError: " + name + ": a dict parameter's nodes end inside an entry"
+        var key_kind = Int(value.exact[2 * kj]) & 255
+        if key_kind == SCHEMA_VALUE_TEXT:
+            text_keys += 1
+            keys.append(value.texts[kj].copy() if kj < len(value.texts) else String(""))
+        elif key_kind == SCHEMA_VALUE_INT:
+            number_keys += 1
+            key_numbers.append(Float64(value.exact[2 * kj + 1]))
+        elif key_kind == SCHEMA_VALUE_FLOAT:
+            number_keys += 1
+            key_numbers.append(value.numbers[kj] if kj < len(value.numbers) else 0.0)
+        else:
+            return "ValueError: " + name + ": a dict parameter's keys are all strings or all numbers"
+        if text_keys > 0 and number_keys > 0:
+            return "ValueError: " + name + ": a dict parameter's keys are all strings or all numbers"
+        var val_kind = Int(value.exact[2 * vj]) & 255
+        if val_kind == SCHEMA_VALUE_INT:
+            values.append(Float64(value.exact[2 * vj + 1]))
+            texts.append(String(""))
+        elif val_kind == SCHEMA_VALUE_FLOAT:
+            values.append(value.numbers[vj] if vj < len(value.numbers) else 0.0)
+            texts.append(String(""))
+        elif val_kind == SCHEMA_VALUE_TEXT and key_kind == SCHEMA_VALUE_TEXT:
+            values.append(0.0)  # (a text value: its item in `texts`, as the C DICT's "\x1e" form carries it)
+            texts.append(value.texts[vj].copy() if vj < len(value.texts) else String(""))
+            any_text_value = True
+        else:
+            return "ValueError: " + name + ": a dict parameter maps keys to numbers"
+    var numbers = List[Float64](capacity=2 * count)
+    if text_keys == 0 and count > 0:
+        for k in range(count):  # small-loop(the numeric keys)
+            numbers.append(key_numbers[k])
+    for k in range(count):  # small-loop(the values)
+        numbers.append(values[k])
+    dst = SchemaValue(SCHEMA_VALUE_DICT, numbers^, 0, keys^)
+    if any_text_value:
+        dst.texts = texts^
+    dst.text = value.text.copy()  # {repr} keeps the value the caller gave
+    return String("")
+
+
 def _tree_numbers(value: SchemaValue) -> _Read:
     """Lane core10 (core-audit mechanism 5): a TREE list / tuple whose every item is an int or a float (never a bool,
     a str, None or a nested list) as the NUMBERS value of its items (ok), else not ok (the caller refuses in the
@@ -1076,6 +1150,17 @@ def _kind_phase(e: SchemaEstimator, j: Int, value_in: SchemaValue, finals: List[
         # C58 (lane wire-core): a path the core opens; Python's os.fspath('') then open('') refuses it
         _ = _refuse(validate, "ValueError: " + p.name + " must be a non-empty path")
         return _Read(False, False, value^)
+    if (value.kind == _VALUE_TREE and len(value.exact) >= 2 and (Int(value.exact[0]) & 255) == _TREE_DICT
+            and p.reads != SCHEMA_HOOK and p.reads != SCHEMA_IGNORED and _param_takes_dict(p)):
+        # lane core12 (last-g2 FOR core 7): a dict given as ONE TREE dict node (any key kind) is the DICT value its
+        # reader takes, its mixed keys or non-number values refused in the core's words (was each adapter's dict
+        # packer). One compare for every other value
+        var as_dict = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+        var dict_refusal = _tree_dict(value, p.name, as_dict)
+        if dict_refusal.byte_length() > 0:
+            _ = _refuse(validate, dict_refusal)
+            return _Read(False, False, value^)
+        value = as_dict^
     if value.kind == _VALUE_TREE and p.item_text.byte_length() > 0:
         # lane core10 (core-audit mechanism 5; was python_capi `_numbers_items`): a list / tuple holding a bool or no
         # number reaches the param as a TREE (a list of numbers comes as NUMBERS); refused in the param's item words at
