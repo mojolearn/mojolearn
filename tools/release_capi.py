@@ -636,9 +636,23 @@ class Release:
         ok, reasons = self.ledger()
         if not ok:
             raise Failed("the release ledger blocks publication: " + "; ".join(reasons)[:600])
+        # TESTPYPI BEFORE PYPI (audit cicd-eval, 2026-12-10; restores v0.9.0's testpypi-rehearsal, which ran inside
+        # `--publish pypi` before the first real upload: "everything that can be checked before the real publish is
+        # checked before it", Andrew 2026-11-06). The same bytes (manifest) go to TestPyPI first, once: a TestPyPI
+        # publish of this manifest already recorded (an earlier `--publish testpypi` or an earlier pypi attempt) is
+        # not repeated ("every check runs once per content").
+        manifest = self.state["manifest_sha256"]
+        if target == "pypi" and (self.state.get("testpypi") or {}).get("manifest_sha256") != manifest:
+            tp = self.gh_run("release-provenance.yml", {"publish": "testpypi", "candidate_tag": self.candidate_tag,
+                                                        "manifest_sha256": manifest},
+                             self.rel / "logs" / "publish-testpypi.log")
+            self.state["testpypi"] = {"manifest_sha256": manifest, "run_id": tp}
+            self.save()
         run_id = self.gh_run("release-provenance.yml", {"publish": target, "candidate_tag": self.candidate_tag,
-                                                        "manifest_sha256": self.state["manifest_sha256"]},
+                                                        "manifest_sha256": manifest},
                              self.rel / "logs" / ("publish-%s.log" % target))
+        if target == "testpypi":
+            self.state["testpypi"] = {"manifest_sha256": manifest, "run_id": run_id}
         return "published to %s (run %s)" % (target, run_id)
 
     def step_published(self):
@@ -703,8 +717,14 @@ class Release:
                 print("%-17s %-6s %s" % (s, st.get("status", "owed"), st.get("line", "")))
             return 0
         bad = 0
+        # AUDIT cicd-eval (2026-12-10): publish, published and record are done FOR ONE --publish target. They were done
+        # for any: a `--publish testpypi` run marked them done (published and record as "skipped (not published to
+        # PyPI)"), so the later `--publish pypi` run skipped the PyPI upload, the published check and the evidence set.
+        # Done for PyPI is done for every later run (a rerun without --publish never redoes or overwrites it)
+        by_target = ("publish", "published", "record")
         for s in order:
-            if self.done(s):
+            rec = (self.state["steps"].get(s) or {}).get("publish")
+            if self.done(s) and (s not in by_target or rec == "pypi" or rec == (self.args.publish or None)):
                 print("== %s: done (%s)" % (s, self.state["steps"][s]["line"]))
                 continue
             needs_commit = s not in ("freeze-version", "freeze-changelog", "freeze-commit")
@@ -714,7 +734,10 @@ class Release:
             try:
                 line = getattr(self, "step_" + s.replace("-", "_"))()
                 prev = self.state["steps"].get(s) or {}
-                self.mark(s, "done", line, **{k: v for k, v in prev.items() if k in KEPT})
+                kept = {k: v for k, v in prev.items() if k in KEPT}
+                if s in by_target:
+                    kept["publish"] = self.args.publish or None
+                self.mark(s, "done", line, **kept)
                 print("== %s: done (%s)" % (s, line))
             except Owed as e:
                 prev = self.state["steps"].get(s) or {}
