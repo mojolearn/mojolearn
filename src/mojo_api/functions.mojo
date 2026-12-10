@@ -36,7 +36,7 @@ from capi.mojolearn_core_capi import (
 )
 from mojo_api.capi_pack import (
     c_named, c_text, text_of, capi_check, CKeys, result_has, result_size, result_f64, result_i64, result_text_bytes,
-    result_names, result_notices, result_free, CAPI_DTYPE_TEXT,
+    result_names, notices_into, result_free, CAPI_DTYPE_TEXT, TextBuffer,
 )
 from mojo_api.member import mojo_api_error, text_labels, text_values, named_text
 # the one nested-RESULT reading and the one tree packer
@@ -465,14 +465,13 @@ def _read_meta(id: Int, mut names: List[String], mut kinds: List[Int]) raises:
     capi_check(mojolearn_function_describe(id, at, at + 8, at + 16, 0, 0, 0))
     var n = Int(counts[2])
     for k in range(n):  # small-loop(the function's visible outputs, once per id per process)
-        var words = Array[Int64, 2](fill=Int64(0))  # length, kind
-        var w = Int(words.unsafe_ptr())
-        capi_check(mojolearn_function_output(id, k, 0, 0, w, w + 8, 0, 0))
-        var m = Int(words[0])
-        var buf = List[UInt8](length=m + 1, fill=0)
-        capi_check(mojolearn_function_output(id, k, Int(buf.unsafe_ptr()), m + 1, w, w + 8, 0, 0))
-        names.append(text_of(buf, m))
-        kinds.append(Int(words[1]))
+        var kind = Array[Int64, 1](fill=Int64(0))
+        var t = TextBuffer()
+        capi_check(mojolearn_function_output(id, k, 0, 0, t.length_at(), Int(kind.unsafe_ptr()), 0, 0))
+        t.size()
+        capi_check(mojolearn_function_output(id, k, t.at(), t.cap(), 0, 0, 0, 0))
+        names.append(t.text())
+        kinds.append(Int(kind[0]))
 
 
 def _function_meta(id: Int) raises -> ArcPointer[_OutputsMeta]:
@@ -709,7 +708,7 @@ def function_call_by_key(id: Int, keys: List[String], values: List[SchemaValue],
                         break
         if handle != 0:
             # the call's warnings (mojolearn_result_notice)
-            result_notices(handle, out.notices, out.notice_categories)
+            notices_into(0, 0, handle, out.notices, out.notice_categories)  # (the one warning loop)
     finally:
         result_free(handle)
     _ = len(scalars)

@@ -1907,23 +1907,10 @@ def _mc_get_param(handle: Int, name: String, mut answer: MOut) raises:
 def _mc_framework(r: CaseRecord, fw: Int, keys: List[String], values: List[SchemaValue]) raises -> Member:
     """Version 2 `framework` (mc_make): a state from another framework's model description
     (mojolearn_estimator_new_framework: framework, model, mode, the construct values), owned by a Member (its class the
-    core's answer, mojolearn_estimator_class)."""
-    _ = mojolearn_core_abi_version()  # the C handshake (as Member's constructors)
-    var cn = c_named(keys, values)
-    var framework = c_text(r.text(r.get(fw, "framework")))
-    var model = c_text(r.text(r.get(fw, "model")))
-    var mode = c_text(r.text(r.get(fw, "mode")))
-    var out = Array[Int64, 2](fill=Int64(0))
-    var at = Int(out.unsafe_ptr())
-    capi_check(mojolearn_estimator_new_framework(
-        Int(framework.unsafe_ptr()), Int(model.unsafe_ptr()), Int(mode.unsafe_ptr()), cn.n, cn.keys_at(), cn.kinds_at(),
-        cn.numbers_at(), cn.integers_at(), cn.texts_at(), cn.tuples_at(), cn.handles_at(), at, at + 8))
-    _ = len(framework)
-    _ = len(model)
-    _ = len(mode)
-    _ = len(values)  # read through `cn`'s addresses during the call (AGENTS.md part 6)
-    _ = cn.n
-    return Member(family=Int(out[0]), minted=Int(out[1]))
+    core's answer, mojolearn_estimator_class). Lane thin9-g3: through the Mojo API's public `Member.framework` (the
+    entry call moved there; was laid out here)."""
+    return Member.framework(r.text(r.get(fw, "framework")), r.text(r.get(fw, "model")), r.text(r.get(fw, "mode")),
+                            keys, values)
 
 
 def _mc_take_states(mut c: MCase, r: CaseRecord, o: MOut, node: Int):
