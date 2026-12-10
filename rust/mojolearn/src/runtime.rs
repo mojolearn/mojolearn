@@ -24,7 +24,7 @@
 //!   asked of the state before the fit. No width, dtype or label map here;
 //! - errors: a nonzero return becomes [`Error`] with the core's whole text (`"ValueError: ..."`) and its class word
 //!   as [`ErrorKind`], read on the same thread before any other C call; nothing here panics on a refusal;
-//! - lifetime: [`Estimator`] owns its core state; `Drop` frees it exactly once, [`Estimator::close`] frees it and
+//! - lifetime: [`Estimator`] owns its core state; `Drop` frees it exactly once, [`Estimator::release`] frees it and
 //!   reports the status;
 //! - threads, exactly as capi/mojolearn_core.h "THREADS" states them: the info calls, every schema read and every
 //!   function-description read, construction, free and the RESULT reads take no lock here (the core's own tables
@@ -478,7 +478,7 @@ fn text_size(len: i64, what: &str) -> Result<usize> {
 /// the bytes into a buffer of length + 1 (the NUL dropped); None when `stop()`, read after the first call, ends the
 /// read (a notice past the end, a parameter that is no text). A refusal in the core's words. Once per read (lane
 /// thin9-g1: the copies in core_version, model_format, state_class, result_names, both warning loops, get_param,
-/// function_output, save and save_state merged into this one).
+/// function_output, save_bytes and to_saved_state merged into this one).
 fn answer_bytes(
     what: &str,
     mut call: impl FnMut(*mut c_char, i64, *mut i64) -> i64,
@@ -2255,7 +2255,10 @@ pub(crate) use members;
 /// the runtime's own helpers, named so that no core method or attribute meets them (was: close, vendor_used,
 /// numeric_mode_used, save_state, devices, modes, which Session's close / save_state, CausalLM's vendor_used and
 /// numeric_mode_used, DistributedIVFIndex's devices met). The Rust template fails generation, naming both sides, if a
-/// core name ever meets one of them (rust_template.RUNTIME_HELPERS).
+/// core name ever meets one of them (rust_template.RUNTIME_HELPERS). ONE RULE (lane rust-offered, 2026-12-10): the
+/// generic [`Estimator`] names these helpers the same (`release`, `runtime_vendor`, `runtime_numeric_mode`,
+/// `to_saved_state`, `save_bytes`, `load_bytes`; was `close`, `vendor_used`, `numeric_mode_used`, `save_state`, `save`,
+/// `load`), so a helper has one name in the crate whichever type it is called on.
 macro_rules! estimator_members {
     ($py:literal, [$($dev:literal),*], [$($mode:literal),*]) => {
         /// The fitted digest: 64 lowercase hex digits, the core's rule (refused in words in `fast` mode and before
@@ -2271,12 +2274,12 @@ macro_rules! estimator_members {
 
         /// Python's `numeric_mode_used()`: the numeric mode this model runs in.
         pub fn runtime_numeric_mode(&self) -> Result<Mode> {
-            self.inner.numeric_mode_used()
+            self.inner.runtime_numeric_mode()
         }
 
         /// Python's `vendor_used()`: the vendor of the column this model runs on.
         pub fn runtime_vendor(&self) -> Result<Vendor> {
-            self.inner.vendor_used()
+            self.inner.runtime_vendor()
         }
 
         #[doc = concat!("scikit-learn's `clone`: a new unfitted `", $py, "` with these parameters ([`Estimator::clone_unfitted`]).")]
@@ -2289,9 +2292,9 @@ macro_rules! estimator_members {
             self.inner.warnings()
         }
 
-        /// The fitted state as plain data ([`Estimator::save_state`]).
+        /// The fitted state as plain data ([`Estimator::to_saved_state`]).
         pub fn to_saved_state(&self) -> Result<SavedState> {
-            self.inner.save_state()
+            self.inner.to_saved_state()
         }
 
         #[doc = concat!("A fitted `", $py, "` made again from a state it saved ([`Estimator::restore_state`]); a state of another estimator is refused.")]
@@ -2302,12 +2305,14 @@ macro_rules! estimator_members {
             Ok(Self::from_inner(Estimator::restore_state(saved)?))
         }
 
-        /// The devices its family has kernels for (the manifest's).
+        /// The devices its family has kernels for (the manifest's; the builder's `device` takes one of them); the
+        /// linked library runs one column ([`crate::column`]).
         pub fn kernel_devices() -> &'static [&'static str] {
             &[$($dev),*]
         }
 
-        /// The numeric modes its family has kernels for (the manifest's).
+        /// The numeric modes its family has kernels for (the manifest's; the builder's `numeric_mode` takes one of
+        /// them); the linked library runs one mode ([`crate::column`]).
         pub fn kernel_modes() -> &'static [&'static str] {
             &[$($mode),*]
         }
@@ -2327,9 +2332,9 @@ macro_rules! estimator_members {
             self.inner
         }
 
-        /// Frees the core state now and reports the status ([`Estimator::close`]).
+        /// Frees the core state now and reports the status ([`Estimator::release`]).
         pub fn release(self) -> Result<()> {
-            self.inner.close()
+            self.inner.release()
         }
     };
 }
@@ -2340,9 +2345,9 @@ pub(crate) use estimator_members;
 /// save_bytes / load_bytes, the runtime's helpers, so the core's own `Sequential.load` keeps its name.)
 macro_rules! model_file_members {
     ($py:literal, $c:literal) => {
-        /// The model file's bytes, Python's `save` format ([`Estimator::save`]).
+        /// The model file's bytes, Python's `save` format ([`Estimator::save_bytes`]).
         pub fn save_bytes(&self) -> Result<Vec<u8>> {
-            self.inner.save()
+            self.inner.save_bytes()
         }
 
         /// The model file written to `path` ([`Estimator::save_to`]).
@@ -2350,7 +2355,7 @@ macro_rules! model_file_members {
             self.inner.save_to(path)
         }
 
-        #[doc = concat!("A fitted `", $py, "` from a model file's bytes (a file Python saved included; one of another class is refused in words), on `device` (None: the library's column) ([`Estimator::load`]).")]
+        #[doc = concat!("A fitted `", $py, "` from a model file's bytes (a file Python saved included; one of another class is refused in words), on `device` (None: the library's column) ([`Estimator::load_bytes`]).")]
         pub fn load_bytes(bytes: &[u8], device: Option<Device>) -> Result<Self> {
             Ok(Self::from_inner(Estimator::load_static($c, bytes, device)?))
         }
@@ -3115,7 +3120,7 @@ pub enum ParamValue {
 // themselves included: mojolearn_member_output_form)
 
 /// One core state made by name: an estimator of the schema, fitted in place. Dropping it frees the core state;
-/// [`Estimator::close`] frees it and reports the status. No `Clone` (a state is one object of the core: make another
+/// [`Estimator::release`] frees it and reports the status. No `Clone` (a state is one object of the core: make another
 /// with the same parameters instead).
 ///
 /// `Send`: capi/mojolearn_core.h "THREADS" says "ONE STATE IS USED FROM ONE THREAD AT A TIME" (any one thread, so it
@@ -3129,10 +3134,12 @@ pub struct Estimator {
     family: i64,
     state: i64,
     mask: i64,
-    /// The named values it was made with (and set_params' since): what [`Estimator::save_state`] keeps to make it again.
+    /// The named values it was made with (and set_params' since): what [`Estimator::to_saved_state`] keeps to make it
+    /// again.
     params: Params,
     /// False for a state the core made from data this adapter did not give (a model file, a handle-valued attribute):
-    /// its values are the core's, so [`Estimator::save_state`] (which needs them) refuses; [`Estimator::save`] serves it.
+    /// its values are the core's, so [`Estimator::to_saved_state`] (which needs them) refuses; [`Estimator::save_bytes`]
+    /// serves it.
     params_known: bool,
     /// ABI 11 (decision (q), the LENT rule): values lent to ANOTHER state that this state may read through: the nested
     /// candidates a search was given ([`Estimator::grid`]) and, for a state the core handed out (a handle-valued
@@ -3301,7 +3308,7 @@ impl Estimator {
         Estimator::make(Cow::Owned(c_string(name, "an estimator name")?), params.clone())
     }
 
-    /// A generated builder's construction: its values are moved in (kept for [`Estimator::save_state`]; no copy).
+    /// A generated builder's construction: its values are moved in (kept for [`Estimator::to_saved_state`]; no copy).
     pub(crate) fn make_static(name: &'static CStr, params: Params) -> Result<Estimator> {
         Estimator::make(Cow::Borrowed(name), params)
     }
@@ -3520,8 +3527,9 @@ impl Estimator {
         self.mask & sys::MOJOLEARN_GIL_FREE != 0
     }
 
-    /// Frees the core state now and reports the status (dropping it frees it too, without a status).
-    pub fn close(mut self) -> Result<()> {
+    /// Frees the core state now and reports the status (dropping it frees it too, without a status). (Lane rust-offered:
+    /// was `close`; the generated types' helper is `release`, and a core method may be named `close`: one name.)
+    pub fn release(mut self) -> Result<()> {
         let (family, state) = (self.family, self.state);
         self.state = 0;
         if state == 0 {
@@ -3612,23 +3620,23 @@ impl Estimator {
     }
 
     /// Python's `numeric_mode_used()`: the numeric mode this state runs in.
-    pub fn numeric_mode_used(&self) -> Result<Mode> {
+    pub fn runtime_numeric_mode(&self) -> Result<Mode> {
         self.used().map(|c| c.mode)
     }
 
     /// Python's `vendor_used()`: the vendor of the column this state runs on.
-    pub fn vendor_used(&self) -> Result<Vendor> {
+    pub fn runtime_vendor(&self) -> Result<Vendor> {
         self.used().map(|c| c.vendor)
     }
 
     // ---- model files, clone (ABI 10) -------------------------------------------------------------------------------
 
     /// The MODEL FILE of the fitted state (mojolearn_model_save): the bytes the Python package's `save` writes, so a
-    /// file saved here loads in Python and one saved in Python loads here ([`Estimator::load`]). The core's refusals in
-    /// Python's words (an unfitted state; an estimator with no model format). The sizing call and the copy call are
+    /// file saved here loads in Python and one saved in Python loads here ([`Estimator::load_bytes`]). The core's refusals
+    /// in Python's words (an unfitted state; an estimator with no model format). The sizing call and the copy call are
     /// one operation of the state (header "THREADS": the built file is kept on the state between them), made here under
     /// one hold of its locks.
-    pub fn save(&self) -> Result<Vec<u8>> {
+    pub fn save_bytes(&self) -> Result<Vec<u8>> {
         let (family, state) = (self.family, self.state);
         let _states = lock_states(self.shared.get(), &[]);
         // SAFETY: buf NULL asks the length and keeps the built file for the copy call, then buf is cap writable bytes
@@ -3641,9 +3649,9 @@ impl Estimator {
         Ok(bytes.unwrap_or_default())
     }
 
-    /// [`Estimator::save`] written to `path` (the file is this language's; its content is the core's).
+    /// [`Estimator::save_bytes`] written to `path` (the file is this language's; its content is the core's).
     pub fn save_to(&self, path: impl AsRef<std::path::Path>) -> Result<()> {
-        let bytes = self.save()?;
+        let bytes = self.save_bytes()?;
         let path = path.as_ref();
         std::fs::write(path, bytes)
             .map_err(|e| Error::adapter("OSError", format!("cannot write the model file {}: {e}", path.display())))
@@ -3653,16 +3661,16 @@ impl Estimator {
     /// serves, a file the Python package saved included), on `device` (None: the library's column). ABI 11: the
     /// file's class is read from the core (mojolearn_estimator_class) and a file of another class than `name` is
     /// refused in words ([`Estimator::load_any`] takes the file's own class). The reader's refusals are the core's.
-    pub fn load(name: &str, bytes: &[u8], device: Option<Device>) -> Result<Estimator> {
+    pub fn load_bytes(name: &str, bytes: &[u8], device: Option<Device>) -> Result<Estimator> {
         Estimator::load_named(Cow::Owned(c_string(name, "an estimator name")?), bytes, device)
     }
 
-    /// [`Estimator::load`] from a file.
+    /// [`Estimator::load_bytes`] from a file.
     pub fn load_from(name: &str, path: impl AsRef<std::path::Path>, device: Option<Device>) -> Result<Estimator> {
         let path = path.as_ref();
         let bytes = std::fs::read(path)
             .map_err(|e| Error::adapter("OSError", format!("cannot read the model file {}: {e}", path.display())))?;
-        Estimator::load(name, &bytes, device)
+        Estimator::load_bytes(name, &bytes, device)
     }
 
     /// A generated struct's typed load: its own class name.
@@ -5567,7 +5575,7 @@ impl Estimator {
     /// language's saved-state form), with the label form this estimator answers in. [`Estimator::restore_state`]
     /// brings it back; [`SavedState::to_bytes`] carries it to another process. (Deleted: the export walk, the labels
     /// read and this crate's own "MOJOLEARN-RS-STATE-1" format.)
-    pub fn save_state(&self) -> Result<SavedState> {
+    pub fn to_saved_state(&self) -> Result<SavedState> {
         let (family, state) = (self.family, self.state);
         let blob = answer_bytes(
             "state_save",
@@ -5598,7 +5606,7 @@ impl Estimator {
     }
 }
 
-/// An estimator's state as plain data ([`Estimator::save_state`]): its class name and the core's ONE state blob (ABI
+/// An estimator's state as plain data ([`Estimator::to_saved_state`]): its class name and the core's ONE state blob (ABI
 /// 14, core-state row 15; the labels are the core's, kept in the blob). [`Estimator::restore_state`] brings it back;
 /// [`SavedState::to_bytes`] / [`SavedState::from_bytes`] carry it to another process (the blob is the core's format:
 /// the core refuses another class or another library build in its words).
@@ -5692,8 +5700,8 @@ impl Drop for Estimator {
             let (family, state) = (self.family, self.state);
             self.state = 0;
             // SAFETY: a live handle of `family` owned by this value alone, freed exactly once (cleared above). The
-            // status is not reported from a destructor: close() reports it. No process lock ("CONSTRUCTION and FREE ...
-            // may run on any thread at once"); its use lock, as close() takes it.
+            // status is not reported from a destructor: release() reports it. No process lock ("CONSTRUCTION and FREE
+            // ... may run on any thread at once"); its use lock, as release() takes it.
             let _states = lock_states(self.shared.get(), &[]);
             let _ = unsafe { sys::mojolearn_member_free(family, state) };
         }

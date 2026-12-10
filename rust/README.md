@@ -47,7 +47,7 @@ its table of the generated types (`estimators::registry`, doc-hidden) into the c
   of NUL-ended UTF-8 values, which every fit and score then borrows. A fit on text labels reads `classes_` once;
   a prediction is the class index the core writes, read through it (`TextLabels`: an index lookup, no string built per
   row). Parameter values are owned by the builder (an array parameter is copied once into it, at construction) and
-  moved into the estimator, which keeps them for `save_state`. ABI 11: an array value of a construction or
+  moved into the estimator, which keeps them for `to_saved_state`. ABI 11: an array value of a construction or
   `set_params` is LENT to the core (`MOJOLEARN_VALUE_LENT`, no copy): the estimator keeps it (shared, an `Arc`) for
   its state's life, and a clone shares it.
 - Outputs are one zero-filled `Vec` per call that the core writes in the requested dtype, or the caller's buffer
@@ -72,10 +72,10 @@ its table of the generated types (`estimators::registry`, doc-hidden) into the c
   handed out pays one atomic load per call for it.
 - Text read from the core (a parameter's text, a function output's name) follows the text buffer protocol: ask the
   length (buffer NULL), then read it into length + 1 bytes; no fixed buffer, never a cut text.
-- An `Estimator` owns its state: `Drop` frees it once; `close()` frees it and reports the status. `Send`, never
+- An `Estimator` owns its state: `Drop` frees it once; `release()` frees it and reports the status. `Send`, never
   `Sync`, no `Clone`. A handle given as a nested estimator (`Value::from(&est)`) is checked by the core's state table:
   a freed handle is refused in words.
-- `save_state` exports every fitted block by index (`mojolearn_member_export`) and a classifier's `classes_` as stored
+- `to_saved_state` exports every fitted block by index (`mojolearn_member_export`) and a classifier's `classes_` as stored
   (numbers or TEXT); `restore_state` makes the estimator by name from the kept values, imports every block (the last
   with `MOJOLEARN_IMPORT_DONE`) and hands the classes back (`mojolearn_member_labels_restore`). `SavedState::to_bytes`
   writes a small self-describing format (little-endian words, the machine's byte order recorded for the block bytes);
@@ -87,7 +87,9 @@ its table of the generated types (`estimators::registry`, doc-hidden) into the c
   `training_digest()`, `runtime_numeric_mode()` and `runtime_vendor()` (Python's `numeric_mode_used()` and
   `vendor_used()`), `kernel_devices()` / `kernel_modes()`, `release()` (frees the state now). These runtime members are
   named so that no core method or attribute meets them: a generated method keeps the core's name (Session's `close`,
-  CausalLM's `vendor_used`, Sequential's `load`); a fit output (`fit_transform`) is sized from its own X
+  CausalLM's `vendor_used`, Sequential's `load`); the generic `Estimator` names its helpers the same (`release`,
+  `runtime_vendor`, `runtime_numeric_mode`, `to_saved_state`, `save_bytes`, `load_bytes`: one name per helper in the
+  crate); a fit output (`fit_transform`) is sized from its own X
   (`MOJOLEARN_SIZE_FIT_OUTPUT`). Methods whose outputs are a RESULT (a splitter's `split`, data-sized outputs, the
   names of `get_feature_names_out`) give `Outputs` by field name; a method without X is called with x NULL;
   `__len__` / `__iter__` / `__getitem__` are `len` (with `is_empty`) / `items` / `get` (no `Index` impl: `Index`

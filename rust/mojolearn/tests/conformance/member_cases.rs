@@ -1444,7 +1444,7 @@ fn do_call(c: &mut Case<'_>, call: &Node, op: &str, name: &str, on: &str) -> Opt
             }
             Err(e) => refused(e),
         },
-        "save" => match c.model(on)?.save().and_then(|b| Estimator::model_format(&b).map(|f| (b, f))) {
+        "save" => match c.model(on)?.save_bytes().and_then(|b| Estimator::model_format(&b).map(|f| (b, f))) {
             Ok((bytes, format)) => {
                 s.fields.push(("format".to_owned(), text_field(&format)));
                 s.fields.push(("length".to_owned(), scalar_field(bytes.len() as f64)));

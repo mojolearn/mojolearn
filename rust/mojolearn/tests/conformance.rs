@@ -1206,7 +1206,7 @@ fn text_labels_case(case: &Case, fx: &'static Fixture) -> Result<(), String> {
             other => return Err(format!("score gave {other:?}, expected {hits}")),
         }
     }
-    let bytes = m.save_state().and_then(|s| s.to_bytes()).map_err(|e| format!("save: {e}"))?;
+    let bytes = m.to_saved_state().and_then(|s| s.to_bytes()).map_err(|e| format!("save: {e}"))?;
     let r = SavedState::from_bytes(&bytes).and_then(|s| s.restore()).map_err(|e| format!("restore: {e}"))?;
     match r.call("predict", x, None, &Options::new()).map_err(|e| e.to_string())? {
         Output::Labels(Labels::Text(q)) if q == p => Ok(()),
