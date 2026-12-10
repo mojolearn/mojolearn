@@ -1357,12 +1357,12 @@ def _iterimp_view(state: Int) raises -> MetaStateView:
     return view^
 
 
-def _iterimp_step_plan(state: Int, child: _Head) raises -> MemberPlan:
-    """(lane iterimp-save) The plan step state `child` of the loaded IterativeImputer `state` is made on: the supplied
-    estimator's plan the imputer holds (`seam_meta_iterimp_nested_plan`: refused in words for the built-in ridge), of
-    the family and kind the file names (else refused in words), with the saved NEW words and class count. Once per
-    loaded step."""
-    var p = seam_meta_iterimp_nested_plan(state)
+def _iterimp_step_plan(held: MemberPlan, child: _Head) raises -> MemberPlan:
+    """(lane iterimp-save) The plan step state `child` of a loaded IterativeImputer is made on: `held`, the supplied
+    estimator's plan the imputer holds (`seam_meta_iterimp_nested_plan`, read once per imputer node by the caller:
+    refused in words for the built-in ridge), of the family and kind the file names (else refused in words), with the
+    saved NEW words and class count. Once per loaded step (a plan copy, no seam call)."""
+    var p = held.copy()
     if child.family != p.family or child.kind != p.kind:
         raise Error("ValueError: mojolearn: the model bytes hold an imputation step of member family "
             + String(child.family) + " kind " + String(child.kind) + " where this IterativeImputer's estimator is "
@@ -2056,6 +2056,11 @@ def _load_member(mut r: _Reader, head: _Head, plan: MemberPlan, state: Int, dept
             var handles = List[Int64](capacity=m)
             var plans = List[MemberPlan](capacity=m)
             try:
+                # audit iterimp-save (Care): an IterativeImputer's step plan read ONCE per imputer node through its
+                # seam (a split build's unit call), not once per step (steps = features x rounds)
+                var step_plan = MemberPlan()
+                if iterimp and m > 0:
+                    step_plan = seam_meta_iterimp_nested_plan(state)
                 for u in range(m):  # small-loop(the nested states of one META, in member order)
                     var mark = r.word("a nested state mark")  # version 2 (lane meta-rest)
                     if mark == _MARK_FOREIGN and iterimp:
@@ -2084,7 +2089,7 @@ def _load_member(mut r: _Reader, head: _Head, plan: MemberPlan, state: Int, dept
                         plans.append(MemberPlan())
                     elif iterimp:
                         # lane iterimp-save: a step state on the plan the imputer holds, its saved words and classes
-                        var p = _iterimp_step_plan(state, child)
+                        var p = _iterimp_step_plan(step_plan, child)
                         var made = member_call_of(p)
                         _ = member_call(p.member, MEMBER_OP_NEW, made)
                         handles.append(Int64(made.state))
