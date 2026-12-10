@@ -649,7 +649,15 @@ function mc_make(c::McCase, cls::AbstractString, construct)
     _served(cls) || throw(McSkip("estimator $cls is not offered in Julia (no constructor in estimators_generated.jl)"))
     T = Estimator{Symbol(cls)}
     params = mc_construct(c, construct, String[String(p) for p in Mojolearn._position_params(T)])
-    return McState(T(; params...), String(cls))
+    m = T(; params...)
+    # lane fix-convc-audit (the C runner's rule, src/capi/tests/member_cases_run.h `mc_make`): the state is of the class
+    # the core answers, always (a named constructor's state is the class it constructs: LanguageModel(config) is a
+    # Sequential, whose methods a later call names); the case's name when they agree
+    core = String(Mojolearn._state_class_name(getfield(m, :handle)))
+    core == String(cls) && return McState(m, core)
+    h, family = getfield(m, :handle), getfield(m, :family)
+    setfield!(m, :handle, Int64(0))     # (the state passes to the model of the core's class: freed once, by it)
+    return mc_adopt(h, family)
 end
 
 # version 2 `framework` [mc_make]: the package's `from_framework` (mojolearn_estimator_new_framework: the framework's
@@ -857,6 +865,23 @@ function mc_expect(c::McCase, s, x)
         length(f.shape) == length(want) && all(want[k] < 0 || f.shape[k] == want[k] for k in eachindex(want)) ||
             mc_fail(c, "$what: shape $(f.shape) differs from the expected shape $want")
     end
+    if f.texts !== nothing && (haskey(x, "at") || haskey(x, "count"))
+        # lane fix-convc-audit (the C runner's TEXT rules, src/capi/tests/member_cases_run.h): a TEXT output's values
+        # are its texts, never a numeric view, which a TEXT field does not have: `count` counts them, `at` selects them
+        # for `text` (WaveletPacket.get_level's paths, woe_binning's dtype)
+        haskey(x, "count") && length(f.texts) != x["count"] &&
+            mc_fail(c, "$what: $(length(f.texts)) elements, expected $(x["count"])")
+        if haskey(x, "at")
+            for k in x["at"]
+                if !(0 <= k < length(f.texts))
+                    mc_fail(c, "$what: value $k is outside its text")
+                elseif haskey(x, "text") && f.texts[k + 1] != mc_text(x["text"])
+                    mc_fail(c, "$what[$k]: text\n  got:  $(f.texts[k + 1])\n  want: $(mc_text(x["text"]))")
+                end
+            end
+            return nothing
+        end
+    end
     if haskey(x, "text")
         want = mc_text(x["text"])  # (version 2 `case_dir_expect`)
         (f.texts === nothing || isempty(f.texts) || f.texts[1] != want) &&
@@ -945,7 +970,7 @@ function mc_expect(c::McCase, s, x)
         i = findfirst(e -> !isnan(e), v)
         i === nothing || mc_fail(c, "$what[$(i - 1)] = $(v[i]) is not NaN")
     end
-    haskey(x, "count") && n != x["count"] && mc_fail(c, "$what: $n elements, expected $(x["count"])")
+    f.texts === nothing && haskey(x, "count") && n != x["count"] && mc_fail(c, "$what: $n elements, expected $(x["count"])")
     if get(x, "distinct", false) === true
         pairs_ = [(i, j) for i in 1:n for j in i+1:n]
         k = findfirst(ij -> v[ij[1]] == v[ij[2]], pairs_)
