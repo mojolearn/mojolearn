@@ -872,6 +872,125 @@
        {"method": "fit", "classes": 0, "arrays": [{"key": "X", "dtype": "F32", "shape": [12, 3, 1], "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}, {"key": "y", "dtype": "F32", "rows": 12, "cols": 0, "data": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]}, {"key": "sample_weight", "dtype": "F32", "rows": 12, "cols": 0, "data": [1, 2, 1, 2, 1, 2, 1, 2, 1, 2, 1, 2]}]},
        {"method": "hidden_sequence", "arrays": [{"key": "X", "dtype": "F32", "shape": [12, 3, 1], "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}],
         "expect": [{"of": "hidden", "shape": [12, 3, -1]}, {"of": "hidden", "at": [0], "finite": true}]}
+     ]},
+    {"name": "p3nb_equivalent_gaussiannb", "fixture": "capi/tests/smoke_p3nb.h:30-128, :363 (5962180d95) p3nb_equivalent: GaussianNB() fitted once on the 12 category-coded rows (p3nb_rows, written out) with int64 labels 10, 20, 30 (MOJOLEARN_CLASSES_LABELS), and a second state by two partial_fit batches (rows 0-5 with classes=[10, 20, 30], a vector ARRAY keyword; rows 6-11 without): class_count_ equal word for word, theta_ within 1e-5 (1 + |fit's|) (another summation order); classes_ of the partial state int64 [10, 20, 30]; its predict answers classes (version 2 array_value input keyword)",
+     "calls": [
+       {"make": {"estimator": "GaussianNB"}, "as": "$whole"},
+       {"method": "fit", "on": "$whole", "classes": -1, "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [0, 0, 0, 1, 2, 0, 0, 1, 0, 1, 0, 0, 0, 2, 1, 1, 1, 1, 0, 0, 1, 1, 2, 1, 2, 1, 2, 0, 0, 2, 1, 2, 2, 2, 1, 2]}, {"key": "y", "dtype": "I64", "rows": 12, "cols": 0, "data": [10, 20, 30, 10, 20, 30, 10, 20, 30, 10, 20, 30]}]},
+       {"make": {"estimator": "GaussianNB"}, "as": "$parts"},
+       {"method": "partial_fit", "on": "$parts", "classes": -1, "values": [{"key": "classes", "kind": "array", "tuple": [10.0, 20.0, 30.0]}], "arrays": [{"key": "X", "dtype": "F32", "rows": 6, "cols": 3, "data": [0, 0, 0, 1, 2, 0, 0, 1, 0, 1, 0, 0, 0, 2, 1, 1, 1, 1]}, {"key": "y", "dtype": "I64", "rows": 6, "cols": 0, "data": [10, 20, 30, 10, 20, 30]}]},
+       {"method": "partial_fit", "on": "$parts", "classes": -1, "arrays": [{"key": "X", "dtype": "F32", "rows": 6, "cols": 3, "data": [0, 0, 1, 1, 2, 1, 2, 1, 2, 0, 0, 2, 1, 2, 2, 2, 1, 2]}, {"key": "y", "dtype": "I64", "rows": 6, "cols": 0, "data": [10, 20, 30, 10, 20, 30]}]},
+       {"attribute": "class_count_", "on": "$whole", "as": "$cw"},
+       {"attribute": "class_count_", "on": "$parts", "expect": [{"count": 3, "same_as": "$cw.class_count_"}]},
+       {"attribute": "theta_", "on": "$whole", "as": "$tw"},
+       {"attribute": "theta_", "on": "$parts", "expect": [{"same_as": "$tw.theta_", "tolerance": 1e-5, "rtol": 1e-5}]},
+       {"attribute": "classes_", "on": "$parts", "expect": [{"dtype": "I64", "values": [10, 20, 30]}]},
+       {"method": "predict", "on": "$parts", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [0, 0, 0, 1, 2, 0, 0, 1, 0, 1, 0, 0, 0, 2, 1, 1, 1, 1, 0, 0, 1, 1, 2, 1, 2, 1, 2, 0, 0, 2, 1, 2, 2, 2, 1, 2]}],
+        "expect": [{"in_set": [10, 20, 30]}]}
+     ]},
+    {"name": "p3nb_equivalent_multinomialnb", "fixture": "capi/tests/smoke_p3nb.h:30-128, :364 (5962180d95) p3nb_equivalent: MultinomialNB() fit once against two partial_fit batches (classes=[10, 20, 30] on the first): class_count_ and feature_count_ equal word for word (sums of small whole numbers, exact in float32); classes_ int64 [10, 20, 30]; the partial state's predict equals the fit's (version 2 array_value input keyword)",
+     "calls": [
+       {"make": {"estimator": "MultinomialNB"}, "as": "$whole"},
+       {"method": "fit", "on": "$whole", "classes": -1, "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [0, 0, 0, 1, 2, 0, 0, 1, 0, 1, 0, 0, 0, 2, 1, 1, 1, 1, 0, 0, 1, 1, 2, 1, 2, 1, 2, 0, 0, 2, 1, 2, 2, 2, 1, 2]}, {"key": "y", "dtype": "I64", "rows": 12, "cols": 0, "data": [10, 20, 30, 10, 20, 30, 10, 20, 30, 10, 20, 30]}]},
+       {"make": {"estimator": "MultinomialNB"}, "as": "$parts"},
+       {"method": "partial_fit", "on": "$parts", "classes": -1, "values": [{"key": "classes", "kind": "array", "tuple": [10.0, 20.0, 30.0]}], "arrays": [{"key": "X", "dtype": "F32", "rows": 6, "cols": 3, "data": [0, 0, 0, 1, 2, 0, 0, 1, 0, 1, 0, 0, 0, 2, 1, 1, 1, 1]}, {"key": "y", "dtype": "I64", "rows": 6, "cols": 0, "data": [10, 20, 30, 10, 20, 30]}]},
+       {"method": "partial_fit", "on": "$parts", "classes": -1, "arrays": [{"key": "X", "dtype": "F32", "rows": 6, "cols": 3, "data": [0, 0, 1, 1, 2, 1, 2, 1, 2, 0, 0, 2, 1, 2, 2, 2, 1, 2]}, {"key": "y", "dtype": "I64", "rows": 6, "cols": 0, "data": [10, 20, 30, 10, 20, 30]}]},
+       {"attribute": "class_count_", "on": "$whole", "as": "$cw"},
+       {"attribute": "class_count_", "on": "$parts", "expect": [{"count": 3, "same_as": "$cw.class_count_"}]},
+       {"attribute": "feature_count_", "on": "$whole", "as": "$fw"},
+       {"attribute": "feature_count_", "on": "$parts", "expect": [{"same_as": "$fw.feature_count_"}]},
+       {"attribute": "classes_", "on": "$parts", "expect": [{"dtype": "I64", "values": [10, 20, 30]}]},
+       {"method": "predict", "on": "$whole", "as": "$pw", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [0, 0, 0, 1, 2, 0, 0, 1, 0, 1, 0, 0, 0, 2, 1, 1, 1, 1, 0, 0, 1, 1, 2, 1, 2, 1, 2, 0, 0, 2, 1, 2, 2, 2, 1, 2]}]},
+       {"method": "predict", "on": "$parts", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [0, 0, 0, 1, 2, 0, 0, 1, 0, 1, 0, 0, 0, 2, 1, 1, 1, 1, 0, 0, 1, 1, 2, 1, 2, 1, 2, 0, 0, 2, 1, 2, 2, 2, 1, 2]}],
+        "expect": [{"in_set": [10, 20, 30]}, {"same_as": "$pw"}]}
+     ]},
+    {"name": "p3nb_equivalent_bernoullinb", "fixture": "capi/tests/smoke_p3nb.h:30-128, :365 (5962180d95) p3nb_equivalent: BernoulliNB() fit once against two partial_fit batches (classes=[10, 20, 30] on the first): class_count_ and feature_count_ equal word for word; classes_ int64 [10, 20, 30]; the partial state's predict equals the fit's (version 2 array_value input keyword)",
+     "calls": [
+       {"make": {"estimator": "BernoulliNB"}, "as": "$whole"},
+       {"method": "fit", "on": "$whole", "classes": -1, "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [0, 0, 0, 1, 2, 0, 0, 1, 0, 1, 0, 0, 0, 2, 1, 1, 1, 1, 0, 0, 1, 1, 2, 1, 2, 1, 2, 0, 0, 2, 1, 2, 2, 2, 1, 2]}, {"key": "y", "dtype": "I64", "rows": 12, "cols": 0, "data": [10, 20, 30, 10, 20, 30, 10, 20, 30, 10, 20, 30]}]},
+       {"make": {"estimator": "BernoulliNB"}, "as": "$parts"},
+       {"method": "partial_fit", "on": "$parts", "classes": -1, "values": [{"key": "classes", "kind": "array", "tuple": [10.0, 20.0, 30.0]}], "arrays": [{"key": "X", "dtype": "F32", "rows": 6, "cols": 3, "data": [0, 0, 0, 1, 2, 0, 0, 1, 0, 1, 0, 0, 0, 2, 1, 1, 1, 1]}, {"key": "y", "dtype": "I64", "rows": 6, "cols": 0, "data": [10, 20, 30, 10, 20, 30]}]},
+       {"method": "partial_fit", "on": "$parts", "classes": -1, "arrays": [{"key": "X", "dtype": "F32", "rows": 6, "cols": 3, "data": [0, 0, 1, 1, 2, 1, 2, 1, 2, 0, 0, 2, 1, 2, 2, 2, 1, 2]}, {"key": "y", "dtype": "I64", "rows": 6, "cols": 0, "data": [10, 20, 30, 10, 20, 30]}]},
+       {"attribute": "class_count_", "on": "$whole", "as": "$cw"},
+       {"attribute": "class_count_", "on": "$parts", "expect": [{"count": 3, "same_as": "$cw.class_count_"}]},
+       {"attribute": "feature_count_", "on": "$whole", "as": "$fw"},
+       {"attribute": "feature_count_", "on": "$parts", "expect": [{"same_as": "$fw.feature_count_"}]},
+       {"attribute": "classes_", "on": "$parts", "expect": [{"dtype": "I64", "values": [10, 20, 30]}]},
+       {"method": "predict", "on": "$whole", "as": "$pw", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [0, 0, 0, 1, 2, 0, 0, 1, 0, 1, 0, 0, 0, 2, 1, 1, 1, 1, 0, 0, 1, 1, 2, 1, 2, 1, 2, 0, 0, 2, 1, 2, 2, 2, 1, 2]}]},
+       {"method": "predict", "on": "$parts", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [0, 0, 0, 1, 2, 0, 0, 1, 0, 1, 0, 0, 0, 2, 1, 1, 1, 1, 0, 0, 1, 1, 2, 1, 2, 1, 2, 0, 0, 2, 1, 2, 2, 2, 1, 2]}],
+        "expect": [{"in_set": [10, 20, 30]}, {"same_as": "$pw"}]}
+     ]},
+    {"name": "p3nb_equivalent_complementnb", "fixture": "capi/tests/smoke_p3nb.h:30-128, :366 (5962180d95) p3nb_equivalent: ComplementNB() fit once against two partial_fit batches (classes=[10, 20, 30] on the first): class_count_ and feature_count_ equal word for word; classes_ int64 [10, 20, 30]; the partial state's predict equals the fit's (version 2 array_value input keyword)",
+     "calls": [
+       {"make": {"estimator": "ComplementNB"}, "as": "$whole"},
+       {"method": "fit", "on": "$whole", "classes": -1, "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [0, 0, 0, 1, 2, 0, 0, 1, 0, 1, 0, 0, 0, 2, 1, 1, 1, 1, 0, 0, 1, 1, 2, 1, 2, 1, 2, 0, 0, 2, 1, 2, 2, 2, 1, 2]}, {"key": "y", "dtype": "I64", "rows": 12, "cols": 0, "data": [10, 20, 30, 10, 20, 30, 10, 20, 30, 10, 20, 30]}]},
+       {"make": {"estimator": "ComplementNB"}, "as": "$parts"},
+       {"method": "partial_fit", "on": "$parts", "classes": -1, "values": [{"key": "classes", "kind": "array", "tuple": [10.0, 20.0, 30.0]}], "arrays": [{"key": "X", "dtype": "F32", "rows": 6, "cols": 3, "data": [0, 0, 0, 1, 2, 0, 0, 1, 0, 1, 0, 0, 0, 2, 1, 1, 1, 1]}, {"key": "y", "dtype": "I64", "rows": 6, "cols": 0, "data": [10, 20, 30, 10, 20, 30]}]},
+       {"method": "partial_fit", "on": "$parts", "classes": -1, "arrays": [{"key": "X", "dtype": "F32", "rows": 6, "cols": 3, "data": [0, 0, 1, 1, 2, 1, 2, 1, 2, 0, 0, 2, 1, 2, 2, 2, 1, 2]}, {"key": "y", "dtype": "I64", "rows": 6, "cols": 0, "data": [10, 20, 30, 10, 20, 30]}]},
+       {"attribute": "class_count_", "on": "$whole", "as": "$cw"},
+       {"attribute": "class_count_", "on": "$parts", "expect": [{"count": 3, "same_as": "$cw.class_count_"}]},
+       {"attribute": "feature_count_", "on": "$whole", "as": "$fw"},
+       {"attribute": "feature_count_", "on": "$parts", "expect": [{"same_as": "$fw.feature_count_"}]},
+       {"attribute": "classes_", "on": "$parts", "expect": [{"dtype": "I64", "values": [10, 20, 30]}]},
+       {"method": "predict", "on": "$whole", "as": "$pw", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [0, 0, 0, 1, 2, 0, 0, 1, 0, 1, 0, 0, 0, 2, 1, 1, 1, 1, 0, 0, 1, 1, 2, 1, 2, 1, 2, 0, 0, 2, 1, 2, 2, 2, 1, 2]}]},
+       {"method": "predict", "on": "$parts", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [0, 0, 0, 1, 2, 0, 0, 1, 0, 1, 0, 0, 0, 2, 1, 1, 1, 1, 0, 0, 1, 1, 2, 1, 2, 1, 2, 0, 0, 2, 1, 2, 2, 2, 1, 2]}],
+        "expect": [{"in_set": [10, 20, 30]}, {"same_as": "$pw"}]}
+     ]},
+    {"name": "p3nb_equivalent_categoricalnb", "fixture": "capi/tests/smoke_p3nb.h:30-128, :367 (5962180d95) p3nb_equivalent: CategoricalNB() fit once against two partial_fit batches (classes=[10, 20, 30] on the first; the second batch grows feature 0's categories): class_count_ equal word for word, class_log_prior_ within 1e-5 (1 + |fit's|); classes_ int64 [10, 20, 30]; predict answers classes (the category_count_ items stay in C: list-attribute items) (version 2 array_value input keyword)",
+     "calls": [
+       {"make": {"estimator": "CategoricalNB"}, "as": "$whole"},
+       {"method": "fit", "on": "$whole", "classes": -1, "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [0, 0, 0, 1, 2, 0, 0, 1, 0, 1, 0, 0, 0, 2, 1, 1, 1, 1, 0, 0, 1, 1, 2, 1, 2, 1, 2, 0, 0, 2, 1, 2, 2, 2, 1, 2]}, {"key": "y", "dtype": "I64", "rows": 12, "cols": 0, "data": [10, 20, 30, 10, 20, 30, 10, 20, 30, 10, 20, 30]}]},
+       {"make": {"estimator": "CategoricalNB"}, "as": "$parts"},
+       {"method": "partial_fit", "on": "$parts", "classes": -1, "values": [{"key": "classes", "kind": "array", "tuple": [10.0, 20.0, 30.0]}], "arrays": [{"key": "X", "dtype": "F32", "rows": 6, "cols": 3, "data": [0, 0, 0, 1, 2, 0, 0, 1, 0, 1, 0, 0, 0, 2, 1, 1, 1, 1]}, {"key": "y", "dtype": "I64", "rows": 6, "cols": 0, "data": [10, 20, 30, 10, 20, 30]}]},
+       {"method": "partial_fit", "on": "$parts", "classes": -1, "arrays": [{"key": "X", "dtype": "F32", "rows": 6, "cols": 3, "data": [0, 0, 1, 1, 2, 1, 2, 1, 2, 0, 0, 2, 1, 2, 2, 2, 1, 2]}, {"key": "y", "dtype": "I64", "rows": 6, "cols": 0, "data": [10, 20, 30, 10, 20, 30]}]},
+       {"attribute": "class_count_", "on": "$whole", "as": "$cw"},
+       {"attribute": "class_count_", "on": "$parts", "expect": [{"count": 3, "same_as": "$cw.class_count_"}]},
+       {"attribute": "class_log_prior_", "on": "$whole", "as": "$lw"},
+       {"attribute": "class_log_prior_", "on": "$parts", "expect": [{"same_as": "$lw.class_log_prior_", "tolerance": 1e-5, "rtol": 1e-5}]},
+       {"attribute": "classes_", "on": "$parts", "expect": [{"dtype": "I64", "values": [10, 20, 30]}]},
+       {"method": "predict", "on": "$parts", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [0, 0, 0, 1, 2, 0, 0, 1, 0, 1, 0, 0, 0, 2, 1, 1, 1, 1, 0, 0, 1, 1, 2, 1, 2, 1, 2, 0, 0, 2, 1, 2, 2, 2, 1, 2]}],
+        "expect": [{"in_set": [10, 20, 30]}]}
+     ]},
+    {"name": "p3nb_refusals_classes", "fixture": "capi/tests/smoke_p3nb.h:130-166 (5962180d95) p3nb_refusals: MultinomialNB().partial_fit of rows 0-5 with classes=[10, 20, 30]; then classes=[10, 20] refused (bindings/prep_classify_common_door.mojo:667), labels [10, 20, 40, 30, 50, 40] outside the classes refused naming their repr (:619); a refused batch leaves the state as it was (class_count_ sums to the first batch's 6 rows) (version 2 array_value input keyword, apply sum)",
+     "estimator": "MultinomialNB",
+     "calls": [
+       {"method": "partial_fit", "classes": -1, "values": [{"key": "classes", "kind": "array", "tuple": [10.0, 20.0, 30.0]}], "arrays": [{"key": "X", "dtype": "F32", "rows": 6, "cols": 3, "data": [0, 0, 0, 1, 2, 0, 0, 1, 0, 1, 0, 0, 0, 2, 1, 1, 1, 1]}, {"key": "y", "dtype": "I64", "rows": 6, "cols": 0, "data": [10, 20, 30, 10, 20, 30]}]},
+       {"method": "partial_fit", "classes": -1, "values": [{"key": "classes", "kind": "array", "tuple": [10.0, 20.0]}], "arrays": [{"key": "X", "dtype": "F32", "rows": 6, "cols": 3, "data": [0, 0, 0, 1, 2, 0, 0, 1, 0, 1, 0, 0, 0, 2, 1, 1, 1, 1]}, {"key": "y", "dtype": "I64", "rows": 6, "cols": 0, "data": [10, 20, 30, 10, 20, 30]}],
+        "refusal": {"text": "mojolearn: `classes=[10, 20]` is not the same as on last call to partial_fit, was: [10, 20, 30]"}},
+       {"method": "partial_fit", "classes": -1, "arrays": [{"key": "X", "dtype": "F32", "rows": 6, "cols": 3, "data": [0, 0, 0, 1, 2, 0, 0, 1, 0, 1, 0, 0, 0, 2, 1, 1, 1, 1]}, {"key": "y", "dtype": "I64", "rows": 6, "cols": 0, "data": [10, 20, 40, 30, 50, 40]}],
+        "refusal": {"text": "mojolearn: The target label(s) ['40', '50'] in y do not exist in the initial classes [10, 20, 30]"}},
+       {"attribute": "class_count_", "expect": [{"count": 3}, {"apply": "sum", "values": [6]}]}
+     ]},
+    {"name": "p3nb_text_classes", "fixture": "capi/tests/smoke_p3nb.h:168-204 (5962180d95) p3nb_text_classes: BernoulliNB().partial_fit of the 12 rows on TEXT labels (egg / ham alternating) with classes as one TEXT value 'spam\\x1fham\\x1fegg': classes_ = sorted(classes) by code point, the TEXT egg, ham, spam (13 bytes, one never seen in y); class_count_ [6, 6, 0] (version 2 input keyword)",
+     "estimator": "BernoulliNB",
+     "calls": [
+       {"method": "partial_fit", "classes": -1, "values": [{"key": "classes", "kind": "str", "text": "spam\u001fham\u001fegg"}], "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [0, 0, 0, 1, 2, 0, 0, 1, 0, 1, 0, 0, 0, 2, 1, 1, 1, 1, 0, 0, 1, 1, 2, 1, 2, 1, 2, 0, 0, 2, 1, 2, 2, 2, 1, 2]}, {"key": "y", "dtype": "TEXT", "shape": [12], "data": ["egg", "ham", "egg", "ham", "egg", "ham", "egg", "ham", "egg", "ham", "egg", "ham"]}]},
+       {"attribute": "classes_", "expect": [{"dtype": "TEXT", "text": "egg", "contains": "egg\nham\nspam\n"}]},
+       {"attribute": "class_count_", "expect": [{"values": [6, 6, 0]}]}
+     ]},
+    {"name": "p3nb_large_classes", "fixture": "capi/tests/smoke_p3nb.h:264-289 (5962180d95) p3nb_large_classes (AUDIT M-NB): MultinomialNB().partial_fit of rows 0-5 with int64 labels 1 and 2**53 + 1 (bits: no decimal carries 9007199254740993 through a float64 reader) and classes=[1.0, 9007199254740992.0] (float64): refused in words naming 2**53 and classes (core/member_partial_classes.mojo _given_view) (version 2 bits, array_value, contains_all)",
+     "estimator": "MultinomialNB",
+     "calls": [
+       {"method": "partial_fit", "classes": -1, "values": [{"key": "classes", "kind": "array", "tuple": [1.0, 9007199254740992.0]}], "arrays": [{"key": "X", "dtype": "F32", "rows": 6, "cols": 3, "data": [0, 0, 0, 1, 2, 0, 0, 1, 0, 1, 0, 0, 0, 2, 1, 1, 1, 1]}, {"key": "y", "dtype": "I64", "shape": [6], "bits": ["0000000000000001", "0020000000000001", "0000000000000001", "0020000000000001", "0000000000000001", "0020000000000001"]}],
+        "refusal": {"contains": ["2**53", "classes"]}}
+     ]},
+    {"name": "p3nb_first_call_refused", "fixture": "capi/tests/smoke_p3nb.h:291-324 (5962180d95) p3nb_first_call_refused (AUDIT M-NB): MultinomialNB().partial_fit of rows 0-5 with labels [10, 20, 40, 30, 10, 20] and classes=[10, 20, 30] is refused (a label outside them), but its classes stand (prep_classify_common_door.mojo:668-669): the next batch without classes= is coded against them (classes_ int64 [10, 20, 30], class_count_ [2, 2, 2]); the same classes repeated on another batch is accepted (version 2 array_value input keyword)",
+     "estimator": "MultinomialNB",
+     "calls": [
+       {"method": "partial_fit", "classes": -1, "values": [{"key": "classes", "kind": "array", "tuple": [10.0, 20.0, 30.0]}], "arrays": [{"key": "X", "dtype": "F32", "rows": 6, "cols": 3, "data": [0, 0, 0, 1, 2, 0, 0, 1, 0, 1, 0, 0, 0, 2, 1, 1, 1, 1]}, {"key": "y", "dtype": "I64", "rows": 6, "cols": 0, "data": [10, 20, 40, 30, 10, 20]}],
+        "refusal": {"text": "mojolearn: The target label(s) ['40'] in y do not exist in the initial classes [10, 20, 30]"}},
+       {"method": "partial_fit", "classes": -1, "arrays": [{"key": "X", "dtype": "F32", "rows": 6, "cols": 3, "data": [0, 0, 0, 1, 2, 0, 0, 1, 0, 1, 0, 0, 0, 2, 1, 1, 1, 1]}, {"key": "y", "dtype": "I64", "rows": 6, "cols": 0, "data": [10, 20, 30, 10, 20, 30]}]},
+       {"attribute": "classes_", "expect": [{"dtype": "I64", "values": [10, 20, 30]}]},
+       {"attribute": "class_count_", "expect": [{"values": [2, 2, 2]}]},
+       {"method": "partial_fit", "classes": -1, "values": [{"key": "classes", "kind": "array", "tuple": [10.0, 20.0, 30.0]}], "arrays": [{"key": "X", "dtype": "F32", "rows": 6, "cols": 3, "data": [0, 0, 1, 1, 2, 1, 2, 1, 2, 0, 0, 2, 1, 2, 2, 2, 1, 2]}, {"key": "y", "dtype": "I64", "rows": 6, "cols": 0, "data": [10, 20, 30, 10, 20, 30]}]}
+     ]},
+    {"name": "p3nb_parity_log_proba", "fixture": "capi/tests/smoke_p3nb.h:326-360 (5962180d95) p3nb_parity_items (AUDIT M-NB): LogisticRegression() fitted on the 12 rows with codes x0 + x1 > 1.5 (written out, int32, 2 classes): predict_log_proba is log(predict_proba) within 1e-9 (1 + |log p|), -inf where p is 0 (linear_model.py:913) (version 2 ref_apply log; its output sizing stays in C: a C interface entry)",
+     "estimator": "LogisticRegression",
+     "calls": [
+       {"method": "fit", "classes": 2, "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [0, 0, 0, 1, 2, 0, 0, 1, 0, 1, 0, 0, 0, 2, 1, 1, 1, 1, 0, 0, 1, 1, 2, 1, 2, 1, 2, 0, 0, 2, 1, 2, 2, 2, 1, 2]}, {"key": "y", "dtype": "I32", "rows": 12, "cols": 0, "data": [0, 1, 0, 0, 1, 1, 0, 1, 1, 0, 1, 1]}]},
+       {"method": "predict_proba", "as": "$p", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [0, 0, 0, 1, 2, 0, 0, 1, 0, 1, 0, 0, 0, 2, 1, 1, 1, 1, 0, 0, 1, 1, 2, 1, 2, 1, 2, 0, 0, 2, 1, 2, 2, 2, 1, 2]}]},
+       {"method": "predict_log_proba", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [0, 0, 0, 1, 2, 0, 0, 1, 0, 1, 0, 0, 0, 2, 1, 1, 1, 1, 0, 0, 1, 1, 2, 1, 2, 1, 2, 0, 0, 2, 1, 2, 2, 2, 1, 2]}],
+        "expect": [{"count": 24, "same_as": "$p", "ref_apply": "log", "tolerance": 1e-9, "rtol": 1e-9}]}
      ]}
   ]
 }
