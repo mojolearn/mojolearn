@@ -620,6 +620,8 @@ PARAM_KEYS = {
     # W2-GEN (V1 validation, seqmc's 31): a text_read param whose unparsable-str text is the door's own words ("<Class>:
     # <p> must be a number"), per param (TEXT_READ_DOOR_PARAMS is the by-name list of before)
     "text_read_door",
+    # lane core12 (last-py N4; manifest only): the default a command gives a required param (`manifest_param`)
+    "command_default",
     # spec C39 (afam1-e2 A4)
     "pack_also",
     # pack modifiers, beside "pack" (spec 0.8)
@@ -6228,6 +6230,10 @@ def manifest_param(p, keyword_only):
         entry["form_of"] = p["form_of"]  # genfix: the Python argument (an array of the method) this keyword is a form of
     if "default_number" in p:
         entry["default_number"] = p["default_number"]
+    if "command_default" in p:
+        # lane core12 (last-py N4): the default a COMMAND gives this required param (the cross-vendor coordinator
+        # command's port 7777), from the schema, so no command template writes the number; the class still requires it
+        entry["command_default"] = p["command_default"]
     if "default_python" in p:
         # parity-nn W-NN6 (lane parity): the default as Python writes it where it is another spelling of the C
         # default (Adafactor eps (None, 1e-3), Tokenizer bos_ids ()): a Python literal the Python template shows
