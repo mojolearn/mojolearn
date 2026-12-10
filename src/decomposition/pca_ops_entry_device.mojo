@@ -23,6 +23,7 @@ from max.gpu.host import DeviceBuffer
 from gemm.gram_splitk import gram_splitk_applies
 from decomposition.estimator import PCA_FAST_POOL, pca_fit_cov_device_x
 from x_prep.store_slot import x_prep_ctx
+from core.device_work_lock import DeviceWorkHold, device_work_entry_root0
 
 comptime _DevF32 = MutPointer[Float32, MutAnyOrigin]
 
@@ -70,6 +71,10 @@ def pca_fit_device_x_run(x_dev: Int, comp_dev: Int, mean_dev: Int, n_rows: Int, 
         raise Error("pca_fit_device_x: null device address")
     if n_rows < 1 or n_features < 1 or n_components < 1:
         raise Error("pca_fit_device_x: n_rows, n_features and n_components must be positive")
+    # THE DEVICE-WORK LOCK (lane pin-rest, core/device_work_lock.mojo DEVICE_WORK_ROOT0): this arm runs on the x_prep
+    # context, fixed at device 0, while `pca_ops_device_v1` holds the caller's plan-root record only: hold device 0's
+    # too (a nested pair). Given back after the synchronize.
+    var hold = DeviceWorkHold(device_work_entry_root0())
     var ctx = x_prep_ctx()
     var big = n_rows * n_features
     var src = DeviceBuffer[DType.float32](ctx, _DevF32(unsafe_from_address=x_dev), big, owning=False)
@@ -104,10 +109,11 @@ def pca_fit_device_x_run(x_dev: Int, comp_dev: Int, mean_dev: Int, n_rows: Int, 
     _ = explained^
     _ = ratio^
     _ = singular^
+    hold.give()
     return n_components
 
 
-from core.device_work_lock import DeviceWorkHold, device_work_entry
+from core.device_work_lock import device_work_entry
 
 
 def pca_ops_device_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,

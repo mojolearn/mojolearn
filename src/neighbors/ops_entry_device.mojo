@@ -37,6 +37,7 @@ from core.identity_trace import IdentityTrace
 from neighbors.neighbors_entry_table import NB_OP_SEARCH_DEVICE
 from neighbors.estimator import knn_search_device_resident
 from x_prep.store_slot import x_prep_ctx
+from core.device_work_lock import DeviceWorkHold, device_work_entry_root0
 # lane radius-est-1: the radius vote / average over the radius search's CSR
 from neighbors.neighbors_entry_table import NB_OP_RADIUS_CLASSIFY
 from neighbors.radius_vote import rn_request_from_words
@@ -87,6 +88,10 @@ def nb_search_device_run(a: MutPointer[Int, MutUntrackedOrigin], p: MutPointer[I
         raise Error("knn_search_device: null device address")
     if ni <= 0 or nq <= 0 or nf <= 0 or k <= 0:
         raise Error("knn_search_device: n_index, n_queries, n_features and k must be positive")
+    # THE DEVICE-WORK LOCK (lane pin-rest, core/device_work_lock.mojo DEVICE_WORK_ROOT0): this operation runs on the
+    # x_prep context, fixed at device 0, while the entry (`neighbors_ops_device_v1`) holds the caller's plan-root
+    # record only: hold device 0's too (a nested pair). Given back after the synchronize.
+    var hold = DeviceWorkHold(device_work_entry_root0())
     var ctx = x_prep_ctx()
     var index = DeviceBuffer[DType.float32](ctx, MutPointer[Float32, MutAnyOrigin](unsafe_from_address=a[0]), ni * nf,
                                             owning=False)
@@ -104,6 +109,7 @@ def nb_search_device_run(a: MutPointer[Int, MutUntrackedOrigin], p: MutPointer[I
     _ = queries^
     _ = dist^
     _ = ids^
+    hold.give()
     return used
 
 
@@ -274,7 +280,7 @@ def nb_ops_device_run(operation: Int, a: MutPointer[Int, MutUntrackedOrigin], p:
     )
 
 
-from core.device_work_lock import DeviceWorkHold, device_work_entry
+from core.device_work_lock import device_work_entry
 
 
 def neighbors_ops_device_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,

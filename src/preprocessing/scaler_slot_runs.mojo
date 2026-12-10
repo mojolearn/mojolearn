@@ -32,6 +32,7 @@ from core.neural_context import process_ctx
 from core.shared_slot import SharedSlot
 from core.fold_x_device import FOLD_X_STORE
 from x_prep.store_slot import x_prep_ctx
+from core.device_work_lock import DeviceWorkHold, device_work_entry_root0
 
 #: x_prep/prep_member_store.mojo `PREP_MEMBER_STORE` (same name, same layout word); keep the two in step.
 # Name V<n> and version made equal (lane fix-slots, 2026-12-06): the layout is unchanged; the lower of the two moved up.
@@ -49,7 +50,11 @@ comptime _PREP_CTX_NAME = (
 
 def scaler_slot_to_xprep(prep_id: Int, words: Int) raises -> Int:
     """A fresh x_prep store slot holding the first `words` words of member store slot `prep_id` (module note);
-    the caller frees it with `scaler_xprep_free` after its program ran."""
+    the caller frees it with `scaler_xprep_free` after its program ran.
+    THE DEVICE-WORK LOCK (lane pin-rest, core/device_work_lock.mojo DEVICE_WORK_ROOT0), here and in the two helpers
+    below: the x_prep context is fixed at device 0 while the SCALER member holds the caller's plan-root record only,
+    so each enqueue on it holds device 0's record too (a nested pair; once per member call, never per element)."""
+    var hold = DeviceWorkHold(device_work_entry_root0())
     var ctx = x_prep_ctx()
     var store = FOLD_X_STORE.get_or_create_ptr()
     var id = store[].create(ctx, words)
@@ -60,18 +65,24 @@ def scaler_slot_to_xprep(prep_id: Int, words: Int) raises -> Int:
     except error:
         store[].free(ctx, id)
         raise error^
+    hold.give()
     return id
 
 
 def scaler_xprep_free(id: Int) raises:
     """Release a slot `scaler_slot_to_xprep` made (waits for the x_prep context: the program that read it)."""
+    var hold = DeviceWorkHold(device_work_entry_root0())
     FOLD_X_STORE.get_or_create_ptr()[].free(x_prep_ctx(), id)
+    hold.give()
 
 
 def scaler_xprep_create(words: Int) raises -> Int:
     """A fresh x_prep store slot of `words` words, written by a program's slot output before any read (lane
     vdf-tail-a); freed with `scaler_xprep_free`."""
-    return FOLD_X_STORE.get_or_create_ptr()[].create(x_prep_ctx(), words)
+    var hold = DeviceWorkHold(device_work_entry_root0())
+    var id = FOLD_X_STORE.get_or_create_ptr()[].create(x_prep_ctx(), words)
+    hold.give()
+    return id
 
 
 def scaler_xprep_to_prep(xp_id: Int, words: Int) raises -> Int:
