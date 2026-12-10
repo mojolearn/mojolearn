@@ -1417,6 +1417,15 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
         # door encodes any y there (bindings/select_public_door.mojo:378 `classical_encode_labels`). Class codes
         # with their count (classes > 0) are kept as they are. Only an estimator with y_by_param pays the test.
         labels = True
+    if (not labels and not partial and call.classes > 0 and call.y.given() and call.y.cols > 1 and named >= 0
+            and e.y_outputs and (call.y.rows != 1 or call.x.rows == 1)):
+        # owed-core audit (item 2): a MULTI-OUTPUT fit on class codes (classes > 0, rows x outputs) of a y_outputs
+        # classifier (k-NN, RandomForest / DecisionTree / ExtraTrees classifiers) was refused by the member ("needs
+        # each output's class count"): one `classes` word cannot carry each output's count. The old package and
+        # scikit-learn fit such a y (each column's unique values its classes): it is encoded per output as labels
+        # (the branch below, `member_labels_encode_columns`), as MultiOutputClassifier already reads several outputs
+        # of codes (ensemble/meta_admit_vote.mojo `meta_vote_renew`). One compare (`classes > 0`) for every other fit
+        labels = True
     var x_held = List[Float32]()
     var y_held = List[Float32]()
     var w_held = List[Float32]()

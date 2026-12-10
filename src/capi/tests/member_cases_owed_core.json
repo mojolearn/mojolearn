@@ -12,6 +12,27 @@
        {"method": "predict", "arrays": [{"key": "X", "dtype": "F32", "rows": 6, "cols": 1, "data": [0, 1, 2, 10, 11, 12]}],
         "expect": [{"values": [10, 1, 10, 2, 10, 3, 20, 1, 20, 2, 20, 3]}]}
      ]},
+    {"name": "classes_per_output_knn_codes",
+     "fixture": "owed-core audit (item 2): the same k-NN fit on CLASS CODES (classes given, int32 y rows x 2): scikit-learn and the old package fit a 2-D integer y, each column's unique values its classes; the member refused it ('needs each output's class count'). The core encodes each output as labels (core/member_host_door.mojo, as MultiOutputClassifier reads several outputs of codes). Output 1 holds codes 0 and 2 only: its classes are [0, 2] (np.unique), not 0 .. 2",
+     "estimator": "KNeighborsClassifier", "construct": [{"param": "n_neighbors", "kind": "int", "value": 1}],
+     "calls": [
+       {"method": "fit", "classes": 3, "arrays": [{"key": "X", "dtype": "F32", "rows": 6, "cols": 1, "data": [0, 1, 2, 10, 11, 12]},
+                                    {"key": "y", "dtype": "I32", "rows": 6, "cols": 2, "data": [0, 0, 0, 2, 0, 0, 1, 2, 1, 0, 1, 2]}]},
+       {"attribute": "classes_", "expect": [{"of": "0", "values": [0, 1]}, {"of": "1", "values": [0, 2]}]},
+       {"attribute": "n_classes_per_output_", "expect": [{"of": "n_classes_per_output_", "values": [2, 2]}]},
+       {"method": "predict", "arrays": [{"key": "X", "dtype": "F32", "rows": 6, "cols": 1, "data": [0, 1, 2, 10, 11, 12]}],
+        "expect": [{"values": [0, 0, 0, 2, 0, 0, 1, 2, 1, 0, 1, 2]}]}
+     ]},
+    {"name": "classes_per_output_tree_codes",
+     "fixture": "owed-core audit (item 2): a DecisionTreeClassifier (the forest family's multi-output member) fit on class codes of two outputs (classes given): served as scikit-learn fits a 2-D integer y; every training row is its own pure leaf (distinct X), so predict answers y",
+     "estimator": "DecisionTreeClassifier", "construct": [{"param": "random_state", "kind": "int", "value": 0}],
+     "calls": [
+       {"method": "fit", "classes": 3, "arrays": [{"key": "X", "dtype": "F32", "rows": 6, "cols": 1, "data": [0, 1, 2, 10, 11, 12]},
+                                    {"key": "y", "dtype": "I32", "rows": 6, "cols": 2, "data": [0, 0, 0, 1, 0, 2, 1, 0, 1, 1, 1, 2]}]},
+       {"attribute": "classes_", "expect": [{"of": "0", "values": [0, 1]}, {"of": "1", "values": [0, 1, 2]}]},
+       {"method": "predict", "arrays": [{"key": "X", "dtype": "F32", "rows": 6, "cols": 1, "data": [0, 1, 2, 10, 11, 12]}],
+        "expect": [{"values": [0, 0, 0, 1, 0, 2, 1, 0, 1, 1, 1, 2]}]}
+     ]},
     {"name": "cholesky_solve_b_no_column",
      "fixture": "the old door's refusal (bindings/linalg_native_door.mojo:551-552, cholesky/cholesky_member.mojo `_solve`): a solve whose B has rows and no column (3 x 0) is refused 'B must have at least one column'; it answered 'a Cholesky member has no operation 8' from the RESULT path's sizing (lane owed-core item 4, fix-conv-ab-AUDIT doubt 1). A = the SPD matrix of fam2e_cholesky_solve_residual",
      "estimator": "Cholesky", "construct": [{"param": "jitter", "kind": "float", "value": 0.0}],
