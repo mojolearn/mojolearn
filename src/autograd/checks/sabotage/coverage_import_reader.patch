@@ -1,6 +1,6 @@
 --- a/autograd/import_reader.mojo	2026-11-22 12:33:47
 +++ b/autograd/import_reader.mojo	2026-11-22 12:34:30
-@@ -1620,12 +1620,48 @@
+@@ -1587,12 +1587,48 @@
          else:
              w.append(0)
              w.append(v.dims[i])
@@ -47,5 +47,5 @@
 +                    for j in range(len(p[].nodes[i].attrs[k].floats)):
 +                        p[].nodes[i].attrs[k].floats[j] = _cov_ulp_f(p[].nodes[i].attrs[k].floats[j])
      var s = _ONNX_GRAPHS.get_or_create_ptr()
+     var hold = RegistryHold(s[].lock.at())
      var h = s[].next_id
-     s[].next_id += 1
