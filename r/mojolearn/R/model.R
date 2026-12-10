@@ -282,9 +282,12 @@ centers <- function(model, ...) UseMethod("centers")
         if (!is.null(dim(v)) && length(dim(v)) != 2L) {
           stop(sprintf("%s: an integer64 parameter is a vector or a matrix", key), call. = FALSE)
         }
-        kinds[i] <- .ml_value_kinds[["integers"]]
+        # (lane thin8-g2: a matrix goes as R holds it, column-major, DESCRIBED by the glue with
+        # MOJOLEARN_VALUE_STRIDED 64; the core converts it once. Deleted: the row-major copy, t().)
+        kinds[i] <- if (is.null(dim(v))) .ml_value_kinds[["integers"]] else
+          bitwOr(as.integer(.ml_value_kinds[["integers"]]), 64L)
         words <- unclass(v)
-        tuples[[i]] <- if (is.null(dim(v))) as.vector(words) else as.vector(t(words))
+        tuples[[i]] <- if (is.null(dim(v))) as.vector(words) else words
         numbers[i] <- if (is.null(dim(v))) 0 else ncol(v)
         bits[i] <- TRUE
         next
@@ -317,8 +320,10 @@ centers <- function(model, ...) UseMethod("centers")
       if (!is.null(dim(v)) && length(dim(v)) != 2L) {
         stop(sprintf("%s: an integer parameter is a vector or a matrix", key), call. = FALSE)
       }
-      kinds[i] <- .ml_value_kinds[["integers"]]
-      tuples[[i]] <- if (is.null(dim(v))) as.vector(v) else as.vector(t(v))
+      # (lane thin8-g2: a matrix as R holds it, DESCRIBED by the glue: MOJOLEARN_VALUE_STRIDED; no t() copy)
+      kinds[i] <- if (is.null(dim(v))) .ml_value_kinds[["integers"]] else
+        bitwOr(as.integer(.ml_value_kinds[["integers"]]), 64L)
+      tuples[[i]] <- if (is.null(dim(v))) as.vector(v) else v
       numbers[i] <- if (is.null(dim(v))) 0 else ncol(v)
       next
     }
@@ -336,8 +341,11 @@ centers <- function(model, ...) UseMethod("centers")
         stop(sprintf("%s: an array parameter is a matrix or a vector, not of %d dimensions", key, length(dim(v))),
              call. = FALSE)
       }
-      kinds[i] <- .ml_value_kinds[["array"]]
-      tuples[[i]] <- if (is.null(dim(v))) as.double(v) else as.double(t(v))
+      # (lane thin8-g2, mrun-g2's R gap: a MATRIX goes as R holds it, column-major doubles or int32, DESCRIBED by the
+      # glue with MOJOLEARN_VALUE_STRIDED 64; the core converts it once. Deleted: the row-major double copy, t().)
+      kinds[i] <- if (is.null(dim(v))) .ml_value_kinds[["array"]] else
+        bitwOr(as.integer(.ml_value_kinds[["array"]]), 64L)
+      tuples[[i]] <- if (is.null(dim(v))) as.double(v) else v
       numbers[i] <- if (is.null(dim(v))) 0 else ncol(v)
       integers[i] <- length(v)
       next
@@ -2027,8 +2035,8 @@ print.mojolearn_model <- function(x, ...) {
 
 # One array as the glue hands it to the core: its data (doubles, or integers: a logical vector becomes 0 / 1
 # integers), its shape and whether it is column-major. R is column-major: a vector is rank 1, a matrix rank 2 passed
-# as R holds it (MOJOLEARN_LAYOUT_COLUMN_MAJOR: the core reads it once, no copy here); an array of rank above 2 is
-# given ROW-MAJOR (one aperm: the core reads a volume row-major only).
+# as R holds it (MOJOLEARN_LAYOUT_COLUMN_MAJOR: the core reads it once, no copy here); an array of rank above 2 as R
+# holds it too (the glue's one strided descriptor; lane thin8-g2).
 .ml_function_array <- function(a) {
   # lane forms-c (ABI 15): a data frame given as an array (a fit's eval_set X) is THE TABLE X (`.ml_table`; the glue's
   # form "table": rank 2, rows x cols, MOJOLEARN_X_TABLE); the core refuses a table given as any other array in words
@@ -2057,7 +2065,8 @@ print.mojolearn_model <- function(x, ...) {
     }
     if (is.null(d)) return(list(as.vector(a), as.integer(length(a)), FALSE, form))
     if (length(d) == 2L) return(list(as.vector(a), as.integer(d), TRUE, form))
-    return(list(as.vector(aperm(a, rev(seq_along(d)))), as.integer(d), FALSE, form))
+    # (lane thin8-g2: rank above 2 as R holds it, the third word TRUE: the glue describes it; the aperm copy is deleted)
+    return(list(a, as.integer(d), TRUE, form))
   }
   if (is.character(a)) {
     if (!is.null(dim(a)) && length(dim(a)) > 1L) stop("a text array argument is a vector", call. = FALSE)
@@ -2076,8 +2085,9 @@ print.mojolearn_model <- function(x, ...) {
   if (length(d) == 2L) {
     return(list(if (is.integer(a)) as.vector(a) else as.double(a), as.integer(d), TRUE))
   }
-  flat <- aperm(a, rev(seq_along(d)))  # row-major: the last axis varies fastest
-  list(if (is.integer(flat)) as.vector(flat) else as.double(flat), as.integer(d), FALSE)
+  # (lane thin8-g2, mrun-g2's R gap: an array of rank above 2 goes AS R HOLDS IT, column-major, the third word TRUE: the
+  # glue describes it, one strided descriptor, and the core converts it once. Deleted: the row-major aperm copy.)
+  list(if (is.integer(a) || is.double(a)) a else as.double(a), as.integer(d), TRUE)
 }
 
 # An output of rank above 2 comes back row-major with its extents ("ml_row_major_dims"): the R array of those
