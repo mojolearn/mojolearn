@@ -648,10 +648,11 @@ def core_version():
     return _text_answer(_core_version, "core_version")
 
 
-def _text_answer(fn, what, lead=(), tail=()):
-    """THE TEXT ANSWER of an entry of the length-first protocol (capi/mojolearn_core.h: a NULL buffer answers the
-    length, then the bytes are copied): fn(*lead, buffer, capacity, &length, *tail) twice, a refusal raised in the
-    core's words; the UTF-8 text. Once per read. (lane py-thin: one reader for the eight copies of this protocol.)"""
+def _text_answer(fn, what, lead=(), tail=(), decode=True):
+    """THE ANSWER of an entry of the length-first protocol (capi/mojolearn_core.h: a NULL buffer answers the length,
+    then the bytes are copied): fn(*lead, buffer, capacity, &length, *tail) twice, a refusal raised in the core's
+    words; the UTF-8 text, or the bytes as they are (`decode` False: a state blob, a model file). Once per read.
+    (lane py-thin: one reader for the nine copies of this protocol.)"""
     length = c_int64(0)
     rc = fn(*lead, None, 0, byref(length), *tail)
     if rc:
@@ -660,7 +661,7 @@ def _text_answer(fn, what, lead=(), tail=()):
     rc = fn(*lead, ctypes.addressof(buf), length.value + 1, byref(length), *tail)
     if rc:
         _raise(what, rc)
-    return buf.raw[:length.value].decode("utf-8")
+    return buf.raw[:length.value].decode("utf-8") if decode else buf.raw[:length.value]
 
 
 # ---- THREADS (capi/mojolearn_core.h "THREADS"). ctypes releases the GIL around every C call. The core takes the
@@ -4913,17 +4914,8 @@ class _Estimator:
     def state_bytes(self):
         """The estimator's state as the core's one blob (fitted or not): what pickling, copy and deepcopy carry."""
         d = self.__dict__
-        length = c_int64(0)
         with d["_lock"]:  # the two calls are one operation of the state (capi/mojolearn_core.h THREADS)
-            h = self._live()
-            rc = _state_save(d["_family"], h, None, 0, byref(length))
-            if rc:
-                _raise("state_save", rc)
-            buf = ctypes.create_string_buffer(max(length.value, 1))
-            rc = _state_save(d["_family"], h, ctypes.addressof(buf), length.value, byref(length))
-            if rc:
-                _raise("state_save", rc)
-        return buf.raw[:length.value]
+            return _text_answer(_state_save, "state_save", (d["_family"], self._live()), decode=False)
 
     def _attribute_bytes(self, key):
         """(the stored dtype word, rows, cols, bytes) of an attribute, as stored (dst_dtype -1)."""
@@ -5751,9 +5743,7 @@ class _Estimator:
     def _read_present(self, h, key, item, kind, ext, code):
         """One value in its presented form: the bytes copied once into the language's array of that shape (a
         rank-0 scalar a Python number; TEXT values a list of str; U8 booleans a bool array). Layout only."""
-        count = 1
-        for e in ext:
-            count *= e
+        count = math.prod(ext)
         if kind == _W["PRESENT_TEXTS"]:
             rows, cols, dtype = c_int64(), c_int64(), c_int64()
             self._attribute_copy(h, key, item, None, 0, -1, rows, cols, dtype)
@@ -5939,17 +5929,8 @@ class _Estimator:
     def save_bytes(self):
         """The fitted estimator as the bytes of its model file (what `save` writes)."""
         d = self.__dict__
-        length = c_int64(0)
         with d["_lock"]:  # the two calls are one operation of the state (capi/mojolearn_core.h THREADS)
-            h = self._live()
-            rc = _model_save(d["_family"], h, None, 0, byref(length))
-            if rc:
-                _raise("model_save", rc)
-            buf = ctypes.create_string_buffer(max(length.value, 1))
-            rc = _model_save(d["_family"], h, ctypes.addressof(buf), length.value, byref(length))
-            if rc:
-                _raise("model_save", rc)
-        return buf.raw[:length.value]
+            return _text_answer(_model_save, "model_save", (d["_family"], self._live()), decode=False)
 
     def save(self, path):
         """Save the fitted estimator to ``path``: the model file the core writes, which ``load`` (of this class, in
