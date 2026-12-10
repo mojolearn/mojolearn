@@ -155,8 +155,10 @@ RUNTIME_NAMES = {
 #    encoding.BinaryMarshaler, which the *Model implements) take the suffix as in 3. (A generated String or Error
 #    returns (value, error), so it implements neither fmt.Stringer nor error: no word of Go's is met.)
 # (Renamed in runtime.go by this rule: Close -> Release, Save -> ToSavedState, VendorUsed -> RuntimeVendor,
-# NumericModeUsed -> RuntimeNumericMode, Estimators -> AttributeModels, Digest -> FittedDigest.)
-MODEL_HELPERS = {"Release", "FittedDigest", "TrainingDigest", "RuntimeNumericMode", "RuntimeVendor", "Warnings",
+# NumericModeUsed -> RuntimeNumericMode, Estimators -> AttributeModels. Digest stays: CausalLM's digest_, the one core
+# name that would meet it, is a text attribute with no accessor yet; the lane that gives text accessors gets the
+# NameClash and decides.)
+MODEL_HELPERS = {"Release", "Digest", "TrainingDigest", "RuntimeNumericMode", "RuntimeVendor", "Warnings",
                  "Attribute", "AttributeShape", "AttributeDType", "AttributeModels", "WithEstimatorName", "Param",
                  "SetParams", "ToSavedState", "WriteFile", "Clone", "EstimatorName", "base", "bind",
                  "TypedEstimators", "CloneEstimator",
@@ -169,7 +171,7 @@ GO_WORDS = {"Model", "MarshalBinary"}
 # the names rule in the user's words, in the generated estimators file's header
 HEADER_NAMING = [
     "// NAMES: a generated method or accessor keeps the core's name (Pascal of Python's). The model's own methods",
-    "// (Release, ToSavedState, FittedDigest, RuntimeVendor, RuntimeNumericMode, AttributeModels, ...) are named so",
+    "// (Release, ToSavedState, Digest, RuntimeVendor, RuntimeNumericMode, AttributeModels, ...) are named so",
     "// that no core name meets them. Two core names of one type that give one Go name are told apart by the core",
     "// name (Conv2d's forward_tensor, Python's second forward, is ForwardTensor), else the later one takes the suffix",
     "// Method or Attr, as does an attribute named model or model_ (the embedded field Model): ModelAttr."]

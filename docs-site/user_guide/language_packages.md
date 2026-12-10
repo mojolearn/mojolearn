@@ -115,7 +115,7 @@ km, err := mojolearn.NewKMeans(mojolearn.KMeansNClusters(2), mojolearn.KMeansRan
 if err != nil { log.Fatal(err) }
 defer km.Release()
 if err := km.Fit(x); err != nil { log.Fatal(err) }
-digest, _ := km.FittedDigest()
+digest, _ := km.Digest()
 ```
 
 **Julia**

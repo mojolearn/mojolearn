@@ -513,28 +513,29 @@ def test_a_nested_constant_is_an_any_tree():
 def test_two_core_names_are_told_apart_and_a_core_name_keeps_its_name():
     # lane left-rust, audit left-rust (the names rule above go_template.MODEL_HELPERS): Python's `forward` of
     # forward_tensor is its core name, in either manifest order; an accessor beside a method of its name takes "Attr";
-    # a class's own close, save, vendor_used, numeric_mode_used and estimators_ / digest_ keep the core's name (the
-    # runtime's are Release, ToSavedState, RuntimeVendor, RuntimeNumericMode, AttributeModels, FittedDigest)
+    # a class's own close, save, vendor_used, numeric_mode_used and estimators_ keep the core's name (the runtime's
+    # are Release, ToSavedState, RuntimeVendor, RuntimeNumericMode, AttributeModels)
     fwd = method("forward", "PREDICT", "rows")
     tensor = method("forward_tensor", "PREDICT", "rows", python_name="forward")
     own = [method(n, "PREDICT", "rows") for n in ("close", "save", "vendor_used", "numeric_mode_used")]
     ate = {"name": "forward_", "dtype": "F64", "rank": 0, "shape": "[]", "doc": "A number."}
-    digest = {"name": "digest_", "dtype": "F64", "rank": 0, "shape": "[]", "doc": "A number."}
+    ests = {"name": "estimators_", "dtype": "F64", "rank": 0, "shape": "[]", "doc": "A number."}
     for methods in ([method(), fwd, tensor] + own, [method(), tensor, fwd] + own):
-        text = render(manifest([estimator(methods=methods, attributes=[ate, digest])]))[ESTIMATORS]
+        text = render(manifest([estimator(methods=methods, attributes=[ate, ests])]))[ESTIMATORS]
         assert "meets" not in text and "// LEFT" not in text
         assert "func (e *T) Forward(" in text and "func (e *T) ForwardTensor(" in text
         for go in ("Close", "Save", "VendorUsed", "NumericModeUsed"):
             assert "func (e *T) %s(" % go in text, go
-        assert "ForwardAttr()" in text and "func (e *T) Digest()" in text
+        assert "ForwardAttr()" in text and "func (e *T) Estimators()" in text
         assert "// NAMES: a generated method or accessor keeps the core's name" in text
 
 
 def test_a_core_name_meeting_a_runtime_member_fails_generation():
-    # audit left-rust (rule 2): never a silent rename, never a LEFT line: generation fails, naming both sides
+    # audit left-rust (rule 2): never a silent rename, never a LEFT line: generation fails, naming both sides (a
+    # digest_ with an accessor meets the *Model's Digest: CausalLM's, once text attributes have accessors)
     import pytest
     for e in (estimator(methods=[method(), method("release", "PREDICT", "rows")]),
-              estimator(attributes=[{"name": "fitted_digest_", "dtype": "F64", "rank": 0, "shape": "[]",
+              estimator(attributes=[{"name": "digest_", "dtype": "F64", "rank": 0, "shape": "[]",
                                      "doc": "A number."}])):
         with pytest.raises(go_template.NameClash, match="the runtime's own member"):
             render(manifest([e]))

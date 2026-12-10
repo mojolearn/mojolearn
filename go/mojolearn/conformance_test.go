@@ -677,7 +677,7 @@ func TestConformanceColumnDigestDeviceMode(t *testing.T) {
 				if err != nil {
 					t.Fatalf("fit: %v", err)
 				}
-				da, err := a.FittedDigest()
+				da, err := a.Digest()
 				if col.NumericMode == "fast" {
 					// a fast library's model has no digest, in digest_'s words
 					expectRefusal(t, err, "digest_ exists in identical mode only")
@@ -689,7 +689,7 @@ func TestConformanceColumnDigestDeviceMode(t *testing.T) {
 					if err != nil {
 						t.Fatalf("fit: %v", err)
 					}
-					db, err := b.FittedDigest()
+					db, err := b.Digest()
 					if err != nil {
 						t.Fatalf("Digest: %v", err)
 					}

@@ -2219,9 +2219,9 @@ func wrapState(name string, cname *C.char, family, state int64) *Model {
 // NAMES (orchestrator's decision, audit left-rust, 2026-12-10): a generated method or accessor keeps the CORE's name,
 // so the *Model's own helpers are named so that no core name meets them: Release (was Close: Session's close met it),
 // ToSavedState (was Save: SCVI's, Program's save), RuntimeVendor and RuntimeNumericMode (were VendorUsed and
-// NumericModeUsed: CausalLM's own), AttributeModels (was Estimators: the estimators_ attribute), FittedDigest (was
-// Digest: CausalLM's digest_). The Go template fails generation, naming both sides, if a core name ever meets one
-// (go_template.MODEL_MEMBERS).
+// NumericModeUsed: CausalLM's own), AttributeModels (was Estimators: GaussianProcessClassifier's estimators_). The
+// Go template fails generation, naming both sides, if an offered core name ever meets one (go_template.MODEL_HELPERS;
+// CausalLM's digest_ will meet Digest once text attributes have accessors: decide then).
 func (m *Model) Release() error {
 	if m == nil {
 		return nil
@@ -3845,9 +3845,9 @@ func attributeVector[T Number](m *Model, name string) ([]T, error) {
 	return a.Data, nil
 }
 
-// FittedDigest returns the identity digest of the fitted model: 64 lowercase hex digits over its fitted state. In
+// Digest returns the identity digest of the fitted model: 64 lowercase hex digits over its fitted state. In
 // identical mode the same fit gives the same digest on the CPU and on every GPU.
-func (m *Model) FittedDigest() (string, error) {
+func (m *Model) Digest() (string, error) {
 	return m.digestOf("member_digest", func(family, state C.int64_t, buf *C.char, length *C.int64_t) C.int64_t {
 		return C.mojolearn_member_digest(family, state, buf, digestCap, length)
 	})

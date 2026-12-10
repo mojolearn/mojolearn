@@ -82,7 +82,7 @@ func TestCloseTwiceAndAClosedModel(t *testing.T) {
 	expectOwnRefusal(t, s.Fit(x), "RuntimeError", "this StandardScaler has been closed")
 	_, err = s.Transform(x)
 	expectOwnRefusal(t, err, "RuntimeError", "has been closed")
-	_, err = s.FittedDigest()
+	_, err = s.Digest()
 	expectOwnRefusal(t, err, "RuntimeError", "has been closed")
 	_, err = s.Attribute("mean_")
 	expectOwnRefusal(t, err, "RuntimeError", "has been closed")
@@ -398,8 +398,8 @@ func TestSaveAndRestore(t *testing.T) {
 		}
 	}
 	if col.NumericMode == "identical" {
-		da, _ := km.FittedDigest()
-		db, err := back.FittedDigest()
+		da, _ := km.Digest()
+		db, err := back.Digest()
 		if err != nil || da != db {
 			t.Errorf("digests %s and %s (%v)", da, db, err)
 		}

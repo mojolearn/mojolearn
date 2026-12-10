@@ -18,7 +18,7 @@ if err := km.Fit(x); err != nil {
 	log.Fatal(err)
 }
 labels, _ := km.Predict(x) // *mojolearn.Matrix[int32]: the cluster of each row
-digest, _ := km.FittedDigest() // 64 hex digits identifying the fitted model
+digest, _ := km.Digest()   // 64 hex digits identifying the fitted model
 fmt.Println(labels.Data[:5], digest)
 ```
 

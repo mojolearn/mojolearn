@@ -23,11 +23,11 @@
 //	}
 //	labels, err := km.Predict(x)  // a *Matrix[int32]: the cluster of each row
 //	centers, err := km.ClusterCenters()
-//	digest, err := km.FittedDigest() // 64 hex digits identifying the fitted model
+//	digest, err := km.Digest()    // 64 hex digits identifying the fitted model
 //
 // A method of the Python class is a method of the same name in Go (fit_predict is FitPredict); a fitted
 // attribute is a method too (cluster_centers_ is ClusterCenters), and Attribute reads any of them by its Python
-// name. A generated method keeps the core's name: the model's own methods (Release, ToSavedState, FittedDigest,
+// name. A generated method keeps the core's name: the model's own methods (Release, ToSavedState, Digest,
 // RuntimeVendor, RuntimeNumericMode, AttributeModels, ...) are named so that no Python name meets them. Two Python
 // names of one class that give one Go name are told apart by the core name (Conv2d's forward_tensor, Python's second
 // forward, is ForwardTensor), else the later one takes the suffix Method or Attr (DRLearner's ate_ beside its method

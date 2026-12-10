@@ -1828,7 +1828,7 @@ func (c *mcCase) runCall(call caseNode) {
 	case "digest", "training_digest":
 		var d string
 		if op == "digest" {
-			d, err = model.FittedDigest()
+			d, err = model.Digest()
 		} else {
 			d, err = model.TrainingDigest()
 		}
