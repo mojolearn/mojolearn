@@ -257,7 +257,7 @@ def write_file(repo, name, module, functions):
 
 
 def test_several_files_one_module_and_a_path_twice(repo):
-    alpha = dict(good(), name="alpha", entry=dict(good()["entry"], operation=0), python="metrics.alpha")
+    alpha = dict(good(), name="alpha", entry=dict(good()["entry"], operation=0))  # (the schema's `python` key is retired: lane legacy-py)
     write_file(repo, "metrics_a.json", "metrics", [good()])
     write_file(repo, "metrics_b.json", "metrics", [alpha])
     del gen._PROBLEMS[:]
