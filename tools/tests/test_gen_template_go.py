@@ -86,11 +86,12 @@ def test_names_is_op_names_and_no_core_read():
 
 def test_load_only_where_the_model_file_serves_the_class():
     on = render(manifest([estimator(model_file=True, model_format="mojolearn-t-1")]))[ESTIMATORS]
-    assert "func LoadT(data []byte) (*T, error)" in on and "mojolearn-t-1" in on
+    # (mrun-g1, fixed at the merge: the loader is one generic instantiation, `var LoadT = loadOf[T](tInfo)`)
+    assert "var LoadT = loadOf[T](" in on and "mojolearn-t-1" in on
     off = render(manifest([estimator(model_file=False)]))[ESTIMATORS]
-    assert "func LoadT(" not in off
+    assert "LoadT = " not in off and "func LoadT(" not in off
     old = render(manifest([estimator()]))[ESTIMATORS]   # an older manifest: no key, Load as before
-    assert "func LoadT(" in old
+    assert "var LoadT = loadOf[T](" in old
 
 
 def test_every_class_has_its_wrapper_and_the_package_version():
@@ -345,7 +346,8 @@ def test_named_value_is_a_value_kept_as_given():
          "doc": "Classes.", "named_value": True}
     text = render(manifest([estimator(params=[p])]))[ESTIMATORS]
     # lane thin6-g1: a row of the parameter table, sent as the Value given (ParamValue)
-    assert '\t{"classes", ParamValue, "None", "Classes."},' in text
+    # (mrun-g1, fixed at the merge: the table is one line)
+    assert '{"classes", ParamValue, "None", "Classes."}' in text
 
 
 def test_layer3_no_case_file_is_generated_and_functions_are_found_by_path():

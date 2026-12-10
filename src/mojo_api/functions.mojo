@@ -454,7 +454,7 @@ struct _FunctionMeta(Defaultable, Movable):
         self.metas = List[ArcPointer[_OutputsMeta]]()
 
 
-comptime _FUNCTION_META = SharedSlot[_FunctionMeta, "MojolearnMojoApiFunctionMetaV1", 1]
+comptime _FUNCTION_META = SharedSlot[_FunctionMeta, "MojolearnMojoApiFunctionMetaV2", 2]
 
 
 def _read_meta(id: Int, mut names: List[String], mut kinds: List[Int]) raises:
