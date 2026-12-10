@@ -577,12 +577,25 @@ def _import(slot: _Slot, call: _Call) raises:
         if call[].x.rows != slot[].clusters:
             raise Error("ValueError: the fitted centers have " + String(call[].x.rows)
                 + " rows, n_clusters is " + String(slot[].clusters))
+        # fix-py audit (schema kmeans.json cluster_centers_ "assignable"; core/member_schema_run.mojo
+        # `schema_attribute_assign` imports ONE block into a FITTED state, flags 0): an assignment keeps the state fitted
+        # with the new centers, its labels_, inertia and loop words as they were (scikit-learn's attribute assignment
+        # touches nothing else). Everything a query derives from the centers is derived at the query from
+        # `slot.centers`: the GPU image's resident copy is released here and minted again from the new centers at the
+        # next query (`_query` / `_score`: `driver.prepare`), so the next predict / transform / score uses them. A
+        # model load imports into an unfitted state and is unchanged. One Bool read per import
+        var assigned = slot[].fitted and (call[].flags & MEMBER_IMPORT_DONE) == 0
+        if assigned and call[].x.cols != slot[].features:
+            raise Error("ValueError: the assigned centers have " + String(call[].x.cols) + " features, KMeans was "
+                + "fitted with " + String(slot[].features))
         _release_resident(slot, call)
-        slot[].fitted = False
         var count = call[].x.rows * call[].x.cols
         slot[].centers = List[Float32](length=count, fill=0.0)
         unsafe_memcpy(dest=slot[].centers.unsafe_ptr(),
             src=MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=call[].x.data), count=count)
+        if assigned:
+            return
+        slot[].fitted = False
         slot[].features = call[].x.cols
         slot[].labels = List[Int32]()
         slot[].loop = List[Float64]()

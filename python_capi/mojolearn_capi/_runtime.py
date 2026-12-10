@@ -4196,7 +4196,7 @@ class _Attribute:
         return value
 
 
-_ITEM_TYPES ={"int": int, "float": float, "bool": bool, "str": str}
+_ITEM_TYPES = {"int": int, "float": float, "bool": bool, "str": str}
 
 
 # (lane adapters-thin: VALUE_FOLD_PAIRS deleted; explicit folds travel as a TREE)
