@@ -31,7 +31,7 @@
 
 #include "mojolearn.hpp"
 
-static_assert(389399985262624853LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
+static_assert(1088780903118538677LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
               "functions.hpp was generated from another schema than capi/mojolearn_estimators.h: regenerate (python3 tools/ops/gen_adapters.py --lang cpp)");
 
 namespace mojolearn {
@@ -3656,7 +3656,7 @@ struct svd_params {
 };
 
 /// Singular value decomposition as numpy.linalg.svd: U, S (descending), Vh with deterministic signs; compute_uv=False gives S only; hermitian=True goes through eigh.
-/// Python: svd(a, full_matrices=True, compute_uv=True, hermitian=False, *, device=None). Returns the outputs by name: U (data), S (data), Vh (data).
+/// Python: svd(a, full_matrices=True, compute_uv=True, hermitian=False, *, device=None). Returns the outputs by name: U (data, when given), S (data), Vh (data, when given).
 inline Outputs svd(const Input &a, const svd_params &params = svd_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("linalg.svd");  // found once per process
     static const char *const names[] = {"a"};
@@ -8817,7 +8817,7 @@ struct minimize_params {
 };
 
 /// Minimize a built-in objective or a user objective (a saved mojolearn.ops program) from x0 by L-BFGS-B, Nelder-Mead or SLSQP (scipy's minimize).
-/// Python: minimize(fun=None, x0, args_0=None, args_1=None, args_2=None, method='L-BFGS-B', jac=None, bounds=None, tol=None, options=None, *, constraints=None, user_objective=None, user_objective_int_words=None, user_objective_float_words=None, user_objective_parameters=None, numeric_mode=None, device=None). Returns the outputs by name: x (data), jac (data), fun (data), status (data), success (data), message (data), nit (data), nfev (data), digest_ (data), training_digest_ (data).
+/// Python: minimize(fun=None, x0, args_0=None, args_1=None, args_2=None, method='L-BFGS-B', jac=None, bounds=None, tol=None, options=None, *, constraints=None, user_objective=None, user_objective_int_words=None, user_objective_float_words=None, user_objective_parameters=None, numeric_mode=None, device=None). Returns the outputs by name: x (data), jac (data, when given), fun (data), status (data), success (data), message (data), nit (data), nfev (data), digest_ (data), training_digest_ (data).
 inline Outputs minimize(const Input &x0, const Input &args_0 = Input(), const Input &args_1 = Input(), const Input &bounds = Input(), const Input &constraints = Input(), const Input &user_objective_int_words = Input(), const Input &user_objective_float_words = Input(), const Input &user_objective_parameters = Input(), const minimize_params &params = minimize_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("optimize.minimize");  // found once per process
     static const char *const names[] = {"x0", "args_0", "args_1", "bounds", "constraints", "user_objective_int_words", "user_objective_float_words", "user_objective_parameters"};
@@ -11765,7 +11765,7 @@ struct butter_params {
 };
 
 /// Butterworth digital or analog filter design (scipy.signal.butter): b, a | z, p, k | sos.
-/// Python: butter(N, Wn, btype='low', analog=False, output='ba', fs=None, *, device=None). Returns the outputs by name: b (data), a (data), z (data), p (data), k (data), sos (data).
+/// Python: butter(N, Wn, btype='low', analog=False, output='ba', fs=None, *, device=None). Returns the outputs by name: b (data, when given), a (data, when given), z (data, when given), p (data, when given), k (data, when given), sos (data, when given).
 inline Outputs butter(const butter_params &params = butter_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("signal.butter");  // found once per process
     detail::Pack values = params.pack();
@@ -11792,7 +11792,7 @@ struct cheby1_params {
 };
 
 /// Chebyshev type I digital or analog filter design (scipy.signal.cheby1).
-/// Python: cheby1(N, rp, Wn, btype='low', analog=False, output='ba', fs=None, *, device=None). Returns the outputs by name: b (data), a (data), z (data), p (data), k (data), sos (data).
+/// Python: cheby1(N, rp, Wn, btype='low', analog=False, output='ba', fs=None, *, device=None). Returns the outputs by name: b (data, when given), a (data, when given), z (data, when given), p (data, when given), k (data, when given), sos (data, when given).
 inline Outputs cheby1(const cheby1_params &params = cheby1_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("signal.cheby1");  // found once per process
     detail::Pack values = params.pack();
@@ -11819,7 +11819,7 @@ struct cheby2_params {
 };
 
 /// Chebyshev type II digital or analog filter design (scipy.signal.cheby2).
-/// Python: cheby2(N, rs, Wn, btype='low', analog=False, output='ba', fs=None, *, device=None). Returns the outputs by name: b (data), a (data), z (data), p (data), k (data), sos (data).
+/// Python: cheby2(N, rs, Wn, btype='low', analog=False, output='ba', fs=None, *, device=None). Returns the outputs by name: b (data, when given), a (data, when given), z (data, when given), p (data, when given), k (data, when given), sos (data, when given).
 inline Outputs cheby2(const cheby2_params &params = cheby2_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("signal.cheby2");  // found once per process
     detail::Pack values = params.pack();
@@ -12884,7 +12884,7 @@ struct logrank_test_params {
 };
 
 /// Log-rank test of whether two groups have the same survival function (lifelines' statistics.logrank_test).
-/// Python: logrank_test(durations_A, durations_B, event_observed_A=None, event_observed_B=None, t_0=-1, weights_A=None, weights_B=None, weightings=None, p=None, q=None, *, device=None). Returns the outputs by name: test_statistic (data), p_value (data), degrees_of_freedom (data), t_0 (data), n_groups (data), test_name (data), null_distribution (data), weightings (data), p (data), q (data).
+/// Python: logrank_test(durations_A, durations_B, event_observed_A=None, event_observed_B=None, t_0=-1, weights_A=None, weights_B=None, weightings=None, p=None, q=None, *, device=None). Returns the outputs by name: test_statistic (data), p_value (data), degrees_of_freedom (data), t_0 (data), n_groups (data), test_name (data), null_distribution (data), weightings (data), p (data, when given), q (data, when given).
 inline Outputs logrank_test(const Input &durations_A, const Input &durations_B, const Input &event_observed_A = Input(), const Input &event_observed_B = Input(), const Input &weights_A = Input(), const Input &weights_B = Input(), const logrank_test_params &params = logrank_test_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("logrank_test");  // found once per process
     static const char *const names[] = {"durations_A", "durations_B", "event_observed_A", "event_observed_B", "weights_A", "weights_B"};
@@ -12908,7 +12908,7 @@ struct multivariate_logrank_test_params {
 };
 
 /// Log-rank test of whether k groups have the same survival function (lifelines' statistics.multivariate_logrank_test).
-/// Python: multivariate_logrank_test(event_durations, groups, event_observed=None, weights=None, t_0=-1, weightings=None, p=None, q=None, *, device=None). Returns the outputs by name: test_statistic (data), p_value (data), degrees_of_freedom (data), t_0 (data), n_groups (data), test_name (data), null_distribution (data), weightings (data), p (data), q (data).
+/// Python: multivariate_logrank_test(event_durations, groups, event_observed=None, weights=None, t_0=-1, weightings=None, p=None, q=None, *, device=None). Returns the outputs by name: test_statistic (data), p_value (data), degrees_of_freedom (data), t_0 (data), n_groups (data), test_name (data), null_distribution (data), weightings (data), p (data, when given), q (data, when given).
 inline Outputs multivariate_logrank_test(const Input &event_durations, const Input &groups, const Input &event_observed = Input(), const Input &weights = Input(), const multivariate_logrank_test_params &params = multivariate_logrank_test_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("multivariate_logrank_test");  // found once per process
     static const char *const names[] = {"event_durations", "groups", "event_observed", "weights"};
