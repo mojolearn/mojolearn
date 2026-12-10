@@ -51,7 +51,6 @@ the tsa store (tsa/tsa_store.mojo) is a core DeviceStore, the contexts are used 
 
 Cost (AGENTS.md "Care"): the option words are read once per call; nothing per row beyond the body's.
 """
-from std.sys.info import size_of
 from core.member_abi import (
     MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I64,
     MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_PARTIAL_FIT, MEMBER_OP_PREDICT,
@@ -63,7 +62,7 @@ from core.member_abi import (
 )
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
-from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
+from core.member_store import MemberStore
 from tsa.auto_arima_search import (
     AutoArimaSearch, AUTOARIMA_ORDER_WIDTH, AUTOARIMA_SEARCH_MAXITER, AUTOARIMA_FIT_MAXITER,
     autoarima_arima_member, autoarima_default_options, autoarima_options, autoarima_search_run, autoarima_fit_run,
@@ -120,8 +119,7 @@ struct AutoArimaSlot(Copyable, Movable, Defaultable):
     """One state: the committed search, the chosen models' ARIMA states (one per model, 0 none) and the fit flags
     (`fitted`: every model fitted since the last search; `ever_fitted`: the public door's fitted mark, kept across a
     later search as Python keeps `_mojolearn_fitted`)."""
-    var generation: Int
-    var live: Bool
+    # the store's words (generation, live) are the cell's (core/member_store.mojo, lane store-rollout 2026-12-10)
     var words: List[Float64]
     var searched: Bool
     var fitted: Bool
@@ -138,8 +136,6 @@ struct AutoArimaSlot(Copyable, Movable, Defaultable):
     var io_fitted: List[Float64]
 
     def __init__(out self):
-        self.generation = 0
-        self.live = False
         self.words = List[Float64]()
         self.searched = False
         self.fitted = False
@@ -153,106 +149,39 @@ struct AutoArimaSlot(Copyable, Movable, Defaultable):
         self.io_fitted = List[Float64]()
 
 
-struct AutoArimaStore(Defaultable, Movable):
-    var synchronization: List[Int64]
-    var chunks: List[List[AutoArimaSlot]]
-    var free: List[Int]
-    var count: Int
-
-    def __init__(out self):
-        # Side-effect-free even when the process slot's initializers race.
-        self.synchronization = List[Int64](length=2, fill=0)
-        self.chunks = List[List[AutoArimaSlot]]()
-        self.free = List[Int]()
-        self.count = 0
-
-
+# THE STORE (lane store-rollout, 2026-12-10): core/member_store.mojo, the process this file carried as AutoArimaStore
+# / _slot_address / _lookup / the store half of _mint and of _free (same lock, same handle words, same refusals; FREE
+# returns the model states first, then the state's lists are freed after the unlock). V4: the store became
+# MemberStoreTable[AutoArimaSlot] (generation / live moved from the slot to the store's cell); name and version moved
+# together.
 # V1 (lane P3-N-AUTOARIMA): the first layout (THE RULE, core/shared_slot.mojo: a layout change bumps the name and
 # version). V2 (rt4r2-walk): model_words. V3 (lane doors-data P8): io_groups, io_fitted.
-comptime _STORE = SharedSlot[AutoArimaStore, "MojolearnAutoArimaMemberStoreV3", 3]
+comptime _STORE = MemberStore[AutoArimaSlot, "MojolearnAutoArimaMemberStoreV4", 4, "AutoARIMA", _CHUNK, _INDEX_SPAN]
 
 comptime _SlotP = MutPointer[AutoArimaSlot, MutUntrackedOrigin]
 comptime _CallP = MutPointer[MemberCall, MutUntrackedOrigin]
 
 
-def _slot_address(index: Int) raises -> Int:
-    # Under the store's lock; a chunk never grows, so the address stays valid.
-    var store = _STORE.get_or_create_ptr()
-    return Int(store[].chunks[index // _CHUNK].unsafe_ptr()) + (index % _CHUNK) * size_of[AutoArimaSlot]()
-
-
-def _drop(slot: _SlotP):
-    """Every committed result of the state (the model states are the caller's to free first)."""
-    slot[].searched = False
-    slot[].fitted = False
-    slot[].ever_fitted = False
-    slot[].search = AutoArimaSearch()
-    slot[].handles = List[Int]()
-    slot[].models = List[Int64]()
-    slot[].scalars = List[Float64]()
-
-
 def _mint(var words: List[Float64]) raises -> Int:
-    var store = _STORE.get_or_create_ptr()
-    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
-    shared_slot_lock(lock)
-    try:
-        var index = -1
-        if len(store[].free) > 0:
-            index = store[].free.pop()
-        else:
-            if store[].count >= _INDEX_SPAN - 1:
-                raise Error("RuntimeError: mojolearn: too many live AutoARIMA member states")
-            if store[].count == len(store[].chunks) * _CHUNK:
-                store[].chunks.append(List[AutoArimaSlot](length=_CHUNK, fill=AutoArimaSlot()))
-            index = store[].count
-            store[].count += 1
-        var slot = _SlotP(unsafe_from_address=_slot_address(index))
-        slot[].generation += 1
-        slot[].live = True
-        _drop(slot)
-        slot[].words = words^
-        return slot[].generation * _INDEX_SPAN + index + 1
-    finally:
-        shared_slot_unlock(lock)
-
-
-def _lookup(handle: Int) raises -> Int:
-    """The slot address of a live handle; a stale or foreign handle is refused, never read."""
-    var store = _STORE.get_or_create_ptr()
-    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
-    shared_slot_lock(lock)
-    try:
-        var index = handle % _INDEX_SPAN - 1
-        if handle <= 0 or index < 0 or index >= store[].count:
-            raise Error("NotFittedError: this member state was released or never created")
-        var address = _slot_address(index)
-        var slot = _SlotP(unsafe_from_address=address)
-        if not slot[].live or slot[].generation != handle // _INDEX_SPAN:
-            raise Error("NotFittedError: this member state was released or never created")
-        return address
-    finally:
-        shared_slot_unlock(lock)
+    """A new state holding the parameter words (built here, outside the store's lock; a default state is what `_drop`
+    leaves)."""
+    var state = AutoArimaSlot()
+    state.words = words^
+    return _STORE.mint(state^)
 
 
 def _free(handle: Int, call: _CallP) raises:
-    """FREE: the model states returned through the state's route (outside the store's lock), then the slot released
-    under the lock."""
-    var slot = _SlotP(unsafe_from_address=_lookup(handle))
+    """FREE: the model states returned through the state's route (outside the store's lock), then the state comes back
+    from the store and its lists are freed after the unlock. A store refusal of the release itself (only a concurrent
+    FREE that took the state between the two calls) is skipped silently, as the old live / generation test skipped
+    it."""
+    var slot = _SlotP(unsafe_from_address=_STORE.lookup(handle))
     autoarima_free_models(call[].route, autoarima_arima_member(), slot[].handles)
     slot[].handles = List[Int]()
-    var store = _STORE.get_or_create_ptr()
-    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
-    shared_slot_lock(lock)
     try:
-        var index = handle % _INDEX_SPAN - 1
-        if slot[].live and slot[].generation == handle // _INDEX_SPAN:
-            slot[].live = False
-            slot[].words = List[Float64]()
-            _drop(slot)
-            store[].free.append(index)
-    finally:
-        shared_slot_unlock(lock)
+        _ = _STORE.release(handle)
+    except:
+        pass
 
 
 # ---------------------------------------------------------------- readings
@@ -871,7 +800,7 @@ def _autoarima_member(operation: Int, address: Int) raises -> Int:
         _free(call[].state, call)
         call[].state = 0
         return 0
-    var slot = _SlotP(unsafe_from_address=_lookup(call[].state))
+    var slot = _SlotP(unsafe_from_address=_STORE.lookup(call[].state))
     if operation == MEMBER_OP_PARTIAL_FIT:
         _search(slot, call)
     elif operation == MEMBER_OP_FIT:
