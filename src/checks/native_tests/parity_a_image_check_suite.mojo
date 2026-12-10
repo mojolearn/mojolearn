@@ -1,0 +1,160 @@
+# SPDX-License-Identifier: Apache-2.0
+"""The image resampling functions at the public boundary (lane checks-a, 2026-12-09; suite module, no `main`:
+checks/native_tests/parity_a_public_check.mojo runs it). From the old test test_image_resample (python_capi/tests/
+test_parity_image.py, archive/python-tests-disaster-20261209) rows the parity audit marked MISSING at the API (the
+kernels' coefficients and values are checks/native_tests/image_resample.mojo's). Calls: image.zoom, image.rescale,
+image.resize, image.spline_filter, image.spline_filter1d, image.resample_to_spacing (core/schema/functions/
+image.json) through mojo_api/functions.mojo; every answer is the output "out", float32.
+
+    0  shapes: zoom of a (4, 6) array by 2 is (8, 12) (round(n * zoom) per axis); rescale of (8, 6) by 0.5 is (4, 3)
+    1  skimage's integer scaling: resize of a uint8 image of 255 answers 1.0 (img_as_float), with
+       preserve_range=True 255; order 0 keeps the input's values (only values present in the input come out)
+    2  Pillow's integer code 2 is 'bilinear': convention='pil', resample=2 and resample='bilinear' give the same bits
+    3  spline_filter and spline_filter1d of order 1 are the identity (the order-1 B-spline coefficients are the
+       samples)
+    4  resample_to_spacing with new_spacing equal to current_spacing returns the volume unchanged (shape and values)
+"""
+from checks.native_tests.testsuite_cases import check_cases_serial, require
+from checks.native_tests.parity_a_public import one_key, one_value, call
+from mojo_api.member import named_text, named_int, named_bool, named_float, named_numbers
+from mojo_api.functions import FunctionArray, FunctionOutputs
+from core.member_schema_types import SchemaValue
+
+comptime PARITY_IMAGE_CASES = 5
+
+
+def _ramp(rows: Int, cols: Int) -> List[Float32]:
+    var x = List[Float32](length=rows * cols, fill=0.0)
+    for i in range(rows * cols):  # small-loop(fixture pixels)
+        x[i] = Float32((i * 5) % 7) / Float32(7)
+    return x^
+
+
+def _one(key: String, var a: FunctionArray) -> Tuple[List[String], List[FunctionArray]]:
+    var keys: List[String] = [key]
+    var arrays = List[FunctionArray]()
+    arrays.append(a^)
+    return (keys^, arrays^)
+
+
+def _shape(outs: FunctionOutputs) raises -> Tuple[Int, Int]:
+    var k = outs.index("out")
+    require(k >= 0, "no output 'out'")
+    return (outs.rows[k], outs.cols[k])
+
+
+def _shapes() raises:
+    var z = _one(String("input"), FunctionArray.f32(_ramp(4, 6), 4, 6))
+    var zoomed = call(String("image.zoom"), one_key("zoom"), one_value(named_float(2.0)), z[0], z[1])
+    var s = _shape(zoomed)
+    require(s[0] == 8 and s[1] == 12 and len(zoomed.get("out")) == 96, "zoom of (4, 6) by 2 is not (8, 12)")
+    var r = _one(String("image"), FunctionArray.f32(_ramp(8, 6), 8, 6))
+    var rescaled = call(String("image.rescale"), one_key("scale"), one_value(named_float(0.5)), r[0], r[1])
+    var t = _shape(rescaled)
+    require(t[0] == 4 and t[1] == 3, "rescale of (8, 6) by 0.5 is not (4, 3)")
+
+
+def _u8_image() raises -> FunctionArray:
+    var px = List[UInt8](length=16, fill=UInt8(255))
+    return FunctionArray.u8(px^, 4, 4)
+
+
+def _integer_scaling() raises:
+    var size: List[Float64] = [2.0, 2.0]
+    var a = _one(String("image"), _u8_image())
+    var plain = call(String("image.resize"), one_key("output_shape"), one_value(named_numbers(size)), a[0], a[1])
+    var v = plain.get("out")
+    require(len(v) == 4, "resize to (2, 2) does not answer 4 values")
+    for i in range(4):  # small-loop(output pixels)
+        require(v[i] == 1.0, "a uint8 255 does not resize to 1.0 (img_as_float)")
+    var keys: List[String] = ["output_shape", "preserve_range"]
+    var values = List[SchemaValue]()
+    values.append(named_numbers(size))
+    values.append(named_bool(True))
+    var b = _one(String("image"), _u8_image())
+    var kept = call(String("image.resize"), keys, values, b[0], b[1]).get("out")
+    for i in range(4):  # small-loop(output pixels)
+        require(kept[i] == 255.0, "preserve_range=True does not keep 255")
+    var mixed = List[Float32](length=16, fill=0.0)
+    for i in range(16):  # small-loop(fixture pixels)
+        mixed[i] = Float32(i % 3)
+    var keys0: List[String] = ["output_shape", "order", "preserve_range"]
+    var values0 = List[SchemaValue]()
+    var bigger: List[Float64] = [7.0, 5.0]
+    values0.append(named_numbers(bigger))
+    values0.append(named_int(0))
+    values0.append(named_bool(True))
+    var c = _one(String("image"), FunctionArray.f32(mixed^, 4, 4))
+    var nearest = call(String("image.resize"), keys0, values0, c[0], c[1]).get("out")
+    for i in range(len(nearest)):  # small-loop(output pixels)
+        var w = nearest[i]
+        require(w == 0.0 or w == 1.0 or w == 2.0, "order 0 made a value that is not in the input: " + String(w))
+
+
+def _pil_code() raises:
+    var size: List[Float64] = [3.0, 5.0]
+    var keys: List[String] = ["output_shape", "convention", "resample"]
+    var by_code = List[SchemaValue]()
+    by_code.append(named_numbers(size))
+    by_code.append(named_text("pil"))
+    by_code.append(named_int(2))
+    var by_name = List[SchemaValue]()
+    by_name.append(named_numbers(size))
+    by_name.append(named_text("pil"))
+    by_name.append(named_text("bilinear"))
+    var a = _one(String("image"), FunctionArray.f32(_ramp(6, 8), 6, 8))
+    var b = _one(String("image"), FunctionArray.f32(_ramp(6, 8), 6, 8))
+    var x = call(String("image.resize"), keys, by_code, a[0], a[1]).get("out")
+    var y = call(String("image.resize"), keys, by_name, b[0], b[1]).get("out")
+    require(len(x) == 15 and len(x) == len(y), "resize to (3, 5) does not answer 15 values")
+    for i in range(len(x)):  # small-loop(output pixels)
+        require(x[i] == y[i], "Pillow code 2 is not 'bilinear' at pixel " + String(i))
+
+
+def _spline_identity() raises:
+    var x = _ramp(5, 6)
+    var a = _one(String("input"), FunctionArray.f32(x.copy(), 5, 6))
+    var two = call(String("image.spline_filter"), one_key("order"), one_value(named_int(1)), a[0], a[1]).get("out")
+    var b = _one(String("input"), FunctionArray.f32(x.copy(), 5, 6))
+    var one = call(String("image.spline_filter1d"), one_key("order"), one_value(named_int(1)), b[0], b[1]).get("out")
+    require(len(two) == 30 and len(one) == 30, "spline_filter does not keep the input's shape")
+    for i in range(30):  # small-loop(fixture values)
+        require(two[i] == Float64(x[i]), "spline_filter order 1 is not the identity at " + String(i))
+        require(one[i] == Float64(x[i]), "spline_filter1d order 1 is not the identity at " + String(i))
+
+
+def _spacing_identity() raises:
+    var n = 3 * 4 * 5
+    var v = List[Float32](length=n, fill=0.0)
+    for i in range(n):  # small-loop(fixture voxels)
+        v[i] = Float32((i * 11) % 13)
+    var vol = FunctionArray.f32(v.copy(), n, 0)
+    var shape: List[Int] = [3, 4, 5]
+    vol = vol^.with_shape(shape)
+    var a = _one(String("data"), vol^)
+    var spacing: List[Float64] = [1.0, 2.0, 2.0]
+    var keys: List[String] = ["current_spacing", "new_spacing"]
+    var values = List[SchemaValue]()
+    values.append(named_numbers(spacing))
+    values.append(named_numbers(spacing))
+    var res = call(String("image.resample_to_spacing"), keys, values, a[0], a[1]).get("out")
+    require(len(res) == n, "an identity spacing changed the volume's size")
+    for i in range(n):  # small-loop(fixture voxels)
+        require(abs(res[i] - Float64(v[i])) <= 1e-5, "an identity spacing changed voxel " + String(i))
+
+
+def image_case(unit: Int) raises:
+    if unit == 0:
+        _shapes()
+    elif unit == 1:
+        _integer_scaling()
+    elif unit == 2:
+        _pil_code()
+    elif unit == 3:
+        _spline_identity()
+    else:
+        _spacing_identity()
+
+
+def run_checks() raises:
+    check_cases_serial("parity_a image", PARITY_IMAGE_CASES, image_case)

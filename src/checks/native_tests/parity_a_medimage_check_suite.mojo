@@ -1,0 +1,425 @@
+# SPDX-License-Identifier: Apache-2.0
+"""adapters.medimage at the public boundary (lane checks-a run 4, 2026-12-09; suite module, no `main`:
+checks/native_tests/parity_a_public_check.mojo runs it). Old test: python_capi/tests/test_parity_medimage.py on
+origin/archive/python-tests-disaster-20261209. The functions are called by name (core/schema/functions/medimage.json,
+module adapters.medimage); the NIfTI and DICOM inputs are written byte by byte here (the forms of
+checks/native_tests/medimage_formats_check.mojo, with this check's shapes, dtypes and rescale), into a scratch
+directory the check removes. Expected arrays are the written values in another axis order or the old literals.
+
+    0  oR426 read_image(slice_axis=0) of the int16 volume arange(24).reshape(2, 3, 4) is (2, 1, 3, 4) = the volume;
+       slice_axis=1 is (3, 1, 2, 4) = transpose(1, 0, 2); 3 and -4 refused naming slice_axis, and so are 1.0, True
+       and '2'
+    1  oR427 a 4-D NIfTI (2, 3, 4, 2) reads as (4, 2, 2, 3) = transpose(2, 3, 0, 1) (the last axis the channels)
+    2  oR428 read_mask(slice_axis=0) of a uint8 label volume keeps its integer labels (2, 2, 2), not a float dtype
+    3  oR430 a DICOM slice [[0, 1], [2, 3]] with RescaleSlope 2 and RescaleIntercept -10 reads as [[-10, -8], [-6, -4]]
+    4  oR431 the files of two series read together are refused naming "more than one series"
+    5  oR433 a fitted UNet(1, 2, 8, depth=1, base_channels=4)'s predict_labels are int32 (2, 8, 8), each a channel whose
+       logit no other channel exceeds; predict_labels of a dense model is refused naming "segmentation model"
+    6  oR434 read_pairs(images, masks, classes=2) gives X (8, 1, 2, 3) and float32 one-hot masks (8, 2, 2, 3) whose
+       first four are the labels' slices one-hot; one pair alone is the first half; one mask for two images and a
+       mask of other slices are refused ("one mask per image", "slices of shape")
+oR429 (a mask written back lines up with its image) and oR432 (a DICOM mask is written as a derived series) are
+already held by checks/native_tests/medimage_formats_check.mojo `test_nifti_mask_write_gzip` (the written labels keep
+the image's voxel shape and affine and read back) and `test_dicom_series_read_write` (DERIVED\\SECONDARY, the series
+description, the source image referenced, the labels read back), through the bodies the public writers call
+(formats/formats_entry.mojo `_write_nifti` / `_write_dicom`). The public writers' `like` is a RESULT handle the Mojo
+API's function call releases (mojo_api/functions.mojo :573-575), so this suite does not hold one.
+"""
+from checks.native_tests.testsuite_cases import check_cases_serial, require
+from checks.native_tests.parity_a_public import (
+    has, expect_words, one_key, one_value, made, call, call_refusal, pseudo, same_f64, NdArg, nd_f32, admit_flags,
+    ints2, ints4,
+)
+from checks.native_tests.parity_a_files import scratch_dir, drop_dir, write_bytes
+from mojo_api.member import Member, named_int, named_float, named_bool, named_text, named_texts, f32_matrix
+from mojo_api.functions import FunctionArray, FunctionOutputs
+from core.member_abi import MemberMatrix, MEMBER_F32, MEMBER_I32, MEMBER_OP_TRANSFORM, MEMBER_OP_PREDICT
+from core.member_labels import MEMBER_CLASSES_GIVEN
+from core.member_schema_types import SchemaValue
+from formats.formats_io import mi_put_u16, mi_put_u32, mi_put_f32, mi_append_u16, mi_append_u32, mi_text_bytes, mi_gzip
+from formats.formats_nifti import NII_INT16, NII_UINT8
+
+comptime PARITY_MEDIMAGE_CASES = 7
+
+
+# ---- NIfTI files
+
+
+def _nifti(dims: List[Int], datatype: Int, values: List[Int], gz: Bool) raises -> List[UInt8]:
+    """A NIfTI-1 single file: `dims` (3 or 4 axes), int16 or uint8 voxels `values` in the file's order (the first axis
+    fastest), zooms (0.5, 0.75, 2) and the sform diag(0.5, 0.75, 2) (the old AFFINE), no scaling."""
+    var h = List[UInt8](length=352, fill=UInt8(0))
+    mi_put_u32(h, 0, 348, False)
+    mi_put_u16(h, 40, len(dims), False)
+    for k in range(7):  # small-loop(dim[1..7])
+        mi_put_u16(h, 42 + 2 * k, dims[k] if k < len(dims) else 1, False)
+    mi_put_u16(h, 70, datatype, False)
+    mi_put_u16(h, 72, 16 if datatype == NII_INT16 else 8, False)
+    mi_put_f32(h, 76, 1.0, False)
+    mi_put_f32(h, 80, 0.5, False)
+    mi_put_f32(h, 84, 0.75, False)
+    mi_put_f32(h, 88, 2.0, False)
+    mi_put_f32(h, 108, 352.0, False)
+    mi_put_u16(h, 254, 1, False)
+    var srow: List[Float64] = [0.5, 0.0, 0.0, 0.0, 0.0, 0.75, 0.0, 0.0, 0.0, 0.0, 2.0, 0.0]
+    for k in range(12):  # small-loop(the sform rows)
+        mi_put_f32(h, 280 + 4 * k, srow[k], False)
+    h[344] = UInt8(110)
+    h[345] = UInt8(43)
+    h[346] = UInt8(49)
+    for i in range(len(values)):  # small-loop(voxels)
+        if datatype == NII_INT16:
+            mi_append_u16(h, values[i] & 0xFFFF)
+        else:
+            h.append(UInt8(values[i]))
+    if gz:
+        return mi_gzip(h)
+    return h^
+
+
+def _c_volume(d0: Int, d1: Int, d2: Int) -> List[Int]:
+    """arange(d0 d1 d2).reshape(d0, d1, d2) written in the file's order: v[x, y, z] = (x d1 + y) d2 + z, x fastest."""
+    var out = List[Int]()
+    for z in range(d2):  # small-loop(axis 2)
+        for y in range(d1):  # small-loop(axis 1)
+            for x in range(d0):  # small-loop(axis 0)
+                out.append((x * d1 + y) * d2 + z)
+    return out^
+
+
+def _read(function: String, path: String, axis: Int) raises -> FunctionOutputs:
+    var keys = one_key(String("source"))
+    var values = one_value(named_text(path))
+    if axis >= 0:
+        keys.append(String("slice_axis"))
+        values.append(named_int(axis))
+    return call(String("adapters.medimage.") + function, keys, values, List[String](), List[FunctionArray]())
+
+
+def _slice_axis(d: String) raises:
+    var path = d + "/a.nii"
+    write_bytes(path, _nifti([2, 3, 4], NII_INT16, _c_volume(2, 3, 4), False))
+    var first = _read(String("read_image"), path, 0).get(String("array"))
+    require(len(first) == 24, "slice_axis=0 is not 2 x 1 x 3 x 4 values")
+    for i in range(24):  # small-loop(voxels): (2, 1, 3, 4)[:, 0] is the volume itself
+        require(first[i] == Float64(i), "slice_axis=0 is not the volume at " + String(i))
+    var middle = _read(String("read_image"), path, 1).get(String("array"))
+    require(len(middle) == 24, "slice_axis=1 is not 3 x 1 x 2 x 4 values")
+    for y in range(3):  # small-loop(slices)
+        for x in range(2):  # small-loop(rows)
+            for z in range(4):  # small-loop(columns)
+                require(middle[(y * 2 + x) * 4 + z] == Float64((x * 3 + y) * 4 + z), "slice_axis=1 is not transpose(1, 0, 2)")
+    var bad: List[Int] = [3, -4]
+    for k in range(2):  # small-loop(out-of-range axes)
+        var keys: List[String] = ["source", "slice_axis"]
+        var values = List[SchemaValue]()
+        values.append(named_text(path))
+        values.append(named_int(bad[k]))
+        expect_words(call_refusal(String("adapters.medimage.read_image"), keys, values, List[String](),
+                                  List[FunctionArray]()), "slice_axis", "slice_axis=" + String(bad[k]))
+    for k in range(3):  # small-loop(1.0, True, '2')
+        var keys: List[String] = ["source", "slice_axis"]
+        var values = List[SchemaValue]()
+        values.append(named_text(path))
+        if k == 0:
+            values.append(named_float(1.0))
+        elif k == 1:
+            values.append(named_bool(True))
+        else:
+            values.append(named_text("2"))
+        expect_words(call_refusal(String("adapters.medimage.read_image"), keys, values, List[String](),
+                                  List[FunctionArray]()), "slice_axis", "a slice_axis of another kind")
+
+
+def _four_d(d: String) raises:
+    var values = List[Int]()
+    for c in range(2):  # small-loop(axis 3)
+        for z in range(4):  # small-loop(axis 2)
+            for y in range(3):  # small-loop(axis 1)
+                for x in range(2):  # small-loop(axis 0)
+                    values.append(((x * 3 + y) * 4 + z) * 2 + c)
+    var path = d + "/c.nii.gz"
+    write_bytes(path, _nifti([2, 3, 4, 2], NII_INT16, values, True))
+    var a = _read(String("read_image"), path, -1).get(String("array"))
+    require(len(a) == 48, "a 4-D NIfTI is not 4 x 2 x 2 x 3 values")
+    for z in range(4):  # small-loop(slices)
+        for c in range(2):  # small-loop(channels)
+            for x in range(2):  # small-loop(rows)
+                for y in range(3):  # small-loop(columns)
+                    require(a[((z * 2 + c) * 2 + x) * 3 + y] == Float64(((x * 3 + y) * 4 + z) * 2 + c),
+                            "a 4-D NIfTI is not transpose(2, 3, 0, 1)")
+
+
+def _mask_labels(d: String) raises:
+    # labels[x, y, z] = [[[0, 1], [2, 1]], [[1, 1], [0, 2]]]
+    var c_order: List[Int] = [0, 1, 2, 1, 1, 1, 0, 2]
+    var file = List[Int]()
+    for z in range(2):  # small-loop(axis 2)
+        for y in range(2):  # small-loop(axis 1)
+            for x in range(2):  # small-loop(axis 0)
+                file.append(c_order[(x * 2 + y) * 2 + z])
+    var path = d + "/m.nii.gz"
+    write_bytes(path, _nifti([2, 2, 2], NII_UINT8, file, True))
+    var out = _read(String("read_mask"), path, 0)
+    var a = out.get(String("array"))
+    require(len(a) == 8, "the mask is not (2, 2, 2)")
+    for i in range(8):  # small-loop(voxels)
+        require(a[i] == Float64(c_order[i]), "the mask's labels changed at " + String(i))
+    var dtype = out.text(String("dtype"))
+    require(len(dtype) == 0 or not dtype[0].startswith("float"), "the mask reads as a float dtype")
+
+
+# ---- DICOM files
+
+
+def _el(mut out: List[UInt8], group: Int, element: Int, vr: String, var value: List[UInt8]):
+    """One explicit VR little-endian element (medimage_formats_check.mojo `_el`)."""
+    if len(value) % 2 == 1:
+        value.append(UInt8(0) if vr == "UI" or vr == "OB" or vr == "OW" or vr == "US" else UInt8(32))
+    mi_append_u16(out, group)
+    mi_append_u16(out, element)
+    var vb = vr.as_bytes()
+    out.append(vb[0])
+    out.append(vb[1])
+    if vr == "OB" or vr == "OW" or vr == "SQ" or vr == "UN" or vr == "UT":
+        mi_append_u16(out, 0)
+        mi_append_u32(out, len(value))
+    else:
+        mi_append_u16(out, len(value))
+    out.extend(value^)
+
+
+def _us(v: Int) -> List[UInt8]:
+    var out = List[UInt8]()
+    mi_append_u16(out, v)
+    return out^
+
+
+def _slice(pixels: List[Int], rows: Int, cols: Int, z: Int, series: String, instance: String, slope: String,
+           intercept: String) -> List[UInt8]:
+    """A CT slice (Explicit VR Little Endian), signed int16 pixels, orientation (1, 0, 0, 0, 1, 0), position z,
+    spacing (0.5, 0.75), thickness 2, the given rescale (the old `dicom_series`)."""
+    var meta = List[UInt8]()
+    var version = List[UInt8]()
+    version.append(UInt8(0))
+    version.append(UInt8(1))
+    _el(meta, 0x0002, 0x0001, "OB", version^)
+    _el(meta, 0x0002, 0x0002, "UI", mi_text_bytes("1.2.840.10008.5.1.4.1.1.2"))
+    _el(meta, 0x0002, 0x0003, "UI", mi_text_bytes(instance))
+    _el(meta, 0x0002, 0x0010, "UI", mi_text_bytes("1.2.840.10008.1.2.1"))
+    var head = List[UInt8](length=128, fill=UInt8(0))
+    head.extend(mi_text_bytes("DICM"))
+    var length = List[UInt8]()
+    mi_append_u32(length, len(meta))
+    _el(head, 0x0002, 0x0000, "UL", length^)
+    head.extend(meta^)
+    var out = List[UInt8]()
+    _el(out, 0x0008, 0x0008, "CS", mi_text_bytes("ORIGINAL\\PRIMARY"))
+    _el(out, 0x0008, 0x0016, "UI", mi_text_bytes("1.2.840.10008.5.1.4.1.1.2"))
+    _el(out, 0x0008, 0x0018, "UI", mi_text_bytes(instance))
+    _el(out, 0x0008, 0x0060, "CS", mi_text_bytes("CT"))
+    _el(out, 0x0018, 0x0050, "DS", mi_text_bytes("2"))
+    _el(out, 0x0020, 0x000E, "UI", mi_text_bytes(series))
+    _el(out, 0x0020, 0x0011, "IS", mi_text_bytes("1"))
+    _el(out, 0x0020, 0x0032, "DS", mi_text_bytes("0\\0\\" + String(z)))
+    _el(out, 0x0020, 0x0037, "DS", mi_text_bytes("1\\0\\0\\0\\1\\0"))
+    _el(out, 0x0028, 0x0002, "US", _us(1))
+    _el(out, 0x0028, 0x0004, "CS", mi_text_bytes("MONOCHROME2"))
+    _el(out, 0x0028, 0x0010, "US", _us(rows))
+    _el(out, 0x0028, 0x0011, "US", _us(cols))
+    _el(out, 0x0028, 0x0030, "DS", mi_text_bytes("0.5\\0.75"))
+    _el(out, 0x0028, 0x0100, "US", _us(16))
+    _el(out, 0x0028, 0x0101, "US", _us(16))
+    _el(out, 0x0028, 0x0102, "US", _us(15))
+    _el(out, 0x0028, 0x0103, "US", _us(1))
+    _el(out, 0x0028, 0x1052, "DS", mi_text_bytes(intercept))
+    _el(out, 0x0028, 0x1053, "DS", mi_text_bytes(slope))
+    var px = List[UInt8]()
+    for i in range(len(pixels)):  # small-loop(pixels)
+        mi_append_u16(px, pixels[i] & 0xFFFF)
+    _el(out, 0x7FE0, 0x0010, "OW", px^)
+    head.extend(out^)
+    return head^
+
+
+def _rescale(d: String) raises:
+    var px: List[Int] = [0, 1, 2, 3]
+    write_bytes(d + "/s0.dcm", _slice(px, 2, 2, 0, String("1.2.3.4.1"), String("1.2.3.4.1.1"), String("2"),
+                                      String("-10")))
+    var keys = one_key(String("source"))
+    var paths: List[String] = [d + "/s0.dcm"]
+    var a = call(String("adapters.medimage.read_image"), keys, one_value(named_texts(paths)), List[String](),
+                 List[FunctionArray]()).get(String("array"))
+    var want: List[Float64] = [-10.0, -8.0, -6.0, -4.0]
+    require(same_f64(a, want), "the DICOM rescale is not slope 2, intercept -10")
+
+
+def _two_series(d: String) raises:
+    var px: List[Int] = [0, 0, 0, 0]
+    write_bytes(d + "/a.dcm", _slice(px, 2, 2, 0, String("1.2.3.4.1"), String("1.2.3.4.1.1"), String("1"), String("0")))
+    write_bytes(d + "/b.dcm", _slice(px, 2, 2, 2, String("1.2.3.4.2"), String("1.2.3.4.2.1"), String("1"), String("0")))
+    var paths: List[String] = [d + "/a.dcm", d + "/b.dcm"]
+    expect_words(call_refusal(String("adapters.medimage.read_image"), one_key(String("source")),
+                              one_value(named_texts(paths)), List[String](), List[FunctionArray]()),
+                 "more than one series", "files of two series")
+
+
+# ---- UNet predict_labels
+
+
+def _unet_labels() raises:
+    var keys: List[String] = ["in_channels", "out_channels", "size", "depth", "base_channels", "numeric_mode"]
+    var values = List[SchemaValue]()
+    values.append(named_int(1))
+    values.append(named_int(2))
+    values.append(named_int(8))
+    values.append(named_int(1))
+    values.append(named_int(4))
+    values.append(named_text("identical"))
+    var net = made(String("UNet"), keys, values)
+    var ck: List[String] = ["loss", "optimizer", "lr"]
+    var cv = List[SchemaValue]()
+    cv.append(named_text("dice_ce"))
+    cv.append(named_text("adam"))
+    cv.append(named_float(1e-3))
+    _ = net.call_named(MEMBER_OP_TRANSFORM, 108, MemberMatrix(), MemberMatrix(), MemberMatrix(), ck, cv, MemberMatrix(),
+                       MemberMatrix())
+    var x = pseudo(2 * 64, 200)
+    var masks = List[Float32](length=2 * 2 * 64, fill=0.0)
+    for i in range(2):  # small-loop(images)
+        for p in range(64):  # small-loop(pixels): one_hot(X > 0, 2)
+            var c = 1 if x[i * 64 + p] > Float32(0.0) else 0
+            masks[(i * 2 + c) * 64 + p] = 1.0
+    var fk: List[String] = ["epochs", "batch_size", "seed"]
+    var fv = List[SchemaValue]()
+    fv.append(named_int(1))
+    fv.append(named_int(2))
+    fv.append(named_int(0))
+    net.fit(f32_matrix(x, 2, 64, "X"), f32_matrix(masks, 2, 128, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN, fk, fv)
+    var logits = List[Float32](length=2 * 128, fill=0.0)
+    _ = net.apply(MEMBER_OP_PREDICT, f32_matrix(x, 2, 64, "X"), MemberMatrix(Int(logits.unsafe_ptr()), 2, 128, MEMBER_F32))
+    var args = List[NdArg]()
+    args.append(NdArg(Int(x.unsafe_ptr()), ints4(2, 1, 8, 8), MEMBER_F32))
+    var words = List[Int64]()
+    var r = admit_flags(net, MEMBER_OP_TRANSFORM, 126, List[String](), List[SchemaValue](), args, List[Bool](), words)
+    _ = len(x)
+    require(len(r.fields) > 0 and r.fields[0].dtype == MEMBER_I32 and r.fields[0].count() == 2 * 64,
+            "predict_labels is not int32 (2, 8, 8)")
+    var labels = r.ints(r.fields[0].name)
+    for i in range(2):  # small-loop(images)
+        for p in range(64):  # small-loop(pixels)
+            var k = labels[i * 64 + p]
+            require(k >= 0 and k < 2, "a label outside the two channels")
+            for j in range(2):  # small-loop(channels)
+                require(logits[(i * 2 + k) * 64 + p] >= logits[(i * 2 + j) * 64 + p],
+                        "a pixel's label is not a channel of the largest logit")
+    var dense = made(String("Sequential"), List[String](), List[SchemaValue]())
+    _ = dense.call_named(MEMBER_OP_TRANSFORM, 0, MemberMatrix(), MemberMatrix(), MemberMatrix(), one_key(String("units")),
+                         one_value(named_int(2)), MemberMatrix(), MemberMatrix())
+    _ = dense.call_named(MEMBER_OP_TRANSFORM, 108, MemberMatrix(), MemberMatrix(), MemberMatrix(), one_key(String("loss")),
+                         one_value(named_text("mse")), MemberMatrix(), MemberMatrix())
+    var rows = List[Float32](length=12, fill=0.0)
+    var targets = List[Float32](length=8, fill=0.0)
+    dense.fit(f32_matrix(rows, 4, 3, "X"), f32_matrix(targets, 4, 2, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN, fk, fv)
+    var dargs = List[NdArg]()
+    dargs.append(nd_f32(rows, ints2(4, 3)))
+    var problem = String("")
+    try:
+        _ = admit_flags(dense, MEMBER_OP_TRANSFORM, 126, List[String](), List[SchemaValue](), dargs, List[Bool](), words)
+    except error:
+        problem = String(error)
+    _ = len(rows)
+    expect_words(problem, "segmentation model", "predict_labels of a dense model")
+
+
+# ---- read_pairs
+
+
+def _pairs(images: List[String], masks: List[String]) raises -> FunctionOutputs:
+    var keys: List[String] = ["images", "masks", "classes"]
+    var values = List[SchemaValue]()
+    values.append(named_texts(images))
+    values.append(named_texts(masks))
+    values.append(named_int(2))
+    return call(String("adapters.medimage.read_pairs"), keys, values, List[String](), List[FunctionArray]())
+
+
+def _pairs_refusal(images: List[String], masks: List[String]) -> String:
+    try:
+        var r = _pairs(images, masks)
+        _ = len(r.names)
+    except problem:
+        return String(problem)
+    return String("")
+
+
+def _read_pairs(d: String) raises:
+    var label_file = List[Int]()
+    for z in range(4):  # small-loop(axis 2)
+        for y in range(3):  # small-loop(axis 1)
+            for x in range(2):  # small-loop(axis 0)
+                label_file.append(((x * 3 + y) * 4 + z) % 2)
+    var vol = _c_volume(2, 3, 4)
+    write_bytes(d + "/i1.nii.gz", _nifti([2, 3, 4], NII_INT16, vol, True))
+    write_bytes(d + "/i2.nii.gz", _nifti([2, 3, 4], NII_INT16, vol, True))
+    write_bytes(d + "/m1.nii.gz", _nifti([2, 3, 4], NII_UINT8, label_file, True))
+    write_bytes(d + "/m2.nii.gz", _nifti([2, 3, 4], NII_UINT8, label_file, True))
+    var images: List[String] = [d + "/i1.nii.gz", d + "/i2.nii.gz"]
+    var masks: List[String] = [d + "/m1.nii.gz", d + "/m2.nii.gz"]
+    var both = _pairs(images, masks)
+    var x = both.get(String("X"))
+    var y = both.get(String("masks"))
+    require(len(x) == 8 * 6 and len(y) == 8 * 2 * 6, "read_pairs is not X (8, 1, 2, 3), masks (8, 2, 2, 3)")
+    for z in range(4):  # small-loop(slices)
+        for c in range(2):  # small-loop(classes)
+            for a in range(2):  # small-loop(rows)
+                for b in range(3):  # small-loop(columns)
+                    var want = 1.0 if ((a * 3 + b) * 4 + z) % 2 == c else 0.0
+                    require(y[((z * 2 + c) * 2 + a) * 3 + b] == want, "the masks are not the labels' slices one-hot")
+    var one_i: List[String] = [d + "/i1.nii.gz"]
+    var one_m: List[String] = [d + "/m1.nii.gz"]
+    var one = _pairs(one_i, one_m)
+    var ox = one.get(String("X"))
+    var oy = one.get(String("masks"))
+    require(len(ox) == 24 and len(oy) == 48, "one pair is not four slices")
+    for i in range(24):  # small-loop(values)
+        require(ox[i] == x[i], "one pair's X is not the first half")
+    for i in range(48):  # small-loop(values)
+        require(oy[i] == y[i], "one pair's masks are not the first half")
+    expect_words(_pairs_refusal(images, one_m), "one mask per image", "two images and one mask")
+    var small = List[Int]()
+    for z in range(4):  # small-loop(axis 2)
+        for yy in range(2):  # small-loop(axis 1)
+            for xx in range(2):  # small-loop(axis 0)
+                small.append(((xx * 3 + yy) * 4 + z) % 2)
+    write_bytes(d + "/small.nii.gz", _nifti([2, 2, 4], NII_UINT8, small, True))
+    var small_m: List[String] = [d + "/small.nii.gz"]
+    expect_words(_pairs_refusal(one_i, small_m), "slices of shape", "a mask of other slices")
+
+
+def medimage_case(index: Int) raises:
+    if index == 5:
+        _unet_labels()
+        return
+    var d = scratch_dir(String("medimage") + String(index))
+    try:
+        if index == 0:
+            _slice_axis(d)
+        elif index == 1:
+            _four_d(d)
+        elif index == 2:
+            _mask_labels(d)
+        elif index == 3:
+            _rescale(d)
+        elif index == 4:
+            _two_series(d)
+        else:
+            _read_pairs(d)
+    except error:
+        drop_dir(d)
+        raise error^
+    drop_dir(d)
+
+
+def run_checks() raises:
+    check_cases_serial("parity_a medimage", PARITY_MEDIMAGE_CASES, medimage_case)

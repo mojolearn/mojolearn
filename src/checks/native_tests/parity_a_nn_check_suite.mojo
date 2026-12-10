@@ -1,0 +1,192 @@
+# SPDX-License-Identifier: Apache-2.0
+"""Embedding layer rows and the device rows that need a nested estimator (lane checks-a run 3, 2026-12-09; suite
+module, no `main`: checks/native_tests/parity_a_public_check.mojo runs it). Old tests
+(archive/python-tests-disaster-20261209): test_parity_embedding_device.py, test_parity_ivf_embedding.py,
+test_parity_cluster_input.py, test_parity_msel.py (device rows), test_parity_device_parameter.py,
+test_parity_device_write_key_object.py. Embedding through its typed wrapper (mojo_api/estimators_generated.mojo
+`Embedding`: forward / backward are typed core admissions, outputs y and the tensor word).
+
+    0  oR340 Embedding(10, 6): device is a parameter with default None
+    1  oR341 / oR206 / oR257 / oR260 forward of int64 ids (2, 4) is (2, 4, 6) and each row is weight[id] (the
+       definition of a lookup); backward of dy = ones gives a (10, 6) gradient whose row k is the count of k in ids
+       (the definition); save / load keeps weight bytes and padding_idx, and the loaded layer's forward is the same
+       gathered rows
+    2  oR342 (CPU library): forward(device=True) refused (no device I/O on the CPU column)
+    3  oR81 float32 ids refused (ids are integers)
+    4  oR523 / oR528 a search over a member made with this column's device: best_estimator_ keeps that device and its
+       vendor_used is the search's (device='cpu' is served on every column: lane dev-cpu)
+    5  oR383 / oR387 device='tpu' refused at construction in the shared words, no device given reads None, for Ridge,
+       AutoARIMA and ImportedTreeModel; AutoARIMA made with this column's device keeps it
+    6  oR388 KernelExplainer(model, data, device=<this column's device>) runs shap_values there
+"""
+from std.sys import is_defined
+from checks.native_tests.testsuite_cases import check_cases_serial, require
+from checks.native_tests.parity_a_public import (
+    expect_words, one_key, one_value, new_refusal, made, plain, fit_y, predict64, grid_reals, every_fold, meta_state,
+    is_none, same_f32, same_f64, same_bytes, blobs_x, blobs_codes,
+)
+from mojo_api.member import Member, Value, named_text, named_int, named_float, named_bool, named_array, f32_matrix
+from mojo_api.estimators_generated import Embedding, KernelExplainer
+from core.member_abi import MemberMatrix, MEMBER_F32, MEMBER_I64
+from core.member_schema_types import SchemaValue
+from core.member_used import member_used_vendor_name
+
+comptime PARITY_NN_CASES = 7
+
+
+comptime _CPU_COLUMN = is_defined["MOJOLEARN_COLUMN_CPU"]()
+
+
+def _column_device() -> String:
+    """This binary's column: 'cpu' with -D MOJOLEARN_COLUMN_CPU, else 'gpu' (mojo_api `devices()` note)."""
+    return String("cpu") if _CPU_COLUMN else String("gpu")
+
+
+def _embedding() raises -> Embedding:
+    return Embedding(Optional[Value](Value.integer(10)), Optional[Value](Value.integer(6)))
+
+
+def _device_default() raises:
+    var e = _embedding()
+    require(is_none(e.member.get_param(String("device"))), "Embedding's device default is not None")
+
+
+def _forward_rows(mut e: Embedding, ids: List[Int64]) raises -> List[Float64]:
+    var words = List[Int64](length=2, fill=0)
+    var r = e.forward(words, MemberMatrix(Int(ids.unsafe_ptr()), 2, 4, MEMBER_I64))
+    _ = len(ids)
+    return r.f64(String("y"))
+
+
+def _lookup() raises:
+    var e = _embedding()
+    var ids: List[Int64] = [0, 3, 3, 9, 1, 0, 7, 3]
+    var y = _forward_rows(e, ids)
+    var w = e.weight()
+    require(len(y) == 2 * 4 * 6 and len(w) == 60, "forward is not (2, 4, 6)")
+    for i in range(8):  # small-loop(the ids)
+        for c in range(6):  # small-loop(embedding dim)
+            require(y[i * 6 + c] == Float64(w[Int(ids[i]) * 6 + c]), "forward row " + String(i) + " is not weight[id]")
+    var dy = List[Float32](length=48, fill=1.0)
+    var grad = List[Float32](length=60, fill=0.0)
+    var words = List[Int64](length=2, fill=0)
+    _ = e.backward(words, MemberMatrix(Int(ids.unsafe_ptr()), 2, 4, MEMBER_I64), f32_matrix(dy, 8, 6, "dy"),
+                   MemberMatrix(Int(grad.unsafe_ptr()), 10, 6, MEMBER_F32))
+    _ = len(ids)
+    _ = len(dy)
+    for k in range(10):  # small-loop(the table rows)
+        var count = 0
+        for i in range(8):  # small-loop(the ids)
+            if Int(ids[i]) == k:
+                count += 1
+        require(grad[k * 6] == Float32(count), "gradient row " + String(k) + " is not the count of its id")
+    var back = Embedding.load(e.save())
+    require(same_f32(back.weight(), e.weight()), "load changed the weight bytes")
+    require(back.padding_idx() == e.padding_idx(), "load changed padding_idx")
+    require(same_f64(_forward_rows(back, ids), y), "a loaded Embedding forwards other rows")
+
+
+def _device_io() raises:
+    if _column_device() != "cpu":
+        return  # the CPU library's refusal
+    var e = _embedding()
+    var ids: List[Int64] = [0, 1, 2, 3, 4, 5, 6, 7]
+    var words = List[Int64](length=2, fill=0)
+    var problem = String("")
+    try:
+        _ = e.forward(words, MemberMatrix(Int(ids.unsafe_ptr()), 2, 4, MEMBER_I64), device=Optional[Bool](True))
+    except err:
+        problem = String(err)
+    _ = len(ids)
+    require(problem.byte_length() > 0, "forward(device=True) was admitted on the CPU library")
+
+
+def _float_ids() raises:
+    var e = _embedding()
+    var ids: List[Float32] = [0.0, 1.5, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0]
+    var words = List[Int64](length=2, fill=0)
+    var problem = String("")
+    try:
+        _ = e.forward(words, f32_matrix(ids, 2, 4, "ids"))
+    except err:
+        problem = String(err)
+    require(problem.byte_length() > 0, "Embedding.forward admitted float ids")
+
+
+def _search_device() raises:
+    var device = _column_device()
+    var ridge = made(String("Ridge"), one_key("device"), one_value(named_text(device)))
+    var folds = every_fold(12)
+    var keys: List[String] = ["estimator", "param_grid", "cv"]
+    var values = List[SchemaValue]()
+    values.append(ridge.estimator_value())
+    var alphas: List[Float64] = [1.0]
+    values.append(grid_reals(String("alpha"), alphas))
+    values.append(folds.value())
+    var search = Member(String("GridSearchCV"), keys^, values^)
+    var y = List[Float64](length=12, fill=0.0)
+    var x = blobs_x()
+    for i in range(12):  # small-loop(fixture rows)
+        y[i] = Float64(x[i * 2]) - Float64(x[i * 2 + 1])
+    fit_y(search, x, 12, 2, y, 12, 1)
+    var best = meta_state(search, String("best_estimator_"), 0)
+    require(best.get_param(String("device")).text == device, "best_estimator_ lost its member's device")
+    require(member_used_vendor_name(best.used()[1]) == member_used_vendor_name(search.used()[1]),
+            "the search's vendor_used is not best_estimator_'s")
+    _ = ridge.handle
+    _ = folds.member.handle
+
+
+def _device_words() raises:
+    var names: List[String] = ["Ridge", "AutoARIMA", "ImportedTreeModel"]
+    for k in range(3):  # small-loop(the three classes)
+        expect_words(new_refusal(names[k], one_key("device"), one_value(named_text("tpu"))), "device",
+                     names[k] + "(device='tpu')")
+    var plain_ridge = plain(String("Ridge"))
+    require(is_none(plain_ridge.get_param(String("device"))), "Ridge() reads a device other than None")
+    var auto = plain(String("AutoARIMA"))
+    require(is_none(auto.get_param(String("device"))), "AutoARIMA() reads a device other than None")
+    var own = made(String("AutoARIMA"), one_key("device"), one_value(named_text(_column_device())))
+    require(own.get_param(String("device")).text == _column_device(), "AutoARIMA lost its own column's device")
+
+
+def _explainer_device() raises:
+    var x = blobs_x()
+    var y = List[Float64](length=12, fill=0.0)
+    for i in range(12):  # small-loop(fixture rows)
+        y[i] = Float64(x[i * 2]) * 2.0
+    var model = plain(String("LinearRegression"))
+    fit_y(model, x, 12, 2, y, 12, 1)
+    var bg = List[Float64](capacity=8)
+    for i in range(8):  # small-loop(four background rows)
+        bg.append(Float64(x[i]))
+    var keys: List[String] = ["model", "data", "device"]
+    var values = List[SchemaValue]()
+    values.append(model.estimator_value())
+    values.append(named_array(bg, 2))
+    values.append(named_text(_column_device()))
+    var ke = KernelExplainer(wrapped=Member(String("KernelExplainer"), keys, values))
+    var phi = ke.shap_values(f32_matrix(x, 3, 2, "X")).f64(String("shap_values"))
+    require(len(phi) == 6, "KernelExplainer on its own column's device did not answer (3, 2) values")
+    _ = len(x)
+
+
+def nn_case(which: Int) raises:
+    if which == 0:
+        _device_default()
+    elif which == 1:
+        _lookup()
+    elif which == 2:
+        _device_io()
+    elif which == 3:
+        _float_ids()
+    elif which == 4:
+        _search_device()
+    elif which == 5:
+        _device_words()
+    else:
+        _explainer_device()
+
+
+def run_checks() raises:
+    check_cases_serial("parity_a nn", PARITY_NN_CASES, nn_case)

@@ -1,0 +1,226 @@
+# SPDX-License-Identifier: Apache-2.0
+"""KMeans, IsolationForest, IncrementalPCA and IVFIndex at the public boundary (lane checks-a, 2026-12-09; suite
+module, no `main`: checks/native_tests/parity_a_public_check.mojo runs it). Rows the parity audit marked MISSING in
+the old tests test_kmeans_native_boundary, test_host_model_kmeans, test_host_iforest_native, test_ipca_native_boundary
+and test_ivf_boundary (archive/python-tests-disaster-20261209 python_capi/tests/test_parity_*.py). Through the typed
+Mojo API (mojo_api/estimators_generated.mojo).
+
+    0  KMeans(2) on two groups of three rows: predict, fit_predict and the labels split the groups (rows 0-2 one
+       label, 3-5 the other); fit_transform is (6, 2); a NaN query is refused and the centres are unchanged; a
+       callable init is refused "Python init callbacks are not accepted"
+    1  KMeans save: the same fit saves to the same bytes (twice, and from a second fit of the same seed); load keeps
+       the centres' bits, n_clusters, init and metric; a file cut in half is refused
+    2  IsolationForest: warm_start=True and verbose=True refused at fit (NotImplementedError); fit_predict equals
+       fit then predict; an unfitted predict, a 3-wide query and an empty query are refused
+    3  IncrementalPCA: partial_fit of 3 rows then 3 more gives n_components_ 3 (min(rows, features)) and
+       n_samples_seen_ 3 then 6; a 4-wide query after a 3-feature fit is refused
+    4  IVFIndex: search of 8 queries at k=5 answers distances and indices of (8, 5) and n_candidates_ of 8;
+       metric='euclidean' and metric=1 are accepted; a 16-row index searched at k=20 answers (8, 20); search before
+       fit, a 3-wide query and n_probes above n_lists are refused; numeric_mode_used is the library's mode
+"""
+from std.collections import Optional
+from std.math import nan
+from checks.native_tests.testsuite_cases import check_cases_serial, require
+from checks.native_tests.parity_a_public import (
+    expect_words, one_key, one_value, new_refusal, same_bytes, same_f32, same_i32, is_text,
+)
+from mojo_api.member import Member, Value, NamedOutputs, named_int
+from mojo_api.estimators_generated import KMeans, IsolationForest, IncrementalPCA, IVFIndex
+from core.member_schema_types import SchemaValue, SCHEMA_VALUE_CALLABLE
+from core.member_route_rule import MEMBER_ROUTE_MODE
+from core.member_used import member_used_mode_name
+
+comptime PARITY_MODELS_CASES = 5
+
+
+def _six() -> List[Float32]:
+    var x: List[Float32] = [0.0, 0.0, 1.0, 0.0, 0.0, 1.0, 10.0, 10.0, 11.0, 10.0, 10.0, 11.0]
+    return x^
+
+
+def _split(labels: List[Int32]) -> Bool:
+    return (len(labels) == 6 and labels[0] == labels[1] and labels[1] == labels[2] and labels[3] == labels[4]
+            and labels[4] == labels[5] and labels[0] != labels[3])
+
+
+def _kmeans() raises:
+    var km = KMeans(2, random_state=0)
+    km.fit(_six(), 6, 2)
+    require(_split(km.predict(_six(), 6, 2)), "KMeans predict does not split the two groups")
+    var other = KMeans(2, random_state=0)
+    require(_split(other.fit_predict(_six(), 6, 2)), "KMeans fit_predict does not split the two groups")
+    var third = KMeans(2, random_state=0)
+    require(len(third.fit_transform(_six(), 6, 2)) == 12, "KMeans fit_transform is not (6, 2)")
+    var centers = km.cluster_centers_()
+    var q: List[Float32] = [1.0, 2.0]
+    q[1] = nan[DType.float32]()
+    var problem = String("")
+    try:
+        _ = km.predict(q, 1, 2)
+    except error:
+        problem = String(error)
+    require(problem.byte_length() > 0, "KMeans admitted a NaN query")
+    require(same_f32(km.cluster_centers_(), centers), "a refused query changed the centres")
+    var cb = SchemaValue(SCHEMA_VALUE_CALLABLE, 0.0, String("<function init>"))
+    expect_words(new_refusal(String("KMeans"), one_key("init"), one_value(cb^)),
+                 "Python init callbacks are not accepted", "KMeans(init=<callable>)")
+
+
+def _kmeans_files() raises:
+    var a = KMeans(2, random_state=0)
+    a.fit(_six(), 6, 2)
+    var b = KMeans(2, random_state=0)
+    b.fit(_six(), 6, 2)
+    var bytes = a.save()
+    require(same_bytes(bytes, a.save()), "saving the same model twice gives other bytes")
+    require(same_bytes(bytes, b.save()), "two fits of the same seed save other bytes")
+    var back = KMeans.load(bytes)
+    require(same_f32(back.cluster_centers_(), a.cluster_centers_()), "load changed the centres' bits")
+    require(Int(back.member.get_param("n_clusters").number) == 2, "load lost n_clusters")
+    require(is_text(back.member.get_param("init"), String("k-means++")), "load lost init")
+    require(is_text(back.member.get_param("metric"), String("euclidean")), "load lost metric")
+    var half = List[UInt8]()
+    for i in range(len(bytes) // 2):  # small-loop(half a small file)
+        half.append(bytes[i])
+    var cut = String("")
+    try:
+        _ = Member.load(half)
+    except error:
+        cut = String(error)
+    require(cut.byte_length() > 0, "a KMeans file cut in half was loaded")
+
+
+def _forest_refusal(warm: Bool, verbose: Bool) -> String:
+    try:
+        var f = IsolationForest(n_estimators=10, random_state=Optional[Int](0), warm_start=warm, verbose=verbose)
+        f.fit(_six(), 6, 2)
+    except problem:
+        return String(problem)
+    return String("")
+
+
+def _iforest() raises:
+    expect_words(_forest_refusal(True, False), "NotImplementedError", "IsolationForest(warm_start=True)")
+    expect_words(_forest_refusal(False, True), "NotImplementedError", "IsolationForest(verbose=True)")
+    var a = IsolationForest(n_estimators=10, random_state=Optional[Int](0))
+    var joined = a.fit_predict(_six(), 6, 2)
+    var b = IsolationForest(n_estimators=10, random_state=Optional[Int](0))
+    b.fit(_six(), 6, 2)
+    require(same_i32(joined, b.predict(_six(), 6, 2)), "fit_predict differs from fit then predict")
+    var unfitted = String("")
+    try:
+        var c = IsolationForest(n_estimators=10)
+        _ = c.predict(_six(), 6, 2)
+    except error:
+        unfitted = String(error)
+    require(unfitted.byte_length() > 0, "an unfitted IsolationForest predicted")
+    var wide = List[Float32](length=6, fill=0.0)
+    var wrong = String("")
+    try:
+        _ = b.predict(wide, 2, 3)
+    except error:
+        wrong = String(error)
+    require(wrong.byte_length() > 0, "a 3-wide query of a 2-feature forest was admitted")
+    var empty = List[Float32]()
+    var none = String("")
+    try:
+        _ = b.predict(empty, 0, 2)
+    except error:
+        none = String(error)
+    require(none.byte_length() > 0, "an empty query was admitted")
+
+
+def _ipca() raises:
+    var x: List[Float32] = [1.0, 2.0, 3.0, 2.0, 0.0, 1.0, 4.0, 1.0, 2.0, 0.0, 3.0, 5.0, 1.0, 1.0, 1.0, 2.0, 5.0, 0.0]
+    var first = List[Float32](length=9, fill=0.0)
+    var second = List[Float32](length=9, fill=0.0)
+    for i in range(9):  # small-loop(fixture values)
+        first[i] = x[i]
+        second[i] = x[9 + i]
+    var ipca = IncrementalPCA()
+    ipca.partial_fit(first, 3, 3)
+    require(ipca.n_components_() == 3, "n_components_ is not min(3 rows, 3 features)")
+    require(ipca.n_samples_seen_() == 3, "n_samples_seen_ is not 3 after the first batch")
+    ipca.partial_fit(second, 3, 3)
+    require(ipca.n_samples_seen_() == 6, "n_samples_seen_ is not 6 after the second batch")
+    var wide = List[Float32](length=8, fill=1.0)
+    var problem = String("")
+    try:
+        _ = ipca.transform(wide, 2, 4)
+    except error:
+        problem = String(error)
+    require(problem.byte_length() > 0, "a 4-wide query of a 3-feature IncrementalPCA was admitted")
+
+
+def _rows(n: Int) -> List[Float32]:
+    var x = List[Float32](length=n * 4, fill=0.0)
+    for i in range(n):  # small-loop(fixture rows)
+        for j in range(4):  # small-loop(fixture columns)
+            x[i * 4 + j] = Float32((i % 4) * 10) + Float32((i * 7 + j * 3) % 5) * Float32(0.1)
+    return x^
+
+
+def _shape_of(outs: NamedOutputs, name: String) -> Tuple[Int, Int]:
+    var k = outs.index(name)
+    if k < 0:
+        return (-1, -1)
+    return (outs.fields[k].rows, outs.fields[k].cols)
+
+
+def _ivf() raises:
+    var index = IVFIndex(Optional[Value](Value.integer(4)), Optional[Value](Value.integer(2)), 5)
+    var before = String("")
+    try:
+        _ = index.search(_rows(8), 8, 4)
+    except error:
+        before = String(error)
+    require(before.byte_length() > 0, "IVFIndex searched before fit")
+    index.fit(_rows(40), 40, 4)
+    var res = index.search(_rows(8), 8, 4)
+    var d = _shape_of(res, String("distances"))
+    var i = _shape_of(res, String("indices"))
+    require(d[0] == 8 and d[1] == 5 and i[0] == 8 and i[1] == 5, "search at k=5 is not (8, 5)")
+    require(len(index.n_candidates_()) == 8, "n_candidates_ is not one per query")
+    require(index.numeric_mode_used() == member_used_mode_name(MEMBER_ROUTE_MODE), "numeric_mode_used is not the mode")
+    var named = IVFIndex(Optional[Value](Value.integer(4)), Optional[Value](Value.integer(2)), 5,
+                         metric=Optional[Value](Value.text(String("euclidean"))))
+    named.fit(_rows(40), 40, 4)
+    var coded = IVFIndex(Optional[Value](Value.integer(4)), Optional[Value](Value.integer(2)), 5,
+                         metric=Optional[Value](Value.integer(1)))
+    coded.fit(_rows(40), 40, 4)
+    var small = IVFIndex(Optional[Value](Value.integer(2)), Optional[Value](Value.integer(2)), 20)
+    small.fit(_rows(16), 16, 4)
+    var short = _shape_of(small.search(_rows(8), 8, 4), String("indices"))
+    require(short[0] == 8 and short[1] == 20, "a 16-row index searched at k=20 is not (8, 20)")
+    var wide = List[Float32](length=6, fill=0.0)
+    var problem = String("")
+    try:
+        _ = index.search(wide, 2, 3)
+    except error:
+        problem = String(error)
+    require(problem.byte_length() > 0, "a 3-wide query of a 4-feature index was admitted")
+    var probes = String("")
+    try:
+        var over = IVFIndex(Optional[Value](Value.integer(2)), Optional[Value](Value.integer(5)), 5)
+        over.fit(_rows(40), 40, 4)
+        _ = over.search(_rows(8), 8, 4)
+    except error:
+        probes = String(error)
+    require(probes.byte_length() > 0, "n_probes above n_lists was admitted")
+
+
+def models_case(unit: Int) raises:
+    if unit == 0:
+        _kmeans()
+    elif unit == 1:
+        _kmeans_files()
+    elif unit == 2:
+        _iforest()
+    elif unit == 3:
+        _ipca()
+    else:
+        _ivf()
+
+
+def run_checks() raises:
+    check_cases_serial("parity_a models", PARITY_MODELS_CASES, models_case)
