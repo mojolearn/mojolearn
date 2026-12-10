@@ -1,20 +1,22 @@
 #!/usr/bin/env bash
-# The compile round's build step on the CPU box (orchestrator only; run from the tree to build): the split C library
-# and the single C library with the owned host math stage, side by side.
-# PARALLEL PLAN: the split build runs its units side by side across the cores up to the memory (capi_split.py); the
-# single library is ONE `mojo build`, serial by nature (one compiler process), so it shares the box with the split
-# build and no box is rented for it alone. The generated sources are written once, by the split build's generate
-# step; the single build starts when that step is past (it passes --no-generate).
+# The compile round's build step on the CPU box (orchestrator only; run from the tree to build): the split C library,
+# then the single C library with the owned host math stage.
+# ONE BUILD AT A TIME (lane cicd-eval, 2026-12-10): this job ran the two side by side until `mojo build` segfaulted
+# (rc=139) on different units in two builds that ran beside other builds, while a build alone (1,239 s) did not
+# (WAITING_ON 0e). The two builds now run one after the other, each under the box's build lock
+# (${CPU_CHECKS_HOME:-/root/cpu-checks}/build.lock, the lock tools/ops/capi_release_build_job.sh and
+# tools/ops/cpu_box_checks_job.sh take), so no other job's compile runs beside them either.
+# PARALLEL PLAN: the split build runs its units side by side across the cores up to the memory (capi_split.py). The
+# single library is ONE `mojo build`, serial by nature (one compiler process): while it runs the box's other cores are
+# idle, which is the price of one build at a time until the crash is understood (the ask for Modular, if it recurs
+# alone). The generated sources are written once, by the split build's generate step; the single build passes
+# --no-generate.
 set -uo pipefail
 O=${1:?results directory}; mkdir -p "$O"
-( S=$(date +%s); pixi run bash tools/ops/capi_build.sh --split --out-dir build/capi-split > "$O/split.log" 2>&1
-  echo "SPLIT rc=$? secs=$(( $(date +%s) - S ))" > "$O/split.done" ) &
-for _ in $(seq 1 120); do
-    grep -q -a -m1 'capi_split\|staged\|mojo build\|REFUS\|failed\|stale' "$O/split.log" 2>/dev/null && break
-    [ -f "$O/split.done" ] && break
-    sleep 5
-done
-( S=$(date +%s); pixi run bash tools/ops/capi_build.sh --no-generate --out-dir build/capi-single > "$O/single.log" 2>&1
-  echo "SINGLE rc=$? secs=$(( $(date +%s) - S ))" > "$O/single.done" ) &
-wait
+LOCK=${CPU_CHECKS_HOME:-/root/cpu-checks}/build.lock
+mkdir -p "$(dirname "$LOCK")"
+S=$(date +%s); flock "$LOCK" pixi run bash tools/ops/capi_build.sh --split --out-dir build/capi-split > "$O/split.log" 2>&1
+echo "SPLIT rc=$? secs=$(( $(date +%s) - S ))" > "$O/split.done"
+S=$(date +%s); flock "$LOCK" pixi run bash tools/ops/capi_build.sh --no-generate --out-dir build/capi-single > "$O/single.log" 2>&1
+echo "SINGLE rc=$? secs=$(( $(date +%s) - S ))" > "$O/single.done"
 cat "$O/split.done" "$O/single.done"

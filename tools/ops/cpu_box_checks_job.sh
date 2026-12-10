@@ -142,7 +142,11 @@ run_unit() {
                 [ "$ts_groups" -ge 14 ] || ts_groups=14
             fi
             say "native checks: $ts_groups group programs ($CORES cores)"
-            cmd=(env NC_OUT="$RES/native" NC_BIN="$WT/bin" IN_COLUMN=cpu NC_TS_CACHE="${NC_TS_CACHE-$BASE/ts-cache}"
+            # ONE BUILD JOB AT A TIME ON THE BOX (lane cicd-eval; tools/ops/capi_release_build_job.sh): the group
+            # compiles wait for $BASE/build.lock, held by any other job's compile stage (cpc1-0001 timed out on its
+            # build while three other builds ran, and `mojo build` segfaulted beside other builds, 2026-12-10)
+            cmd=(flock "$BASE/build.lock" env NC_OUT="$RES/native" NC_BIN="$WT/bin" IN_COLUMN=cpu
+                 NC_TS_CACHE="${NC_TS_CACHE-$BASE/ts-cache}"
                  NC_TS_GROUPS="$ts_groups" NC_TS_UPLOADS="$RES/ts-uploads" bash "$STEPS" build) ;;
         shard-*)
             cmd=(env TASKS="$(cat "$RES/plan/$name.tasks")" NC_OUT="$RES/native" NC_BIN="$WT/bin" IN_COLUMN=cpu

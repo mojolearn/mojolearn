@@ -135,7 +135,7 @@ run_unit() {
         # the library leaves the box with the results, at once
         [ "$rc" = 0 ] && { cp -p "build/capi/$(libname "$t" "$m")" "$RES/libs/" || rc=3; }
         echo $rc > "$RES/rc/$name"
-    ) > "$RES/logs/$name.log" 2>&1 < /dev/null 8>&- 9>&- &
+    ) > "$RES/logs/$name.log" 2>&1 < /dev/null 7>&- 8>&- 9>&- &
     UNIT_PID=$!
 }
 . "$TOOLS/tools/ops/box_mem_sched.sh"
@@ -143,7 +143,17 @@ SCHED_HOME=$BASE; SCHED_TAG=$TAG; BUSY_FILE="$RES/busy_cores.txt"
 SAMPLER=$(busy_sampler "$BUSY_FILE" 60)
 say "PARALLEL PLAN: ${#QUEUE[@]} libraries, one compiler thread each, side by side as memory admits (estimates per unit" \
     "from this box's peaks.tsv, else 100 GiB) within $(( BUDGET_KB / GIB )) GiB; $CORES cores; then pack, audit, smoke"
+# ONE BUILD JOB AT A TIME ON THE BOX (lane cicd-eval, 2026-12-10): `mojo build` segfaulted (rc=139) on different units
+# in two builds that ran beside other build jobs on cpc1 and not in a build alone (WAITING_ON 0e). Every job that
+# compiles the library or its checks takes $BASE/build.lock for its compile stage (this job, cpu_box_checks_job.sh's
+# build-cpu, compile_round_job.sh); a second job waits here, its wait in the log. Inside this job the libraries still
+# run side by side as memory admits.
+exec 7> "$BASE/build.lock"
+LOCK_T=$(date +%s)
+flock 7
+say "build lock taken after $(( $(date +%s) - LOCK_T ))s"
 sched_loop
+flock -u 7; exec 7>&-
 kill "$SAMPLER" 2> /dev/null
 
 for t in "$RES"/time/*.txt; do
