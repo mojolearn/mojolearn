@@ -133,7 +133,7 @@ from core.spectral_init_notice import umap_neighbors_kept, UMAP_ONE_ROW_TRANSFOR
 from umap.curve import fit_umap_curve
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
-from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
+from core.member_store import MemberStore
 from umap.neighbors_entry_table_umap import (
     UmapConfigWords, UmapTargetWords, umap_fit_call, umap_fit_ex_call, umap_transform_call,
     UMAP_TAIL_LEGACY, UMAP_TAIL_RATES, UMAP_TAIL_EXTRAS, UMAP_FIT_WORD_COMPONENTS,
@@ -318,8 +318,7 @@ comptime _EST = "UMAP"
 
 
 struct ManifoldMemberSlot(Copyable, Movable, Defaultable):
-    var generation: Int
-    var live: Bool
+    # the store's words (generation, live) are the cell's (core/member_store.mojo, lane store-rollout 2026-12-10)
     var fitted: Bool
     var params: List[Float64]
     var rows_addr: Int          # the training rows: borrowed X, or `rows` once owned
@@ -348,8 +347,6 @@ struct ManifoldMemberSlot(Copyable, Movable, Defaultable):
     var graph_only: Bool
 
     def __init__(out self):
-        self.generation = 0
-        self.live = False
         self.fitted = False
         self.params = List[Float64]()
         self.rows_addr = 0
@@ -373,106 +370,33 @@ struct ManifoldMemberSlot(Copyable, Movable, Defaultable):
         self.graph_only = False
 
 
-struct ManifoldMemberStore(Defaultable, Movable):
-    var synchronization: List[Int64]
-    var chunks: List[List[ManifoldMemberSlot]]
-    var free: List[Int]
-    var count: Int
-
-    def __init__(out self):
-        # Side-effect-free even when the process slot's initializers race.
-        self.synchronization = List[Int64](length=2, fill=0)
-        self.chunks = List[List[ManifoldMemberSlot]]()
-        self.free = List[Int]()
-        self.count = 0
-
-
+# THE STORE (lane store-rollout, 2026-12-10): core/member_store.mojo, the process this file carried as
+# ManifoldMemberStore / _slot_address / _lookup and the store half of _mint (same lock, same handle words, same
+# refusals; FREE drops the fitted-rows slot first, then the state's lists are freed after the unlock). V7 / 7: the
+# store became MemberStoreTable[ManifoldMemberSlot] (generation / live moved from the slot to the store's cell); name
+# and version moved together.
 # V4 (lane umap-optin-1, 2026-11-28): the slot no longer holds a notices list (V3's layout, lane sc-hotpath-fix-1);
 # a 'multi_component' state keeps its one notice in its own parameter words. The layout is V2's again, under a
 # new name so that no image built from another layout shares the slot.
 # V5 (lane LEFT, wave 6): the slot gained THE GRAPH RECORD (`graph`, `target`, `target_addr`, `target_rows`).
 # V6 (pass 3, lane M-MANI): the slot gained `codes`, the three `graph_` stores, `graph_nnz` and `graph_only`.
 # V6 / 6 (lane fix-slots, 2026-12-06): lane M-MANI moved the name from the recorded V5 and left the version at 3; both now 6
-comptime _STORE = SharedSlot[ManifoldMemberStore, "MojolearnManifoldMemberStoreV6", 6]
+comptime _STORE = MemberStore[ManifoldMemberSlot, "MojolearnManifoldMemberStoreV7", 7, "UMAP", _CHUNK, _INDEX_SPAN]
 comptime _SlotPtr = MutPointer[ManifoldMemberSlot, MutUntrackedOrigin]
 comptime _CallPtr = MutPointer[MemberCall, MutUntrackedOrigin]
 
 
-def _slot_address(index: Int) raises -> Int:
-    # Under the store's lock; a chunk's buffer never grows.
-    var store = _STORE.get_or_create_ptr()
-    return Int(store[].chunks[index // _CHUNK].unsafe_ptr()) + (index % _CHUNK) * size_of[ManifoldMemberSlot]()
-
-
 def _mint(words: _F64P, count: Int) raises -> Int:
-    var store = _STORE.get_or_create_ptr()
-    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
-    shared_slot_lock(lock)
-    try:
-        var index = -1
-        if len(store[].free) > 0:
-            index = store[].free.pop()
-        else:
-            if store[].count >= _INDEX_SPAN - 1:
-                raise Error("RuntimeError: mojolearn: too many live UMAP member states")
-            if store[].count == len(store[].chunks) * _CHUNK:
-                store[].chunks.append(List[ManifoldMemberSlot](length=_CHUNK, fill=ManifoldMemberSlot()))
-            index = store[].count
-            store[].count += 1
-        var slot = _SlotPtr(unsafe_from_address=_slot_address(index))
-        slot[].generation += 1
-        slot[].live = True
-        slot[].fitted = False
-        # the NEW words, then the curve's two (MF_CURVE_WORD: written by a MANIFOLD_FIT_CURVE fit), the neighbors
-        # used and the truncation notice (MF_NEIGHBORS_WORD .. MF_STATE_WORDS - 1): one allocation per state, as before
-        var params = List[Float64](length=max(count + 2, MF_STATE_WORDS), fill=0.0)
-        for i in range(count):  # small-loop(params: the thirty-three NEW words)
-            params[i] = words[i]
-        slot[].params = params^
-        slot[].rows_addr = 0
-        slot[].n = 0
-        slot[].features = 0
-        slot[].embedding_rows = 0
-        slot[].rows_slot = -1
-        slot[].codes = List[Float32]()
-        slot[].codes_next = List[Float32]()
-        slot[].graph_only = False
-        _drop_graph(slot)
-        return slot[].generation * _INDEX_SPAN + index + 1
-    finally:
-        shared_slot_unlock(lock)
-
-
-def _lookup(handle: Int, release: Bool) raises -> Int:
-    """The slot address of a live handle; a released, foreign or made-up
-    handle is refused (never a stale read)."""
-    var store = _STORE.get_or_create_ptr()
-    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
-    shared_slot_lock(lock)
-    try:
-        var index = handle % _INDEX_SPAN - 1
-        if handle <= 0 or index < 0 or index >= store[].count:
-            raise Error("NotFittedError: this member state was released or never created")
-        var address = _slot_address(index)
-        var slot = _SlotPtr(unsafe_from_address=address)
-        if not slot[].live or slot[].generation != handle // _INDEX_SPAN:
-            raise Error("NotFittedError: this member state was released or never created")
-        if release:
-            slot[].live = False
-            slot[].fitted = False
-            slot[].rows_addr = 0
-            slot[].rows_slot = -1
-            slot[].rows = List[Float32]()
-            slot[].embedding = List[Float32]()
-            slot[].params = List[Float64]()
-            slot[].codes = List[Float32]()
-            slot[].codes_next = List[Float32]()
-            slot[].graph_only = False
-            _drop_graph(slot)
-            store[].free.append(index)
-        return address
-    finally:
-        shared_slot_unlock(lock)
+    """A new state holding the NEW words (built here, outside the store's lock; a default state has no rows, no
+    fitted-rows slot, no codes and no graph record)."""
+    var state = ManifoldMemberSlot()
+    # the NEW words, then the curve's two (MF_CURVE_WORD: written by a MANIFOLD_FIT_CURVE fit), the neighbors
+    # used and the truncation notice (MF_NEIGHBORS_WORD .. MF_STATE_WORDS - 1): one allocation per state, as before
+    var params = List[Float64](length=max(count + 2, MF_STATE_WORDS), fill=0.0)
+    for i in range(count):  # small-loop(params: the thirty-three NEW words)
+        params[i] = words[i]
+    state.params = params^
+    return _STORE.mint(state^)
 
 
 def _drop_graph(slot: _SlotPtr):
@@ -1704,7 +1628,7 @@ def _manifold_member(operation: Int, address: Int) raises -> Int:
     if operation == MEMBER_OP_CAPABILITIES:
         var borrows = MEMBER_BORROWS_FIT
         if call[].state != 0:
-            var held = _SlotPtr(unsafe_from_address=_lookup(call[].state, False))
+            var held = _SlotPtr(unsafe_from_address=_STORE.lookup(call[].state))
             if (held[].fitted and (held[].rows_slot >= 0 or len(held[].rows) > 0)
                     and (held[].target_addr == 0 or held[].target_addr == Int(held[].target.unsafe_ptr())
                          or held[].target_addr == Int(held[].codes.unsafe_ptr()))):
@@ -1746,8 +1670,8 @@ def _manifold_member(operation: Int, address: Int) raises -> Int:
         call[].state = _mint(words, MANIFOLD_PARAM_COUNT)
         return 0
     if operation == MEMBER_OP_FREE:
-        _drop_rows_slot(_SlotPtr(unsafe_from_address=_lookup(call[].state, False)))
-        _ = _lookup(call[].state, True)
+        _drop_rows_slot(_SlotPtr(unsafe_from_address=_STORE.lookup(call[].state)))
+        _ = _STORE.release(call[].state)  # the state's lists are freed here, after the store's unlock
         call[].state = 0
         return 0
     if operation == MEMBER_OP_OUTPUTS:
@@ -1755,7 +1679,7 @@ def _manifold_member(operation: Int, address: Int) raises -> Int:
         # with or without a state (the NEW words or the state's words).
         var components = 0
         if call[].state != 0:
-            components = Int(_SlotPtr(unsafe_from_address=_lookup(call[].state, False))[].params[2])
+            components = Int(_SlotPtr(unsafe_from_address=_STORE.lookup(call[].state))[].params[2])
         else:
             if call[].param_count != MANIFOLD_PARAM_COUNT or not call[].params:
                 raise Error("member ABI: a UMAP member takes thirty-three parameters")
@@ -1770,7 +1694,7 @@ def _manifold_member(operation: Int, address: Int) raises -> Int:
         # `UMAP.graph_` (stateless; every other TRANSFORM pays this one test)
         _graph_out(call)
         return 0
-    var slot = _SlotPtr(unsafe_from_address=_lookup(call[].state, False))
+    var slot = _SlotPtr(unsafe_from_address=_STORE.lookup(call[].state))
     if operation == MEMBER_OP_FIT:
         _fit(slot, call)
         _keep_config(slot, entry_ref_mode(call[].route.entry))  # (F14) THE FITTED CONFIG, once per fit
