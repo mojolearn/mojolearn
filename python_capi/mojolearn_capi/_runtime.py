@@ -3000,22 +3000,8 @@ def _torch_answer(value, tensors, torch=None):
 # ("tail_of": a number for a (chain, draw) array). `_function_call` sends a dict as named items ("per_key").)
 
 
-def _number_or(v, dflt):
-    """Lane wiring-core (parity-main G01 W4): `v` when it is a real number (an int or a float, never a bool), else the
-    default object (nothing sent: the core's NaN). Selection only."""
-    if isinstance(v, (int, float)) and not isinstance(v, bool):
-        return v
-    if _np is not None and isinstance(v, _np.number) and not isinstance(v, _np.bool_):
-        return v
-    return dflt
-
-
-def _numbers_items(v, text):
-    """Lane wiring-core (parity-main G10 W6): a tuple / list value whose item is a bool or no int / float is refused in
-    `text` (origin/main's words); any other value as given. A check of types only."""
-    if isinstance(v, (tuple, list)) and any(isinstance(x, bool) or not isinstance(x, (int, float)) for x in v):
-        raise _exception(text)
-    return v
+# (Deleted, lane py-thin (core10 M5): `_number_or` and `_numbers_items`; the core refuses a non-number item in the
+# param's item words and reads a non-number undefined_returns value as its NaN: SchemaParam.item_text / undefined_any.)
 
 
 # (Deleted, audit runtime-decisions: `_undefined_as`, the NaN test that returned the caller's object for an undefined

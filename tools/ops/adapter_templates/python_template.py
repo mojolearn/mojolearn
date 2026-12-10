@@ -3143,18 +3143,11 @@ def function_lines(f, def_name=None):
         if items:
             arrays = list(arrays) + [(items, "_filled_items")]
         values = list(values) + [(structure, "_filled_tree", "None")]
-    item_texts = {p["name"]: p["item_text"] for p in f["params"] if p.get("item_text")}
-    if item_texts:
-        # lane wiring-core (parity-main G10 W6): a tuple / list value whose item is a bool or no number is refused in
-        # the param's words before the call (a bool would travel as a number); a check of types, no arithmetic
-        values = [(n, "_numbers_items(%s, %r)" % (expr, item_texts[n]), dflt) if n in item_texts else (n, expr, dflt)
-                  for n, expr, dflt in values]
+    # (Deleted, lane py-thin (core10 M5): the "item_text" `_numbers_items` check and the "undefined_returns"
+    # `_number_or` selection: the core refuses a bool or non-number item in the param's item words
+    # (SchemaParam.item_text) and reads any non-number of an undefined_returns param as its NaN (.undefined_any); the
+    # value is sent as given)
     ur = f.get("undefined_returns")
-    if ur:
-        # lane wiring-core (parity-main G01 W4): a value of that param that is no number is not sent (the core's NaN
-        # default), and the caller's own object is the answer when the result is undefined (the NaN)
-        values = [(n, "_number_or(%s, %s)" % (expr, dflt), dflt) if n == ur else (n, expr, dflt)
-                  for n, expr, dflt in values]
     # (Deleted, lane thin5-core D3: the "python_dict_data" wrapper's `_per_key` / `_chains` / `_unchain`. The core
     # loops a dict of arrays' keys (core/function_call.mojo `_per_key_call`, var_names its selection; the dict goes as
     # named items: `lists` "per_key" above), folds a (chain, draw, *shape) array ("fold_tail") and answers in the
@@ -3240,8 +3233,8 @@ def functions_py(plans):
             "from ._runtime import _flat, _as_bytes, _no_none_items  # noqa: F401",
             # lane old-python-core r2 F2 (python_shards): a list of shards of arrays as the flat ARRAY LIST
             "from ._runtime import _shards_flat  # noqa: F401",
-            # lane wiring-core: a number param's undefined answer; an argument laid out by the manifest's forms
-            "from ._runtime import _number_or, _arg_form, _numbers_items  # noqa: F401", "",
+            # lane wiring-core: an argument laid out by the manifest's forms
+            "from ._runtime import _arg_form  # noqa: F401", "",
             # the names NUMBERS writes for a non-finite default (astro.propagate_orbits has an infinite one)
             "_INF = float(\"inf\")", "_NAN = float(\"nan\")", ""]
     out += default_name_lines(plans, True)

@@ -88,9 +88,11 @@ def test_g01_w4_undefined_returns_and_g10_w6_item_text():
                  outputs=[{"name": "score", "kind": "data"}], undefined_returns="replace_undefined_by")
     text = functions_text(f)
     # audit runtime-decisions: the argument stands in for the core's absent answer (was `_undefined_as`, a NaN test)
-    assert "_number_or(" in text and "return replace_undefined_by if _r is None else _r" in text
+    assert "return replace_undefined_by if _r is None else _r" in text
     assert "_undefined_as(" not in text
-    assert "_numbers_items(" in text and "'TypeError: bounds'" in text
+    # lane py-thin (core10 M5): the core reads a non-number as its NaN and refuses an item in the param's item words
+    # (SchemaParam.undefined_any / item_text): the wrapper sends both values as given
+    assert "_number_or(" not in text and "_numbers_items(" not in text
 
 
 def test_g05_w2_dict_data_and_g08_w3_bunch_and_g02_w11():
