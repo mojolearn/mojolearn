@@ -10824,11 +10824,11 @@ inverse_transform(model::LabelBinarizer, X, threshold = _UNSET; kwargs...) = _ap
 
 const _T_MultiLabelBinarizer = Dict{String,String}("classes" => "array|None")
 _param_types(::Type{Estimator{:MultiLabelBinarizer}}) = _T_MultiLabelBinarizer
-const _M_MultiLabelBinarizer_fit = _Method("MultiLabelBinarizer", "fit", :none, _NO_TYPES; rich = _Rich(String[], Tuple{String,Vector{String},Bool,Bool}[("y", String["F32", "F64", "I32", "I64", "TEXT"], false, true)], false, Tuple{String,Symbol,String,Bool}[("fit", :self, "", false)], :core, false, Dict{String,String}()))
+const _M_MultiLabelBinarizer_fit = _Method("MultiLabelBinarizer", "fit", :none, _NO_TYPES; rich = _Rich(String["y"], Tuple{String,Vector{String},Bool,Bool}[("y", String["F32", "F64", "I32", "I64", "TEXT"], false, true)], false, Tuple{String,Symbol,String,Bool}[("fit", :self, "", false)], :core, false, Dict{String,String}()))
 fit!(model::MultiLabelBinarizer, args...; kwargs...) = _call_rich(model, _M_MultiLabelBinarizer_fit, args, kwargs)
-const _M_MultiLabelBinarizer_transform = _Method("MultiLabelBinarizer", "transform", :k, _NO_TYPES; rich = _Rich(String[], Tuple{String,Vector{String},Bool,Bool}[("y", String["F32", "F64", "I32", "I64", "TEXT"], false, true)], false, Tuple{String,Symbol,String,Bool}[("transform", :array, "", false)], :core, false, Dict{String,String}()))
+const _M_MultiLabelBinarizer_transform = _Method("MultiLabelBinarizer", "transform", :k, _NO_TYPES; rich = _Rich(String["y"], Tuple{String,Vector{String},Bool,Bool}[("y", String["F32", "F64", "I32", "I64", "TEXT"], false, true)], false, Tuple{String,Symbol,String,Bool}[("transform", :array, "", false)], :core, false, Dict{String,String}()))
 transform(model::MultiLabelBinarizer, args...; kwargs...) = _call_rich(model, _M_MultiLabelBinarizer_transform, args, kwargs)
-const _M_MultiLabelBinarizer_fit_transform = _Method("MultiLabelBinarizer", "fit_transform", :k, _NO_TYPES; rich = _Rich(String[], Tuple{String,Vector{String},Bool,Bool}[("y", String["F32", "F64", "I32", "I64", "TEXT"], false, true)], false, Tuple{String,Symbol,String,Bool}[("fit_transform", :array, "", false)], :core, false, Dict{String,String}()))
+const _M_MultiLabelBinarizer_fit_transform = _Method("MultiLabelBinarizer", "fit_transform", :k, _NO_TYPES; rich = _Rich(String["y"], Tuple{String,Vector{String},Bool,Bool}[("y", String["F32", "F64", "I32", "I64", "TEXT"], false, true)], false, Tuple{String,Symbol,String,Bool}[("fit_transform", :array, "", false)], :core, false, Dict{String,String}()))
 fit_transform!(model::MultiLabelBinarizer, args...; kwargs...) = _call_rich(model, _M_MultiLabelBinarizer_fit_transform, args, kwargs)
 const _M_MultiLabelBinarizer_inverse_transform = _Method("MultiLabelBinarizer", "inverse_transform", :none, _NO_TYPES; call = :result, x_table = true)
 
