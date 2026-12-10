@@ -117,7 +117,7 @@ from core.member_route_rule import MEMBER_ROUTE_DEVICE_DEFAULT, MEMBER_ROUTE_MOD
 from core.member_route_resolve import member_route
 from ensemble.member_route_rows_meta import meta_route
 from core.member_schema_types import SchemaValue, SCHEMA_ESTIMATOR_CLASSIFIER
-from core.member_schema_table import schema_estimator
+from core.member_schema_cache import schema_estimator_ref
 from core.member_state_table import MemberStatePtr, member_state_find, MEMBER_STATE_LIBRARY
 from core.native_resolve import native_resolve_word
 from core.native_unit_os_threads_run import native_unit_cores
@@ -406,8 +406,10 @@ def meta_nested_of_state(entry: MemberStatePtr, served_fit_words: Int = 0, handl
         # THE CLASS'S TYPE (audit p3-e0-audit): the door matches a leaf by its class's estimator type
         # (bindings/member_ensemble_boundary_door.mojo:433 `plan["classifier"]`), not by the kind's bit: a
         # SelectKBest(f_classif) kind carries MEMBER_CAN_CLASSIFIER (core/select_member.mojo:1101-1103) and is a
-        # transformer. The schema role is the C library's word for that type (C23). Once per nested estimator.
-        nested.type_classifier = schema_estimator(entry[].record.index).role == SCHEMA_ESTIMATOR_CLASSIFIER
+        # transformer. The schema role is the C library's word for that type (C23). Once per nested estimator, read
+        # from the estimator built once per binary (lane schema-compact: was a whole build of the table entry, every
+        # param, method and text, per nested estimator per admission)
+        nested.type_classifier = schema_estimator_ref(entry[].record.index)[].role == SCHEMA_ESTIMATOR_CLASSIFIER
     nested.index = entry[].record.index
     nested.name = entry[].record.name.copy()
     nested.keys = entry[].record.keys.copy()

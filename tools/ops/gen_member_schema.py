@@ -4587,7 +4587,7 @@ functions of their arguments, no state (a second image compiling this file in ho
 from std.math import inf, nan
 from core.member_schema_types import (
     SchemaValue, SchemaParam, SchemaEstimator, SchemaMethod, SchemaAttribute, SchemaCond, SchemaForm, SchemaGate,
-    SchemaArray,
+    SchemaArray, schema_kind_texts,
 %s
 )
 '''
@@ -4617,8 +4617,9 @@ def _what(text):
 def const_name(e, p, what):
     """SCHEMA_TEXT_<ESTIMATOR>_<PARAM>_<WHAT>; a method keyword's PARAM is <METHOD>_<PARAM> (`_method`). Lane W1C-GEN:
     a param whose name differs from a sibling's only in case (functions/tsa.json kpss_test's d and D) is marked
-    _CAP_ for its upper-case letters, so the two never share a constant (every other name is unchanged: the Python
-    doors import these constants by name)."""
+    _CAP_ for its upper-case letters, so the two never share a constant. Lane schema-compact: no constant of this
+    name is emitted any more; it is the logical key of a text in `Texts` (its pool entry and the proof that the pool
+    gives the text back), and nothing outside the generator names it."""
     name = p["name"]
     siblings = [q.get("name") for q in (target_params(e, p) if "_method" in p else e.get("params", []))
                 if isinstance(q, dict)]
@@ -4628,18 +4629,95 @@ def const_name(e, p, what):
     return "SCHEMA_TEXT_%s_%s_%s" % (c_name(e["name"]), _what(name), what)
 
 
+#: the two slots a pooled kind text may hold (core/member_schema_types.mojo SCHEMA_PARAM_SLOT / SCHEMA_OWNER_SLOT)
+PARAM_SLOT = "{@P}"
+OWNER_SLOT = "{@E}"
+SLOT_MARK = "{@"
+
+
+def _slot_words(text, word, slot):
+    """`text` with every whole-word `word` (no letter, digit, _, { or } beside it) written as `slot`."""
+    if not word:
+        return text
+    return re.sub(r"(?<![A-Za-z0-9_{])%s(?![A-Za-z0-9_}])" % re.escape(word), slot, text)
+
+
+def slot_template(text, param, owner):
+    """The pooled form of a kind text: the param's name, then its owner's name, as slots (`slot_fill` inverts it)."""
+    return _slot_words(_slot_words(text, param, PARAM_SLOT), owner, OWNER_SLOT)
+
+
+def slot_fill(template, param, owner):
+    """What core/member_schema_types.mojo `_schema_kind_text` makes of a pool entry: the owner slot, then the param
+    slot, replaced (String.replace: every occurrence, left to right) when the entry holds one."""
+    if PARAM_SLOT in template or OWNER_SLOT in template:
+        return template.replace(OWNER_SLOT, owner).replace(PARAM_SLOT, param)
+    return template
+
+
 class Texts:
-    """The refusal text constants of the table, in the order they are first used (one constant per name)."""
+    """THE TEXT POOL of a table (lane schema-compact, 2026-12-10): every distinct text (or kind-text template) once,
+    as `comptime <prefix><n>: StaticString`, in first-use order. `items` keeps every logical name the table used to
+    declare a constant for (SCHEMA_TEXT_<ESTIMATOR>_<PARAM>_<WHAT>, `const_name`) with its text: the generator
+    proves from it that the pool gives back each one byte for byte (`prove`), and a name given two texts is still
+    refused. Nothing outside the table names a pool entry."""
 
-    def __init__(self):
-        self.items = {}
+    def __init__(self, prefix="_T"):
+        self.prefix = prefix
+        self.items = {}   # logical name -> the text users see
+        self.uses = {}    # logical name -> (pool index, param word, owner word); words None: no slot fill
+        self.pool = {}    # pooled text -> its index
 
-    def add(self, name, text):
+    def _pooled(self, name, text, entry, param, owner):
+        if not isinstance(text, str):
+            raise SchemaError("text %s is not a string: %r" % (name, text))
+        if SLOT_MARK in text:
+            raise SchemaError("text %s holds %r, the pool's slot mark: %r" % (name, SLOT_MARK, text))
         old = self.items.get(name)
         if old is not None and old != text:
             raise SchemaError("text constant %s is given two texts: %r and %r" % (name, old, text))
         self.items[name] = text
-        return "String(%s)" % name
+        index = self.pool.setdefault(entry, len(self.pool))
+        self.uses[name] = (index, param, owner)
+        return "%s%d" % (self.prefix, index)
+
+    def add(self, name, text):
+        """The expression of a text a field holds as written (no slot): `String(<pool entry>)`."""
+        return "String(%s)" % self._pooled(name, text, text, None, None)
+
+    def kind(self, name, text, param, owner):
+        """The pool entry of a kind text, the param's and its owner's names as slots (`schema_kind_texts` fills
+        them from p.name and e.name, which the table builds from these same words)."""
+        # audit schema-compact: a slot word holding a brace, the mark, a quote or a backslash is refused outright (a
+        # brace could join a neighbour into a slot mark; a quote or backslash is escaped in the literal), not only
+        # when the proof below happens to catch it
+        for word in (param, owner):
+            if not isinstance(word, str) or not word or any(c in word for c in '{}@"\\'):
+                raise SchemaError("text %s: the slot word %r is not a plain name" % (name, word))
+        return self._pooled(name, text, slot_template(text, param, owner), param, owner)
+
+    def expr(self, name):
+        """The table's expression for logical text `name` as `add` wrote it (the tests' reading)."""
+        return "String(%s%d)" % (self.prefix, self.uses[name][0])
+
+    def entries(self):
+        """The pool in index order."""
+        return sorted(self.pool, key=self.pool.get)
+
+    def prove(self):
+        """Every logical text, recomputed from the pool the way the core reads it, is the text users see: else the
+        generation fails (the conformance cases compare refusals byte for byte)."""
+        entries = self.entries()
+        for name, (index, param, owner) in self.uses.items():
+            made = entries[index] if param is None else slot_fill(entries[index], param, owner)
+            if made != self.items[name]:
+                raise SchemaError("the text pool gives %s as %r, not %r" % (name, made, self.items[name]))
+
+    def lines(self):
+        """The pool's comptime lines (after `prove`)."""
+        self.prove()
+        return ["comptime %s%d: StaticString = %s" % (self.prefix, k, mojo_str(text))
+                for k, text in enumerate(self.entries())]
 
 
 def emit_range(lines, v, field, r, texts, const):
@@ -4673,7 +4751,12 @@ def mojo_param(lines, p, v, e, j, texts, target, hooks):
     """One param's table lines (every field of spec 2.2 its JSON sets; the reader's defaults hold for the rest)."""
     t = p["type"]
     reads = READS.get(t, "SCHEMA_IGNORED")  # a GBDT pending type: the C path refuses the estimator first
-    lines.append("    var %s = SchemaParam(%s, %s)" % (v, mojo_str(p["name"]), reads))
+    # lane schema-compact: the stages come with the constructor (SchemaParam(name, reads, stage, value_stage)).
+    # `value_stage` stays a local: the range_when, gate and when conds below compile at it (audit schema-compact:
+    # the lane dropped the local with its old line and the generator raised NameError on the first gated param)
+    value_stage = p.get("value_stage", p["stage"])
+    lines.append("    var %s = SchemaParam(%s, %s, %s, %s)" % (v, mojo_str(p["name"]), reads, STAGES[p["stage"]],
+                                                          STAGES[value_stage]))
     default = p.get("default")
     if "default_number" in p:
         lines.append("    %s.default_value = SchemaValue(SCHEMA_VALUE_FLOAT, %s, String(\"\"))" % (
@@ -4689,9 +4772,17 @@ def mojo_param(lines, p, v, e, j, texts, target, hooks):
         kind, number, text = value_words(default)
         lines.append("    %s.default_value = SchemaValue(%s, %s, String(%s))" % (v, kind, mojo_float(number),
                                                                                mojo_str(text)))
-    for k, text in enumerate(kind_texts(p)):
-        if text:
-            lines.append("    %s.kind_texts[%d] = %s" % (v, k, texts.add(const_name(e, p, "KIND%d" % k), text)))
+    # lane schema-compact: the kind texts as ONE row call (core/member_schema_types.mojo `schema_kind_texts`), each a
+    # pool entry whose param / owner names are slots the core fills from p.name and e.name (`Texts.kind`); "" none
+    row = list(kind_texts(p))
+    if len(row) > VALUE_KIND_COUNT or any(not isinstance(x, str) for x in row):
+        raise SchemaError("%s: %d kind texts (at most %d strings)" % (p["name"], len(row), VALUE_KIND_COUNT))
+    row += [""] * (VALUE_KIND_COUNT - len(row))
+    if any(row):
+        owner = e.get("_mojo_name", e["name"])  # the name the table's SchemaEstimator(...) is built with
+        lines.append("    schema_kind_texts(%s, e.name, %s)" % (v, ", ".join(
+            texts.kind(const_name(e, p, "KIND%d" % k), text, p["name"], owner) if text else '""'
+            for k, text in enumerate(row))))
     # packs (spec 0.8)
     packs = param_packs(p)
     for n, (kind, index) in enumerate(packs):
@@ -4816,9 +4907,7 @@ def mojo_param(lines, p, v, e, j, texts, target, hooks):
     names = [q["name"] for q in target_params(e, p)]
     if "range_after" in p:
         lines.append("    %s.range_after = %d" % (v, names.index(p["range_after"])))
-    lines.append("    %s.stage = %s" % (v, STAGES[p["stage"]]))
-    value_stage = p.get("value_stage", p["stage"])
-    lines.append("    %s.value_stage = %s" % (v, STAGES[value_stage]))
+    # (stage and value_stage: the constructor line above, lane schema-compact)
     if "also_stage" in p:
         # audit-p3-n-geo S-A (SchemaParam.also_stage, W2-CORE)
         lines.append("    %s.also_stage = %s" % (v, STAGES[p["also_stage"]]))
@@ -6057,9 +6146,10 @@ def mojo_text(estimators, digest):
     out.append("# The table index of each estimator (a door names its estimator by it: no name search).")
     for i, e in enumerate(estimators):
         out.append("comptime SCHEMA_INDEX_%s = %d" % (c_name(e["name"]), i))
-    out.append("# Every refusal text, once (the C path's schema and the Python doors raise these same constants).")
-    for name, text in texts.items.items():
-        out.append("comptime %s: StaticString = %s" % (name, mojo_str(text)))
+    out.append("# THE TEXT POOL (lane schema-compact): every distinct refusal text once; a kind text's {@P} / {@E}")
+    out.append("# are its param's and estimator's names (core/member_schema_types.mojo `schema_kind_texts`).")
+    out.append("# Proved to give every text byte for byte (tools/ops/gen_member_schema.py `Texts.prove`).")
+    out += texts.lines()
     out += ["", ""]
     out.append("def schema_estimator_name(index: Int) -> String:")
     for i, e in enumerate(estimators):
