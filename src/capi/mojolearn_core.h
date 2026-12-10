@@ -2097,7 +2097,10 @@ int64_t mojolearn_function_output_dtypes(int64_t function, int64_t n_arrays, con
  * *result receives the RESULT handle when an output is kept (0 otherwise; result NULL: nothing is kept). ABI 11: a call
  * that leaves WARNINGS keeps a RESULT for them even when every output went into a dst (its only fields then the
  * reserved "notices" / "notice_categories": core/function_call.mojo appends them before it decides to mint), so an
- * adapter reads mojolearn_result_notice from any nonzero *result. */
+ * adapter reads mojolearn_result_notice from any nonzero *result. A RESULT asked (result not NULL) carries the form
+ * field "@present" (uint8, one byte per visible output in mojolearn_function_output's order, 1 exists / 0 absent for
+ * these values; read by name, never enumerated) when any visible output is absent; a scalar absent keeps its place in
+ * `values` as NaN. A call whose outputs all exist has no such field. */
 int64_t mojolearn_function_call(int64_t function, int64_t n, const char *const *keys, const int64_t *kinds,
                                 const double *numbers, const int64_t *integers, const char *const *texts,
                                 const double *const *tuples, const int64_t *const *handles, int64_t n_arrays,

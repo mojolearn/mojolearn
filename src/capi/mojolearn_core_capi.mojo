@@ -6145,6 +6145,34 @@ def mojolearn_function_outputs(function: Int, n: Int, keys: Int, kinds: Int, num
         return _refused(String(error))
 
 
+#: the RESULT form field naming which visible outputs exist for the call's values (lane core8)
+comptime _PRESENT_FIELD = "@present"
+
+
+def _function_present(function: Int, handle: Int, var present: List[UInt8]) raises -> Int:
+    """THE PRESENCE FIELD of a function call that asked a RESULT (lane core8; mojo-audit FOR capi-root2 2): when some
+    visible output does not exist for the call's values, the uint8 rank-1 form field "@present" (one byte per visible
+    output in mojolearn_function_output's order, 1 exists / 0 absent) is added to the call's RESULT, minted for it when
+    the call kept none. A call whose outputs all exist adds nothing. The RESULT handle the caller receives. Once per
+    call; one scan of a few bytes."""
+    var n = len(function_plan_at(function)[].visible)
+    var absent = False
+    for k in range(min(n, len(present))):  # small-loop(the function's visible outputs)
+        absent = absent or present[k] == 0
+    if not absent:
+        return handle
+    present.resize(n, UInt8(1))
+    var field = ResultArray(String(_PRESENT_FIELD), MEMBER_U8, 1, n, 0, present^)
+    if handle == 0:
+        var fields = List[ResultArray]()
+        fields.append(field^)
+        return result_mint(function, fields^)
+    var held = result_at(handle)
+    held[].arrays.append(field^)
+    held[].reindex()
+    return handle
+
+
 @export
 def mojolearn_function_call(function: Int, n: Int, keys: Int, kinds: Int, numbers: Int, integers: Int, texts: Int,
                             tuples: Int, handles: Int, n_arrays: Int, array_keys: Int, arrays: Int, ranks: Int,
@@ -6180,10 +6208,18 @@ def mojolearn_function_call(function: Int, n: Int, keys: Int, kinds: Int, number
         try:
             var given = _c_views(n_arrays, array_keys, arrays, ranks, shapes, dtypes, "mojolearn_function_call array")
             var outs = _c_views(n_dst, 0, dsts, dst_ranks, dst_shapes, dst_dtypes, "mojolearn_function_call dst")
+            # lane core8 (mojo-audit FOR capi-root2 2): a RESULT asked keeps which visible outputs exist ("@present"),
+            # so an absent scalar (NaN in `values`) is told from a real NaN. Only a call that asks a RESULT pays the
+            # few bytes (one per visible output)
+            var present = List[UInt8]()
+            if result != 0:
+                present = List[UInt8](length=max(len(function_plan_at(function)[].visible), 1), fill=UInt8(1))
             handle = function_run(function, named.keys, named.values, given.keys, given.views, outs.views, values,
-                                  n_values)
+                                  n_values, Int(present.unsafe_ptr()) if result != 0 else 0)
             if base != 0:
                 _function_add_base(function, outs.views, handle, base)
+            if result != 0:
+                handle = _function_present(function, handle, present^)
         except error:
             _free_made_all(named)  # (lane wiring-core) a refused call frees its folds splitter too (it leaked)
             raise error^
