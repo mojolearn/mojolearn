@@ -24,51 +24,51 @@ in every language (no adapter +1); "no position" is -1 from the core everywhere;
 the four R single-cell helpers are deleted; generated wrappers emit parameter data once (Go table; Rust / C++ typed
 setters, docs once; Python and MATLAB public form unchanged); `device='cpu'` on a GPU library is served by the core.
 
-WAVE 6, STATE AT 22:20 (integration head 17ff7fb154 + this note; generators and checks pass; tool tests 1,353 pass
-and 2 FAIL (both label-set template tests: lane mlb-fix); check_layering a=1 (lane core10 item 0); nothing compiled).
-Briefs `<lane>.md`, results `<lane>-RESULT.md` in `~/mojolearn-evidence/briefs-20261209/`. Lanes hit the account's
-5-hour limit once (about 19:00); resumed with SendMessage from where they stopped.
+WAVE 6, STATE AT 00:45 ON 2026-12-10 (integration head d323baf627 + this note, pushed; generators and checks pass,
+check_layering a=0 b=138, tool tests 1,402 pass; NOTHING COMPILED). Briefs `<lane>.md`, results `<lane>-RESULT.md` in
+`~/mojolearn-evidence/briefs-20261209/`; merge with `ops/merge_lane.sh <lane>...` there (no lane name: regenerate,
+check and test only); `ops/list_case_errors.py <out>` lists every case the generator rejects.
 
-MERGED since bdcbf79818 (in order): dev-cpu, gaps-core, lock-core, csmoke-a/b/c, thin6-core, tools-clean, thin6-g1,
-thin6-g2, thin7-core, g1-size2, dev-cpu-audit, checks-b, checks-fn, mojo-over-c, nn-gaps, checks-c, capi-root2,
-core-audit, nn-gaps2, fn-gaps, the member-case stack (cases-m, csmoke2-a/b/c, mrun-g1/g2/g3/py, mojo-audit), core8,
-checks-a (four runs), mojo-fix, thin8-g3, thin8-g1, lock-device (two runs), core9, thin8-g2.
-What that is: `device='cpu'` on a GPU library and `numeric_mode='identical'` on a fast library served by the core's
-forward (C entries, the Mojo API through them too); the process lock in the core, with 58 families off it behind
-their own registry locks (11 stay: nine two-state neural families, conformal, iterimp); the default exception class
-(`ValueError:` for a refusal naming no class) in ONE place, src/capi/capi_error.mojo; 685 member cases in the shared
-case file read by all nine runners; the old tests with no successor all written (Mojo native checks, shared function
-cases, Python-adapter boundary tests) or listed as gaps; generated sizes Rust estimators.rs 27,600 (was 98,022), Go
-35,171 (91,105), C++ 18,195 (48,829), Python 35,973 (67,968); C smoke headers 30,066 lines (were 37,522).
-Rule changes in AGENTS.md: "No release without CPU and GPU working" (part 4); "Python tests are for the Python
-adapter" (part 5, replaces "No new Python tests").
+MERGED since bdcbf79818: everything listed at 22:20 plus core10, api-fix, mlb-fix, py-thin, core-audit2, the case
+form version 2 stack (cases2, conv-a, conv-b, conv-c, mrun2-g1/g2/g3/py, cases-fix), core11, thin9-g1/g2/g3,
+last-py, last-g1, last-g2, last-g3.
+Numbers now: 1,218 member cases in src/capi/tests/conformance.cases read by all nine runners; C smoke headers 22,624
+lines in 77 files (37,522 in 87 at the start); 1,177 native check files; `_runtime.py` 6,977 lines (about 6,700 of
+them Python-protocol glue: py-thin-RESULT.md's table); generated estimators Rust 27,674, Go 35,244, C++ 18,233,
+Python 36,058 lines. Per-state locks for Generator, Sequential, sequence and the CNN pools; 58 families behind
+registry locks; five neural families stay on the process lock, each for a kept handle (core11-RESULT.md item 6).
 
-RUNNING (4):
+RUNNING (2):
 
 | Lane | Work |
 |---|---|
-| core10 | the layering edge (door -> training/schedule_schema through the seam); the 17 mechanisms that remove the remaining decisions from the Python runtime (writes "PYTHON DELETIONS" for api-fix); RESULT-form items only where the new form can sit beside the old, else designed under "AFTER THE FIRST BUILD"; nested meta from the other library; two-state calls off the process lock |
-| api-fix | the 57 LOST call forms of the final API comparison (api-parity2-a/b/c RESULT + TABLE files), the generator defect behind 50 dead setters, `gpu_plugins` install help, then core10's Python deletions |
-| mlb-fix | MultiLabelBinarizer label sets: one rule (the plan's `label_sets`) read by all nine templates; the two failing tests |
-| cases2 | case form version 2, its C interpreter, then converting the C checks and old-test rows that wait on it |
+| lock-audit | audit-and-fix of lane lock-device: for each of the 58 converted families, prove all shared host state is behind a lock or per-state; the registries and leases; the two-thread checks |
+| core12 | the core mechanisms the last adapter pass listed (last-py N1-N4, last-g1 (a)-(c), last-g2's 8, last-g3's 6, core11's R1), a default refusal for a None list item, the closed-model default words; writes "ADAPTER DELETIONS" |
 
-QUEUE:
-1. After cases2: the version-2 tokens in the other eight runners (one lane per language group), with the runner
-   edits the thin8 lanes listed (R `clone_model` and `attr(out, "model")`, Rust `Described`, Go `AttributeDType`,
-   Lean classes word, MultiLabelBinarizer cases per sample).
-2. After core10 / api-fix: the language lanes' switches core10 lists; an audit-and-fix lane each for core9 + core10,
-   api-fix, lock-device (its registry locks and leases), cases2.
-3. ON A QUIET TREE: more out of `src/` (what a product build never compiles), the 138 rule-b layering edges.
+QUEUE BEFORE THE COMPILE:
+1. After lock-audit: lane meta-cross: the nested meta-estimator made on the other device (refused at
+   src/ensemble/meta_admit.mojo; the old package ran it: must be served before any release, AGENTS.md part 4). The
+   route through existing entries (clone and free in the other library) is written as comments there; the plan store
+   in src/ensemble/ensemble_member.mojo must learn to skip a foreign nested plan (core11-RESULT.md item 5).
+2. After core12: one lane per language group applying its "ADAPTER DELETIONS"; an audit-and-fix lane for core11 + core12.
+3. ON A QUIET TREE: more out of `src/` (what a product build never compiles); the 138 rule-b layering edges.
 4. Orchestrator: `gen_parity_fsum.py --write`, `gen_parity_linear.py --write`, `gen_parity_catboost_bias.py --write`
-   and the fixture pack (checks-a); `tools/identity_lanes/native_faults.checks` names deleted C cases (cases-m,
-   csmoke2-c); README / SUPPORT_MATRIX / CHANGELOG / docs-site counts; each fast library ships with its identical
-   library and each GPU library with the CPU library beside it.
-5. THEN the one compile round (section 3): also the Mojo trait-default trial
-   (`src/mojo_api/tests/trait_default_trial.mojo`, template switch COMPACT_COMMON off), the two-thread lock checks
-   (`lock_device_*`), `tools/ops/wheel_verify_smoke.sh`, and after it the copyright-line commit and "stop committing
-   generated output".
-6. FOR ANDREW, not blocking: AGENTS.md names five tools that no longer exist (tools-clean-RESULT.md: lines 118-119,
-   684, 695, 881; his rule text: flagged, not edited); `gpu_plugins` install help is being restored unless he says no.
+   and the fixture pack; README / SUPPORT_MATRIX / CHANGELOG / docs-site counts.
+5. THEN the one compile round (section 3). In it also: the Mojo trait-default trial
+   (`src/mojo_api/tests/trait_default_trial.mojo`, template switch COMPACT_COMMON off); the two-thread lock checks
+   (`lock_device_*`, `core10_lock_check`); `tools/ops/wheel_verify_smoke.sh`; the RUN OWED lists of conv-a / conv-b /
+   conv-c / cases-fix (values printed once by a program); a GPU Pipeline holding a device='cpu' Pipeline; then the
+   copyright-line commit and the decision on committing generated output.
+
+AFTER THE FIRST BUILD (each with its exact design; two lanes declined to write these unseen): core10-RESULT.md K1-K5
+(five mechanisms that change a result layout every language reads) and F1-F10 (ten answer forms, to be built beside
+the old form behind a per-state opt-in); the five neural families on the process lock; the C smoke checks and old-test
+rows listed as FORM NEEDED in conv-a / conv-b / conv-c / cases-fix RESULT files.
+
+FOR ANDREW, not blocking: AGENTS.md names five tools that no longer exist (tools-clean-RESULT.md; his rule text:
+flagged, not edited); the search classes' `get_params` default is `deep=True` (scikit-learn's; the old package had
+`deep=False`); on 2026-12-09 the orchestrator removed 94 clean, pushed, merged worktrees to free disk (branches all
+kept); `gpu_plugins` install help was restored.
 
 Section 7's items "device='cpu' beside a GPU column", "process lock" and "R single-cell helpers" are DECIDED above.
 
