@@ -4289,7 +4289,8 @@ func attributeTensor[T Number](m *Model, name string) (*Tensor[T], error) {
 // AttributeModels returns a handle-valued fitted attribute (a fitted kernel_, estimators_, best_estimator_; ABI 10
 // decision (d), mojolearn_estimator_result) as NEW models the caller owns and releases: one for a single estimator,
 // one per item for a list. Each is named by ITS class (ABI 11, mojolearn_estimator_class), so its attributes are
-// read by name as any model's; TypedEstimators gives them as their generated types.
+// read by name as any model's; TypedEstimators gives them as their generated types. A state Python holds as None (an
+// absent handle) is nil.
 func (m *Model) AttributeModels(name string) ([]*Model, error) {
 	if m == nil {
 		return nil, nilModel()
@@ -4335,7 +4336,7 @@ func (m *Model) statesOf(result C.int64_t, name string, cn *C.char) ([]*Model, e
 	if err != nil {
 		if ok {
 			for i := range h.Data {
-				if i < len(f.Data) {
+				if i < len(f.Data) && h.Data[i] != 0 {
 					fam, st := C.int64_t(f.Data[i]), C.int64_t(h.Data[i])
 					_ = ccall("member_free", func() C.int64_t { return C.mojolearn_member_free(fam, st) })
 				}
@@ -4346,12 +4347,21 @@ func (m *Model) statesOf(result C.int64_t, name string, cn *C.char) ([]*Model, e
 	out := make([]*Model, len(h.Data))
 	// driver-loop: over the attribute's states (one, or a list's items: one class and one capability read each)
 	for i := range h.Data {
+		if h.Data[i] == 0 {
+			// audit go-api: an absent handle is Python's None (core/member_result.mojo RESULT_FORM_STATE: "absent
+			// handle: None"; a search's scorer_ with scoring=None): a nil model, nothing to wrap or free
+			continue
+		}
 		if out[i], err = wrapClass(C.int64_t(f.Data[i]), C.int64_t(h.Data[i])); err != nil {
-			// the wrapped ones are closed and the rest freed: none leaks (wrapClass freed its own)
+			// the wrapped ones are closed and the rest freed: none leaks (wrapClass freed its own; Release of a nil
+			// model is nothing)
 			for _, w := range out[:i] {
 				_ = w.Release()
 			}
 			for j := i + 1; j < len(h.Data); j++ {
+				if h.Data[j] == 0 {
+					continue
+				}
 				fam, st := C.int64_t(f.Data[j]), C.int64_t(h.Data[j])
 				_ = ccall("member_free", func() C.int64_t { return C.mojolearn_member_free(fam, st) })
 			}
@@ -4388,20 +4398,23 @@ func (m *Model) AttributeResult(name string) (Outputs, error) {
 		return nil, err
 	}
 	defer C.mojolearn_result_free(result)
-	names, err := resultNames(result)
-	if err != nil {
+	// audit go-api: the RESULT's form decides the read, one call (mojolearn_result_form; was: a "family" field means
+	// states, anything else fields), and a form this package does not know is refused in words, never read as fields
+	var form [4]C.int64_t
+	if err := ccall("result_form", func() C.int64_t { return C.mojolearn_result_form(result, &form[0]) }); err != nil {
 		return nil, err
 	}
-	if !names["family"] {
+	switch form[0] {
+	case C.MOJOLEARN_RESULT_FORM_VALUE, C.MOJOLEARN_RESULT_FORM_FIELDS, C.MOJOLEARN_RESULT_FORM_CSR:
 		return resultOutputs(result, nil)
+	case C.MOJOLEARN_RESULT_FORM_STATE, C.MOJOLEARN_RESULT_FORM_STATES, C.MOJOLEARN_RESULT_FORM_NAMED_STATES:
+	default:
+		return nil, newError("TypeError", fmt.Sprintf("mojolearn: %s's attribute %s answered a RESULT of form %d, which "+
+			"this package does not read (MOJOLEARN_RESULT_FORM_*)", m.name, name, int64(form[0])))
 	}
 	models, err := m.statesOf(result, name, cn)
 	if err != nil {
 		return nil, err
-	}
-	states := make([]Estimator, len(models))
-	for i, x := range models { // driver-loop: over the attribute's states (one class read each, in statesOf)
-		states[i] = typed(x)
 	}
 	rest, err := resultOutputs(result, map[string]bool{"family": true, name: true})
 	if err != nil {
@@ -4409,6 +4422,16 @@ func (m *Model) AttributeResult(name string) (Outputs, error) {
 			_ = x.Release()
 		}
 		return nil, err
+	}
+	if form[0] == C.MOJOLEARN_RESULT_FORM_STATE && len(models) == 1 && models[0] == nil {
+		// one state Python holds as None (an absent handle): the attribute is None
+		return append(Outputs{{Name: name, Absent: true}}, rest...), nil
+	}
+	states := make([]Estimator, len(models))
+	for i, x := range models { // driver-loop: over the attribute's states (one class read each, in statesOf)
+		if x != nil {
+			states[i] = typed(x)
+		}
 	}
 	return append(Outputs{{Name: name, Container: states}}, rest...), nil
 }
@@ -4422,7 +4445,9 @@ func (m *Model) TypedEstimators(name string) ([]Estimator, error) {
 	}
 	out := make([]Estimator, len(models))
 	for i, x := range models {
-		out[i] = typed(x)
+		if x != nil { // (a state Python holds as None stays nil: audit go-api)
+			out[i] = typed(x)
+		}
 	}
 	return out, nil
 }
