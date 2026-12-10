@@ -4,64 +4,13 @@ function c = ml_generated()
 % Regenerate with python3 tools/ops/gen_member_schema.py && python3 tools/ops/gen_function_schema.py && python3 tools/ops/gen_adapters.py --lang matlab.
 %
 % NOT OFFERED IN THIS PASS (tools/ops/adapter_templates/plan.py; the manifest lists them):
-%   ExtraTreesClassifier.apply: MATLAB: the name apply is the runtime's; reach it with m.apply('apply', ...)
-%   ExtraTreesRegressor.apply: MATLAB: the name apply is the runtime's; reach it with m.apply('apply', ...)
 %   ProphetForecaster: fit takes X of shape [o]: the runtime passes a matrix or a rank-3 array
-%   RandomForestClassifier.apply: MATLAB: the name apply is the runtime's; reach it with m.apply('apply', ...)
-%   RandomForestRegressor.apply: MATLAB: the name apply is the runtime's; reach it with m.apply('apply', ...)
-%   CausalLM.vendor_used: MATLAB: the name vendor_used is the runtime's; reach it with m.apply('vendor_used', ...)
-%   CausalLM.numeric_mode_used: MATLAB: the name numeric_mode_used is the runtime's; reach it with m.apply('numeric_mode_used', ...)
 %   CausalLM.check: the top-level check(estimator, X, method=...) function is this method (the core's check driver)
-%   ParallelCausalLM.vendor_used: MATLAB: the name vendor_used is the runtime's; reach it with m.apply('vendor_used', ...)
-%   ParallelCausalLM.numeric_mode_used: MATLAB: the name numeric_mode_used is the runtime's; reach it with m.apply('numeric_mode_used', ...)
 %   ParallelCausalLM.check: the top-level check(estimator, X, method=...) function is this method (the core's check driver)
-%   Checkpoint.contains: MATLAB: protocol contains has no MATLAB form; reach it with m.apply('contains', ...)
-%   SafetensorsFile.contains: MATLAB: protocol contains has no MATLAB form; reach it with m.apply('contains', ...)
-%   HFConfig.get: MATLAB: the name get is the runtime's; reach it with m.apply('get', ...)
-%   HFConfig.contains: MATLAB: protocol contains has no MATLAB form; reach it with m.apply('contains', ...)
-%   TensorInfo.size: MATLAB: the name size is the runtime's; read it with m.attribute('size')
-%   TokenBatches.length: MATLAB: the name length is the runtime's; read it with m.attribute('length')
-%   Conv2d.forward_tensor: MATLAB: the name forward is also the method forward's; reach it with m.apply('forward_tensor', ...)
-%   Conv2d.backward_tensor: MATLAB: the name backward is also the method backward's; reach it with m.apply('backward_tensor', ...)
-%   Conv1d.forward_tensor: MATLAB: the name forward is also the method forward's; reach it with m.apply('forward_tensor', ...)
-%   Conv1d.backward_tensor: MATLAB: the name backward is also the method backward's; reach it with m.apply('backward_tensor', ...)
-%   MaxPool2d.forward_tensor: MATLAB: the name forward is also the method forward's; reach it with m.apply('forward_tensor', ...)
-%   MaxPool2d.backward_tensor: MATLAB: the name backward is also the method backward's; reach it with m.apply('backward_tensor', ...)
-%   AvgPool2d.forward_tensor: MATLAB: the name forward is also the method forward's; reach it with m.apply('forward_tensor', ...)
-%   AvgPool2d.backward_tensor: MATLAB: the name backward is also the method backward's; reach it with m.apply('backward_tensor', ...)
-%   MaxPool1d.forward_tensor: MATLAB: the name forward is also the method forward's; reach it with m.apply('forward_tensor', ...)
-%   MaxPool1d.backward_tensor: MATLAB: the name backward is also the method backward's; reach it with m.apply('backward_tensor', ...)
-%   AvgPool1d.forward_tensor: MATLAB: the name forward is also the method forward's; reach it with m.apply('forward_tensor', ...)
-%   AvgPool1d.backward_tensor: MATLAB: the name backward is also the method backward's; reach it with m.apply('backward_tensor', ...)
-%   BatchNorm2d.forward_tensor: MATLAB: the name forward is also the method forward's; reach it with m.apply('forward_tensor', ...)
-%   BatchNorm2d.backward_tensor: MATLAB: the name backward is also the method backward's; reach it with m.apply('backward_tensor', ...)
-%   BatchNorm1d.forward_tensor: MATLAB: the name forward is also the method forward's; reach it with m.apply('forward_tensor', ...)
-%   BatchNorm1d.backward_tensor: MATLAB: the name backward is also the method backward's; reach it with m.apply('backward_tensor', ...)
-%   Dropout2d.forward_tensor: MATLAB: the name forward is also the method forward's; reach it with m.apply('forward_tensor', ...)
-%   Dropout2d.backward_tensor: MATLAB: the name backward is also the method backward's; reach it with m.apply('backward_tensor', ...)
-%   AdaptiveAvgPool2d.forward_tensor: MATLAB: the name forward is also the method forward's; reach it with m.apply('forward_tensor', ...)
-%   AdaptiveAvgPool2d.backward_tensor: MATLAB: the name backward is also the method backward's; reach it with m.apply('backward_tensor', ...)
-%   AdaptiveMaxPool2d.forward_tensor: MATLAB: the name forward is also the method forward's; reach it with m.apply('forward_tensor', ...)
-%   AdaptiveMaxPool2d.backward_tensor: MATLAB: the name backward is also the method backward's; reach it with m.apply('backward_tensor', ...)
-%   BasicBlock.forward_tensor: MATLAB: the name forward is also the method forward's; reach it with m.apply('forward_tensor', ...)
-%   BasicBlock.backward_tensor: MATLAB: the name backward is also the method backward's; reach it with m.apply('backward_tensor', ...)
-%   MoEBlock.forward_tensor: MATLAB: the name forward is also the method forward's; reach it with m.apply('forward_tensor', ...)
-%   MoEBlock.backward_tensor: MATLAB: the name backward is also the method backward's; reach it with m.apply('backward_tensor', ...)
-%   LayerNorm.forward_tensor: MATLAB: the name forward is also the method forward's; reach it with m.apply('forward_tensor', ...)
-%   LayerNorm.backward_tensor: MATLAB: the name backward is also the method backward's; reach it with m.apply('backward_tensor', ...)
-%   Sequential.reshape: MATLAB: the name reshape is the runtime's; reach it with m.apply('reshape', ...)
 %   Sequential.check: the top-level check(estimator, X, method=...) function is this method (the core's check driver)
-%   Session.copy: MATLAB: the name copy is the runtime's; reach it with m.apply('copy', ...)
-%   Session.transpose: MATLAB: the name transpose is the runtime's; reach it with m.apply('transpose', ...)
-%   Session.reshape: MATLAB: the name reshape is the runtime's; reach it with m.apply('reshape', ...)
-%   Session.save_state: MATLAB: the name save_state is the runtime's; reach it with m.apply('save_state', ...)
-%   Session.sort: MATLAB: the name sort is the runtime's; reach it with m.apply('sort', ...)
 %   HostStandardScaler: an alias of StandardScaler (a private Python twin, spec C9 / Q3): reached by name through the C library only
 %   HostMinMaxScaler: an alias of MinMaxScaler (a private Python twin, spec C9 / Q3): reached by name through the C library only
 %   _IterableCV: MATLAB: the estimator _IterableCV would be the class n_IterableCV, but the runtime finds a class by its core name; make it with mojolearn.Model('_IterableCV', ...)
-%   DecisionTreeClassifier.apply: MATLAB: the name apply is the runtime's; reach it with m.apply('apply', ...)
-%   DecisionTreeRegressor.apply: MATLAB: the name apply is the runtime's; reach it with m.apply('apply', ...)
-%   RandomTreesEmbedding.apply: MATLAB: the name apply is the runtime's; reach it with m.apply('apply', ...)
 %   linalg.matmul.out: out= (out): MATLAB writes no caller's array in place; the output product is returned
 %   linalg.matmul.a: BF16: MATLAB has no bfloat16 type; the other dtypes of a are passed
 %   linalg.matmul.b: BF16: MATLAB has no bfloat16 type; the other dtypes of b are passed
@@ -109,7 +58,6 @@ function c = ml_generated()
 %   resample.resample.arrays: BF16: MATLAB has no bfloat16 type; the other dtypes of arrays are passed
 %   array_reduce.a: BF16: MATLAB has no bfloat16 type; the other dtypes of a are passed
 %   array_astype.a: BF16: MATLAB has no bfloat16 type; the other dtypes of a are passed
-%   linalg.PROFILE: MATLAB: the name PROFILE is also linalg.profile's (one file per name, case-insensitively)
 
 c = struct();
 % the schema the classes were made from: Model.m refuses a library built from another (a text: a double cannot hold 60 bits)

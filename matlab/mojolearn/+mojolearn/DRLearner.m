@@ -2,7 +2,7 @@ classdef DRLearner < mojolearn.Model
 %DRLEARNER  Doubly robust (AIPW) learner with cross-fitting for a binary treatment; its final CATE model is the least-squares regression of the pseudo-outcome on X (econml's DRLearner).
 %
 %   m = mojolearn.DRLearner(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
-%   m.fit(X, y, ...) fits it in place; m.apply(method, ...) reaches any method by its Python name.
+%   m.fit(X, y, ...) fits it in place; m.apply_method(method, ...) reaches any method by its Python name.
 %   X may be a table of numeric and logical variables (a cell of numbers is read as its numbers; a text or categorical variable is refused).
 %
 %   Parameters (name-value; [] is Python's None):
@@ -101,22 +101,22 @@ classdef DRLearner < mojolearn.Model
 
         function varargout = effect(obj, varargin)
             %EFFECT  The Python method effect (keywords: T0, T1).
-            [varargout{1:max(nargout, 1)}] = obj.apply('effect', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('effect', varargin{:});
         end
 
         function varargout = ate(obj, varargin)
             %ATE  The Python method ate (keywords: T0, T1).
-            [varargout{1:max(nargout, 1)}] = obj.apply('ate', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('ate', varargin{:});
         end
 
         function varargout = ate_interval(obj, varargin)
             %ATE_INTERVAL  The Python method ate_interval (keywords: T0, T1, alpha).
-            [varargout{1:max(nargout, 1)}] = obj.apply('ate_interval', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('ate_interval', varargin{:});
         end
 
         function varargout = att_interval(obj, varargin)
             %ATT_INTERVAL  The Python method att_interval (keywords: alpha).
-            [varargout{1:max(nargout, 1)}] = obj.apply('att_interval', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('att_interval', varargin{:});
         end
     end
 end

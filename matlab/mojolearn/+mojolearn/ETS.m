@@ -2,7 +2,7 @@ classdef ETS < mojolearn.Model
 %ETS  Exponential smoothing (ETS) with a fixed model.
 %
 %   m = mojolearn.ETS(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
-%   m.fit(X, y, ...) fits it in place; m.apply(method, ...) reaches any method by its Python name.
+%   m.fit(X, y, ...) fits it in place; m.apply_method(method, ...) reaches any method by its Python name.
 %
 %   Parameters (name-value; [] is Python's None):
 %     season_length: Number of observations per season; must be greater than 1 for a seasonal model and at most 58 (int, default 1).
@@ -44,7 +44,7 @@ classdef ETS < mojolearn.Model
 
         function varargout = forecast(obj, varargin)
             %FORECAST  The Python method forecast (keywords: h, level, fitted).
-            [varargout{1:max(nargout, 1)}] = obj.apply('forecast', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('forecast', varargin{:});
         end
     end
 end

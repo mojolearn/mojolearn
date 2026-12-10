@@ -2,7 +2,7 @@ classdef ExponentialAFTFitter < mojolearn.Model
 %EXPONENTIALAFTFITTER  Exponential accelerated failure time regression (the Weibull model with its shape fixed at 1).
 %
 %   m = mojolearn.ExponentialAFTFitter(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
-%   m.fit(X, y, ...) fits it in place; m.apply(method, ...) reaches any method by its Python name.
+%   m.fit(X, y, ...) fits it in place; m.apply_method(method, ...) reaches any method by its Python name.
 %   X may be a table of numeric and logical variables (a cell of numbers is read as its numbers; a text or categorical variable is refused).
 %
 %   Parameters (name-value; [] is Python's None):
@@ -117,27 +117,27 @@ classdef ExponentialAFTFitter < mojolearn.Model
 
         function varargout = predict_survival_function(obj, varargin)
             %PREDICT_SURVIVAL_FUNCTION  The Python method predict_survival_function (keywords: times).
-            [varargout{1:max(nargout, 1)}] = obj.apply('predict_survival_function', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('predict_survival_function', varargin{:});
         end
 
         function varargout = predict_cumulative_hazard(obj, varargin)
             %PREDICT_CUMULATIVE_HAZARD  The Python method predict_cumulative_hazard (keywords: times).
-            [varargout{1:max(nargout, 1)}] = obj.apply('predict_cumulative_hazard', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('predict_cumulative_hazard', varargin{:});
         end
 
         function varargout = predict_percentile(obj, varargin)
             %PREDICT_PERCENTILE  The Python method predict_percentile (keywords: p).
-            [varargout{1:max(nargout, 1)}] = obj.apply('predict_percentile', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('predict_percentile', varargin{:});
         end
 
         function varargout = predict_median(obj, varargin)
             %PREDICT_MEDIAN  The Python method predict_median.
-            [varargout{1:max(nargout, 1)}] = obj.apply('predict_median', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('predict_median', varargin{:});
         end
 
         function varargout = predict_expectation(obj, varargin)
             %PREDICT_EXPECTATION  The Python method predict_expectation.
-            [varargout{1:max(nargout, 1)}] = obj.apply('predict_expectation', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('predict_expectation', varargin{:});
         end
     end
 end

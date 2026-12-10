@@ -2,7 +2,7 @@ classdef RandomStream < mojolearn.Model
 %RANDOMSTREAM  A seeded counter-based random stream with NumPy Generator methods.
 %
 %   m = mojolearn.RandomStream(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
-%   m.fit(X, y, ...) fits it in place; m.apply(method, ...) reaches any method by its Python name.
+%   m.fit(X, y, ...) fits it in place; m.apply_method(method, ...) reaches any method by its Python name.
 %
 %   Parameters (name-value; [] is Python's None):
 %     seed: Seed in [0, 2**64); None means 0. A seed past int64 is given as its decimal text (int|str|None, default 0).
@@ -38,62 +38,62 @@ classdef RandomStream < mojolearn.Model
 
         function varargout = random(obj, varargin)
             %RANDOM  The Python method random (keywords: size).
-            [varargout{1:max(nargout, 1)}] = obj.apply('random', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('random', varargin{:});
         end
 
         function varargout = uniform(obj, varargin)
             %UNIFORM  The Python method uniform (keywords: low, high, size).
-            [varargout{1:max(nargout, 1)}] = obj.apply('uniform', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('uniform', varargin{:});
         end
 
         function varargout = normal(obj, varargin)
             %NORMAL  The Python method normal (keywords: loc, scale, size).
-            [varargout{1:max(nargout, 1)}] = obj.apply('normal', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('normal', varargin{:});
         end
 
         function varargout = standard_normal(obj, varargin)
             %STANDARD_NORMAL  The Python method standard_normal (keywords: size).
-            [varargout{1:max(nargout, 1)}] = obj.apply('standard_normal', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('standard_normal', varargin{:});
         end
 
         function varargout = exponential(obj, varargin)
             %EXPONENTIAL  The Python method exponential (keywords: scale, size).
-            [varargout{1:max(nargout, 1)}] = obj.apply('exponential', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('exponential', varargin{:});
         end
 
         function varargout = standard_exponential(obj, varargin)
             %STANDARD_EXPONENTIAL  The Python method standard_exponential (keywords: size).
-            [varargout{1:max(nargout, 1)}] = obj.apply('standard_exponential', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('standard_exponential', varargin{:});
         end
 
         function varargout = gamma(obj, varargin)
             %GAMMA  The Python method gamma (keywords: shape, scale, size).
-            [varargout{1:max(nargout, 1)}] = obj.apply('gamma', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('gamma', varargin{:});
         end
 
         function varargout = standard_gamma(obj, varargin)
             %STANDARD_GAMMA  The Python method standard_gamma (keywords: shape, size).
-            [varargout{1:max(nargout, 1)}] = obj.apply('standard_gamma', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('standard_gamma', varargin{:});
         end
 
         function varargout = integers(obj, varargin)
             %INTEGERS  The Python method integers (keywords: low, high, size, dtype, endpoint).
-            [varargout{1:max(nargout, 1)}] = obj.apply('integers', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('integers', varargin{:});
         end
 
         function varargout = permutation(obj, varargin)
             %PERMUTATION  The Python method permutation (keywords: x).
-            [varargout{1:max(nargout, 1)}] = obj.apply('permutation', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('permutation', varargin{:});
         end
 
         function varargout = state_dict(obj, varargin)
             %STATE_DICT  The Python method state_dict.
-            [varargout{1:max(nargout, 1)}] = obj.apply('state_dict', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('state_dict', varargin{:});
         end
 
         function varargout = load_state_dict(obj, varargin)
             %LOAD_STATE_DICT  The Python method load_state_dict (keywords: state).
-            [varargout{1:max(nargout, 1)}] = obj.apply('load_state_dict', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('load_state_dict', varargin{:});
         end
     end
 end

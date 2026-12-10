@@ -2,7 +2,7 @@ classdef TimeSeriesSplit < mojolearn.Model
 %TIMESERIESSPLIT  Time-series cross-validator with expanding training windows.
 %
 %   m = mojolearn.TimeSeriesSplit(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
-%   m.fit(X, y, ...) fits it in place; m.apply(method, ...) reaches any method by its Python name.
+%   m.fit(X, y, ...) fits it in place; m.apply_method(method, ...) reaches any method by its Python name.
 %   X may be a table of numeric and logical variables (a cell of numbers is read as its numbers; a text or categorical variable is refused).
 %
 %   Parameters (name-value; [] is Python's None):
@@ -22,12 +22,12 @@ classdef TimeSeriesSplit < mojolearn.Model
 
         function varargout = split(obj, varargin)
             %SPLIT  The Python method split (keywords: groups).
-            [varargout{1:max(nargout, 1)}] = obj.apply('split', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('split', varargin{:});
         end
 
         function varargout = get_n_splits(obj, varargin)
             %GET_N_SPLITS  The Python method get_n_splits (keywords: groups).
-            [varargout{1:max(nargout, 1)}] = obj.apply('get_n_splits', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('get_n_splits', varargin{:});
         end
     end
 end

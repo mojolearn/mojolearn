@@ -2,7 +2,7 @@ classdef GradientBoostingClassifier < mojolearn.Model
 %GRADIENTBOOSTINGCLASSIFIER  Binary gradient-boosted tree classifier with a scikit-learn interface.
 %
 %   m = mojolearn.GradientBoostingClassifier(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
-%   m.fit(X, y, ...) fits it in place; m.apply(method, ...) reaches any method by its Python name.
+%   m.fit(X, y, ...) fits it in place; m.apply_method(method, ...) reaches any method by its Python name.
 %   X may be a table: numeric and logical variables as numbers, cellstr, string and categorical variables as categories (cat_features).
 %
 %   Parameters (name-value; [] is Python's None):
@@ -123,7 +123,7 @@ classdef GradientBoostingClassifier < mojolearn.Model
 
         function varargout = decision_function(obj, varargin)
             %DECISION_FUNCTION  The Python method decision_function.
-            [varargout{1:max(nargout, 1)}] = obj.apply('decision_function', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('decision_function', varargin{:});
         end
     end
 end

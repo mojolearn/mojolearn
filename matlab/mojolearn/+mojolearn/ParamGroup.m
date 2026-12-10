@@ -2,7 +2,7 @@ classdef ParamGroup < mojolearn.Model
 %PARAMGROUP  One parameter group's settings, as a torch.optim param_groups dict: which parameters ('params': arrays for an optimizer, tensor ids for a Session, names for Sequential; or 'layers' for Sequential) and the options it overrides.
 %
 %   m = mojolearn.ParamGroup(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
-%   m.fit(X, y, ...) fits it in place; m.apply(method, ...) reaches any method by its Python name.
+%   m.fit(X, y, ...) fits it in place; m.apply_method(method, ...) reaches any method by its Python name.
 %
 %   Parameters (name-value; [] is Python's None):
 %     params: The group's parameters (int|list|str, default null).

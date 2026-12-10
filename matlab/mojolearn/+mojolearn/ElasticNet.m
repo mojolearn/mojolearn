@@ -2,7 +2,7 @@ classdef ElasticNet < mojolearn.Model
 %ELASTICNET  Linear regression with a combined l1 and l2 penalty, fitted by coordinate descent.
 %
 %   m = mojolearn.ElasticNet(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
-%   m.fit(X, y, ...) fits it in place; m.apply(method, ...) reaches any method by its Python name.
+%   m.fit(X, y, ...) fits it in place; m.apply_method(method, ...) reaches any method by its Python name.
 %   X may be a table of numeric and logical variables (a cell of numbers is read as its numbers; a text or categorical variable is refused).
 %
 %   Parameters (name-value; [] is Python's None):

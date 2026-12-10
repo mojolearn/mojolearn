@@ -2,7 +2,7 @@ classdef ConformalizedQuantileRegressor < mojolearn.Model
 %CONFORMALIZEDQUANTILEREGRESSOR  Conformalized quantile regression (CQR) over quantile regressors (MAPIE's class).
 %
 %   m = mojolearn.ConformalizedQuantileRegressor(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
-%   m.fit(X, y, ...) fits it in place; m.apply(method, ...) reaches any method by its Python name.
+%   m.fit(X, y, ...) fits it in place; m.apply_method(method, ...) reaches any method by its Python name.
 %
 %   Parameters (name-value; [] is Python's None):
 %     estimator: A QuantileRegressor (its quantile is set for each model), a list of three estimators [lower, upper, median], or None (QuantileRegressor(alpha=0.0)) (estimator|list|None, default null).
@@ -34,12 +34,12 @@ classdef ConformalizedQuantileRegressor < mojolearn.Model
 
         function varargout = conformalize(obj, varargin)
             %CONFORMALIZE  The Python method conformalize (keywords: predict_params).
-            [varargout{1:max(nargout, 1)}] = obj.apply('conformalize', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('conformalize', varargin{:});
         end
 
         function varargout = predict_interval(obj, varargin)
             %PREDICT_INTERVAL  The Python method predict_interval (keywords: minimize_interval_width, allow_infinite_bounds, symmetric_correction).
-            [varargout{1:max(nargout, 1)}] = obj.apply('predict_interval', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('predict_interval', varargin{:});
         end
     end
 end

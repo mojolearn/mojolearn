@@ -2,7 +2,7 @@ classdef CrostonClassic < mojolearn.Model
 %CROSTONCLASSIC  Croston's method for intermittent demand.
 %
 %   m = mojolearn.CrostonClassic(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
-%   m.fit(X, y, ...) fits it in place; m.apply(method, ...) reaches any method by its Python name.
+%   m.fit(X, y, ...) fits it in place; m.apply_method(method, ...) reaches any method by its Python name.
 %
 %   Parameters (name-value; [] is Python's None):
 %     alias: A display name for the model, stored as ``alias`` (str|None, default null).
@@ -27,7 +27,7 @@ classdef CrostonClassic < mojolearn.Model
 
         function varargout = forecast(obj, varargin)
             %FORECAST  The Python method forecast (keywords: h, level, fitted).
-            [varargout{1:max(nargout, 1)}] = obj.apply('forecast', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('forecast', varargin{:});
         end
     end
 end

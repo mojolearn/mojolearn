@@ -2,7 +2,7 @@ classdef EllipticEnvelope < mojolearn.Model
 %ELLIPTICENVELOPE  Outlier detection for Gaussian-distributed data.
 %
 %   m = mojolearn.EllipticEnvelope(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
-%   m.fit(X, y, ...) fits it in place; m.apply(method, ...) reaches any method by its Python name.
+%   m.fit(X, y, ...) fits it in place; m.apply_method(method, ...) reaches any method by its Python name.
 %   X may be a table of numeric and logical variables (a cell of numbers is read as its numbers; a text or categorical variable is refused).
 %
 %   Parameters (name-value; [] is Python's None):
@@ -78,22 +78,22 @@ classdef EllipticEnvelope < mojolearn.Model
 
         function varargout = decision_function(obj, varargin)
             %DECISION_FUNCTION  The Python method decision_function.
-            [varargout{1:max(nargout, 1)}] = obj.apply('decision_function', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('decision_function', varargin{:});
         end
 
         function varargout = score_samples(obj, varargin)
             %SCORE_SAMPLES  The Python method score_samples.
-            [varargout{1:max(nargout, 1)}] = obj.apply('score_samples', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('score_samples', varargin{:});
         end
 
         function varargout = mahalanobis(obj, varargin)
             %MAHALANOBIS  The Python method mahalanobis.
-            [varargout{1:max(nargout, 1)}] = obj.apply('mahalanobis', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('mahalanobis', varargin{:});
         end
 
         function varargout = get_precision(obj, varargin)
             %GET_PRECISION  The Python method get_precision.
-            [varargout{1:max(nargout, 1)}] = obj.apply('get_precision', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('get_precision', varargin{:});
         end
     end
 end

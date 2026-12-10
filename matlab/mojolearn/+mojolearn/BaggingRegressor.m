@@ -2,7 +2,7 @@ classdef BaggingRegressor < mojolearn.Model
 %BAGGINGREGRESSOR  A bagging ensemble of regressors.
 %
 %   m = mojolearn.BaggingRegressor(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
-%   m.fit(X, y, ...) fits it in place; m.apply(method, ...) reaches any method by its Python name.
+%   m.fit(X, y, ...) fits it in place; m.apply_method(method, ...) reaches any method by its Python name.
 %   X may be a table of numeric and logical variables (a cell of numbers is read as its numbers; a text or categorical variable is refused).
 %
 %   Parameters (name-value; [] is Python's None):
@@ -64,7 +64,7 @@ classdef BaggingRegressor < mojolearn.Model
 
         function varargout = set_estimators(obj, varargin)
             %SET_ESTIMATORS  The Python method set_estimators (keywords: value).
-            [varargout{1:max(nargout, 1)}] = obj.apply('set_estimators', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('set_estimators', varargin{:});
         end
     end
 end

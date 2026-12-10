@@ -2,7 +2,7 @@ classdef GaussianProcessClassifier < mojolearn.Model
 %GAUSSIANPROCESSCLASSIFIER  Gaussian process classification by the Laplace approximation.
 %
 %   m = mojolearn.GaussianProcessClassifier(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
-%   m.fit(X, y, ...) fits it in place; m.apply(method, ...) reaches any method by its Python name.
+%   m.fit(X, y, ...) fits it in place; m.apply_method(method, ...) reaches any method by its Python name.
 %   X may be a table of numeric and logical variables (a cell of numbers is read as its numbers; a text or categorical variable is refused).
 %
 %   Parameters (name-value; [] is Python's None):
@@ -102,12 +102,12 @@ classdef GaussianProcessClassifier < mojolearn.Model
 
         function varargout = latent_mean_and_variance(obj, varargin)
             %LATENT_MEAN_AND_VARIANCE  The Python method latent_mean_and_variance.
-            [varargout{1:max(nargout, 1)}] = obj.apply('latent_mean_and_variance', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('latent_mean_and_variance', varargin{:});
         end
 
         function varargout = log_marginal_likelihood(obj, varargin)
             %LOG_MARGINAL_LIKELIHOOD  The Python method log_marginal_likelihood (keywords: theta, eval_gradient, clone_kernel).
-            [varargout{1:max(nargout, 1)}] = obj.apply('log_marginal_likelihood', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('log_marginal_likelihood', varargin{:});
         end
     end
 end

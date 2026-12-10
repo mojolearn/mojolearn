@@ -2,7 +2,7 @@ classdef Cholesky < mojolearn.Model
 %CHOLESKY  Cholesky factorization ``A + jitter * I = L @ L.T`` of a symmetric positive-definite matrix, then solves.
 %
 %   m = mojolearn.Cholesky(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
-%   m.fit(X, y, ...) fits it in place; m.apply(method, ...) reaches any method by its Python name.
+%   m.fit(X, y, ...) fits it in place; m.apply_method(method, ...) reaches any method by its Python name.
 %   X may be a table of numeric and logical variables (a cell of numbers is read as its numbers; a text or categorical variable is refused).
 %
 %   Parameters (name-value; [] is Python's None):
@@ -54,12 +54,12 @@ classdef Cholesky < mojolearn.Model
 
         function varargout = solve(obj, varargin)
             %SOLVE  The Python method solve.
-            [varargout{1:max(nargout, 1)}] = obj.apply('solve', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('solve', varargin{:});
         end
 
         function varargout = profile_jitter(obj, varargin)
             %PROFILE_JITTER  The Python method profile_jitter.
-            [varargout{1:max(nargout, 1)}] = obj.apply('profile_jitter', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('profile_jitter', varargin{:});
         end
     end
 end

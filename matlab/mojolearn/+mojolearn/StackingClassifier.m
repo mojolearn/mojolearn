@@ -2,7 +2,7 @@ classdef StackingClassifier < mojolearn.Model
 %STACKINGCLASSIFIER  Stack classifiers and train a final classifier on their cross-validated outputs.
 %
 %   m = mojolearn.StackingClassifier(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
-%   m.fit(X, y, ...) fits it in place; m.apply(method, ...) reaches any method by its Python name.
+%   m.fit(X, y, ...) fits it in place; m.apply_method(method, ...) reaches any method by its Python name.
 %   X may be a table of numeric and logical variables (a cell of numbers is read as its numbers; a text or categorical variable is refused).
 %
 %   Parameters (name-value; [] is Python's None):
@@ -65,7 +65,7 @@ classdef StackingClassifier < mojolearn.Model
 
         function varargout = get_feature_names_out(obj, varargin)
             %GET_FEATURE_NAMES_OUT  The Python method get_feature_names_out (keywords: input_features).
-            [varargout{1:max(nargout, 1)}] = obj.apply('get_feature_names_out', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('get_feature_names_out', varargin{:});
         end
     end
 end

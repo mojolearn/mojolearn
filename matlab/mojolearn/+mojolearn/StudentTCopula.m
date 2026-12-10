@@ -2,7 +2,7 @@ classdef StudentTCopula < mojolearn.Model
 %STUDENTTCOPULA  The Student t copula, after statsmodels.distributions.copula.api.StudentTCopula.
 %
 %   m = mojolearn.StudentTCopula(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
-%   m.fit(X, y, ...) fits it in place; m.apply(method, ...) reaches any method by its Python name.
+%   m.fit(X, y, ...) fits it in place; m.apply_method(method, ...) reaches any method by its Python name.
 %   X may be a table of numeric and logical variables (a cell of numbers is read as its numbers; a text or categorical variable is refused).
 %
 %   Parameters (name-value; [] is Python's None):
@@ -31,22 +31,22 @@ classdef StudentTCopula < mojolearn.Model
 
         function varargout = rvs(obj, varargin)
             %RVS  The Python method rvs (keywords: nobs, args, random_state).
-            [varargout{1:max(nargout, 1)}] = obj.apply('rvs', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('rvs', varargin{:});
         end
 
         function varargout = logpdf(obj, varargin)
             %LOGPDF  The Python method logpdf (keywords: args).
-            [varargout{1:max(nargout, 1)}] = obj.apply('logpdf', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('logpdf', varargin{:});
         end
 
         function varargout = pdf(obj, varargin)
             %PDF  The Python method pdf (keywords: args).
-            [varargout{1:max(nargout, 1)}] = obj.apply('pdf', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('pdf', varargin{:});
         end
 
         function varargout = fit_corr_param(obj, varargin)
             %FIT_CORR_PARAM  The Python method fit_corr_param.
-            [varargout{1:max(nargout, 1)}] = obj.apply('fit_corr_param', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('fit_corr_param', varargin{:});
         end
     end
 end

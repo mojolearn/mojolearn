@@ -2,7 +2,7 @@ classdef STL < mojolearn.Model
 %STL  Season-Trend decomposition using Loess.
 %
 %   m = mojolearn.STL(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
-%   m.fit(X, y, ...) fits it in place; m.apply(method, ...) reaches any method by its Python name.
+%   m.fit(X, y, ...) fits it in place; m.apply_method(method, ...) reaches any method by its Python name.
 %
 %   Parameters (name-value; [] is Python's None):
 %     endog: The series, (n_obs,) or (batch_size, n_obs), converted to float32 once (array, required).

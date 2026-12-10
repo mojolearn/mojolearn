@@ -2,7 +2,7 @@ classdef GradientBoosting < mojolearn.Model
 %GRADIENTBOOSTING  Gradient-boosted decision trees with CatBoost's GPU defaults.
 %
 %   m = mojolearn.GradientBoosting(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
-%   m.fit(X, y, ...) fits it in place; m.apply(method, ...) reaches any method by its Python name.
+%   m.fit(X, y, ...) fits it in place; m.apply_method(method, ...) reaches any method by its Python name.
 %   X may be a table: numeric and logical variables as numbers, cellstr, string and categorical variables as categories (cat_features).
 %
 %   Parameters (name-value; [] is Python's None):
@@ -129,17 +129,17 @@ classdef GradientBoosting < mojolearn.Model
 
         function varargout = predict_classes(obj, varargin)
             %PREDICT_CLASSES  The Python method predict_classes.
-            [varargout{1:max(nargout, 1)}] = obj.apply('predict_classes', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('predict_classes', varargin{:});
         end
 
         function varargout = get_tree_leaf_counts(obj, varargin)
             %GET_TREE_LEAF_COUNTS  The Python method get_tree_leaf_counts.
-            [varargout{1:max(nargout, 1)}] = obj.apply('get_tree_leaf_counts', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('get_tree_leaf_counts', varargin{:});
         end
 
         function varargout = get_leaf_values(obj, varargin)
             %GET_LEAF_VALUES  The Python method get_leaf_values.
-            [varargout{1:max(nargout, 1)}] = obj.apply('get_leaf_values', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('get_leaf_values', varargin{:});
         end
     end
 end

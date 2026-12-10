@@ -2,7 +2,7 @@ classdef NonlinearMixedEffects < mojolearn.Model
 %NONLINEARMIXEDEFFECTS  Population nonlinear mixed-effects model fitted by maximum likelihood (NONMEM-style estimation).
 %
 %   m = mojolearn.NonlinearMixedEffects(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
-%   m.fit(X, y, ...) fits it in place; m.apply(method, ...) reaches any method by its Python name.
+%   m.fit(X, y, ...) fits it in place; m.apply_method(method, ...) reaches any method by its Python name.
 %   X may be a table of numeric and logical variables (a cell of numbers is read as its numbers; a text or categorical variable is refused).
 %
 %   Parameters (name-value; [] is Python's None):
@@ -348,12 +348,12 @@ classdef NonlinearMixedEffects < mojolearn.Model
 
         function varargout = simulate(obj, varargin)
             %SIMULATE  The Python method simulate (keywords: AMT, EVID, MDV, RATE, CMT, SS, II, ADDL, COV, seed, n_replicates).
-            [varargout{1:max(nargout, 1)}] = obj.apply('simulate', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('simulate', varargin{:});
         end
 
         function varargout = to_nmtran(obj, varargin)
             %TO_NMTRAN  The Python method to_nmtran.
-            [varargout{1:max(nargout, 1)}] = obj.apply('to_nmtran', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('to_nmtran', varargin{:});
         end
     end
 end

@@ -2,7 +2,7 @@ classdef ModelPlan < mojolearn.Model
 %MODELPLAN  What CausalLM assembles from: the model kind, sizes, block options and the checkpoint tensor names of every layer. Built from its named fields (models.plan_for's answer holds every one of them).
 %
 %   m = mojolearn.ModelPlan(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
-%   m.fit(X, y, ...) fits it in place; m.apply(method, ...) reaches any method by its Python name.
+%   m.fit(X, y, ...) fits it in place; m.apply_method(method, ...) reaches any method by its Python name.
 %
 %   Parameters (name-value; [] is Python's None):
 %     kind: 'transformer', 'mamba1' or 'mamba2' (str, default null).
@@ -140,12 +140,12 @@ classdef ModelPlan < mojolearn.Model
 
         function varargout = layer_weights(obj, varargin)
             %LAYER_WEIGHTS  The Python method layer_weights (keywords: i).
-            [varargout{1:max(nargout, 1)}] = obj.apply('layer_weights', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('layer_weights', varargin{:});
         end
 
         function varargout = checkpoint_names(obj, varargin)
             %CHECKPOINT_NAMES  The Python method checkpoint_names.
-            [varargout{1:max(nargout, 1)}] = obj.apply('checkpoint_names', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('checkpoint_names', varargin{:});
         end
     end
 end

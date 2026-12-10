@@ -2,7 +2,7 @@ classdef SCVI < mojolearn.Model
 %SCVI  scVI: a variational autoencoder for single-cell RNA counts, as scvi.model.SCVI.
 %
 %   m = mojolearn.SCVI(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
-%   m.fit(X, y, ...) fits it in place; m.apply(method, ...) reaches any method by its Python name.
+%   m.fit(X, y, ...) fits it in place; m.apply_method(method, ...) reaches any method by its Python name.
 %   X may be a table of numeric and logical variables (a cell of numbers is read as its numbers; a text or categorical variable is refused).
 %
 %   Parameters (name-value; [] is Python's None):
@@ -102,47 +102,47 @@ classdef SCVI < mojolearn.Model
 
         function varargout = get_latent_representation(obj, varargin)
             %GET_LATENT_REPRESENTATION  The Python method get_latent_representation (keywords: indices, give_mean, mc_samples, batch_size, return_dist, dataloader).
-            [varargout{1:max(nargout, 1)}] = obj.apply('get_latent_representation', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('get_latent_representation', varargin{:});
         end
 
         function varargout = get_normalized_expression(obj, varargin)
             %GET_NORMALIZED_EXPRESSION  The Python method get_normalized_expression (keywords: indices, transform_batch, library_size, n_samples, n_samples_overall, weights, batch_size, return_mean, return_numpy, silent, dataloader).
-            [varargout{1:max(nargout, 1)}] = obj.apply('get_normalized_expression', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('get_normalized_expression', varargin{:});
         end
 
         function varargout = posterior_predictive_sample(obj, varargin)
             %POSTERIOR_PREDICTIVE_SAMPLE  The Python method posterior_predictive_sample (keywords: indices, n_samples, batch_size, dataloader).
-            [varargout{1:max(nargout, 1)}] = obj.apply('posterior_predictive_sample', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('posterior_predictive_sample', varargin{:});
         end
 
         function varargout = get_elbo(obj, varargin)
             %GET_ELBO  The Python method get_elbo (keywords: indices, batch_size, return_mean, dataloader).
-            [varargout{1:max(nargout, 1)}] = obj.apply('get_elbo', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('get_elbo', varargin{:});
         end
 
         function varargout = get_reconstruction_error(obj, varargin)
             %GET_RECONSTRUCTION_ERROR  The Python method get_reconstruction_error (keywords: indices, batch_size, return_mean, dataloader).
-            [varargout{1:max(nargout, 1)}] = obj.apply('get_reconstruction_error', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('get_reconstruction_error', varargin{:});
         end
 
         function varargout = get_marginal_ll(obj, varargin)
             %GET_MARGINAL_LL  The Python method get_marginal_ll (keywords: indices, n_mc_samples, batch_size, return_mean, n_mc_samples_per_pass, dataloader).
-            [varargout{1:max(nargout, 1)}] = obj.apply('get_marginal_ll', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('get_marginal_ll', varargin{:});
         end
 
         function varargout = get_state(obj, varargin)
             %GET_STATE  The Python method get_state.
-            [varargout{1:max(nargout, 1)}] = obj.apply('get_state', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('get_state', varargin{:});
         end
 
         function varargout = set_state(obj, varargin)
             %SET_STATE  The Python method set_state (keywords: n_genes, n_batch, n_labels, n_epochs, init_params).
-            [varargout{1:max(nargout, 1)}] = obj.apply('set_state', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('set_state', varargin{:});
         end
 
         function varargout = save(obj, varargin)
             %SAVE  The Python method save (keywords: dir_path, prefix, overwrite, save_anndata).
-            [varargout{1:max(nargout, 1)}] = obj.apply('save', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('save', varargin{:});
         end
     end
 end

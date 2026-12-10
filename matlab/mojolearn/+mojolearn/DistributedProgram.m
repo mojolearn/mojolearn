@@ -2,7 +2,7 @@ classdef DistributedProgram < mojolearn.Model
 %DISTRIBUTEDPROGRAM  Train a captured graph with fixed logical microbatches: parameters are copied into independent native workers and optimizer buffers are partitioned among the physical devices. Made by Program.distribute or Session.load_distributed.
 %
 %   m = mojolearn.DistributedProgram(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
-%   m.fit(X, y, ...) fits it in place; m.apply(method, ...) reaches any method by its Python name.
+%   m.fit(X, y, ...) fits it in place; m.apply_method(method, ...) reaches any method by its Python name.
 %
 %   Methods: run, state, join, leave, residency, save, close
 %   Fitted attributes (properties): n_graph_code, n_graph_arg_offsets, n_graph_args, n_graph_int_offsets, n_graph_ints, n_graph_float_offsets, n_graph_floats, n_graph_outputs, n_graph_signature, n_optimizer_ints, n_optimizer_floats, n_train_counters, n_parameters, n_first_moments, n_second_moments
@@ -94,37 +94,37 @@ classdef DistributedProgram < mojolearn.Model
 
         function varargout = run(obj, varargin)
             %RUN  The Python method run.
-            [varargout{1:max(nargout, 1)}] = obj.apply('run', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('run', varargin{:});
         end
 
         function varargout = state(obj, varargin)
             %STATE  The Python method state.
-            [varargout{1:max(nargout, 1)}] = obj.apply('state', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('state', varargin{:});
         end
 
         function varargout = join(obj, varargin)
             %JOIN  The Python method join (keywords: address, shards, name, connect_timeout, timeout).
-            [varargout{1:max(nargout, 1)}] = obj.apply('join', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('join', varargin{:});
         end
 
         function varargout = leave(obj, varargin)
             %LEAVE  The Python method leave.
-            [varargout{1:max(nargout, 1)}] = obj.apply('leave', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('leave', varargin{:});
         end
 
         function varargout = residency(obj, varargin)
             %RESIDENCY  The Python method residency.
-            [varargout{1:max(nargout, 1)}] = obj.apply('residency', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('residency', varargin{:});
         end
 
         function varargout = save(obj, varargin)
             %SAVE  The Python method save (keywords: path).
-            [varargout{1:max(nargout, 1)}] = obj.apply('save', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('save', varargin{:});
         end
 
         function varargout = close(obj, varargin)
             %CLOSE  The Python method close.
-            [varargout{1:max(nargout, 1)}] = obj.apply('close', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('close', varargin{:});
         end
     end
 end

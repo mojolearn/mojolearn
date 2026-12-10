@@ -2,7 +2,7 @@ classdef MinMaxKernel < mojolearn.Model
 %MINMAXKERNEL  MinMax kernel for count fingerprints, scaled by variance.
 %
 %   m = mojolearn.MinMaxKernel(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
-%   m.fit(X, y, ...) fits it in place; m.apply(method, ...) reaches any method by its Python name.
+%   m.fit(X, y, ...) fits it in place; m.apply_method(method, ...) reaches any method by its Python name.
 %
 %   Parameters (name-value; [] is Python's None):
 %     variance: The kernel's scale; NaN and negative values are refused when the model is fitted (float, default 1.0).

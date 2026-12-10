@@ -2,7 +2,7 @@ classdef NUTS < mojolearn.Model
 %NUTS  The No-U-Turn sampler with multinomial sampling of the trajectory (a specification).
 %
 %   m = mojolearn.NUTS(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
-%   m.fit(X, y, ...) fits it in place; m.apply(method, ...) reaches any method by its Python name.
+%   m.fit(X, y, ...) fits it in place; m.apply_method(method, ...) reaches any method by its Python name.
 %
 %   Parameters (name-value; [] is Python's None):
 %     model: The target (estimator|None, required).

@@ -2,7 +2,7 @@ classdef SplitConformalRegressor < mojolearn.Model
 %SPLITCONFORMALREGRESSOR  Prediction intervals from a regressor and a held-out conformalization set (MAPIE's class).
 %
 %   m = mojolearn.SplitConformalRegressor(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
-%   m.fit(X, y, ...) fits it in place; m.apply(method, ...) reaches any method by its Python name.
+%   m.fit(X, y, ...) fits it in place; m.apply_method(method, ...) reaches any method by its Python name.
 %
 %   Parameters (name-value; [] is Python's None):
 %     estimator: The regressor. None uses LinearRegression(). With prefit=True it must already be fitted (estimator|None, default null).
@@ -38,12 +38,12 @@ classdef SplitConformalRegressor < mojolearn.Model
 
         function varargout = conformalize(obj, varargin)
             %CONFORMALIZE  The Python method conformalize (keywords: predict_params).
-            [varargout{1:max(nargout, 1)}] = obj.apply('conformalize', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('conformalize', varargin{:});
         end
 
         function varargout = predict_interval(obj, varargin)
             %PREDICT_INTERVAL  The Python method predict_interval (keywords: minimize_interval_width, allow_infinite_bounds).
-            [varargout{1:max(nargout, 1)}] = obj.apply('predict_interval', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('predict_interval', varargin{:});
         end
     end
 end

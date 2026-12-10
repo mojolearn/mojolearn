@@ -2,7 +2,7 @@ classdef TLearner < mojolearn.Model
 %TLEARNER  T-learner: one outcome model per arm; the effect is mu1(x) - mu0(x) (econml's TLearner).
 %
 %   m = mojolearn.TLearner(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
-%   m.fit(X, y, ...) fits it in place; m.apply(method, ...) reaches any method by its Python name.
+%   m.fit(X, y, ...) fits it in place; m.apply_method(method, ...) reaches any method by its Python name.
 %   X may be a table of numeric and logical variables (a cell of numbers is read as its numbers; a text or categorical variable is refused).
 %
 %   Parameters (name-value; [] is Python's None):
@@ -35,12 +35,12 @@ classdef TLearner < mojolearn.Model
 
         function varargout = effect(obj, varargin)
             %EFFECT  The Python method effect (keywords: T0, T1).
-            [varargout{1:max(nargout, 1)}] = obj.apply('effect', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('effect', varargin{:});
         end
 
         function varargout = ate(obj, varargin)
             %ATE  The Python method ate (keywords: T0, T1).
-            [varargout{1:max(nargout, 1)}] = obj.apply('ate', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('ate', varargin{:});
         end
     end
 end

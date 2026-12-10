@@ -2,7 +2,7 @@ classdef LearningRateTable < mojolearn.Model
 %LEARNINGRATETABLE  Own positive float32 learning rates indexed by absolute training step.
 %
 %   m = mojolearn.LearningRateTable(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
-%   m.fit(X, y, ...) fits it in place; m.apply(method, ...) reaches any method by its Python name.
+%   m.fit(X, y, ...) fits it in place; m.apply_method(method, ...) reaches any method by its Python name.
 %
 %   Parameters (name-value; [] is Python's None):
 %     rates: The positive learning rates of consecutive steps, kept as float32 (list, required).
@@ -18,7 +18,7 @@ classdef LearningRateTable < mojolearn.Model
 
         function varargout = invoke(obj, varargin)
             %INVOKE  The Python method call (keywords: step).
-            [varargout{1:max(nargout, 1)}] = obj.apply('call', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('call', varargin{:});
         end
     end
 end

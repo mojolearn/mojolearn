@@ -2,7 +2,7 @@ classdef LanguageModelTrainer < mojolearn.Model
 %LANGUAGEMODELTRAINER  FP32 decoder language model trainer (the same class as SmallByteLanguageModelTrainer).
 %
 %   m = mojolearn.LanguageModelTrainer(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
-%   m.fit(X, y, ...) fits it in place; m.apply(method, ...) reaches any method by its Python name.
+%   m.fit(X, y, ...) fits it in place; m.apply_method(method, ...) reaches any method by its Python name.
 %   X may be a table of numeric and logical variables (a cell of numbers is read as its numbers; a text or categorical variable is refused).
 %
 %   Parameters (name-value; [] is Python's None):
@@ -46,82 +46,82 @@ classdef LanguageModelTrainer < mojolearn.Model
 
         function varargout = train_step(obj, varargin)
             %TRAIN_STEP  The Python method train_step.
-            [varargout{1:max(nargout, 1)}] = obj.apply('train_step', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('train_step', varargin{:});
         end
 
         function varargout = train_steps(obj, varargin)
             %TRAIN_STEPS  The Python method train_steps.
-            [varargout{1:max(nargout, 1)}] = obj.apply('train_steps', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('train_steps', varargin{:});
         end
 
         function varargout = evaluate(obj, varargin)
             %EVALUATE  The Python method evaluate.
-            [varargout{1:max(nargout, 1)}] = obj.apply('evaluate', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('evaluate', varargin{:});
         end
 
         function varargout = logits(obj, varargin)
             %LOGITS  The Python method logits (keywords: lengths).
-            [varargout{1:max(nargout, 1)}] = obj.apply('logits', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('logits', varargin{:});
         end
 
         function varargout = next_bytes(obj, varargin)
             %NEXT_BYTES  The Python method next_bytes (keywords: lengths).
-            [varargout{1:max(nargout, 1)}] = obj.apply('next_bytes', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('next_bytes', varargin{:});
         end
 
         function varargout = export_gradients(obj, varargin)
             %EXPORT_GRADIENTS  The Python method export_gradients (keywords: named).
-            [varargout{1:max(nargout, 1)}] = obj.apply('export_gradients', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('export_gradients', varargin{:});
         end
 
         function varargout = export_state(obj, varargin)
             %EXPORT_STATE  The Python method export_state.
-            [varargout{1:max(nargout, 1)}] = obj.apply('export_state', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('export_state', varargin{:});
         end
 
         function varargout = state_dict(obj, varargin)
             %STATE_DICT  The Python method state_dict.
-            [varargout{1:max(nargout, 1)}] = obj.apply('state_dict', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('state_dict', varargin{:});
         end
 
         function varargout = close(obj, varargin)
             %CLOSE  The Python method close.
-            [varargout{1:max(nargout, 1)}] = obj.apply('close', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('close', varargin{:});
         end
 
         function varargout = attention_stage_report(obj, varargin)
             %ATTENTION_STAGE_REPORT  The Python method attention_stage_report.
-            [varargout{1:max(nargout, 1)}] = obj.apply('attention_stage_report', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('attention_stage_report', varargin{:});
         end
 
         function varargout = run_metadata(obj, varargin)
             %RUN_METADATA  The Python method run_metadata.
-            [varargout{1:max(nargout, 1)}] = obj.apply('run_metadata', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('run_metadata', varargin{:});
         end
 
         function varargout = load_parameters(obj, varargin)
             %LOAD_PARAMETERS  The Python method load_parameters.
-            [varargout{1:max(nargout, 1)}] = obj.apply('load_parameters', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('load_parameters', varargin{:});
         end
 
         function varargout = load_state_dict(obj, varargin)
             %LOAD_STATE_DICT  The Python method load_state_dict (keywords: state).
-            [varargout{1:max(nargout, 1)}] = obj.apply('load_state_dict', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('load_state_dict', varargin{:});
         end
 
         function varargout = save_checkpoint(obj, varargin)
             %SAVE_CHECKPOINT  The Python method save_checkpoint (keywords: path).
-            [varargout{1:max(nargout, 1)}] = obj.apply('save_checkpoint', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('save_checkpoint', varargin{:});
         end
 
         function varargout = export_checkpoint(obj, varargin)
             %EXPORT_CHECKPOINT  The Python method export_checkpoint (keywords: path).
-            [varargout{1:max(nargout, 1)}] = obj.apply('export_checkpoint', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('export_checkpoint', varargin{:});
         end
 
         function varargout = export_checkpoint_binary(obj, varargin)
             %EXPORT_CHECKPOINT_BINARY  The Python method export_checkpoint_binary (keywords: path).
-            [varargout{1:max(nargout, 1)}] = obj.apply('export_checkpoint_binary', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('export_checkpoint_binary', varargin{:});
         end
     end
 end

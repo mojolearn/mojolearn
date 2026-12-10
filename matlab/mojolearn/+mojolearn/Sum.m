@@ -2,7 +2,7 @@ classdef Sum < mojolearn.Model
 %SUM  The sum k1 + k2 of two kernels (Python's `k1 + k2`).
 %
 %   m = mojolearn.Sum(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
-%   m.fit(X, y, ...) fits it in place; m.apply(method, ...) reaches any method by its Python name.
+%   m.fit(X, y, ...) fits it in place; m.apply_method(method, ...) reaches any method by its Python name.
 %
 %   Parameters (name-value; [] is Python's None):
 %     k1: The first kernel (a kernel specification's handle) (estimator, required).

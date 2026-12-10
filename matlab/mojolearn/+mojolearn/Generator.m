@@ -2,7 +2,7 @@ classdef Generator < mojolearn.Model
 %GENERATOR  Seeded random stream for neural-network initialization and dropout: every value is a function of (seed, stream id, element index) only, so the same call at the same counter gives the same bits on every device.
 %
 %   m = mojolearn.Generator(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
-%   m.fit(X, y, ...) fits it in place; m.apply(method, ...) reaches any method by its Python name.
+%   m.fit(X, y, ...) fits it in place; m.apply_method(method, ...) reaches any method by its Python name.
 %   X may be a table of numeric and logical variables (a cell of numbers is read as its numbers; a text or categorical variable is refused).
 %
 %   Parameters (name-value; [] is Python's None):
@@ -34,67 +34,67 @@ classdef Generator < mojolearn.Model
 
         function varargout = uniform(obj, varargin)
             %UNIFORM  The Python method uniform (keywords: shape, low, high).
-            [varargout{1:max(nargout, 1)}] = obj.apply('uniform', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('uniform', varargin{:});
         end
 
         function varargout = normal(obj, varargin)
             %NORMAL  The Python method normal (keywords: shape, mean, std).
-            [varargout{1:max(nargout, 1)}] = obj.apply('normal', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('normal', varargin{:});
         end
 
         function varargout = kaiming_uniform(obj, varargin)
             %KAIMING_UNIFORM  The Python method kaiming_uniform (keywords: shape, fan_in, a).
-            [varargout{1:max(nargout, 1)}] = obj.apply('kaiming_uniform', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('kaiming_uniform', varargin{:});
         end
 
         function varargout = xavier_uniform(obj, varargin)
             %XAVIER_UNIFORM  The Python method xavier_uniform (keywords: shape, fan_in, fan_out, gain).
-            [varargout{1:max(nargout, 1)}] = obj.apply('xavier_uniform', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('xavier_uniform', varargin{:});
         end
 
         function varargout = kaiming_normal(obj, varargin)
             %KAIMING_NORMAL  The Python method kaiming_normal (keywords: shape, fan_in, gain).
-            [varargout{1:max(nargout, 1)}] = obj.apply('kaiming_normal', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('kaiming_normal', varargin{:});
         end
 
         function varargout = xavier_normal(obj, varargin)
             %XAVIER_NORMAL  The Python method xavier_normal (keywords: shape, fan_in, fan_out, gain).
-            [varargout{1:max(nargout, 1)}] = obj.apply('xavier_normal', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('xavier_normal', varargin{:});
         end
 
         function varargout = dropout(obj, varargin)
             %DROPOUT  The Python method dropout (keywords: p, offset, stream).
-            [varargout{1:max(nargout, 1)}] = obj.apply('dropout', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('dropout', varargin{:});
         end
 
         function varargout = dropout_backward(obj, varargin)
             %DROPOUT_BACKWARD  The Python method dropout_backward (keywords: key).
-            [varargout{1:max(nargout, 1)}] = obj.apply('dropout_backward', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('dropout_backward', varargin{:});
         end
 
         function varargout = dropout_tensor(obj, varargin)
             %DROPOUT_TENSOR  The Python method dropout_tensor (keywords: x, p, offset, stream, session).
-            [varargout{1:max(nargout, 1)}] = obj.apply('dropout_tensor', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('dropout_tensor', varargin{:});
         end
 
         function varargout = dropout_backward_tensor(obj, varargin)
             %DROPOUT_BACKWARD_TENSOR  The Python method dropout_backward_tensor (keywords: dy, seed, stream, offset, p, scale, session).
-            [varargout{1:max(nargout, 1)}] = obj.apply('dropout_backward_tensor', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('dropout_backward_tensor', varargin{:});
         end
 
         function varargout = state_dict(obj, varargin)
             %STATE_DICT  The Python method state_dict.
-            [varargout{1:max(nargout, 1)}] = obj.apply('state_dict', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('state_dict', varargin{:});
         end
 
         function varargout = load_state_dict(obj, varargin)
             %LOAD_STATE_DICT  The Python method load_state_dict (keywords: state).
-            [varargout{1:max(nargout, 1)}] = obj.apply('load_state_dict', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('load_state_dict', varargin{:});
         end
 
         function varargout = next_stream(obj, varargin)
             %NEXT_STREAM  The Python method next_stream.
-            [varargout{1:max(nargout, 1)}] = obj.apply('next_stream', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('next_stream', varargin{:});
         end
     end
 end

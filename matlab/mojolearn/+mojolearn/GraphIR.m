@@ -2,7 +2,7 @@ classdef GraphIR < mojolearn.Model
 %GRAPHIR  The graph of a model file read by mojolearn.importers.onnx.read: its opset, inputs, outputs, nodes and initializers.
 %
 %   m = mojolearn.GraphIR(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
-%   m.fit(X, y, ...) fits it in place; m.apply(method, ...) reaches any method by its Python name.
+%   m.fit(X, y, ...) fits it in place; m.apply_method(method, ...) reaches any method by its Python name.
 %
 %   Methods: data_bytes
 %   Fitted attributes (properties): opset, inputs, outputs, nodes, initializers, source
@@ -49,7 +49,7 @@ classdef GraphIR < mojolearn.Model
 
         function varargout = data_bytes(obj, varargin)
             %DATA_BYTES  The Python method data_bytes (keywords: buffer, start, stop).
-            [varargout{1:max(nargout, 1)}] = obj.apply('data_bytes', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('data_bytes', varargin{:});
         end
     end
 end

@@ -2,7 +2,7 @@ classdef CoxPHFitter < mojolearn.Model
 %COXPHFITTER  Cox proportional hazards regression (lifelines' CoxPHFitter): Newton-Raphson on the standardized covariates, Breslow's baseline.
 %
 %   m = mojolearn.CoxPHFitter(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
-%   m.fit(X, y, ...) fits it in place; m.apply(method, ...) reaches any method by its Python name.
+%   m.fit(X, y, ...) fits it in place; m.apply_method(method, ...) reaches any method by its Python name.
 %   X may be a table of numeric and logical variables (a cell of numbers is read as its numbers; a text or categorical variable is refused).
 %
 %   Parameters (name-value; [] is Python's None):
@@ -171,42 +171,42 @@ classdef CoxPHFitter < mojolearn.Model
 
         function varargout = predict_partial_hazard(obj, varargin)
             %PREDICT_PARTIAL_HAZARD  The Python method predict_partial_hazard (keywords: strata).
-            [varargout{1:max(nargout, 1)}] = obj.apply('predict_partial_hazard', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('predict_partial_hazard', varargin{:});
         end
 
         function varargout = predict_log_partial_hazard(obj, varargin)
             %PREDICT_LOG_PARTIAL_HAZARD  The Python method predict_log_partial_hazard (keywords: strata).
-            [varargout{1:max(nargout, 1)}] = obj.apply('predict_log_partial_hazard', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('predict_log_partial_hazard', varargin{:});
         end
 
         function varargout = predict_cumulative_hazard(obj, varargin)
             %PREDICT_CUMULATIVE_HAZARD  The Python method predict_cumulative_hazard (keywords: times, strata).
-            [varargout{1:max(nargout, 1)}] = obj.apply('predict_cumulative_hazard', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('predict_cumulative_hazard', varargin{:});
         end
 
         function varargout = predict_survival_function(obj, varargin)
             %PREDICT_SURVIVAL_FUNCTION  The Python method predict_survival_function (keywords: times, strata).
-            [varargout{1:max(nargout, 1)}] = obj.apply('predict_survival_function', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('predict_survival_function', varargin{:});
         end
 
         function varargout = predict_median(obj, varargin)
             %PREDICT_MEDIAN  The Python method predict_median (keywords: strata).
-            [varargout{1:max(nargout, 1)}] = obj.apply('predict_median', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('predict_median', varargin{:});
         end
 
         function varargout = predict_percentile(obj, varargin)
             %PREDICT_PERCENTILE  The Python method predict_percentile (keywords: p, strata).
-            [varargout{1:max(nargout, 1)}] = obj.apply('predict_percentile', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('predict_percentile', varargin{:});
         end
 
         function varargout = predict_expectation(obj, varargin)
             %PREDICT_EXPECTATION  The Python method predict_expectation (keywords: strata).
-            [varargout{1:max(nargout, 1)}] = obj.apply('predict_expectation', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('predict_expectation', varargin{:});
         end
 
         function varargout = log_likelihood_ratio_test(obj, varargin)
             %LOG_LIKELIHOOD_RATIO_TEST  The Python method log_likelihood_ratio_test.
-            [varargout{1:max(nargout, 1)}] = obj.apply('log_likelihood_ratio_test', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('log_likelihood_ratio_test', varargin{:});
         end
     end
 end

@@ -2,7 +2,7 @@ classdef WhiteKernel < mojolearn.Model
 %WHITEKERNEL  White noise kernel: adds noise_level to the training diagonal.
 %
 %   m = mojolearn.WhiteKernel(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
-%   m.fit(X, y, ...) fits it in place; m.apply(method, ...) reaches any method by its Python name.
+%   m.fit(X, y, ...) fits it in place; m.apply_method(method, ...) reaches any method by its Python name.
 %
 %   Parameters (name-value; [] is Python's None):
 %     noise_level: The noise variance (float, default 1.0).

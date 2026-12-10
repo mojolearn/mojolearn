@@ -2,7 +2,7 @@ classdef UnobservedComponents < mojolearn.Model
 %UNOBSERVEDCOMPONENTS  Structural time-series model: level, trend and seasonal components, fitted by maximum likelihood.
 %
 %   m = mojolearn.UnobservedComponents(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
-%   m.fit(X, y, ...) fits it in place; m.apply(method, ...) reaches any method by its Python name.
+%   m.fit(X, y, ...) fits it in place; m.apply_method(method, ...) reaches any method by its Python name.
 %
 %   Parameters (name-value; [] is Python's None):
 %     endog: The series: (nobs,), (nobs, 1) or (n_series, nobs); NaN marks a missing observation (array, required).

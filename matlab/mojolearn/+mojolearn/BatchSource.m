@@ -2,7 +2,7 @@ classdef BatchSource < mojolearn.Model
 %BATCHSOURCE  Batches streamed from a directory of batch shards, for Program.fit(source=): the batch size, order and padding are the source's, and its position moves with each fit.
 %
 %   m = mojolearn.BatchSource(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
-%   m.fit(X, y, ...) fits it in place; m.apply(method, ...) reaches any method by its Python name.
+%   m.fit(X, y, ...) fits it in place; m.apply_method(method, ...) reaches any method by its Python name.
 %
 %   Parameters (name-value; [] is Python's None):
 %     path: The directory of batch shards (str, required).
@@ -57,17 +57,17 @@ classdef BatchSource < mojolearn.Model
 
         function varargout = state_dict(obj, varargin)
             %STATE_DICT  The Python method state_dict.
-            [varargout{1:max(nargout, 1)}] = obj.apply('state_dict', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('state_dict', varargin{:});
         end
 
         function varargout = load_state_dict(obj, varargin)
             %LOAD_STATE_DICT  The Python method load_state_dict (keywords: state).
-            [varargout{1:max(nargout, 1)}] = obj.apply('load_state_dict', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('load_state_dict', varargin{:});
         end
 
         function varargout = next_records(obj, varargin)
             %NEXT_RECORDS  The Python method next_records.
-            [varargout{1:max(nargout, 1)}] = obj.apply('next_records', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('next_records', varargin{:});
         end
     end
 end

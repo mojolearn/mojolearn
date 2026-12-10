@@ -2,7 +2,7 @@ classdef AlternatingLeastSquares < mojolearn.Model
 %ALTERNATINGLEASTSQUARES  Implicit-feedback matrix factorization by alternating least squares.
 %
 %   m = mojolearn.AlternatingLeastSquares(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
-%   m.fit(X, y, ...) fits it in place; m.apply(method, ...) reaches any method by its Python name.
+%   m.fit(X, y, ...) fits it in place; m.apply_method(method, ...) reaches any method by its Python name.
 %   X may be a table of numeric and logical variables (a cell of numbers is read as its numbers; a text or categorical variable is refused).
 %
 %   Parameters (name-value; [] is Python's None):
@@ -61,12 +61,12 @@ classdef AlternatingLeastSquares < mojolearn.Model
 
         function varargout = recommend(obj, varargin)
             %RECOMMEND  The Python method recommend (keywords: userid, user_items, N, filter_already_liked_items).
-            [varargout{1:max(nargout, 1)}] = obj.apply('recommend', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('recommend', varargin{:});
         end
 
         function varargout = similar_items(obj, varargin)
             %SIMILAR_ITEMS  The Python method similar_items (keywords: itemid, N).
-            [varargout{1:max(nargout, 1)}] = obj.apply('similar_items', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('similar_items', varargin{:});
         end
     end
 end

@@ -2,7 +2,7 @@ classdef Worker < mojolearn.Model
 %WORKER  One device's part of every step: connects to a Coordinator, computes its shards' gradients on its trainer and commits each agreed step; drain_events returns the committed metadata (losses and state hashes).
 %
 %   m = mojolearn.Worker(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
-%   m.fit(X, y, ...) fits it in place; m.apply(method, ...) reaches any method by its Python name.
+%   m.fit(X, y, ...) fits it in place; m.apply_method(method, ...) reaches any method by its Python name.
 %
 %   Parameters (name-value; [] is Python's None):
 %     state: A LanguageModelTrainer to start from when no trainer is given (estimator|None, default null).
@@ -83,12 +83,12 @@ classdef Worker < mojolearn.Model
 
         function varargout = run(obj, varargin)
             %RUN  The Python method run.
-            [varargout{1:max(nargout, 1)}] = obj.apply('run', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('run', varargin{:});
         end
 
         function varargout = drain_events(obj, varargin)
             %DRAIN_EVENTS  The Python method drain_events.
-            [varargout{1:max(nargout, 1)}] = obj.apply('drain_events', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('drain_events', varargin{:});
         end
     end
 end

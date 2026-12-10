@@ -2,7 +2,7 @@ classdef Gaussian < mojolearn.Model
 %GAUSSIAN  The Gaussian family with the identity link (a specification: pass it as GEE's family).
 %
 %   m = mojolearn.Gaussian(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
-%   m.fit(X, y, ...) fits it in place; m.apply(method, ...) reaches any method by its Python name.
+%   m.fit(X, y, ...) fits it in place; m.apply_method(method, ...) reaches any method by its Python name.
 %
 %   Parameters (name-value; [] is Python's None):
 %     link: The link function; only the canonical identity link is available (str|None|int|float|bool|tuple|array|dict, default null).

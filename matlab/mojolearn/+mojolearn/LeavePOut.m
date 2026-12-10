@@ -2,7 +2,7 @@ classdef LeavePOut < mojolearn.Model
 %LEAVEPOUT  Leave-P-out cross-validator.
 %
 %   m = mojolearn.LeavePOut(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
-%   m.fit(X, y, ...) fits it in place; m.apply(method, ...) reaches any method by its Python name.
+%   m.fit(X, y, ...) fits it in place; m.apply_method(method, ...) reaches any method by its Python name.
 %   X may be a table of numeric and logical variables (a cell of numbers is read as its numbers; a text or categorical variable is refused).
 %
 %   Parameters (name-value; [] is Python's None):
@@ -18,18 +18,18 @@ classdef LeavePOut < mojolearn.Model
         end
 
         function w = split(obj, varargin)
-            %SPLIT  The Python method split (keywords: groups). Lazily: a mojolearn.Windows of {train, test} (w.hasNext(), w.next()), 4096 splits read at a time (split_window); w.Count from get_n_splits; m.apply('split', ...) answers them all.
+            %SPLIT  The Python method split (keywords: groups). Lazily: a mojolearn.Windows of {train, test} (w.hasNext(), w.next()), 4096 splits read at a time (split_window); w.Count from get_n_splits; m.apply_method('split', ...) answers them all.
             w = mojolearn.Windows(obj, 'split_window', 'get_n_splits', 4096, varargin);
         end
 
         function varargout = split_window(obj, varargin)
             %SPLIT_WINDOW  The Python method split_window (keywords: start, count).
-            [varargout{1:max(nargout, 1)}] = obj.apply('split_window', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('split_window', varargin{:});
         end
 
         function varargout = get_n_splits(obj, varargin)
             %GET_N_SPLITS  The Python method get_n_splits (keywords: groups).
-            [varargout{1:max(nargout, 1)}] = obj.apply('get_n_splits', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('get_n_splits', varargin{:});
         end
     end
 end

@@ -2,7 +2,7 @@ classdef Autoregressive < mojolearn.Model
 %AUTOREGRESSIVE  First-order autoregressive working correlation (a specification).
 %
 %   m = mojolearn.Autoregressive(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
-%   m.fit(X, y, ...) fits it in place; m.apply(method, ...) reaches any method by its Python name.
+%   m.fit(X, y, ...) fits it in place; m.apply_method(method, ...) reaches any method by its Python name.
 %
 %   Parameters (name-value; [] is Python's None):
 %     grid: Must be True: the moment estimator of the autoregressive parameter (bool|None|int|float|str, default true).

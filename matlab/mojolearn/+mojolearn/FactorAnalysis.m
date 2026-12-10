@@ -2,7 +2,7 @@ classdef FactorAnalysis < mojolearn.Model
 %FACTORANALYSIS  Factor analysis: a linear Gaussian latent variable model.
 %
 %   m = mojolearn.FactorAnalysis(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
-%   m.fit(X, y, ...) fits it in place; m.apply(method, ...) reaches any method by its Python name.
+%   m.fit(X, y, ...) fits it in place; m.apply_method(method, ...) reaches any method by its Python name.
 %   X may be a table of numeric and logical variables (a cell of numbers is read as its numbers; a text or categorical variable is refused).
 %
 %   Parameters (name-value; [] is Python's None):
@@ -67,22 +67,22 @@ classdef FactorAnalysis < mojolearn.Model
 
         function varargout = score_samples(obj, varargin)
             %SCORE_SAMPLES  The Python method score_samples.
-            [varargout{1:max(nargout, 1)}] = obj.apply('score_samples', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('score_samples', varargin{:});
         end
 
         function varargout = get_covariance(obj, varargin)
             %GET_COVARIANCE  The Python method get_covariance.
-            [varargout{1:max(nargout, 1)}] = obj.apply('get_covariance', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('get_covariance', varargin{:});
         end
 
         function varargout = get_precision(obj, varargin)
             %GET_PRECISION  The Python method get_precision.
-            [varargout{1:max(nargout, 1)}] = obj.apply('get_precision', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('get_precision', varargin{:});
         end
 
         function varargout = get_feature_names_out(obj, varargin)
             %GET_FEATURE_NAMES_OUT  The Python method get_feature_names_out (keywords: input_features).
-            [varargout{1:max(nargout, 1)}] = obj.apply('get_feature_names_out', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('get_feature_names_out', varargin{:});
         end
     end
 end

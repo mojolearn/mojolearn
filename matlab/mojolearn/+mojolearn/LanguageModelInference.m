@@ -2,7 +2,7 @@ classdef LanguageModelInference < mojolearn.Model
 %LANGUAGEMODELINFERENCE  Run a trained decoder language model on the CPU, with no GPU.
 %
 %   m = mojolearn.LanguageModelInference(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
-%   m.fit(X, y, ...) fits it in place; m.apply(method, ...) reaches any method by its Python name.
+%   m.fit(X, y, ...) fits it in place; m.apply_method(method, ...) reaches any method by its Python name.
 %   X may be a table of numeric and logical variables (a cell of numbers is read as its numbers; a text or categorical variable is refused).
 %
 %   Parameters (name-value; [] is Python's None):
@@ -50,32 +50,32 @@ classdef LanguageModelInference < mojolearn.Model
 
         function varargout = logits(obj, varargin)
             %LOGITS  The Python method logits (keywords: lengths, threaded, threads).
-            [varargout{1:max(nargout, 1)}] = obj.apply('logits', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('logits', varargin{:});
         end
 
         function varargout = loss_bits(obj, varargin)
             %LOSS_BITS  The Python method loss_bits (keywords: threaded, threads).
-            [varargout{1:max(nargout, 1)}] = obj.apply('loss_bits', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('loss_bits', varargin{:});
         end
 
         function varargout = loss(obj, varargin)
             %LOSS  The Python method loss (keywords: threaded, threads).
-            [varargout{1:max(nargout, 1)}] = obj.apply('loss', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('loss', varargin{:});
         end
 
         function varargout = next_bytes(obj, varargin)
             %NEXT_BYTES  The Python method next_bytes (keywords: lengths, threaded, threads).
-            [varargout{1:max(nargout, 1)}] = obj.apply('next_bytes', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('next_bytes', varargin{:});
         end
 
         function varargout = parameters_sha256(obj, varargin)
             %PARAMETERS_SHA256  The Python method parameters_sha256.
-            [varargout{1:max(nargout, 1)}] = obj.apply('parameters_sha256', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('parameters_sha256', varargin{:});
         end
 
         function varargout = load_parameters(obj, varargin)
             %LOAD_PARAMETERS  The Python method load_parameters.
-            [varargout{1:max(nargout, 1)}] = obj.apply('load_parameters', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('load_parameters', varargin{:});
         end
     end
 end

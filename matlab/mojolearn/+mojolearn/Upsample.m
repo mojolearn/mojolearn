@@ -2,7 +2,7 @@ classdef Upsample < mojolearn.Model
 %UPSAMPLE  An upsampling layer for Sequential.add, as PyTorch's nn.Upsample.
 %
 %   m = mojolearn.Upsample(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
-%   m.fit(X, y, ...) fits it in place; m.apply(method, ...) reaches any method by its Python name.
+%   m.fit(X, y, ...) fits it in place; m.apply_method(method, ...) reaches any method by its Python name.
 %
 %   Parameters (name-value; [] is Python's None):
 %     size: The output size of each spatial axis (int|float|bool|str|None|tuple|list, default null).

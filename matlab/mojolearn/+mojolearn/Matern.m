@@ -2,7 +2,7 @@ classdef Matern < mojolearn.Model
 %MATERN  Matern kernel with nu in {0.5, 1.5, 2.5}.
 %
 %   m = mojolearn.Matern(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
-%   m.fit(X, y, ...) fits it in place; m.apply(method, ...) reaches any method by its Python name.
+%   m.fit(X, y, ...) fits it in place; m.apply_method(method, ...) reaches any method by its Python name.
 %
 %   Parameters (name-value; [] is Python's None):
 %     length_scale: A scalar gives an isotropic kernel; a sequence of n_features values one length scale per feature (float|list, default 1.0).

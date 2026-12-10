@@ -2,7 +2,7 @@ classdef OneCycleLR < mojolearn.Model
 %ONECYCLELR  The one-cycle learning rate of one-based step t, as torch.optim.lr_scheduler.OneCycleLR, as the float32 nearest the exact value; a step past total_steps + 1 is refused.
 %
 %   m = mojolearn.OneCycleLR(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
-%   m.fit(X, y, ...) fits it in place; m.apply(method, ...) reaches any method by its Python name.
+%   m.fit(X, y, ...) fits it in place; m.apply_method(method, ...) reaches any method by its Python name.
 %
 %   Parameters (name-value; [] is Python's None):
 %     max_lr: Peak rate (float, required).
@@ -68,22 +68,22 @@ classdef OneCycleLR < mojolearn.Model
 
         function varargout = lr_at(obj, varargin)
             %LR_AT  The Python method lr_at (keywords: t).
-            [varargout{1:max(nargout, 1)}] = obj.apply('lr_at', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('lr_at', varargin{:});
         end
 
         function varargout = lr_values(obj, varargin)
             %LR_VALUES  The Python method lr_values (keywords: n).
-            [varargout{1:max(nargout, 1)}] = obj.apply('lr_values', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('lr_values', varargin{:});
         end
 
         function varargout = bits_at(obj, varargin)
             %BITS_AT  The Python method bits_at (keywords: t).
-            [varargout{1:max(nargout, 1)}] = obj.apply('bits_at', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('bits_at', varargin{:});
         end
 
         function varargout = lrs(obj, varargin)
             %LRS  The Python method lrs (keywords: n).
-            [varargout{1:max(nargout, 1)}] = obj.apply('lrs', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('lrs', varargin{:});
         end
     end
 end

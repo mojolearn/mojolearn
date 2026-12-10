@@ -2,7 +2,7 @@ classdef ExponentialSmoothing < mojolearn.Model
 %EXPONENTIALSMOOTHING  Holt-Winters exponential smoothing for a batch of seasonal series.
 %
 %   m = mojolearn.ExponentialSmoothing(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
-%   m.fit(X, y, ...) fits it in place; m.apply(method, ...) reaches any method by its Python name.
+%   m.fit(X, y, ...) fits it in place; m.apply_method(method, ...) reaches any method by its Python name.
 %
 %   Parameters (name-value; [] is Python's None):
 %     endog: The series, one per row; 1-D is one series. Its length must be at least ``start_periods * seasonal_periods`` (array, required).
@@ -73,22 +73,22 @@ classdef ExponentialSmoothing < mojolearn.Model
 
         function varargout = forecast(obj, varargin)
             %FORECAST  The Python method forecast (keywords: h, index).
-            [varargout{1:max(nargout, 1)}] = obj.apply('forecast', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('forecast', varargin{:});
         end
 
         function varargout = get_level(obj, varargin)
             %GET_LEVEL  The Python method get_level (keywords: index).
-            [varargout{1:max(nargout, 1)}] = obj.apply('get_level', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('get_level', varargin{:});
         end
 
         function varargout = get_trend(obj, varargin)
             %GET_TREND  The Python method get_trend (keywords: index).
-            [varargout{1:max(nargout, 1)}] = obj.apply('get_trend', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('get_trend', varargin{:});
         end
 
         function varargout = get_season(obj, varargin)
             %GET_SEASON  The Python method get_season (keywords: index).
-            [varargout{1:max(nargout, 1)}] = obj.apply('get_season', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('get_season', varargin{:});
         end
     end
 end

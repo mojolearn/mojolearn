@@ -2,7 +2,7 @@ classdef ARIMA < mojolearn.Model
 %ARIMA  Batched ARIMA and seasonal ARIMA fitted by maximum likelihood.
 %
 %   m = mojolearn.ARIMA(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
-%   m.fit(X, y, ...) fits it in place; m.apply(method, ...) reaches any method by its Python name.
+%   m.fit(X, y, ...) fits it in place; m.apply_method(method, ...) reaches any method by its Python name.
 %
 %   Parameters (name-value; [] is Python's None):
 %     order: Non-seasonal AR order, differencing and MA order (tuple, default [1, 0, 0]).
@@ -149,7 +149,7 @@ classdef ARIMA < mojolearn.Model
 
         function varargout = forecast(obj, varargin)
             %FORECAST  The Python method forecast (keywords: steps).
-            [varargout{1:max(nargout, 1)}] = obj.apply('forecast', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('forecast', varargin{:});
         end
     end
 end

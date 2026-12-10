@@ -2,7 +2,7 @@ classdef Program < mojolearn.Model
 %PROGRAM  A captured graph of a Session's operations: run it on new inputs in one call with the same output bits as the operations called one by one, train it in one call, save it.
 %
 %   m = mojolearn.Program(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
-%   m.fit(X, y, ...) fits it in place; m.apply(method, ...) reaches any method by its Python name.
+%   m.fit(X, y, ...) fits it in place; m.apply_method(method, ...) reaches any method by its Python name.
 %
 %   Methods: run, inspect, profile, run_if, run_dynamic, vjp_if, vjp_while, while_loop, decode, fit_if, partition, distribute, save_control, save_training, save, free
 %   Fitted attributes (properties): loss_curve_, n_iter_, n_graph_code, n_graph_arg_offsets, n_graph_args, n_graph_int_offsets, n_graph_ints, n_graph_float_offsets, n_graph_floats, n_graph_outputs, n_graph_signature, n_parameters
@@ -79,82 +79,82 @@ classdef Program < mojolearn.Model
 
         function varargout = run(obj, varargin)
             %RUN  The Python method run (keywords: dynamic_shapes, optimize).
-            [varargout{1:max(nargout, 1)}] = obj.apply('run', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('run', varargin{:});
         end
 
         function varargout = inspect(obj, varargin)
             %INSPECT  The Python method inspect (keywords: optimize).
-            [varargout{1:max(nargout, 1)}] = obj.apply('inspect', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('inspect', varargin{:});
         end
 
         function varargout = profile(obj, varargin)
             %PROFILE  The Python method profile (keywords: dynamic_shapes, optimize).
-            [varargout{1:max(nargout, 1)}] = obj.apply('profile', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('profile', varargin{:});
         end
 
         function varargout = run_if(obj, varargin)
             %RUN_IF  The Python method run_if (keywords: condition, otherwise, optimize).
-            [varargout{1:max(nargout, 1)}] = obj.apply('run_if', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('run_if', varargin{:});
         end
 
         function varargout = run_dynamic(obj, varargin)
             %RUN_DYNAMIC  The Python method run_dynamic (keywords: optimize, profile).
-            [varargout{1:max(nargout, 1)}] = obj.apply('run_dynamic', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('run_dynamic', varargin{:});
         end
 
         function varargout = vjp_if(obj, varargin)
             %VJP_IF  The Python method vjp_if (keywords: condition, otherwise, parameters).
-            [varargout{1:max(nargout, 1)}] = obj.apply('vjp_if', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('vjp_if', varargin{:});
         end
 
         function varargout = vjp_while(obj, varargin)
             %VJP_WHILE  The Python method vjp_while (keywords: condition, max_iterations, parameters).
-            [varargout{1:max(nargout, 1)}] = obj.apply('vjp_while', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('vjp_while', varargin{:});
         end
 
         function varargout = while_loop(obj, varargin)
             %WHILE_LOOP  The Python method while_loop (keywords: condition, max_iterations, optimize, check_every, iteration).
-            [varargout{1:max(nargout, 1)}] = obj.apply('while_loop', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('while_loop', varargin{:});
         end
 
         function varargout = decode(obj, varargin)
             %DECODE  The Python method decode (keywords: n, state, unroll, iteration).
-            [varargout{1:max(nargout, 1)}] = obj.apply('decode', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('decode', varargin{:});
         end
 
         function varargout = fit_if(obj, varargin)
             %FIT_IF  The Python method fit_if (keywords: condition, otherwise, optimizer, parameters, loss, epochs, batch_size, shuffle, seed, huber_delta, tol, n_iter_no_change, targets).
-            [varargout{1:max(nargout, 1)}] = obj.apply('fit_if', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('fit_if', varargin{:});
         end
 
         function varargout = partition(obj, varargin)
             %PARTITION  The Python method partition (keywords: devices, stages, tensor_shards, microbatches, optimizer, parameters, seed).
-            [varargout{1:max(nargout, 1)}] = obj.apply('partition', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('partition', varargin{:});
         end
 
         function varargout = distribute(obj, varargin)
             %DISTRIBUTE  The Python method distribute (keywords: devices, logical_shards, optimizer, parameters, seed).
-            [varargout{1:max(nargout, 1)}] = obj.apply('distribute', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('distribute', varargin{:});
         end
 
         function varargout = save_control(obj, varargin)
             %SAVE_CONTROL  The Python method save_control (keywords: path, condition, otherwise, max_iterations, optimizer, seed).
-            [varargout{1:max(nargout, 1)}] = obj.apply('save_control', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('save_control', varargin{:});
         end
 
         function varargout = save_training(obj, varargin)
             %SAVE_TRAINING  The Python method save_training (keywords: path, optimizer, source).
-            [varargout{1:max(nargout, 1)}] = obj.apply('save_training', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('save_training', varargin{:});
         end
 
         function varargout = save(obj, varargin)
             %SAVE  The Python method save (keywords: path, verify).
-            [varargout{1:max(nargout, 1)}] = obj.apply('save', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('save', varargin{:});
         end
 
         function varargout = free(obj, varargin)
             %FREE  The Python method free.
-            [varargout{1:max(nargout, 1)}] = obj.apply('free', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('free', varargin{:});
         end
     end
 end

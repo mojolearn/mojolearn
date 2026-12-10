@@ -2,7 +2,7 @@ classdef Tokenizer < mojolearn.Model
 %TOKENIZER  A Hugging Face byte-level BPE tokenizer (GPT-2, Llama 3 and Qwen 2 pre-tokenization, added special tokens, optional NFC normalization, BOS/EOS templates): encode, decode, pretokenize.
 %
 %   m = mojolearn.Tokenizer(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
-%   m.fit(X, y, ...) fits it in place; m.apply(method, ...) reaches any method by its Python name.
+%   m.fit(X, y, ...) fits it in place; m.apply_method(method, ...) reaches any method by its Python name.
 %
 %   Parameters (name-value; [] is Python's None):
 %     tokens: Rank-ordered token bytes (list, required).
@@ -105,27 +105,27 @@ classdef Tokenizer < mojolearn.Model
 
         function varargout = encode(obj, varargin)
             %ENCODE  The Python method encode (keywords: text, add_special_tokens, allow_special).
-            [varargout{1:max(nargout, 1)}] = obj.apply('encode', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('encode', varargin{:});
         end
 
         function varargout = encode_bytes(obj, varargin)
             %ENCODE_BYTES  The Python method encode_bytes (keywords: text, allow_special).
-            [varargout{1:max(nargout, 1)}] = obj.apply('encode_bytes', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('encode_bytes', varargin{:});
         end
 
         function varargout = decode(obj, varargin)
             %DECODE  The Python method decode (keywords: errors).
-            [varargout{1:max(nargout, 1)}] = obj.apply('decode', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('decode', varargin{:});
         end
 
         function varargout = decode_bytes(obj, varargin)
             %DECODE_BYTES  The Python method decode_bytes.
-            [varargout{1:max(nargout, 1)}] = obj.apply('decode_bytes', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('decode_bytes', varargin{:});
         end
 
         function varargout = pretokenize(obj, varargin)
             %PRETOKENIZE  The Python method pretokenize (keywords: text).
-            [varargout{1:max(nargout, 1)}] = obj.apply('pretokenize', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('pretokenize', varargin{:});
         end
     end
 end

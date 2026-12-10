@@ -2,7 +2,7 @@ classdef HierarchicalNormalModel < mojolearn.Model
 %HIERARCHICALNORMALMODEL  The hierarchical normal model of the eight-schools example, in its non-centred form (a specification).
 %
 %   m = mojolearn.HierarchicalNormalModel(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
-%   m.fit(X, y, ...) fits it in place; m.apply(method, ...) reaches any method by its Python name.
+%   m.fit(X, y, ...) fits it in place; m.apply_method(method, ...) reaches any method by its Python name.
 %
 %   Parameters (name-value; [] is Python's None):
 %     y: The observed group effects, shape (n_groups,) (array|list|float|int, required).

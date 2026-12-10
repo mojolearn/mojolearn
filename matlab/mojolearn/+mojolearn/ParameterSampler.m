@@ -2,7 +2,7 @@ classdef ParameterSampler < mojolearn.Model
 %PARAMETERSAMPLER  Random sample of parameter combinations, iterated as dicts.
 %
 %   m = mojolearn.ParameterSampler(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
-%   m.fit(X, y, ...) fits it in place; m.apply(method, ...) reaches any method by its Python name.
+%   m.fit(X, y, ...) fits it in place; m.apply_method(method, ...) reaches any method by its Python name.
 %
 %   Parameters (name-value; [] is Python's None):
 %     param_distributions: Each dict's keys and their candidate values, given entry by entry through mojolearn_estimator_grid (dict|list, required).
@@ -19,12 +19,12 @@ classdef ParameterSampler < mojolearn.Model
 
         function varargout = len(obj, varargin)
             %LEN  The Python method __len__.
-            [varargout{1:max(nargout, 1)}] = obj.apply('__len__', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('__len__', varargin{:});
         end
 
         function varargout = items(obj, varargin)
             %ITEMS  The Python method __iter__.
-            [varargout{1:max(nargout, 1)}] = obj.apply('__iter__', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('__iter__', varargin{:});
         end
     end
 end

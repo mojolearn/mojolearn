@@ -2,7 +2,7 @@ classdef CausalLMState < mojolearn.Model
 %CAUSALLMSTATE  The decode state of a CausalLM: one block state per layer, the batch size, the capacity and the positions consumed. Made by CausalLM.allocate_state, or from the layers' arrays.
 %
 %   m = mojolearn.CausalLMState(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
-%   m.fit(X, y, ...) fits it in place; m.apply(method, ...) reaches any method by its Python name.
+%   m.fit(X, y, ...) fits it in place; m.apply_method(method, ...) reaches any method by its Python name.
 %
 %   Parameters (name-value; [] is Python's None):
 %     batch_size: Sequences (int, required).
@@ -44,17 +44,17 @@ classdef CausalLMState < mojolearn.Model
 
         function varargout = load_layers(obj, varargin)
             %LOAD_LAYERS  The Python method load_layers.
-            [varargout{1:max(nargout, 1)}] = obj.apply('load_layers', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('load_layers', varargin{:});
         end
 
         function varargout = layer_state(obj, varargin)
             %LAYER_STATE  The Python method layer_state (keywords: index).
-            [varargout{1:max(nargout, 1)}] = obj.apply('layer_state', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('layer_state', varargin{:});
         end
 
         function varargout = set_layer_state(obj, varargin)
             %SET_LAYER_STATE  The Python method set_layer_state (keywords: index, cached_tokens, arithmetic_profile).
-            [varargout{1:max(nargout, 1)}] = obj.apply('set_layer_state', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('set_layer_state', varargin{:});
         end
     end
 end

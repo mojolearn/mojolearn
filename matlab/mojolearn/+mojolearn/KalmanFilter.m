@@ -2,7 +2,7 @@ classdef KalmanFilter < mojolearn.Model
 %KALMANFILTER  Kalman filter and Rauch-Tung-Striebel smoother for a linear-Gaussian state-space model.
 %
 %   m = mojolearn.KalmanFilter(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
-%   m.fit(X, y, ...) fits it in place; m.apply(method, ...) reaches any method by its Python name.
+%   m.fit(X, y, ...) fits it in place; m.apply_method(method, ...) reaches any method by its Python name.
 %   X may be a table of numeric and logical variables (a cell of numbers is read as its numbers; a text or categorical variable is refused).
 %
 %   Parameters (name-value; [] is Python's None):
@@ -30,22 +30,22 @@ classdef KalmanFilter < mojolearn.Model
 
         function varargout = filter(obj, varargin)
             %FILTER  The Python method filter.
-            [varargout{1:max(nargout, 1)}] = obj.apply('filter', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('filter', varargin{:});
         end
 
         function varargout = smooth(obj, varargin)
             %SMOOTH  The Python method smooth.
-            [varargout{1:max(nargout, 1)}] = obj.apply('smooth', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('smooth', varargin{:});
         end
 
         function varargout = loglikelihood(obj, varargin)
             %LOGLIKELIHOOD  The Python method loglikelihood.
-            [varargout{1:max(nargout, 1)}] = obj.apply('loglikelihood', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('loglikelihood', varargin{:});
         end
 
         function varargout = filter_information(obj, varargin)
             %FILTER_INFORMATION  The Python method filter_information (keywords: initial_information_vector, initial_information_matrix).
-            [varargout{1:max(nargout, 1)}] = obj.apply('filter_information', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('filter_information', varargin{:});
         end
     end
 end

@@ -2,7 +2,7 @@ classdef Theta < mojolearn.Model
 %THETA  The standard theta model (STM).
 %
 %   m = mojolearn.Theta(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
-%   m.fit(X, y, ...) fits it in place; m.apply(method, ...) reaches any method by its Python name.
+%   m.fit(X, y, ...) fits it in place; m.apply_method(method, ...) reaches any method by its Python name.
 %
 %   Parameters (name-value; [] is Python's None):
 %     season_length: Number of observations per season (int, default 1).
@@ -43,7 +43,7 @@ classdef Theta < mojolearn.Model
 
         function varargout = forecast(obj, varargin)
             %FORECAST  The Python method forecast (keywords: h, level, fitted).
-            [varargout{1:max(nargout, 1)}] = obj.apply('forecast', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('forecast', varargin{:});
         end
     end
 end

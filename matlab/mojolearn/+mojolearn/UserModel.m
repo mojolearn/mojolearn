@@ -2,7 +2,7 @@ classdef UserModel < mojolearn.Model
 %USERMODEL  A target density you write yourself, as a captured mojolearn.ops program (a specification).
 %
 %   m = mojolearn.UserModel(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
-%   m.fit(X, y, ...) fits it in place; m.apply(method, ...) reaches any method by its Python name.
+%   m.fit(X, y, ...) fits it in place; m.apply_method(method, ...) reaches any method by its Python name.
 %
 %   Parameters (name-value; [] is Python's None):
 %     program: The path a captured program was saved to (mojolearn.ops Program.save). Its inputs (one to four) are the parameters sampled; its output is the log density (str|tuple|None|int|float|bool|array|dict, required).

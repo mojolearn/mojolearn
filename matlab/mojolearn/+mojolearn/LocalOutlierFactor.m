@@ -2,7 +2,7 @@ classdef LocalOutlierFactor < mojolearn.Model
 %LOCALOUTLIERFACTOR  Unsupervised outlier detection by local density (LOF).
 %
 %   m = mojolearn.LocalOutlierFactor(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
-%   m.fit(X, y, ...) fits it in place; m.apply(method, ...) reaches any method by its Python name.
+%   m.fit(X, y, ...) fits it in place; m.apply_method(method, ...) reaches any method by its Python name.
 %   X may be a table of numeric and logical variables (a cell of numbers is read as its numbers; a text or categorical variable is refused).
 %
 %   Parameters (name-value; [] is Python's None):
@@ -71,12 +71,12 @@ classdef LocalOutlierFactor < mojolearn.Model
 
         function varargout = decision_function(obj, varargin)
             %DECISION_FUNCTION  The Python method decision_function.
-            [varargout{1:max(nargout, 1)}] = obj.apply('decision_function', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('decision_function', varargin{:});
         end
 
         function varargout = score_samples(obj, varargin)
             %SCORE_SAMPLES  The Python method score_samples.
-            [varargout{1:max(nargout, 1)}] = obj.apply('score_samples', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('score_samples', varargin{:});
         end
     end
 end

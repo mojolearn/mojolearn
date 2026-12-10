@@ -2,7 +2,7 @@ classdef DistributedIVFIndex < mojolearn.Model
 %DISTRIBUTEDIVFINDEX  Search a fitted IVF index split over the GPUs: DistributedIVFIndex.from_index(index, devices=(0, 1)) gives every GPU its contiguous part of the stored rows (so an index larger than one GPU fits) with the index's coarse quantizer and probes; every search merges the parts' candidates, so the answers are the index's own.
 %
 %   m = mojolearn.DistributedIVFIndex(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
-%   m.fit(X, y, ...) fits it in place; m.apply(method, ...) reaches any method by its Python name.
+%   m.fit(X, y, ...) fits it in place; m.apply_method(method, ...) reaches any method by its Python name.
 %   X may be a table of numeric and logical variables (a cell of numbers is read as its numbers; a text or categorical variable is refused).
 %
 %   Methods: search
@@ -60,7 +60,7 @@ classdef DistributedIVFIndex < mojolearn.Model
 
         function varargout = search(obj, varargin)
             %SEARCH  The Python method search.
-            [varargout{1:max(nargout, 1)}] = obj.apply('search', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('search', varargin{:});
         end
     end
 end

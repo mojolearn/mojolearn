@@ -2,7 +2,7 @@ classdef BatchFeed < mojolearn.Model
 %BATCHFEED  Own int32 batches arranged as (steps, shards, batch, length + 1); calling the feed returns an owned batch for one absolute step and shard.
 %
 %   m = mojolearn.BatchFeed(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
-%   m.fit(X, y, ...) fits it in place; m.apply(method, ...) reaches any method by its Python name.
+%   m.fit(X, y, ...) fits it in place; m.apply_method(method, ...) reaches any method by its Python name.
 %
 %   Parameters (name-value; [] is Python's None):
 %     start_step: The absolute training step of the first table row (int, default 0).
@@ -17,7 +17,7 @@ classdef BatchFeed < mojolearn.Model
 
         function varargout = invoke(obj, varargin)
             %INVOKE  The Python method call (keywords: step, shard).
-            [varargout{1:max(nargout, 1)}] = obj.apply('call', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('call', varargin{:});
         end
     end
 end

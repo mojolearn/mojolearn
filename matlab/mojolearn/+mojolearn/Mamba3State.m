@@ -2,7 +2,7 @@ classdef Mamba3State < mojolearn.Model
 %MAMBA3STATE  Recurrent state of a Mamba3Block, owned by the caller.
 %
 %   m = mojolearn.Mamba3State(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
-%   m.fit(X, y, ...) fits it in place; m.apply(method, ...) reaches any method by its Python name.
+%   m.fit(X, y, ...) fits it in place; m.apply_method(method, ...) reaches any method by its Python name.
 %
 %   Parameters (name-value; [] is Python's None):
 %     theta: (B, H, 32) rotary angles (array, required).
@@ -92,7 +92,7 @@ classdef Mamba3State < mojolearn.Model
 
         function varargout = set_input_states(obj, varargin)
             %SET_INPUT_STATES  The Python method set_input_states.
-            [varargout{1:max(nargout, 1)}] = obj.apply('set_input_states', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('set_input_states', varargin{:});
         end
     end
 end

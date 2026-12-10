@@ -2,7 +2,7 @@ classdef TrainedBpeVocabulary < mojolearn.Model
 %TRAINEDBPEVOCABULARY  A vocabulary trained by BpeVocabularyTrainer.train.
 %
 %   m = mojolearn.TrainedBpeVocabulary(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
-%   m.fit(X, y, ...) fits it in place; m.apply(method, ...) reaches any method by its Python name.
+%   m.fit(X, y, ...) fits it in place; m.apply_method(method, ...) reaches any method by its Python name.
 %
 %   Parameters (name-value; [] is Python's None):
 %     tokens: Token byte strings in rank order (list, required).
@@ -58,27 +58,27 @@ classdef TrainedBpeVocabulary < mojolearn.Model
 
         function varargout = render_ranks(obj, varargin)
             %RENDER_RANKS  The Python method render_ranks.
-            [varargout{1:max(nargout, 1)}] = obj.apply('render_ranks', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('render_ranks', varargin{:});
         end
 
         function varargout = render_tokenizer_json(obj, varargin)
             %RENDER_TOKENIZER_JSON  The Python method render_tokenizer_json.
-            [varargout{1:max(nargout, 1)}] = obj.apply('render_tokenizer_json', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('render_tokenizer_json', varargin{:});
         end
 
         function varargout = write_ranks(obj, varargin)
             %WRITE_RANKS  The Python method write_ranks (keywords: path).
-            [varargout{1:max(nargout, 1)}] = obj.apply('write_ranks', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('write_ranks', varargin{:});
         end
 
         function varargout = write_tokenizer_json(obj, varargin)
             %WRITE_TOKENIZER_JSON  The Python method write_tokenizer_json (keywords: path).
-            [varargout{1:max(nargout, 1)}] = obj.apply('write_tokenizer_json', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('write_tokenizer_json', varargin{:});
         end
 
         function varargout = tokenizer(obj, varargin)
             %TOKENIZER  The Python method tokenizer (keywords: device).
-            [varargout{1:max(nargout, 1)}] = obj.apply('tokenizer', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('tokenizer', varargin{:});
         end
     end
 end

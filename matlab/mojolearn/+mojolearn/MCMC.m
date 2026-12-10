@@ -2,7 +2,7 @@ classdef MCMC < mojolearn.Model
 %MCMC  Run a sampler: warmup, then the kept draws of every chain (NumPyro's MCMC).
 %
 %   m = mojolearn.MCMC(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
-%   m.fit(X, y, ...) fits it in place; m.apply(method, ...) reaches any method by its Python name.
+%   m.fit(X, y, ...) fits it in place; m.apply_method(method, ...) reaches any method by its Python name.
 %
 %   Parameters (name-value; [] is Python's None):
 %     sampler: The sampler (NUTS, HMC or RandomWalkMetropolis) and its target (estimator|None, required).
@@ -120,22 +120,22 @@ classdef MCMC < mojolearn.Model
 
         function varargout = run(obj, varargin)
             %RUN  The Python method fit (keywords: rng_key, extra_fields, init_params).
-            [varargout{1:max(nargout, 1)}] = obj.apply('fit', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('fit', varargin{:});
         end
 
         function varargout = get_samples(obj, varargin)
             %GET_SAMPLES  The Python method get_samples (keywords: group_by_chain).
-            [varargout{1:max(nargout, 1)}] = obj.apply('get_samples', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('get_samples', varargin{:});
         end
 
         function varargout = get_extra_fields(obj, varargin)
             %GET_EXTRA_FIELDS  The Python method get_extra_fields (keywords: group_by_chain).
-            [varargout{1:max(nargout, 1)}] = obj.apply('get_extra_fields', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('get_extra_fields', varargin{:});
         end
 
         function varargout = summary(obj, varargin)
             %SUMMARY  The Python method summary (keywords: var_names).
-            [varargout{1:max(nargout, 1)}] = obj.apply('summary', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('summary', varargin{:});
         end
     end
 end

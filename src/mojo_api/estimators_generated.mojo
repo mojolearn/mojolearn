@@ -1052,11 +1052,11 @@ struct IVFPQIndex(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
@@ -1065,13 +1065,13 @@ struct IVFPQIndex(Movable):
         return self.member.save()
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -1168,11 +1168,11 @@ struct IVFSQIndex(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
@@ -1181,13 +1181,13 @@ struct IVFSQIndex(Movable):
         return self.member.save()
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -1287,11 +1287,11 @@ struct IVFRaBitQIndex(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
@@ -1300,13 +1300,13 @@ struct IVFRaBitQIndex(Movable):
         return self.member.save()
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -1383,11 +1383,11 @@ struct CagraIndex(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
@@ -1396,13 +1396,13 @@ struct CagraIndex(Movable):
         return self.member.save()
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -1478,22 +1478,22 @@ struct MCMC(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -1530,22 +1530,22 @@ struct MultivariateNormalModel(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -1586,22 +1586,22 @@ struct LinearRegressionModel(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -1641,22 +1641,22 @@ struct LogisticRegressionModel(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -1695,22 +1695,22 @@ struct HierarchicalNormalModel(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -1747,22 +1747,22 @@ struct UserModel(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -1796,22 +1796,22 @@ struct RandomWalkMetropolis(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -1851,22 +1851,22 @@ struct HMC(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -1905,22 +1905,22 @@ struct NUTS(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -2140,22 +2140,22 @@ struct CoxTimeVaryingFitter(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -2301,22 +2301,22 @@ struct ComBat(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -2383,22 +2383,22 @@ struct LogisticRegressionPropensityModel(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -2519,22 +2519,22 @@ struct IPWEstimator(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -2708,22 +2708,22 @@ struct DRLearner(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -2800,22 +2800,22 @@ struct NearestNeighborMatch(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -2899,22 +2899,22 @@ struct SLearner(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -2998,22 +2998,22 @@ struct TLearner(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -3099,22 +3099,22 @@ struct XLearner(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -3205,11 +3205,11 @@ struct ElasticNet(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
@@ -3218,13 +3218,13 @@ struct ElasticNet(Movable):
         return self.member.save()
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -3314,11 +3314,11 @@ struct Lasso(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
@@ -3327,13 +3327,13 @@ struct Lasso(Movable):
         return self.member.save()
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -3412,11 +3412,11 @@ struct Cholesky(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
@@ -3425,13 +3425,13 @@ struct Cholesky(Movable):
         return self.member.save()
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -3566,22 +3566,22 @@ struct CNNClassifier(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -3609,29 +3609,57 @@ struct SplitConformalRegressor(Movable):
         """This estimator over a state the core made and named SplitConformalRegressor (`load`, `clone`)."""
         self.member = wrapped^
 
-    def fit(mut self, array_keys_: List[String], X_train: MemberMatrix, y_train: MemberMatrix, fit_params_arrays: List[MemberMatrix]) raises -> NamedOutputs:
+    def fit(mut self, X_train: MemberMatrix, y_train: MemberMatrix, fit_params_arrays: List[MemberMatrix], fit_params_arrays_keys: List[String], *, fit_params_keys: Optional[List[String]] = None, fit_params_values: Optional[List[Float64]] = None) raises -> NamedOutputs:
         """`fit` (the Python method fit): a typed core admission. Outputs: self (self)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         var arrays_ = List[MemberMatrix]()
+        var array_keys_ = List[String]()
         arrays_.append(X_train)
+        array_keys_.append(String("X_train"))
         arrays_.append(y_train)
+        array_keys_.append(String("y_train"))
+        if len(fit_params_arrays_keys) != len(fit_params_arrays):
+            raise Error("ValueError: fit_params_arrays: " + String(len(fit_params_arrays_keys)) + " names for " + String(len(fit_params_arrays)) + " arrays")
         for k_ in range(len(fit_params_arrays)):  # driver-loop: over the caller's arrays
             arrays_.append(fit_params_arrays[k_])
+            array_keys_.append(fit_params_arrays_keys[k_])
+        if fit_params_keys:
+            keys.append(String("fit_params"))
+            if fit_params_values:
+                if len(fit_params_values.value()) != len(fit_params_keys.value()):
+                    raise Error("ValueError: fit_params_values: " + String(len(fit_params_values.value())) + " values for " + String(len(fit_params_keys.value())) + " keys")
+                values.append(named_dict(fit_params_keys.value(), fit_params_values.value()))
+            else:
+                values.append(named_dict(fit_params_keys.value(), List[Float64](length=len(fit_params_keys.value()), fill=0.0)))
         var flags_ = List[Bool]()
         flags_.append(False)
         var words_ = List[Int64]()
         return self.member.call_admit_named(MEMBER_OP_PREDICT, 1, keys, values, arrays_, array_keys_, flags_, words_)
 
-    def conformalize(mut self, array_keys_: List[String], X_conformalize: MemberMatrix, y_conformalize: MemberMatrix, predict_params_arrays: List[MemberMatrix]) raises -> NamedOutputs:
+    def conformalize(mut self, X_conformalize: MemberMatrix, y_conformalize: MemberMatrix, predict_params_arrays: List[MemberMatrix], predict_params_arrays_keys: List[String], *, predict_params_keys: Optional[List[String]] = None, predict_params_values: Optional[List[Float64]] = None) raises -> NamedOutputs:
         """`conformalize` (the Python method conformalize): a typed core admission. Outputs: self (self)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         var arrays_ = List[MemberMatrix]()
+        var array_keys_ = List[String]()
         arrays_.append(X_conformalize)
+        array_keys_.append(String("X_conformalize"))
         arrays_.append(y_conformalize)
+        array_keys_.append(String("y_conformalize"))
+        if len(predict_params_arrays_keys) != len(predict_params_arrays):
+            raise Error("ValueError: predict_params_arrays: " + String(len(predict_params_arrays_keys)) + " names for " + String(len(predict_params_arrays)) + " arrays")
         for k_ in range(len(predict_params_arrays)):  # driver-loop: over the caller's arrays
             arrays_.append(predict_params_arrays[k_])
+            array_keys_.append(predict_params_arrays_keys[k_])
+        if predict_params_keys:
+            keys.append(String("predict_params"))
+            if predict_params_values:
+                if len(predict_params_values.value()) != len(predict_params_keys.value()):
+                    raise Error("ValueError: predict_params_values: " + String(len(predict_params_values.value())) + " values for " + String(len(predict_params_keys.value())) + " keys")
+                values.append(named_dict(predict_params_keys.value(), predict_params_values.value()))
+            else:
+                values.append(named_dict(predict_params_keys.value(), List[Float64](length=len(predict_params_keys.value()), fill=0.0)))
         var flags_ = List[Bool]()
         flags_.append(False)
         var words_ = List[Int64]()
@@ -3687,11 +3715,11 @@ struct SplitConformalRegressor(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
@@ -3700,13 +3728,13 @@ struct SplitConformalRegressor(Movable):
         return self.member.save()
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -3736,29 +3764,57 @@ struct SplitConformalClassifier(Movable):
         """This estimator over a state the core made and named SplitConformalClassifier (`load`, `clone`)."""
         self.member = wrapped^
 
-    def fit(mut self, array_keys_: List[String], X_train: MemberMatrix, y_train: MemberMatrix, fit_params_arrays: List[MemberMatrix]) raises -> NamedOutputs:
+    def fit(mut self, X_train: MemberMatrix, y_train: MemberMatrix, fit_params_arrays: List[MemberMatrix], fit_params_arrays_keys: List[String], *, fit_params_keys: Optional[List[String]] = None, fit_params_values: Optional[List[Float64]] = None) raises -> NamedOutputs:
         """`fit` (the Python method fit): a typed core admission. Outputs: self (self)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         var arrays_ = List[MemberMatrix]()
+        var array_keys_ = List[String]()
         arrays_.append(X_train)
+        array_keys_.append(String("X_train"))
         arrays_.append(y_train)
+        array_keys_.append(String("y_train"))
+        if len(fit_params_arrays_keys) != len(fit_params_arrays):
+            raise Error("ValueError: fit_params_arrays: " + String(len(fit_params_arrays_keys)) + " names for " + String(len(fit_params_arrays)) + " arrays")
         for k_ in range(len(fit_params_arrays)):  # driver-loop: over the caller's arrays
             arrays_.append(fit_params_arrays[k_])
+            array_keys_.append(fit_params_arrays_keys[k_])
+        if fit_params_keys:
+            keys.append(String("fit_params"))
+            if fit_params_values:
+                if len(fit_params_values.value()) != len(fit_params_keys.value()):
+                    raise Error("ValueError: fit_params_values: " + String(len(fit_params_values.value())) + " values for " + String(len(fit_params_keys.value())) + " keys")
+                values.append(named_dict(fit_params_keys.value(), fit_params_values.value()))
+            else:
+                values.append(named_dict(fit_params_keys.value(), List[Float64](length=len(fit_params_keys.value()), fill=0.0)))
         var flags_ = List[Bool]()
         flags_.append(False)
         var words_ = List[Int64]()
         return self.member.call_admit_named(MEMBER_OP_PREDICT, 1, keys, values, arrays_, array_keys_, flags_, words_)
 
-    def conformalize(mut self, array_keys_: List[String], X_conformalize: MemberMatrix, y_conformalize: MemberMatrix, predict_params_arrays: List[MemberMatrix]) raises -> NamedOutputs:
+    def conformalize(mut self, X_conformalize: MemberMatrix, y_conformalize: MemberMatrix, predict_params_arrays: List[MemberMatrix], predict_params_arrays_keys: List[String], *, predict_params_keys: Optional[List[String]] = None, predict_params_values: Optional[List[Float64]] = None) raises -> NamedOutputs:
         """`conformalize` (the Python method conformalize): a typed core admission. Outputs: self (self)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         var arrays_ = List[MemberMatrix]()
+        var array_keys_ = List[String]()
         arrays_.append(X_conformalize)
+        array_keys_.append(String("X_conformalize"))
         arrays_.append(y_conformalize)
+        array_keys_.append(String("y_conformalize"))
+        if len(predict_params_arrays_keys) != len(predict_params_arrays):
+            raise Error("ValueError: predict_params_arrays: " + String(len(predict_params_arrays_keys)) + " names for " + String(len(predict_params_arrays)) + " arrays")
         for k_ in range(len(predict_params_arrays)):  # driver-loop: over the caller's arrays
             arrays_.append(predict_params_arrays[k_])
+            array_keys_.append(predict_params_arrays_keys[k_])
+        if predict_params_keys:
+            keys.append(String("predict_params"))
+            if predict_params_values:
+                if len(predict_params_values.value()) != len(predict_params_keys.value()):
+                    raise Error("ValueError: predict_params_values: " + String(len(predict_params_values.value())) + " values for " + String(len(predict_params_keys.value())) + " keys")
+                values.append(named_dict(predict_params_keys.value(), predict_params_values.value()))
+            else:
+                values.append(named_dict(predict_params_keys.value(), List[Float64](length=len(predict_params_keys.value()), fill=0.0)))
         var flags_ = List[Bool]()
         flags_.append(False)
         var words_ = List[Int64]()
@@ -3824,11 +3880,11 @@ struct SplitConformalClassifier(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
@@ -3837,13 +3893,13 @@ struct SplitConformalClassifier(Movable):
         return self.member.save()
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -3872,15 +3928,37 @@ struct CrossConformalRegressor(Movable):
         """This estimator over a state the core made and named CrossConformalRegressor (`load`, `clone`)."""
         self.member = wrapped^
 
-    def fit_conformalize(mut self, array_keys_: List[String], X: MemberMatrix, y: MemberMatrix, params_arrays: List[MemberMatrix]) raises -> NamedOutputs:
+    def fit_conformalize(mut self, X: MemberMatrix, y: MemberMatrix, params_arrays: List[MemberMatrix], params_arrays_keys: List[String], *, fit_params_keys: Optional[List[String]] = None, fit_params_values: Optional[List[Float64]] = None, predict_params_keys: Optional[List[String]] = None, predict_params_values: Optional[List[Float64]] = None) raises -> NamedOutputs:
         """`fit_conformalize` (the Python method fit_conformalize): a typed core admission. Outputs: self (self)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         var arrays_ = List[MemberMatrix]()
+        var array_keys_ = List[String]()
         arrays_.append(X)
+        array_keys_.append(String("X"))
         arrays_.append(y)
+        array_keys_.append(String("y"))
+        if len(params_arrays_keys) != len(params_arrays):
+            raise Error("ValueError: params_arrays: " + String(len(params_arrays_keys)) + " names for " + String(len(params_arrays)) + " arrays")
         for k_ in range(len(params_arrays)):  # driver-loop: over the caller's arrays
             arrays_.append(params_arrays[k_])
+            array_keys_.append(params_arrays_keys[k_])
+        if fit_params_keys:
+            keys.append(String("fit_params"))
+            if fit_params_values:
+                if len(fit_params_values.value()) != len(fit_params_keys.value()):
+                    raise Error("ValueError: fit_params_values: " + String(len(fit_params_values.value())) + " values for " + String(len(fit_params_keys.value())) + " keys")
+                values.append(named_dict(fit_params_keys.value(), fit_params_values.value()))
+            else:
+                values.append(named_dict(fit_params_keys.value(), List[Float64](length=len(fit_params_keys.value()), fill=0.0)))
+        if predict_params_keys:
+            keys.append(String("predict_params"))
+            if predict_params_values:
+                if len(predict_params_values.value()) != len(predict_params_keys.value()):
+                    raise Error("ValueError: predict_params_values: " + String(len(predict_params_values.value())) + " values for " + String(len(predict_params_keys.value())) + " keys")
+                values.append(named_dict(predict_params_keys.value(), predict_params_values.value()))
+            else:
+                values.append(named_dict(predict_params_keys.value(), List[Float64](length=len(predict_params_keys.value()), fill=0.0)))
         var flags_ = List[Bool]()
         flags_.append(False)
         var words_ = List[Int64]()
@@ -3940,11 +4018,11 @@ struct CrossConformalRegressor(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
@@ -3953,13 +4031,13 @@ struct CrossConformalRegressor(Movable):
         return self.member.save()
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -3983,29 +4061,57 @@ struct ConformalizedQuantileRegressor(Movable):
         """This estimator over a state the core made and named ConformalizedQuantileRegressor (`load`, `clone`)."""
         self.member = wrapped^
 
-    def fit(mut self, array_keys_: List[String], X_train: MemberMatrix, y_train: MemberMatrix, fit_params_arrays: List[MemberMatrix]) raises -> NamedOutputs:
+    def fit(mut self, X_train: MemberMatrix, y_train: MemberMatrix, fit_params_arrays: List[MemberMatrix], fit_params_arrays_keys: List[String], *, fit_params_keys: Optional[List[String]] = None, fit_params_values: Optional[List[Float64]] = None) raises -> NamedOutputs:
         """`fit` (the Python method fit): a typed core admission. Outputs: self (self)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         var arrays_ = List[MemberMatrix]()
+        var array_keys_ = List[String]()
         arrays_.append(X_train)
+        array_keys_.append(String("X_train"))
         arrays_.append(y_train)
+        array_keys_.append(String("y_train"))
+        if len(fit_params_arrays_keys) != len(fit_params_arrays):
+            raise Error("ValueError: fit_params_arrays: " + String(len(fit_params_arrays_keys)) + " names for " + String(len(fit_params_arrays)) + " arrays")
         for k_ in range(len(fit_params_arrays)):  # driver-loop: over the caller's arrays
             arrays_.append(fit_params_arrays[k_])
+            array_keys_.append(fit_params_arrays_keys[k_])
+        if fit_params_keys:
+            keys.append(String("fit_params"))
+            if fit_params_values:
+                if len(fit_params_values.value()) != len(fit_params_keys.value()):
+                    raise Error("ValueError: fit_params_values: " + String(len(fit_params_values.value())) + " values for " + String(len(fit_params_keys.value())) + " keys")
+                values.append(named_dict(fit_params_keys.value(), fit_params_values.value()))
+            else:
+                values.append(named_dict(fit_params_keys.value(), List[Float64](length=len(fit_params_keys.value()), fill=0.0)))
         var flags_ = List[Bool]()
         flags_.append(False)
         var words_ = List[Int64]()
         return self.member.call_admit_named(MEMBER_OP_PREDICT, 1, keys, values, arrays_, array_keys_, flags_, words_)
 
-    def conformalize(mut self, array_keys_: List[String], X_conformalize: MemberMatrix, y_conformalize: MemberMatrix, predict_params_arrays: List[MemberMatrix]) raises -> NamedOutputs:
+    def conformalize(mut self, X_conformalize: MemberMatrix, y_conformalize: MemberMatrix, predict_params_arrays: List[MemberMatrix], predict_params_arrays_keys: List[String], *, predict_params_keys: Optional[List[String]] = None, predict_params_values: Optional[List[Float64]] = None) raises -> NamedOutputs:
         """`conformalize` (the Python method conformalize): a typed core admission. Outputs: self (self)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         var arrays_ = List[MemberMatrix]()
+        var array_keys_ = List[String]()
         arrays_.append(X_conformalize)
+        array_keys_.append(String("X_conformalize"))
         arrays_.append(y_conformalize)
+        array_keys_.append(String("y_conformalize"))
+        if len(predict_params_arrays_keys) != len(predict_params_arrays):
+            raise Error("ValueError: predict_params_arrays: " + String(len(predict_params_arrays_keys)) + " names for " + String(len(predict_params_arrays)) + " arrays")
         for k_ in range(len(predict_params_arrays)):  # driver-loop: over the caller's arrays
             arrays_.append(predict_params_arrays[k_])
+            array_keys_.append(predict_params_arrays_keys[k_])
+        if predict_params_keys:
+            keys.append(String("predict_params"))
+            if predict_params_values:
+                if len(predict_params_values.value()) != len(predict_params_keys.value()):
+                    raise Error("ValueError: predict_params_values: " + String(len(predict_params_values.value())) + " values for " + String(len(predict_params_keys.value())) + " keys")
+                values.append(named_dict(predict_params_keys.value(), predict_params_values.value()))
+            else:
+                values.append(named_dict(predict_params_keys.value(), List[Float64](length=len(predict_params_keys.value()), fill=0.0)))
         var flags_ = List[Bool]()
         flags_.append(False)
         var words_ = List[Int64]()
@@ -4064,11 +4170,11 @@ struct ConformalizedQuantileRegressor(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
@@ -4077,13 +4183,13 @@ struct ConformalizedQuantileRegressor(Movable):
         return self.member.save()
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -4157,22 +4263,22 @@ struct GaussianCopula(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -4243,22 +4349,22 @@ struct StudentTCopula(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -4336,22 +4442,22 @@ struct ClaytonCopula(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -4429,22 +4535,22 @@ struct GumbelCopula(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -4522,22 +4628,22 @@ struct FrankCopula(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -4616,22 +4722,22 @@ struct EmpiricalCovariance(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -4711,22 +4817,22 @@ struct ShrunkCovariance(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -4810,22 +4916,22 @@ struct LedoitWolf(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -4908,22 +5014,22 @@ struct OAS(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -4969,22 +5075,22 @@ struct BatchFeed(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -5028,22 +5134,22 @@ struct LearningRateTable(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -5108,22 +5214,22 @@ struct Coordinator(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -5404,22 +5510,22 @@ struct ParallelByteLanguageModelTrainer(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -5541,22 +5647,22 @@ struct Worker(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -5636,22 +5742,22 @@ struct CSP(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -5720,22 +5826,22 @@ struct SPoC(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -5792,22 +5898,22 @@ struct Xdawn(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -5928,22 +6034,22 @@ struct DARTRegressor(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -6019,11 +6125,11 @@ struct DARTClassifier(Movable):
         """`decision_function`: X -> F64[n,t]."""
         return apply_float64(self.member, MEMBER_OP_DECISION, x, rows, cols)
 
-    def score(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int) raises -> Float64:
+    def score(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, _classes: Int) raises -> Float64:
         """`score`: X, y -> F64."""
         return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), i32_matrix(y, rows, "y"), MemberMatrix())
 
-    def score(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int, sample_weight: List[Float32]) raises -> Float64:
+    def score(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, _classes: Int, sample_weight: List[Float32]) raises -> Float64:
         """`score`: X, y, sample_weight -> F64."""
         return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), i32_matrix(y, rows, "y"), weights_matrix(sample_weight, rows))
 
@@ -6116,22 +6222,22 @@ struct DARTClassifier(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -6247,11 +6353,11 @@ struct PCA(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
@@ -6260,13 +6366,13 @@ struct PCA(Movable):
         return self.member.save()
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -6367,11 +6473,11 @@ struct TruncatedSVD(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
@@ -6380,13 +6486,13 @@ struct TruncatedSVD(Movable):
         return self.member.save()
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -6480,11 +6586,11 @@ struct KernelDensity(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
@@ -6493,13 +6599,13 @@ struct KernelDensity(Movable):
         return self.member.save()
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -6590,11 +6696,11 @@ struct DBSCAN(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
@@ -6603,13 +6709,13 @@ struct DBSCAN(Movable):
         return self.member.save()
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -6691,7 +6797,7 @@ struct LinearDiscriminantAnalysis(Movable):
         """`fit_transform`: X, y -> F32[n,c]."""
         return self.member.fit_output_list[DType.float32](f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN, MEMBER_OP_TRANSFORM, 1, MEMBER_F32)
 
-    def score(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int) raises -> Float64:
+    def score(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, _classes: Int) raises -> Float64:
         """`score`: X, y -> F64."""
         return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), i32_matrix(y, rows, "y"), MemberMatrix())
 
@@ -6784,22 +6890,22 @@ struct LinearDiscriminantAnalysis(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -6869,7 +6975,7 @@ struct QuadraticDiscriminantAnalysis(Movable):
         """`decision_function`: X -> F32[n,c]."""
         return apply_float32(self.member, MEMBER_OP_DECISION, x, rows, cols)
 
-    def score(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int) raises -> Float64:
+    def score(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, _classes: Int) raises -> Float64:
         """`score`: X, y -> F64."""
         return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), i32_matrix(y, rows, "y"), MemberMatrix())
 
@@ -6949,22 +7055,22 @@ struct QuadraticDiscriminantAnalysis(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -7039,11 +7145,11 @@ struct BaggingClassifier(Movable):
         """`predict_proba`: X -> F64[n,c]."""
         return apply_float64(self.member, MEMBER_OP_PREDICT_PROBA, x, rows, cols)
 
-    def score(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int) raises -> Float64:
+    def score(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, _classes: Int) raises -> Float64:
         """`score`: X, y -> F64."""
         return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), i32_matrix(y, rows, "y"), MemberMatrix())
 
-    def score(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int, sample_weight: List[Float32]) raises -> Float64:
+    def score(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, _classes: Int, sample_weight: List[Float32]) raises -> Float64:
         """`score`: X, y, sample_weight -> F64."""
         return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), i32_matrix(y, rows, "y"), weights_matrix(sample_weight, rows))
 
@@ -7127,11 +7233,11 @@ struct BaggingClassifier(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
@@ -7140,13 +7246,13 @@ struct BaggingClassifier(Movable):
         return self.member.save()
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -7253,11 +7359,11 @@ struct BaggingRegressor(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
@@ -7266,13 +7372,13 @@ struct BaggingRegressor(Movable):
         return self.member.save()
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -7343,11 +7449,11 @@ struct AdaBoostClassifier(Movable):
         """`predict` of a fit on TEXT labels: the core writes each row's class index, mapped through classes_ (read once after the fit)."""
         return self.member.predict_text(MEMBER_OP_PREDICT, f32_matrix(x, rows, cols, "X"))
 
-    def score(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int) raises -> Float64:
+    def score(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, _classes: Int) raises -> Float64:
         """`score`: X, y -> F64."""
         return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), i32_matrix(y, rows, "y"), MemberMatrix())
 
-    def score(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int, sample_weight: List[Float32]) raises -> Float64:
+    def score(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, _classes: Int, sample_weight: List[Float32]) raises -> Float64:
         """`score`: X, y, sample_weight -> F64."""
         return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), i32_matrix(y, rows, "y"), weights_matrix(sample_weight, rows))
 
@@ -7423,11 +7529,11 @@ struct AdaBoostClassifier(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
@@ -7436,13 +7542,13 @@ struct AdaBoostClassifier(Movable):
         return self.member.save()
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -7533,11 +7639,11 @@ struct AdaBoostRegressor(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
@@ -7546,13 +7652,13 @@ struct AdaBoostRegressor(Movable):
         return self.member.save()
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -7628,7 +7734,7 @@ struct GridSearchCV(Movable):
         """`transform`: X -> F32[n,k]."""
         return apply_float32(self.member, MEMBER_OP_TRANSFORM, x, rows, cols)
 
-    def score(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int) raises -> Float64:
+    def score(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, _classes: Int) raises -> Float64:
         """`score`: X, y -> F64."""
         return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), i32_matrix(y, rows, "y"), MemberMatrix())
 
@@ -7665,11 +7771,11 @@ struct GridSearchCV(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
@@ -7678,13 +7784,13 @@ struct GridSearchCV(Movable):
         return self.member.save()
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -7762,7 +7868,7 @@ struct RandomizedSearchCV(Movable):
         """`transform`: X -> F32[n,k]."""
         return apply_float32(self.member, MEMBER_OP_TRANSFORM, x, rows, cols)
 
-    def score(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int) raises -> Float64:
+    def score(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, _classes: Int) raises -> Float64:
         """`score`: X, y -> F64."""
         return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), i32_matrix(y, rows, "y"), MemberMatrix())
 
@@ -7799,11 +7905,11 @@ struct RandomizedSearchCV(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
@@ -7812,13 +7918,13 @@ struct RandomizedSearchCV(Movable):
         return self.member.save()
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -7962,11 +8068,11 @@ struct RFE(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
@@ -7975,13 +8081,13 @@ struct RFE(Movable):
         return self.member.save()
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -8087,11 +8193,11 @@ struct IterativeImputer(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
@@ -8100,13 +8206,13 @@ struct IterativeImputer(Movable):
         return self.member.save()
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -8175,11 +8281,11 @@ struct VotingClassifier(Movable):
         """`predict_proba`: X -> F64[n,k]."""
         return apply_float64(self.member, MEMBER_OP_PREDICT_PROBA, x, rows, cols)
 
-    def score(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int) raises -> Float64:
+    def score(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, _classes: Int) raises -> Float64:
         """`score`: X, y -> F64."""
         return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), i32_matrix(y, rows, "y"), MemberMatrix())
 
-    def score(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int, sample_weight: List[Float32]) raises -> Float64:
+    def score(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, _classes: Int, sample_weight: List[Float32]) raises -> Float64:
         """`score`: X, y, sample_weight -> F64."""
         return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), i32_matrix(y, rows, "y"), weights_matrix(sample_weight, rows))
 
@@ -8265,11 +8371,11 @@ struct VotingClassifier(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
@@ -8278,13 +8384,13 @@ struct VotingClassifier(Movable):
         return self.member.save()
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -8377,11 +8483,11 @@ struct VotingRegressor(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
@@ -8390,13 +8496,13 @@ struct VotingRegressor(Movable):
         return self.member.save()
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -8452,11 +8558,11 @@ struct StackingClassifier(Movable):
         """`predict_proba`: X -> F64[n,k]."""
         return apply_float64(self.member, MEMBER_OP_PREDICT_PROBA, x, rows, cols)
 
-    def score(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int) raises -> Float64:
+    def score(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, _classes: Int) raises -> Float64:
         """`score`: X, y -> F64."""
         return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), i32_matrix(y, rows, "y"), MemberMatrix())
 
-    def score(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int, sample_weight: List[Float32]) raises -> Float64:
+    def score(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, _classes: Int, sample_weight: List[Float32]) raises -> Float64:
         """`score`: X, y, sample_weight -> F64."""
         return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), i32_matrix(y, rows, "y"), weights_matrix(sample_weight, rows))
 
@@ -8538,11 +8644,11 @@ struct StackingClassifier(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
@@ -8551,13 +8657,13 @@ struct StackingClassifier(Movable):
         return self.member.save()
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -8650,11 +8756,11 @@ struct StackingRegressor(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
@@ -8663,13 +8769,13 @@ struct StackingRegressor(Movable):
         return self.member.save()
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -8722,11 +8828,11 @@ struct OneVsRestClassifier(Movable):
         """`predict_proba`: X -> F64[n,k]."""
         return apply_float64(self.member, MEMBER_OP_PREDICT_PROBA, x, rows, cols)
 
-    def score(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int) raises -> Float64:
+    def score(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, _classes: Int) raises -> Float64:
         """`score`: X, y -> F64."""
         return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), i32_matrix(y, rows, "y"), MemberMatrix())
 
-    def score(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int, sample_weight: List[Float32]) raises -> Float64:
+    def score(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, _classes: Int, sample_weight: List[Float32]) raises -> Float64:
         """`score`: X, y, sample_weight -> F64."""
         return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), i32_matrix(y, rows, "y"), weights_matrix(sample_weight, rows))
 
@@ -8775,11 +8881,11 @@ struct OneVsRestClassifier(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
@@ -8788,13 +8894,13 @@ struct OneVsRestClassifier(Movable):
         return self.member.save()
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -8849,11 +8955,11 @@ struct CalibratedClassifierCV(Movable):
         """`predict_proba`: X -> F64[n,k]."""
         return apply_float64(self.member, MEMBER_OP_PREDICT_PROBA, x, rows, cols)
 
-    def score(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int) raises -> Float64:
+    def score(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, _classes: Int) raises -> Float64:
         """`score`: X, y -> F64."""
         return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), i32_matrix(y, rows, "y"), MemberMatrix())
 
-    def score(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int, sample_weight: List[Float32]) raises -> Float64:
+    def score(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, _classes: Int, sample_weight: List[Float32]) raises -> Float64:
         """`score`: X, y, sample_weight -> F64."""
         return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), i32_matrix(y, rows, "y"), weights_matrix(sample_weight, rows))
 
@@ -8906,11 +9012,11 @@ struct CalibratedClassifierCV(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
@@ -8919,13 +9025,13 @@ struct CalibratedClassifierCV(Movable):
         return self.member.save()
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -8990,11 +9096,11 @@ struct MultiOutputRegressor(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
@@ -9003,13 +9109,13 @@ struct MultiOutputRegressor(Movable):
         return self.member.save()
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -9065,11 +9171,11 @@ struct MultiOutputClassifier(Movable):
         """`predict_proba` per output: One array per output of the fit, output j's having `n_classes_per_output_[j]` columns; when the fitted `n_classes_per_output_` is None (a fit on one output), one array, the whole answer."""
         return list_float64(self.member, MEMBER_OP_PREDICT_PROBA, x, rows, cols)
 
-    def score(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int) raises -> Float64:
+    def score(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, _classes: Int) raises -> Float64:
         """`score`: X, y -> F64."""
         return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), i32_matrix(y, rows, "y"), MemberMatrix())
 
-    def score(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int, sample_weight: List[Float32]) raises -> Float64:
+    def score(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, _classes: Int, sample_weight: List[Float32]) raises -> Float64:
         """`score`: X, y, sample_weight -> F64."""
         return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), i32_matrix(y, rows, "y"), weights_matrix(sample_weight, rows))
 
@@ -9118,11 +9224,11 @@ struct MultiOutputClassifier(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
@@ -9131,13 +9237,13 @@ struct MultiOutputClassifier(Movable):
         return self.member.save()
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -9244,11 +9350,11 @@ struct TreeExplainer(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
@@ -9257,13 +9363,13 @@ struct TreeExplainer(Movable):
         return self.member.save()
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -9335,11 +9441,11 @@ struct KernelExplainer(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
@@ -9348,13 +9454,13 @@ struct KernelExplainer(Movable):
         return self.member.save()
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -9422,11 +9528,11 @@ struct PermutationExplainer(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
@@ -9435,13 +9541,13 @@ struct PermutationExplainer(Movable):
         return self.member.save()
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -9515,22 +9621,22 @@ struct ImportedTreeModel(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -9617,11 +9723,11 @@ struct ExtraTreesClassifier(Movable):
         """`predict_proba` per output: One array per output of the fit, output j's having `n_classes_per_output_[j]` columns; when the fitted `n_classes_per_output_` is None (a fit on one output), one array, the whole answer."""
         return list_float64(self.member, MEMBER_OP_PREDICT_PROBA, x, rows, cols)
 
-    def score(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int) raises -> Float64:
+    def score(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, _classes: Int) raises -> Float64:
         """`score`: X, y -> F64."""
         return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), i32_matrix(y, rows, "y"), MemberMatrix())
 
-    def score(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int, sample_weight: List[Float32]) raises -> Float64:
+    def score(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, _classes: Int, sample_weight: List[Float32]) raises -> Float64:
         """`score`: X, y, sample_weight -> F64."""
         return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), i32_matrix(y, rows, "y"), weights_matrix(sample_weight, rows))
 
@@ -9726,11 +9832,11 @@ struct ExtraTreesClassifier(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
@@ -9739,13 +9845,13 @@ struct ExtraTreesClassifier(Movable):
         return self.member.save()
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -9871,11 +9977,11 @@ struct ExtraTreesRegressor(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
@@ -9884,13 +9990,13 @@ struct ExtraTreesRegressor(Movable):
         return self.member.save()
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -9961,22 +10067,22 @@ struct RealSHT(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -10047,22 +10153,22 @@ struct InverseRealSHT(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -10133,22 +10239,22 @@ struct RealVectorSHT(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -10219,22 +10325,22 @@ struct InverseRealVectorSHT(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -10380,11 +10486,11 @@ struct ARIMA(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
@@ -10393,13 +10499,13 @@ struct ARIMA(Movable):
         return self.member.save()
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -10457,22 +10563,22 @@ struct AutoTheta(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -10530,22 +10636,22 @@ struct Theta(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -10603,22 +10709,22 @@ struct OptimizedTheta(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -10676,22 +10782,22 @@ struct DynamicTheta(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -10749,22 +10855,22 @@ struct DynamicOptimizedTheta(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -10827,22 +10933,22 @@ struct ETS(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -10903,22 +11009,22 @@ struct DampedETS(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -10966,22 +11072,22 @@ struct CrostonClassic(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -11029,22 +11135,22 @@ struct CrostonOptimized(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -11092,22 +11198,22 @@ struct CrostonSBA(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -11208,22 +11314,22 @@ struct GARCH(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -11307,22 +11413,22 @@ struct VAR(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -11393,22 +11499,22 @@ struct STL(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -11553,11 +11659,11 @@ struct ExponentialSmoothing(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
@@ -11566,13 +11672,13 @@ struct ExponentialSmoothing(Movable):
         return self.member.save()
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -11648,22 +11754,22 @@ struct AutoARIMA(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -11782,11 +11888,11 @@ struct RandomForestClassifier(Movable):
         """`predict_proba` per output: One array per output of the fit, output j's having `n_classes_per_output_[j]` columns; when the fitted `n_classes_per_output_` is None (a fit on one output), one array, the whole answer."""
         return list_float32(self.member, MEMBER_OP_PREDICT_PROBA, x, rows, cols)
 
-    def score(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int) raises -> Float64:
+    def score(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, _classes: Int) raises -> Float64:
         """`score`: X, y -> F64."""
         return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), i32_matrix(y, rows, "y"), MemberMatrix())
 
-    def score(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int, sample_weight: List[Float32]) raises -> Float64:
+    def score(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, _classes: Int, sample_weight: List[Float32]) raises -> Float64:
         """`score`: X, y, sample_weight -> F64."""
         return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), i32_matrix(y, rows, "y"), weights_matrix(sample_weight, rows))
 
@@ -11898,11 +12004,11 @@ struct RandomForestClassifier(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
@@ -11911,13 +12017,13 @@ struct RandomForestClassifier(Movable):
         return self.member.save()
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -12067,11 +12173,11 @@ struct RandomForestRegressor(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
@@ -12080,13 +12186,13 @@ struct RandomForestRegressor(Movable):
         return self.member.save()
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -12354,11 +12460,11 @@ struct GradientBoosting(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
@@ -12367,13 +12473,13 @@ struct GradientBoosting(Movable):
         return self.member.save()
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -12593,20 +12699,20 @@ struct GradientBoostingClassifier(Movable):
         """`decision_function`: X -> F32[n]."""
         return apply_float32(self.member, MEMBER_OP_DECISION, x)
 
-    def score(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int) raises -> Float64:
+    def score(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, _classes: Int) raises -> Float64:
         """`score`: X, y -> F64."""
         return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), i32_matrix(y, rows, "y"), MemberMatrix())
 
-    def score(mut self, mut x: Table, y: List[Int32], classes: Int) raises -> Float64:
+    def score(mut self, mut x: Table, y: List[Int32], _classes: Int) raises -> Float64:
         """`score`: X, y -> F64."""
         var rows = x.rows()
         return self.member.score(MEMBER_OP_SCORE, x.matrix(), i32_matrix(y, rows, "y"), MemberMatrix())
 
-    def score(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int, sample_weight: List[Float32]) raises -> Float64:
+    def score(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, _classes: Int, sample_weight: List[Float32]) raises -> Float64:
         """`score`: X, y, sample_weight -> F64."""
         return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), i32_matrix(y, rows, "y"), weights_matrix(sample_weight, rows))
 
-    def score(mut self, mut x: Table, y: List[Int32], classes: Int, sample_weight: List[Float32]) raises -> Float64:
+    def score(mut self, mut x: Table, y: List[Int32], _classes: Int, sample_weight: List[Float32]) raises -> Float64:
         """`score`: X, y, sample_weight -> F64."""
         var rows = x.rows()
         return self.member.score(MEMBER_OP_SCORE, x.matrix(), i32_matrix(y, rows, "y"), weights_matrix(sample_weight, rows))
@@ -12716,11 +12822,11 @@ struct GradientBoostingClassifier(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
@@ -12729,13 +12835,13 @@ struct GradientBoostingClassifier(Movable):
         return self.member.save()
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -12924,11 +13030,11 @@ struct GradientBoostingRegressor(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
@@ -12937,13 +13043,13 @@ struct GradientBoostingRegressor(Movable):
         return self.member.save()
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -13098,11 +13204,11 @@ struct OrderedRMSE(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
@@ -13111,13 +13217,13 @@ struct OrderedRMSE(Movable):
         return self.member.save()
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -13252,11 +13358,11 @@ struct ExperimentalTwoLevelFeatureFreq(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
@@ -13265,13 +13371,13 @@ struct ExperimentalTwoLevelFeatureFreq(Movable):
         return self.member.save()
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -13375,22 +13481,22 @@ struct HostGBDT(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -13475,22 +13581,22 @@ struct VariogramModel(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -13597,22 +13703,22 @@ struct SimpleKriging(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -13718,22 +13824,22 @@ struct OrdinaryKriging(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -13845,22 +13951,22 @@ struct UniversalKriging(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -13971,22 +14077,22 @@ struct OrdinaryKriging3D(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -14145,11 +14251,11 @@ struct GaussianProcessRegressor(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
@@ -14158,13 +14264,13 @@ struct GaussianProcessRegressor(Movable):
         return self.member.save()
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -14222,7 +14328,7 @@ struct GaussianProcessClassifier(Movable):
         """`predict_proba`: X -> F64[n,k]."""
         return apply_float64(self.member, MEMBER_OP_PREDICT_PROBA, x, rows, cols)
 
-    def score(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int) raises -> Float64:
+    def score(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, _classes: Int) raises -> Float64:
         """`score`: X, y -> F64."""
         return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), i32_matrix(y, rows, "y"), MemberMatrix())
 
@@ -14334,11 +14440,11 @@ struct GaussianProcessClassifier(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
@@ -14347,13 +14453,13 @@ struct GaussianProcessClassifier(Movable):
         return self.member.save()
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -14401,22 +14507,22 @@ struct ConstantKernel(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -14464,22 +14570,22 @@ struct WhiteKernel(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -14527,22 +14633,22 @@ struct RBF(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -14591,22 +14697,22 @@ struct Matern(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -14654,22 +14760,22 @@ struct TanimotoKernel(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -14717,22 +14823,22 @@ struct MinMaxKernel(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -14777,22 +14883,22 @@ struct Sum(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -14837,22 +14943,22 @@ struct Product(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -14904,22 +15010,22 @@ struct PageRank(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -14983,22 +15089,22 @@ struct Louvain(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -15065,22 +15171,22 @@ struct Leiden(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -15136,22 +15242,22 @@ struct PAGA(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -15231,22 +15337,22 @@ struct PhenoGraph(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -15394,11 +15500,11 @@ struct HDBSCAN(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
@@ -15407,13 +15513,13 @@ struct HDBSCAN(Movable):
         return self.member.save()
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -15510,11 +15616,11 @@ struct AgglomerativeClustering(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
@@ -15523,13 +15629,13 @@ struct AgglomerativeClustering(Movable):
         return self.member.save()
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -15638,11 +15744,11 @@ struct IsolationForest(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
@@ -15651,13 +15757,13 @@ struct IsolationForest(Movable):
         return self.member.save()
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -15753,11 +15859,11 @@ struct Nystroem(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
@@ -15766,13 +15872,13 @@ struct Nystroem(Movable):
         return self.member.save()
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -15857,11 +15963,11 @@ struct RBFSampler(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
@@ -15870,13 +15976,13 @@ struct RBFSampler(Movable):
         return self.member.save()
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -15961,11 +16067,11 @@ struct KernelRidge(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
@@ -15974,13 +16080,13 @@ struct KernelRidge(Movable):
         return self.member.save()
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -16066,7 +16172,7 @@ struct SVC(Movable):
         """`predict_log_proba`: X -> F64[n,k]."""
         return query_float64(self.member, MEMBER_OP_PREDICT_PROBA, 4, x, rows, cols)
 
-    def score(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int) raises -> Float64:
+    def score(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, _classes: Int) raises -> Float64:
         """`score`: X, y -> F64."""
         return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), i32_matrix(y, rows, "y"), MemberMatrix())
 
@@ -16147,11 +16253,11 @@ struct SVC(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
@@ -16160,13 +16266,13 @@ struct SVC(Movable):
         return self.member.save()
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -16269,11 +16375,11 @@ struct SVR(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
@@ -16282,13 +16388,13 @@ struct SVR(Movable):
         return self.member.save()
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -16422,11 +16528,11 @@ struct KMeans(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
@@ -16435,13 +16541,13 @@ struct KMeans(Movable):
         return self.member.save()
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -16514,11 +16620,11 @@ struct LinearRegression(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
@@ -16527,13 +16633,13 @@ struct LinearRegression(Movable):
         return self.member.save()
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -16613,11 +16719,11 @@ struct Ridge(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
@@ -16626,13 +16732,13 @@ struct Ridge(Movable):
         return self.member.save()
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -16707,7 +16813,7 @@ struct LinearSVC(Movable):
         """`predict` of a fit on TEXT labels: the core writes each row's class index, mapped through classes_ (read once after the fit)."""
         return self.member.predict_text(MEMBER_OP_PREDICT, f32_matrix(x, rows, cols, "X"))
 
-    def score(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int) raises -> Float64:
+    def score(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, _classes: Int) raises -> Float64:
         """`score`: X, y -> F64."""
         return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), i32_matrix(y, rows, "y"), MemberMatrix())
 
@@ -16767,22 +16873,22 @@ struct LinearSVC(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -16873,22 +16979,22 @@ struct LinearSVR(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -16981,22 +17087,22 @@ struct ByteLanguageModelConfig(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -17089,22 +17195,22 @@ struct LanguageModelConfig(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -17288,22 +17394,22 @@ struct SmallByteLanguageModelTrainer(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -17472,22 +17578,22 @@ struct LanguageModelTrainer(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -17568,22 +17674,22 @@ struct LanguageModelInference(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -17955,22 +18061,22 @@ struct CausalLM(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -18342,22 +18448,22 @@ struct ParallelCausalLM(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -18459,22 +18565,22 @@ struct CausalLMState(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -18540,22 +18646,22 @@ struct GenerationStream(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -18665,22 +18771,22 @@ struct Checkpoint(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -18781,22 +18887,22 @@ struct SafetensorsFile(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -18976,22 +19082,22 @@ struct Tokenizer(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -19101,22 +19207,22 @@ struct HFConfig(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -19289,22 +19395,22 @@ struct ModelPlan(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -19381,22 +19487,22 @@ struct TensorInfo(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -19466,22 +19572,22 @@ struct BpeTokenizer(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -19536,22 +19642,22 @@ struct GPT2Tokenizer(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -19596,22 +19702,22 @@ struct BpeVocabularyTrainer(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -19718,22 +19824,22 @@ struct TrainedBpeVocabulary(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -19812,22 +19918,22 @@ struct TokenizedCorpus(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -19946,22 +20052,22 @@ struct TokenBatches(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -20029,7 +20135,7 @@ struct LogisticRegression(Movable):
         """`predict_log_proba`: X -> F64[n,c]."""
         return query_float64(self.member, MEMBER_OP_PREDICT_PROBA, 1, x, rows, cols)
 
-    def score(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int) raises -> Float64:
+    def score(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, _classes: Int) raises -> Float64:
         """`score`: X, y -> F64."""
         return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), i32_matrix(y, rows, "y"), MemberMatrix())
 
@@ -20094,11 +20200,11 @@ struct LogisticRegression(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
@@ -20107,13 +20213,13 @@ struct LogisticRegression(Movable):
         return self.member.save()
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -20203,22 +20309,22 @@ struct QNRegressor(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -20338,11 +20444,11 @@ struct UMAP(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
@@ -20351,13 +20457,13 @@ struct UMAP(Movable):
         return self.member.save()
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -20498,22 +20604,22 @@ struct GEE(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -20680,22 +20786,22 @@ struct MixedLM(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -20856,22 +20962,22 @@ struct MixedGLM(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -20906,22 +21012,22 @@ struct Gaussian(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -20956,22 +21062,22 @@ struct Binomial(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -21006,22 +21112,22 @@ struct Poisson(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -21054,22 +21160,22 @@ struct Independence(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -21102,22 +21208,22 @@ struct Exchangeable(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -21152,22 +21258,22 @@ struct Autoregressive(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -21303,11 +21409,11 @@ struct GaussianMixture(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
@@ -21316,13 +21422,13 @@ struct GaussianMixture(Movable):
         return self.member.save()
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -21464,22 +21570,22 @@ struct MLPRegressor(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -21573,11 +21679,11 @@ struct MLPClassifier(Movable):
         """`predict_proba`: X -> F32[n,c]."""
         return apply_float32(self.member, MEMBER_OP_PREDICT_PROBA, x, rows, cols)
 
-    def score(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int) raises -> Float64:
+    def score(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, _classes: Int) raises -> Float64:
         """`score`: X, y -> F64."""
         return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), i32_matrix(y, rows, "y"), MemberMatrix())
 
-    def score(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int, sample_weight: List[Float32]) raises -> Float64:
+    def score(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, _classes: Int, sample_weight: List[Float32]) raises -> Float64:
         """`score`: X, y, sample_weight -> F64."""
         return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), i32_matrix(y, rows, "y"), weights_matrix(sample_weight, rows))
 
@@ -21679,22 +21785,22 @@ struct MLPClassifier(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -21804,7 +21910,7 @@ struct GaussianNB(Movable):
         """`predict_joint_log_proba`: X -> F32[n,k]."""
         return query_float32(self.member, MEMBER_OP_PREDICT, 2, x, rows, cols)
 
-    def score(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int) raises -> Float64:
+    def score(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, _classes: Int) raises -> Float64:
         """`score`: X, y -> F64."""
         return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), i32_matrix(y, rows, "y"), MemberMatrix())
 
@@ -21868,22 +21974,22 @@ struct GaussianNB(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -21994,7 +22100,7 @@ struct MultinomialNB(Movable):
         """`predict_joint_log_proba`: X -> F32[n,k]."""
         return query_float32(self.member, MEMBER_OP_PREDICT, 2, x, rows, cols)
 
-    def score(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int) raises -> Float64:
+    def score(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, _classes: Int) raises -> Float64:
         """`score`: X, y -> F64."""
         return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), i32_matrix(y, rows, "y"), MemberMatrix())
 
@@ -22050,22 +22156,22 @@ struct MultinomialNB(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -22177,7 +22283,7 @@ struct BernoulliNB(Movable):
         """`predict_joint_log_proba`: X -> F32[n,k]."""
         return query_float32(self.member, MEMBER_OP_PREDICT, 2, x, rows, cols)
 
-    def score(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int) raises -> Float64:
+    def score(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, _classes: Int) raises -> Float64:
         """`score`: X, y -> F64."""
         return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), i32_matrix(y, rows, "y"), MemberMatrix())
 
@@ -22241,22 +22347,22 @@ struct BernoulliNB(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -22368,7 +22474,7 @@ struct ComplementNB(Movable):
         """`predict_joint_log_proba`: X -> F32[n,k]."""
         return query_float32(self.member, MEMBER_OP_PREDICT, 2, x, rows, cols)
 
-    def score(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int) raises -> Float64:
+    def score(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, _classes: Int) raises -> Float64:
         """`score`: X, y -> F64."""
         return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), i32_matrix(y, rows, "y"), MemberMatrix())
 
@@ -22424,22 +22530,22 @@ struct ComplementNB(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -22552,7 +22658,7 @@ struct CategoricalNB(Movable):
         """`predict_joint_log_proba`: X -> F32[n,k]."""
         return query_float32(self.member, MEMBER_OP_PREDICT, 2, x, rows, cols)
 
-    def score(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int) raises -> Float64:
+    def score(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, _classes: Int) raises -> Float64:
         """`score`: X, y -> F64."""
         return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), i32_matrix(y, rows, "y"), MemberMatrix())
 
@@ -22620,22 +22726,22 @@ struct CategoricalNB(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -22748,11 +22854,11 @@ struct NearestNeighbors(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
@@ -22761,13 +22867,13 @@ struct NearestNeighbors(Movable):
         return self.member.save()
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -22829,11 +22935,11 @@ struct KNeighborsClassifier(Movable):
         """`predict_proba` per output: One array per output of the fit, output j's having `n_classes_per_output_[j]` columns; when the fitted `n_classes_per_output_` is None (a fit on one output), one array, the whole answer."""
         return list_float32(self.member, MEMBER_OP_PREDICT_PROBA, x, rows, cols)
 
-    def score(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int) raises -> Float64:
+    def score(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, _classes: Int) raises -> Float64:
         """`score`: X, y -> F64."""
         return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), i32_matrix(y, rows, "y"), MemberMatrix())
 
-    def score(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int, sample_weight: List[Float32]) raises -> Float64:
+    def score(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, _classes: Int, sample_weight: List[Float32]) raises -> Float64:
         """`score`: X, y, sample_weight -> F64."""
         return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), i32_matrix(y, rows, "y"), weights_matrix(sample_weight, rows))
 
@@ -22948,11 +23054,11 @@ struct KNeighborsClassifier(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
@@ -22961,13 +23067,13 @@ struct KNeighborsClassifier(Movable):
         return self.member.save()
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -23096,11 +23202,11 @@ struct KNeighborsRegressor(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
@@ -23109,13 +23215,13 @@ struct KNeighborsRegressor(Movable):
         return self.member.save()
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -23189,11 +23295,11 @@ struct RadiusNeighbors(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
@@ -23202,13 +23308,13 @@ struct RadiusNeighbors(Movable):
         return self.member.save()
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -23273,11 +23379,11 @@ struct RadiusNeighborsClassifier(Movable):
         """`predict_proba` per output: One array per output of the fit, output j's having `n_classes_per_output_[j]` columns; when the fitted `n_classes_per_output_` is None (a fit on one output), one array, the whole answer."""
         return list_float32(self.member, MEMBER_OP_PREDICT_PROBA, x, rows, cols)
 
-    def score(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int) raises -> Float64:
+    def score(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, _classes: Int) raises -> Float64:
         """`score`: X, y -> F64."""
         return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), i32_matrix(y, rows, "y"), MemberMatrix())
 
-    def score(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int, sample_weight: List[Float32]) raises -> Float64:
+    def score(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, _classes: Int, sample_weight: List[Float32]) raises -> Float64:
         """`score`: X, y, sample_weight -> F64."""
         return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), i32_matrix(y, rows, "y"), weights_matrix(sample_weight, rows))
 
@@ -23384,22 +23490,22 @@ struct RadiusNeighborsClassifier(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -23517,22 +23623,22 @@ struct RadiusNeighborsRegressor(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -23638,11 +23744,11 @@ struct IVFIndex(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
@@ -23651,13 +23757,13 @@ struct IVFIndex(Movable):
         return self.member.save()
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -24005,22 +24111,22 @@ struct NonlinearMixedEffects(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -24114,22 +24220,22 @@ struct Mamba1Block(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -24221,22 +24327,22 @@ struct Mamba2Block(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -24344,22 +24450,22 @@ struct Mamba3Block(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -24476,22 +24582,22 @@ struct TransformerBlock(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -24534,22 +24640,22 @@ struct Mamba1DecodeSession(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -24592,22 +24698,22 @@ struct Mamba2DecodeSession(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -24650,22 +24756,22 @@ struct Mamba3DecodeSession(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -24708,22 +24814,22 @@ struct TransformerDecodeSession(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -24784,22 +24890,22 @@ struct Mamba1State(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -24859,22 +24965,22 @@ struct Mamba2State(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -24969,22 +25075,22 @@ struct Mamba3State(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -25079,22 +25185,22 @@ struct TransformerState(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -25253,8 +25359,8 @@ struct Conv2d(Movable):
         var words_ = List[Int64]()
         return self.member.call_admit(MEMBER_OP_PREDICT, 10, keys, values, arrays_, flags_, words_)
 
-    def forward(mut self, mut words_: List[Int64], *, x: Optional[Int] = None) raises -> NamedOutputs:
-        """`forward` (the Python method forward_tensor): a typed core admission. Outputs: y (tensor); output k's word (a tensor id, an int) is words_[k]."""
+    def forward_tensor(mut self, mut words_: List[Int64], *, x: Optional[Int] = None) raises -> NamedOutputs:
+        """`forward_tensor` (the Python method forward_tensor): a typed core admission. Outputs: y (tensor); output k's word (a tensor id, an int) is words_[k]."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         var arrays_ = List[MemberMatrix]()
@@ -25265,8 +25371,8 @@ struct Conv2d(Movable):
         flags_.append(True)
         return self.member.call_admit(MEMBER_OP_PREDICT, 13, keys, values, arrays_, flags_, words_)
 
-    def backward(mut self, mut words_: List[Int64], *, grad_out: Optional[Int] = None, x: Optional[Int] = None) raises -> NamedOutputs:
-        """`backward` (the Python method backward_tensor): a typed core admission. Outputs: dx (tensor); output k's word (a tensor id, an int) is words_[k]."""
+    def backward_tensor(mut self, mut words_: List[Int64], *, grad_out: Optional[Int] = None, x: Optional[Int] = None) raises -> NamedOutputs:
+        """`backward_tensor` (the Python method backward_tensor): a typed core admission. Outputs: dx (tensor); output k's word (a tensor id, an int) is words_[k]."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         var arrays_ = List[MemberMatrix]()
@@ -25364,22 +25470,22 @@ struct Conv2d(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -25538,8 +25644,8 @@ struct Conv1d(Movable):
         var words_ = List[Int64]()
         return self.member.call_admit(MEMBER_OP_PREDICT, 10, keys, values, arrays_, flags_, words_)
 
-    def forward(mut self, mut words_: List[Int64], *, x: Optional[Int] = None) raises -> NamedOutputs:
-        """`forward` (the Python method forward_tensor): a typed core admission. Outputs: y (tensor); output k's word (a tensor id, an int) is words_[k]."""
+    def forward_tensor(mut self, mut words_: List[Int64], *, x: Optional[Int] = None) raises -> NamedOutputs:
+        """`forward_tensor` (the Python method forward_tensor): a typed core admission. Outputs: y (tensor); output k's word (a tensor id, an int) is words_[k]."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         var arrays_ = List[MemberMatrix]()
@@ -25550,8 +25656,8 @@ struct Conv1d(Movable):
         flags_.append(True)
         return self.member.call_admit(MEMBER_OP_PREDICT, 13, keys, values, arrays_, flags_, words_)
 
-    def backward(mut self, mut words_: List[Int64], *, grad_out: Optional[Int] = None, x: Optional[Int] = None) raises -> NamedOutputs:
-        """`backward` (the Python method backward_tensor): a typed core admission. Outputs: dx (tensor); output k's word (a tensor id, an int) is words_[k]."""
+    def backward_tensor(mut self, mut words_: List[Int64], *, grad_out: Optional[Int] = None, x: Optional[Int] = None) raises -> NamedOutputs:
+        """`backward_tensor` (the Python method backward_tensor): a typed core admission. Outputs: dx (tensor); output k's word (a tensor id, an int) is words_[k]."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         var arrays_ = List[MemberMatrix]()
@@ -25653,22 +25759,22 @@ struct Conv1d(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -25725,8 +25831,8 @@ struct MaxPool2d(Movable):
         var words_ = List[Int64]()
         return self.member.call_admit(MEMBER_OP_PREDICT, 1, keys, values, arrays_, flags_, words_)
 
-    def forward(mut self, mut words_: List[Int64], *, x: Optional[Int] = None) raises -> NamedOutputs:
-        """`forward` (the Python method forward_tensor): a typed core admission. Outputs: y (tensor); output k's word (a tensor id, an int) is words_[k]."""
+    def forward_tensor(mut self, mut words_: List[Int64], *, x: Optional[Int] = None) raises -> NamedOutputs:
+        """`forward_tensor` (the Python method forward_tensor): a typed core admission. Outputs: y (tensor); output k's word (a tensor id, an int) is words_[k]."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         var arrays_ = List[MemberMatrix]()
@@ -25737,8 +25843,8 @@ struct MaxPool2d(Movable):
         flags_.append(True)
         return self.member.call_admit(MEMBER_OP_PREDICT, 13, keys, values, arrays_, flags_, words_)
 
-    def backward(mut self, mut words_: List[Int64], *, grad_out: Optional[Int] = None) raises -> NamedOutputs:
-        """`backward` (the Python method backward_tensor): a typed core admission. Outputs: dx (tensor); output k's word (a tensor id, an int) is words_[k]."""
+    def backward_tensor(mut self, mut words_: List[Int64], *, grad_out: Optional[Int] = None) raises -> NamedOutputs:
+        """`backward_tensor` (the Python method backward_tensor): a typed core admission. Outputs: dx (tensor); output k's word (a tensor id, an int) is words_[k]."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         var arrays_ = List[MemberMatrix]()
@@ -25835,22 +25941,22 @@ struct MaxPool2d(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -25906,8 +26012,8 @@ struct AvgPool2d(Movable):
         var words_ = List[Int64]()
         return self.member.call_admit(MEMBER_OP_PREDICT, 1, keys, values, arrays_, flags_, words_)
 
-    def forward(mut self, mut words_: List[Int64], *, x: Optional[Int] = None) raises -> NamedOutputs:
-        """`forward` (the Python method forward_tensor): a typed core admission. Outputs: y (tensor); output k's word (a tensor id, an int) is words_[k]."""
+    def forward_tensor(mut self, mut words_: List[Int64], *, x: Optional[Int] = None) raises -> NamedOutputs:
+        """`forward_tensor` (the Python method forward_tensor): a typed core admission. Outputs: y (tensor); output k's word (a tensor id, an int) is words_[k]."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         var arrays_ = List[MemberMatrix]()
@@ -25918,8 +26024,8 @@ struct AvgPool2d(Movable):
         flags_.append(True)
         return self.member.call_admit(MEMBER_OP_PREDICT, 13, keys, values, arrays_, flags_, words_)
 
-    def backward(mut self, mut words_: List[Int64], *, grad_out: Optional[Int] = None) raises -> NamedOutputs:
-        """`backward` (the Python method backward_tensor): a typed core admission. Outputs: dx (tensor); output k's word (a tensor id, an int) is words_[k]."""
+    def backward_tensor(mut self, mut words_: List[Int64], *, grad_out: Optional[Int] = None) raises -> NamedOutputs:
+        """`backward_tensor` (the Python method backward_tensor): a typed core admission. Outputs: dx (tensor); output k's word (a tensor id, an int) is words_[k]."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         var arrays_ = List[MemberMatrix]()
@@ -26001,22 +26107,22 @@ struct AvgPool2d(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -26072,8 +26178,8 @@ struct MaxPool1d(Movable):
         var words_ = List[Int64]()
         return self.member.call_admit(MEMBER_OP_PREDICT, 1, keys, values, arrays_, flags_, words_)
 
-    def forward(mut self, mut words_: List[Int64], *, x: Optional[Int] = None) raises -> NamedOutputs:
-        """`forward` (the Python method forward_tensor): a typed core admission. Outputs: y (tensor); output k's word (a tensor id, an int) is words_[k]."""
+    def forward_tensor(mut self, mut words_: List[Int64], *, x: Optional[Int] = None) raises -> NamedOutputs:
+        """`forward_tensor` (the Python method forward_tensor): a typed core admission. Outputs: y (tensor); output k's word (a tensor id, an int) is words_[k]."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         var arrays_ = List[MemberMatrix]()
@@ -26084,8 +26190,8 @@ struct MaxPool1d(Movable):
         flags_.append(True)
         return self.member.call_admit(MEMBER_OP_PREDICT, 13, keys, values, arrays_, flags_, words_)
 
-    def backward(mut self, mut words_: List[Int64], *, grad_out: Optional[Int] = None) raises -> NamedOutputs:
-        """`backward` (the Python method backward_tensor): a typed core admission. Outputs: dx (tensor); output k's word (a tensor id, an int) is words_[k]."""
+    def backward_tensor(mut self, mut words_: List[Int64], *, grad_out: Optional[Int] = None) raises -> NamedOutputs:
+        """`backward_tensor` (the Python method backward_tensor): a typed core admission. Outputs: dx (tensor); output k's word (a tensor id, an int) is words_[k]."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         var arrays_ = List[MemberMatrix]()
@@ -26182,22 +26288,22 @@ struct MaxPool1d(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -26252,8 +26358,8 @@ struct AvgPool1d(Movable):
         var words_ = List[Int64]()
         return self.member.call_admit(MEMBER_OP_PREDICT, 1, keys, values, arrays_, flags_, words_)
 
-    def forward(mut self, mut words_: List[Int64], *, x: Optional[Int] = None) raises -> NamedOutputs:
-        """`forward` (the Python method forward_tensor): a typed core admission. Outputs: y (tensor); output k's word (a tensor id, an int) is words_[k]."""
+    def forward_tensor(mut self, mut words_: List[Int64], *, x: Optional[Int] = None) raises -> NamedOutputs:
+        """`forward_tensor` (the Python method forward_tensor): a typed core admission. Outputs: y (tensor); output k's word (a tensor id, an int) is words_[k]."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         var arrays_ = List[MemberMatrix]()
@@ -26264,8 +26370,8 @@ struct AvgPool1d(Movable):
         flags_.append(True)
         return self.member.call_admit(MEMBER_OP_PREDICT, 13, keys, values, arrays_, flags_, words_)
 
-    def backward(mut self, mut words_: List[Int64], *, grad_out: Optional[Int] = None) raises -> NamedOutputs:
-        """`backward` (the Python method backward_tensor): a typed core admission. Outputs: dx (tensor); output k's word (a tensor id, an int) is words_[k]."""
+    def backward_tensor(mut self, mut words_: List[Int64], *, grad_out: Optional[Int] = None) raises -> NamedOutputs:
+        """`backward_tensor` (the Python method backward_tensor): a typed core admission. Outputs: dx (tensor); output k's word (a tensor id, an int) is words_[k]."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         var arrays_ = List[MemberMatrix]()
@@ -26347,22 +26453,22 @@ struct AvgPool1d(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -26438,8 +26544,8 @@ struct BatchNorm2d(Movable):
         var words_ = List[Int64]()
         return self.member.call_admit(MEMBER_OP_PREDICT, 1, keys, values, arrays_, flags_, words_)
 
-    def forward(mut self, mut words_: List[Int64], *, x: Optional[Int] = None) raises -> NamedOutputs:
-        """`forward` (the Python method forward_tensor): a typed core admission. Outputs: y (tensor); output k's word (a tensor id, an int) is words_[k]."""
+    def forward_tensor(mut self, mut words_: List[Int64], *, x: Optional[Int] = None) raises -> NamedOutputs:
+        """`forward_tensor` (the Python method forward_tensor): a typed core admission. Outputs: y (tensor); output k's word (a tensor id, an int) is words_[k]."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         var arrays_ = List[MemberMatrix]()
@@ -26450,8 +26556,8 @@ struct BatchNorm2d(Movable):
         flags_.append(True)
         return self.member.call_admit(MEMBER_OP_PREDICT, 13, keys, values, arrays_, flags_, words_)
 
-    def backward(mut self, mut words_: List[Int64], *, grad_out: Optional[Int] = None) raises -> NamedOutputs:
-        """`backward` (the Python method backward_tensor): a typed core admission. Outputs: dx (tensor); output k's word (a tensor id, an int) is words_[k]."""
+    def backward_tensor(mut self, mut words_: List[Int64], *, grad_out: Optional[Int] = None) raises -> NamedOutputs:
+        """`backward_tensor` (the Python method backward_tensor): a typed core admission. Outputs: dx (tensor); output k's word (a tensor id, an int) is words_[k]."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         var arrays_ = List[MemberMatrix]()
@@ -26573,22 +26679,22 @@ struct BatchNorm2d(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -26664,8 +26770,8 @@ struct BatchNorm1d(Movable):
         var words_ = List[Int64]()
         return self.member.call_admit(MEMBER_OP_PREDICT, 1, keys, values, arrays_, flags_, words_)
 
-    def forward(mut self, mut words_: List[Int64], *, x: Optional[Int] = None) raises -> NamedOutputs:
-        """`forward` (the Python method forward_tensor): a typed core admission. Outputs: y (tensor); output k's word (a tensor id, an int) is words_[k]."""
+    def forward_tensor(mut self, mut words_: List[Int64], *, x: Optional[Int] = None) raises -> NamedOutputs:
+        """`forward_tensor` (the Python method forward_tensor): a typed core admission. Outputs: y (tensor); output k's word (a tensor id, an int) is words_[k]."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         var arrays_ = List[MemberMatrix]()
@@ -26676,8 +26782,8 @@ struct BatchNorm1d(Movable):
         flags_.append(True)
         return self.member.call_admit(MEMBER_OP_PREDICT, 13, keys, values, arrays_, flags_, words_)
 
-    def backward(mut self, mut words_: List[Int64], *, grad_out: Optional[Int] = None) raises -> NamedOutputs:
-        """`backward` (the Python method backward_tensor): a typed core admission. Outputs: dx (tensor); output k's word (a tensor id, an int) is words_[k]."""
+    def backward_tensor(mut self, mut words_: List[Int64], *, grad_out: Optional[Int] = None) raises -> NamedOutputs:
+        """`backward_tensor` (the Python method backward_tensor): a typed core admission. Outputs: dx (tensor); output k's word (a tensor id, an int) is words_[k]."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         var arrays_ = List[MemberMatrix]()
@@ -26799,22 +26905,22 @@ struct BatchNorm1d(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -26886,8 +26992,8 @@ struct Dropout2d(Movable):
         var words_ = List[Int64]()
         return self.member.call_admit(MEMBER_OP_PREDICT, 1, keys, values, arrays_, flags_, words_)
 
-    def forward(mut self, mut words_: List[Int64], *, x: Optional[Int] = None) raises -> NamedOutputs:
-        """`forward` (the Python method forward_tensor): a typed core admission. Outputs: y (tensor); output k's word (a tensor id, an int) is words_[k]."""
+    def forward_tensor(mut self, mut words_: List[Int64], *, x: Optional[Int] = None) raises -> NamedOutputs:
+        """`forward_tensor` (the Python method forward_tensor): a typed core admission. Outputs: y (tensor); output k's word (a tensor id, an int) is words_[k]."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         var arrays_ = List[MemberMatrix]()
@@ -26898,8 +27004,8 @@ struct Dropout2d(Movable):
         flags_.append(True)
         return self.member.call_admit(MEMBER_OP_PREDICT, 13, keys, values, arrays_, flags_, words_)
 
-    def backward(mut self, mut words_: List[Int64], *, grad_out: Optional[Int] = None) raises -> NamedOutputs:
-        """`backward` (the Python method backward_tensor): a typed core admission. Outputs: dx (tensor); output k's word (a tensor id, an int) is words_[k]."""
+    def backward_tensor(mut self, mut words_: List[Int64], *, grad_out: Optional[Int] = None) raises -> NamedOutputs:
+        """`backward_tensor` (the Python method backward_tensor): a typed core admission. Outputs: dx (tensor); output k's word (a tensor id, an int) is words_[k]."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         var arrays_ = List[MemberMatrix]()
@@ -26961,22 +27067,22 @@ struct Dropout2d(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -27025,8 +27131,8 @@ struct AdaptiveAvgPool2d(Movable):
         var words_ = List[Int64]()
         return self.member.call_admit(MEMBER_OP_PREDICT, 1, keys, values, arrays_, flags_, words_)
 
-    def forward(mut self, mut words_: List[Int64], *, x: Optional[Int] = None) raises -> NamedOutputs:
-        """`forward` (the Python method forward_tensor): a typed core admission. Outputs: y (tensor); output k's word (a tensor id, an int) is words_[k]."""
+    def forward_tensor(mut self, mut words_: List[Int64], *, x: Optional[Int] = None) raises -> NamedOutputs:
+        """`forward_tensor` (the Python method forward_tensor): a typed core admission. Outputs: y (tensor); output k's word (a tensor id, an int) is words_[k]."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         var arrays_ = List[MemberMatrix]()
@@ -27037,8 +27143,8 @@ struct AdaptiveAvgPool2d(Movable):
         flags_.append(True)
         return self.member.call_admit(MEMBER_OP_PREDICT, 13, keys, values, arrays_, flags_, words_)
 
-    def backward(mut self, mut words_: List[Int64], *, grad_out: Optional[Int] = None) raises -> NamedOutputs:
-        """`backward` (the Python method backward_tensor): a typed core admission. Outputs: dx (tensor); output k's word (a tensor id, an int) is words_[k]."""
+    def backward_tensor(mut self, mut words_: List[Int64], *, grad_out: Optional[Int] = None) raises -> NamedOutputs:
+        """`backward_tensor` (the Python method backward_tensor): a typed core admission. Outputs: dx (tensor); output k's word (a tensor id, an int) is words_[k]."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         var arrays_ = List[MemberMatrix]()
@@ -27088,22 +27194,22 @@ struct AdaptiveAvgPool2d(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -27152,8 +27258,8 @@ struct AdaptiveMaxPool2d(Movable):
         var words_ = List[Int64]()
         return self.member.call_admit(MEMBER_OP_PREDICT, 1, keys, values, arrays_, flags_, words_)
 
-    def forward(mut self, mut words_: List[Int64], *, x: Optional[Int] = None) raises -> NamedOutputs:
-        """`forward` (the Python method forward_tensor): a typed core admission. Outputs: y (tensor); output k's word (a tensor id, an int) is words_[k]."""
+    def forward_tensor(mut self, mut words_: List[Int64], *, x: Optional[Int] = None) raises -> NamedOutputs:
+        """`forward_tensor` (the Python method forward_tensor): a typed core admission. Outputs: y (tensor); output k's word (a tensor id, an int) is words_[k]."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         var arrays_ = List[MemberMatrix]()
@@ -27164,8 +27270,8 @@ struct AdaptiveMaxPool2d(Movable):
         flags_.append(True)
         return self.member.call_admit(MEMBER_OP_PREDICT, 13, keys, values, arrays_, flags_, words_)
 
-    def backward(mut self, mut words_: List[Int64], *, grad_out: Optional[Int] = None) raises -> NamedOutputs:
-        """`backward` (the Python method backward_tensor): a typed core admission. Outputs: dx (tensor); output k's word (a tensor id, an int) is words_[k]."""
+    def backward_tensor(mut self, mut words_: List[Int64], *, grad_out: Optional[Int] = None) raises -> NamedOutputs:
+        """`backward_tensor` (the Python method backward_tensor): a typed core admission. Outputs: dx (tensor); output k's word (a tensor id, an int) is words_[k]."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         var arrays_ = List[MemberMatrix]()
@@ -27226,22 +27332,22 @@ struct AdaptiveMaxPool2d(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -27319,8 +27425,8 @@ struct BasicBlock(Movable):
         var words_ = List[Int64]()
         return self.member.call_admit(MEMBER_OP_PREDICT, 1, keys, values, arrays_, flags_, words_)
 
-    def forward(mut self, mut words_: List[Int64], *, x: Optional[Int] = None) raises -> NamedOutputs:
-        """`forward` (the Python method forward_tensor): a typed core admission. Outputs: y (tensor); output k's word (a tensor id, an int) is words_[k]."""
+    def forward_tensor(mut self, mut words_: List[Int64], *, x: Optional[Int] = None) raises -> NamedOutputs:
+        """`forward_tensor` (the Python method forward_tensor): a typed core admission. Outputs: y (tensor); output k's word (a tensor id, an int) is words_[k]."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         var arrays_ = List[MemberMatrix]()
@@ -27331,8 +27437,8 @@ struct BasicBlock(Movable):
         flags_.append(True)
         return self.member.call_admit(MEMBER_OP_PREDICT, 13, keys, values, arrays_, flags_, words_)
 
-    def backward(mut self, mut words_: List[Int64], *, grad_out: Optional[Int] = None) raises -> NamedOutputs:
-        """`backward` (the Python method backward_tensor): a typed core admission. Outputs: dx (tensor); output k's word (a tensor id, an int) is words_[k]."""
+    def backward_tensor(mut self, mut words_: List[Int64], *, grad_out: Optional[Int] = None) raises -> NamedOutputs:
+        """`backward_tensor` (the Python method backward_tensor): a typed core admission. Outputs: dx (tensor); output k's word (a tensor id, an int) is words_[k]."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         var arrays_ = List[MemberMatrix]()
@@ -27490,22 +27596,22 @@ struct BasicBlock(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -27741,22 +27847,22 @@ struct Generator(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -27906,22 +28012,22 @@ struct GCNConv(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -28095,22 +28201,22 @@ struct SAGEConv(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -28168,14 +28274,18 @@ struct MoEBlock(Movable):
         var words_ = List[Int64]()
         return self.member.call_admit_named(MEMBER_OP_PREDICT, 2, keys, values, arrays_, array_keys_, flags_, words_)
 
-    def set_weights(mut self, array_keys_: List[String], router: MemberMatrix, gate_up_proj: MemberMatrix, down_proj: MemberMatrix) raises -> NamedOutputs:
+    def set_weights(mut self, router: MemberMatrix, gate_up_proj: MemberMatrix, down_proj: MemberMatrix) raises -> NamedOutputs:
         """`set_weights` (the Python method set_weights): a typed core admission. Outputs: self (self)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         var arrays_ = List[MemberMatrix]()
+        var array_keys_ = List[String]()
         arrays_.append(router)
+        array_keys_.append(String("router"))
         arrays_.append(gate_up_proj)
+        array_keys_.append(String("gate_up_proj"))
         arrays_.append(down_proj)
+        array_keys_.append(String("down_proj"))
         var flags_ = List[Bool]()
         flags_.append(False)
         var words_ = List[Int64]()
@@ -28191,8 +28301,8 @@ struct MoEBlock(Movable):
         flags_.append(True)
         return self.member.call_admit(MEMBER_OP_PREDICT, 4, keys, values, arrays_, flags_, words_)
 
-    def forward(mut self, mut words_: List[Int64], *, x: Optional[Int] = None) raises -> NamedOutputs:
-        """`forward` (the Python method forward_tensor): a typed core admission. Outputs: y (tensor); output k's word (a tensor id, an int) is words_[k]."""
+    def forward_tensor(mut self, mut words_: List[Int64], *, x: Optional[Int] = None) raises -> NamedOutputs:
+        """`forward_tensor` (the Python method forward_tensor): a typed core admission. Outputs: y (tensor); output k's word (a tensor id, an int) is words_[k]."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         var arrays_ = List[MemberMatrix]()
@@ -28203,8 +28313,8 @@ struct MoEBlock(Movable):
         flags_.append(True)
         return self.member.call_admit(MEMBER_OP_PREDICT, 5, keys, values, arrays_, flags_, words_)
 
-    def backward(mut self, mut words_: List[Int64], dy: MemberMatrix, *, x: Optional[Int] = None, dy_tensor: Optional[Int] = None) raises -> NamedOutputs:
-        """`backward` (the Python method backward_tensor): a typed core admission. Outputs: dx (tensor); output k's word (a tensor id, an int) is words_[k]."""
+    def backward_tensor(mut self, mut words_: List[Int64], dy: MemberMatrix, *, x: Optional[Int] = None, dy_tensor: Optional[Int] = None) raises -> NamedOutputs:
+        """`backward_tensor` (the Python method backward_tensor): a typed core admission. Outputs: dx (tensor); output k's word (a tensor id, an int) is words_[k]."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         var arrays_ = List[MemberMatrix]()
@@ -28283,22 +28393,22 @@ struct MoEBlock(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -28424,11 +28534,11 @@ struct Embedding(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
@@ -28437,13 +28547,13 @@ struct Embedding(Movable):
         return self.member.save()
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -28494,22 +28604,22 @@ struct Conv3d(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -28562,22 +28672,22 @@ struct ConvTranspose2d(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -28630,22 +28740,22 @@ struct ConvTranspose3d(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -28688,22 +28798,22 @@ struct Upsample(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -28746,22 +28856,22 @@ struct AFNO2D(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -28811,8 +28921,8 @@ struct LayerNorm(Movable):
         flags_.append(True)
         return self.member.call_admit(MEMBER_OP_PREDICT, 2, keys, values, arrays_, flags_, words_)
 
-    def forward(mut self, mut words_: List[Int64], *, x: Optional[Int] = None) raises -> NamedOutputs:
-        """`forward` (the Python method forward_tensor): a typed core admission. Outputs: y (tensor); output k's word (a tensor id, an int) is words_[k]."""
+    def forward_tensor(mut self, mut words_: List[Int64], *, x: Optional[Int] = None) raises -> NamedOutputs:
+        """`forward_tensor` (the Python method forward_tensor): a typed core admission. Outputs: y (tensor); output k's word (a tensor id, an int) is words_[k]."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         var arrays_ = List[MemberMatrix]()
@@ -28823,8 +28933,8 @@ struct LayerNorm(Movable):
         flags_.append(True)
         return self.member.call_admit(MEMBER_OP_PREDICT, 3, keys, values, arrays_, flags_, words_)
 
-    def backward(mut self, mut words_: List[Int64], dy: MemberMatrix, *, dy_tensor: Optional[Int] = None) raises -> NamedOutputs:
-        """`backward` (the Python method backward_tensor): a typed core admission. Outputs: dx (tensor); output k's word (a tensor id, an int) is words_[k]."""
+    def backward_tensor(mut self, mut words_: List[Int64], dy: MemberMatrix, *, dy_tensor: Optional[Int] = None) raises -> NamedOutputs:
+        """`backward_tensor` (the Python method backward_tensor): a typed core admission. Outputs: dx (tensor); output k's word (a tensor id, an int) is words_[k]."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         var arrays_ = List[MemberMatrix]()
@@ -28868,22 +28978,22 @@ struct LayerNorm(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -29303,22 +29413,22 @@ struct SGD(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -29735,22 +29845,22 @@ struct Adam(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -30167,22 +30277,22 @@ struct AdamW(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -30411,22 +30521,22 @@ struct RMSprop(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -30650,22 +30760,22 @@ struct Adagrad(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -30889,22 +30999,22 @@ struct Lion(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -31125,22 +31235,22 @@ struct Adafactor(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -31383,22 +31493,22 @@ struct LAMB(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -31619,22 +31729,22 @@ struct Adamax(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -31857,22 +31967,22 @@ struct NAdam(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -32125,22 +32235,22 @@ struct GradScaler(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -32193,22 +32303,22 @@ struct ParamGroup(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -32299,22 +32409,22 @@ struct StepLR(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -32400,22 +32510,22 @@ struct ExponentialLR(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -32526,22 +32636,22 @@ struct OneCycleLR(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -32644,22 +32754,22 @@ struct ConstantLR(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -32760,22 +32870,22 @@ struct WarmupLinearLR(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -32876,22 +32986,22 @@ struct WarmupCosineLR(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -33251,22 +33361,22 @@ struct SCVI(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -33777,11 +33887,11 @@ struct Sequential(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
@@ -33790,13 +33900,13 @@ struct Sequential(Movable):
         return self.member.save()
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -38507,22 +38617,22 @@ struct Session(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -38998,22 +39108,22 @@ struct Program(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -39505,22 +39615,22 @@ struct ImportedProgram(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -39596,22 +39706,22 @@ struct GraphIR(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -39848,22 +39958,22 @@ struct DistributedProgram(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -40075,22 +40185,22 @@ struct PartitionedProgram(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -40189,22 +40299,22 @@ struct BatchSource(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -40239,22 +40349,22 @@ struct UserObjective(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -40329,22 +40439,22 @@ struct ParallelForestPredictor(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -40412,22 +40522,22 @@ struct ParallelQueries(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -40495,22 +40605,22 @@ struct ReferenceShardedNeighbors(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -40578,22 +40688,22 @@ struct DistributedIVFIndex(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -40718,22 +40828,22 @@ struct PLSRegression(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -40851,22 +40961,22 @@ struct PLSCanonical(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -40983,22 +41093,22 @@ struct CCA(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -41077,22 +41187,22 @@ struct RobustScaler(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -41169,22 +41279,22 @@ struct MaxAbsScaler(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -41249,22 +41359,22 @@ struct Binarizer(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -41329,22 +41439,22 @@ struct Normalizer(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -41420,22 +41530,22 @@ struct PolynomialFeatures(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -41524,22 +41634,22 @@ struct QuantileTransformer(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -41629,22 +41739,22 @@ struct PowerTransformer(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -41729,22 +41839,22 @@ struct SimpleImputer(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -41838,22 +41948,22 @@ struct KBinsDiscretizer(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -41944,22 +42054,22 @@ struct SplineTransformer(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -42051,22 +42161,22 @@ struct OrdinalEncoder(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -42162,22 +42272,22 @@ struct OneHotEncoder(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -42275,22 +42385,22 @@ struct TargetEncoder(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -42366,22 +42476,22 @@ struct Log1pTransformer(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -42465,22 +42575,22 @@ struct ArcsinhTransformer(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -42568,22 +42678,22 @@ struct TotalCountNormalizer(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -42680,22 +42790,22 @@ struct ClippedStandardScaler(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -42778,22 +42888,22 @@ struct RegressOut(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -42924,22 +43034,22 @@ struct HighlyVariableGenes(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -42981,22 +43091,22 @@ struct LabelEncoder(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -43049,22 +43159,22 @@ struct LabelBinarizer(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -43139,22 +43249,22 @@ struct MultiLabelBinarizer(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -43262,22 +43372,22 @@ struct Scrublet(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -43464,22 +43574,22 @@ struct RandomStream(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -43557,22 +43667,22 @@ struct Sobol(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -43640,22 +43750,22 @@ struct Halton(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -43759,11 +43869,11 @@ struct StandardScaler(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
@@ -43772,13 +43882,13 @@ struct StandardScaler(Movable):
         return self.member.save()
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -43897,11 +44007,11 @@ struct MinMaxScaler(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
@@ -43910,13 +44020,13 @@ struct MinMaxScaler(Movable):
         return self.member.save()
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -43985,22 +44095,22 @@ struct make_scorer(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -44077,22 +44187,22 @@ struct VarianceThreshold(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -44179,22 +44289,22 @@ struct SelectKBest(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -44301,22 +44411,22 @@ struct CategoricalHMM(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -44435,22 +44545,22 @@ struct GaussianHMM(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -44528,22 +44638,22 @@ struct ParticleFilter(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -44580,22 +44690,22 @@ struct LinearGauss(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -44640,22 +44750,22 @@ struct MVLinearGauss(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -44691,22 +44801,22 @@ struct StochVol(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -44750,22 +44860,22 @@ struct BearingsOnly(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -44804,22 +44914,22 @@ struct UserStateSpace(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -44927,22 +45037,22 @@ struct LSTMRegressor(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -45054,22 +45164,22 @@ struct LSTMClassifier(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -45177,22 +45287,22 @@ struct GRURegressor(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -45304,22 +45414,22 @@ struct GRUClassifier(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -45427,22 +45537,22 @@ struct RNNRegressor(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -45554,22 +45664,22 @@ struct RNNClassifier(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -45659,7 +45769,7 @@ struct SGDClassifier(Movable):
         """`predict_proba`: X -> F32[n,c]."""
         return apply_float32(self.member, MEMBER_OP_PREDICT_PROBA, x, rows, cols)
 
-    def score(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int) raises -> Float64:
+    def score(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, _classes: Int) raises -> Float64:
         """`score`: X, y -> F64."""
         return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), i32_matrix(y, rows, "y"), MemberMatrix())
 
@@ -45716,22 +45826,22 @@ struct SGDClassifier(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -45828,22 +45938,22 @@ struct SGDRegressor(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -45924,7 +46034,7 @@ struct Perceptron(Movable):
         """`predict` of a fit on TEXT labels: the core writes each row's class index, mapped through classes_ (read once after the fit)."""
         return self.member.predict_text(MEMBER_OP_PREDICT, f32_matrix(x, rows, cols, "X"))
 
-    def score(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int) raises -> Float64:
+    def score(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, _classes: Int) raises -> Float64:
         """`score`: X, y -> F64."""
         return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), i32_matrix(y, rows, "y"), MemberMatrix())
 
@@ -45981,22 +46091,22 @@ struct Perceptron(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -46065,7 +46175,7 @@ struct PassiveAggressiveClassifier(Movable):
         """`predict` of a fit on TEXT labels: the core writes each row's class index, mapped through classes_ (read once after the fit)."""
         return self.member.predict_text(MEMBER_OP_PREDICT, f32_matrix(x, rows, cols, "X"))
 
-    def score(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int) raises -> Float64:
+    def score(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, _classes: Int) raises -> Float64:
         """`score`: X, y -> F64."""
         return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), i32_matrix(y, rows, "y"), MemberMatrix())
 
@@ -46122,22 +46232,22 @@ struct PassiveAggressiveClassifier(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -46226,22 +46336,22 @@ struct PassiveAggressiveRegressor(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -46335,22 +46445,22 @@ struct SGDOneClassSVM(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -46400,22 +46510,22 @@ struct Pelt(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -46508,22 +46618,22 @@ struct WaveletPacket(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -46634,11 +46744,11 @@ struct SpectralClustering(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
@@ -46647,13 +46757,13 @@ struct SpectralClustering(Movable):
         return self.member.save()
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -46724,22 +46834,22 @@ struct SpectralEmbedding(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -46809,22 +46919,22 @@ struct DiffusionMap(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -46861,22 +46971,22 @@ struct KFold(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -46913,22 +47023,22 @@ struct StratifiedKFold(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -46965,22 +47075,22 @@ struct GroupKFold(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -47017,22 +47127,22 @@ struct StratifiedGroupKFold(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -47070,22 +47180,22 @@ struct TimeSeriesSplit(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -47119,22 +47229,22 @@ struct LeaveOneOut(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -47187,22 +47297,22 @@ struct LeavePOut(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -47236,22 +47346,22 @@ struct LeaveOneGroupOut(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -47287,22 +47397,22 @@ struct LeavePGroupsOut(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -47336,22 +47446,22 @@ struct PredefinedSplit(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -47385,22 +47495,22 @@ struct _IterableCV(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -47440,22 +47550,22 @@ struct ShuffleSplit(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -47495,22 +47605,22 @@ struct GroupShuffleSplit(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -47550,22 +47660,22 @@ struct StratifiedShuffleSplit(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -47602,22 +47712,22 @@ struct RepeatedKFold(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -47654,22 +47764,22 @@ struct RepeatedStratifiedKFold(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -47722,22 +47832,22 @@ struct ParameterGrid(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -47785,22 +47895,22 @@ struct ParameterSampler(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -47838,22 +47948,22 @@ struct PermutationMethod(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -47889,22 +47999,22 @@ struct MonteCarloMethod(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -47982,22 +48092,22 @@ struct KalmanFilter(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -48057,22 +48167,22 @@ struct ExtendedKalmanFilter(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -48135,22 +48245,22 @@ struct UnscentedKalmanFilter(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -48243,22 +48353,22 @@ struct UnobservedComponents(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -48400,22 +48510,22 @@ struct KaplanMeierFitter(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -48666,22 +48776,22 @@ struct CoxPHFitter(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -48772,22 +48882,22 @@ struct AalenJohansenFitter(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -48968,22 +49078,22 @@ struct FineGrayFitter(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -49079,22 +49189,22 @@ struct CauseSpecificCoxFitter(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -49258,22 +49368,22 @@ struct WeibullAFTFitter(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -49437,22 +49547,22 @@ struct ExponentialAFTFitter(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -49616,22 +49726,22 @@ struct LogNormalAFTFitter(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -49795,22 +49905,22 @@ struct LogLogisticAFTFitter(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -49927,22 +50037,22 @@ struct RandomSurvivalForest(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -50024,11 +50134,11 @@ struct DecisionTreeClassifier(Movable):
         """`predict_proba` per output: One array per output of the fit, output j's having `n_classes_per_output_[j]` columns; when the fitted `n_classes_per_output_` is None (a fit on one output), one array, the whole answer."""
         return list_float32(self.member, MEMBER_OP_PREDICT_PROBA, x, rows, cols)
 
-    def score(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int) raises -> Float64:
+    def score(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, _classes: Int) raises -> Float64:
         """`score`: X, y -> F64."""
         return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), i32_matrix(y, rows, "y"), MemberMatrix())
 
-    def score(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int, sample_weight: List[Float32]) raises -> Float64:
+    def score(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, _classes: Int, sample_weight: List[Float32]) raises -> Float64:
         """`score`: X, y, sample_weight -> F64."""
         return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), i32_matrix(y, rows, "y"), weights_matrix(sample_weight, rows))
 
@@ -50152,11 +50262,11 @@ struct DecisionTreeClassifier(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
@@ -50165,13 +50275,13 @@ struct DecisionTreeClassifier(Movable):
         return self.member.save()
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -50316,11 +50426,11 @@ struct DecisionTreeRegressor(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
@@ -50329,13 +50439,13 @@ struct DecisionTreeRegressor(Movable):
         return self.member.save()
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -50446,22 +50556,22 @@ struct RandomTreesEmbedding(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -50556,22 +50666,22 @@ struct HostForest(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -50650,22 +50760,22 @@ struct TSNE(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -50803,22 +50913,22 @@ struct MiniBatchKMeans(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -50936,22 +51046,22 @@ struct BisectingKMeans(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -51026,22 +51136,22 @@ struct MeanShift(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -51130,22 +51240,22 @@ struct OPTICS(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -51228,22 +51338,22 @@ struct AffinityPropagation(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -51417,22 +51527,22 @@ struct BayesianGaussianMixture(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -51526,22 +51636,22 @@ struct Harmony(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -51634,22 +51744,22 @@ struct SelfOrganizingMap(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -51770,22 +51880,22 @@ struct FlowSOM(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -51897,22 +52007,22 @@ struct IncrementalPCA(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -52020,22 +52130,22 @@ struct NMF(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -52116,22 +52226,22 @@ struct GaussianRandomProjection(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -52219,22 +52329,22 @@ struct SparseRandomProjection(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -52336,22 +52446,22 @@ struct FastICA(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -52464,22 +52574,22 @@ struct FactorAnalysis(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -52574,22 +52684,22 @@ struct DictionaryLearning(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -52685,22 +52795,22 @@ struct MiniBatchDictionaryLearning(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -52780,22 +52890,22 @@ struct SparseCoder(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -52892,22 +53002,22 @@ struct SparsePCA(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -52999,22 +53109,22 @@ struct MiniBatchSparsePCA(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -53107,22 +53217,22 @@ struct MinCovDet(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -53170,11 +53280,11 @@ struct EllipticEnvelope(Movable):
         """`score_samples`: X -> F32[n,o]."""
         return apply_float32(self.member, MEMBER_OP_SCORE_SAMPLES, x, rows, cols)
 
-    def score(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int) raises -> Float64:
+    def score(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, _classes: Int) raises -> Float64:
         """`score`: X, y -> F64."""
         return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), i32_matrix(y, rows, "y"), MemberMatrix())
 
-    def score(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int, sample_weight: List[Float32]) raises -> Float64:
+    def score(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, _classes: Int, sample_weight: List[Float32]) raises -> Float64:
         """`score`: X, y, sample_weight -> F64."""
         return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), i32_matrix(y, rows, "y"), weights_matrix(sample_weight, rows))
 
@@ -53240,22 +53350,22 @@ struct EllipticEnvelope(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -53367,22 +53477,22 @@ struct LatentDirichletAllocation(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -53497,22 +53607,22 @@ struct Isomap(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -53596,22 +53706,22 @@ struct LocallyLinearEmbedding(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -53693,22 +53803,22 @@ struct MDS(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -53771,22 +53881,22 @@ struct ClassicalMDS(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -53890,22 +54000,22 @@ struct AlternatingLeastSquares(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -53979,22 +54089,22 @@ struct PoissonRegressor(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -54068,22 +54178,22 @@ struct GammaRegressor(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -54159,22 +54269,22 @@ struct TweedieRegressor(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -54255,22 +54365,22 @@ struct HuberRegressor(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -54379,22 +54489,22 @@ struct BayesianRidge(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -54488,22 +54598,22 @@ struct ARDRegression(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -54589,22 +54699,22 @@ struct Lars(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -54692,22 +54802,22 @@ struct LassoLars(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -54782,22 +54892,22 @@ struct QuantileRegressor(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -54869,7 +54979,7 @@ struct RidgeClassifier(Movable):
         """`predict` of a fit on TEXT labels: the core writes each row's class index, mapped through classes_ (read once after the fit)."""
         return self.member.predict_text(MEMBER_OP_PREDICT, f32_matrix(x, rows, cols, "X"))
 
-    def score(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int) raises -> Float64:
+    def score(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, _classes: Int) raises -> Float64:
         """`score`: X, y -> F64."""
         return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), i32_matrix(y, rows, "y"), MemberMatrix())
 
@@ -54913,22 +55023,22 @@ struct RidgeClassifier(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -55011,22 +55121,22 @@ struct RidgeCV(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -55122,22 +55232,22 @@ struct LassoCV(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -55246,22 +55356,22 @@ struct ElasticNetCV(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -55345,7 +55455,7 @@ struct LogisticRegressionCV(Movable):
         """`predict_proba`: X -> F32[n,c]."""
         return apply_float32(self.member, MEMBER_OP_PREDICT_PROBA, x, rows, cols)
 
-    def score(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int) raises -> Float64:
+    def score(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, _classes: Int) raises -> Float64:
         """`score`: X, y -> F64."""
         return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), i32_matrix(y, rows, "y"), MemberMatrix())
 
@@ -55410,22 +55520,22 @@ struct LogisticRegressionCV(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -55529,22 +55639,22 @@ struct IsotonicRegression(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -55605,11 +55715,11 @@ struct NearestCentroid(Movable):
         """`predict_log_proba`: X -> F32[n,c]."""
         return query_float32(self.member, MEMBER_OP_PREDICT_PROBA, 104, x, rows, cols)
 
-    def score(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int) raises -> Float64:
+    def score(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, _classes: Int) raises -> Float64:
         """`score`: X, y -> F64."""
         return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), i32_matrix(y, rows, "y"), MemberMatrix())
 
-    def score(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int, sample_weight: List[Float32]) raises -> Float64:
+    def score(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, _classes: Int, sample_weight: List[Float32]) raises -> Float64:
         """`score`: X, y, sample_weight -> F64."""
         return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), i32_matrix(y, rows, "y"), weights_matrix(sample_weight, rows))
 
@@ -55669,22 +55779,22 @@ struct NearestCentroid(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -55773,22 +55883,22 @@ struct LocalOutlierFactor(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -55885,22 +55995,22 @@ struct OneClassSVM(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -55998,22 +56108,22 @@ struct KernelPCA(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -56085,22 +56195,22 @@ struct PolynomialCountSketch(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -56170,22 +56280,22 @@ struct AdditiveChi2Sampler(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -56256,22 +56366,22 @@ struct SkewedChi2Sampler(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -56328,11 +56438,11 @@ struct LabelPropagation(Movable):
         """`predict_proba`: X -> F32[n,c]."""
         return apply_float32(self.member, MEMBER_OP_PREDICT_PROBA, x, rows, cols)
 
-    def score(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int) raises -> Float64:
+    def score(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, _classes: Int) raises -> Float64:
         """`score`: X, y -> F64."""
         return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), i32_matrix(y, rows, "y"), MemberMatrix())
 
-    def score(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int, sample_weight: List[Float32]) raises -> Float64:
+    def score(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, _classes: Int, sample_weight: List[Float32]) raises -> Float64:
         """`score`: X, y, sample_weight -> F64."""
         return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), i32_matrix(y, rows, "y"), weights_matrix(sample_weight, rows))
 
@@ -56397,22 +56507,22 @@ struct LabelPropagation(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -56470,11 +56580,11 @@ struct LabelSpreading(Movable):
         """`predict_proba`: X -> F32[n,c]."""
         return apply_float32(self.member, MEMBER_OP_PREDICT_PROBA, x, rows, cols)
 
-    def score(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int) raises -> Float64:
+    def score(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, _classes: Int) raises -> Float64:
         """`score`: X, y -> F64."""
         return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), i32_matrix(y, rows, "y"), MemberMatrix())
 
-    def score(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int, sample_weight: List[Float32]) raises -> Float64:
+    def score(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, _classes: Int, sample_weight: List[Float32]) raises -> Float64:
         """`score`: X, y, sample_weight -> F64."""
         return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), i32_matrix(y, rows, "y"), weights_matrix(sample_weight, rows))
 
@@ -56539,22 +56649,22 @@ struct LabelSpreading(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -56633,22 +56743,22 @@ struct KNNImputer(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
@@ -56750,22 +56860,22 @@ struct SVGP(Movable):
         """The training digest (64 lowercase hex digits over the training records)."""
         return self.member.training_digest()
 
-    def numeric_mode_used(self) -> String:
+    def runtime_numeric_mode(self) -> String:
         """Python's numeric_mode_used(): "identical" or "fast"."""
         return member_used_mode_name(self.member.used()[2])
 
-    def vendor_used(self) raises -> String:
+    def runtime_vendor(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
 
     @staticmethod
-    def devices() -> List[String]:
+    def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
         var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
-    def modes() -> List[String]:
+    def kernel_modes() -> List[String]:
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^

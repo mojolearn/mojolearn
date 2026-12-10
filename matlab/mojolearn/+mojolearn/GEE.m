@@ -2,7 +2,7 @@ classdef GEE < mojolearn.Model
 %GEE  Generalized estimating equations for clustered and repeated-measures data (statsmodels' GEE with design matrices).
 %
 %   m = mojolearn.GEE(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
-%   m.fit(X, y, ...) fits it in place; m.apply(method, ...) reaches any method by its Python name.
+%   m.fit(X, y, ...) fits it in place; m.apply_method(method, ...) reaches any method by its Python name.
 %
 %   Parameters (name-value; [] is Python's None):
 %     endog: The response, shape (n_samples,) (array|list|None, required).
@@ -134,12 +134,12 @@ classdef GEE < mojolearn.Model
 
         function varargout = conf_int(obj, varargin)
             %CONF_INT  The Python method conf_int (keywords: alpha).
-            [varargout{1:max(nargout, 1)}] = obj.apply('conf_int', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('conf_int', varargin{:});
         end
 
         function varargout = cov_params(obj, varargin)
             %COV_PARAMS  The Python method cov_params.
-            [varargout{1:max(nargout, 1)}] = obj.apply('cov_params', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('cov_params', varargin{:});
         end
     end
 end

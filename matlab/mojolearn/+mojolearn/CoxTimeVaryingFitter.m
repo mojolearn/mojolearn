@@ -2,7 +2,7 @@ classdef CoxTimeVaryingFitter < mojolearn.Model
 %COXTIMEVARYINGFITTER  Cox proportional hazards regression with time-varying covariates on (start, stop] intervals (lifelines' CoxTimeVaryingFitter).
 %
 %   m = mojolearn.CoxTimeVaryingFitter(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
-%   m.fit(X, y, ...) fits it in place; m.apply(method, ...) reaches any method by its Python name.
+%   m.fit(X, y, ...) fits it in place; m.apply_method(method, ...) reaches any method by its Python name.
 %   X may be a table of numeric and logical variables (a cell of numbers is read as its numbers; a text or categorical variable is refused).
 %
 %   Parameters (name-value; [] is Python's None):
@@ -183,12 +183,12 @@ classdef CoxTimeVaryingFitter < mojolearn.Model
 
         function varargout = predict_partial_hazard(obj, varargin)
             %PREDICT_PARTIAL_HAZARD  The Python method predict_partial_hazard.
-            [varargout{1:max(nargout, 1)}] = obj.apply('predict_partial_hazard', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('predict_partial_hazard', varargin{:});
         end
 
         function varargout = predict_log_partial_hazard(obj, varargin)
             %PREDICT_LOG_PARTIAL_HAZARD  The Python method predict_log_partial_hazard.
-            [varargout{1:max(nargout, 1)}] = obj.apply('predict_log_partial_hazard', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('predict_log_partial_hazard', varargin{:});
         end
     end
 end

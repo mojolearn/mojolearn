@@ -2,7 +2,7 @@ classdef IPWEstimator < mojolearn.Model
 %IPWESTIMATOR  Inverse probability weighting estimate of an average treatment effect (ATE or ATT), with its influence-function standard error.
 %
 %   m = mojolearn.IPWEstimator(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
-%   m.fit(X, y, ...) fits it in place; m.apply(method, ...) reaches any method by its Python name.
+%   m.fit(X, y, ...) fits it in place; m.apply_method(method, ...) reaches any method by its Python name.
 %   X may be a table of numeric and logical variables (a cell of numbers is read as its numbers; a text or categorical variable is refused).
 %
 %   Parameters (name-value; [] is Python's None):
@@ -88,12 +88,12 @@ classdef IPWEstimator < mojolearn.Model
 
         function varargout = estimate_ate(obj, varargin)
             %ESTIMATE_ATE  The Python method estimate_ate (keywords: treatment, p).
-            [varargout{1:max(nargout, 1)}] = obj.apply('estimate_ate', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('estimate_ate', varargin{:});
         end
 
         function varargout = conf_int(obj, varargin)
             %CONF_INT  The Python method conf_int (keywords: alpha).
-            [varargout{1:max(nargout, 1)}] = obj.apply('conf_int', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('conf_int', varargin{:});
         end
     end
 end

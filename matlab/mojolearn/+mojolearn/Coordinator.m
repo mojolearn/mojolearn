@@ -2,7 +2,7 @@ classdef Coordinator < mojolearn.Model
 %COORDINATOR  Accepts `workers` connections, then drives `steps` lockstep steps; run() returns one row per step: the step number, every shard's loss, the agreed state hash and each worker's hash. Refuses, naming what differs, on a bad split, a different starting state or a disagreement after any step.
 %
 %   m = mojolearn.Coordinator(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
-%   m.fit(X, y, ...) fits it in place; m.apply(method, ...) reaches any method by its Python name.
+%   m.fit(X, y, ...) fits it in place; m.apply_method(method, ...) reaches any method by its Python name.
 %
 %   Parameters (name-value; [] is Python's None):
 %     port: The port to listen on (0: one the system chooses) (int, required).
@@ -36,12 +36,12 @@ classdef Coordinator < mojolearn.Model
 
         function varargout = run(obj, varargin)
             %RUN  The Python method run.
-            [varargout{1:max(nargout, 1)}] = obj.apply('run', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('run', varargin{:});
         end
 
         function varargout = drain_events(obj, varargin)
             %DRAIN_EVENTS  The Python method drain_events.
-            [varargout{1:max(nargout, 1)}] = obj.apply('drain_events', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('drain_events', varargin{:});
         end
     end
 end

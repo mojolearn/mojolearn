@@ -2,7 +2,7 @@ classdef GRURegressor < mojolearn.Model
 %GRUREGRESSOR  GRU sequence regressor: recurrent layers under a linear head.
 %
 %   m = mojolearn.GRURegressor(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
-%   m.fit(X, y, ...) fits it in place; m.apply(method, ...) reaches any method by its Python name.
+%   m.fit(X, y, ...) fits it in place; m.apply_method(method, ...) reaches any method by its Python name.
 %   X may be a table of numeric and logical variables (a cell of numbers is read as its numbers; a text or categorical variable is refused).
 %
 %   Parameters (name-value; [] is Python's None):
@@ -91,22 +91,22 @@ classdef GRURegressor < mojolearn.Model
 
         function varargout = hidden_sequence(obj, varargin)
             %HIDDEN_SEQUENCE  The Python method hidden_sequence (keywords: lengths, h_0, c_0).
-            [varargout{1:max(nargout, 1)}] = obj.apply('hidden_sequence', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('hidden_sequence', varargin{:});
         end
 
         function varargout = step(obj, varargin)
             %STEP  The Python method step (keywords: h_0, c_0, lengths).
-            [varargout{1:max(nargout, 1)}] = obj.apply('step', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('step', varargin{:});
         end
 
         function varargout = state_dict(obj, varargin)
             %STATE_DICT  The Python method state_dict.
-            [varargout{1:max(nargout, 1)}] = obj.apply('state_dict', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('state_dict', varargin{:});
         end
 
         function varargout = load_state_dict(obj, varargin)
             %LOAD_STATE_DICT  The Python method load_state_dict.
-            [varargout{1:max(nargout, 1)}] = obj.apply('load_state_dict', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('load_state_dict', varargin{:});
         end
     end
 end

@@ -2,7 +2,7 @@ classdef UserStateSpace < mojolearn.Model
 %USERSTATESPACE  A state-space model whose transition and observation are your own captured programs.
 %
 %   m = mojolearn.UserStateSpace(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
-%   m.fit(X, y, ...) fits it in place; m.apply(method, ...) reaches any method by its Python name.
+%   m.fit(X, y, ...) fits it in place; m.apply_method(method, ...) reaches any method by its Python name.
 %
 %   Parameters (name-value; [] is Python's None):
 %     transition: The transition program's saved path: two inputs (the state and standard normal noise, dx numbers each), the next state out (str|None, default null).

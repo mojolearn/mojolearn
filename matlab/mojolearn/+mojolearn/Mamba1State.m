@@ -2,7 +2,7 @@ classdef Mamba1State < mojolearn.Model
 %MAMBA1STATE  Recurrent state of a Mamba1Block (conv window and SSM state), owned by the caller.
 %
 %   m = mojolearn.Mamba1State(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
-%   m.fit(X, y, ...) fits it in place; m.apply(method, ...) reaches any method by its Python name.
+%   m.fit(X, y, ...) fits it in place; m.apply_method(method, ...) reaches any method by its Python name.
 %
 %   Parameters (name-value; [] is Python's None):
 %     conv_window: (B, d_inner, 4) float32 (array, required).
