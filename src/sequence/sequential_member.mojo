@@ -78,7 +78,6 @@ image and reads no slot a Python image writes except the resident and session st
 autograd/session_member.mojo, by a C handle). SERIAL BY NATURE: the store's bookkeeping and the description's driver
 loops; the training and the forward are the entry's own parallel kernels.
 """
-from std.sys.info import size_of
 from std.memory import unsafe_memcpy, bitcast
 from autograd.block_step_ops import OPS_ATTN_STEP, block_weight_sizes, block_offsets, block_guard  # leftovers3
 from std.math import isfinite
@@ -106,7 +105,7 @@ from core.member_schema_table import SCHEMA_PACKAGE_VERSION
 from core.cluster_member_words import member_words_take_text
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
-from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
+from core.member_store import MemberStore
 from core.result_store import ResultArray
 from core.native_json_value import (
     JsonDoc, json_add_null, json_add_int, json_add_float, json_add_string, json_add_array, json_add_object, json_push,
@@ -332,8 +331,7 @@ comptime _U8P = MutPointer[UInt8, MutUntrackedOrigin]
 
 
 struct SeqMemberSlot(Copyable, Movable, Defaultable):
-    var generation: Int
-    var live: Bool
+    # the store's words (generation, live) are the cell's (core/member_store.mojo, lane store-rollout 2026-12-10)
     var fitted: Bool
     # the model: its description and its compile words (empty: not compiled)
     var desc: SeqDesc
@@ -440,8 +438,6 @@ struct SeqMemberSlot(Copyable, Movable, Defaultable):
     var w_cfg_ok: Bool
 
     def __init__(out self):
-        self.generation = 0
-        self.live = False
         self.fitted = False
         self.desc = SeqDesc()
         self.compiled = List[Float64]()
@@ -523,82 +519,35 @@ struct SeqMemberSlot(Copyable, Movable, Defaultable):
         self.w_cfg_ok = False
 
 
-struct SeqMemberStore(Defaultable, Movable):
-    var synchronization: List[Int64]
-    var chunks: List[List[SeqMemberSlot]]
-    var free: List[Int]
-    var count: Int
-
-    def __init__(out self):
-        self.synchronization = List[Int64](length=2, fill=0)
-        self.chunks = List[List[SeqMemberSlot]]()
-        self.free = List[Int]()
-        self.count = 0
-
-
+# THE STORE (lane store-rollout, 2026-12-10): core/member_store.mojo, the process this file carried as
+# SeqMemberStore / _slot_address / _lookup and the store half of _mint (same lock, same handle words, same refusals;
+# FREE's state is freed after the unlock, `_release_state`). V7: the store became MemberStoreTable[SeqMemberSlot]
+# (generation / live moved from the slot to the store's cell); name and version moved together.
 # V2 (leftovers3): lm_dims; V3 (lane mixed-precision): amp_out; V4 (merge with lane seq-dtypes): the wide model's
 # fields as well; V5 (lane audit-wide): the wide session's token and the kept wide plan and compile words (a slot
 # layout change takes a new name and version together); V6 (rt4r2-walk): fit_form
-comptime _STORE = SharedSlot[SeqMemberStore, "MojolearnSequentialMemberStoreV6", 6]
+comptime _STORE = MemberStore[SeqMemberSlot, "MojolearnSequentialMemberStoreV7", 7, "Sequential", _CHUNK, _INDEX_SPAN]
 comptime _SlotP = MutPointer[SeqMemberSlot, MutUntrackedOrigin]
 comptime _CallP = MutPointer[MemberCall, MutUntrackedOrigin]
 
 
-def _slot_address(index: Int) raises -> Int:
-    var store = _STORE.get_or_create_ptr()
-    return Int(store[].chunks[index // _CHUNK].unsafe_ptr()) + (index % _CHUNK) * size_of[SeqMemberSlot]()
-
-
 def _mint(var desc: SeqDesc) raises -> Int:
-    var store = _STORE.get_or_create_ptr()
-    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
-    shared_slot_lock(lock)
-    try:
-        var index = -1
-        if len(store[].free) > 0:
-            index = store[].free.pop()
-        else:
-            if store[].count >= _INDEX_SPAN - 1:
-                raise Error("RuntimeError: mojolearn: too many live Sequential member states")
-            if store[].count == len(store[].chunks) * _CHUNK:
-                store[].chunks.append(List[SeqMemberSlot](length=_CHUNK, fill=SeqMemberSlot()))
-            index = store[].count
-            store[].count += 1
-        var slot = _SlotP(unsafe_from_address=_slot_address(index))
-        var generation = slot[].generation + 1
-        slot[] = SeqMemberSlot()  # every field of a reused slot starts as a new model's (the program cache included)
-        slot[].generation = generation
-        slot[].live = True
-        slot[].desc = desc^
-        return slot[].generation * _INDEX_SPAN + index + 1
-    finally:
-        shared_slot_unlock(lock)
+    """A new state holding the description (built here, outside the store's lock; every other field starts as a new
+    model's, the program cache included)."""
+    var state = SeqMemberSlot()
+    state.desc = desc^
+    return _STORE.mint(state^)
 
 
-def _lookup(handle: Int, release: Bool) raises -> Int:
-    """The slot address of a live handle; a released, foreign or made-up handle is refused, never read stale."""
-    var store = _STORE.get_or_create_ptr()
-    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
-    shared_slot_lock(lock)
-    try:
-        var index = handle % _INDEX_SPAN - 1
-        if handle <= 0 or index < 0 or index >= store[].count:
-            raise Error("NotFittedError: this member state was released or never created")
-        var address = _slot_address(index)
-        var slot = _SlotP(unsafe_from_address=address)
-        if not slot[].live or slot[].generation != handle // _INDEX_SPAN:
-            raise Error("NotFittedError: this member state was released or never created")
-        if release:
-            var named = slot[].named
-            var generation = slot[].generation
-            slot[] = SeqMemberSlot()  # the description, the fitted buffers and the kept lists go
-            slot[].generation = generation
-            if named:
-                seq_resident_owner_died(address)
-            store[].free.append(index)
-        return address
-    finally:
-        shared_slot_unlock(lock)
+def _release_state(handle: Int, address: Int) raises:
+    """FREE of a state; `address` is the caller's lookup of `handle` (`_STORE.lookup`, never a second one here). A
+    named model's death is posted to the resident words FIRST, while the state is still live, so its address (the
+    owner word) cannot be reused by a new state before the post (the old `_lookup(handle, True)` posted it under the
+    store's lock for the same reason); then the state comes back from the store (refused as a lookup refuses) and
+    its description, fitted buffers and kept lists are freed after the unlock. Once per free."""
+    if _SlotP(unsafe_from_address=address)[].named:
+        seq_resident_owner_died(address)
+    _ = _STORE.release(handle)
 
 
 def _entry(call: _CallP) -> XseqNeuralEntry:
@@ -2690,7 +2639,7 @@ def _nested(handle: Int, what: String) raises -> List[SeqLayer]:
     var entry = member_state_find(handle)
     if entry[].family != _FAMILY_NN_SEQUENTIAL:
         raise Error("TypeError: " + what + " must be a Sequential")
-    var other = _SlotP(unsafe_from_address=_lookup(entry[].state, False))
+    var other = _SlotP(unsafe_from_address=_STORE.lookup(entry[].state))
     return other[].desc.layers.copy()
 
 
@@ -2905,7 +2854,7 @@ def sequential_model_bytes(route: DeviceRoute, state: Int) raises -> List[UInt8]
     """mojolearn_model_save of a Sequential state (core/archive_member_entry.mojo): the MLCKPT01 file's bytes, the
     full checkpoint when the state holds a training state, else the export (a model loaded from an export). The
     file the Python package's save_checkpoint / export writes for the same model, byte for byte."""
-    var slot = _SlotP(unsafe_from_address=_lookup(state, False))
+    var slot = _SlotP(unsafe_from_address=_STORE.lookup(state))
     _settle(slot, _entry_of(route))
     if slot[].w_session != 0:
         _wide_settle(slot)  # lane audit-wide: a wide model's session settles as the float32 one does
@@ -3050,7 +2999,7 @@ def sequential_file_report(
     released. Once per verify-model call."""
     var handle = _mint(SeqDesc())
     try:
-        var slot = _SlotP(unsafe_from_address=_lookup(handle, False))
+        var slot = _SlotP(unsafe_from_address=_STORE.lookup(handle))
         var ck = model_checkpoint_read_bytes(_read_bytes(path), path)
         _load_checkpoint_into(slot, ck, path)
         var entry = _entry_of(route)
@@ -3059,11 +3008,11 @@ def sequential_file_report(
                                    id_range_asked, graph_nodes_asked, graph_edges_asked, given)
         if slot[].session_token != 0:
             _session_end(slot, entry, False)
-        _ = _lookup(handle, True)
+        _release_state(handle, Int(slot))
         return report^
     except problem:
         try:
-            _ = _lookup(handle, True)
+            _release_state(handle, _STORE.lookup(handle))  # the refused path: the try's slot is out of scope
         except:
             pass
         raise problem^
@@ -3797,7 +3746,7 @@ def _new(call: _CallP) raises:
         for k in range(SEQ_COMPILE_WORDS):  # small-loop(the compile words)
             compiled.append(w[1 + SEQ_LM_DIMS + k])
         call[].state = _mint(seq_language_model(dims))
-        var slot = _SlotP(unsafe_from_address=_lookup(call[].state, False))
+        var slot = _SlotP(unsafe_from_address=_STORE.lookup(call[].state))
         slot[].compiled = compiled^
         slot[].lm_dims = dims^  # leftovers3: load_registry's map (LanguageModel(parameters=))
         return
@@ -3807,11 +3756,11 @@ def _new(call: _CallP) raises:
         var path = member_words_take_text(call[].params, 2, count)
         var ck = model_checkpoint_read_bytes(_read_bytes(path), path)
         call[].state = _mint(SeqDesc())
-        var slot = _SlotP(unsafe_from_address=_lookup(call[].state, False))
+        var slot = _SlotP(unsafe_from_address=_STORE.lookup(call[].state))
         try:
             _load_checkpoint_into(slot, ck, path)
         except error:
-            _ = _lookup(call[].state, True)
+            _release_state(call[].state, Int(slot))
             call[].state = 0
             raise error^
         return
@@ -5000,12 +4949,12 @@ def _sequential_member(operation: Int, address: Int) raises -> Int:
     var call = _CallP(unsafe_from_address=address)
     if operation == MEMBER_OP_CAPABILITIES:
         if call[].state != 0:
-            _ = _lookup(call[].state, False)
+            _ = _STORE.lookup(call[].state)
         return _capabilities()
     if operation == MEMBER_OP_NEW:
         _new(call)
         return 0
-    var slot = _SlotP(unsafe_from_address=_lookup(call[].state, False))
+    var slot = _SlotP(unsafe_from_address=_STORE.lookup(call[].state))
     if operation == MEMBER_OP_FREE:
         if slot[].session_token != 0:
             try:
@@ -5014,7 +4963,7 @@ def _sequential_member(operation: Int, address: Int) raises -> Int:
                 pass
         if slot[].w_session != 0:
             seq_wide_session_drop(Int(slot))  # lane audit-wide: the wide session's arena goes with the state
-        _ = _lookup(call[].state, True)
+        _release_state(call[].state, Int(slot))
         call[].state = 0
         return 0
     if operation == MEMBER_OP_TRANSFORM:
@@ -5077,7 +5026,7 @@ def sequential_recipe_into(state: Int, mut doc: JsonDoc, node: Int) raises:
     `_sequential_spec`, bindings/mojolearn/_verify_recipe.py:378): the layer table as [code, a0, a1, f, [args]] rows
     and the compile options, keys in sorted order (json.dump(sort_keys=True)). Refused in Python's words for a model
     with no layers or not compiled. Once per recipe call."""
-    var slot = _SlotP(unsafe_from_address=_lookup(state, False))
+    var slot = _SlotP(unsafe_from_address=_STORE.lookup(state))
     if len(slot[].desc.layers) == 0:
         raise Error("ValueError: Refused: this Sequential has no layers")
     if len(slot[].compiled) < SEQ_COMPILE_WORDS:
@@ -5169,7 +5118,7 @@ def sequential_recipe_load(state: Int, doc: JsonDoc, spec: Int) raises:
     replace the model's, the 32 compile words are the options' (the train and loss words behind their marks when the
     recipe carries them), the parameter groups none, the kept program rebuilt at its next use. Once per verify call; the
     layers loop is over the model's structure."""
-    var slot = _SlotP(unsafe_from_address=_lookup(state, False))
+    var slot = _SlotP(unsafe_from_address=_STORE.lookup(state))
     # lane audit-wide: the form's members in ONE walk (description, options and lane seq-dtypes2's dtype: three
     # json_member walks before, the dtype's a third walk every float32 recipe paid); the first of a repeated name, as
     # json_member's
