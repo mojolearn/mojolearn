@@ -42,6 +42,7 @@ from core.native_json_value import (
     json_add_object, json_push, json_put, json_write,
 )
 from core.member_schema_text import schema_float_repr
+from core.member_untyped import UNTYPED_MARK  # lane core8: an untyped FLOAT leaf (thin6-g2 FOR 4)
 from std.math import nan
 from std.memory import bitcast
 from core.member_state_table import member_state_find, member_state_find_held, MEMBER_STATE_LIBRARY
@@ -521,6 +522,10 @@ def tree_node_value(value: SchemaValue, j: Int, what: String) raises -> SchemaVa
     var kind = tree_kind(value, j)
     if kind == SCHEMA_VALUE_INT:
         return SchemaValue(SCHEMA_VALUE_INT, 0.0, tree_word(value, j), String(""))
+    if kind == SCHEMA_VALUE_FLOAT and tree_word(value, j) == UNTYPED_MARK:
+        # lane core8 (thin6-g2 FOR 4): an R / MATLAB double marked untyped (capi `_c_named_into`): a FLOAT still
+        # marked, resolved by the nested parameter's value type where it meets it (core/member_untyped.mojo)
+        return SchemaValue(SCHEMA_VALUE_FLOAT, value.numbers[j], UNTYPED_MARK, String(""))
     if kind == SCHEMA_VALUE_FLOAT or kind == SCHEMA_VALUE_BOOL:
         return SchemaValue(kind, value.numbers[j], String(""))
     if kind == SCHEMA_VALUE_TEXT:

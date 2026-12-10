@@ -6034,6 +6034,31 @@ def _fit_rfe(slot: _SlotPtr, call: _CallPtr) raises:
         # `**fit_params`): the caller's float32 column, as the base's own fit reads it.
         plan.extras.rows = n
         plan.extras.weights = call[].weights.data
+    # lane core8 (capi-root2 FOR ensemble owner; checks-a gap 3): RFE.fit's estimator keyword arrays (eval_set,
+    # group_id, pairs, pairs_weight as core/member_fit_arrays.mojo forwarded them into this call) handed to every
+    # round's fit and the final fit, in the dtypes given (never narrowed). The held-out X keeps the caller's full
+    # columns: each round reads its kept columns of it (`member_fit_extras_apply`); a held-out TABLE's keys cover every
+    # column, so a round on a selection refuses them in the member ABI's words
+    if call[].eval_x.given():
+        plan.extras.eval_x = call[].eval_x.data
+        plan.extras.eval_rows = call[].eval_x.rows
+        plan.extras.eval_cols = call[].eval_x.cols
+        plan.extras.eval_y = call[].eval_y.data
+        plan.extras.eval_y_dtype = call[].eval_y.dtype & 255
+        if call[].eval_x_text.given():
+            plan.extras.eval_text = call[].eval_x_text.data
+            plan.extras.eval_text_keyed = call[].eval_x_text.rows
+            plan.extras.eval_text_info = call[].eval_x_text_info.data
+            plan.extras.eval_text_info_cols = call[].eval_x_text_info.cols
+    if call[].groups.given():
+        plan.extras.rows = n
+        plan.extras.groups = call[].groups.data
+        plan.extras.groups_dtype = call[].groups.dtype & 255
+    if call[].pairs.given():
+        plan.extras.pairs = call[].pairs.data
+        plan.extras.pair_count = call[].pairs.rows
+        plan.extras.pairs_dtype = call[].pairs.dtype & 255
+        plan.extras.pairs_weight = call[].pairs_weight.data if call[].pairs_weight.given() else 0
     # THE RESIDENT ROUTE: a caller in a resident scope hands the rounds its scope and X's pin (THE PIN
     # RULE: the run writes this call's `pin_kept` the moment the scope's cache takes the reference).
     if (_rfe_mask(slot) & MEMBER_CAN_SCOPE) != 0 and call[].scope != MEMBER_SCOPE_NONE and call[].pin != 0:

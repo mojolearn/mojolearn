@@ -36,6 +36,7 @@ from core.member_schema_types import (
     SCHEMA_VALUE_NONE, SCHEMA_VALUE_ARRAY, SCHEMA_VALUE_ESTIMATOR, SCHEMA_VALUE_ESTIMATOR_LIST,
 )
 from core.member_schema_types import SCHEMA_INPUT_EXOG  # lane runtime-decisions: member_call_exog
+from core.member_schema_types import SCHEMA_DTYPE_TEXT  # lane core8: THE LABEL SETS' TEXT labels
 from core.member_schema_types import SCHEMA_VALUE_NUMBERS, SchemaMethod  # audit runtime-decisions: member_call_columns
 from core.member_abi import MemberCall, MemberMatrix, MEMBER_F64, MEMBER_F32
 from core.member_abi import MEMBER_U8, MEMBER_I64  # lane thin3-core: THE RAGGED X's item dtypes
@@ -497,4 +498,144 @@ def member_call_ragged(estimator: String, item_dtype: Int, n: Int, keys: Int, ar
     _ = len(bad)
     call.x = MemberMatrix(dst, 1, total, item_dtype)
     call.y = MemberMatrix(Int(held_y.unsafe_ptr()), n, 1, MEMBER_I64)
+    return True
+
+
+# ---- THE LABEL SETS (lane core8, 2026-12-09; capi-root2 NOT DONE: MultiLabelBinarizer.fit / transform / fit_transform):
+# a method whose y is an iterable of label collections, one per sample (schema "python_ragged" {"y": {"counts": "X",
+# "values": "y"}}; the generator marks it SchemaMethod.ragged_x = RAGGED_LABEL_SETS), takes them as an ARRAY LIST:
+# the array block's entries named "y" (or a NULL keys list), one per sample, each a vector of that sample's labels
+# (float32 / float64 / int32 / int64 numbers, or TEXT: NUL-ended UTF-8 values back to back, its extent the label count;
+# every non-empty entry of one dtype). The core joins them ONCE into y (every label, sample after sample, m x 1 in that
+# dtype) and makes X each sample's label count (n x 1 float32), the C form the member reads (x_prep/prep_member.mojo
+# `_mlb_program`); was every adapter's flatten-and-count loop. The copy runs across the host's cores by blocks of
+# samples (a TEXT entry's byte length is found in the same parallel pass), so the join is the same for any worker count.
+
+#: SchemaMethod.ragged_x's word for a label-sets method (never a MEMBER_* dtype code; the ragged-X words are 3 and 4)
+comptime RAGGED_LABEL_SETS = 1 << 20
+
+
+def _label_item_bytes(dtype: Int) -> Int:
+    """Bytes of one label of `dtype` (0 for TEXT: variable, -1 for a dtype the label sets do not take)."""
+    if dtype == MEMBER_F32 or dtype == MEMBER_I32:
+        return 4
+    if dtype == MEMBER_F64 or dtype == MEMBER_I64:
+        return 8
+    if dtype == SCHEMA_DTYPE_TEXT:
+        return 0
+    return -1
+
+
+def member_call_label_sets(estimator: String, n: Int, keys: Int, arrays: Int, ranks: Int, shapes: Int, dtypes: Int,
+                           mut call: MemberCall, mut held_x: List[Float32], mut held_y: List[UInt8]) raises -> Bool:
+    """THE LABEL SETS (above): the `n` entries of the array block, one sample's labels each, joined into `held_y`
+    (call.y, m x 1 in the labels' dtype) with `held_x` each sample's label count (call.x, n x 1 float32). True when it
+    took the block. Refused in words: X or y also given, an entry not named "y", a label dtype other than float32 /
+    float64 / int32 / int64 / TEXT, entries of two dtypes, an entry of rank above 2 or a matrix of more than one row,
+    or described (strided / column-major: lend each sample's labels as a plain vector). The caller names `held_x` /
+    `held_y` again after the member call (AGENTS.md part 6: they back call.x / call.y). Once per such call."""
+    if n <= 0:
+        return False
+    if call.x.given() or call.y.given():
+        raise Error("TypeError: " + estimator + ": y is given as its samples' label sets (an array list): give no X "
+            + "and no y beside it")
+    var key_words = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=keys)
+    var data_words = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=arrays)
+    var rank_words = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=ranks)
+    var shape_words = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=shapes)
+    var dtype_words = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=dtypes)
+    held_x = List[Float32](length=n, fill=Float32(0))
+    var counts = List[Int](length=n, fill=0)
+    var sources = List[Int](length=n, fill=0)
+    var dtype = -1
+    var labels = 0
+    for i in range(n):  # native data loop (the samples: one check each, no label touched)
+        if keys != 0:
+            # the entry's name must be "y" (two bytes read, no text built)
+            var name = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=key_words[i])
+            if key_words[i] == 0 or name[0] != UInt8(121) or name[1] != 0:
+                raise Error("TypeError: " + estimator + ": the array list of y takes entries named y only (entry "
+                    + String(i) + ")")
+        var word = Int(dtype_words[i]) if dtypes != 0 else -1
+        var rank = Int(rank_words[i]) if ranks != 0 else 0
+        var length = 0
+        if rank >= 1 and shapes != 0 and shape_words[i] != 0:
+            var shape = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=shape_words[i])
+            if rank == 1:
+                length = Int(shape[0])
+            elif rank == 2 and Int(shape[0]) == 1:
+                length = Int(shape[1])
+            else:
+                raise Error("ValueError: " + estimator + ": sample " + String(i) + "'s labels have rank "
+                    + String(rank) + " (one vector of labels per sample)")
+        elif rank != 0 or data_words[i] != 0:
+            raise Error("ValueError: " + estimator + ": sample " + String(i) + "'s labels have no shape")
+        if length < 0 or (length > 0 and data_words[i] == 0):
+            raise Error("ValueError: " + estimator + ": sample " + String(i) + "'s labels are " + String(length)
+                + " values with no data")
+        if length > 0:
+            if (word >> 8) != 0 or _label_item_bytes(word & 255) < 0:
+                raise Error("TypeError: " + estimator + ": sample " + String(i) + "'s labels are dtype word "
+                    + String(word) + "; labels are one plain vector of numbers (float32, float64, int32, int64) or "
+                    + "of texts")
+            if dtype < 0:
+                dtype = word & 255
+            elif (word & 255) != dtype:
+                raise Error("TypeError: " + estimator + ": sample " + String(i) + "'s labels are of another dtype than "
+                    + "the earlier samples' (dtype word " + String(word & 255) + ", not " + String(dtype) + ")")
+        counts[i] = length
+        sources[i] = data_words[i]
+        held_x[i] = Float32(length)
+        labels += length
+    if dtype < 0:
+        dtype = MEMBER_F64  # every sample has no label: an empty y of numbers
+    var item = _label_item_bytes(dtype)
+    var units = (n + _RAGGED_CHUNK - 1) // _RAGGED_CHUNK
+    var at_counts = Int(counts.unsafe_ptr())
+    var at_sources = Int(sources.unsafe_ptr())
+    # each sample's byte length (a TEXT sample's found by walking its NULs, in the parallel pass below)
+    var sizes = List[Int](length=n, fill=0)
+    var at_sizes = Int(sizes.unsafe_ptr())
+
+    def measure(unit: Int) {imm at_counts, imm at_sources, imm at_sizes, imm item, imm n}:
+        var c = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=at_counts)
+        var src = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=at_sources)
+        var size = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=at_sizes)
+        for i in range(unit * _RAGGED_CHUNK, min(n, (unit + 1) * _RAGGED_CHUNK)):  # native data loop (this block)
+            if item > 0 or c[i] == 0:
+                size[i] = c[i] * item
+                continue
+            var bytes = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=src[i])
+            var at = 0
+            for _ in range(c[i]):  # native data loop (one sample's texts: each to its NUL)
+                while bytes[at] != 0:
+                    at += 1
+                at += 1
+            size[i] = at
+
+    host_parallelize(measure, units, labels * 8)
+    var starts = List[Int](length=n + 1, fill=0)
+    for i in range(n):  # native data loop (one prefix-sum step per sample)
+        starts[i + 1] = starts[i] + sizes[i]
+    var total = starts[n]
+    held_y = List[UInt8](unsafe_uninit_length=max(total, 8))
+    var dst = Int(held_y.unsafe_ptr())
+    var at_starts = Int(starts.unsafe_ptr())
+
+    def join_task(unit: Int) {imm dst, imm at_starts, imm at_sources, imm n}:
+        var s = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=at_starts)
+        var src = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=at_sources)
+        for i in range(unit * _RAGGED_CHUNK, min(n, (unit + 1) * _RAGGED_CHUNK)):  # native data loop (this block)
+            var k = s[i + 1] - s[i]
+            if k > 0:
+                unsafe_memcpy(dest=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=dst + s[i]),
+                              src=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=src[i]), count=k)
+
+    host_parallelize(join_task, units, total)
+    _ = len(counts)  # read through their addresses by the tasks above
+    _ = len(sources)
+    _ = len(sizes)
+    _ = len(starts)
+    call.x = MemberMatrix(Int(held_x.unsafe_ptr()), n, 1, MEMBER_F32)
+    call.y = MemberMatrix(dst, labels, 1, dtype)
     return True

@@ -262,6 +262,14 @@ from core.member_abi import MEMBER_X_FP_WORDS  # lane doors-data D5
 from capi.capi_abi import CAPI_ARRAY_INOUT  # audit doors-data F: a writable X of a call (copy=False's write-back)
 from core.member_labels import MEMBER_CLASSES_GIVEN
 from core.member_families import MEMBER_FAMILY_LM_CAUSAL, MEMBER_FAMILY_NN_BLOCK
+from core.member_families import MEMBER_FAMILY_NN_SEQUENTIAL  # lane core8: Sequential.check (nn-gaps)
+# lane core8 (core-audit FOR capi-root2 5): the thin7 / capi-root2 sections' imports, moved here from mid-file
+from core.member_schema_run import schema_attribute_assign  # lane thin7-core (item 2)
+from core.member_schema_run import schema_attribute_item_shape  # lane thin7-core (item 1 (d), shapes_from)
+from core.function_route_rows import function_rows_route as _check_route_of
+from core.entry_table import entry_ref_call as _check_entry_call
+from core.member_result import member_result_text_value as _thin7_text_value
+from core.member_state_table import member_state_find_held  # lane core8 (mojo-audit FOR capi-root2 3)
 # lane old-python-core r2 F8: THE TABLE X (MOJOLEARN_X_TABLE), admitted once at this boundary; read by the Gbdt member
 from core.admission_table import (
     table_admit, table_family_refusal, table_block_refusal, table_reorder, TABLE_X, TABLE_INFO_WORDS, table_call_in,
@@ -322,6 +330,7 @@ from core.member_call_forms import member_call_exog  # lane runtime-decisions (w
 from core.member_call_forms import member_call_columns  # audit runtime-decisions (was `_columns` / `_structured_y`)
 from core.member_call_forms import member_call_ragged  # lane thin3-core (row 31; was every adapter's ragged join)
 from core.member_call_forms import member_call_ragged_empty  # lane thin5-core (D4): the empty item list
+from core.member_call_forms import member_call_label_sets, RAGGED_LABEL_SETS  # lane core8: MultiLabelBinarizer's y
 
 #: the reserved keyword of the caller's column names (lane core-admission W-ADM8, NOT_IN_CORE row 32; no schema param)
 comptime _FEATURE_NAMES_KEYWORD = "feature_names_in"
@@ -1028,6 +1037,24 @@ def mojolearn_member_free(family: Int, state: Int) abi("C") -> Int:
         return _refused(String(error))
 
 
+@export
+def mojolearn_member_held(state: Int, held: Int) abi("C") -> Int:
+    """*held = 1 when `state` is a live table state or one whose free was deferred because another state holds it
+    (core/member_state_table.mojo `member_state_find_held`), 0 when its last holder's free has run (or it never was a
+    state). No lock beyond the table's own; no forward (the state table is the one process-wide table both libraries
+    read). Lane core8 (mojo-audit FOR capi-root2 3: the Mojo API's parked-pin sweep read the table itself). Once per
+    question; never in a loop of the product."""
+    if held == 0:
+        return _arguments("mojolearn_member_held: held must not be NULL")
+    var live = 1
+    try:
+        _ = member_state_find_held(state)
+    except:
+        live = 0
+    _put(held, live)
+    return CAPI_OK
+
+
 def _free(family: Int, state: Int) raises:
     """THE ONE FREE of a live handle (mojolearn_member_free; a refusal part-way through mojolearn_estimator_result).
     Lane CORE-VERIFY: the body moved, unchanged, to core/member_state_ops.mojo `member_state_free` (the core verify
@@ -1522,6 +1549,35 @@ def _method_order(record: MemberSchemaRecord, operation: Int, query: Int) raises
 comptime _Y_READ_BITS = 2 | 4 | 16 | 2048 | 8192 | 32768
 
 
+def _result_in_output_order(entry: MemberStatePtr, op: Int, method_query: Int, mut kept: List[ResultArray]):
+    """THE RESULT IN THE MANIFEST'S OUTPUT ORDER (lane core8; thin6-g2b J6: Julia `_shape_result`'s sort, MATLAB
+    result_value's reorder): a method call's RESULT fields are moved, stably, so each output the schema lists comes in
+    the method's outputs order (an output's own field, then its split / dotted fields "<name>.<...>" in their order);
+    every other field (form fields, notices, a member's extra field) follows in the order it was kept. Moves only, no
+    copy of a field's bytes. A state not made by name or a method not found keeps the order as kept. Once per call that
+    keeps a RESULT of two or more fields; a few names over a few fields."""
+    if not entry[].record.named():
+        return
+    var m = -1
+    try:
+        m = _method_index(entry[].record, op, method_query)
+    except:
+        return
+    if m < 0:
+        return
+    ref names = schema_estimator_ref(entry[].record.index)[].methods[m].out_names
+    var placed = 0
+    for i in range(len(names)):  # small-loop(the method's outputs)
+        var dotted = names[i] + "."
+        for j in range(placed, len(kept)):  # small-loop(the RESULT's fields)
+            if kept[j].name == names[i] or kept[j].name.startswith(dotted):
+                var k = j
+                while k > placed:  # small-loop(one field moved forward past the unplaced ones, their order kept)
+                    kept.swap_elements(k - 1, k)
+                    k -= 1
+                placed += 1
+
+
 def _y_unread(record: MemberSchemaRecord, operation: Int, query: Int) -> Bool:
     """Lane capi-root2 (thin6-g2b J1): whether the state's method of `operation` / `query` reads NO y (scikit-learn's
     `fit(X, y=None)` of an unsupervised estimator, `transform(X)`): a y given to it is ignored, as Python ignores it, so
@@ -1711,6 +1767,16 @@ def _feature_names_x(entry: MemberStatePtr, mut call: MemberCall, names: List[St
         # lane capi-root2 (thin7-core FOR 6, g2 #2): inverse_transform's X is in the OUTPUT space, not the fitted
         # features (scikit-learn validates no feature names there): its names are not matched. One compare
         return
+    if entry[].record.named():
+        # lane core8 (capi-root2 NOT DONE): a method whose X is not in the fitted feature space (Cholesky's solve: its
+        # right-hand sides B; schema "x_not_features") matches no names. One method scan, only for a call given names
+        var xm = -1
+        try:
+            xm = _method_index(entry[].record, op, method_query)
+        except:
+            xm = -1  # (no such method: the names are matched as before; the call's own refusal stands)
+        if xm >= 0 and schema_estimator_ref(entry[].record.index)[].methods[xm].x_not_features:
+            return
     var method = _method_name_of(entry, op, method_query)
     var order = feature_names_order(entry[].record.feature_names, names, entry[].record.name, method,
                                     entry[].record.feature_names_mode)
@@ -1801,13 +1867,14 @@ def _call_named_body(family: Int, state: Int, var op: Int, x: Int, rows: Int, co
     if (op != MEMBER_OP_PREDICT and op != MEMBER_OP_PREDICT_PROBA and op != MEMBER_OP_DECISION
             and op != MEMBER_OP_SCORE and op != MEMBER_OP_TRANSFORM and op != MEMBER_OP_INVERSE_TRANSFORM
             and op != MEMBER_OP_PREDICT_STD and op != MEMBER_OP_SCORE_SAMPLES and op != MEMBER_OP_FIT
-            and op != SCHEMA_OP_NAMES):
+            and op != SCHEMA_OP_NAMES and op != MEMBER_OP_PARTIAL_FIT):
         # lane SFIX-CORE (sfix-misc 1): NAMES (get_feature_names_out, decision (a)) is answered by the core's door
         # (core/member_host_door.mojo `member_host_call`); this check refused it, so no adapter reached it
         return _arguments("mojolearn_member_call_named: operation " + String(op)
             + " is not PREDICT, PREDICT_PROBA, DECISION, SCORE, TRANSFORM, INVERSE_TRANSFORM, PREDICT_STD,"
             + " SCORE_SAMPLES, FIT (FIT only for a fit method whose outputs are a RESULT; any other fit, with its"
-            + " keywords, is mojolearn_member_fit) or NAMES (64: get_feature_names_out, its names in a RESULT)")
+            + " keywords, is mojolearn_member_fit), PARTIAL_FIT (a step with keywords, ESTIMATOR values through"
+            + " handles) or NAMES (64: get_feature_names_out, its names in a RESULT)")
     if op == MEMBER_OP_FIT and result == 0 and n_arrays == 0 and not (n_dst > 0 and (flags & CAPI_QUERY_MASK) > 0) and not (
             n_keywords > 0 and (flags & CAPI_QUERY_MASK) == 0):
         # (lane capi-root2, thin6-g3 T4: a plain fit with KEYWORDS, ESTIMATOR values among them through `handles`, is
@@ -1853,6 +1920,11 @@ def _call_named_body(family: Int, state: Int, var op: Int, x: Int, rows: Int, co
     if flags < 0 or steps > CAPI_X_STEPS_MAX:
         return _arguments("mojolearn_member_call_named: flags is a method's query + 1 (0 none, at most "
             + String(CAPI_QUERY_MASK) + ") plus MOJOLEARN_X_STEPS(t) for X of rank 3, got " + String(flags))
+    if op == MEMBER_OP_PARTIAL_FIT and (query != 0 or n_dst != 0 or n_arrays != 0):
+        # lane core8 (mojo-audit FOR capi-root2 1): a PARTIAL_FIT here is the plain step with its keywords (ESTIMATOR
+        # / TREE / BYTES values through handles), as mojolearn_member_fit's step; one compare for every other call
+        return _arguments("mojolearn_member_call_named: a PARTIAL_FIT through this call is one step with keywords: "
+            + "flags carry no query, no dst and no array block")
     try:
         var entry = _entry(family, state)
         if column_forward_owned(entry[].library):
@@ -1868,7 +1940,14 @@ def _call_named_body(family: Int, state: Int, var op: Int, x: Int, rows: Int, co
             # lane thin7-core item 3 (wired by lane capi-root2): CausalLM.check is the core check of this state
             # (`_causal_check_call`, the check function's route row). One compare for every other state
             return _causal_check_call(state, n_keywords, keywords, kinds, numbers, integers, texts, tuples, handles,
-                                      n_arrays, array_keys, arrays, ranks, shapes, array_dtypes, result)
+                                      n_arrays, array_keys, arrays, ranks, shapes, array_dtypes, result,
+                                      String("CausalLM"), 2)
+        if family == MEMBER_FAMILY_NN_SEQUENTIAL and op == MEMBER_OP_TRANSFORM and query == SEQUENTIAL_CHECK_QUERY + 1:
+            # lane core8 (nn-gaps FOR orchestrator 1): Sequential.check(X, *, method=None) is the core check of this
+            # state, the same body as CausalLM.check (X of rank 1 .. 8). One compare for every other state
+            return _causal_check_call(state, n_keywords, keywords, kinds, numbers, integers, texts, tuples, handles,
+                                      n_arrays, array_keys, arrays, ranks, shapes, array_dtypes, result,
+                                      String("Sequential"), 8)
         var method_query =(query if op == MEMBER_OP_FIT else (query - 1 if query > 0 else -1))
         # interface version 14 (lane wire5-core; core-state W-CS2, core-params W7, core-admission W-ADM7): a method with
         # a CALL FORM the core decides (a settings param, block keywords, lifted param groups, an input alias, a
@@ -1943,7 +2022,7 @@ def _call_named_body(family: Int, state: Int, var op: Int, x: Int, rows: Int, co
         # lane wire6 (the per-call notice channel): a non-fit call's two feature-name warnings (two length tests for a
         # call and a state without names)
         var noticed = False
-        if op != MEMBER_OP_FIT:
+        if op != MEMBER_OP_FIT and op != MEMBER_OP_PARTIAL_FIT:
             noticed = _call_notices(entry, x != 0, feature_names, names_mode, op, method_query, notices_word)
         if forms:
             ref fmm = schema_estimator_ref(entry[].record.index)[].methods[fm]
@@ -1972,7 +2051,7 @@ def _call_named_body(family: Int, state: Int, var op: Int, x: Int, rows: Int, co
         var x_form = _x_vector(entry, op, method_query, x, x_dtype & ~CAPI_ARRAY_INOUT)
         _strided_in(call, entry[].record.mask, family, strided, x_form)
         var names_held = List[UInt64]()
-        if len(feature_names) > 0 and op != MEMBER_OP_FIT:
+        if len(feature_names) > 0 and op != MEMBER_OP_FIT and op != MEMBER_OP_PARTIAL_FIT:
             _feature_names_x(entry, call, feature_names, op, method_query, names_held)  # row 32: X by name
         if forms:
             ref fma = schema_estimator_ref(entry[].record.index)[].methods[fm]
@@ -2004,7 +2083,24 @@ def _call_named_body(family: Int, state: Int, var op: Int, x: Int, rows: Int, co
         var fit_views = List[MemberMatrix]()
         var declares = n_arrays > 0 and len(entry[].record.array_ops) > 0 and entry[].record.takes_arrays(
             op, method_query)
-        if declares:
+        # lane core8 (capi-root2 NOT DONE: MultiLabelBinarizer): a LABEL SETS method's array list (one entry of labels
+        # per sample) joined by the core into y, X their counts (core/member_call_forms.mojo `member_call_label_sets`).
+        # One compare for a call without arrays; a method scan only for a call with an undeclared block of a named state
+        var label_x_held = List[Float32]()
+        var label_y_held = List[UInt8]()
+        var label_sets = False
+        if n_arrays > 0 and not declares and entry[].record.named():
+            var lm = -1
+            try:
+                lm = _method_index(entry[].record, op, method_query)
+            except:
+                lm = -1  # (no such method: the block's own refusal below stands)
+            if lm >= 0 and schema_estimator_ref(entry[].record.index)[].methods[lm].ragged_x == RAGGED_LABEL_SETS:
+                label_sets = member_call_label_sets(entry[].record.name, n_arrays, array_keys, arrays, ranks, shapes,
+                                                    array_dtypes, call, label_x_held, label_y_held)
+        if label_sets:
+            pass  # (the block is the samples' label sets: call.x / call.y hold them)
+        elif declares:
             ref am = schema_estimator_ref(entry[].record.index)[].methods[_method_index(entry[].record, op,
                                                                                          method_query)]
             # (lane capi-root2, item 6: the block is the core's, core/member_array_block.mojo)
@@ -2045,22 +2141,45 @@ def _call_named_body(family: Int, state: Int, var op: Int, x: Int, rows: Int, co
             call.dst_ranks = dst_ranks
             call.dst_shapes = dst_shapes
             call.dst_dtypes = dst_dtypes
+        if op == MEMBER_OP_PARTIAL_FIT:
+            # lane core8 (mojo-audit FOR capi-root2 1): ONE PARTIAL STEP with its keywords (handle-valued ones
+            # included), the step mojolearn_member_fit takes with MOJOLEARN_OP_PARTIAL_FIT (`member_state_fit`, no
+            # feature names kept after a step); y as held, routed by the core. A step of a fitted state warns about
+            # its feature names first, as that call does
+            if call.y.given():
+                call.classes = MEMBER_CLASSES_GIVEN
+            if entry[].record.fitted:
+                noticed = _call_notices(entry, call.x.given(), feature_names, names_mode, MEMBER_OP_PARTIAL_FIT, -1,
+                                        notices_word)
+            var x_made_p = len(exog_held) > 0 or len(x_cols_held) > 0
+            member_state_fit(entry, call, MEMBER_OP_PARTIAL_FIT,
+                             call.x.rows if x_made_p else _x_rows(call, x_dtype, rows),
+                             call.x.cols if x_made_p else _x_cols(call, x_dtype, cols), named.keys, named.values)
+            _ = len(exog_held)  # read by the member through call.x / call.y during the step
+            _ = len(x_cols_held)
+            _ = len(y_cols_held)
+            _keep_label_source(entry, strided)
+            _ = len(strided.x)
+            _ = len(strided.y)
+            if notices_word != 0 and len(entry[].record.call_notice_texts) > 0:
+                noticed = True
+            return CAPI_NOTICED if noticed else CAPI_OK
         if op == MEMBER_OP_FIT and query == 0 and (n_arrays > 0 or n_keywords > 0) and not entry[].record.returns_result(
                 MEMBER_OP_FIT, 0):
             # a plain FIT given arrays: a C54 block (BatchFeed's batches) is in `call` above; any other block is the
             # fit's KEYWORD ARRAYS by name (core/member_fit_arrays.mojo, lane lack-a2's W9), refused there in Python's
             # words for a class that takes none. A classifier's y is its labels (MOJOLEARN_CLASSES_LABELS): the
             # generated adapters hand labels as given. What the fit changed is kept as mojolearn_member_fit keeps it
-            if not declares:
+            if not declares and not label_sets:
                 fit_views = _fit_arrays_views(n_arrays, array_keys, arrays, ranks, shapes, array_dtypes, fit_keys)
                 member_fit_arrays(entry[].record, fit_keys, fit_views, call, fit_held)
             if call.y.given():
                 # interface version 14 (lane core-labels-out W1, row 4): y as given, routed by the fit method's schema
                 # inputs in core (`member_state_fit`: labels, targets, as given), one mechanism for every fit
                 call.classes = MEMBER_CLASSES_GIVEN
-            # audit runtime-decisions: X made by the core from named values (the regressors, or X's columns) has the
-            # shape the core gave it, not the caller's NULL X's 0 x 0
-            var x_made = len(exog_held) > 0 or len(x_cols_held) > 0
+            # audit runtime-decisions: X made by the core from named values (the regressors, or X's columns, or the
+            # label sets' counts: lane core8) has the shape the core gave it, not the caller's NULL X's 0 x 0
+            var x_made = len(exog_held) > 0 or len(x_cols_held) > 0 or label_sets
             member_state_fit(entry, call, MEMBER_OP_FIT, call.x.rows if x_made else _x_rows(call, x_dtype, rows),
                              call.x.cols if x_made else _x_cols(call, x_dtype, cols), named.keys, named.values)
             _ = len(exog_held)  # audit runtime-decisions: read by the member through call.x / call.y during the fit
@@ -2078,6 +2197,8 @@ def _call_named_body(family: Int, state: Int, var op: Int, x: Int, rows: Int, co
             _ = len(fit_held.eval_y)
             _ = len(fit_held.pairs_weight)
             _ = len(block.ptrs)
+            _ = len(label_x_held)  # lane core8: the label sets' counts and labels, read through call.x / call.y
+            _ = len(label_y_held)
             return CAPI_OK
         if op == MEMBER_OP_FIT and query > 0 and n_dst > 0 and not admit and not entry[].record.returns_result(
                 MEMBER_OP_FIT, query):
@@ -2094,7 +2215,7 @@ def _call_named_body(family: Int, state: Int, var op: Int, x: Int, rows: Int, co
                 call.dst_dtypes = dst_dtypes
             if call.y.given():
                 call.classes = MEMBER_CLASSES_GIVEN  # interface version 14 (core-labels-out W1): routed by the core
-            var x_made = len(exog_held) > 0 or len(x_cols_held) > 0  # audit runtime-decisions (as the fit above)
+            var x_made = len(exog_held) > 0 or len(x_cols_held) > 0 or label_sets  # (as the fit above)
             member_state_fit(entry, call, MEMBER_OP_FIT, call.x.rows if x_made else _x_rows(call, x_dtype, rows),
                              call.x.cols if x_made else _x_cols(call, x_dtype, cols), named.keys, named.values)
             _ = len(exog_held)  # audit runtime-decisions: read by the member through call.x / call.y during the fit
@@ -2105,6 +2226,8 @@ def _call_named_body(family: Int, state: Int, var op: Int, x: Int, rows: Int, co
             _ = len(strided.x)
             _ = len(strided.y)
             _ = len(block.ptrs)
+            _ = len(label_x_held)  # lane core8 (as above)
+            _ = len(label_y_held)
             return CAPI_OK
         if op == MEMBER_OP_FIT:
             # ABI 10 (audit-p3-m-trees SHARED NEED 2): a FIT method whose outputs are a RESULT (RandomTreesEmbedding's
@@ -2181,6 +2304,8 @@ def _call_named_body(family: Int, state: Int, var op: Int, x: Int, rows: Int, co
                 member_host_call(plan, entry[].record, op, call, named.keys, named.values, second, kept, x_inout)
         _ = len(block.ptrs)  # the block's own words (a cast, a reordered list) are read through call's words
         _ = len(block.held)
+        _ = len(label_x_held)  # lane core8: the label sets, read through call.x / call.y by the member call above
+        _ = len(label_y_held)
         _ = len(strided.x)  # interface version 14: the strided copies and the reordered X, read through call's views
         _ = len(strided.y)
         _ = len(strided.weights)
@@ -2211,6 +2336,8 @@ def _call_named_body(family: Int, state: Int, var op: Int, x: Int, rows: Int, co
             # lane thin4-core (D1 a): the answer in X's terms (a scalar for one value of a vector X, X's shape for an
             # elementwise x_lead_rows / x_any_rank answer); one compare for every other RESULT call
             _x_answer_result(kept, x, x_form)
+        if result != 0 and len(kept) > 1:
+            _result_in_output_order(entry, op, method_query, kept)  # lane core8 (g2b J6)
         # the method's data-sized outputs, copied once by the core into the one result store (spec 9.1 D9)
         var handle = result_mint(-1, kept^)
         if result != 0:
@@ -3467,6 +3594,16 @@ def _c_named_into(n: Int, keys: Int, kinds: Int, numbers: Int, integers: Int, te
             for k in range(t_n):  # small-loop(the nodes of one caller's nested value, once per call)
                 node_doubles.append(d_src[k])
                 var node_kind = Int(node_words[2 * k]) & 255
+                if (Int(node_words[2 * k]) & CAPI_VALUE_UNTYPED) != 0:
+                    # lane core8 (thin6-g2 FOR 4, open decision 3): a FLOAT leaf of a language with no int literal (R,
+                    # MATLAB) marked MOJOLEARN_VALUE_UNTYPED: the mark goes into the node's second word (unread for a
+                    # FLOAT) and the leaf is read by the nested parameter's value type where it meets it
+                    # (core/member_param_tree.mojo `tree_node_value` -> core/member_untyped.mojo). One bit test a node
+                    if node_kind != SCHEMA_VALUE_FLOAT:
+                        return _Named.refused(what + ": " + named[i] + ": node " + String(k) + " of the TREE carries "
+                            + "MOJOLEARN_VALUE_UNTYPED on a kind other than FLOAT")
+                    node_words[2 * k] = node_words[2 * k] & ~Int64(CAPI_VALUE_UNTYPED)
+                    node_words[2 * k + 1] = UNTYPED_MARK
                 var stated = Int(node_words[2 * k + 1]) if (
                     node_kind == SCHEMA_VALUE_TEXT or node_kind == TREE_BYTES) else 0
                 # (lane thin3-core, thin3-g3 NEEDS FROM CORE 1: a BYTES leaf with its length is read as a TEXT one, its
@@ -5481,6 +5618,10 @@ def _wire_kind(value: SchemaValue) -> Int:
     wire encoding (decision (r) leaves it here: words of this API, not core logic). Three tests."""
     if value.kind == SCHEMA_VALUE_DATETIMES:
         return CAPI_VALUE_DATETIMES
+    if value.kind == CAPI_VALUE_TREE:
+        # lane core8 (g2 #6): a nested value (a param_grid, param groups) answers TREE, read whole by
+        # mojolearn_estimator_get_param_tree (its node words were read as INTEGERS here)
+        return CAPI_VALUE_TREE
     if len(value.exact) > 0:
         return CAPI_VALUE_INTEGERS
     if value.kind == SCHEMA_VALUE_TEXT and len(value.texts) > 0:
@@ -6112,6 +6253,34 @@ def mojolearn_function_outputs(function: Int, n: Int, keys: Int, kinds: Int, num
         return _refused(String(error))
 
 
+#: the RESULT form field naming which visible outputs exist for the call's values (lane core8)
+comptime _PRESENT_FIELD = "@present"
+
+
+def _function_present(function: Int, handle: Int, var present: List[UInt8]) raises -> Int:
+    """THE PRESENCE FIELD of a function call that asked a RESULT (lane core8; mojo-audit FOR capi-root2 2): when some
+    visible output does not exist for the call's values, the uint8 rank-1 form field "@present" (one byte per visible
+    output in mojolearn_function_output's order, 1 exists / 0 absent) is added to the call's RESULT, minted for it when
+    the call kept none. A call whose outputs all exist adds nothing. The RESULT handle the caller receives. Once per
+    call; one scan of a few bytes."""
+    var n = len(function_plan_at(function)[].visible)
+    var absent = False
+    for k in range(min(n, len(present))):  # small-loop(the function's visible outputs)
+        absent = absent or present[k] == 0
+    if not absent:
+        return handle
+    present.resize(n, UInt8(1))
+    var field = ResultArray(String(_PRESENT_FIELD), MEMBER_U8, 1, n, 0, present^)
+    if handle == 0:
+        var fields = List[ResultArray]()
+        fields.append(field^)
+        return result_mint(function, fields^)
+    var held = result_at(handle)
+    held[].arrays.append(field^)
+    held[].reindex()
+    return handle
+
+
 @export
 def mojolearn_function_call(function: Int, n: Int, keys: Int, kinds: Int, numbers: Int, integers: Int, texts: Int,
                             tuples: Int, handles: Int, n_arrays: Int, array_keys: Int, arrays: Int, ranks: Int,
@@ -6147,10 +6316,18 @@ def mojolearn_function_call(function: Int, n: Int, keys: Int, kinds: Int, number
         try:
             var given = _c_views(n_arrays, array_keys, arrays, ranks, shapes, dtypes, "mojolearn_function_call array")
             var outs = _c_views(n_dst, 0, dsts, dst_ranks, dst_shapes, dst_dtypes, "mojolearn_function_call dst")
+            # lane core8 (mojo-audit FOR capi-root2 2): a RESULT asked keeps which visible outputs exist ("@present"),
+            # so an absent scalar (NaN in `values`) is told from a real NaN. Only a call that asks a RESULT pays the
+            # few bytes (one per visible output)
+            var present = List[UInt8]()
+            if result != 0:
+                present = List[UInt8](length=max(len(function_plan_at(function)[].visible), 1), fill=UInt8(1))
             handle = function_run(function, named.keys, named.values, given.keys, given.views, outs.views, values,
-                                  n_values)
+                                  n_values, Int(present.unsafe_ptr()) if result != 0 else 0)
             if base != 0:
                 _function_add_base(function, outs.views, handle, base)
+            if result != 0:
+                handle = _function_present(function, handle, present^)
         except error:
             _free_made_all(named)  # (lane wiring-core) a refused call frees its folds splitter too (it leaked)
             raise error^
@@ -6473,9 +6650,8 @@ def mojolearn_result_digest(result: Int, name: Int, buf: Int, cap: Int, length: 
 
 # ---- lane thin7-core (wave 6, appended): entries the adapters' last decisions moved into the core
 
-
-from core.member_schema_run import schema_attribute_assign  # lane thin7-core (item 2)
-from core.process_lock import ProcessLockScope as _Thin7LockScope  # (aliased: the C root's own import is dev-cpu-audit's)
+# (lane core8: this section's imports are in the import block at the top; `_Thin7LockScope` was an alias of
+# ProcessLockScope, now named as itself)
 
 #: the forwarded-entry slot of mojolearn_estimator_set_attribute (core/column_forward.mojo COLUMN_FORWARD_SLOTS 64:
 #: the C root numbers its own from 0 upward; this lane's appended entries count down from the last slot)
@@ -6503,7 +6679,7 @@ def mojolearn_estimator_set_attribute(estimator: Int, state: Int, attribute: Int
         if column_forward_owned(entry[].library):  # a CPU state's (one compare), as every attribute entry
             return column_call7(_fwd(_FW_SET_ATTRIBUTE, "mojolearn_estimator_set_attribute"), estimator, state,
                                 attribute, src, rows, cols, dtype)
-        with _Thin7LockScope(entry[].process_lock, entry[].record.mask):
+        with ProcessLockScope(entry[].process_lock, entry[].record.mask):
             if (dtype & ADMIT_LAYOUT_STRIDED) != 0:
                 # a strided descriptor (any layout, any real dtype, as every array argument): admitted once by the core
                 # (core/admission_array.mojo), then assigned from its dense view; rows / cols come from the descriptor
@@ -6519,8 +6695,6 @@ def mojolearn_estimator_set_attribute(estimator: Int, state: Int, attribute: Int
     except error:
         return _refused(String(error))
 
-
-from core.member_schema_run import schema_attribute_item_shape  # lane thin7-core (item 1 (d), shapes_from)
 
 #: the forwarded-entry slot of mojolearn_estimator_attribute_item_shaped (counting down: see _FW_SET_ATTRIBUTE)
 comptime _FW_ATTRIBUTE_ITEM_SHAPED = 62
@@ -6562,7 +6736,7 @@ def mojolearn_estimator_attribute_item_shaped(estimator: Int, state: Int, attrib
             return _thin7_column_call12(_fwd(_FW_ATTRIBUTE_ITEM_SHAPED, "mojolearn_estimator_attribute_item_shaped"),
                                  estimator, state, attribute, item, dst, dst_bytes, dst_dtype, rows, cols, dtype, rank,
                                  extents)
-        with _Thin7LockScope(entry[].process_lock, entry[].record.mask):
+        with ProcessLockScope(entry[].process_lock, entry[].record.mask):
             var attr = schema_attribute_item(entry[].plan, entry[].record, entry[].state, e, which, item)
             var shape = schema_attribute_item_shape(entry[].plan, entry[].record, entry[].state, e, which, item, attr)
             _put(rows, attr.rows)
@@ -6600,7 +6774,7 @@ def mojolearn_estimator_get_param_shape(state: Int, key: Int, rank: Int, extents
         if column_forward_owned(entry[].library):  # a CPU state's (one compare), as get_param
             return column_call5(_fwd(_FW_GET_PARAM_SHAPE, "mojolearn_estimator_get_param_shape"), state, key, rank,
                                 extents, container)
-        with _Thin7LockScope(entry[].process_lock, entry[].record.mask):
+        with ProcessLockScope(entry[].process_lock, entry[].record.mask):
             var value = _param_value(entry, key)
             var n = lent_len(value)
             var out = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=extents)
@@ -6633,16 +6807,78 @@ def mojolearn_estimator_get_param_shape(state: Int, key: Int, rank: Int, extents
         return _refused(String(error))
 
 
+#: the forwarded-entry slot of mojolearn_estimator_get_param_tree (counting down: see _FW_SET_ATTRIBUTE; lane core8)
+comptime _FW_GET_PARAM_TREE = 60
+
+
+@export
+def mojolearn_estimator_get_param_tree(state: Int, key: Int, n_nodes: Int, words: Int, doubles: Int, texts_buf: Int,
+                                       texts_cap: Int, texts_length: Int) abi("C") -> Int:
+    """get_params()[key] OF A NESTED VALUE (lane core8, thin6-g2 FOR 6 / capi-root2 g2 #6: a param_grid, param groups,
+    any value given as a TREE), answered whole in the TREE form the caller sends one in (capi/mojolearn_core.h
+    MOJOLEARN_VALUE_TREE): *n_nodes its node count n; words[0 .. 2n) its node words, doubles[0 .. n) its numbers, the n
+    NUL-ended texts back to back into texts_buf, *texts_length their bytes (NULs counted). Every buffer may be NULL to
+    size first (n and the text bytes are written); a buffer given is filled whole (words holds 2n int64, doubles n,
+    texts_buf texts_cap bytes: a short one refused, nothing written into it). A value that is not a TREE refused in
+    words (read it with mojolearn_estimator_get_param). An untyped FLOAT leaf answers its resolved kind's word as sent.
+    Once per read."""
+    if state == 0 or key == 0 or n_nodes == 0 or texts_length == 0:
+        return _arguments("mojolearn_estimator_get_param_tree: state, key, n_nodes and texts_length must not be 0 / NULL")
+    try:
+        var entry = _entry_here(state, "mojolearn_estimator_get_param_tree")
+        if column_forward_owned(entry[].library):  # a CPU state's (one compare), as get_param
+            return column_call8(_fwd(_FW_GET_PARAM_TREE, "mojolearn_estimator_get_param_tree", entry[].library), state,
+                                key, n_nodes, words, doubles, texts_buf, texts_cap, texts_length)
+        with ProcessLockScope(entry[].process_lock, entry[].record.mask):
+            var value = _param_value(entry, key)
+            if value.kind != CAPI_VALUE_TREE:
+                raise Error("TypeError: mojolearn_estimator_get_param_tree: get_params()['" + _c_text(key)
+                    + "'] is not a nested value (kind " + String(_wire_kind(value))
+                    + "): read it with mojolearn_estimator_get_param")
+            var n = len(value.numbers)
+            var bytes = 0
+            for k in range(len(value.texts)):  # small-loop(the value's nodes, once per read)
+                bytes += value.texts[k].byte_length() + 1
+            _put(n_nodes, n)
+            _put(texts_length, bytes)
+            if texts_buf != 0 and texts_cap < bytes:
+                raise Error("ValueError: mojolearn_estimator_get_param_tree: texts_cap " + String(texts_cap)
+                    + " is short of the " + String(bytes) + " text bytes")
+            if words != 0:
+                var w = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=words)
+                for k in range(len(value.exact)):  # small-loop(the node words)
+                    w[k] = value.exact[k]
+                    if k % 2 == 1 and value.exact[k] == UNTYPED_MARK:
+                        w[k] = 0  # (the core's untyped mark is no word of the wire form)
+            if doubles != 0:
+                var d = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=doubles)
+                for k in range(n):  # small-loop(the node numbers)
+                    d[k] = value.numbers[k]
+            if texts_buf != 0:
+                var t = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=texts_buf)
+                var at = 0
+                for k in range(len(value.texts)):  # small-loop(the node texts)
+                    var src = value.texts[k].as_bytes()
+                    for b in range(len(src)):  # small-loop(one node's text)
+                        t[at + b] = src[b]
+                    at += len(src)
+                    t[at] = 0
+                    at += 1
+        return CAPI_OK
+    except error:
+        return _refused(String(error))
+
+
 # lane capi-root2 (item 2, layering rule a): the check body is reached through ITS ROUTE ROW (the function table
 # "mojolearn.check.v1", recipe/function_rows_misc_b.mojo, dispatched by core/function_route_rows.mojo as every
 # function's), never by importing recipe/ (a family module) into the C root. The request words are the check entry's
 # (recipe/check_entry.mojo THE REQUEST), restated here as numbers because that module is not imported.
-from core.function_route_rows import function_rows_route as _check_route_of
-from core.entry_table import entry_ref_call as _check_entry_call
-from core.member_result import member_result_text_value as _thin7_text_value
+# (lane core8: the three imports of this section are in the import block at the top)
 
 #: CausalLM's "check" method (core/schema/lm_causal.json query 15; transformer/causal_member.mojo LM_M_CHECK)
 comptime CAUSAL_CHECK_QUERY = 15
+#: Sequential's "check" method (core/schema/nn_sequential.json, op TRANSFORM query 127; lane nn-gaps item 2)
+comptime SEQUENTIAL_CHECK_QUERY = 127
 #: the check function's entry table and its request (recipe/check_entry.mojo CHECK_ABI, CHECK_OP_CHECK,
 #: CHECK_ADDRESSES, CHECK_INTS, CHECK_NONE) and the bound of its one output (core/schema/functions/check.json "bound")
 comptime _CHECK_TABLE = "mojolearn.check.v1"
@@ -6655,22 +6891,26 @@ comptime _CHECK_BOUND = 65536
 
 def _causal_check_call(state: Int, n_keywords: Int, keywords: Int, kinds: Int, numbers: Int, integers: Int,
                        texts: Int, tuples: Int, handles: Int, n_arrays: Int, array_keys: Int, arrays: Int, ranks: Int,
-                       shapes: Int, array_dtypes: Int, result: Int) -> Int:
+                       shapes: Int, array_dtypes: Int, result: Int, cls: String, rank_max: Int) -> Int:
     """CAUSALLM.CHECK (lane thin7-core, item 3; gaps-core FOR 4): `CausalLM.check(ids, *, method=None)` is the core
     check of THIS state (the old package's causal_lm.py `check`: mojolearn.check(self, ids, method=method)): its
     request laid out as recipe/check_model_entry.mojo lays it out over a loaded state (ids as X, the method text, the
     state's handle) and the ONE check body run (recipe/check_entry.mojo `check_state_text`); the answer is the method's
     "value" output, ONE JSON text in a RESULT. The C root is the one place that imports both the check and the member
     table without a module cycle (the host door is imported by the check). Called by `_call_named_body` for a
-    LM_CAUSAL state's query 15 only; once per check, never on another call."""
+    LM_CAUSAL state's query 15 (`cls` "CausalLM", ids of rank 1 or 2) and a NN_SEQUENTIAL state's query 127 (lane
+    core8, nn-gaps: `cls` "Sequential", X of rank 1 .. 8: rows its first extent, columns the product of the rest, the
+    check's X rank word min(rank, 2)); once per check, never on another call."""
+    var what = cls + ".check"
+    var x_name = String("ids") if rank_max == 2 else String("X")
     if result == 0:
-        return _arguments("CausalLM.check: its answer is a RESULT (result must not be NULL)")
+        return _arguments(what + ": its answer is a RESULT (result must not be NULL)")
     if n_arrays != 1 or arrays == 0 or ranks == 0 or shapes == 0 or array_dtypes == 0:
-        return _arguments("CausalLM.check: takes one array, ids (rank 1 or 2, int32 or int64), got "
+        return _arguments(what + ": takes one array, " + x_name + " (rank 1 .. " + String(rank_max) + "), got "
             + String(n_arrays) + " arrays")
     var order: List[String] = ["method"]
     var named = _c_named(n_keywords, keywords, kinds, numbers, integers, texts, tuples, handles, False, order,
-                         "CausalLM.check")
+                         what)
     if named.refusal.byte_length() > 0:
         return _named_refusal(named)
     try:
@@ -6678,17 +6918,21 @@ def _causal_check_call(state: Int, n_keywords: Int, keywords: Int, kinds: Int, n
         var given_method = False
         for i in range(len(named.keys)):  # small-loop(the call's keywords: method)
             if named.keys[i] != "method":
-                raise Error("TypeError: CausalLM.check() got an unexpected keyword argument '" + named.keys[i] + "'")
+                raise Error("TypeError: " + what + "() got an unexpected keyword argument '" + named.keys[i] + "'")
             if named.values[i].kind == SCHEMA_VALUE_TEXT:
                 method = named.values[i].text.copy()
                 given_method = True
             elif named.values[i].kind != SCHEMA_VALUE_NONE:
-                raise Error("TypeError: CausalLM.check: method must be a str or None")
+                raise Error("TypeError: " + what + ": method must be a str or None")
         var rank = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=ranks)[0])
         var extents = Int(MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=shapes)[0])
         var ext = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=extents)
-        if rank < 1 or rank > 2 or extents == 0:
-            raise Error("ValueError: CausalLM.check: ids is rank 1 or 2, got rank " + String(rank))
+        if rank < 1 or rank > rank_max or extents == 0:
+            raise Error("ValueError: " + what + ": " + x_name + " is rank 1 .. " + String(rank_max) + ", got rank "
+                + String(rank))
+        var x_cols = 1
+        for a in range(1, rank):  # small-loop(X's extents past the first: at most 7)
+            x_cols *= Int(ext[a])
         var route = _check_route_of(String(_CHECK_TABLE))  # the route row (once per check: a few compares)
         if not route.served:
             raise Error(route.refusal)
@@ -6700,9 +6944,9 @@ def _causal_check_call(state: Int, n_keywords: Int, keywords: Int, kinds: Int, n
         words_a[2] = Int(method.unsafe_ptr()) if given_method else 0
         words_q[0] = _CHECK_BOUND
         words_q[1] = Int(ext[0])
-        words_q[2] = Int(ext[1]) if rank == 2 else 1
+        words_q[2] = x_cols
         words_q[3] = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=array_dtypes)[0])
-        words_q[4] = rank
+        words_q[4] = min(rank, 2)
         words_q[5] = method.byte_length()
         words_q[7] = state
         words_q[9] = _CHECK_NONE

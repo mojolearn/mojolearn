@@ -4391,7 +4391,9 @@ def _made_record(index: Int, e: SchemaEstimator, keys: List[String], values: Lis
             # for every other state
             record.forms_ops.append(method.op)
             record.forms_queries.append(q)
-        if method.ragged_x != 0 and method.op != MEMBER_OP_FIT:
+        if method.ragged_x != 0 and method.ragged_x < 256 and method.op != MEMBER_OP_FIT:
+            # (lane core8: a ragged X's word is its items' MEMBER_* dtype code, below 256; a LABEL SETS method's word,
+            # core/member_call_forms.mojo RAGGED_LABEL_SETS, has no empty-list form: its empty y is the member's)
             # lane thin5-core (D4): a ragged method, so a call of it given no X and no array list is the EMPTY item
             # list (capi `_call_named_body`), with no method scan per call
             record.ragged_ops.append(method.op)

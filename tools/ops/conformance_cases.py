@@ -427,8 +427,18 @@ def _out_ref(case, ref, what, call):
                                                                ", ".join(sorted(names))), call)
 
 
-def _expect(case, items, outputs, call):
-    """A call's expectations, normalized: of, column, tolerance, rtol, abs and the given checks."""
+def _positions_of(items):
+    """The names among a method's outputs or an estimator's attributes that the manifest marks `"positions": true`
+    (values that index an array, presented in the state's index base). Lane core8 (mrun-g2): read from the manifest,
+    never written by a case author."""
+    return {i.get("name") for i in items or [] if isinstance(i, dict) and i.get("positions") is True}
+
+
+def _expect(case, items, outputs, call, positions=frozenset()):
+    """A call's expectations, normalized: of, column, tolerance, rtol, abs and the given checks; `"positions": true`
+    added to an expectation whose output the manifest marks as positions (`positions`: those names; an expectation of
+    "" when the call's one output is one), so a runner of a 1-based language compares its values + 1 (lane core8,
+    mrun-g2). The C runner ignores the key."""
     if not isinstance(items, list):
         case.fail("expect is a list", call)
     out = []
@@ -499,6 +509,9 @@ def _expect(case, items, outputs, call):
                 case.fail("an expectation's in_set is a list of numbers", call)
             n["in_set"] = x["in_set"]
             case.elements += len(x["in_set"])
+        if positions and (n["of"] in positions or (n["of"] == "" and len(positions) == 1 and outputs is not None
+                                                   and set(outputs) - {"value"} <= set(positions))):
+            n["positions"] = True
         out.append(n)
     return out
 
@@ -558,6 +571,7 @@ def _call(case, c, index, man):
     n = {"op": op, "on": "", "name": "", "construct": [], "values": [], "arrays": [], "as": "", "classes": 0,
          "expect": [], "refusal": refusal}
     outputs = None
+    positions = frozenset()  # lane core8 (mrun-g2): the outputs the manifest marks as positions
     if op in ("method", "attribute", "save", "clone", "set_params", "digest"):
         n["on"] = c.get("on", "$self")
         cls = _state(case, n["on"], index)
@@ -581,6 +595,7 @@ def _call(case, c, index, man):
             n["classes"] = CLASSES_LABELS
         if m is not None and m.get("outputs"):
             outputs = _names(m["outputs"]) | {"value"}
+            positions = _positions_of(m["outputs"])
     elif op == "attribute":
         name = c["attribute"]
         if not isinstance(name, str) or not name:
@@ -589,6 +604,7 @@ def _call(case, c, index, man):
             case.fail("%s has no attribute %s" % (cls, name), index)
         n["name"] = name
         outputs = {name}
+        positions = _positions_of(e.get("attributes")) & {name} if e is not None else frozenset()
     elif op == "save":
         if c["save"] is not True:
             case.fail("save is true", index)
@@ -626,7 +642,7 @@ def _call(case, c, index, man):
     if op != "method" and ("arrays" in c or "classes" in c or ("values" in c and op != "set_params")):
         case.fail("values / arrays / classes are a method call's", index)
     n["as"] = _as(case, c, index, required=op in ("load", "make", "clone"))
-    n["expect"] = _expect(case, c.get("expect", []), outputs, index)
+    n["expect"] = _expect(case, c.get("expect", []), outputs, index, positions)
     if n["expect"] and any(r["column"] == "any" for r in refusal):
         case.fail("a call refused on every column expects no outputs", index)
     if n["expect"] and op in ("load", "make", "clone", "set_params"):

@@ -901,6 +901,17 @@ struct MemberFitExtras(Copyable, Movable):
     # to every round's fit and the final fit as MEMBER_FIT_OPTIONS.
     var options: Int
     var option_count: Int
+    # Lane core8 (capi-root2 FOR ensemble owner: RFE.fit's keyword arrays): the group ids' and the pairs' dtype words
+    # as the caller gave them (MEMBER_I32 / _I64, never narrowed), and a held-out X given as a TABLE: its keyed
+    # columns' keys (`eval_text`, `eval_text_keyed` rows x eval_rows, int64) and info rows (`eval_text_info`,
+    # `eval_text_keyed` x `eval_text_info_cols` int64), handed to the member as `call.eval_x_text` / `_info` (the
+    # member encodes them, gbdt_member.mojo `_table_view_keys`); 0: not given.
+    var groups_dtype: Int
+    var pairs_dtype: Int
+    var eval_text: Int
+    var eval_text_keyed: Int
+    var eval_text_info: Int
+    var eval_text_info_cols: Int
 
     def __init__(out self):
         self.rows = 0
@@ -921,6 +932,12 @@ struct MemberFitExtras(Copyable, Movable):
         self.y_given_dtype = MEMBER_F64
         self.options = 0
         self.option_count = 0
+        self.groups_dtype = MEMBER_I32
+        self.pairs_dtype = MEMBER_I32
+        self.eval_text = 0
+        self.eval_text_keyed = 0
+        self.eval_text_info = 0
+        self.eval_text_info_cols = 0
 
     def given(self) -> Bool:
         return (self.weights != 0 or self.eval_rows > 0 or self.groups != 0 or self.pair_count > 0
@@ -1001,18 +1018,18 @@ def member_fit_extras_apply(extras: MemberFitExtras, mut call: MemberCall, colum
         # columns only).
         call.y_given = MemberMatrix(extras.y_given, call.y.rows, call.y.cols, extras.y_given_dtype)
     if extras.groups != 0:
-        call.groups = MemberMatrix(extras.groups, extras.rows, 1, MEMBER_I32)
+        call.groups = MemberMatrix(extras.groups, extras.rows, 1, extras.groups_dtype)
     if extras.permutation != 0:
         call.permutation = MemberMatrix(extras.permutation, extras.rows, 1, MEMBER_I64)
     if extras.pair_count > 0:
-        call.pairs = MemberMatrix(extras.pairs, extras.pair_count, 2, MEMBER_I32)
+        call.pairs = MemberMatrix(extras.pairs, extras.pair_count, 2, extras.pairs_dtype)
         if extras.pairs_weight != 0:
             call.pairs_weight = MemberMatrix(extras.pairs_weight, extras.pair_count, 1)
     if extras.eval_rows > 0:
         var width = extras.eval_cols
         var address = extras.eval_x
         if member_eval_columns(extras.eval_x, extras.eval_rows, extras.eval_cols, columns, count, wide, held):
-            if extras.eval_cat_keys != 0:
+            if extras.eval_cat_keys != 0 or extras.eval_text != 0:
                 raise Error("member ABI: a held-out set's categorical keys cover every column of the fit's X; "
                             + "a fit on " + String(count) + " of its " + String(extras.eval_cols)
                             + " columns cannot read them")
@@ -1023,6 +1040,11 @@ def member_fit_extras_apply(extras: MemberFitExtras, mut call: MemberCall, colum
         if extras.eval_cat_keys != 0:
             call.eval_cat_keys = MemberMatrix(extras.eval_cat_keys, extras.eval_cat_count, extras.eval_rows,
                                               MEMBER_I64)
+        if extras.eval_text != 0:
+            # lane core8: a held-out TABLE X's keys and info rows as the caller's fit gave them (the member encodes)
+            call.eval_x_text = MemberMatrix(extras.eval_text, extras.eval_text_keyed, extras.eval_rows, MEMBER_I64)
+            call.eval_x_text_info = MemberMatrix(extras.eval_text_info, extras.eval_text_keyed,
+                                                 extras.eval_text_info_cols, MEMBER_I64)
 
 
 def member_fit_extras_clear(mut call: MemberCall):
@@ -1035,6 +1057,8 @@ def member_fit_extras_clear(mut call: MemberCall):
     call.eval_x = MemberMatrix()
     call.eval_y = MemberMatrix()
     call.eval_cat_keys = MemberMatrix()
+    call.eval_x_text = MemberMatrix()
+    call.eval_x_text_info = MemberMatrix()
     call.permutation = MemberMatrix()
     call.y_given = MemberMatrix()
 

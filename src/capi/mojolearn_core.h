@@ -314,7 +314,8 @@ extern "C" {
  * TREE (the core writes the structure text itself: no adapter encoder); EXPLICIT FOLDS given as a TREE (a list of
  * (train, test) lists of INT nodes) are recognised by the core (no adapter detects or lays out folds words);
  * MOJOLEARN_VALUE_UNTYPED 1024 (a whole double of a language with no int literal: R, MATLAB; the core applies their
- * int-or-float rule by the parameter's value type); a construction's ARRAY may always carry MOJOLEARN_VALUE_LENT (the
+ * int-or-float rule by the parameter's value type; also or-ed into a TREE's FLOAT node kind word, read by the nested
+ * parameter that node becomes: a grid candidate, a param group's option); a construction's ARRAY may always carry MOJOLEARN_VALUE_LENT (the
  * core alone decides view or copy). Contract text: docs of each word below; the adapters' side in
  * tools/ops/adapter_templates/plan.py (THE CORE FORMS). */
 /* 14 (2026-12-07, lane wire5-core: THE MOVE LANES' LOGIC BEHIND THE C INTERFACE, ONE BUMP for every addition;
@@ -1336,6 +1337,11 @@ int64_t mojolearn_member_new(int64_t family, const double *params, int64_t n_par
 /* FREE: release the state. A handle that is 0 is nothing to free (returns 0). */
 int64_t mojolearn_member_free(int64_t family, int64_t state);
 
+/* HELD: *held = 1 when `state` is live, or freed by its caller while another state still holds it (its free
+ * deferred until the last holder goes); 0 once it is released (or it never was a state). Takes no state lock; any
+ * thread. */
+int64_t mojolearn_member_held(int64_t state, int64_t *held);
+
 /* The capability mask (MOJOLEARN_CAN_* bits) of the state's kind; state 0: the family's union. ABI 7: *devices
  * (bits 1 << MOJOLEARN_DEVICE_*) and *modes (bits 1 << MOJOLEARN_MODE_*) this library serves the family on (0 and 0
  * for a family it does not route; `modes` holds FAST on an identical library too, where its identical kernels
@@ -1725,7 +1731,8 @@ int64_t mojolearn_estimator_method_for(int64_t state, int64_t method, int64_t n,
 
 /* One operation over a fitted state with the method's KEYWORDS and SEVERAL OUTPUTS (the form of kneighbors,
  * predict(return_std=True), sample, a forecaster's predict(h)). op, x, y, weights, flags and value as
- * mojolearn_member_call (NEW, FREE, PARTIAL_FIT, OUTPUTS, EXPORT and IMPORT are refused here). ABI 10: op
+ * mojolearn_member_call (NEW, FREE, OUTPUTS, EXPORT and IMPORT are refused here; PARTIAL_FIT is one step with its
+ * keywords, ESTIMATOR / TREE / BYTES values through handles, with no query, no dst and no array block). ABI 10: op
  * MOJOLEARN_OP_FIT runs a FIT METHOD WHOSE OUTPUTS ARE A RESULT (RandomTreesEmbedding's fit_transform: its width is
  * known only after the fit): the flags' query field is the method's *fit_output (mojolearn_estimator_method), no dst,
  * result may NOT be NULL; every other fit is mojolearn_member_fit's, except a plain fit (query 0) given KEYWORDS
@@ -2092,7 +2099,10 @@ int64_t mojolearn_function_output_dtypes(int64_t function, int64_t n_arrays, con
  * *result receives the RESULT handle when an output is kept (0 otherwise; result NULL: nothing is kept). ABI 11: a call
  * that leaves WARNINGS keeps a RESULT for them even when every output went into a dst (its only fields then the
  * reserved "notices" / "notice_categories": core/function_call.mojo appends them before it decides to mint), so an
- * adapter reads mojolearn_result_notice from any nonzero *result. */
+ * adapter reads mojolearn_result_notice from any nonzero *result. A RESULT asked (result not NULL) carries the form
+ * field "@present" (uint8, one byte per visible output in mojolearn_function_output's order, 1 exists / 0 absent for
+ * these values; read by name, never enumerated) when any visible output is absent; a scalar absent keeps its place in
+ * `values` as NaN. A call whose outputs all exist has no such field. */
 int64_t mojolearn_function_call(int64_t function, int64_t n, const char *const *keys, const int64_t *kinds,
                                 const double *numbers, const int64_t *integers, const char *const *texts,
                                 const double *const *tuples, const int64_t *const *handles, int64_t n_arrays,
@@ -2263,6 +2273,15 @@ int64_t mojolearn_estimator_attribute_item_shaped(const char *estimator, int64_t
  * sequence value (the parameter's stated type), 0 otherwise. extents holds 2 int64; no pointer may be NULL. */
 int64_t mojolearn_estimator_get_param_shape(int64_t state, const char *key, int64_t *rank, int64_t *extents,
                                             int64_t *container);
+
+/* get_params()[key] OF A NESTED VALUE (a param_grid, param groups: anything given as MOJOLEARN_VALUE_TREE; its
+ * mojolearn_estimator_get_param kind is MOJOLEARN_VALUE_TREE), whole, in the TREE form a caller sends: *n_nodes n,
+ * words[0 .. 2n) the node words, doubles[0 .. n) the node numbers, the n NUL-ended texts back to back into texts_buf
+ * (*texts_length their bytes, NULs counted). words, doubles and texts_buf may be NULL to size first; a texts_buf
+ * shorter than the texts is refused and nothing is written into it. Any other value is refused in words. */
+int64_t mojolearn_estimator_get_param_tree(int64_t state, const char *key, int64_t *n_nodes, int64_t *words,
+                                           double *doubles, char *texts_buf, int64_t texts_cap,
+                                           int64_t *texts_length);
 
 #ifdef __cplusplus
 }
