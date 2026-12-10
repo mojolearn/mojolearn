@@ -1314,8 +1314,9 @@ static const char *ml_tree_walk(ml_tree *t, b_lean_obj_arg v, const char *key) {
         case V_BYTES: {
             /* lane adapters-thin (K5): bytes as MOJOLEARN_TREE_BYTES; several a LIST. Lane thin4-g3 (thin3-core NEEDS 1,
              * capi/mojolearn_core.h): the RAW bytes with word 2 = their count + 1 (a NUL among them kept: copied by
-             * length); the core writes the hex. (Deleted: this file's hex writer and its buffer per value.) */
-            if (!t->items) break;
+             * length); the core writes the hex. (Deleted: this file's hex writer and its buffer per value.) Lane
+             * last-g3: outside a digest too (was refused here); the core refuses a BYTES node where its reader takes
+             * none, in its words (capi/mojolearn_core.h, the TREE leaves). */
             lean_object *a = lean_ctor_get(v, 0);
             size_t m = lean_array_size(a);
             if (m != 1 && !ml_tree_node(t, MOJOLEARN_TREE_LIST, (int64_t)m, 0, 0.0, NULL, 0)) return ml_fail("out of memory");
@@ -1332,8 +1333,8 @@ static const char *ml_tree_walk(ml_tree *t, b_lean_obj_arg v, const char *key) {
         case V_FIELDS:
         case V_RECORD: {
             /* lane adapters-thin (K5): a result's fields as a DICT of text keys; a record as MOJOLEARN_TREE_RECORD (its
-             * class name; ENTRIES as a DICT's: every field) */
-            if (!t->items) break;
+             * class name; ENTRIES as a DICT's: every field). Lane last-g3: outside a digest too (was refused here); the
+             * core refuses a RECORD node where its reader takes none, in its words. */
             lean_object *fs = lean_ctor_get(v, tag == V_RECORD ? 1 : 0);
             size_t m = lean_array_size(fs);
             int ok = 1;
@@ -1372,16 +1373,50 @@ static const char *ml_tree_walk(ml_tree *t, b_lean_obj_arg v, const char *key) {
             if (why) return why;
             return ml_tree_node(t, MOJOLEARN_TREE_ARRAY, 0, pos, 0.0, NULL, 0) ? NULL : ml_fail("out of memory");
         }
-        default:
-            if (t->items) {  /* (any other value of a digest: its type's name, refused by the core in words) */
-                const char *what = tag == V_ESTIMATORS ? "Estimator" : "Value";
-                return ml_tree_node(t, MOJOLEARN_TREE_OTHER, 0, 0, 0.0, what, strlen(what)) ? NULL
-                                                                                           : ml_fail("out of memory");
+        case V_ESTIMATORS: {
+            if (t->items) {  /* (a digest: its type's name, refused by the core in words, as before) */
+                return ml_tree_node(t, MOJOLEARN_TREE_OTHER, 0, 0, 0.0, "Estimator", 9) ? NULL : ml_fail("out of memory");
             }
-            break;
+            /* lane last-g3: an estimator list inside a nested value (a param_grid's candidates, a step list in a
+             * dict) as Python holds it: a LIST of (name, estimator) TUPLEs ("drop" / "passthrough" their texts; a
+             * name past the items with a None), or of the estimators alone when no name is given; the core reads it as
+             * it reads Python's and refuses what its reader does not take, in its words (was refused here: "not passed
+             * from Lean") */
+            lean_object *names = lean_ctor_get(v, 0), *items = lean_ctor_get(v, 1);
+            size_t m = lean_array_size(items), nn = lean_array_size(names);
+            size_t nw = nn > m ? nn : m;
+            if (!ml_tree_node(t, MOJOLEARN_TREE_LIST, (int64_t)nw, 0, 0.0, NULL, 0)) return ml_fail("out of memory");
+            for (size_t j = 0; j < nw; j++) {  /* small-loop(the list's estimators) */
+                if (nn) {
+                    lean_object *s = j < nn ? lean_array_get_core(names, j) : NULL;
+                    if (!ml_tree_node(t, MOJOLEARN_TREE_TUPLE, 2, 0, 0.0, NULL, 0) ||
+                        !ml_tree_node(t, MOJOLEARN_VALUE_TEXT, 0, 0, 0.0, s ? lean_string_cstr(s) : "",
+                                      s ? lean_string_size(s) - 1 : 0)) {
+                        return ml_fail("out of memory");
+                    }
+                }
+                int ok;
+                if (j >= m) {
+                    ok = ml_tree_node(t, MOJOLEARN_VALUE_NONE, 0, 0, 0.0, NULL, 0);
+                } else {
+                    lean_object *it = lean_array_get_core(items, j);
+                    unsigned it_tag = lean_obj_tag(it);
+                    ok = it_tag == 0 ? ml_tree_node(t, MOJOLEARN_VALUE_ESTIMATOR, 0, ml_est_of(lean_ctor_get(it, 0))->state,
+                                                    0.0, NULL, 0)
+                         : it_tag == 1 ? ml_tree_node(t, MOJOLEARN_VALUE_TEXT, 0, 0, 0.0, "drop", 4)
+                                       : ml_tree_node(t, MOJOLEARN_VALUE_TEXT, 0, 0, 0.0, "passthrough", 11);
+                }
+                if (!ok) return ml_fail("out of memory");
+            }
+            return NULL;
+        }
+        default: {
+            /* any other value: its type's name as an OTHER leaf, refused by the core in its words where it is reached
+             * (lane last-g3: outside a digest too; was refused here) */
+            const char *what = "Value";
+            return ml_tree_node(t, MOJOLEARN_TREE_OTHER, 0, 0, 0.0, what, strlen(what)) ? NULL : ml_fail("out of memory");
+        }
     }
-    return ml_fail("%s: an estimator list, bytes, a record or a result inside a nested value is not passed from Lean "
-                   "(give it as a top-level value)", key);
 }
 
 /* The DICT encoding of a Value.map of scalar keys and values, or 0 when it is no such map (it then goes as a TREE).
