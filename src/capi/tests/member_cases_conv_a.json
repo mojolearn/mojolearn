@@ -196,6 +196,16 @@
         "refusal": {"text": "mojolearn AgglomerativeClustering: n_rows=46341 > 46340; linkage='ward' builds its tree from the dense n x n float32 dissimilarity matrix (8.0 GiB at this n), whose 32-bit index overflows past that (x_cluster/device_ops.mojo agglo_merge refuses it by name too). Fit at most 46340 rows (a sample of X), or use a clustering that keeps no n x n matrix (KMeans, MiniBatchKMeans, BisectingKMeans or HDBSCAN)"}}
      ]},
     {"name": "fam2d_hdbscan_bare_make", "fixture": "capi/tests/smoke_fam2d.h:598-603 (5962180d95) smoke_fam2d: HDBSCAN() with no parameters constructs (a served class, not a refusal) (version 2 make_only)",
-     "estimator": "HDBSCAN"}
+     "estimator": "HDBSCAN"},
+    {"name": "fam2e_cholesky_solve_residual", "fixture": "capi/tests/smoke_fam2e.h:382-401 (5962180d95) smoke_fam2e: Cholesky(jitter 0.0) fitted on A = [[4, 2, 0.4], [2, 5, 1], [0.4, 1, 3]] (3 x 3 SPD, float32); predict (solve) of b = [1, -2, 0.5] (3 x 1): the residual A x - b is within 1e-4 per row, i.e. linalg.matmul(A, x) (identical=False: this library's build, no identity claim) equals b within 1e-4 (the C summed the float32 terms in float64) (version 2 function linalg.matmul + reshape)",
+     "estimator": "Cholesky", "construct": [{"param": "jitter", "kind": "float", "value": 0.0}],
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 3, "cols": 3, "data": [4.0, 2.0, 0.4, 2.0, 5.0, 1.0, 0.4, 1.0, 3.0]}]},
+       {"method": "predict", "as": "$sol", "arrays": [{"key": "X", "dtype": "F32", "rows": 3, "cols": 1, "data": [1.0, -2.0, 0.5]}],
+        "expect": [{"count": 3}]},
+       {"function": "linalg.matmul", "values": [{"key": "identical", "kind": "bool", "integer": 0}],
+        "arrays": [{"key": "a", "dtype": "F32", "rows": 3, "cols": 3, "data": [4.0, 2.0, 0.4, 2.0, 5.0, 1.0, 0.4, 1.0, 3.0]}, {"key": "b", "ref": "$sol", "shape": [3, 1]}],
+        "expect": [{"of": "product", "values": [1.0, -2.0, 0.5], "tolerance": 1e-4}]}
+     ]}
   ]
 }

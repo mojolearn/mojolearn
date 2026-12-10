@@ -25,7 +25,8 @@
  *
  * Lane csmoke2-a (2026-12-09): DETERMINISM (two fits, one digest; a fast digest refused), n_features_in_, each class's
  * refusal, the known values and Cholesky's info_ / jitter_ / refusals moved to member_cases_csmoke_a.json (fam2e_*; C
- * recoverable at 830ccb6d3b). Here stay the walk (FORM W), the route / capability entries and Cholesky's residual.
+ * recoverable at 830ccb6d3b). Here stay the walk (FORM W) and the route / capability entries; Cholesky's residual
+ * moved to member_cases_conv_a.json (lane conv-a, 2026-12-09: linalg.matmul of A and the solve; C at 5962180d95).
  *
  * UMAP is run twice: init='random' (the start on the route's two x_decomp images) and init='multi_component' (no
  * image: core/manifold_member.mojo `_start` decides it by its code; audit lane afam2-e).
@@ -379,26 +380,17 @@ static void smoke_fam2e(void) {
         fam2e_run(&coder, tuples, integers, fx);
     }
 
-    /* Cholesky: A (3 x 3 SPD) = L L^T with jitter 0.0. WAITING (FORM NEEDED, arithmetic between an input and an
-     * output): solve(B) checked by its residual A X - B. The attribute walk stays (FORM W). info_, jitter_ (0, and the
-     * profile's ridge for jitter=None), the 2-row solve's refusal and jitter='x' are member cases fam2e_cholesky_* */
+    /* Cholesky: A (3 x 3 SPD) = L L^T with jitter 0.0. The attribute walk stays (FORM W). The solve's residual A X - B
+     * (member case fam2e_cholesky_solve_residual of member_cases_conv_a.json, lane conv-a: linalg.matmul), info_,
+     * jitter_ (0, and the profile's ridge for jitter=None), the 2-row solve's refusal and jitter='x' are member cases */
     {
         const float a[9] = {4.0f, 2.0f, 0.4f, 2.0f, 5.0f, 1.0f, 0.4f, 1.0f, 3.0f};
-        const float b[3] = {1.0f, -2.0f, 0.5f};
-        float sol[3] = {0, 0, 0};
         const char *k[1] = {"jitter"};
         int64_t kk[1] = {FAM2E_F};
         double nn[1] = {0.0};
         OK(mojolearn_estimator_new_named("Cholesky", 1, k, kk, nn, NULL, NULL, NULL, &family, &state));
         OK(mojolearn_member_fit(family, state, a, 3, 3, MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0, NULL, 0, MOJOLEARN_DTYPE_F32,
                                 0, 0, 0, NULL, 0, 0, 0, 0, NULL, NULL, NULL, NULL, NULL, NULL));
-        OK(mojolearn_member_call(family, state, MOJOLEARN_OP_PREDICT, b, 3, 1, MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0, NULL, 0, 0, sol, 3,
-                                 1, MOJOLEARN_DTYPE_F32, 0, NULL));
-        for (int i = 0; i < 3; i++) {
-            double r = -b[i];
-            for (int j = 0; j < 3; j++) r += (double)a[i * 3 + j] * sol[j];
-            CHECK(fabs(r) <= 1e-4, "Cholesky.solve residual row %d: %g", i, r);
-        }
         fam2e_attributes("Cholesky", state);
         OK(mojolearn_member_free(family, state));
     }
