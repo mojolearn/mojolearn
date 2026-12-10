@@ -578,6 +578,84 @@
        {"function": "optimize.solve_qp", "values": [{"key": "device", "kind": "str", "text": "tpu"}],
         "arrays": [{"key": "P", "dtype": "F64", "shape": [2, 2], "data": [4.0, 1.0, 1.0, 2.0]}, {"key": "q", "dtype": "F64", "shape": [2], "data": [1.0, 1.0]}],
         "refusal": {"any": true}}
+     ]},
+    {"name": "fn316_nca_explicit_cpu_matches_default", "fixture": "test_parity_pharmadev_c6.py:22-57 (archive) test_nca_explicit_device_matches_default on a CPU library: pharmadev.nca(c, t, subject=ids, dose=10.0) and the same with device='cpu' (the library's own column) give the same words for every one of the 24 _NCA_KEYS; t (0 1 2 4 8 12) x2, c (0 5 4 2.5 1 0.4) (0 3 3.5 2 0.8 0.3), ids 7 x6, 9 x6 (checks-fn 316; the scalar dose as a one-element array)",
+     "column": "cpu",
+     "calls": [
+       {"function": "pharmadev.nca", "as": "$a",
+        "arrays": [{"key": "conc", "dtype": "F32", "shape": [12], "data": [0, 5, 4, 2.5, 1, 0.4, 0, 3, 3.5, 2, 0.8, 0.3]}, {"key": "time", "dtype": "F32", "shape": [12], "data": [0, 1, 2, 4, 8, 12, 0, 1, 2, 4, 8, 12]}, {"key": "subject", "dtype": "I64", "shape": [12], "data": [7, 7, 7, 7, 7, 7, 9, 9, 9, 9, 9, 9]}, {"key": "dose", "dtype": "F32", "shape": [1], "data": [10.0]}]},
+       {"function": "pharmadev.nca", "values": [{"key": "device", "kind": "str", "text": "cpu"}],
+        "arrays": [{"key": "conc", "dtype": "F32", "shape": [12], "data": [0, 5, 4, 2.5, 1, 0.4, 0, 3, 3.5, 2, 0.8, 0.3]}, {"key": "time", "dtype": "F32", "shape": [12], "data": [0, 1, 2, 4, 8, 12, 0, 1, 2, 4, 8, 12]}, {"key": "subject", "dtype": "I64", "shape": [12], "data": [7, 7, 7, 7, 7, 7, 9, 9, 9, 9, 9, 9]}, {"key": "dose", "dtype": "F32", "shape": [1], "data": [10.0]}],
+        "expect": [{"of": "cmax", "same_as": "$a.cmax"}, {"of": "tmax", "same_as": "$a.tmax"}, {"of": "tlast", "same_as": "$a.tlast"}, {"of": "clast_obs", "same_as": "$a.clast_obs"}, {"of": "auclast", "same_as": "$a.auclast"}, {"of": "aumclast", "same_as": "$a.aumclast"}, {"of": "lambda_z", "same_as": "$a.lambda_z"}, {"of": "r_squared", "same_as": "$a.r_squared"}, {"of": "adj_r_squared", "same_as": "$a.adj_r_squared"}, {"of": "lambda_z_intercept", "same_as": "$a.lambda_z_intercept"}, {"of": "lambda_z_time_first", "same_as": "$a.lambda_z_time_first"}, {"of": "span_ratio", "same_as": "$a.span_ratio"}, {"of": "half_life", "same_as": "$a.half_life"}, {"of": "clast_pred", "same_as": "$a.clast_pred"}, {"of": "aucinf_obs", "same_as": "$a.aucinf_obs"}, {"of": "aucinf_pred", "same_as": "$a.aucinf_pred"}, {"of": "aucpext_obs", "same_as": "$a.aucpext_obs"}, {"of": "aucpext_pred", "same_as": "$a.aucpext_pred"}, {"of": "aumcinf_obs", "same_as": "$a.aumcinf_obs"}, {"of": "aumcinf_pred", "same_as": "$a.aumcinf_pred"}, {"of": "mrt_obs", "same_as": "$a.mrt_obs"}, {"of": "cl_obs", "same_as": "$a.cl_obs"}, {"of": "vz_obs", "same_as": "$a.vz_obs"}, {"of": "vss_obs", "same_as": "$a.vss_obs"}]}
+     ]},
+    {"name": "fn316_nca_explicit_gpu_matches_default", "fixture": "test_parity_pharmadev_c6.py:22-57 (archive) test_nca_explicit_device_matches_default on a GPU library: device='gpu' (the library's own column) gives the default's words for every _NCA_KEYS column (checks-fn 316)",
+     "column": "gpu",
+     "calls": [
+       {"function": "pharmadev.nca", "as": "$a",
+        "arrays": [{"key": "conc", "dtype": "F32", "shape": [12], "data": [0, 5, 4, 2.5, 1, 0.4, 0, 3, 3.5, 2, 0.8, 0.3]}, {"key": "time", "dtype": "F32", "shape": [12], "data": [0, 1, 2, 4, 8, 12, 0, 1, 2, 4, 8, 12]}, {"key": "subject", "dtype": "I64", "shape": [12], "data": [7, 7, 7, 7, 7, 7, 9, 9, 9, 9, 9, 9]}, {"key": "dose", "dtype": "F32", "shape": [1], "data": [10.0]}]},
+       {"function": "pharmadev.nca", "values": [{"key": "device", "kind": "str", "text": "gpu"}],
+        "arrays": [{"key": "conc", "dtype": "F32", "shape": [12], "data": [0, 5, 4, 2.5, 1, 0.4, 0, 3, 3.5, 2, 0.8, 0.3]}, {"key": "time", "dtype": "F32", "shape": [12], "data": [0, 1, 2, 4, 8, 12, 0, 1, 2, 4, 8, 12]}, {"key": "subject", "dtype": "I64", "shape": [12], "data": [7, 7, 7, 7, 7, 7, 9, 9, 9, 9, 9, 9]}, {"key": "dose", "dtype": "F32", "shape": [1], "data": [10.0]}],
+        "expect": [{"of": "cmax", "same_as": "$a.cmax"}, {"of": "tmax", "same_as": "$a.tmax"}, {"of": "tlast", "same_as": "$a.tlast"}, {"of": "clast_obs", "same_as": "$a.clast_obs"}, {"of": "auclast", "same_as": "$a.auclast"}, {"of": "aumclast", "same_as": "$a.aumclast"}, {"of": "lambda_z", "same_as": "$a.lambda_z"}, {"of": "r_squared", "same_as": "$a.r_squared"}, {"of": "adj_r_squared", "same_as": "$a.adj_r_squared"}, {"of": "lambda_z_intercept", "same_as": "$a.lambda_z_intercept"}, {"of": "lambda_z_time_first", "same_as": "$a.lambda_z_time_first"}, {"of": "span_ratio", "same_as": "$a.span_ratio"}, {"of": "half_life", "same_as": "$a.half_life"}, {"of": "clast_pred", "same_as": "$a.clast_pred"}, {"of": "aucinf_obs", "same_as": "$a.aucinf_obs"}, {"of": "aucinf_pred", "same_as": "$a.aucinf_pred"}, {"of": "aucpext_obs", "same_as": "$a.aucpext_obs"}, {"of": "aucpext_pred", "same_as": "$a.aucpext_pred"}, {"of": "aumcinf_obs", "same_as": "$a.aumcinf_obs"}, {"of": "aumcinf_pred", "same_as": "$a.aumcinf_pred"}, {"of": "mrt_obs", "same_as": "$a.mrt_obs"}, {"of": "cl_obs", "same_as": "$a.cl_obs"}, {"of": "vz_obs", "same_as": "$a.vz_obs"}, {"of": "vss_obs", "same_as": "$a.vss_obs"}]}
+     ]},
+    {"name": "fn686_autocorr_cpu_matches_default", "fixture": "test_parity_spatial_stats.py:21-22, 95-99 (archive) test_autocorr_cpu_device_matches_default: spatial_autocorr(_X [[1, 4], [2, 3], [3, 2], [4, 1]], the 4-node path graph (CSR indptr 0 1 3 5 6, indices 1 0 2 1 3 2: here its dense form, as function_conformance_parity_spatial.json passes it), n_perms=9, seed=2) and the same with device='cpu' give the same words for every output (Moran's default: I, pval_norm, var_norm, the permutation columns and their fdr_bh corrections) (checks-fn 686)",
+     "calls": [
+       {"function": "spatial_autocorr", "as": "$a", "values": [{"key": "n_perms", "kind": "int", "integer": 9}, {"key": "seed", "kind": "int", "integer": 2}],
+        "arrays": [{"key": "X", "dtype": "F32", "shape": [4, 2], "data": [1, 4, 2, 3, 3, 2, 4, 1]}, {"key": "connectivities", "dtype": "F32", "shape": [4, 4], "data": [0, 1, 0, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 0, 1, 0]}]},
+       {"function": "spatial_autocorr", "values": [{"key": "n_perms", "kind": "int", "integer": 9}, {"key": "seed", "kind": "int", "integer": 2}, {"key": "device", "kind": "str", "text": "cpu"}],
+        "arrays": [{"key": "X", "dtype": "F32", "shape": [4, 2], "data": [1, 4, 2, 3, 3, 2, 4, 1]}, {"key": "connectivities", "dtype": "F32", "shape": [4, 4], "data": [0, 1, 0, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 0, 1, 0]}],
+        "expect": [{"of": "genes", "same_as": "$a.genes"}, {"of": "I", "same_as": "$a.I"}, {"of": "pval_norm", "same_as": "$a.pval_norm"}, {"of": "var_norm", "same_as": "$a.var_norm"}, {"of": "pval_z_sim", "same_as": "$a.pval_z_sim"}, {"of": "pval_sim", "same_as": "$a.pval_sim"}, {"of": "var_sim", "same_as": "$a.var_sim"}, {"of": "pval_norm_fdr_bh", "same_as": "$a.pval_norm_fdr_bh"}, {"of": "pval_z_sim_fdr_bh", "same_as": "$a.pval_z_sim_fdr_bh"}, {"of": "pval_sim_fdr_bh", "same_as": "$a.pval_sim_fdr_bh"}]}
+     ]},
+    {"name": "fn691_co_occurrence_occ_and_cpu_bytes", "fixture": "test_parity_spatial_stats.py:195-207 (archive) test_co_occurrence_returns_occ_and_interval: co_occurrence(xy [[0, 0], [1, 0], [3, 0]], [0, 0, 1], interval=[2.5, 0.0, 1.5]): occ float32 (2, 2, 2), occ[0, 0, 0] = 1 within 1e-5, occ[1, 1, 0] = 0 exactly, occ[0, 1, 1] = 4/3 within 1e-5 (flat 0, 6, 3); interval=3 with device='cpu' gives the default's occ words (the sorted interval and the interval=3 edges are function_conformance_parity_spatial.json's) (checks-fn 691)",
+     "calls": [
+       {"function": "co_occurrence", "values": [{"key": "interval", "kind": "numbers", "tuple": [2.5, 0.0, 1.5]}],
+        "arrays": [{"key": "coords", "dtype": "F32", "shape": [3, 2], "data": [0, 0, 1, 0, 3, 0]}, {"key": "clusters", "dtype": "I32", "shape": [3], "data": [0, 0, 1]}],
+        "expect": [{"of": "occ", "shape": [2, 2, 2], "dtype": "F32"}, {"of": "occ", "at": [0], "values": [1.0], "tolerance": 1e-5}, {"of": "occ", "at": [6], "values": [0.0]}, {"of": "occ", "at": [3], "values": [1.3333333333333333], "tolerance": 1e-5}]},
+       {"function": "co_occurrence", "as": "$a", "values": [{"key": "interval", "kind": "int", "integer": 3}],
+        "arrays": [{"key": "coords", "dtype": "F32", "shape": [3, 2], "data": [0, 0, 1, 0, 3, 0]}, {"key": "clusters", "dtype": "I32", "shape": [3], "data": [0, 0, 1]}]},
+       {"function": "co_occurrence", "values": [{"key": "interval", "kind": "int", "integer": 3}, {"key": "device", "kind": "str", "text": "cpu"}],
+        "arrays": [{"key": "coords", "dtype": "F32", "shape": [3, 2], "data": [0, 0, 1, 0, 3, 0]}, {"key": "clusters", "dtype": "I32", "shape": [3], "data": [0, 0, 1]}],
+        "expect": [{"of": "occ", "same_as": "$a.occ"}]}
+     ]},
+    {"name": "or545_ttest_ind_device_tpu", "fixture": "test_parity_msel.py:497-498, 665-667 (archive) test_device_word_and_cpu_corrections: ttest_ind(FEMALES [20, 11, 17, 12], MALES [19, 22, 16, 29, 24], device='tpu') ValueError (checks-a owed-remaining 545)",
+     "calls": [
+       {"function": "ttest_ind", "values": [{"key": "device", "kind": "str", "text": "tpu"}],
+        "arrays": [{"key": "a", "dtype": "F64", "shape": [4], "data": [20, 11, 17, 12]}, {"key": "b", "dtype": "F64", "shape": [5], "data": [19, 22, 16, 29, 24]}],
+        "refusal": {"prefix": "ValueError"}}
+     ]},
+    {"name": "or546_corrections_cpu_match_default", "fixture": "test_parity_msel.py:500, 668-671 (archive) test_device_word_and_cpu_corrections: false_discovery_control(PS [0.01, 0.04, 0.03, 0.2], device='cpu') equals the default call; multipletests(PS, device='cpu')[1] (pvals_corrected) equals the default's (checks-a owed-remaining 546)",
+     "calls": [
+       {"function": "false_discovery_control", "as": "$f", "arrays": [{"key": "ps", "dtype": "F64", "shape": [4], "data": [0.01, 0.04, 0.03, 0.2]}]},
+       {"function": "false_discovery_control", "values": [{"key": "device", "kind": "str", "text": "cpu"}], "arrays": [{"key": "ps", "dtype": "F64", "shape": [4], "data": [0.01, 0.04, 0.03, 0.2]}],
+        "expect": [{"of": "ps_adjusted", "same_as": "$f.ps_adjusted"}]},
+       {"function": "multipletests", "as": "$m", "arrays": [{"key": "pvals", "dtype": "F64", "shape": [4], "data": [0.01, 0.04, 0.03, 0.2]}]},
+       {"function": "multipletests", "values": [{"key": "device", "kind": "str", "text": "cpu"}], "arrays": [{"key": "pvals", "dtype": "F64", "shape": [4], "data": [0.01, 0.04, 0.03, 0.2]}],
+        "expect": [{"of": "pvals_corrected", "same_as": "$m.pvals_corrected"}]}
+     ]},
+    {"name": "or440_medimg_confusion_matrix_metric_device", "fixture": "test_parity_medimage.py:264-271 (archive) test_confusion_matrix_metric_device_and_empty_table: medimg.compute_confusion_matrix_metric('mcc', cm (1, 2, 4) [[[8, 2, 85, 5], [0, 0, 3, 1]]]) is (1, 2) and the same words with device = the library's column; 'tpr' with device='tpu' ValueError; 'tpr' of a (0, 4) table is shape (0,) (checks-a owed-remaining 440)",
+     "calls": [
+       {"function": "medimg.compute_confusion_matrix_metric", "as": "$h", "values": [{"key": "metric_name", "kind": "str", "text": "mcc"}],
+        "arrays": [{"key": "confusion_matrix", "dtype": "F32", "shape": [1, 2, 4], "data": [8, 2, 85, 5, 0, 0, 3, 1]}],
+        "expect": [{"of": "out", "shape": [1, 2]}]},
+       {"function": "medimg.compute_confusion_matrix_metric", "values": [{"key": "metric_name", "kind": "str", "text": "mcc"}, {"key": "device", "kind": "str", "text": "cpu"}],
+        "arrays": [{"key": "confusion_matrix", "dtype": "F32", "shape": [1, 2, 4], "data": [8, 2, 85, 5, 0, 0, 3, 1]}],
+        "refusal": {"any": true, "column": "gpu", "or_served": true},
+        "expect": [{"of": "out", "same_as": "$h.out", "column": "cpu"}]},
+       {"function": "medimg.compute_confusion_matrix_metric", "values": [{"key": "metric_name", "kind": "str", "text": "mcc"}, {"key": "device", "kind": "str", "text": "gpu"}],
+        "arrays": [{"key": "confusion_matrix", "dtype": "F32", "shape": [1, 2, 4], "data": [8, 2, 85, 5, 0, 0, 3, 1]}],
+        "refusal": {"any": true, "column": "cpu", "or_served": true},
+        "expect": [{"of": "out", "same_as": "$h.out", "column": "gpu"}]},
+       {"function": "medimg.compute_confusion_matrix_metric", "values": [{"key": "metric_name", "kind": "str", "text": "tpr"}, {"key": "device", "kind": "str", "text": "tpu"}],
+        "arrays": [{"key": "confusion_matrix", "dtype": "F32", "shape": [1, 2, 4], "data": [8, 2, 85, 5, 0, 0, 3, 1]}],
+        "refusal": {"prefix": "ValueError"}},
+       {"function": "medimg.compute_confusion_matrix_metric", "values": [{"key": "metric_name", "kind": "str", "text": "tpr"}],
+        "arrays": [{"key": "confusion_matrix", "dtype": "F32", "shape": [0, 4], "data": []}],
+        "expect": [{"of": "out", "shape": [0]}]}
+     ]},
+    {"name": "or192_vario_estimate_device_tpu", "fixture": "test_parity_geostat.py:35-44 (archive) test_vario_estimate_refusals[device]: vario_estimate([[0, 1, 2]], [0, 1, 2], [0.5, 1.5], device='tpu') ValueError matching 'device' (checks-a owed-remaining 192)",
+     "calls": [
+       {"function": "vario_estimate", "values": [{"key": "device", "kind": "str", "text": "tpu"}],
+        "arrays": [{"key": "pos", "dtype": "F64", "shape": [1, 3], "data": [0.0, 1.0, 2.0]}, {"key": "field", "dtype": "F64", "shape": [3], "data": [0.0, 1.0, 2.0]}, {"key": "bin_edges", "dtype": "F64", "shape": [2], "data": [0.5, 1.5]}],
+        "refusal": {"contains": "device"}}
      ]}
   ]
 }
