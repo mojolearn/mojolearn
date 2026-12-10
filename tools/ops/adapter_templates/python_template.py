@@ -3010,9 +3010,9 @@ def function_lines(f, def_name=None):
     # P3-F9 SN 5: numeric_mode, vendor, runtime_report, ...) is returned as the Python value it encodes, as the old
     # package's function returns it ('identical', a dict), never as an array of byte values
     json_outputs = tuple(o["name"] for o in f["outputs"] if o.get("text") in ("json", "json_tuple"))
-    # ABI 11 (lane W2-GEN): each array's dtypes (passed as they are: U8, U32, I8, C64, C128, BF16 where named), the
-    # ARRAY LISTs ("list" / "named"), the list / per-item outputs and the sparse outputs
-    dtypes = {a["name"]: tuple(a["dtypes"]) for a in f["arrays"] if a.get("dtypes")}
+    # ABI 11 (lane W2-GEN): the ARRAY LISTs ("list" / "named"), the list / per-item outputs and the sparse outputs.
+    # (core12, last-py N3: each array's dtypes are no longer emitted: every array is described and the core admits
+    # the dtypes the array takes; the runtime's `accept` tables went with the BF16 branches)
     # (lane last-py, core11 item 3: a named list Python takes as *args, resample(*arrays), goes as a plain list: each
     # item keyed by the list's name, unnamed)
     star = star_list(f)
@@ -3040,8 +3040,6 @@ def function_lines(f, def_name=None):
         extra_sizes = ()
     sparse_outputs = tuple(o["name"] for o in f["outputs"] if o.get("sparse"))
     extra = []
-    if dtypes:
-        extra.append("dtypes=%s" % py_value(dtypes))
     if lists:
         extra.append("lists=%s" % py_value(lists))
     if list_outputs:

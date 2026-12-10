@@ -832,12 +832,8 @@ def _buffer_in(obj, accept, ndims, arg):
 
 
 _CORE_REALS = (DTYPE_F32, DTYPE_F64, DTYPE_I32, DTYPE_I64)
-#: a function array's manifest dtype names -> the header's dtype words (ABI 11 adds U8, BF16, U32, I8, C64, C128 and
-#: TEXT arrays); an array of no stated dtypes takes the four core reals, as before
-_DTYPE_NAMES = {"F32": DTYPE_F32, "F64": DTYPE_F64, "I32": DTYPE_I32, "I64": DTYPE_I64, "U8": DTYPE_U8,
-                "BF16": DTYPE_BF16, "U32": DTYPE_U32, "I8": DTYPE_I8, "C64": DTYPE_C64, "C128": DTYPE_C128,
-                # adapters4 (genfix5 G5-2): an array that takes float16 (Sequential's apply_gradients grads) by pointer
-                "F16": DTYPE_F16}
+# (core12 last-py N3: `_DTYPE_NAMES` and `_accept_of` deleted: every function array is described; the core admits
+# the dtypes each array takes)
 
 
 # ---- ABI 14 (lane wire5-gen; core-admission rows 1-3, WIRE_MOVE_CONTRACT.md A2): THE STRIDED DESCRIPTOR. An array the
@@ -858,7 +854,10 @@ _STRIDED_CODES = {("f", 4): DTYPE_F32, ("f", 8): DTYPE_F64, ("i", 4): DTYPE_I32,
                   ("u", 1): DTYPE_U8, ("u", 4): DTYPE_U32, ("i", 1): DTYPE_I8, ("c", 8): DTYPE_C64,
                   ("c", 16): DTYPE_C128, ("f", 2): _W["DTYPE_F16"], ("b", 1): _W["DTYPE_BOOL"],
                   ("i", 2): _W["DTYPE_I16"], ("u", 2): _W["DTYPE_U16"], ("u", 8): _W["DTYPE_U64"],
-                  ("M", 8): _W["DTYPE_DATETIME"]}
+                  ("M", 8): _W["DTYPE_DATETIME"],
+                  # core12 (last-py N3): bfloat16, ml_dtypes' 2-byte void typestr (`_strided_in` admits the void kind
+                  # only for a dtype named bfloat16) and this package's own Array of bfloat16 words
+                  ("V", 2): DTYPE_BF16}
 #: a buffer-protocol format -> the same (kind, size) key
 _BUFFER_KINDS = {"f": ("f", 4), "d": ("f", 8), "e": ("f", 2), "?": ("b", 1), "b": ("i", 1), "B": ("u", 1),
                  "h": ("i", 2), "H": ("u", 2), "i": ("i", 4), "I": ("u", 4), "q": ("i", 8), "Q": ("u", 8),
@@ -918,8 +917,16 @@ def _strided_in(obj, arg):
         data = ai.get("data")
         if not isinstance(data, tuple) or ai.get("mask") is not None:
             raise TypeError("%s publishes no data pointer (a masked or object-backed array)" % arg)
-        return _describe(obj, data[0] + ai.get("offset", 0), ai["typestr"], tuple(ai["shape"]), ai.get("strides"),
-                         arg)
+        typestr = ai["typestr"]
+        if typestr[1] == "V":
+            # core12 (last-py N3): a void element is read only as bfloat16 (ml_dtypes' dtype); any other record type
+            # is refused in `_describe`'s words. One compare per array argument.
+            if getattr(getattr(obj, "dtype", None), "name", None) != "bfloat16":
+                raise TypeError("%s holds elements of type %s, which the core does not read (numbers, bools or "
+                                "datetimes)" % (arg, typestr))
+        elif type(obj) is Array and typestr == _TYPESTR[DTYPE_BF16]:
+            typestr = "|V2"  # this package's own Array of bfloat16 words ("<u2": no Array holds uint16)
+        return _describe(obj, data[0] + ai.get("offset", 0), typestr, tuple(ai["shape"]), ai.get("strides"), arg)
     if _has_buffer(obj):
         mv = memoryview(obj)
         fmt = mv.format.lstrip("@=<>!")
@@ -3278,8 +3285,9 @@ def _block_arrays(specs, given, named_keys=None):
             addrs[k], ranks[k], dtypes[k], shapes[k] = found.addr, 2, found.dtype, ctypes.addressof(ext)
             continue
         inout = s[1] == _ARRAY_INOUT_ROLE
-        accept = tuple(_ANY_TYPECODE.values()) if inout else (_accept_of(s[2]) if s[2] else _CORE_REALS)
-        found, rank, shape = _function_array(a, name, accept, block=True)
+        # (core12 last-py N3: no accept table; the `block=True` keyword, which `_function_array` no longer took since
+        # core11 R3 and would have raised TypeError, goes with it)
+        found, rank, shape = _function_array(a, name)
         ext = (c_int64 * max(len(shape), 1))(*shape)
         keep.append((found, ext))
         addrs[k] = found.addr
@@ -6115,7 +6123,7 @@ class _Function:
     and kinds, and its thread word."""
 
     __slots__ = ("path", "types", "id", "out_names", "out_kinds", "refused", "result_object", "result_type",
-                 "json_outputs", "accept", "lists", "list_outputs", "sparse_outputs", "star",
+                 "json_outputs", "lists", "list_outputs", "sparse_outputs", "star",
                  # lane wire-gen (docs/plans/WIRE_WAVE1_CONTRACT.md G2): the result class, decoded texts, json_text
                  # params, state outputs
                  "result_class", "texts", "json_text", "states", "ints_exact",
@@ -6133,12 +6141,11 @@ class _Function:
                  # first `_Function`): whether each output is a plain dst-written array, decided once in `resolve`
                  "plain")
 
-    def __init__(self, path, types, result_object=False, json_outputs=(), dtypes=None, lists=None,
+    def __init__(self, path, types, result_object=False, json_outputs=(), lists=None,
                  list_outputs=None, sparse_outputs=(), star=None, result_class=None, texts=None, json_text=(),
                  states=None, ints_exact=(), follows=None, by_key=(), nested_outputs=(), python_result=None,
                  forms=None, fn_forms=None, sizes_outputs=()):
-        """ABI 11 (lane W2-GEN): `dtypes` {array: its manifest dtype names} (the dtypes passed by pointer as they are;
-        an array not named takes the four core reals); `lists` {array: "list" | "named"} (an ARRAY LIST: the caller
+        """ABI 11 (lane W2-GEN): `lists` {array: "list" | "named"} (an ARRAY LIST: the caller
         gives a sequence of arrays, or a dict of them for "named"; the key is repeated once per item, or
         "<array>.<name>"); `list_outputs` {output: the prefix of its fields} (lane adapters-thin: "<output>.", the core's
         "<output>.<i>" fields of a list, per-item or split_by output); `sizes_outputs` the outputs the core cuts by and
@@ -6150,7 +6157,6 @@ class _Function:
         self.result_object = result_object
         # the outputs whose U8 bytes are a JSON document (the manifest's output "text": "json"): returned decoded
         self.json_outputs = frozenset(json_outputs)
-        self.accept = {k: _accept_of(names) for k, names in (dtypes or {}).items()}
         self.lists = dict(lists or {})
         self.list_outputs = dict(list_outputs or {})
         self.sparse_outputs = frozenset(sparse_outputs)
@@ -6220,35 +6226,16 @@ class _Function:
         return self
 
 
-def _accept_of(names):
-    """The dtype words a function array is passed in as it is, from its manifest dtype names: an array that takes a
-    core real takes all four by pointer, as before ABI 11 (the core reads them), plus the new dtypes it names; an
-    array of new dtypes only (a complex-only argument) takes those, so a real input is converted once into them."""
-    codes = tuple(_DTYPE_NAMES[n] for n in names if n in _DTYPE_NAMES)
-    if not codes or any(c in _CORE_REALS for c in codes):
-        return _CORE_REALS + tuple(c for c in codes if c not in _CORE_REALS)
-    return codes
-
-
-def _function_array(a, key, accept=_CORE_REALS):
+def _function_array(a, key):
     """One array of a function or of a method's array block as the core takes it: (_In, rank, shape). A number is
     rank 0; text labels one TEXT buffer; a sparse matrix its descriptor. Any other array, of any rank, is its strided
     descriptor: the core admits a dense one by pointer and converts any other once (a function's in
     core/function_call.mojo `_strided_views`; a method block's entry and a label set's sample in
     core/member_array_block.mojo `_admit_entry` / core/member_call_forms.mojo `member_call_label_sets`, lane core11 R3).
     (lane py-thin, core10 M3: the rank > 2 dense branches deleted; lane last-py, core11 R3: the `block` argument and
-    its dense-pointer / memoryview / numpy-copy tail deleted.) A bfloat16 array (ml_dtypes' dtype, which numpy has
-    not) is passed by pointer as BF16 where the array takes it (`accept`)."""
-    if DTYPE_BF16 in accept and getattr(getattr(a, "dtype", None), "name", None) == "bfloat16" \
-            and hasattr(a, "__array_interface__"):
-        if not a.flags.c_contiguous:
-            raise ValueError("%s: a bfloat16 array is passed by pointer in C order (not converted here)" % key)
-        return (_In(a.__array_interface__["data"][0], a.shape[0] if a.ndim else 1, 1, DTYPE_BF16, a, False, a.ndim),
-                a.ndim, tuple(a.shape))
-    if DTYPE_BF16 in accept and isinstance(a, Array) and a.typestr == _TYPESTR[DTYPE_BF16]:
-        # glue (doors-device-audit): this package's own Array of bfloat16 bits ("<u2", always C-contiguous) by pointer
-        # as BF16, where the array takes it (array_reduce: the Array's reductions, as the old door took "<u2")
-        return (_In(a.address, a.shape[0] if a.ndim else 1, 1, DTYPE_BF16, a, False, a.ndim), a.ndim, tuple(a.shape))
+    its dense-pointer / memoryview / numpy-copy tail deleted.) A bfloat16 array (ml_dtypes' dtype, or this package's
+    own Array of bfloat16 words) is described as BF16 like any other array (`_strided_in`); the core takes it where the
+    array takes BF16 and lays any layout out once (core12, last-py N3: the two BF16 branches here deleted)."""
     if _is_int(a) or _is_real(a) or _is_bool(a):
         code = DTYPE_I64 if (_is_int(a) and not _is_bool(a)) else DTYPE_F64
         cell = (c_int64 if code == DTYPE_I64 else c_double)(a)
@@ -6324,7 +6311,6 @@ def _function_call(f, arrays, values, outs=()):
             # (lane wiring-core, parity-main G08 W1: a dict or result object given for the array is read at its field:
             # woe_binning's result given as woe_transform's binning, as origin/main read `_binning`; layout only)
             a = a[fr] if isinstance(a, dict) else getattr(a, fr)
-        accept = f.accept.get(key, _CORE_REALS)
         form = f.lists.get(key)
         if form == "per_key":
             # glue (lane thin5-core, D3; was `_per_key`): a dict of arrays goes as its named items "<array>.<key>"; the
@@ -6357,7 +6343,7 @@ def _function_call(f, arrays, values, outs=()):
                 # is an entry with NULL data; the core refuses it in the list's words (`function_list_none_items`)
                 found, rank, shape = _NO_IN, 0, ()
             else:
-                found, rank, shape = _function_array(item, item_key, accept)
+                found, rank, shape = _function_array(item, item_key)
             akeys.append(item_key.encode("utf-8"))
             ins.append(found)
             ranks.append(rank)
