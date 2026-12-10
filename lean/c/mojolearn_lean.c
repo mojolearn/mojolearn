@@ -4106,13 +4106,39 @@ static lean_obj_res ml_function_body(uint32_t slot, b_lean_obj_arg path, b_lean_
         goto done;
     }
     if (result != 0) ml_result_notices(result);
+    /* lane thin8-g3 (core8, capi/mojolearn_core.h mojolearn_function_call): which visible outputs exist for these
+     * values, the RESULT's form field "@present" (one uint8 per visible output, in mojolearn_function_output's order;
+     * kept only when one is absent). An absent output is Lean's none: never the NaN its scalar place holds, never a
+     * dst the core did not write. One test per call; the bytes read once. */
+    uint8_t *present;
+    present = NULL;
+    if (result != 0 && no > 0 && ml_result_has(result, "@present")) {
+        int64_t prows = 0, pcols = 0, pdtype = -1;
+        present = (uint8_t *)ml_salloc(&sc, (size_t)no);
+        if (present == NULL) {
+            why = ml_fail("out of memory");
+            goto done;
+        }
+        rc = ml_result_get(result, "@present", present, no, MOJOLEARN_DTYPE_U8, &prows, &pcols, &pdtype);
+        if (rc != 0) {
+            why = ml_core_text("mojolearn_result_get", rc);
+            goto done;
+        }
+    }
     lean_object *fields;
     fields = ml_empty_array();
     int64_t j;
     j = 0;
     for (int64_t k = 0; k < no; k++) {
         lean_object *v = NULL;
-        if (f->kinds[k] == MOJOLEARN_OUTPUT_KIND_SCALAR) {
+        if (present != NULL && present[k] == 0) {
+            if (f->kinds[k] == MOJOLEARN_OUTPUT_KIND_SCALAR) j++;  /* (its place in `values`) */
+            if (outs[k] != NULL) {
+                lean_dec(outs[k]);
+                outs[k] = NULL;
+            }
+            v = ml_v_none();
+        } else if (f->kinds[k] == MOJOLEARN_OUTPUT_KIND_SCALAR) {
             double x = vals[j++];
             if (result != 0 && ml_result_has(result, f->names[k])) v = ml_result_field(result, f->names[k]);
             /* lane thin6-g3 (thin6-core M3): a flag the core answers as MOJOLEARN_DTYPE_BOOL (its value word 0 / 1) is
