@@ -25689,10 +25689,7 @@
        "finite": true
       },
       {
-       "of": "npde_tests",
-       "at": [
-        0
-       ],
+       "of": "npde_tests.n",
        "values": [
         3
        ]
@@ -25989,22 +25986,34 @@
        "dtype": "F32"
       },
       {
-       "of": "npde_tests",
-       "at": [
-        0
-       ],
+       "of": "npde_tests.n",
        "values": [
         4
        ]
       },
       {
-       "of": "npde_tests",
-       "at": [
-        6,
-        7,
-        9,
-        10
-       ],
+       "of": "npde_tests.p_mean",
+       "range": [
+        0,
+        1
+       ]
+      },
+      {
+       "of": "npde_tests.p_variance",
+       "range": [
+        0,
+        1
+       ]
+      },
+      {
+       "of": "npde_tests.p_normality",
+       "range": [
+        0,
+        1
+       ]
+      },
+      {
+       "of": "npde_tests.p_global",
        "range": [
         0,
         1
@@ -26070,36 +26079,18 @@
      ],
      "expect": [
       {
-       "of": "npde_tests",
-       "at": [
-        10
-       ],
-       "at_most": "$d.npde_tests",
-       "ref_at": [
-        6
-       ],
+       "of": "npde_tests.p_global",
+       "at_most": "$d.npde_tests.p_mean",
        "tolerance": 1e-05
       },
       {
-       "of": "npde_tests",
-       "at": [
-        10
-       ],
-       "at_most": "$d.npde_tests",
-       "ref_at": [
-        7
-       ],
+       "of": "npde_tests.p_global",
+       "at_most": "$d.npde_tests.p_variance",
        "tolerance": 1e-05
       },
       {
-       "of": "npde_tests",
-       "at": [
-        10
-       ],
-       "at_most": "$d.npde_tests",
-       "ref_at": [
-        9
-       ],
+       "of": "npde_tests.p_global",
+       "at_most": "$d.npde_tests.p_normality",
        "tolerance": 1e-05
       }
      ]
