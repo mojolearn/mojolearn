@@ -1960,7 +1960,8 @@ def test_text_pool_proves_the_repository_table():
     estimators, digest = gen.load()
     text = gen.mojo_text(estimators, digest)
     assert "SCHEMA_TEXT_" not in text and "    schema_kind_texts(p0, e.name, " in text
-    assert not any(x.startswith("    p") and ".kind_texts[" in x for x in text.split("\n"))
+    # a param's own kind texts are rows now (a gate's or form's check keeps its `.check.kind_texts[k]` lines)
+    assert not any(re.match(r"    [a-z0-9_]+\.kind_texts\[", x) for x in text.split("\n"))
 
 
 # ---- the repository's own schema (the deciding test: every file obeys rule zero and the generator's checks)
