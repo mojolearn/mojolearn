@@ -121,8 +121,17 @@ struct CaseRecord(Movable):
         self.texts.append(String(""))
         self.keys.append(key.copy())
         if tag == ord("i"):
-            self.ints[node] = Int64(atol(body))
-            self.nums[node] = Float64(atol(body))
+            # an int of any size (the format's ints are Python's): one beyond Int64 (a scale of 2^121) keeps its digits
+            # whole in `texts` and its nearest Float64 in `nums` (what `number` reads), `ints` 0; never a parse stop
+            try:
+                var whole = atol(body)
+                self.ints[node] = Int64(whole)
+                self.nums[node] = Float64(whole)
+            except:
+                self.texts[node] = body.copy()
+                self.nums[node] = _number_word(body)
+                if self.nums[node] != self.nums[node]:  # NaN: no int at all, a malformed token
+                    raise Error("conformance cases: an int token i" + body)
         elif tag == ord("d"):
             self.nums[node] = _number_word(body)
         elif tag == ord("s"):
