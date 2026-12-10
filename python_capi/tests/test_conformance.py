@@ -773,6 +773,65 @@ def case_arrays(case, path):
     return out
 
 
+def python_function_args(path, kwargs):
+    """lane fix-py-conf: a function case's C arguments in the Python function's form, by the manifest's rules for it
+    (never per case): "python_pair" (portfolio's weight_bounds=(lower, upper)), "python_shards" (ordered_sum_gradients'
+    parts as a list of shards, cut by shard_tensors' counts), an array's "python_tuple" (minimize's args=(...))."""
+    f = _api()["functions"].get(path) or {}
+    kwargs = dict(kwargs)
+    for whole, (lo, hi) in (f.get("python_pair") or {}).items():
+        if lo in kwargs or hi in kwargs:
+            kwargs[whole] = (kwargs.pop(lo, None), kwargs.pop(hi, None))
+    shards = f.get("python_shards")
+    if shards and shards.get("counts") in kwargs:
+        counts = [int(c) for c in np.ravel(np.asarray(kwargs.pop(shards["counts"]))).tolist()]
+        listed = next((a["name"] for a in f.get("arrays", ()) if a.get("list") and a["name"] in kwargs), None)
+        if listed is not None:
+            flat = kwargs[listed] if isinstance(kwargs[listed], list) else [kwargs[listed]]
+            cut, start = [], 0
+            for c in counts:  # driver-loop: over the shards
+                cut.append(list(flat[start:start + c]))
+                start += c
+            kwargs[listed] = cut
+    tuples = {}
+    for a in f.get("arrays", ()):  # driver-loop: over the function's arrays (a few)
+        pt = a.get("python_tuple")
+        if pt and a["name"] in kwargs:
+            tuples.setdefault(pt["param"], {})[int(pt["item"])] = kwargs.pop(a["name"])
+    for param, items in tuples.items():
+        kwargs[param] = tuple(items.get(i) for i in range(max(items) + 1))
+    return kwargs
+
+
+def parts_left(path, fn, kwargs):
+    """Why a case is LEFT for Python, or None: it gives the C parts ("part_of" / "adapter_filled": pharmacometrics.
+    simulate's term_shapes of terms, digest's items of its value) of a value the Python function takes whole, which
+    the adapter fills in."""
+    f = _api()["functions"].get(path) or {}
+    try:
+        taken = set(inspect.signature(fn).parameters)
+    except (TypeError, ValueError):
+        return None
+    for a in f.get("arrays", ()):
+        whole = a.get("part_of") or a.get("adapter_filled")
+        if whole and a["name"] in kwargs and a["name"] not in taken:
+            return "the case gives %s, a part of the value %s Python takes whole" % (a["name"], whole)
+    return None
+
+
+def function_kwargs(fn, path, case):
+    """A function case's keywords as the Python function takes them (`python_function_args`), a required argument the
+    case does not give None (the C passes NULL for it: a refusal case giving nothing, parallel_classical's column
+    refusal); or the reason the case is LEFT (`parts_left`)."""
+    kwargs = python_function_args(path, dict(case_arrays(case, path), **case_values(case)))
+    why = parts_left(path, fn, kwargs)
+    if why:
+        return why
+    star = slot_of(path).star
+    kwargs.update({k: v for k, v in absent_as_none(fn, kwargs).items() if k != star})
+    return kwargs
+
+
 def call_function(fn, path, kwargs):
     """The function called as the user calls it: an ARRAY LIST taken as *args (train_test_split(*arrays)) positional."""
     star = slot_of(path).star
@@ -984,7 +1043,10 @@ def test_function_cases(entry):
             left.append("%s: %s" % (case.get("source") or "", why))
             continue
         path = entry["function"]
-        kwargs = dict(case_arrays(case, path), **case_values(case))
+        kwargs = function_kwargs(fn, path, case)
+        if isinstance(kwargs, str):
+            left.append("%s: %s" % (case.get("source") or "", kwargs))
+            continue
         if case.get("refusal"):
             refuses(lambda: call_function(fn, path, kwargs), case["refusal"])
             continue
@@ -1036,9 +1098,9 @@ def test_function_cases(entry):
             # ("could not convert string to float: 'red'"), a ragged one or an object refused)
             assert same_twice(again, out), (path, "a second call answered differently")
     passable = [c for c in entry["cases"] if not case_left(c)]
+    passable = [k for k in (function_kwargs(fn, entry["function"], c) for c in passable) if not isinstance(k, str)]
     if passable:
-        first = passable[0]
-        kwargs = dict(case_arrays(first, entry["function"]), **case_values(first), bogus=True)
+        kwargs = dict(passable[0], bogus=True)
         refuses(lambda: call_function(fn, entry["function"], kwargs), entry["unknown_keyword"])
     if left:
         pytest.skip("LEFT: " + "; ".join(left))
@@ -2010,6 +2072,14 @@ class _MemberCase:
             else:
                 kwargs[key] = self.array(a)
         kwargs.update(self.values(call.get("values") or ()))
+        # lane fix-py-conf: the Python function's form of the C arguments, absent required ones None (`function_kwargs`'
+        # rules); a case giving the C parts of a value Python takes whole is SKIPPED with that reason
+        kwargs = python_function_args(path, kwargs)
+        why = parts_left(path, fn, kwargs)
+        if why:
+            raise _Skipped(why)
+        star = slot_of(path).star
+        kwargs.update({k: v for k, v in absent_as_none(fn, kwargs).items() if k != star})
         return _function_fields(path, call_function(fn, path, kwargs))
 
     def run_call(self, k, call):
