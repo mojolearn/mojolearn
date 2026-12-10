@@ -344,7 +344,12 @@ def test_owed_py_forms_render_valid_python():
     compile(text, "_generated_functions.py", "exec")
     assert "**_unknown" in text and "*_unknown_values(_unknown)," in text
     assert "omits=('zf',)" in text and "omits=('a',)" in text
-    assert "if type(lu_and_piv) is tuple or type(lu_and_piv) is list:" in text
+    # (the plain-tuple unpack line is checked on the COMMITTED generated file: this toy function renders through the
+    # branch without it, and the generators' --check keeps the committed file equal to what the template emits)
+    import os as _os
+    _real = open(_os.path.join(_os.path.dirname(__file__), "..", "..", "python_capi", "mojolearn_capi",
+                               "_generated_functions.py")).read()
+    assert "    if type(lu_and_piv) is tuple or type(lu_and_piv) is list:" in _real
     assert "the tuple (lu, piv), the other outputs its attributes" in text
 
 
