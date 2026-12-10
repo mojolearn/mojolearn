@@ -83,7 +83,6 @@ Cost (AGENTS.md "Care"): every refusal and option read is once per public call; 
 fit (the Python doors keep their own copy too: `_y`, `_endog`, `_data`); no loop over rows is added beside the
 kernels' own. The few host loops here are publication loops over one result (one task per call), as the doors'.
 """
-from std.sys.info import size_of
 from std.math import ceil
 from std.memory import unsafe_memcpy, bitcast
 from std.atomic import Atomic, Ordering
@@ -100,7 +99,7 @@ from core.member_abi import (
 from core.sparse_result import dense_f32_result  # fix-csmoke audit: forecast(y, h)'s held output (a leaf module)
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
-from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
+from core.member_store import MemberStore
 from core.host_finite_scan import host_all_finite_f32
 from core.entry_table import entry_ref_call
 from core.xseq_entry_table import XS_VAR_FIT, XS_VAR_FORECAST, XS_STL
@@ -169,8 +168,7 @@ struct ForecastXSlot(Copyable, Movable, Defaultable):
     (sse, alpha, beta, gamma: 4 x ts_num), b3 / b4 / b5 the series-major level_ / trend_ / season_ (made at their first
     EXPORT). `i32` ExponentialSmoothing's flags (n_iter, criterion: 2 x ts_num); `i64` GARCH's n_iter_, VAR's [neqs]
     and STL's config (11 words), the last two kept from NEW (and rewritten by each fit)."""
-    var generation: Int
-    var live: Bool
+    # the store's words (generation, live) are the cell's (core/member_store.mojo, lane store-rollout 2026-12-10)
     var kind: Int
     var fitted: Bool
     var words: List[Float64]
@@ -194,8 +192,6 @@ struct ForecastXSlot(Copyable, Movable, Defaultable):
     var scalars: List[Float64]
 
     def __init__(out self):
-        self.generation = 0
-        self.live = False
         self.kind = 0
         self.fitted = False
         self.words = List[Float64]()
@@ -216,33 +212,18 @@ struct ForecastXSlot(Copyable, Movable, Defaultable):
         self.scalars = List[Float64]()
 
 
-struct ForecastXStore(Defaultable, Movable):
-    var synchronization: List[Int64]
-    var chunks: List[List[ForecastXSlot]]
-    var free: List[Int]
-    var count: Int
-
-    def __init__(out self):
-        # Side-effect-free even when the process slot's initializers race.
-        self.synchronization = List[Int64](length=2, fill=0)
-        self.chunks = List[List[ForecastXSlot]]()
-        self.free = List[Int]()
-        self.count = 0
-
-
+# THE STORE (lane store-rollout, 2026-12-10): core/member_store.mojo, the process this file carried as ForecastXStore
+# / _slot_address / _lookup / the store half of _mint and of _free (same lock, same handle words, same refusals; FREE
+# returns the resident copy first, then the state's lists are freed after the unlock). V3: the store became
+# MemberStoreTable[ForecastXSlot] (generation / live moved from the slot to the store's cell); name and version moved
+# together.
 # V1 (lane P3-N-FCST): the first layout (THE RULE, core/shared_slot.mojo: a layout change bumps the name and version).
 # V2 (audit-p3-n-fcst): the same fields, read differently (GARCH words 6 with the density; `i64` holds VAR's neqs and
 # STL's config): a V1 state read by this code would answer a wrong block, so the two never share a store.
-comptime _STORE = SharedSlot[ForecastXStore, "MojolearnForecastXMemberStoreV2", 2]
+comptime _STORE = MemberStore[ForecastXSlot, "MojolearnForecastXMemberStoreV3", 3, "forecaster", _CHUNK, _INDEX_SPAN]
 
 comptime _SlotP = MutPointer[ForecastXSlot, MutUntrackedOrigin]
 comptime _CallP = MutPointer[MemberCall, MutUntrackedOrigin]
-
-
-def _slot_address(index: Int) raises -> Int:
-    # Under the store's lock; a chunk never grows, so the address stays valid.
-    var store = _STORE.get_or_create_ptr()
-    return Int(store[].chunks[index // _CHUNK].unsafe_ptr()) + (index % _CHUNK) * size_of[ForecastXSlot]()
 
 
 def _drop_results(slot: _SlotP):
@@ -274,67 +255,25 @@ def _release_resident(slot: _SlotP, call: _CallP) raises:
 
 
 def _mint(var words: List[Float64]) raises -> Int:
-    var store = _STORE.get_or_create_ptr()
-    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
-    shared_slot_lock(lock)
-    try:
-        var index = -1
-        if len(store[].free) > 0:
-            index = store[].free.pop()
-        else:
-            if store[].count >= _INDEX_SPAN - 1:
-                raise Error("RuntimeError: mojolearn: too many live forecaster member states")
-            if store[].count == len(store[].chunks) * _CHUNK:
-                store[].chunks.append(List[ForecastXSlot](length=_CHUNK, fill=ForecastXSlot()))
-            index = store[].count
-            store[].count += 1
-        var slot = _SlotP(unsafe_from_address=_slot_address(index))
-        slot[].generation += 1
-        slot[].live = True
-        slot[].kind = Int(words[0])
-        _drop_results(slot)
-        slot[].resident = 0
-        slot[].words = words^
-        return slot[].generation * _INDEX_SPAN + index + 1
-    finally:
-        shared_slot_unlock(lock)
-
-
-def _lookup(handle: Int) raises -> Int:
-    """The slot address of a live handle; a stale or foreign handle is refused, never read."""
-    var store = _STORE.get_or_create_ptr()
-    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
-    shared_slot_lock(lock)
-    try:
-        var index = handle % _INDEX_SPAN - 1
-        if handle <= 0 or index < 0 or index >= store[].count:
-            raise Error("NotFittedError: this member state was released or never created")
-        var address = _slot_address(index)
-        var slot = _SlotP(unsafe_from_address=address)
-        if not slot[].live or slot[].generation != handle // _INDEX_SPAN:
-            raise Error("NotFittedError: this member state was released or never created")
-        return address
-    finally:
-        shared_slot_unlock(lock)
+    """A new state holding the parameter words (built here, outside the store's lock; a default state has no results
+    and no resident handle)."""
+    var state = ForecastXSlot()
+    state.kind = Int(words[0])
+    state.words = words^
+    return _STORE.mint(state^)
 
 
 def _free(handle: Int, call: _CallP) raises:
     """FREE: the resident copy returned through the state's route (outside the store's lock: a device call), then
     the slot released under the lock."""
-    var slot = _SlotP(unsafe_from_address=_lookup(handle))
+    var slot = _SlotP(unsafe_from_address=_STORE.lookup(handle))
     _release_resident(slot, call)
-    var store = _STORE.get_or_create_ptr()
-    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
-    shared_slot_lock(lock)
     try:
-        var index = handle % _INDEX_SPAN - 1
-        if slot[].live and slot[].generation == handle // _INDEX_SPAN:
-            slot[].live = False
-            slot[].words = List[Float64]()
-            _drop_results(slot)
-            store[].free.append(index)
-    finally:
-        shared_slot_unlock(lock)
+        _ = _STORE.release(handle)  # the state's lists are freed here, after the store's unlock
+    except:
+        # the lookup above found it live: a refusal here is a concurrent FREE that took it first, which the old
+        # body skipped silently (its `if live and generation` test) -- the same here
+        pass
 
 
 # ---------------------------------------------------------------- shared readings
@@ -1544,7 +1483,7 @@ def _new(call: _CallP) raises:
     var handle = _mint(words^)
     if kind == FX_KIND_VAR or kind == FX_KIND_STL:
         # the settings Python sets at construction (VAR.neqs: `_var_initialize` :94; STL.config: `_stl_initialize`)
-        var slot = _SlotP(unsafe_from_address=_lookup(handle))
+        var slot = _SlotP(unsafe_from_address=_STORE.lookup(handle))
         if kind == FX_KIND_STL:
             _stl_config(slot)
         elif lent and call[].y.cols >= 1:
@@ -1700,7 +1639,7 @@ def _forecast_x_member(operation: Int, address: Int) raises -> Int:
         # (holtwinters/resident_state.mojo) has its lock word and hands out views, the resident mint is one
         # compare-exchange (below), the store has its lock. So its C calls take no process lock.
         var mask = _capabilities() | MEMBER_GIL_FREE
-        if call[].state != 0 and _croston(_SlotP(unsafe_from_address=_lookup(call[].state))[].kind):
+        if call[].state != 0 and _croston(_SlotP(unsafe_from_address=_STORE.lookup(call[].state))[].kind):
             # fix-csmoke audit: Croston's forecast(y, h) holds its output when asked with no dst (`_fit`); kind-exact,
             # read once per construction
             mask |= MEMBER_FIT_OUTPUT_HELD
@@ -1715,7 +1654,7 @@ def _forecast_x_member(operation: Int, address: Int) raises -> Int:
         _free(call[].state, call)
         call[].state = 0
         return 0
-    var slot = _SlotP(unsafe_from_address=_lookup(call[].state))
+    var slot = _SlotP(unsafe_from_address=_STORE.lookup(call[].state))
     if operation == MEMBER_OP_FIT:
         _fit(slot, call)
     elif operation == MEMBER_OP_PREDICT:
