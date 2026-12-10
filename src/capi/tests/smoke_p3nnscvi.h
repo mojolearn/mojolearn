@@ -54,42 +54,6 @@ static void nnscvi_digest(int64_t family, int64_t state, char *buf, int64_t cap)
     OK(mojolearn_member_digest(family, state, buf, cap, NULL));
 }
 
-/* a query with X (dense counts) as its one array and `nk` values; 0 or the refusal's return */
-static int64_t nnscvi_query(int64_t family, int64_t state, int64_t query, int64_t nk, const char *const *keys,
-                            const int64_t *kinds, const double *numbers, const int64_t *integers,
-                            const char *const *texts, double *value, int64_t *result) {
-    const char *names[1] = {"X"};
-    const void *arrays[1] = {MOJOLEARN_CONFORMANCE_COUNTS_X};
-    int64_t ranks[1] = {2};
-    int64_t extent[2] = {NNSCVI_N, NNSCVI_D};
-    const int64_t *shapes[1] = {extent};
-    int64_t dtypes[1] = {MOJOLEARN_DTYPE_F32};
-    *result = 0;
-    /* rt4 (smoke 3347bc5613 :233): SCVI.save(dir_path, ...) reads no X (core/schema SCVI save: "inputs": []); the
-       core refuses an array block it does not take, so save is called with none */
-    int with_x = query != NNSCVI_Q_SAVE;
-    return mojolearn_member_call_named(family, state, MOJOLEARN_OP_TRANSFORM, NULL, 0, 0, MOJOLEARN_DTYPE_F32, NULL,
-                                       0, 0, MOJOLEARN_DTYPE_F32, NULL, 0, MOJOLEARN_DTYPE_F32, nk,
-                                       nk ? keys : NULL, nk ? kinds : NULL, nk ? numbers : NULL,
-                                       nk ? integers : NULL, texts, NULL, NULL, with_x ? 1 : 0,
-                                       with_x ? names : NULL, with_x ? arrays : NULL, with_x ? ranks : NULL,
-                                       with_x ? shapes : NULL, with_x ? dtypes : NULL, 0, NULL, NULL, NULL, NULL,
-                                       query + 1, value, result);
-}
-
-/* get_latent_representation(X) into out (n x k); the call's return */
-static int64_t nnscvi_latent(int64_t family, int64_t state, float *out) {
-    int64_t result = 0, rows = 0, cols = 0, dtype = -1;
-    double value = 0;
-    int64_t rc = nnscvi_query(family, state, NNSCVI_Q_LATENT, 0, NULL, NULL, NULL, NULL, NULL, &value, &result);
-    if (rc != 0) return rc;
-    OK(mojolearn_result_get(result, "latent", out, (int64_t)(NNSCVI_N * NNSCVI_K * sizeof(float)), MOJOLEARN_DTYPE_F32,
-                            &rows, &cols, &dtype));
-    CHECK(rows == NNSCVI_N && cols == NNSCVI_K, "latent is %lld x %lld, not 12 x 2", (long long)rows, (long long)cols);
-    mojolearn_result_free(result);
-    return 0;
-}
-
 /* the sparse descriptor (stays C: a CSR X is the C interface's form) */
 static void nnscvi_fit_case(void) {
     char a[128], s[128];
@@ -136,53 +100,10 @@ static void nnscvi_fit_case(void) {
     mojolearn_member_free(fs, es);
 }
 
-/* SCVI.save then the constructor SCVI.load (stays C until a member case's make follows the manifest's "constructs":
-   SCVI.load makes an SCVI, whose methods the case then calls; csmoke2-c-RESULT.md FORM NEEDED) */
-static void nnscvi_save_load_case(void) {
-    int64_t f = -1, lf = -1, loaded = 0, result = 0;
-    double value = 0;
-    NNSCVI_STEP("save case: new, fit, latent");
-    int64_t e = nnscvi_new(0, &f);
-    CHECK(nnscvi_fit(f, e) == 0, "SCVI.fit: %s", last_error());
-    float before[NNSCVI_N * NNSCVI_K], after[NNSCVI_N * NNSCVI_K];
-    CHECK(nnscvi_latent(f, e, before) == 0, "latent: %s", last_error());
-    NNSCVI_STEP("save");
-    {
-        const char *k[2] = {"dir_path", "overwrite"};
-        int64_t kk[2] = {MOJOLEARN_VALUE_TEXT, MOJOLEARN_VALUE_BOOL};
-        double nn[2] = {0, 1};
-        int64_t ii[2] = {0, 1};
-        const char *tt[2] = {"capi_smoke_nnscvi_model", NULL};
-        CHECK(nnscvi_query(f, e, NNSCVI_Q_SAVE, 2, k, kk, nn, ii, tt, &value, &result) == 0, "SCVI.save: %s",
-              last_error());
-        if (result) mojolearn_result_free(result);
-    }
-    {
-        const char *k[1] = {"dir_path"};
-        int64_t kk[1] = {MOJOLEARN_VALUE_TEXT};
-        double nn[1] = {0};
-        int64_t ii[1] = {0};
-        const char *tt[1] = {"capi_smoke_nnscvi_model"};
-        OK(mojolearn_estimator_new_named("SCVI.load", 1, k, kk, nn, ii, tt, NULL, &lf, &loaded));
-    }
-    NNSCVI_STEP("load: latent and digest of the loaded state");
-    if (loaded) {
-        CHECK(nnscvi_latent(lf, loaded, after) == 0, "latent of the loaded model: %s", last_error());
-        CHECK(memcmp(before, after, sizeof after) == 0, "the loaded model's latent representation differs");
-        /* leftovers (nn-scvi D2): the loaded state digests equal to the state that was saved */
-        char saved_digest[80] = {0}, loaded_digest[80] = {0};
-        nnscvi_digest(f, e, saved_digest, sizeof saved_digest);
-        nnscvi_digest(lf, loaded, loaded_digest, sizeof loaded_digest);
-        CHECK(saved_digest[0] != '\0' && strcmp(saved_digest, loaded_digest) == 0,
-              "SCVI.load's digest %s differs from the saved model's %s", loaded_digest, saved_digest);
-        mojolearn_member_free(lf, loaded);
-    }
-    mojolearn_member_free(f, e);
-}
+/* (SCVI.save then the constructor SCVI.load: member case conv_b.p3nnscvi_save_load_case; lane conv-b) */
 
 static void smoke_p3nnscvi(void) {
     nnscvi_fit_case();
-    nnscvi_save_load_case();
     NNSCVI_STEP("done");
 }
 

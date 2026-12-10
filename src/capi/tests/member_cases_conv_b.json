@@ -1559,6 +1559,21 @@
        {"method": "fit", "on": "$dart", "classes": -1, "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]},
                                                                   {"key": "y", "dtype": "F64", "rows": 12, "cols": 1, "data": [0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1]}]},
        {"attribute": "init_score_", "on": "$dart", "expect": [{"count": 1, "finite": true}]}
+     ]},
+    {"name": "p3nnscvi_save_load_case",
+     "fixture": "capi/tests/smoke_p3nnscvi.h:139-181 (5962180d95) nnscvi_save_load_case: SCVI(n_hidden 8, n_latent 2, max_epochs 2, batch_size 6, random_state 0) fitted on the counts fixture; its latent representation 12 x 2; save(dir_path, overwrite True) then the constructor SCVI.load(dir_path): the loaded model's latent representation equals the saved one's word for word and its digest is the saved model's (lane conv-b, version 2 ctor; the directory under {case_dir})",
+     "estimator": "SCVI",
+     "construct": [{"param": "n_hidden", "kind": "int", "value": 8}, {"param": "n_latent", "kind": "int", "value": 2}, {"param": "max_epochs", "kind": "int", "value": 2}, {"param": "batch_size", "kind": "int", "value": 6}, {"param": "random_state", "kind": "int", "value": 0}],
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [0, 0, 1, 1, 0, 0, 0, 1, 0, 2, 1, 1, 1, 2, 0, 0, 1, 2, 3, 3, 4, 4, 3, 3, 3, 4, 3, 5, 4, 4, 4, 5, 3, 3, 4, 5]}]},
+       {"method": "get_latent_representation", "as": "$before", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [0, 0, 1, 1, 0, 0, 0, 1, 0, 2, 1, 1, 1, 2, 0, 0, 1, 2, 3, 3, 4, 4, 3, 3, 3, 4, 3, 5, 4, 4, 4, 5, 3, 3, 4, 5]}],
+        "expect": [{"of": "latent", "shape": [12, 2]}]},
+       {"method": "save", "values": [{"key": "dir_path", "kind": "str", "text": "{case_dir}/conv_b_nnscvi_model"}, {"key": "overwrite", "kind": "bool", "integer": 1}]},
+       {"make": {"estimator": "SCVI.load", "construct": [{"param": "dir_path", "kind": "str", "value": "{case_dir}/conv_b_nnscvi_model"}]}, "as": "$loaded"},
+       {"method": "get_latent_representation", "on": "$loaded", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [0, 0, 1, 1, 0, 0, 0, 1, 0, 2, 1, 1, 1, 2, 0, 0, 1, 2, 3, 3, 4, 4, 3, 3, 3, 4, 3, 5, 4, 4, 4, 5, 3, 3, 4, 5]}],
+        "expect": [{"of": "latent", "same_as": "$before.latent"}]},
+       {"digest": true, "as": "$saved_digest"},
+       {"digest": true, "on": "$loaded", "expect": [{"of": "digest", "same_as": "$saved_digest.digest"}]}
      ]}
   ]
 }
